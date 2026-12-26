@@ -7,6 +7,7 @@ import type { GroundGrid } from '../core/ground.ts'
 import type { MeshPart } from '../core/mesh.ts'
 import type { StyleOptions } from '../core/options.ts'
 import type { StreetMask } from '../core/streets.ts'
+import type { PlacedThing } from '../core/things.ts'
 
 /** Outline of a building for picking; `door` is the middle of its street wall and `front` points away from it. The index is the building id. */
 export interface Plot { ring: Ring; centre: Pt; door: Pt; front: Pt; district: number; role: BuildingRole }
@@ -21,6 +22,8 @@ export interface CityInfo {
   radius: number
   roadWidth: number
   plots: Plot[]
+  /** Places besides buildings that can be clicked: piers, squares, gates and parks. */
+  spots: { key: string; ring: Ring }[]
 }
 
 /** Ground seen from above: the town in detail and the whole slab. */
@@ -41,4 +44,7 @@ export type Response =
   | { type: 'built'; id: number; meshes: CityMeshes; heights: Float32Array; maps: GroundMaps | null; roads: RoadData | null; facts: Map<number, HouseFact>; ms: number }
   /** New houses for some map cells; everything else stays. */
   | { type: 'patched'; id: number; cells: string[]; houses: MeshPart[]; facts: Map<number, HouseFact>; ms: number }
+  /** Ends every build; null when nothing about the things changed. */
+  | { type: 'things'; id: number; things: PlacedThing[] | null; ms: number }
+  /** Ends a build or a load that went wrong. */
   | { type: 'failed'; id: number; message: string }

@@ -2,8 +2,10 @@ import type { HouseFact } from '../build/buildings/house.ts'
 import { districtBuildings, edited, type DistrictEdit, type Edits, type HouseEdit } from '../core/edits.ts'
 import { CHOICES, type RoofType, type StyleOptions } from '../core/options.ts'
 import { GROUP_TITLES, isLandmark, KINDS, type Kind, type KindGroup } from '../core/trades.ts'
-import { el, Form, plural, share, type Control } from './form.ts'
+import { el, factor, Form, plural, share, type Control } from './form.ts'
 import type { CityInfo } from './protocol.ts'
+import { placeTitle } from '../core/things.ts'
+import type { ThingList } from './thingList.ts'
 
 const kindsIn = (g: KindGroup) => (Object.keys(KINDS) as Kind[]).filter(k => KINDS[k].group === g).map(k => [k, KINDS[k].title] as const)
 const HOUSE: Control[] = [
@@ -20,15 +22,16 @@ const DISTRICT: Control[] = [
   { kind: 'slider', path: 'minFloors', label: 'Этажей на окраине', range: [1, 6], step: 1 }, { kind: 'slider', path: 'maxFloors', label: 'Этажей у площади', range: [1, 8], step: 1 },
   { ...share('stone', 'Каменные дома'), range: [0, 1] } as Control, { ...share('timber', 'Дома с фахверком'), range: [0, 1] } as Control,
   { ...share('workshops', 'Мастерские'), range: [0, 0.6] } as Control, { ...share('shops', 'Лавки'), range: [0, 0.6] } as Control,
+  { ...factor('things', 'Предметы у зданий'), range: [0, 2] } as Control,
   { kind: 'choice', path: 'roof', label: 'Форма крыш', items: [['', 'Как в городе'], ...CHOICES.roof] },
   { kind: 'choice', path: 'roofCover', label: 'Покрытие крыш', items: CHOICES.cover },
   { kind: 'colours', path: 'wallColours', label: 'Стены' }, { kind: 'colours', path: 'roofColours', label: 'Крыши' },
 ]
 const ROOFS = Object.fromEntries(CHOICES.roof) as Record<RoofType, string>
 
-export interface CardSource { info: () => CityInfo | null; facts: () => ReadonlyMap<number, HouseFact>; options: () => StyleOptions; edits: () => Edits; change: (e: Edits) => void; closed: () => void }
+export interface CardSource { info: () => CityInfo | null; facts: () => ReadonlyMap<number, HouseFact>; options: () => StyleOptions; edits: () => Edits; change: (e: Edits) => void; closed: () => void; things: ThingList }
 
-/** Card of the selected building with a second tab for its district. */
+/** Card of the selected building with tabs for its district and its things, or of another place that has only things. */
 export class Card {
   private readonly source: CardSource
   private readonly root: HTMLElement
@@ -40,8 +43,12 @@ export class Card {
   private readonly rows = new Map<string, HTMLElement>()
   private readonly forms: Form[]
   private readonly resets: HTMLButtonElement[]
+  private readonly tabRow: HTMLElement
   private tab = 0
+  /** Selected building. */
   id: number | null = null
+  /** Selected place on the map; for a building the same building. */
+  spot: string | null = null
 
   constructor(root: HTMLElement, source: CardSource) {
     this.root = root
@@ -51,7 +58,7 @@ export class Card {
       set: (k, v) => this.change('houses', String(this.id), k, v), changed: k => k in this.houseEdit(), clear: k => this.change('houses', String(this.id), k, undefined),
     })
     const district = new Form({
-      get: k => { const o = source.options(), e = this.districtEdit(); return k === 'roof' ? e.roof ?? '' : ({ ...districtBuildings(o.buildings, e), workshops: e.workshops ?? o.trades.workshops, shops: e.shops ?? o.trades.shops } as Record<string, unknown>)[k] },
+      get: k => { const o = source.options(), e = this.districtEdit(); return k === 'roof' ? e.roof ?? '' : ({ ...districtBuildings(o.buildings, e), workshops: e.workshops ?? o.trades.workshops, shops: e.shops ?? o.trades.shops, things: e.things ?? 1 } as Record<string, unknown>)[k] },
       set: (k, v) => this.change('districts', this.district(), k, v === '' ? undefined : v), changed: k => k in this.districtEdit(), clear: k => this.change('districts', this.district(), k, undefined),
     })
     this.forms = [house, district]
@@ -62,23 +69,38 @@ export class Card {
     this.pages = [
       el('div', { className: 'page' }, ...HOUSE.map(c => { const row = house.control(c); this.rows.set(c.path, row); return row }), this.note, this.resets[0]!),
       el('div', { className: 'page' }, el('p', { className: 'note' }, 'Действует на все здания квартала, кроме изменённых отдельно.'), ...DISTRICT.map(c => district.control(c)), this.resets[1]!),
+      source.things.root,
     ]
-    this.tabs = ['Здание', 'Квартал'].map((t, i) => el('button', { type: 'button', onclick: () => { this.tab = i; this.refresh() } }, t))
+    this.tabs = ['Здание', 'Квартал', 'Предметы'].map((t, i) => el('button', { type: 'button', onclick: () => { this.tab = i; this.refresh() } }, t))
+    this.tabRow = el('div', { className: 'tabs', role: 'group', ariaLabel: 'Что менять' }, ...this.tabs)
     root.append(
       el('div', { className: 'panel-head' }, this.title, el('button', { type: 'button', id: 'close-card', onclick: () => this.close() }, 'Закрыть')),
-      this.place, el('div', { className: 'tabs', role: 'group', ariaLabel: 'Что менять' }, ...this.tabs), ...this.pages,
+      this.place, this.tabRow, ...this.pages,
     )
   }
 
-  open(id: number): void { this.id = id; this.refresh(); this.root.hidden = false }
+  open(id: number, things = false): void { if (things) this.tab = 2; this.id = id; this.show(`h${id}`) }
+  /** Card of a place without a building. */
+  openPlace(key: string): void { this.id = null; this.show(key) }
+  private show(key: string): void { this.spot = key; this.refresh(); this.root.hidden = false }
   close(): void {
-    if (this.id === null) return
-    this.id = null
+    if (this.spot === null) return
+    this.id = this.spot = null
+    this.source.things.leave()
     this.root.hidden = true
     this.source.closed()
   }
 
   refresh(): void {
+    if (this.spot === null) return
+    this.source.things.show(this.spot)
+    this.tabRow.hidden = this.id === null
+    if (this.id === null) {
+      this.title.textContent = placeTitle(this.spot)
+      this.place.textContent = ''
+      this.pages.forEach((p, i) => { p.hidden = i !== 2 })
+      return
+    }
     const plot = this.id === null ? undefined : this.source.info()?.plots[this.id], fact = this.fact()
     if (!plot || !fact) return
     const kind = this.houseEdit().kind ?? fact.kind, grand = isLandmark(kind), asked = this.houseEdit().roof
@@ -98,12 +120,12 @@ export class Card {
   private houseEdit(): HouseEdit { return this.source.edits().houses[String(this.id)] ?? {} }
   private districtEdit(): DistrictEdit { return this.source.edits().districts[this.district()] ?? {} }
 
-  private change(level: keyof Edits, id: string, field: string, value: unknown): void {
+  private change(level: 'houses' | 'districts', id: string, field: string, value: unknown): void {
     const e = this.source.edits()
     this.source.change(level === 'houses' ? { ...e, houses: edited(e.houses, id, field as keyof HouseEdit, value) } : { ...e, districts: edited(e.districts, id, field as keyof DistrictEdit, value) })
     this.refresh()
   }
-  private drop(level: keyof Edits, id: string): void {
+  private drop(level: 'houses' | 'districts', id: string): void {
     const e = this.source.edits(), { [id]: _, ...rest } = e[level]
     this.source.change({ ...e, [level]: rest })
     this.refresh()

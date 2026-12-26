@@ -26,6 +26,7 @@ export class Obstacles {
   /** Segments with half of their width as extra clearance, looked up by owner. */
   private readonly lines = new SegmentIndex(24)
   private readonly extra: number[] = []
+  private readonly roads: number
   private readonly water = new SegmentIndex(48)
   private readonly rivers: { index: SegmentIndex; half: number }[]
   private readonly posts: { at: Pt; r: number }[]
@@ -38,6 +39,7 @@ export class Obstacles {
     city.buildings.forEach((r, k) => closed(r, (a, b) => this.houseEdges.add(a, b, k)))
     const line = (pts: readonly Pt[], half: number) => { const owner = this.extra.push(half) - 1; for (let i = 0; i + 1 < pts.length; i++) this.lines.add(pts[i]!, pts[i + 1]!, owner) }
     for (const r of city.roads) line(r.pts, r.width / 2 + 0.5)
+    this.roads = this.extra.length
     for (const c of city.circuits) for (const s of c.spans) line(s, c.width / 2)
     for (const b of [...city.bridges.map(b => ({ pts: b.path, width: b.width })), ...city.planks]) line(b.pts, b.width / 2 + 0.6)
     for (const s of [...city.squares, ...city.prisms]) line([...s, s[0]!], 0)
@@ -50,14 +52,20 @@ export class Obstacles {
     ]
   }
 
+  /** True when no road, wall, bridge or pier comes closer than r; main roads count as `wider` on each side. */
+  offLines(p: Pt, r: number, wider = 0): boolean {
+    for (const id of this.lines.near(p, r + WIDEST + wider)) {
+      const s = this.lines.segments[id]!
+      if (lineDistance(p, [s.a, s.b]) < r + this.extra[s.owner]! + (s.owner < this.roads ? wider : 0)) return false
+    }
+    return true
+  }
+
   /** True when p is on land and nothing built is closer than r. */
-  free(p: Pt, r: number, allow: { squares?: boolean } = {}): boolean {
+  free(p: Pt, r: number, allow: { squares?: boolean; wider?: number } = {}): boolean {
     if (this.posts.some(q => dist(q.at, p) < q.r + r)) return false
     if (this.houseEdges.distance(p, r) < r || this.houses.find(p)) return false
-    for (const id of this.lines.near(p, r + WIDEST)) {
-      const s = this.lines.segments[id]!
-      if (lineDistance(p, [s.a, s.b]) < r + this.extra[s.owner]!) return false
-    }
+    if (!this.offLines(p, r, allow.wider)) return false
     if (!allow.squares && this.city.squares.some(s => pointInRing(p, s))) return false
     return this.dry(p, r + 0.5)
   }

@@ -68,3 +68,13 @@ describe('walking', () => {
     if (c.name.toLowerCase() === 'lowfair') expect(c.bridges.length).toBeGreaterThan(0)
   })
 })
+
+it('goes around a cart, which is no reason to look for another place to start', () => {
+  const w: World = { level: () => 0, shore: -1, inside: () => true, solids: () => [], trunks: () => [{ x: 5, y: 0.1, r: 0.9, thing: true }] }, k = new Walker(w)
+  k.place([0, 0])
+  let near = Infinity
+  for (let i = 0; i < 100; i++) { k.move(0.1, 0); near = Math.min(near, dist(k.at, [5, 0.1])) }
+  expect(near).toBeGreaterThan(1.2)
+  expect(k.at[0]).toBeGreaterThan(6)
+  expect(k.clearOfTrees([5, 2], 3)).toBe(true)
+})

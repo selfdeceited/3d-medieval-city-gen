@@ -19,7 +19,7 @@
       </div>
     </header>
 
-    <aside id="card" aria-label="Выбранное здание" hidden></aside>
+    <aside id="card" aria-label="Выбранное место" hidden></aside>
 
     <aside id="panel" aria-label="Настройки моделей">
       <div class="panel-head">
@@ -34,13 +34,14 @@
       <button id="walk" type="button" title="Пройти по улицам на уровне глаз" disabled>Прогулка</button>
       <label class="time"><span>Время</span><input id="hour" type="range" min="0" max="24" step="0.25" value="15" /><output id="hour-value" for="hour">15:00</output></label>
     </div>
-    <p class="hint" id="hint">Левая кнопка двигает, правая вращает, колесо приближает. Щелчок по зданию открывает его настройки</p>
+    <p class="hint" id="hint">Левая кнопка двигает, правая вращает, колесо приближает. Щелчок по зданию или предмету открывает его настройки</p>
 
     <p class="hint" id="walk-hint" hidden>WASD или стрелки: идти, Shift: бежать, мышь: смотреть. Esc освобождает мышь, ещё раз Esc: выйти</p>
     <button id="forward" type="button" hidden>Вперёд</button>
 
     <div id="busy" role="status" hidden>Строю город…</div>
     <div id="notice" role="alert" hidden><p></p><button type="button">Закрыть</button></div>
+    <div id="placing" role="status" hidden><p></p><button type="button">Отмена</button></div>
     <div id="drop" hidden>Отпустите файл JSON, чтобы открыть город</div>
 
     <dialog id="city-dialog" aria-labelledby="city-dialog-title">

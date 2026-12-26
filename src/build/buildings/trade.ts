@@ -6,7 +6,7 @@ import type { Kind } from '../../core/trades.ts'
 import { CANVAS, TIMBER, TIMBER_DARK } from '../environment/palette.ts'
 import { block, panel, plan, plate, point, walls, type Brush, type Facade } from './brush.ts'
 import {
-  anvil, arcade, awning, banner, barrel, bench, crate, dome, drawEmblem, gate, hanging, hangingSign, haystack, innermost, lantern, leanTo, pennant, pot, shopFront, stack, turret, windmill, woodpile,
+  arcade, awning, banner, dome, drawEmblem, gate, hanging, hangingSign, innermost, lantern, leanTo, pennant, shopFront, stack, turret, windmill,
   type Emblem, type Level,
 } from './fittings.ts'
 import { battlements } from './landmarks.ts'
@@ -78,7 +78,6 @@ export function drawTrade(kind: Kind, s: Shell, brush: Brush, level: Level, r: R
         const w = Math.min(1.7, width * 0.42)
         gate(brush, f, x(0.5) - w, x(0.5) + w, s.floor, ground, 2.25, [96, 70, 50], glow)
         if (reach > 1) leanTo(brush, f, slot[0], slot[1], s.floor + Math.min(3, s.eave - s.floor - 0.3), reach, 'shingle', [112, 94, 76], level)
-        if (yard) { anvil(brush, f, x(0.5) + (width > 4 ? 1.2 : 0.2), Math.min(reach, 1.9) * 0.75, level); barrel(brush, f, x(0.04) + 0.2, 0.55, level, 0.9, [70, 98, 110]) }
       }
       chimney(0.75, 1.1, 1.15, 2.4, shade(BRICK, 0.72), true)
       sign('anvil', [58, 44, 42])
@@ -88,7 +87,6 @@ export function drawTrade(kind: Kind, s: Shell, brush: Brush, level: Level, r: R
       if (f && slot && width > 1.4) {
         const w = Math.min(1.8, width * 0.4)
         gate(brush, f, x(0.5) - w, x(0.5) + w, s.floor, ground, 2.35, [168, 126, 82], [212, 170, 110])
-        if (yard && width > 3) woodpile(brush, f, slot[0], slot[0] + Math.min(3.2, width * 0.42), 0.62, level)
         if (yard) for (let i = 0; i < 4; i++) { const a = slot[1] - 0.15 - i * 0.16; brush.detail('planks').beam(point(f, a, ground, 0.75), point(f, a - 0.1, ground + 3, 0.1), 0.13, 0.05, shade([206, 164, 108], 0.85 + i * 0.07)) }
       }
       sign('hammer', [72, 92, 70])
@@ -99,7 +97,6 @@ export function drawTrade(kind: Kind, s: Shell, brush: Brush, level: Level, r: R
       if (k > 0.7) stack(brush, c.at, s.eave + (p?.z ?? 0) - 2.4, s.eave + s.roof.rise + 3, k, [176, 98, 66], glow)
       if (f && slot && width > 1) {
         shopFront(brush, f, slot[0] + 0.1, slot[1] - 0.1, s.floor, [120, 84, 58], [[190, 104, 66], [214, 150, 96], [84, 112, 116]], r, null)
-        if (yard) for (let i = 0; i < Math.min(9, width * 1.8); i++) pot(brush, f, slot[0] + 0.3 + i * 0.52, 0.85 + (i % 2) * 0.4, level, r.range(0.8, 1.5), r.pick([[188, 100, 62], [206, 132, 84], [160, 84, 56], [92, 116, 118]] as Rgb[]))
       }
       sign('jug', [86, 62, 50])
       break
@@ -119,7 +116,6 @@ export function drawTrade(kind: Kind, s: Shell, brush: Brush, level: Level, r: R
       if (f && slot && width > 1.4) {
         const w = Math.min(1.4, width * 0.3)
         gate(brush, f, x(0.25) - w * 0.8, x(0.25) + w * 0.8, s.floor, ground, 2.2, [112, 84, 60], [120, 84, 52])
-        if (yard) for (let i = 0; i < Math.min(3, width / 2); i++) barrel(brush, f, slot[1] - 0.6 - i * 1.15, 0.95, level, 1.35, r.pick([[126, 74, 46], [168, 128, 82], [92, 66, 58]] as Rgb[]))
       }
       // Hides stretched on the wall.
       for (const [k, g] of s.upper.entries()) if (g && (k > 0 || s.floors === 1) && clearance > 1.6) {
@@ -133,7 +129,6 @@ export function drawTrade(kind: Kind, s: Shell, brush: Brush, level: Level, r: R
       if (f && slot && width > 1.4) {
         const w = Math.min(1.5, width * 0.3)
         gate(brush, f, x(0.3) - w, x(0.3) + w, s.floor, ground, 2.3, [92, 78, 60], null)
-        if (yard) { const n = Math.min(4, Math.floor(width / 1.1)); for (let i = 0; i < n; i++) barrel(brush, f, slot[1] - 0.45 - i * 0.92, 0.6, level, 1.1); barrel(brush, f, slot[1] - 0.9, 1.45, level, 1.1) }
       }
       const p = spot(0.35, 0)
       if (p) turret(brush, p.at, p.dir, 2.1, p.z - 1.6, p.z + 1.1, { wall: [142, 110, 78], body: 'planks', roof: s.roofColour, cover: s.cover, spire: 1.7, top: 'louvre' })
@@ -145,13 +140,11 @@ export function drawTrade(kind: Kind, s: Shell, brush: Brush, level: Level, r: R
       const c = innermost(s.top), radius = Math.max(1.5, Math.min(3.6, c.r * 0.8)), crown = s.eave + s.roof.rise
       const top = Math.max(crown + 5.2, s.floor + radius * 3.4), sails = Math.min(7.6, top - s.eave - 0.6)
       windmill(brush, c.at, f?.n ?? [1, 0], radius, s.eave - 1, top, sails, { wall: mix(s.wall, WHITE, 0.45), roof: s.roofColour, cover: s.cover === 'tile' ? 'shingle' : s.cover, turn: r.range(0.2, 1.3) })
-      if (f && yard) for (let i = 0; i < 3; i++) sack(brush, f, Math.min(f.len - 0.4, (s.door?.x ?? 1) + 1.1 + i * 0.5), 0.5, level, i === 1 ? 0.45 : 0)
       break
     }
     case 'bakery': {
       shop([206, 142, 62], BREAD, [118, 80, 52])
       chimney(0.8, 0.9, 1.05, 1.9, BRICK, true)
-      if (f && slot && yard) sack(brush, f, slot[0] + 0.3, 0.9, level)
       sign('loaf', [116, 62, 40])
       break
     }
@@ -163,7 +156,6 @@ export function drawTrade(kind: Kind, s: Shell, brush: Brush, level: Level, r: R
     }
     case 'grocer': {
       shop([72, 128, 82], FRUIT, [72, 88, 66])
-      if (f && slot && yard) for (let i = 0; i < Math.floor(width / 1.05); i++) crate(brush, f, slot[0] + 0.55 + i * 1.05, 1.05, level, 0.8, r.pick(FRUIT))
       sign('apple', [44, 92, 62])
       break
     }
@@ -187,8 +179,6 @@ export function drawTrade(kind: Kind, s: Shell, brush: Brush, level: Level, r: R
     case 'tavern': {
       if (f && slot && width > 1) {
         shopFront(brush, f, slot[0] + 0.2, slot[1] - 0.2, s.floor, [96, 60, 40], [[202, 160, 92]], r, s.windows ? GLASS_LIT : null)
-        if (yard) for (let i = 0; i < Math.min(2, Math.floor(width / 2.4)); i++) { const a = slot[0] + 1.2 + i * 2.5; bench(brush, f, a, 1.35, level, 1.7, true); bench(brush, f, a, 0.85, level, 1.7); bench(brush, f, a, 1.85, level, 1.7) }
-        if (yard) barrel(brush, f, slot[1] - 0.2, 0.5, level)
       }
       if (up && s.floors > 1 && reach > 0.8) balcony(brush, up, 0.3, up.len - 0.3, s.floor + s.storey, Math.min(1.25, reach), s.floor)
       if (f && s.door) for (const d of [-1, 1]) lantern(brush, f, s.door.x + d * (s.door.width / 2 + 0.28), s.floor + 1.75, s.windows ? GLASS_LIT : null)
@@ -208,7 +198,6 @@ export function drawTrade(kind: Kind, s: Shell, brush: Brush, level: Level, r: R
       const p = spot(0.3, 0)
       if (p) turret(brush, p.at, p.dir, 2, p.z - 1.7, p.z + 1.4, { wall: mix(s.wall, WHITE, 0.4), body: 'planks', roof: s.roofColour, cover: s.cover, spire: 2.4, top: 'bell', clock: true })
       if (f && slot && width > 1.6) { const n = Math.max(1, Math.floor(width / 1.9)); for (let i = 0; i < n; i++) tallWindow(brush, f, x((i + 0.5) / n), s.floor + 0.8, s.stone, s.windows) }
-      if (f && yard && slot) bench(brush, f, x(0.5), 0.6, level, Math.min(3, width * 0.6))
       sign('book', [120, 40, 44], 1.25)
       break
     }
@@ -248,7 +237,6 @@ export function drawTrade(kind: Kind, s: Shell, brush: Brush, level: Level, r: R
       if (f && slot && width > 1.4) {
         const n = Math.max(1, Math.floor(width / 1.7)), w = width / n
         for (let i = 0; i < n; i++) stall(brush, f, slot[0] + i * w + w * 0.14, slot[0] + (i + 1) * w - w * 0.14, s.floor, i % 3 === 1 ? [120, 78, 52] : null)
-        if (yard) { haystack(brush, f, slot[1] - 0.8, 1.15, level, Math.min(1, clearance / 6)); block(brush.detail('planks'), f, slot[0] + 0.2, slot[0] + Math.min(2.6, width * 0.45), ground - 0.1, ground + 0.55, 1.2, TIMBER, false, 0.6) }
       }
       hatch(brush, s, [206, 172, 88])
       sign('horseshoe', [92, 54, 40])
@@ -271,7 +259,6 @@ export function drawTrade(kind: Kind, s: Shell, brush: Brush, level: Level, r: R
         brush.detail('planks').beam(point(g, m, z, out - 0.25), point(g, m, s.floor + s.storey * 1.1, out - 0.25), 0.06, 0.06, CANVAS)
         const at = plan(g, m, out - 0.25), load = s.floor + s.storey * 1.1
         brush.detail('planks').box(at, g.d, 0.95, 0.75, load - 0.8, load, shade(TIMBER, 1.3), { top: true, bottom: true })
-        if (yard) for (let i = 0; i < Math.min(4, Math.floor(width / 1.3)); i++) { const a = i % 2 ? slot[1] - 0.5 - i * 0.45 : slot[0] + 0.5 + i * 0.45; crate(brush, f, a, 0.75, level, 0.95); if (r.chance(0.5)) crate(brush, f, a, 0.75, level, 0.75, undefined, 0.66) }
       }
       sign('crate', [84, 74, 62])
       break
@@ -322,11 +309,6 @@ function stretched(brush: Brush, f: Facade, x: number, z: number, size: number, 
 function crossBoard(brush: Brush, f: Facade, x: number, z: number, size: number): void {
   brush.detail('plaster').polygon(Array.from({ length: 14 }, (_, i) => point(f, x + Math.cos((i / 7) * Math.PI) * size * 0.8, z + Math.sin((i / 7) * Math.PI) * size * 0.8, 0.12)), GREEN)
   drawEmblem(brush, f, x, z, size * 1.35, 0.14, 'cross')
-}
-
-function sack(brush: Brush, f: Facade, x: number, off: number, level: Level, lift = 0): void {
-  const at = plan(f, x, off), z = level(at) + lift, m = brush.detail('plaster'), c: Rgb = [216, 200, 164]
-  m.box(at, f.d, 0.46, 0.38, z - 0.05, z + 0.55, c); m.box(at, f.d, 0.2, 0.18, z + 0.55, z + 0.72, shade(c, 0.85))
 }
 
 function tallWindow(brush: Brush, f: Facade, x: number, z: number, stone: Rgb, glass: boolean): void {

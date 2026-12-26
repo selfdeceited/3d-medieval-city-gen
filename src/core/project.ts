@@ -1,6 +1,7 @@
 import type { DistrictEdit, Edits, HouseEdit } from './edits.ts'
 import { CHOICES, defaultOptions, LIMITS, type StyleOptions } from './options.ts'
 import { CityFormatError } from './parse.ts'
+import { isPlace, isThing, MOST_THINGS, type Thing } from './things.ts'
 import { isKind } from './trades.ts'
 
 /** A city with everything the user did to it. The map is stored inside, so building ids stay valid. */
@@ -56,6 +57,17 @@ export function cleanOptions(v: unknown): StyleOptions {
   return walk(defaultOptions(), v, '') as StyleOptions
 }
 
+function cleanPlaces(v: unknown): Record<string, Thing[]> {
+  const out: Record<string, Thing[]> = {}, near = (x: unknown) => number(x, -1e5, 1e5)
+  // An empty list is kept: it is a place the user cleared.
+  if (isObject(v)) for (const [key, list] of Object.entries(v).slice(0, 20000)) if (isPlace(key) && Array.isArray(list)) out[key] = list.slice(0, MOST_THINGS).flatMap((t: unknown): Thing[] => {
+    if (!isObject(t) || !isThing(t.kind)) return []
+    const x = near(t.x), y = near(t.y), up = number(t.up, 0, 60)
+    return x === undefined || y === undefined ? [] : [{ kind: t.kind, x, y, turn: number(t.turn, -100, 100) ?? 0, v: Math.round(number(t.v, 0, 999) ?? 0), ...(up === undefined ? {} : { up }) }]
+  })
+  return out
+}
+
 export function cleanEdits(v: unknown): Edits {
   const clean = <T extends object>(all: unknown, one: (e: Json) => T): Record<string, T> => {
     const out: Record<string, T> = {}
@@ -75,7 +87,8 @@ export function cleanEdits(v: unknown): Edits {
     })) as Record<string, HouseEdit>,
     districts: clean(given.districts, (e): { [K in keyof DistrictEdit]: DistrictEdit[K] | undefined } => ({
       minFloors: whole(e.minFloors, 6), maxFloors: whole(e.maxFloors, 8), stone: number(e.stone, 0, 1), timber: number(e.timber, 0, 1), roof: among(CHOICES.roof, e.roof), roofCover: among(CHOICES.cover, e.roofCover),
-      wallColours: colours(e.wallColours), roofColours: colours(e.roofColours), workshops: number(e.workshops, 0, 0.6), shops: number(e.shops, 0, 0.6),
+      wallColours: colours(e.wallColours), roofColours: colours(e.roofColours), workshops: number(e.workshops, 0, 0.6), shops: number(e.shops, 0, 0.6), things: number(e.things, 0, 2),
     })) as Record<string, DistrictEdit>,
+    places: cleanPlaces(given.places),
   }
 }

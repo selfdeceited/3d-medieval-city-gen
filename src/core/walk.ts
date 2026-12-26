@@ -85,7 +85,8 @@ export interface World {
   shore: number
   inside: (x: number, y: number) => boolean
   solids: (x: number, y: number) => Iterable<Solid>
-  trunks: (x: number, y: number) => Iterable<{ x: number; y: number; r: number }>
+  /** Trees and, marked, things that stand about. */
+  trunks: (x: number, y: number) => Iterable<{ x: number; y: number; r: number; thing?: boolean }>
 }
 
 /** Somebody on foot: slides along walls, climbs low steps, stays out of the water. */
@@ -107,7 +108,7 @@ export class Walker {
   }
 
   clearOfTrees(at: Pt, air: number): boolean {
-    for (const t of this.world.trunks(...at)) if (Math.hypot(t.x - at[0], t.y - at[1]) < air) return false
+    for (const t of this.world.trunks(...at)) if (!t.thing && Math.hypot(t.x - at[0], t.y - at[1]) < air) return false
     return true
   }
 

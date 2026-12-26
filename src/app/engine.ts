@@ -4,8 +4,8 @@ import { defaultOptions, type StyleOptions } from '../core/options.ts'
 import type { CityInfo, Request, Response } from './protocol.ts'
 import type { CityScene, Shape } from './scene.ts'
 
-/** The worker does not use road settings; a fixed value keeps them from forcing a full rebuild. */
-const ROADS = defaultOptions().roads
+/** The worker uses only the width of roads, to keep things off them; the scene draws the rest at once. */
+const forWorker = (o: StyleOptions): StyleOptions => ({ ...o, roads: { ...defaultOptions().roads, width: o.roads.width } })
 
 export interface Look { options: StyleOptions; edits: Edits }
 
@@ -25,6 +25,10 @@ export class Engine {
   private busy = false
   private queued = false
   private painted = ''
+  /** City whose models are on screen. */
+  private shown = 0
+  /** Answers are shown in the order they came. */
+  private turn = Promise.resolve()
   private asked = ''
   onBusy: ((busy: boolean) => void) | null = null
   onBuilt: ((ms: number) => void) | null = null
@@ -40,7 +44,7 @@ export class Engine {
       return port2
     })
     this.worker.postMessage({ type: 'helpers', ports } satisfies Request, ports)
-    this.worker.onmessage = (e: MessageEvent<Response>) => void this.receive(e.data)
+    this.worker.onmessage = (e: MessageEvent<Response>) => { this.turn = this.turn.then(() => this.receive(e.data)) }
     this.worker.onerror = e => { this.busy = false; this.onBusy?.(false); this.onError?.(`Сбой построения: ${e.message}`) }
   }
 
@@ -56,12 +60,12 @@ export class Engine {
   restyle(options: StyleOptions, edits = this.edits): void {
     this.options = options
     this.edits = edits
-    // Roads are drawn by the scene, so they change at once and need no build.
+    // Roads are drawn by the scene, so they change at once.
     this.scene.styleRoads(options)
     if (this.shape && this.wanted() !== this.asked) this.build()
   }
 
-  private wanted(): string { const { roads: _, ...o } = this.options; return JSON.stringify([this.sequence, o, this.edits]) }
+  private wanted(): string { return JSON.stringify([this.sequence, forWorker(this.options), this.edits]) }
 
   private build(): void {
     if (this.busy) { this.queued = true; return }
@@ -70,7 +74,7 @@ export class Engine {
     this.onBusy?.(true)
     // Repainting the ground is the slow part and depends on few options.
     const { trees: _t, relief: _r, waterColour: _w, ...look } = this.options.environment, key = JSON.stringify(look) + this.sequence
-    this.post({ type: 'build', id: this.sequence, options: { ...this.options, roads: ROADS }, edits: this.edits, paint: key !== this.painted, fresh: this.fresh, tiled: this.scene.tiled })
+    this.post({ type: 'build', id: this.sequence, options: forWorker(this.options), edits: this.edits, paint: key !== this.painted, fresh: this.fresh, tiled: this.scene.tiled })
     this.painted = key
     this.fresh = false
   }
@@ -103,12 +107,19 @@ export class Engine {
     if (m.type === 'failed') { this.repeat(); this.onError?.(m.message) }
     else if (this.shape && m.id === this.sequence) {
       try {
-        if (m.type === 'patched') this.scene.replaceHouses(m.cells, m.houses)
+        if (m.type === 'things') {
+          if (m.things) this.scene.showThings(m.things)
+          this.onBuilt?.(m.ms)
+        } else if (m.type === 'patched') this.scene.replaceHouses(m.cells, m.houses)
         else await this.scene.showMeshes(m.meshes, this.shape, m.heights, m.maps, m.roads, this.options)
-        for (const [id, f] of m.facts) this.facts.set(id, f)
-        this.onBuilt?.(m.ms)
+        // Things of another city must not stay on these streets.
+        if (m.id !== this.shown) this.scene.showThings([])
+        this.shown = m.id
+        if (m.type !== 'things') for (const [id, f] of m.facts) this.facts.set(id, f)
       } catch (e) { this.repeat(); this.onError?.(`Не удалось показать город: ${(e as Error).message}`) }
     }
+    // Things or a failure come last; the models alone do not end a build.
+    if (m.type !== 'things' && m.type !== 'failed') return
     this.busy = false
     if (this.queued) { this.queued = false; this.build() } else this.onBusy?.(false)
   }

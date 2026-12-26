@@ -43,6 +43,24 @@ export function houseStyle(options: StyleOptions, medianArea: number): HouseStyl
   }
 }
 
+export interface Doorway { edge: number; x: number; width: number; slot: [number, number] | null }
+
+/** Where the door is. A trade moves it aside and takes the rest of the wall. */
+function doorway(ring: Ring, edges: readonly { clearance: number; open: number }[], r: Rng, trade: boolean): Doorway | null {
+  const edge = doorEdge(ring, edges), place = r.range(0.35, 0.65)
+  if (edge < 0) return null
+  const len = dist(ring[edge]!, ring[(edge + 1) % ring.length]!), width = r.range(0.95, 1.25)
+  if (!trade || len <= 3.6) return { edge, x: len * place, width, slot: null }
+  const side = width / 2 + 0.55, left = place < 0.5, x = left ? side : len - side
+  let slot: [number, number] = left ? [x + side + 0.05, len - 0.45] : [0.45, x - side - 0.05]
+  // Very long walls keep ordinary windows at the far end.
+  const most = 9
+  if (slot[1] - slot[0] > most) slot = left ? [slot[0], slot[0] + most] : [slot[1] - most, slot[1]]
+  return { edge, x, width, slot }
+}
+/** The same door for those who only need its place. */
+export const doorOf = (h: Building, seed: number, use: Kind): Doorway | null => { const { ring, edges } = tidy(h.ring, h.edges); return doorway(ring, edges, new Rng(seed, h.id, STREAM.door), PROFILES[use]?.front === true) }
+
 /** What the interface shows about a finished building. */
 export interface HouseFact { kind: Kind; floors: number; walls: WallKind; roof: RoofType; cover: RoofCover; wallColour: string; roofColour: string }
 
@@ -137,21 +155,12 @@ export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Bru
     frame: wr.chance(0.5) ? shade(mix(wall, [255, 250, 240], 0.5), 1) : [96, 72, 52],
     shutters: wr.chance(0.42) ? vary(wr.pick(accents), wr, 0.6) : null, width: wr.range(0.85, 1.05), height: Math.min(storey - 1.25, wr.range(1.1, 1.3) * Math.min(1.25, o.heightScale) * (profile.tall ?? 1)),
   }
-  const bay = wr.range(2.9, 3.5), sill = 0.95 * o.heightScale, doorAt = doorEdge(ring, edges)
+  const bay = wr.range(2.9, 3.5), sill = 0.95 * o.heightScale, entry = doorway(ring, edges, dr, profile.front === true), doorAt = entry?.edge ?? -1
   // Deep eaves would cover the heads of the top windows.
   const headroom = storey - thickness - (OVERHANG * roof.rise) / Math.max(1, half) - look.height - 0.2, topSill = flat ? sill : Math.max(0.5, Math.min(sill, headroom))
-  const place = dr.range(0.35, 0.65), street = doorAt >= 0 ? facade(ring, doorAt) : null
-  const door = street ? { x: street.len * place, width: dr.range(0.95, 1.25), wood: vary(dr.pick(accents), dr, 0.5) } : null
-  // A trade moves the door aside and takes the rest of the wall.
-  let slot: [number, number] | null = null
-  if (door && street && profile.front && street.len > 3.6) {
-    const side = door.width / 2 + 0.55, left = place < 0.5
-    door.x = left ? side : street.len - side
-    slot = left ? [door.x + side + 0.05, street.len - 0.45] : [0.45, door.x - side - 0.05]
-    // Very long walls keep ordinary windows at the far end.
-    const most = 9
-    if (slot[1] - slot[0] > most) slot = left ? [slot[0], slot[0] + most] : [slot[1] - most, slot[1]]
-  }
+  const street = entry ? facade(ring, doorAt) : null
+  const door = entry ? { x: entry.x, width: entry.width, wood: vary(dr.pick(accents), dr, 0.5) } : null
+  const slot = entry?.slot ?? null
   if (door) {
     const f = facade(ring, doorAt), p = plan(f, door.x, 1)
     drawDoor(brush, f, door.x, floor0, Math.min(floor0, ground.height(p[0], p[1])), door.width, door.wood, look.frame, plinthColour)

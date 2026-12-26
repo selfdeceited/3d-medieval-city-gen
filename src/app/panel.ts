@@ -2,6 +2,8 @@ import type { Edits } from '../core/edits.ts'
 import { countEdits } from '../core/edits.ts'
 import { CHOICES, defaultOptions, NATURAL, PRESETS, type Paving, type StyleOptions } from '../core/options.ts'
 import { GROUP_TITLES, KINDS, type Kind, type KindGroup } from '../core/trades.ts'
+import { thingPanel, type ThingActions } from './thingPanel.ts'
+import type { ThingKind } from '../core/things.ts'
 import { el, factor, Form, metres, percent, plural, share, type Control } from './form.ts'
 
 const GROUPS: { id?: string; title: string; open?: boolean; controls: Control[] }[] = [
@@ -60,6 +62,7 @@ const GROUPS: { id?: string; title: string; open?: boolean; controls: Control[] 
       share('roads.wear', 'Износ и грязь'), { kind: 'check', path: 'roads.kerb', label: 'Бордюр' },
     ],
   },
+  { id: 'things', title: 'Предметы', controls: [] },
   {
     title: 'Окружение', controls: [
       share('environment.relief', 'Рельеф'), share('environment.trees', 'Деревья'),
@@ -75,7 +78,7 @@ function write(o: StyleOptions, path: string, value: unknown): void {
   ;(keys.reduce<unknown>((v, k) => (v as Record<string, unknown>)[k], o) as Record<string, unknown>)[last] = value
 }
 
-export interface PanelActions {
+export interface PanelActions extends ThingActions {
   changed: (o: StyleOptions) => void
   /** Go to the next building of a kind. */
   find: (kind: Kind) => void
@@ -85,13 +88,13 @@ export interface Panel {
   /** Shows options that came from a file. */
   show: (o: StyleOptions) => void
   /** Number of buildings of each kind in the city now. */
-  count: (kinds: ReadonlyMap<Kind, number>) => void
+  count: (kinds: ReadonlyMap<Kind, number>, things: ReadonlyMap<ThingKind, number>) => void
   edits: (e: Edits) => void
 }
 
 /** Builds the settings panel. Every change produces a fresh copy of the options. */
-export function settingsPanel(root: HTMLElement, initial: StyleOptions, { changed, find, dropEdits }: PanelActions): Panel {
-  const presetOf = (o: StyleOptions) => PRESETS.find(p => JSON.stringify({ ...p.options, seed: 0 }) === JSON.stringify({ ...o, seed: 0 }))
+export function settingsPanel(root: HTMLElement, initial: StyleOptions, { changed, find, dropEdits, ...act }: PanelActions): Panel {
+  const presetOf = (o: StyleOptions) => PRESETS.find(p => JSON.stringify({ ...p.options, seed: 0, things: 0 }) === JSON.stringify({ ...o, seed: 0, things: 0 }))
   let options = structuredClone(initial), preset = presetOf(initial) ?? PRESETS[0]!
   const emit = () => changed(structuredClone(options))
   const form = new Form({ get: path => read(options, path), set: (path, value) => {
@@ -100,25 +103,26 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
     if (/^roads\.(main|street|square|country)$/.test(path)) { write(options, `${path}Colour`, NATURAL[value as Paving]); form.refresh() }
     emit()
   } })
-  const buttons = PRESETS.map(p => el('button', { type: 'button', onclick: () => { preset = p; useOptions({ ...p.options, seed: options.seed }) } }, p.title)), hint = el('p', { className: 'preset-hint' })
+  const buttons = PRESETS.map(p => el('button', { type: 'button', onclick: () => { preset = p; useOptions({ ...p.options, seed: options.seed, things: options.things }) } }, p.title)), hint = el('p', { className: 'preset-hint' })
   const refresh = () => { hint.textContent = preset.hint; buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(PRESETS[i] === preset))); form.refresh() }
   const useOptions = (o: StyleOptions) => { options = structuredClone(o); refresh(); emit() }
 
   const editText = el('span'), editLine = el('div', { className: 'edit-line', hidden: true }, editText, el('button', { type: 'button', id: 'drop-edits', onclick: dropEdits }, 'Сбросить правки'))
-  const found = el('div', { id: 'kinds' })
+  const found = el('div', { id: 'kinds' }), things = thingPanel(form, () => options.things, emit, act)
   root.append(
     el('div', { className: 'presets', role: 'group', ariaLabel: 'Пресеты' }, ...buttons), hint,
     el('div', { className: 'tools' },
       el('button', { type: 'button', title: 'Те же улицы, другие дома', onclick: () => { options.seed = 1 + Math.floor(Math.random() * 1e6); emit() } }, 'Перемешать'),
       el('button', { type: 'button', title: 'Вернуть значения пресета', onclick: () => useOptions({ ...preset.options, seed: defaultOptions().seed }) }, 'Сбросить')),
     editLine,
-    ...GROUPS.map(g => el('details', { open: g.open ?? false }, el('summary', {}, g.title), el('div', {}, ...g.controls.map(c => form.control(c)), ...(g.id === 'trades' ? [found] : [])))),
+    ...GROUPS.map(g => el('details', { open: g.open ?? false }, el('summary', {}, g.title), el('div', {}, ...g.controls.map(c => form.control(c)), ...(g.id === 'trades' ? [found] : g.id === 'things' ? things.root : [])))),
   )
   refresh()
 
   return {
     show: o => { options = structuredClone(o); preset = presetOf(o) ?? preset; refresh() },
-    count: kinds => {
+    count: (kinds, placed) => {
+      things.count(placed)
       const groups = (['workshop', 'shop', 'civic', 'landmark'] as KindGroup[]).map(g => ({ g, list: (Object.keys(KINDS) as Kind[]).filter(k => KINDS[k].group === g && kinds.get(k)) })).filter(x => x.list.length)
       const focused = found.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.kind : undefined
       found.replaceChildren(el('p', { className: 'note' }, groups.length ? 'Нажмите, чтобы перейти к зданию' : 'В городе только жилые дома'), ...groups.map(({ g, list }) => el('section', {}, el('h3', {}, GROUP_TITLES[g]), el('div', {},
@@ -126,9 +130,10 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
       if (focused) found.querySelector<HTMLElement>(`[data-kind=${focused}]`)?.focus()
     },
     edits: e => {
-      const { houses, districts } = countEdits(e)
-      editText.textContent = `Изменено: ${[houses ? plural(houses, 'здание', 'здания', 'зданий') : '', districts ? plural(districts, 'квартал', 'квартала', 'кварталов') : ''].filter(Boolean).join(', ')}`
-      editLine.hidden = !houses && !districts
+      const { houses, districts, places } = countEdits(e)
+      things.edits(e)
+      editText.textContent = `Изменено: ${[houses ? plural(houses, 'здание', 'здания', 'зданий') : '', districts ? plural(districts, 'квартал', 'квартала', 'кварталов') : '', places ? `предметы в ${plural(places, 'месте', 'местах', 'местах')}` : ''].filter(Boolean).join(', ')}`
+      editLine.hidden = !houses && !districts && !places
     },
   }
 }

@@ -23,9 +23,12 @@ export interface Patch { cells: string[]; houses: MeshPart[]; facts: Map<number,
 
 /** Rebuilds the map cells touched by new edits; null when the city options changed too. */
 export function patchCity(city: City, last: Built, options: StyleOptions, edits: Edits): Patch | null {
-  if (JSON.stringify(options) !== JSON.stringify(last.options)) return null
+  if (models(options) !== models(last.options)) return null
   const kinds = kindsOf(city, options, edits), cells = new Set(changedHouses(city, last.edits, edits).map(id => cellOf(city.houses[id]!.centre)))
   kinds.forEach((k, id) => { if (k !== last.kinds[id]) cells.add(cellOf(city.houses[id]!.centre)) })
   const sink = new MeshSink(), facts = buildBuildings(city, last.ground, options, sink, { edits, kinds, only: id => cells.has(cellOf(city.houses[id]!.centre)) })
-  return { cells: [...cells], houses: sink.finish(), facts, built: { ...last, edits, kinds } }
+  return { cells: [...cells], houses: sink.finish(), facts, built: { ...last, options, edits, kinds } }
 }
+
+/** Options that shape the models. Things are laid out separately and roads are drawn on the ground. */
+function models({ things: _t, roads: _r, ...rest }: StyleOptions): string { return JSON.stringify(rest) }

@@ -9,10 +9,12 @@ import { CELL, offsetRing, type MaterialId, type MeshArrays, type MeshPart } fro
 import type { StyleOptions } from '../core/options.ts'
 import { Pavement, roadTextures } from './pavement.ts'
 import type { CityInfo, GroundMaps, RoadData } from './protocol.ts'
+import type { PlacedThing } from '../core/things.ts'
 import { Solid, type World } from '../core/walk.ts'
 import { daylight } from './sky.ts'
 import { Terrain } from './terrain.ts'
 import { surface } from './textures.ts'
+import { Things } from './things.ts'
 
 const DETAIL_RANGE = 620
 /** Geometry sent to the GPU per frame while a new city is being prepared. */
@@ -43,6 +45,7 @@ export class CityScene {
   private readonly glow = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false, toneMapped: false })
   private groundMaps: { town: THREE.Texture; all: THREE.Texture } | null = null
   private readonly pavement = new Pavement()
+  readonly things = new Things(this.night, geometry)
   private info: CityInfo | null = null
   private hour = 15
   private dirty = true
@@ -68,7 +71,7 @@ export class CityScene {
     this.sun.shadow.mapSize.set(4096, 4096)
     this.staging.overrideMaterial = new THREE.MeshBasicMaterial()
     this.root.rotation.x = -Math.PI / 2
-    this.root.add(this.city)
+    this.root.add(this.city, this.things.group)
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 16), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, depthTest: false,
       uniforms: { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, below: { value: new THREE.Color() } },
@@ -190,6 +193,14 @@ export class CityScene {
     this.dirty = true
   }
 
+  showThings(list: readonly PlacedThing[]): void {
+    this.things.show(list)
+    this.dirty = true
+  }
+
+  /** Bare ground at a map point. */
+  ground(x: number, y: number): number { return this.terrain?.height(x, y) ?? 0 }
+
   /** True when the paving tiles are on the GPU. */
   get tiled(): boolean { return this.pavement.tiled }
 
@@ -241,7 +252,7 @@ export class CityScene {
     let asked = 0
     return {
       shore, level: (x, y) => this.terrain!.height(x, y), inside: (x, y) => this.terrain!.contains(x, y, 2),
-      trunks: (x, y) => this.trunkList.filter(t => Math.abs(t.x - x) < 3 && Math.abs(t.y - y) < 3),
+      trunks: (x, y) => [...this.trunkList.filter(t => Math.abs(t.x - x) < 3 && Math.abs(t.y - y) < 3), ...this.things.blockers(x, y)],
       solids: (x, y) => {
         const out: Solid[] = [], frame = this.renderer.info.render.frame
         for (const o of this.city.children) {
@@ -264,22 +275,22 @@ export class CityScene {
     }
   }
 
-  /** Map point under a screen position and the direction of sight over the map; null over the sky. */
-  pick(clientX: number, clientY: number): { at: Pt; sight: Pt } | null {
+  /** Map point under a screen position with its height, the direction of sight over the map and the thing in front of it; null over the sky. */
+  pick(clientX: number, clientY: number): { at: Pt; z: number; sight: Pt; thing: PlacedThing | null } | null {
     this.root.updateMatrixWorld()
     const box = this.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster()
     ray.setFromCamera(new THREE.Vector2(((clientX - box.left) / box.width) * 2 - 1, 1 - ((clientY - box.top) / box.height) * 2), this.camera)
-    const hit = ray.intersectObjects([...this.city.children.filter(o => o.userData.solid), ...(this.terrain ? [this.terrain.group] : [])], true)[0]
-    return hit ? { at: [hit.point.x, -hit.point.z], sight: [ray.ray.direction.x, -ray.ray.direction.z] } : null
+    const hit = ray.intersectObjects([...this.city.children.filter(o => o.userData.solid), ...(this.terrain ? [this.terrain.group] : [])], true)[0], near = this.things.hit(ray)
+    return hit ? { at: [hit.point.x, -hit.point.z], z: hit.point.y, thing: near && near.distance < hit.distance + 0.05 ? near.thing : null, sight: [ray.ray.direction.x, -ray.ray.direction.z] } : null
   }
 
-  /** Glowing fence around a building. */
-  mark(ring: Ring | null): void {
+  /** Glowing fence around a building or, lower and closer, around a thing. */
+  mark(ring: Ring | null, thing: { foot: number } | null = null): void {
     this.fence?.geometry.dispose()
     if (this.fence) this.root.remove(this.fence)
     this.fence = null
     if (ring && this.terrain) {
-      const wide = offsetRing(ring, () => 0.7), z = wide.map(p => this.terrain!.height(p[0], p[1])), low = Math.min(...z) - 1, high = Math.max(...z) + 4
+      const wide = offsetRing(ring, () => (thing ? 0.25 : 0.7)), z = thing ? [thing.foot] : wide.map(p => this.terrain!.height(p[0], p[1])), low = Math.min(...z) - (thing ? 0.3 : 1), high = Math.max(...z) + (thing ? 1.5 : 4)
       const pos: number[] = [], alpha: number[] = []
       wide.forEach((a, i) => {
         const b = wide[(i + 1) % wide.length]!
@@ -292,6 +303,12 @@ export class CityScene {
       this.root.add(this.fence)
     }
     this.dirty = true
+  }
+
+  /** Flies to a thing. */
+  approach({ x, y, z }: PlacedThing): void {
+    const target = new THREE.Vector3(x, z + 1, -y), d = this.camera.position.clone().sub(this.controls.target).setY(0).normalize()
+    this.lookFrom(target.clone().addScaledVector(d, 15).add(new THREE.Vector3(0, 15, 0)), target, true)
   }
 
   /** Flies to the street front of a building, to the best place with a clear view of it. */
@@ -374,6 +391,7 @@ export class CityScene {
     this.light()
     const eye = this.camera.position
     for (const d of this.details) d.mesh.visible = Math.hypot(d.centre.x - eye.x, eye.y, d.centre.z - eye.z) < DETAIL_RANGE + CELL / 2
+    this.things.cull(new THREE.Vector3(eye.x, -eye.z, eye.y))
     this.dome.position.copy(eye)
     this.camera.near = this.onFoot ? 0.12 : Math.max(0.3, this.camera.position.distanceTo(this.controls.target) / 200)
     this.camera.updateProjectionMatrix()

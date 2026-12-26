@@ -88,10 +88,10 @@ await Promise.all([
     }
     await page.evaluate(() => document.querySelectorAll('details').forEach(d => { d.open = true }))
     const dead = []
-    for (const input of await page.$$('#panel-body details input, #panel-body details select')) {
+    for (const input of await page.$$('#panel-body details input, #panel-body details select:not([data-tool])')) {
       const label = await input.evaluate(e => e.ariaLabel || e.closest('label').textContent), sent = await page.evaluate(() => JSON.stringify(window.engine.options))
-      // Roads are drawn anew without a build.
-      const roads = await input.evaluate(e => e.closest('details').querySelector('summary').textContent === 'Дороги')
+      // Roads are drawn anew without a build; only their width moves things.
+      const roads = await input.evaluate(e => e.closest('details').querySelector('summary').textContent === 'Дороги' && !e.closest('label')?.textContent.startsWith('Ширина'))
       await (roads ? f => f() : rebuilt)(() => input.evaluate(e => {
         if (e.type === 'checkbox') return e.click()
         if (e.type === 'range') e.value = e.value === e.max ? e.min : e.max
@@ -139,7 +139,7 @@ await Promise.all([
     check('one building becomes a church, the rest stay', now[id].kind === 'church' && Object.keys(now).every(k => k === String(id) || JSON.stringify(now[k]) === JSON.stringify(before[k])))
     await page.screenshot({ path: `${out}/church.png` })
     await rebuilt(() => page.selectOption('#card select >> nth=0', 'tavern'))
-    await page.click('.tabs button:last-child')
+    await page.click('.tabs button:nth-child(2)')
     await rebuilt(() => page.locator('#card .page:not([hidden]) input[type=range]').nth(1).fill('7'))
     now = await facts()
     const district = await page.evaluate(id => window.engine.info.plots.map(p => p.district === window.engine.info.plots[id].district), id)
@@ -178,6 +178,61 @@ await Promise.all([
     check('it brings its own colour', await page.evaluate(() => window.engine.options.roads.squareColour) === '#b4694b')
     await page.waitForTimeout(400)
     check('roads change without a rebuild', await page.evaluate(() => window.built) === 0)
+  }),
+  scenario('things', async ({ page, name, rebuilt }) => {
+    const all = () => page.evaluate(() => window.scene.things.all.map(t => [t.place, t.kind, t.x, t.y, t.turn, t.z].join())), at = (list, place) => list.filter(t => t.startsWith(`${place},`)), kinds = list => list.map(t => t.split(',')[1])
+    const still = () => page.waitForFunction(() => !window.scene.flight), tool = text => page.locator('.thing-tools button', { hasText: text })
+    /** Screen point of a place on the map. */
+    const screen = (x, y, z) => page.evaluate(([x, y, z]) => { const s = window.scene, v = s.controls.target.clone().set(x, z, -y).project(s.camera); return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight } }, [x, y, z])
+    const before = await all()
+    await page.click('summary:text-is("Предметы")')
+    await page.locator('.thing-group summary', { hasText: 'Грузы и повозки' }).click()
+    await page.click('.thing-kind button[aria-label^="Бочки группой"]')
+    await still()
+    const chosen = await page.evaluate(() => { const t = window.scene.things.all.filter(t => t.kind === 'barrels'), c = window.scene.controls.target; return t.find(o => Math.hypot(o.x - c.x, -o.y - c.z) < 0.1) }), place = chosen.place
+    check('the counter leads to a thing and its place', await page.isVisible('#card') && await page.isVisible('.thing-tools') && await page.locator('.thing-list > button[aria-pressed=true]').textContent() === 'Бочки группой')
+    await page.screenshot({ path: `${out}/things.png` })
+    await page.click('#close-card')
+    const p = await screen(chosen.x, chosen.y, chosen.z + 0.5)
+    await page.mouse.click(p.x, p.y)
+    check('a click selects the thing', await page.locator('.thing-list > button[aria-pressed=true]').textContent().catch(() => '') === 'Бочки группой')
+    await rebuilt(() => tool('Влево').click())
+    let now = await all()
+    const others = list => list.filter(t => !t.startsWith(`${place},`)).join('|')
+    check('turning keeps the rest', at(now, place).length === at(before, place).length && at(now, place).filter(t => !before.includes(t)).length === 1 && others(now) === others(before))
+    await tool('Передвинуть').click()
+    // A free spot of ground next to it.
+    const spot = await page.evaluate(({ x, y }) => { const s = window.scene; for (let r = 2.5; r < 9; r += 0.5) for (let a = 0; a < 6.28; a += 0.4) { const p = [x + Math.cos(a) * r, y + Math.sin(a) * r], v = s.controls.target.clone().set(p[0], s.ground(...p), -p[1]).project(s.camera), sx = ((v.x + 1) / 2) * innerWidth, sy = ((1 - v.y) / 2) * innerHeight, h = s.pick(sx, sy); if (sx > 350 && sx < 1240 && sy > 60 && sy < 800 && h && !h.thing && Math.hypot(h.at[0] - p[0], h.at[1] - p[1]) < 0.3) return { x: sx, y: sy, p } } return null }, chosen)
+    await rebuilt(() => page.mouse.click(spot.x, spot.y))
+    now = await all()
+    check('a thing moves to the click', at(now, place).some(t => { const [, k, x, y] = t.split(','); return k === 'barrels' && Math.hypot(x - spot.p[0], y - spot.p[1]) < 0.4 }))
+    await rebuilt(() => page.selectOption('.thing-tools select', 'crates'))
+    check('a thing is replaced', kinds(at(await all(), place)).filter(k => k === 'crates').length > kinds(at(before, place)).filter(k => k === 'crates').length)
+    await page.focus('#view')
+    await rebuilt(() => page.keyboard.press('Delete'))
+    now = await all()
+    check('Delete removes it', at(now, place).length === at(before, place).length - 1)
+    const kept = at(now, place).join('|')
+    const amount = page.locator('label', { hasText: 'Сколько предметов' }).locator('input')
+    await rebuilt(() => amount.fill('0'))
+    check('no amount leaves only the edited place', at(await all(), place).join('|') === kept && (await all()).length === at(now, place).length)
+    await rebuilt(() => amount.fill('1'))
+    check('the settings bring the same things back', others(await all()) === others(now))
+    const barrel = page.locator('label', { hasText: /^Бочка/ }).locator('input')
+    await rebuilt(() => barrel.fill('0'))
+    check('one kind disappears', !(await all()).some(t => t.split(',')[1] === 'barrel' && !t.startsWith(place)))
+    await rebuilt(() => barrel.fill('1'))
+    await rebuilt(() => page.locator('#card .thing-all button', { hasText: 'Убрать все' }).click())
+    check('a place is cleared', at(await all(), place).length === 0 && (await page.textContent('.edit-line span')).includes('предметы в 1 месте'))
+    const [file] = await Promise.all([page.waitForEvent('download'), page.click('#save')])
+    await file.saveAs(`${out}/things.json`)
+    const saved = (await all()).join('|')
+    await rebuilt(() => page.locator('#card .thing-all button', { hasText: 'Вернуть' }).click())
+    check('a place returns', (await all()).join('|') === before.join('|'))
+    page.on('dialog', d => d.accept())
+    await page.click('#open-city')
+    await rebuilt(() => page.setInputFiles('#file', `${out}/things.json`))
+    check('a project keeps the things', await name() === 'Lowfair' && (await all()).join('|') === saved)
   }),
   scenario('walking', async ({ page }) => {
     const pose = () => page.evaluate(() => ({ at: window.walk.at, eye: window.scene.camera.position.y, ground: window.walk.at && window.scene.terrain.height(...window.walk.at), look: window.scene.camera.getWorldDirection(window.scene.camera.position.clone()).toArray() }))

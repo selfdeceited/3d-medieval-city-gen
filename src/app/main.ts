@@ -1,8 +1,10 @@
 import * as THREE from 'three'
 import { noEdits, type Edits } from '../core/edits.ts'
-import { lineDistance, pointInRing, type Pt } from '../core/geom.ts'
+import { centroid, lineDistance, pointInRing, type Pt } from '../core/geom.ts'
+import { WATER_LEVEL } from '../core/ground.ts'
 import { defaultOptions, PRESETS } from '../core/options.ts'
 import { writeProject } from '../core/project.ts'
+import { FREE_PLACE, houseOf, placeTitle, thing, type Thing, type ThingKind } from '../core/things.ts'
 import { isKind, KINDS, type Kind } from '../core/trades.ts'
 import { Card } from './card.ts'
 import { cityDialog, fromFile, sample, type Source } from './cities.ts'
@@ -10,6 +12,7 @@ import { Engine } from './engine.ts'
 import { plural } from './form.ts'
 import { settingsPanel } from './panel.ts'
 import { CityScene } from './scene.ts'
+import { ThingList } from './thingList.ts'
 import { Walk } from './walk.ts'
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!
@@ -50,7 +53,7 @@ let saved = JSON.stringify(noEdits())
 const unsaved = () => JSON.stringify(engine.edits) !== saved
 
 async function open(next: Promise<Source>): Promise<void> {
-  if (unsaved() && !confirm('Правки зданий не сохранены и пропадут. Открыть другой город?')) {
+  if (unsaved() && !confirm('Правки не сохранены и пропадут. Открыть другой город?')) {
     next.catch(() => {})
     throw new Error('Город не открыт. Сохраните правки кнопкой «Сохранить» и попробуйте снова.')
   }
@@ -61,6 +64,7 @@ async function open(next: Promise<Source>): Promise<void> {
   source = s
   saved = JSON.stringify(engine.edits)
   card.close()
+  stopPlacing()
   if (s.project) {
     panelView.show(s.project.options)
     if (s.project.hour !== undefined) { hour.value = String(s.project.hour); setHour() }
@@ -79,9 +83,27 @@ async function open(next: Promise<Source>): Promise<void> {
 function changeEdits(e: Edits): void { engine.restyle(engine.options, e); panelView.edits(e) }
 const panelView = settingsPanel($('#panel-body'), options, {
   changed: o => engine.restyle(o), find: findNext,
-  dropEdits: () => { if (confirm('Вернуть все изменённые здания и кварталы к общим настройкам?')) { changeEdits(noEdits()); card.refresh() } },
+  findThing, openPlace: goTo, placeName,
+  putThing: kind => point(kind, t => { changeEdits(ThingList.with(engine.edits, FREE_PLACE, scene.things.of(FREE_PLACE), t)); openAt(FREE_PLACE, t) }),
+  dropPlaces: () => {
+    if (!Object.keys(engine.edits.places).length) return true
+    if (!confirm('Убрать и те предметы, которые расставлены вручную?')) return false
+    changeEdits({ ...engine.edits, places: {} })
+    return true
+  },
+  dropEdits: () => { if (confirm('Вернуть все изменённые здания, кварталы и предметы к общим настройкам?')) { changeEdits(noEdits()); card.refresh() } },
 })
-const card = new Card($('#card'), { info: () => engine.info, facts: () => engine.facts, options: () => engine.options, edits: () => engine.edits, change: changeEdits, closed: () => { scene.mark(null); $('#view').focus() } })
+const things = new ThingList({
+  of: place => scene.things.of(place), edits: () => engine.edits, change: changeEdits, point,
+  mark: (t, fly) => {
+    if (!t) { scene.mark(card.id === null ? spotRing(card.spot) : engine.info!.plots[card.id]!.ring); return }
+    const placed = scene.things.of(card.spot!).find(o => o.kind === t.kind && Math.abs(o.x - t.x) + Math.abs(o.y - t.y) < 0.01), [deep, long] = thing(t.kind).half, c = Math.cos(t.turn), s = Math.sin(t.turn)
+    const foot = placed?.z ?? (thing(t.kind).water ? WATER_LEVEL : scene.ground(t.x, t.y) + (t.up ?? 0))
+    scene.mark(([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([a, b]): Pt => [t.x + c * a * deep - s * b * long, t.y + s * a * deep + c * b * long]), { foot })
+    if (fly) scene.approach({ ...t, z: foot, place: '' })
+  },
+})
+const card = new Card($('#card'), { info: () => engine.info, facts: () => engine.facts, options: () => engine.options, edits: () => engine.edits, change: changeEdits, things, closed: () => { stopPlacing(); scene.mark(null); $('#view').focus() } })
 
 /** Buildings of a kind, the most central first. */
 function ofKind(kind: Kind): number[] {
@@ -98,12 +120,59 @@ function findNext(kind: Kind): void {
 function showCounts(): void {
   const n = new Map<Kind, number>()
   for (const f of engine.facts.values()) if (KINDS[f.kind].group !== 'home') n.set(f.kind, (n.get(f.kind) ?? 0) + 1)
-  panelView.count(n)
+  const placed = new Map<ThingKind, number>()
+  for (const t of scene.things.all) placed.set(t.kind, (placed.get(t.kind) ?? 0) + 1)
+  panelView.count(n, placed)
+}
+
+const spotRing = (key: string | null) => engine.info?.spots.find(s => s.key === key)?.ring ?? null
+function placeName(key: string): string { const id = houseOf(key), f = id === null ? undefined : engine.facts.get(id); return f ? KINDS[f.kind].title : placeTitle(key) }
+/** Opens the card at the things of a place, with one of them selected. */
+function openAt(place: string, t: Thing | null): void {
+  const id = houseOf(place)
+  if (id === null) card.openPlace(place); else if (engine.facts.has(id)) card.open(id, true); else return
+  if (t) things.select(t)
+}
+function goTo(place: string): void {
+  const id = houseOf(place), p = id === null ? undefined : engine.info!.plots[id], ring = spotRing(place), first = scene.things.of(place)[0]
+  openAt(place, null)
+  if (p) scene.visit(p.door, p.front)
+  else if (ring) { const [x, y] = centroid(ring); scene.approach({ kind: 'barrel', x, y, z: scene.ground(x, y), turn: 0, v: 0, place }) } else if (first) scene.approach(first)
+}
+/** Goes to the next thing of a kind, the most central first. */
+function findThing(kind: ThingKind): void {
+  const { centre: [x, y] } = engine.info!, all = scene.things.all.filter(t => t.kind === kind).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)), s = things.selected
+  const next = all[(s?.kind === kind ? all.findIndex(t => Math.abs(t.x - s.x) + Math.abs(t.y - s.y) < 0.01) : -1) + 1] ?? all[0]
+  if (!next) return
+  openAt(next.place, next)
+  scene.approach(next)
+}
+
+/** Waits for a click that puts a thing on the map. */
+let placing: { kind: ThingKind; done: (t: Thing) => void } | null = null
+const prompt = $('#placing')
+function point(kind: ThingKind, done: (t: Thing) => void): void {
+  placing = { kind, done }
+  prompt.querySelector('p')!.textContent = `${thing(kind).title}: щёлкните место в городе`
+  prompt.hidden = false
+  document.body.classList.add('placing')
+}
+function stopPlacing(): void { placing = null; prompt.hidden = true; document.body.classList.remove('placing') }
+prompt.querySelector('button')!.onclick = stopPlacing
+function putAt({ at: [x, y], z, sight }: NonNullable<ReturnType<CityScene['pick']>>): void {
+  const { kind, done } = placing!, ground = scene.ground(x, y), afloat = thing(kind).water ?? false, up = z - ground, wet = ground < WATER_LEVEL - 0.1
+  const refuse = (text: string) => { prompt.querySelector('p')!.textContent = text }
+  if (engine.info!.plots.some(p => pointInRing([x, y], p.ring))) { refuse('Здесь стоит здание. Щёлкните свободное место'); return }
+  if (afloat && !wet) { refuse('Лодку можно поставить только на воду'); return }
+  if (!afloat && wet && z < WATER_LEVEL + 0.15) { refuse('Здесь вода. Щёлкните берег, причал или мост'); return }
+  stopPlacing()
+  const r = (v: number) => Math.round(v * 1000) / 1000
+  // It looks at the user; on a pier, a bridge or a wall it remembers how far above the ground it stands.
+  done({ kind, x: r(x), y: r(y), turn: r(Math.atan2(-sight[1], -sight[0])), v: Math.floor(Math.random() * 1000), ...(!afloat && up > 0.3 && up < 60 ? { up: r(up) } : {}) })
 }
 
 function select(id: number): void {
   if (!engine.facts.has(id)) return
-  scene.mark(engine.info!.plots[id]!.ring)
   card.open(id)
 }
 /** Building under a point on its wall or roof; eaves and signs reach a little past the outline. */
@@ -123,10 +192,17 @@ window.addEventListener('pointerup', e => {
   press = null
   // A drag moves the map; only a still click selects.
   if (walk.active || !p || p.id !== e.pointerId || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 4) return
-  const hit = scene.pick(e.clientX, e.clientY), id = hit && plotAt(hit.at, hit.sight)
-  if (id === null) card.close(); else select(id)
+  const hit = scene.pick(e.clientX, e.clientY)
+  if (placing) { if (hit) putAt(hit); return }
+  if (hit?.thing) { openAt(hit.thing.place, hit.thing); return }
+  const id = hit && plotAt(hit.at, hit.sight), spot = hit && engine.info?.spots.find(s => pointInRing(hit.at, s.ring))
+  if (id !== null) select(id); else if (spot) { card.openPlace(spot.key); $('#hint').classList.add('gone') } else card.close()
 })
-window.addEventListener('keydown', e => { if (e.key === 'Escape' && !walk.active && !document.querySelector('dialog[open]')) card.close() })
+window.addEventListener('keydown', e => {
+  if (walk.active || document.querySelector('dialog[open]')) return
+  if (e.key === 'Escape') { if (placing) stopPlacing(); else card.close() }
+  if (e.key === 'Delete' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)) things.remove()
+})
 window.addEventListener('beforeunload', e => { if (unsaved()) e.preventDefault() })
 
 $('#save').onclick = () => {
@@ -145,6 +221,7 @@ $('#overview').onclick = () => scene.overview()
 
 /** On foot: in front of the selected building, or in the middle of the view. */
 function startWalk(): void {
+  stopPlacing()
   const { plots, centre } = engine.info!, plot = card.id === null ? null : plots[card.id]!, t = scene.controls.target, middle: Pt = [t.x, -t.z]
   scene.mark(null)
   const near: Pt = plot ? [plot.door[0] + plot.front[0] * 6, plot.door[1] + plot.front[1] * 6] : middle

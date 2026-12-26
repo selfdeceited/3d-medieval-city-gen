@@ -50,7 +50,7 @@ describe('edits', () => {
     for (const [k, f] of p.facts) expect(f).toEqual(k === id ? expect.objectContaining({ kind: 'church' }) : full.facts.get(k))
   })
   it('a patched city equals a city built at once', () => {
-    const edits: Edits = { houses: { [id]: { kind: 'smithy', floors: 2 } }, districts: { [district]: { shops: 0.5, roof: 'hip', wallColours: ['#336699'] } } }
+    const edits: Edits = { places: {}, houses: { [id]: { kind: 'smithy', floors: 2 } }, districts: { [district]: { shops: 0.5, roof: 'hip', wallColours: ['#336699'] } } }
     const p = patchCity(lowfair, full.built, base, edits)!, whole = buildCity(lowfair, grid, base, edits), order = (a: { material: string; layer: string; cell: string }) => a.material + a.layer + a.cell
     const sorted = (l: typeof p.houses) => l.slice().sort((a, b) => order(a).localeCompare(order(b)))
     expect(sorted([...full.houses.filter(h => !p.cells.includes(h.cell)), ...p.houses])).toEqual(sorted(whole.houses))
@@ -58,7 +58,7 @@ describe('edits', () => {
     expect(patchCity(lowfair, full.built, { ...base, seed: 5 }, edits)).toBeNull()
   })
   it('go from building to district to city', () => {
-    const edits: Edits = { houses: { [id]: { floors: 6 } }, districts: { [district]: { minFloors: 5, maxFloors: 5, workshops: 0, shops: 0 } } }, { facts } = buildCity(lowfair, grid, base, edits)
+    const edits: Edits = { places: {}, houses: { [id]: { floors: 6 } }, districts: { [district]: { minFloors: 5, maxFloors: 5, workshops: 0, shops: 0 } } }, { facts } = buildCity(lowfair, grid, base, edits)
     expect(facts.get(id)!.floors).toBe(6)
     for (const h of lowfair.houses) {
       const f = facts.get(h.id)!
@@ -73,7 +73,7 @@ describe('edits', () => {
 })
 
 describe('project file', () => {
-  const map = JSON.stringify({ type: 'FeatureCollection', features: [] }), edits: Edits = { houses: { 3: { kind: 'school', roof: 'hip', wallColour: '#aabbcc' } }, districts: { '-1': { shops: 0.3, roofColours: ['#010203'] } } }
+  const map = JSON.stringify({ type: 'FeatureCollection', features: [] }), edits: Edits = { places: { h3: [{ kind: 'barrel', x: 1.5, y: -2, turn: 0.5, v: 7 }], p0: [] }, houses: { 3: { kind: 'school', roof: 'hip', wallColour: '#aabbcc' } }, districts: { '-1': { shops: 0.3, roofColours: ['#010203'] } } }
   it('returns what was saved', () => {
     for (const { options } of PRESETS) expect(readProject(writeProject({ name: 'Брод', map, options, edits, seed: 7, hour: 20.5, camera: [1, 2, 3, 4, 5, 6] }))).toEqual({ name: 'Брод', map, options, edits, seed: 7, hour: 20.5, camera: [1, 2, 3, 4, 5, 6] })
   })
@@ -86,7 +86,9 @@ describe('project file', () => {
   it('replaces bad values', () => {
     const o = cleanOptions({ seed: 'x', buildings: { maxFloors: 1e9, roofCover: 'gold', wallColours: ['red'], windows: 1 }, trades: null })
     expect(o).toEqual({ ...defaultOptions(), buildings: { ...defaultOptions().buildings, maxFloors: 8 } })
-    expect(cleanEdits({ houses: { 1: { kind: 'toString', floors: 99, junk: 1 }, x: { floors: 2 } }, districts: { '-1': { stone: -4 }, 2: 'no' } })).toEqual({ houses: { 1: { floors: 8 } }, districts: { '-1': { stone: 0 } } })
+    expect(cleanEdits({ houses: { 1: { kind: 'toString', floors: 99, junk: 1 }, x: { floors: 2 } }, districts: { '-1': { stone: -4 }, 2: 'no' } })).toEqual({ houses: { 1: { floors: 8 } }, districts: { '-1': { stone: 0 } }, places: {} })
+    const barrel = { kind: 'barrel', x: 1, y: 2, turn: 0, v: 5 }
+    expect(cleanEdits({ places: { h1: [barrel, { ...barrel, kind: 'toString' }, { kind: 'crate', x: 'a', y: 0 }, null], p0: [], __proto__x: [barrel], q9: [barrel], s1: 7 } }).places).toEqual({ h1: [barrel], p0: [] })
   })
   it('has a range for every number', () => {
     const walk = (v: unknown, path: string): void => { if (typeof v === 'number') expect(LIMITS[path], path).toBeDefined(); else if (typeof v === 'object' && !Array.isArray(v)) for (const [k, x] of Object.entries(v!)) walk(x, path ? `${path}.${k}` : k) }

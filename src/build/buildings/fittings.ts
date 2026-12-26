@@ -1,5 +1,5 @@
 import { lineDistance, pointInRing, type Ring } from '../../core/geom.ts'
-import { GLASS_LIT, mix, shade, type MaterialId, type Rgb, type V3 } from '../../core/mesh.ts'
+import { GLASS_LIT, shade, type MaterialId, type Rgb, type V3 } from '../../core/mesh.ts'
 import type { Rng } from '../../core/random.ts'
 import { disc, Frame, frustum } from '../environment/frame.ts'
 import { CANVAS, IRON, TIMBER, TIMBER_DARK, VOID } from '../environment/palette.ts'
@@ -137,53 +137,6 @@ export function leanTo(brush: Brush, f: Facade, x0: number, x1: number, z: numbe
     const x = x0 + 0.15 + ((x1 - x0 - 0.3) * i) / n, p = plan(f, x, depth - 0.2)
     brush.base('planks').box(p, f.d, 0.18, 0.18, level(p) - 0.3, low - 0.05, TIMBER, { top: false })
   }
-}
-
-// ---- things that stand in front of a house; `f` gives the wall, `x` and `off` the place ----
-
-export function barrel(brush: Brush, f: Facade, x: number, off: number, level: Level, k = 1, top?: Rgb): void {
-  const at = plan(f, x, off), z = level(at), m = brush.detail('planks'), c = shade(TIMBER, 1.1)
-  frustum(m, at, 0.3 * k, z - 0.1, 0.38 * k, z + 0.45 * k, 8, c); frustum(m, at, 0.38 * k, z + 0.45 * k, 0.3 * k, z + 0.95 * k, 8, c)
-  disc(top ? brush.detail('plaster') : m, at, 0.3 * k, z + 0.95 * k, 8, top ?? shade(c, 0.8))
-  frustum(brush.detail('metal'), at, 0.385 * k, z + 0.6 * k, 0.375 * k, z + 0.7 * k, 8, IRON)
-}
-
-export function crate(brush: Brush, f: Facade, x: number, off: number, level: Level, size: number, fill?: Rgb, up = 0): void {
-  const at = plan(f, x, off), z = level(at) + up, m = brush.detail('planks'), c = shade(TIMBER, 1.25)
-  m.box(at, f.d, size, size * 0.8, z - (up ? 0 : 0.1), z + size * 0.7, c)
-  if (fill) brush.detail('plaster').box(at, f.d, size * 0.84, size * 0.62, z + size * 0.6, z + size * 0.78, fill)
-}
-
-export function pot(brush: Brush, f: Facade, x: number, off: number, level: Level, k: number, c: Rgb): void {
-  const at = plan(f, x, off), z = level(at), m = brush.detail('tile')
-  frustum(m, at, 0.16 * k, z - 0.05, 0.32 * k, z + 0.36 * k, 7, c); frustum(m, at, 0.32 * k, z + 0.36 * k, 0.17 * k, z + 0.66 * k, 7, c)
-  frustum(m, at, 0.17 * k, z + 0.66 * k, 0.23 * k, z + 0.76 * k, 7, shade(c, 0.8))
-}
-
-/** Logs or boards stacked along the wall. */
-export function woodpile(brush: Brush, f: Facade, x0: number, x1: number, off: number, level: Level): void {
-  const m = brush.detail('planks'), z = level(plan(f, (x0 + x1) / 2, off)), r = 0.17
-  for (let row = 0; row < 3; row++) for (let i = 0; i < 4 - row; i++) {
-    const o = off - 0.5 + (i + row / 2) * r * 2.05 + r, h = z + r + row * r * 1.75
-    m.beam(point(f, x0 + (i % 2) * 0.12, h, o), point(f, x1 - (row % 2) * 0.15, h, o), r * 1.85, r * 1.85, shade(mix(TIMBER, [214, 178, 126], 0.55), 0.85 + ((i * 7 + row * 5) % 5) * 0.07))
-  }
-}
-
-export function haystack(brush: Brush, f: Facade, x: number, off: number, level: Level, k = 1): void {
-  const at = plan(f, x, off), z = level(at), m = brush.base('thatch'), c: Rgb = [206, 172, 88]
-  frustum(m, at, 0.85 * k, z - 0.2, 0.95 * k, z + 0.6 * k, 9, c); frustum(m, at, 0.95 * k, z + 0.6 * k, 0, z + 1.5 * k, 9, shade(c, 1.06))
-}
-
-export function bench(brush: Brush, f: Facade, x: number, off: number, level: Level, length = 1.8, table = false): void {
-  const fr = new Frame(plan(f, x, off), f.d), z = level(fr.at), m = brush.detail('planks'), c = shade(TIMBER, 1.2), h = table ? 0.78 : 0.45, d = table ? 0.36 : 0.16
-  fr.box(m, -length / 2, length / 2, -d, d, z + h - 0.07, z + h, c, true)
-  for (const s of [-1, 1]) fr.box(m, s * (length / 2 - 0.2) - 0.05, s * (length / 2 - 0.2) + 0.05, -d * 0.8, d * 0.8, z - 0.15, z + h - 0.07, shade(c, 0.8))
-}
-
-export function anvil(brush: Brush, f: Facade, x: number, off: number, level: Level): void {
-  const fr = new Frame(plan(f, x, off), f.d), z = level(fr.at), m = brush.detail('metal')
-  frustum(brush.detail('planks'), fr.at, 0.34, z - 0.1, 0.3, z + 0.5, 8, TIMBER_DARK); disc(brush.detail('planks'), fr.at, 0.3, z + 0.5, 8, TIMBER)
-  fr.box(m, -0.16, 0.16, -0.1, 0.1, z + 0.5, z + 0.68, IRON); fr.box(m, -0.38, 0.3, -0.13, 0.13, z + 0.68, z + 0.86, shade(IRON, 1.3), true)
 }
 
 export function lantern(brush: Brush, f: Facade, x: number, z: number, lit: Rgb | null): void {

@@ -1,3 +1,5 @@
+import { THING_KINDS, type ThingKind } from './things.ts'
+
 export type RoofType = 'gable' | 'hip' | 'pyramid' | 'flat'
 /** In texture order; see build/environment/pavement.ts. */
 export const PAVINGS = ['cobble', 'setts', 'flags', 'brick', 'gravel', 'earth'] as const
@@ -56,6 +58,12 @@ export interface StyleOptions {
     stoneColour: string
     roofColour: string
   }
+  things: {
+    /** Multiplies the number of all things, 0..2. */
+    amount: number
+    /** The same for every kind; 0 removes it. */
+    kinds: Record<ThingKind, number>
+  }
   roads: {
     /** Surface of the main roads in town, the lanes between houses, the squares and the roads outside. */
     main: Paving
@@ -93,7 +101,7 @@ export const LIMITS: Record<string, readonly [number, number]> = {
   'buildings.roofs.gable': [0, 1], 'buildings.roofs.hip': [0, 1], 'buildings.roofs.pyramid': [0, 1], 'buildings.roofs.flat': [0, 1], 'buildings.roofPitch': [15, 65],
   'buildings.timber': [0, 1], 'buildings.stone': [0, 1], 'buildings.jetty': [0, 0.6], 'buildings.colourVariation': [0, 1],
   'trades.workshops': [0, 0.6], 'trades.shops': [0, 0.6], 'trades.civic': [0, 2],
-  'landmarks.heightScale': [0.6, 1.8], 'walls.height': [4, 20], 'walls.towerHeight': [6, 32], 'roads.width': [0.6, 1.6], 'roads.wear': [0, 1], 'environment.relief': [0, 1], 'environment.trees': [0, 1],
+  'landmarks.heightScale': [0.6, 1.8], 'walls.height': [4, 20], 'walls.towerHeight': [6, 32], 'roads.width': [0.6, 1.6], 'roads.wear': [0, 1], 'environment.relief': [0, 1], 'things.amount': [0, 2], ...Object.fromEntries(THING_KINDS.map(k => [`things.kinds.${k}`, [0, 2] as const])), 'environment.trees': [0, 1],
 }
 export const CHOICES = {
   roof: [['gable', 'Двускатная'], ['hip', 'Вальмовая'], ['pyramid', 'Шатровая'], ['flat', 'Плоская']],
@@ -121,6 +129,7 @@ const halfTimbered: StyleOptions = {
   trades: { workshops: 0.11, shops: 0.14, civic: 1 },
   landmarks: { heightScale: 1, stoneColour: '#cbbfa8', roofColour: '#4d5a66' },
   walls: { height: 9, towerHeight: 14, towerRoof: 'cone', battlements: true, stoneColour: '#b3a892', roofColour: '#8f4632' },
+  things: { amount: 1, kinds: Object.fromEntries(THING_KINDS.map(k => [k, 1])) as Record<ThingKind, number> },
   roads: {
     main: 'setts', street: 'cobble', square: 'flags', country: 'earth',
     mainColour: '#a8a196', streetColour: '#a0958a', squareColour: '#c9bfa9', countryColour: '#b89c70', width: 1, kerb: true, wear: 0.35,
@@ -140,6 +149,7 @@ const variant = (over: {
   trades: { ...halfTimbered.trades },
   landmarks: { ...halfTimbered.landmarks, ...over.landmarks },
   walls: { ...halfTimbered.walls, ...over.walls },
+  things: structuredClone(halfTimbered.things),
   roads: { ...halfTimbered.roads, ...over.roads },
   environment: { ...halfTimbered.environment, ...over.environment },
 })

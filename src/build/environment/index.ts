@@ -13,7 +13,7 @@ export function buildEnvironment(city: City, ground: Ground, options: StyleOptio
   const obstacles = obstaclesOf(city)
   buildWalls(city, ground, options, sink)
   buildBridges(city, ground, options, sink)
-  buildPiers(city, ground, options, sink)
-  buildProps(city, ground, options, sink, obstacles)
+  buildPiers(city, ground, sink)
+  buildProps(city, ground, options, sink)
   return plantTrees(city, ground, options, obstacles)
 }

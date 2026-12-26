@@ -1,0 +1,291 @@
+import type { Building, City } from '../../core/city.ts'
+import type { Edits } from '../../core/edits.ts'
+import { add, centroid, dist, lerp, outward, pointInRing, scale, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
+import { WATER_LEVEL, type Ground } from '../../core/ground.ts'
+import type { StyleOptions } from '../../core/options.ts'
+import { hash, Rng } from '../../core/random.ts'
+import { PER_METRE, type MaskBox, type StreetMask } from '../../core/streets.ts'
+import { circlesOf, thing, type PlacedThing, type Thing, type ThingKind } from '../../core/things.ts'
+import { isLandmark, type Kind } from '../../core/trades.ts'
+import { doorOf } from '../buildings/house.ts'
+import { tidy } from '../buildings/plan.ts'
+import { Frame } from '../environment/frame.ts'
+import { obstaclesOf, type Obstacles } from '../environment/obstacles.ts'
+import { DECK, pierHalf, pierLine } from '../environment/props.ts'
+import type { TreeBatch } from '../result.ts'
+import { AT_BUILDING, COUNTER, GATED, RURAL, type Zone } from './rules.ts'
+
+/** A possible thing: it stands there when the chosen amount exceeds `need`. So a slider adds and removes things but never moves them. */
+interface Candidate extends Thing { need: number }
+interface Spot { at: Pt; turn: number }
+type Circle = { at: Pt; r: number }
+
+/** Copies prepared for one usual thing: enough for the highest settings. */
+const SPARE = 2.5
+const TRIES = 7
+/** Least distance between two lamps. */
+const LIGHT = 9
+const angle = (d: Pt) => Math.atan2(d[1], d[0])
+
+/** Tells streets from closed yards. Nothing outside the mask is a street. */
+export class Ways {
+  private readonly m: StreetMask
+  private readonly box: MaskBox
+  constructor(m: StreetMask, box: MaskBox) { this.m = m; this.box = box }
+  private cell([x, y]: Pt): number {
+    const { nx, ny } = this.m, i = Math.floor(((x - this.box.x0) / this.box.w) * nx), j = Math.floor(((y - this.box.y0) / this.box.h) * ny)
+    return i < 0 || j < 0 || i >= nx || j >= ny ? -1 : j * nx + i
+  }
+  /** Metres inside the edge of a street or a square, negative elsewhere. */
+  street(p: Pt): number { const k = this.cell(p); return k < 0 ? -8 : (Math.max(this.m.zones[k * 4 + 1]!, this.m.zones[k * 4 + 2]!) - 128) / PER_METRE }
+  town(p: Pt): boolean { const k = this.cell(p); return k >= 0 && this.m.around[k * 2 + 1]! > 127 }
+}
+
+/** Gathers the candidates of one place; they never overlap each other. */
+class Corner {
+  readonly items: Candidate[] = []
+  private readonly taken: Circle[] = []
+  private readonly free: (c: Circle) => boolean
+  private readonly seed: readonly number[]
+  private count = 0
+  constructor(free: (c: Circle) => boolean, ...seed: number[]) { this.free = free; this.seed = seed }
+
+  add(kinds: ThingKind | readonly ThingKind[], mean: number, spot: (r: Rng, kind: ThingKind, copy: number) => Spot | null, free = this.free, tries = TRIES): void {
+    const rule = this.count++
+    for (let copy = 0; copy < Math.ceil(mean * SPARE); copy++) {
+      const r = new Rng(...this.seed, rule, copy), need = (copy + r.next()) / mean, kind = typeof kinds === 'string' ? kinds : r.pick(kinds), v = r.int(0, 999)
+      for (let t = 0; t < tries; t++) {
+        const s = spot(r, kind, copy)
+        if (!s) continue
+        const one: Candidate = { kind, x: round(s.at[0]), y: round(s.at[1]), turn: round(s.turn), v, need }, circles = circlesOf(one)
+        if (circles.some(c => this.taken.some(k => dist(c.at, k.at) < c.r + k.r) || !free(c))) continue
+        this.items.push(one)
+        this.taken.push(...circles)
+        break
+      }
+    }
+  }
+}
+const round = (v: number) => Math.round(v * 1000) / 1000
+
+interface Deck { f: Frame; length: number; half: number; z0: number }
+
+/** Things of a city for one seed, relief and road width. Every place is worked out once. */
+export class ThingLayer {
+  private readonly city: City
+  private readonly ground: Ground
+  private readonly ways: Ways
+  private readonly seed: number
+  private readonly wider: number
+  private readonly obstacles: Obstacles
+  private readonly decks: Deck[]
+  private readonly houses = new Map<number, { kind: Kind; items: Candidate[]; door: Circle | null }>()
+  private readonly open: [place: string, items: Candidate[]][]
+
+  constructor(city: City, ground: Ground, ways: Ways, options: StyleOptions) {
+    this.city = city
+    this.ground = ground
+    this.ways = ways
+    this.seed = options.seed
+    this.wider = Math.max(0, (city.roadWidth * (options.roads.width - 1)) / 2)
+    this.obstacles = obstaclesOf(city)
+    this.decks = city.piers.map(p => { const [land, sea] = pierLine(p, ground); return { f: new Frame(land, sub(sea, land)), length: dist(land, sea), half: pierHalf(p), z0: ground.height(...land) + 0.12 } })
+    this.open = [
+      ...this.decks.map((d, i): [string, Candidate[]] => [`p${i}`, ground.contains(...d.f.pt(d.length, 0)) ? this.pier(d, i) : []]),
+      ...city.squares.map((s, i): [string, Candidate[]] => [`s${i}`, this.square(s, i)]),
+      ...city.circuits.filter(c => c.role === 'city').flatMap(c => c.gates).map((g, i): [string, Candidate[]] => [`g${i}`, this.gate(g.pos, g.dir, g.roadWidth, i)]),
+      ...this.shores(),
+      ...city.roads.flatMap((_, i) => this.road(i)),
+      ...city.greens.map((g, i): [string, Candidate[]] => [`k${i}`, this.park(g, i)]),
+      ...city.fields.map((f, i): [string, Candidate[]] => [`f${i}`, this.field(f, i)]),
+    ]
+  }
+
+  /** Everything that stands in the city now. Places changed by the user come first and are taken as they are. */
+  lay(kinds: readonly Kind[], options: StyleOptions, edits: Edits, trees: readonly Circle[]): PlacedThing[] {
+    const { amount, kinds: of } = options.things, out: PlacedThing[] = [], room = new Room(), light = new Room()
+    const put = (place: string, t: Thing) => { out.push({ kind: t.kind, x: t.x, y: t.y, turn: t.turn, v: t.v, ...(t.up === undefined ? {} : { up: t.up }), place, z: this.level(t) }) }
+    for (const [place, list] of Object.entries(edits.places)) for (const t of list) { put(place, t); for (const c of circlesOf(t)) room.take(c, place) }
+    for (const t of trees) room.take(t, 'tree')
+    const houses = this.city.houses.map(h => ({ h, ...this.house(h, kinds[h.id] ?? h.role) }))
+    for (const { door } of houses) if (door) room.take(door, 'door')
+    const fill = (place: string, items: readonly Candidate[], factor: number) => {
+      if (place in edits.places) return
+      for (const t of items) {
+        if (t.need >= factor * (of[t.kind] ?? 1)) continue
+        const circles = circlesOf(t)
+        if (circles.some(c => room.taken(c, place))) continue
+        // One lamp is enough for a stretch of street.
+        if (t.kind === 'lamp') { const glow = { at: [t.x, t.y] as Pt, r: LIGHT / 2 }; if (light.taken(glow, '')) continue; light.take(glow, place) }
+        for (const c of circles) room.take(c, place)
+        put(place, t)
+      }
+    }
+    const [near, rest] = [this.open.filter(([p]) => 'psg'.includes(p[0]!)), this.open.filter(([p]) => !'psg'.includes(p[0]!))]
+    for (const [place, items] of near) fill(place, items, amount)
+    for (const { h, items } of houses) fill(`h${h.id}`, items, amount * (edits.districts[h.district]?.things ?? 1))
+    for (const [place, items] of rest) fill(place, items, amount)
+    return out
+  }
+
+  /** Height a thing stands on: water, the deck of a pier or the lowest ground under it. */
+  private level(t: Thing): number {
+    if (t.up !== undefined) return round(this.ground.height(t.x, t.y) + t.up)
+    if (thing(t.kind).water) return WATER_LEVEL
+    for (const d of this.decks) {
+      const a = t.x - d.f.at[0], b = t.y - d.f.at[1], x = a * d.f.dir[0] + b * d.f.dir[1], y = b * d.f.dir[0] - a * d.f.dir[1]
+      if (x > 0.2 && x < d.length && Math.abs(y) < d.half) return round(d.z0 + (DECK - d.z0) * Math.min(1, x / 4))
+    }
+    return round(Math.min(...circlesOf(t).flatMap(({ at: [x, y], r }) => (r < 0.5 ? [[0, 0]] : [[r, 0], [-r, 0], [0, r], [0, -r]]).map(([a, b]) => this.ground.height(x + a! * 0.8, y + b! * 0.8)))))
+  }
+
+  private readonly land = ({ at, r }: Circle): boolean => this.ground.contains(...at) && this.obstacles.free(at, r, { wider: this.wider })
+
+  private house(h: Building, kind: Kind): { items: Candidate[]; door: Circle | null } {
+    const known = this.houses.get(h.id)
+    if (known?.kind === kind) return known
+    const { ring, edges } = tidy(h.ring, h.edges), grand = isLandmark(kind), entry = grand ? null : doorOf(h, this.seed, kind), front = entry?.edge ?? -1, gap = grand ? 1.7 : 0.12
+    const sides = edges.map((e, i) => {
+      const a = ring[i]!, b = ring[(i + 1) % ring.length]!, n = outward(a, b), len = dist(a, b), out = Math.max(1, Math.min(2.5, e.clearance / 2)), street = this.ways.street(add(lerp(a, b, 0.5), scale(n, out))) > 0.2
+      const yard = !street && i !== front && e.clearance > 2
+      // A third of a street stays free for carts; a yard may be filled up to the middle.
+      return { i, a, n, len, d: unit(sub(b, a)), yard, reach: grand ? (kind === 'castle' && e.clearance > 11 ? 24 : Math.min(11, e.clearance * 0.8)) : yard ? Math.min(6.5, e.clearance * 0.48) : street ? Math.min(2.7, e.clearance * 0.34) : Math.min(4, e.clearance * 0.4) }
+    }).filter(s => s.len > 1.2 && s.reach > 0.7)
+    const yards = sides.filter(s => s.yard), walls = sides.filter(s => s.i !== front), door = sides.find(s => s.i === front)
+    // Without a yard its things go to a side wall, and as a last resort to the street.
+    const zones: Record<Zone, typeof sides> = { front: door ? [door] : walls, yard: yards.length ? yards : walls.length ? walls : door ? [door] : [], wall: walls.length ? walls : door ? [door] : [] }
+    const corner = new Corner(this.land, this.seed, h.id, 200)
+    const list = [...AT_BUILDING[kind], ...(h.district < 0 && ['house', 'mill', 'stable'].includes(kind) ? RURAL : [])]
+    for (const { zone, kinds, mean } of list) corner.add(kinds, mean, (r, k) => {
+      const from = zones[zone], s = from.length ? choose(from, r) : null, [deep, long] = thing(k).half
+      if (!s || s.len < long * 2 + 0.2) return null
+      const counter = s.i === front && COUNTER.has(kind) ? 0.65 : 0, near = gap + counter + deep, spare = s.reach - near - deep
+      if (spare < 0) return null
+      const x = r.range(long + 0.1, s.len - long - 0.1), off = near + spare * r.next() ** (kind === 'castle' ? 1 : 2)
+      if (s.i === front && entry) {
+        if (Math.abs(x - entry.x) < long + entry.width / 2 + 0.4) return null
+        if (GATED.has(kind) && entry.slot && Math.abs(x - (entry.slot[0] + entry.slot[1]) / 2) < long + 1.6) return null
+      }
+      return { at: [s.a[0] + s.d[0] * x + s.n[0] * off, s.a[1] + s.d[1] * x + s.n[1] * off], turn: angle(s.n) + r.range(-0.06, 0.06) }
+    })
+    const made = { kind, items: corner.items, door: door && entry ? { at: [door.a[0] + door.d[0] * entry.x + door.n[0], door.a[1] + door.d[1] * entry.x + door.n[1]] as Pt, r: 0.75 } : null }
+    this.houses.set(h.id, made)
+    return made
+  }
+
+  private pier(d: Deck, id: number): Candidate[] {
+    const { f, length: L, half } = d, corner = new Corner(this.land, this.seed, id, 201), sea = angle(f.dir)
+    const deep = (p: Pt) => this.ground.contains(...p) && this.ground.height(...p) < WATER_LEVEL - 0.6
+    /** On the planks, with a way left along the pier. */
+    const onDeck = ({ at, r }: Circle) => { const a = at[0] - f.at[0], b = at[1] - f.at[1], x = a * f.dir[0] + b * f.dir[1], y = b * f.dir[0] - a * f.dir[1]; return x > 4.2 && x + r < L && Math.abs(y) + r < half + 0.02 }
+    corner.add('crane', 0.7, r => ({ at: f.pt(-r.range(2.5, 7), (r.chance(0.5) ? 1 : -1) * r.range(4.4, 11)), turn: sea }), this.land, 24)
+    const side = (r: Rng, kind: ThingKind) => { const s = r.chance(0.5) ? 1 : -1; return { at: f.pt(r.range(4.6, L - 0.6), s * (half - thing(kind).half[0] - 0.02)), turn: sea + (s > 0 ? -1 : 1) * (Math.PI / 2) } }
+    corner.add('lamp', 0.75, () => ({ at: f.pt(L - 0.35, -half + 0.3), turn: sea }), onDeck, 1)
+    corner.add('derrick', 0.35, r => ({ at: f.pt(r.range(L * 0.55, L - 1.4), half - 0.75), turn: sea + Math.PI / 2 }), onDeck)
+    corner.add(['crate', 'crate', 'barrel', 'barrel', 'sacks', 'ropes', 'creels', 'baskets'], Math.min(9, L / 5), side, onDeck)
+    corner.add(['boat', 'boat', 'ship'], Math.min(3, L / 14), (r, kind) => { const s = r.chance(0.5) ? 1 : -1, [w, l] = thing(kind).half; return { at: f.pt(r.range(l + 5, Math.max(l + 5.1, L + 2 - l)), s * (half + 0.45 + w)), turn: sea + Math.PI / 2 + (r.chance(0.5) ? Math.PI : 0) } }, c => deep(c.at))
+    // Goods wait on the shore.
+    const shore = (r: Rng): Spot => ({ at: f.pt(-r.range(1.5, 13), r.range(-13, 13)), turn: sea + r.range(-0.4, 0.4) + (r.chance(0.3) ? Math.PI / 2 : 0) })
+    for (const [k, n] of [['crates', 3.4], ['bales', 2], ['barrels', 2.2], ['nets', 1], ['fishrack', 0.8], ['anchor', 0.5], ['ropes', 0.5], ['cart', 0.5], ['handcart', 0.6], ['sacks', 1], ['crate', 1.5], ['creels', 0.6], ['lamp', 0.5]] as const) corner.add(k, n, shore, this.land, 12)
+    return corner.items
+  }
+
+  private square(ring: Ring, id: number): Candidate[] {
+    const middle = centroid(ring), r0 = new Rng(this.seed, 202, id), xs = ring.map(p => p[0]), ys = ring.map(p => p[1]), spots: Spot[] = []
+    const inside = ({ at, r }: Circle) => pointInRing(at, ring) && this.obstacles.free(at, r + 0.3, { squares: true })
+    for (let x = Math.min(...xs); x < Math.max(...xs); x += 7) for (let y = Math.min(...ys); y < Math.max(...ys); y += 7) { const at: Pt = [x + r0.range(0, 1.6), y + r0.range(0, 1.6)]; if (pointInRing(at, ring)) spots.push({ at, turn: angle(sub(middle, at)) }) }
+    // The order is shuffled, so fewer stalls are spread over the whole square.
+    spots.sort((a, b) => hash(this.seed, a.at[0], a.at[1]) - hash(this.seed, b.at[0], b.at[1]))
+    const corner = new Corner(inside, this.seed, id, 202), stalls = Math.min(16 + spots.length * 0.1, spots.length * 0.62)
+    corner.add('stall', Math.max(0.5, stalls), (_, __, copy) => spots[copy] ?? null, inside, 1)
+    const placed = corner.items.slice(), any = (r: Rng): Spot => { const e = r.int(0, ring.length - 1), at = lerp(lerp(ring[e]!, ring[(e + 1) % ring.length]!, r.range(0.08, 0.92)), middle, r.range(0.06, 0.2)); return { at, turn: angle(sub(middle, at)) } }
+    if (placed.length) corner.add(['crate', 'crates', 'barrel', 'baskets', 'sacks', 'handcart'], placed.length * 0.55, r => { const s = r.pick(placed), t = s.turn + Math.PI + r.range(-0.5, 0.5); return { at: [s.x + Math.cos(t) * r.range(2.4, 3.2), s.y + Math.sin(t) * r.range(2.4, 3.2)], turn: s.turn } })
+    const size = Math.min(3, spots.length / 12)
+    for (const [k, n] of [['board', 0.9], ['pillory', 0.6], ['lamp', 2 + size], ['bench', 1.5 + size], ['cart', 0.6 + size / 2], ['wagon', 0.4 + size / 4], ['produce', 0.6 + size / 2], ['tub', 1 + size]] as const) corner.add(k, n, any)
+    return corner.items
+  }
+
+  private gate(pos: Pt, dir: Pt, width: number, id: number): Candidate[] {
+    const corner = new Corner(this.land, this.seed, id, 203), f = new Frame(pos, dir), half = width / 2 + this.wider
+    /** Beside the road, facing it; `out` is the way from the gate, negative inside. */
+    const beside = (from: number, to: number, away: number) => (r: Rng, k: ThingKind): Spot => { const s = r.chance(0.5) ? 1 : -1; return { at: f.pt(r.range(from, to), s * (half + 0.8 + thing(k).half[0] + r.range(0, away))), turn: angle(dir) - (s * Math.PI) / 2 + r.range(-0.15, 0.15) } }
+    for (const [k, n] of [['signpost', 0.9], ['barricade', 1.2], ['wagon', 0.7], ['cart', 0.6], ['hitch', 0.5], ['trough', 0.5], ['shrine', 0.4]] as const) corner.add(k, n, beside(17.5, 36, 3))
+    corner.add('tent', 1.4, beside(22, 46, 14)); corner.add('campfire', 0.8, beside(22, 46, 10)); corner.add(['haystack', 'crates', 'barrel'], 0.8, beside(22, 46, 10))
+    for (const [k, n] of [['brazier', 0.8], ['weapons', 0.8], ['lamp', 1], ['barrel', 0.6], ['crates', 0.5], ['bench', 0.5]] as const) corner.add(k, n, beside(-34, -17.5, 3))
+    return corner.items
+  }
+
+  /** Banks of rivers and the coast near houses, piece by piece. */
+  private shores(): [string, Candidate[]][] {
+    const out: [string, Candidate[]][] = [], PIECE = 40, piece = (key: string, id: number, q: Pt, land: Pt) => {
+      if (this.obstacles.houseEdges.distance(add(q, scale(land, 6)), 38) === Infinity || !this.ground.contains(...q)) return
+      const corner = new Corner(this.land, this.seed, id, 204, key.charCodeAt(0)), f = new Frame(q, land), water = angle(land) + Math.PI
+      corner.add(['boat', 'boat', 'ship'], 0.45, (r, k) => ({ at: f.pt(-thing(k).half[0] - r.range(1.6, 3.4), r.range(-14, 14)), turn: water }), c => this.ground.contains(...c.at) && this.ground.height(...c.at) < WATER_LEVEL - 0.45 && this.obstacles.offLines(c.at, c.r + 0.8))
+      corner.add(['nets', 'fishrack', 'creels', 'ropes', 'handcart', 'logs', 'barrel', 'bench', 'laundry'], 0.75, r => ({ at: f.pt(r.range(3, 7.5), r.range(-16, 16)), turn: water + r.range(-0.2, 0.2) }))
+      if (corner.items.length) out.push([key, corner.items])
+    }
+    const walk = (pts: readonly Pt[], each: (q: Pt, d: Pt) => void) => { let left = PIECE / 2; for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i]!, b = pts[i + 1]!, l = dist(a, b); for (; left < l; left += PIECE) each(lerp(a, b, left / l), unit(sub(b, a))); left -= l } }
+    this.city.rivers.forEach((v, i) => { let n = 0; walk(v.pts, (q, d) => { for (const s of [1, -1]) { const land: Pt = [-d[1] * s, d[0] * s]; piece(`b${i}-${n}`, i * 5000 + n, add(q, scale(land, v.width / 2)), land); n++ } }) })
+    this.city.water.forEach((ring, i) => { let n = 0; walk([...ring, ring[0]!], (q, d) => { piece(`c${i}-${n}`, i * 5000 + n, q, [d[1], -d[0]]); n++ }) })
+    return out
+  }
+
+  private road(id: number): [string, Candidate[]][] {
+    const { pts, width } = this.city.roads[id]!, out: [string, Candidate[]][] = [], PIECE = 78, half = width / 2 + this.wider
+    let from = 0, piece = 0, corner = new Corner(this.land, this.seed, id, 205, 0)
+    const total = pts.slice(1).reduce((s, p, i) => s + dist(p, pts[i]!), 0)
+    /** Point beside the road at a distance from its start. */
+    const beside = (s: number, side: number, off: number): Spot | null => {
+      for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i]!, b = pts[i + 1]!, l = dist(a, b); if (s > l) { s -= l; continue } const d = unit(sub(b, a)), n: Pt = [-d[1] * side, d[0] * side]; return { at: add(lerp(a, b, s / l), scale(n, half + off)), turn: angle(n) + Math.PI } }
+      return null
+    }
+    for (; from < total; from += PIECE, piece++) {
+      corner = new Corner(this.land, this.seed, id, 205, piece)
+      const start = from, mid = beside(Math.min(total, start + PIECE / 2), 1, 0)
+      if (mid && this.ways.town(mid.at)) corner.add('lamp', 3, (_, __, copy) => beside(start + ((copy * 26) % PIECE) + 6, (copy + piece) % 2 ? 1 : -1, 0.78), c => this.land(c) && this.obstacles.houseEdges.distance(c.at, 0.7) === Infinity, 1)
+      else {
+        const any = (off: number) => (r: Rng, k: ThingKind) => beside(start + r.range(0, PIECE), r.chance(0.5) ? 1 : -1, off + thing(k).half[0])
+        corner.add('milestone', 0.35, any(1)); corner.add('shrine', 0.14, any(1.6)); corner.add('signpost', 0.08, any(1.2)); corner.add(['cart', 'logs', 'haystack', 'campfire'], 0.12, any(1.8))
+      }
+      if (corner.items.length) out.push([`r${id}-${piece}`, corner.items])
+    }
+    return out
+  }
+
+  private park(ring: Ring, id: number): Candidate[] {
+    const c = centroid(ring), corner = new Corner(o => pointInRing(o.at, ring) && this.land(o), this.seed, id, 206), size = Math.min(4, ring.reduce((s, p) => s + dist(p, c), 0) / ring.length / 14)
+    const any = (r: Rng): Spot => { const k = r.int(0, ring.length - 1), at = lerp(c, lerp(ring[k]!, ring[(k + 1) % ring.length]!, r.next()), r.range(0.2, 0.9)); return { at, turn: angle(sub(c, at)) } }
+    for (const [k, n] of [['bench', 2], ['tub', 1], ['lamp', 1], ['hives', 0.4], ['target', 0.3], ['board', 0.2]] as const) corner.add(k, n * size, any)
+    return corner.items
+  }
+
+  private field(ring: Ring, id: number): Candidate[] {
+    const c = centroid(ring), corner = new Corner(o => pointInRing(o.at, ring) && this.land(o), this.seed, id, 207)
+    const any = (r: Rng): Spot => ({ at: lerp(c, r.pick(ring), r.range(0, 0.75)), turn: r.range(0, 6.28) })
+    for (const [k, n] of [['scarecrow', 0.14], ['sheaves', 0.5], ['haystack', 0.16], ['plough', 0.06], ['cart', 0.05]] as const) corner.add(k, n, any)
+    return corner.items
+  }
+}
+
+/** Random side, longer ones more often. */
+function choose<T extends { len: number }>(sides: readonly T[], r: Rng): T {
+  let left = r.next() * sides.reduce((s, e) => s + e.len, 0)
+  return sides.find(e => (left -= e.len) < 0) ?? sides[0]!
+}
+
+/** Taken circles, sorted into map cells. */
+class Room {
+  private readonly cells = new Map<number, (Circle & { place: string })[]>()
+  private readonly size = 9
+  take(c: Circle, place: string): void { const k = this.key(Math.floor(c.at[0] / this.size), Math.floor(c.at[1] / this.size)), l = this.cells.get(k), one = { ...c, place }; if (l) l.push(one); else this.cells.set(k, [one]) }
+  /** True when something of another place is in the way. */
+  taken(c: Circle, place: string): boolean {
+    const i = Math.floor(c.at[0] / this.size), j = Math.floor(c.at[1] / this.size)
+    for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) for (const o of this.cells.get(this.key(a, b)) ?? []) if (o.place !== place && dist(o.at, c.at) < o.r + c.r) return true
+    return false
+  }
+  private key(i: number, j: number): number { return (i + 32768) * 65536 + j + 32768 }
+}
+
+/** Trunks and bushes, which things keep away from. */
+export const trunksOf = (trees: readonly TreeBatch[]): Circle[] => trees.flatMap(({ kind, data }) => Array.from({ length: data.length / 6 }, (_, i): Circle => ({ at: [data[i * 6]!, data[i * 6 + 1]!], r: kind === 'bush' ? data[i * 6 + 3]! * 0.42 : 0.35 })))
