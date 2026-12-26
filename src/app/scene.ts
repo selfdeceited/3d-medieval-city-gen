@@ -8,6 +8,7 @@ import type { Pt, Ring } from '../core/geom.ts'
 import { CELL, offsetRing, type MaterialId, type MeshArrays, type MeshPart } from '../core/mesh.ts'
 import type { StyleOptions } from '../core/options.ts'
 import type { CityInfo, GroundMaps } from './protocol.ts'
+import { Solid, type World } from '../core/walk.ts'
 import { daylight } from './sky.ts'
 import { Terrain } from './terrain.ts'
 import { surface } from './textures.ts'
@@ -46,6 +47,11 @@ export class CityScene {
   /** Pixels on the right covered by the panel; the view is centred in what is left. */
   private inset = 0
   private flight: { from: THREE.Vector3; to: THREE.Vector3; fromTarget: THREE.Vector3; toTarget: THREE.Vector3; start: number } | null = null
+  private trunkList: { x: number; y: number; r: number }[] = []
+  private readonly solids = new WeakMap<THREE.BufferGeometry, Solid>()
+  private onFoot = false
+  /** Called before every frame with the seconds since the last one. */
+  onStep: ((seconds: number) => void) | null = null
   onFrame: ((ms: number) => void) | null = null
 
   constructor(canvas: HTMLCanvasElement) {
@@ -86,7 +92,7 @@ export class CityScene {
     new ResizeObserver(() => this.resize()).observe(canvas)
     this.resize()
     let last = performance.now()
-    this.renderer.setAnimationLoop(now => { this.frame(now); this.onFrame?.(now - last); last = now })
+    this.renderer.setAnimationLoop(now => { this.onStep?.((now - last) / 1000); this.frame(now); this.onFrame?.(now - last); last = now })
   }
 
   private resize(): void {
@@ -170,6 +176,7 @@ export class CityScene {
     this.root.remove(this.city)
     release(this.city)
     this.city = city
+    this.trunkList = meshes.trees.flatMap(t => (t.kind === 'bush' ? [] : Array.from({ length: t.data.length / 6 }, (_, i) => ({ x: t.data[i * 6]!, y: t.data[i * 6 + 1]!, r: 0.05 * t.data[i * 6 + 3]! }))))
     this.root.add(city)
     this.details = details
     this.dirty = true
@@ -195,6 +202,50 @@ export class CityScene {
     this.details = this.details.filter(d => !old.has(d.mesh))
     for (const p of parts) this.city.add(this.part(p, true, this.details))
     this.dirty = true
+  }
+
+  set walking(on: boolean) {
+    this.onFoot = on
+    this.flight = null
+    this.controls.enabled = !on
+    this.camera.fov = on ? 65 : 42
+    this.dirty = true
+  }
+
+  standAt(eye: THREE.Vector3, sight: THREE.Vector3): void {
+    this.camera.position.copy(eye)
+    // Light and shadows follow the target.
+    this.controls.target.copy(eye).addScaledVector(sight, 12)
+    this.camera.lookAt(this.controls.target)
+    this.dirty = true
+  }
+
+  /** The city as something to walk in. Always the models on screen, edits included. */
+  world(shore: number): World {
+    let asked = 0
+    return {
+      shore, level: (x, y) => this.terrain!.height(x, y), inside: (x, y) => this.terrain!.contains(x, y, 2),
+      trunks: (x, y) => this.trunkList.filter(t => Math.abs(t.x - x) < 3 && Math.abs(t.y - y) < 3),
+      solids: (x, y) => {
+        const out: Solid[] = [], frame = this.renderer.info.render.frame
+        for (const o of this.city.children) {
+          if (!o.userData.solid) continue
+          const g = (o as THREE.Mesh).geometry
+          if (!g.boundingBox) g.computeBoundingBox()
+          const b = g.boundingBox!, gap = Math.max(b.min.x - x, x - b.max.x, b.min.y - y, y - b.max.y)
+          if (gap > 40) continue
+          let s = this.solids.get(g)
+          if (!s) {
+            // Parts further away are prepared ahead, one per frame.
+            if (gap > 3 && asked === frame) continue
+            if (gap > 3) asked = frame
+            this.solids.set(g, (s = new Solid({ positions: g.attributes.position!.array, indices: g.index!.array }, (u, v) => this.terrain!.height(u, v))))
+          }
+          if (gap <= 1) out.push(s)
+        }
+        return out
+      },
+    }
   }
 
   /** Map point under a screen position and the direction of sight over the map; null over the sky. */
@@ -301,14 +352,14 @@ export class CityScene {
       if (t === 1) this.flight = null
       this.dirty = true
     }
-    this.controls.update()
+    if (!this.onFoot) this.controls.update()
     if (!this.dirty) return
     this.dirty = false
     this.light()
     const eye = this.camera.position
     for (const d of this.details) d.mesh.visible = Math.hypot(d.centre.x - eye.x, eye.y, d.centre.z - eye.z) < DETAIL_RANGE + CELL / 2
     this.dome.position.copy(eye)
-    this.camera.near = Math.max(0.3, this.camera.position.distanceTo(this.controls.target) / 200)
+    this.camera.near = this.onFoot ? 0.12 : Math.max(0.3, this.camera.position.distanceTo(this.controls.target) / 200)
     this.camera.updateProjectionMatrix()
     this.renderer.render(this.scene, this.camera)
   }
@@ -317,7 +368,8 @@ export class CityScene {
     const d = daylight(this.hour), target = this.controls.target
     this.sun.color.copy(d.sunColour); this.sun.intensity = d.sunIntensity
     this.sky.color.copy(d.skyColour); this.sky.groundColor.copy(d.groundColour); this.sky.intensity = d.skyIntensity
-    this.night.value = d.night * 2.4
+    // Up close the same glow would burn out the window bars.
+    this.night.value = d.night * (this.onFoot ? 0.9 : 2.4)
     const u = this.dome.material.uniforms
     u.top!.value.copy(d.top); u.horizon!.value.copy(d.horizon); u.below!.value.copy(d.below)
     if (!this.info) return

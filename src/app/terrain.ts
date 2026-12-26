@@ -56,8 +56,15 @@ export class Terrain {
   /** Surface height at a map point. */
   height(x: number, y: number): number {
     const { x0, y0, cell, nx, ny } = this.shape, u = Math.max(0, Math.min(nx - 1.001, (x - x0) / cell)), v = Math.max(0, Math.min(ny - 1.001, (y - y0) / cell))
-    const i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j, h = (a: number, b: number) => this.heights[b * nx + a]!
-    return (h(i, j) * (1 - s) + h(i + 1, j) * s) * (1 - t) + (h(i, j + 1) * (1 - s) + h(i + 1, j + 1) * s) * t
+    const i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j, k = j * nx + i, h = this.heights
+    const a = h[k]!, b = h[k + 1]!, c = h[k + nx]!, d = h[k + nx + 1]!
+    // The same diagonal split as in the mesh and in core/ground.ts.
+    return s >= t ? a + (b - a) * s + (d - b) * t : a + (d - c) * s + (c - a) * t
+  }
+
+  contains(x: number, y: number, margin: number): boolean {
+    const { x0, y0, cell, nx, ny } = this.shape
+    return x > x0 + margin && y > y0 + margin && x < x0 + (nx - 1) * cell - margin && y < y0 + (ny - 1) * cell - margin
   }
 
   paint(maps: { town: THREE.Texture; all: THREE.Texture }, water: string): void {

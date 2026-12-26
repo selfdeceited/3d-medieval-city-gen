@@ -10,15 +10,16 @@ import { Engine } from './engine.ts'
 import { plural } from './form.ts'
 import { settingsPanel } from './panel.ts'
 import { CityScene } from './scene.ts'
+import { Walk } from './walk.ts'
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!
 // Address parameters open a given view: city, preset, hour, view=eyeX,eyeY,eyeZ,targetX,targetY,targetZ in map metres,
-// visit=kind[,number] to stand before a building of that kind.
+// visit=kind[,number] to look at a building of that kind, walk to start on foot there.
 const query = new URLSearchParams(location.search)
 const options = structuredClone(PRESETS.find(p => p.id === query.get('preset'))?.options ?? defaultOptions())
 const scene = new CityScene($<HTMLCanvasElement>('#view')), engine = new Engine(scene, options)
 
-const notice = $('#notice'), busy = $('#busy')
+const walk = new Walk(scene), notice = $('#notice'), busy = $('#busy')
 const warn = (message: string) => { notice.querySelector('p')!.textContent = message; notice.hidden = false }
 notice.querySelector('button')!.onclick = () => { notice.hidden = true }
 let busyTimer = 0
@@ -32,10 +33,13 @@ engine.onError = warn
 engine.onBuilt = ms => {
   showCounts()
   card.refresh()
+  walk.settle(engine.info!.plots)
+  $<HTMLButtonElement>('#walk').disabled = false
   const v = query.get('view')?.split(',').map(Number)
   if (v?.length === 6 && !('built' in window)) scene.lookFrom(new THREE.Vector3(v[0], v[2], -v[1]!), new THREE.Vector3(v[3], v[5], -v[4]!), false)
   const [kind, nth] = (query.get('visit') ?? '').split(',')
-  if (isKind(kind) && !('built' in window)) { const id = ofKind(kind)[Number(nth ?? 0)]; if (id !== undefined) { const p = engine.info!.plots[id]!; scene.visit(p.door, p.front, false) } }
+  if (isKind(kind) && !('built' in window)) { const id = ofKind(kind)[Number(nth ?? 0)]; if (id !== undefined) { const p = engine.info!.plots[id]!; if (query.has('walk')) card.open(id); scene.visit(p.door, p.front, false) } }
+  if (query.has('walk') && !('built' in window)) startWalk()
   Object.assign(window, { built: ms })
 }
 
@@ -50,7 +54,10 @@ async function open(next: Promise<Source>): Promise<void> {
     next.catch(() => {})
     throw new Error('Город не открыт. Сохраните правки кнопкой «Сохранить» и попробуйте снова.')
   }
-  const s = await next, info = await engine.load(s.name, s.text, s.project && { options: s.project.options, edits: s.project.edits })
+  const s = await next
+  walk.stop()
+  $<HTMLButtonElement>('#walk').disabled = true
+  const info = await engine.load(s.name, s.text, s.project && { options: s.project.options, edits: s.project.edits })
   source = s
   saved = JSON.stringify(engine.edits)
   card.close()
@@ -115,11 +122,11 @@ window.addEventListener('pointerup', e => {
   const p = press
   press = null
   // A drag moves the map; only a still click selects.
-  if (!p || p.id !== e.pointerId || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 4) return
+  if (walk.active || !p || p.id !== e.pointerId || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 4) return
   const hit = scene.pick(e.clientX, e.clientY), id = hit && plotAt(hit.at, hit.sight)
   if (id === null) card.close(); else select(id)
 })
-window.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) card.close() })
+window.addEventListener('keydown', e => { if (e.key === 'Escape' && !walk.active && !document.querySelector('dialog[open]')) card.close() })
 window.addEventListener('beforeunload', e => { if (unsaved()) e.preventDefault() })
 
 $('#save').onclick = () => {
@@ -136,6 +143,31 @@ const hour = $<HTMLInputElement>('#hour')
 cityDialog(open)
 $('#overview').onclick = () => scene.overview()
 
+/** On foot: in front of the selected building, or in the middle of the view. */
+function startWalk(): void {
+  const { plots, centre } = engine.info!, plot = card.id === null ? null : plots[card.id]!, t = scene.controls.target, middle: Pt = [t.x, -t.z]
+  scene.mark(null)
+  const near: Pt = plot ? [plot.door[0] + plot.front[0] * 6, plot.door[1] + plot.front[1] * 6] : middle
+  if (!walk.start(near, plot && plot.door, plots) && !walk.start(centre, null, plots)) warn('Рядом нет свободного места для прогулки. Передвиньте вид к улице.')
+}
+const forward = $('#forward')
+let hintTimer = 0
+$('#walk').onclick = () => { if (walk.active) walk.stop(); else startWalk() }
+walk.onChange = on => {
+  document.body.classList.toggle('walking', on)
+  $('#walk').textContent = on ? 'Закончить прогулку' : 'Прогулка'
+  $('#walk-hint').hidden = !on
+  $('#walk-hint').classList.remove('gone')
+  clearTimeout(hintTimer)
+  if (on) hintTimer = window.setTimeout(() => $('#walk-hint').classList.add('gone'), 9000)
+  forward.hidden = !on || !matchMedia('(pointer: coarse)').matches
+  if (!on) card.close()
+  inset()
+}
+const hold = (on: boolean) => { walk.forward = on; forward.toggleAttribute('data-held', on) }
+forward.onpointerdown = e => { forward.setPointerCapture(e.pointerId); hold(true) }
+forward.onpointerup = forward.onpointercancel = () => hold(false)
+
 function setHour(): void {
   const h = hour.valueAsNumber
   scene.setHour(h)
@@ -146,7 +178,7 @@ hour.oninput = setHour
 if (query.has('hour')) hour.value = query.get('hour')!
 setHour()
 
-const panel = $('#panel'), toggle = $('#toggle-panel'), inset = () => scene.setInset(query.has('bare') || innerWidth < 900 || panel.classList.contains('closed') ? 0 : panel.offsetWidth + 16)
+const panel = $('#panel'), toggle = $('#toggle-panel'), inset = () => scene.setInset(walk.active || query.has('bare') || innerWidth < 900 || panel.classList.contains('closed') ? 0 : panel.offsetWidth + 16)
 toggle.onclick = () => {
   const closed = panel.classList.toggle('closed')
   toggle.textContent = closed ? 'Открыть' : 'Свернуть'
@@ -173,5 +205,5 @@ window.addEventListener('drop', e => {
 })
 
 if (query.has('bare')) document.body.classList.add('bare')
-Object.assign(window, { scene, engine })
+Object.assign(window, { scene, engine, walk })
 open(sample(query.get('city') ?? 'lowfair')).catch((e: Error) => warn(e.message))

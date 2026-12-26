@@ -111,14 +111,14 @@ await Promise.all([
     const before = await facts()
     await page.click('summary:text-is("Заведения")')
     await page.click('#kinds [data-kind=hospital]')
-    await page.waitForTimeout(1100)
+    await page.waitForFunction(() => !window.scene.flight)
     check('the list leads to a hospital', await title() === 'Больница' && await shown())
     await page.screenshot({ path: `${out}/hospital.png` })
     // A click on the picture itself, at the projected top of the wall of the first carpenter.
     await page.click('#close-card')
     check('the card closes', !await shown())
     await page.click('#kinds [data-kind=carpenter]')
-    await page.waitForTimeout(1100)
+    await page.waitForFunction(() => !window.scene.flight)
     const id = await page.evaluate(() => {
       const { engine, scene } = window, [id] = [...engine.facts].find(([k]) => { const p = engine.info.plots[k].door, t = scene.controls.target; return Math.hypot(p[0] - t.x, -p[1] - t.z) < 0.1 })
       return id
@@ -162,6 +162,32 @@ await Promise.all([
     await page.click('#open-city')
     await rebuilt(() => page.setInputFiles('#file', `${out}/project.json`))
     check('a project returns the city with its edits', await name() === 'Lowfair' && JSON.stringify(await facts()) === JSON.stringify(now))
+  }),
+  scenario('walking', async ({ page }) => {
+    const pose = () => page.evaluate(() => ({ at: window.walk.at, eye: window.scene.camera.position.y, ground: window.walk.at && window.scene.terrain.height(...window.walk.at), look: window.scene.camera.getWorldDirection(window.scene.camera.position.clone()).toArray() }))
+    const gap = (a, b) => Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]), hold = async (key, ms) => { await page.keyboard.down(key); await page.waitForTimeout(ms); await page.keyboard.up(key); await page.waitForTimeout(250) }
+    await page.click('summary:text-is("Заведения")')
+    await page.click('#kinds [data-kind=smithy]')
+    await page.waitForFunction(() => !window.scene.flight)
+    await page.click('#walk')
+    await page.waitForTimeout(300)
+    const start = await pose()
+    check('the walk starts at eye level and hides the panels', Math.abs(start.eye - start.ground - 1.7) < 0.6 && !await page.isVisible('#panel') && !await page.isVisible('#card'))
+    await page.screenshot({ path: `${out}/walk.png` })
+    await hold('KeyW', 3000)
+    const wall = await pose()
+    await hold('KeyW', 1000)
+    const inside = p => page.evaluate(([x, y]) => window.engine.info.plots.some(({ ring }) => { let c = false; ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]; if (a[1] > y !== b[1] > y && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) c = !c }); return c }), p.at)
+    check('a wall stops the walker', gap(start, wall) > 1 && !await inside(await pose()), `${gap(start, wall).toFixed(1)} m`)
+    await hold('KeyS', 1500)
+    check('keys move the walker', gap(wall, await pose()) > 1, `${gap(wall, await pose()).toFixed(1)} m`)
+    const before = await pose()
+    await page.mouse.move(800, 400); await page.mouse.down(); await page.mouse.move(1000, 380, { steps: 5 }); await page.mouse.up()
+    check('the mouse looks around', Math.abs((await pose()).look[0] - before.look[0]) + Math.abs((await pose()).look[2] - before.look[2]) > 0.1)
+    await page.evaluate(() => document.exitPointerLock())
+    await page.click('#walk')
+    await page.waitForFunction(() => !window.scene.flight)
+    check('the end returns the overview', await page.evaluate(() => !window.walk.active && window.scene.controls.enabled && window.scene.camera.fov === 42) && await page.isVisible('#panel'))
   }),
   live && scenario('live MFCG', async ({ page, name, rebuilt }) => {
     await page.click('#open-city')
