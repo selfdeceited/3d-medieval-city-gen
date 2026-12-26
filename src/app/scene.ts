@@ -4,7 +4,8 @@ import { treeGeometry } from '../build/environment/treeGeometry.ts'
 import type { CityMeshes, TreeBatch } from '../build/result.ts'
 import { linear } from '../core/colour.ts'
 import type { GroundGrid } from '../core/ground.ts'
-import { CELL, type MaterialId, type MeshArrays } from '../core/mesh.ts'
+import type { Pt, Ring } from '../core/geom.ts'
+import { CELL, offsetRing, type MaterialId, type MeshArrays, type MeshPart } from '../core/mesh.ts'
 import type { StyleOptions } from '../core/options.ts'
 import type { CityInfo, GroundMaps } from './protocol.ts'
 import { daylight } from './sky.ts'
@@ -36,6 +37,8 @@ export class CityScene {
   private readonly staging = new THREE.Scene()
   private readonly pixel = new THREE.WebGLRenderTarget(1, 1)
   private revision = 0
+  private fence: THREE.Mesh | null = null
+  private readonly glow = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false, toneMapped: false })
   private groundMaps: { town: THREE.Texture; all: THREE.Texture } | null = null
   private info: CityInfo | null = null
   private hour = 15
@@ -117,6 +120,7 @@ export class CityScene {
 
   showCity(info: CityInfo): void {
     this.info = info
+    this.mark(null)
     this.overview(false)
   }
 
@@ -140,14 +144,8 @@ export class CityScene {
       batch.push(mesh)
       if ((bytes += size) > UPLOAD_BYTES) await upload()
     }
-    for (const p of meshes.parts) {
-      const mesh = new THREE.Mesh(geometry(p), this.material(p.material))
-      mesh.castShadow = p.layer === 'base'
-      mesh.receiveShadow = true
-      if (p.layer === 'detail') {
-        const [x, y] = p.cell.split(',').map(Number) as [number, number]
-        details.push({ mesh, centre: new THREE.Vector3((x + 0.5) * CELL, 0, -(y + 0.5) * CELL) })
-      }
+    for (const [i, p] of [...meshes.houses, ...meshes.parts].entries()) {
+      const mesh = this.part(p, i < meshes.houses.length, details)
       await add(mesh, p.positions.length * 10 + p.indices.length * 4)
       if (stale()) break
     }
@@ -176,6 +174,79 @@ export class CityScene {
     this.details = details
     this.dirty = true
   }
+
+  private part(p: MeshPart, houses: boolean, details: typeof this.details): THREE.Mesh {
+    const mesh = new THREE.Mesh(geometry(p), this.material(p.material))
+    mesh.castShadow = p.layer === 'base'
+    mesh.receiveShadow = true
+    mesh.userData = { solid: p.layer === 'base', houses: houses ? p.cell : '' }
+    if (p.layer === 'detail') {
+      const [x, y] = p.cell.split(',').map(Number) as [number, number]
+      details.push({ mesh, centre: new THREE.Vector3((x + 0.5) * CELL, 0, -(y + 0.5) * CELL) })
+    }
+    return mesh
+  }
+
+  /** Swaps the houses of some map cells after an edit. */
+  replaceHouses(cells: readonly string[], parts: readonly MeshPart[]): void {
+    const old = new Set(this.city.children.filter(o => cells.includes(o.userData.houses as string)))
+    this.city.remove(...old)
+    for (const o of old) (o as THREE.Mesh).geometry.dispose()
+    this.details = this.details.filter(d => !old.has(d.mesh))
+    for (const p of parts) this.city.add(this.part(p, true, this.details))
+    this.dirty = true
+  }
+
+  /** Map point under a screen position and the direction of sight over the map; null over the sky. */
+  pick(clientX: number, clientY: number): { at: Pt; sight: Pt } | null {
+    this.root.updateMatrixWorld()
+    const box = this.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster()
+    ray.setFromCamera(new THREE.Vector2(((clientX - box.left) / box.width) * 2 - 1, 1 - ((clientY - box.top) / box.height) * 2), this.camera)
+    const hit = ray.intersectObjects([...this.city.children.filter(o => o.userData.solid), ...(this.terrain ? [this.terrain.group] : [])], true)[0]
+    return hit ? { at: [hit.point.x, -hit.point.z], sight: [ray.ray.direction.x, -ray.ray.direction.z] } : null
+  }
+
+  /** Glowing fence around a building. */
+  mark(ring: Ring | null): void {
+    this.fence?.geometry.dispose()
+    if (this.fence) this.root.remove(this.fence)
+    this.fence = null
+    if (ring && this.terrain) {
+      const wide = offsetRing(ring, () => 0.7), z = wide.map(p => this.terrain!.height(p[0], p[1])), low = Math.min(...z) - 1, high = Math.max(...z) + 4
+      const pos: number[] = [], alpha: number[] = []
+      wide.forEach((a, i) => {
+        const b = wide[(i + 1) % wide.length]!
+        for (const [p, h, t] of [[a, low, 1], [b, low, 1], [b, high, 0], [a, low, 1], [b, high, 0], [a, high, 0]] as const) { pos.push(p[0], p[1], h); alpha.push(0.35, 1, 0.8, t * 0.95) }
+      })
+      const g = new THREE.BufferGeometry()
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+      g.setAttribute('color', new THREE.Float32BufferAttribute(alpha, 4))
+      this.fence = new THREE.Mesh(g, this.glow)
+      this.root.add(this.fence)
+    }
+    this.dirty = true
+  }
+
+  /** Flies to the street front of a building, to the best place with a clear view of it. */
+  visit(door: Pt, front: Pt, animate = true): void {
+    const z = this.terrain?.height(door[0], door[1]) ?? 0, target = new THREE.Vector3(door[0], z + 6.5, -door[1]), base = Math.atan2(front[1], front[0])
+    const solid = this.city.children.filter(o => o.userData.solid), ray = new THREE.Raycaster(), from = new THREE.Vector3(door[0] + front[0] * 1.2, z + 4.5, -(door[1] + front[1] * 1.2))
+    let best = target, score = -Infinity
+    // A city that was swapped in just now has not been drawn yet.
+    this.root.updateMatrixWorld()
+    for (const [far, up] of [[27, 0.42], [21, 0.62], [30, 0.95]] as const) for (const turn of [0.5, -0.5, 0.95, -0.95, 0]) {
+      const a = base + turn, d = new THREE.Vector3(Math.cos(a) * Math.cos(up), Math.sin(up), -Math.sin(a) * Math.cos(up))
+      ray.set(from, d)
+      ray.far = far
+      const free = (ray.intersectObjects(solid, false)[0]?.distance ?? far) - 1.5
+      if (free > score + 0.5) { score = free; best = from.clone().addScaledVector(d, Math.max(6, free)) }
+      if (free > far - 2) { this.lookFrom(best, target, animate); return }
+    }
+    this.lookFrom(best, target, animate)
+  }
+
+  /** Eye and target, for saving. */
+  get viewpoint(): number[] { return [...this.camera.position.toArray(), ...this.controls.target.toArray()].map(v => Math.round(v * 100) / 100) }
 
   private trees({ kind, data }: TreeBatch): THREE.InstancedMesh {
     let material = this.materials.get('tree')

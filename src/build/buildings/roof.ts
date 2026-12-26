@@ -256,3 +256,13 @@ export function wallProfiles(roof: Roof): [number, number][][] {
   })
   return out.map(list => list.sort((a, b) => a[0] - b[0]).filter((p, i, all) => !i || p[0] - all[i - 1]![0] > 0.01 || Math.abs(p[1] - all[i - 1]![1]) > 0.01))
 }
+
+/** The longest high edge inside the roof, where chimneys and turrets stand. */
+export function ridgeOf(roof: Roof): [V3, V3] | null {
+  let best: [V3, V3] | null = null, top = 0
+  for (const f of roof.faces) f.tags.forEach((t, i) => {
+    const p = f.pts[i]!, q = f.pts[(i + 1) % f.pts.length]!, l = Math.hypot(q[0] - p[0], q[1] - p[1]) * (p[2] + q[2])
+    if (t < 0 && l > top) { top = l; best = [p, q] }
+  })
+  return best
+}

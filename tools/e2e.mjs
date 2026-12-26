@@ -106,6 +106,63 @@ await Promise.all([
     await page.waitForTimeout(300)
     await page.screenshot({ path: `${out}/night.png` })
   }),
+  scenario('editing', async ({ page, name, rebuilt }) => {
+    const facts = () => page.evaluate(() => Object.fromEntries(window.engine.facts)), title = () => page.textContent('#card h2'), shown = () => page.isVisible('#card')
+    const before = await facts()
+    await page.click('summary:text-is("Заведения")')
+    await page.click('#kinds [data-kind=hospital]')
+    await page.waitForTimeout(1100)
+    check('the list leads to a hospital', await title() === 'Больница' && await shown())
+    await page.screenshot({ path: `${out}/hospital.png` })
+    // A click on the picture itself, at the projected top of the wall of the first carpenter.
+    await page.click('#close-card')
+    check('the card closes', !await shown())
+    await page.click('#kinds [data-kind=carpenter]')
+    await page.waitForTimeout(1100)
+    const id = await page.evaluate(() => {
+      const { engine, scene } = window, [id] = [...engine.facts].find(([k]) => { const p = engine.info.plots[k].door, t = scene.controls.target; return Math.hypot(p[0] - t.x, -p[1] - t.z) < 0.1 })
+      return id
+    })
+    await page.click('#close-card')
+    const at = await page.evaluate(id => {
+      const { engine, scene } = window, { door } = engine.info.plots[id], v = scene.controls.target.clone().set(door[0], scene.controls.target.y - 3.5, -door[1]).project(scene.camera)
+      return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight }
+    }, id)
+    await page.mouse.click(at.x, at.y)
+    check('a click selects the building', await shown() && await title() === 'Плотницкая', await title())
+    await page.mouse.move(at.x, at.y); await page.mouse.down(); await page.mouse.move(at.x + 60, at.y + 10, { steps: 4 }); await page.mouse.up()
+    check('a drag keeps the selection', await shown() && await title() === 'Плотницкая')
+    await rebuilt(() => page.selectOption('#card select >> nth=0', 'church'))
+    let now = await facts()
+    check('one building becomes a church, the rest stay', now[id].kind === 'church' && Object.keys(now).every(k => k === String(id) || JSON.stringify(now[k]) === JSON.stringify(before[k])))
+    await page.screenshot({ path: `${out}/church.png` })
+    await rebuilt(() => page.selectOption('#card select >> nth=0', 'tavern'))
+    await page.click('.tabs button:last-child')
+    await rebuilt(() => page.locator('#card .page:not([hidden]) input[type=range]').nth(1).fill('7'))
+    now = await facts()
+    const district = await page.evaluate(id => window.engine.info.plots.map(p => p.district === window.engine.info.plots[id].district), id)
+    check('a district edit stays in the district', Object.keys(now).every(k => district[k] || JSON.stringify(now[k]) === JSON.stringify(before[k])) && Object.keys(now).some(k => k !== String(id) && JSON.stringify(now[k]) !== JSON.stringify(before[k])))
+    check('edits are counted', (await page.textContent('.edit-line span')).includes('1 здание, 1 квартал'))
+    await page.screenshot({ path: `${out}/district.png` })
+    const [file] = await Promise.all([page.waitForEvent('download'), page.click('#save')])
+    await file.saveAs(`${out}/project.json`)
+    await rebuilt(() => page.click('.page:not([hidden]) .reset'))
+    await page.click('.tabs button:first-child')
+    await rebuilt(() => page.click('.page:not([hidden]) .reset'))
+    check('reset on both levels returns the city', JSON.stringify(await facts()) === JSON.stringify(before))
+    // Unsaved changes ask before they are lost.
+    let asked = 0, answer = false
+    page.on('dialog', d => { asked++; return answer ? d.accept() : d.dismiss() })
+    await page.click('#open-city')
+    await page.setInputFiles('#file', 'tests/fixtures/haunted_field.json')
+    await page.waitForFunction(() => document.querySelector('#dialog-error').textContent.includes('Сохраните'))
+    check('unsaved edits are guarded', asked === 1 && await name() === 'Lowfair')
+    answer = true
+    await rebuilt(() => page.setInputFiles('#file', 'tests/fixtures/haunted_field.json'))
+    await page.click('#open-city')
+    await rebuilt(() => page.setInputFiles('#file', `${out}/project.json`))
+    check('a project returns the city with its edits', await name() === 'Lowfair' && JSON.stringify(await facts()) === JSON.stringify(now))
+  }),
   live && scenario('live MFCG', async ({ page, name, rebuilt }) => {
     await page.click('#open-city')
     await page.click('#generate .sizes label:nth-of-type(1)')

@@ -1,15 +1,24 @@
+import type { HouseFact } from '../build/buildings/house.ts'
+import { noEdits, type Edits } from '../core/edits.ts'
 import type { StyleOptions } from '../core/options.ts'
 import type { CityInfo, Request, Response } from './protocol.ts'
 import type { CityScene, Shape } from './scene.ts'
+
+export interface Look { options: StyleOptions; edits: Edits }
 
 /** Talks to the build worker. While a build runs, newer options replace the waiting ones. */
 export class Engine {
   private readonly worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
   private readonly scene: CityScene
-  private options: StyleOptions
+  options: StyleOptions
+  edits: Edits = noEdits()
+  /** What stands on every plot now, by building id. */
+  facts = new Map<number, HouseFact>()
+  info: CityInfo | null = null
   private shape: Shape | null = null
   private sequence = 0
-  private loading: { id: number; resolve: (i: CityInfo) => void; reject: (e: Error) => void } | null = null
+  private fresh = true
+  private loading: { id: number; state: Look; resolve: (i: CityInfo) => void; reject: (e: Error) => void } | null = null
   private busy = false
   private queued = false
   private painted = ''
@@ -25,16 +34,17 @@ export class Engine {
   }
 
   /** Rejects with a message for the user; the previous city then stays on screen. */
-  load(name: string, text: string): Promise<CityInfo> {
+  load(name: string, text: string, state: Look = { options: this.options, edits: noEdits() }): Promise<CityInfo> {
     this.loading?.reject(new Error('Загрузка отменена: выбран другой город.'))
     return new Promise((resolve, reject) => {
-      this.loading = { id: ++this.sequence, resolve, reject }
+      this.loading = { id: ++this.sequence, state, resolve, reject }
       this.post({ type: 'load', id: this.sequence, name, text })
     })
   }
 
-  restyle(options: StyleOptions): void {
+  restyle(options: StyleOptions, edits = this.edits): void {
     this.options = options
+    this.edits = edits
     if (this.shape) this.build()
   }
 
@@ -44,9 +54,13 @@ export class Engine {
     this.onBusy?.(true)
     // Repainting the ground is the slow part and depends on few options.
     const { trees: _t, relief: _r, waterColour: _w, ...look } = this.options.environment, key = JSON.stringify(look) + this.sequence
-    this.post({ type: 'build', id: this.sequence, options: this.options, paint: key !== this.painted })
+    this.post({ type: 'build', id: this.sequence, options: this.options, edits: this.edits, paint: key !== this.painted, fresh: this.fresh })
     this.painted = key
+    this.fresh = false
   }
+
+  /** The scene no longer matches what the worker built last. */
+  private repeat(): void { this.painted = ''; this.fresh = true }
 
   private post(m: Request): void { this.worker.postMessage(m) }
 
@@ -55,6 +69,9 @@ export class Engine {
       if (m.id !== this.loading?.id) return
       this.shape = m.grid
       this.painted = ''
+      Object.assign(this, this.loading.state)
+      this.info = m.info
+      this.facts = new Map()
       this.scene.showCity(m.info)
       this.loading.resolve(m.info)
       this.loading = null
@@ -66,12 +83,14 @@ export class Engine {
       this.loading = null
       return
     }
-    if (m.type === 'failed') { this.painted = ''; this.onError?.(m.message) }
+    if (m.type === 'failed') { this.repeat(); this.onError?.(m.message) }
     else if (this.shape && m.id === this.sequence) {
       try {
-        await this.scene.showMeshes(m.meshes, this.shape, m.heights, m.maps, this.options)
+        if (m.type === 'patched') this.scene.replaceHouses(m.cells, m.houses)
+        else await this.scene.showMeshes(m.meshes, this.shape, m.heights, m.maps, this.options)
+        for (const [id, f] of m.facts) this.facts.set(id, f)
         this.onBuilt?.(m.ms)
-      } catch (e) { this.painted = ''; this.onError?.(`Не удалось показать город: ${(e as Error).message}`) }
+      } catch (e) { this.repeat(); this.onError?.(`Не удалось показать город: ${(e as Error).message}`) }
     }
     this.busy = false
     if (this.queued) { this.queued = false; this.build() } else this.onBusy?.(false)

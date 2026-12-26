@@ -1,10 +1,12 @@
-import type { Building } from '../../core/city.ts'
+import type { Building, BuildingRole } from '../../core/city.ts'
+import type { HouseEdit } from '../../core/edits.ts'
 import { add, cross, dist, dot, lerp, pointInRing, scale, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
 import type { Ground } from '../../core/ground.ts'
 import { circle, mix, rectangle, rgb, shade, type MaterialId, type Rgb, type V3 } from '../../core/mesh.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import { Rng } from '../../core/random.ts'
 import { block, facade, panel, plan as planPoint, plate, point, walls, type Brush, type Facade } from './brush.ts'
+import { hex, type HouseFact } from './house.ts'
 import { archOutline, drawArchWindow, drawPortal, drawRose } from './openings.ts'
 import { mainAxis, Plan, safeOffset, tidy, type Slot } from './plan.ts'
 import { makeRoof, roofHeight, type Roof, type RoofSpec } from './roof.ts'
@@ -12,25 +14,30 @@ import { drawGables, drawParapet, drawRoof, profileAt, TUCK } from './roofMesh.t
 
 export interface LandmarkStyle { stone: Rgb; roof: Rgb; cover: MaterialId; scale: number; wood: Rgb; windows: boolean; seed: number; rubble: Rgb }
 
+/** Reddish roofs are clay, the rest slate. */
+const coverFor = (roof: Rgb): MaterialId => (roof[0] > roof[2] * 1.35 ? 'tile' : 'slate')
+
 export function landmarkStyle(o: StyleOptions): LandmarkStyle {
   const roof = rgb(o.landmarks.roofColour)
   return {
     stone: rgb(o.landmarks.stoneColour), rubble: shade(rgb(o.landmarks.stoneColour), 0.88), roof, scale: o.landmarks.heightScale,
-    // Reddish roofs are clay, the rest slate.
-    cover: roof[0] > roof[2] * 1.35 ? 'tile' : 'slate', wood: [92, 62, 42], windows: o.buildings.windows, seed: o.seed,
+    cover: coverFor(roof), wood: [92, 62, 42], windows: o.buildings.windows, seed: o.seed,
   }
 }
 
 interface Site { ring: Ring; clear: number[]; floor: number; low: number; ground: Ground; rng: Rng; s: LandmarkStyle; brush: Brush }
 
-export function drawLandmark(h: Building, ground: Ground, s: LandmarkStyle, brush: Brush): void {
+export function drawLandmark(h: Building, ground: Ground, base: LandmarkStyle, brush: Brush, kind: Exclude<BuildingRole, 'house'>, edit: HouseEdit = {}): HouseFact {
+  const stone = edit.wallColour ? rgb(edit.wallColour) : base.stone, roof = edit.roofColour ? rgb(edit.roofColour) : base.roof
+  const s: LandmarkStyle = { ...base, stone, roof, rubble: shade(stone, 0.88), cover: roof === base.roof ? base.cover : coverFor(roof) }
   const { ring, edges } = tidy(h.ring, h.edges), { min, max } = ground.range(ring)
   const site: Site = { ring, clear: edges.map(e => e.clearance), floor: max + 0.5, low: min - 0.6, ground, rng: new Rng(s.seed, h.id, 20), s, brush }
   const foot = safeOffset(ring, i => (site.clear[i]! > 0.9 ? 0.25 : 0)) ?? ring
   brush.base('masonry').prism(foot, site.low, site.floor, shade(s.stone, 0.78), { top: foot !== ring })
-  if (h.role === 'castle') castle(site)
-  else if (h.role === 'cathedral') cathedral(site)
+  if (kind === 'castle') castle(site)
+  else if (kind === 'cathedral') cathedral(site)
   else church(site)
+  return { kind, floors: 0, walls: 'stone', roof: 'gable', cover: s.cover === 'tile' ? 'tile' : 'slate', wallColour: hex(stone), roofColour: hex(roof) }
 }
 
 const box = (ring: Ring, i: number) => ring[(i + ring.length) % ring.length]!

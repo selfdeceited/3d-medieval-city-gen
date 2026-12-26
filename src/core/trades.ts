@@ -1,0 +1,146 @@
+import type { Building, BuildingRole, City } from './city.ts'
+import { dist, lineDistance, segmentDistance, type Pt } from './geom.ts'
+import type { StyleOptions } from './options.ts'
+import { hash, Rng } from './random.ts'
+
+export type Workshop = 'smithy' | 'carpenter' | 'pottery' | 'weaver' | 'tannery' | 'brewery' | 'mill'
+export type Shop = 'bakery' | 'butcher' | 'grocer' | 'tailor' | 'apothecary'
+export type Civic = 'townhall' | 'hospital' | 'school' | 'watch' | 'stable' | 'warehouse' | 'bathhouse' | 'tavern'
+export type Trade = Workshop | Shop | Civic
+/** What a building is used for. Landmarks come from the map, trades are assigned here. */
+export type Kind = BuildingRole | Trade
+export type KindGroup = 'home' | 'workshop' | 'shop' | 'civic' | 'landmark'
+
+export const KINDS: Record<Kind, { title: string; group: KindGroup }> = {
+  house: { title: 'Жилой дом', group: 'home' },
+  smithy: { title: 'Кузница', group: 'workshop' }, carpenter: { title: 'Плотницкая', group: 'workshop' }, pottery: { title: 'Гончарная', group: 'workshop' },
+  weaver: { title: 'Ткацкая и красильня', group: 'workshop' }, tannery: { title: 'Кожевня', group: 'workshop' }, brewery: { title: 'Пивоварня', group: 'workshop' }, mill: { title: 'Мельница', group: 'workshop' },
+  bakery: { title: 'Пекарня', group: 'shop' }, butcher: { title: 'Мясная лавка', group: 'shop' }, grocer: { title: 'Бакалея', group: 'shop' },
+  tailor: { title: 'Портной', group: 'shop' }, apothecary: { title: 'Аптека', group: 'shop' },
+  townhall: { title: 'Ратуша', group: 'civic' }, hospital: { title: 'Больница', group: 'civic' }, school: { title: 'Школа', group: 'civic' }, watch: { title: 'Караульня', group: 'civic' },
+  stable: { title: 'Конюшня', group: 'civic' }, warehouse: { title: 'Склад', group: 'civic' }, bathhouse: { title: 'Баня', group: 'civic' }, tavern: { title: 'Таверна', group: 'civic' },
+  church: { title: 'Приходский храм', group: 'landmark' }, cathedral: { title: 'Собор', group: 'landmark' }, castle: { title: 'Замок', group: 'landmark' },
+}
+export const GROUP_TITLES: Record<KindGroup, string> = { home: 'Жильё', workshop: 'Мастерские', shop: 'Лавки', civic: 'Общественные здания', landmark: 'Замок и храмы' }
+export const isKind = (v: unknown): v is Kind => typeof v === 'string' && Object.hasOwn(KINDS, v)
+export const isLandmark = (k: Kind): k is Exclude<BuildingRole, 'house'> => KINDS[k].group === 'landmark'
+
+/** What the map says about a plot. Independent of all options. */
+interface Plot {
+  h: Building
+  /** Area relative to the median house. */
+  size: number
+  /** Width of the street in front of the best wall, and the length of that wall. */
+  street: number
+  front: number
+  gate: number
+  water: number
+  /** Distance to the main square. */
+  square: number
+  /** Radius of the free circle in the middle of the plot. */
+  room: number
+}
+
+const cache = new WeakMap<City, Plot[]>()
+
+/** Bigger maps have more gates and rivers, but every distance here only matters up close. */
+function plotsOf(city: City): Plot[] {
+  const known = cache.get(city)
+  if (known) return known
+  const areas = city.buildings.length ? city.houses.map(h => h.area).sort((a, b) => a - b) : [1], median = areas[areas.length >> 1] ?? 1
+  const gates = city.circuits.filter(c => c.role === 'city').flatMap(c => c.gates.map(g => g.pos))
+  const plots = city.houses.filter(h => h.role === 'house').map((h): Plot => {
+    let street = 0, front = 0
+    h.edges.forEach((e, i) => {
+      const l = dist(h.ring[i]!, h.ring[(i + 1) % h.ring.length]!)
+      if (l > 3 && e.clearance + Math.min(l, 12) * 0.05 > street + Math.min(front, 12) * 0.05) { street = e.clearance; front = l }
+    })
+    const near = (lines: number[]) => Math.min(1e3, ...lines)
+    return {
+      h, size: h.area / median, street, front,
+      gate: near(gates.map(g => dist(g, h.centre))),
+      water: near([...city.rivers.map(r => lineDistance(h.centre, r.pts) - r.width / 2), ...city.water.map(w => lineDistance(h.centre, w, true))]),
+      square: dist(h.centre, city.centre),
+      room: h.ring.reduce((m, p, i) => Math.min(m, segmentDistance(h.centre, p, h.ring[(i + 1) % h.ring.length]!)), Infinity),
+    }
+  })
+  cache.set(city, plots)
+  return plots
+}
+
+/** Kinds that need the best plot in town rather than any plot. */
+interface CivicRule {
+  kind: Civic | 'mill'
+  /** Number for a town of n houses with g gates. */
+  count: (n: number, g: number) => number
+  /** Metres kept between two of a kind. */
+  apart: number
+  /** Higher is better; -Infinity rules the plot out. */
+  fit: (p: Plot) => number
+}
+const no = -Infinity
+const per = (each: number, from: number) => (n: number) => (n < from ? 0 : Math.max(1, Math.round(n / each)))
+const roomy = (p: Plot, want: number) => -Math.abs(Math.log2(p.size / want))
+
+// Pickier kinds choose first.
+const CIVIC: readonly CivicRule[] = [
+  { kind: 'townhall', count: n => (n < 90 ? 0 : 1), apart: 0, fit: p => (p.front < 7 || p.street < 2.5 || p.room < 3 ? no : -p.square / 25 + roomy(p, 1.9)) },
+  { kind: 'hospital', count: per(900, 100), apart: 250, fit: p => (p.front < 7 || p.street < 2 || p.room < 3 ? no : roomy(p, 2) * 1.5 - Math.abs(p.h.centrality - 0.45)) },
+  { kind: 'school', count: per(600, 60), apart: 200, fit: p => (p.front < 6 || p.street < 2 || p.room < 2.6 ? no : roomy(p, 1.6) * 1.5 - Math.abs(p.h.centrality - 0.55)) },
+  { kind: 'watch', count: (_, g) => g, apart: 60, fit: p => (p.street < 2 || p.room < 2.4 || p.gate > 90 ? no : -p.gate / 12 + (p.h.district >= 0 ? 1 : 0)) },
+  { kind: 'stable', count: (n, g) => Math.max(g, n < 25 ? 0 : 1), apart: 45, fit: p => (p.front < 6 || p.street < 2.5 ? no : -Math.min(p.gate, 200) / 25 + roomy(p, 1.2) + (p.h.district < 0 ? 0.6 : 0)) },
+  { kind: 'warehouse', count: per(140, 100), apart: 35, fit: p => (p.front < 5 || p.street < 2.5 ? no : -Math.min(p.water, p.gate * 1.5, 200) / 30 + roomy(p, 1.5)) },
+  { kind: 'bathhouse', count: per(700, 180), apart: 250, fit: p => (p.front < 6 || p.street < 2 || p.room < 3.4 ? no : roomy(p, 1.5) - Math.min(p.water, 200) / 120) },
+  // A mill needs open wind; it belongs to the workshops, so their share switches it off.
+  { kind: 'mill', count: per(350, 20), apart: 120, fit: p => (p.room < 2.9 || p.front < 4 ? no : -p.h.centrality * 5 + (p.h.district < 0 ? 0.7 : 0) + Math.min(p.street, 12) / 12) },
+  { kind: 'tavern', count: per(65, 12), apart: 55, fit: p => (p.front < 5 || p.street < 2.5 ? no : p.street / 8 + p.h.centrality + roomy(p, 1.4) * 0.7 - Math.min(p.gate, 80) / 160) },
+]
+
+const WORKSHOPS: Record<Exclude<Workshop, 'mill'>, (p: Plot) => number> = {
+  smithy: p => 1 + (p.gate < 70 ? 2 : 0),
+  carpenter: () => 1.1,
+  pottery: p => (p.room < 2.8 ? 0 : 1.3 - p.h.centrality),
+  weaver: p => (p.water < 60 ? 2 : 1),
+  tannery: p => (p.h.centrality > 0.5 ? 0 : p.water < 60 ? 3 : 0.8),
+  brewery: p => (p.size > 1 ? 1 : 0.4),
+}
+const SHOPS: Record<Shop, (p: Plot) => number> = { bakery: () => 1.2, butcher: () => 0.9, grocer: () => 1.2, tailor: p => 0.6 + p.h.centrality, apothecary: p => 0.35 + p.h.centrality * 0.5 }
+
+export type TradeShares = StyleOptions['trades']
+
+/**
+ * Gives every building its use. Raising a share only adds trades and never moves existing ones of that group.
+ * `sharesOf` lets a district have shares of its own.
+ */
+export function assignKinds(city: City, seed: number, shares: TradeShares, sharesOf: (h: Building) => TradeShares = () => shares): Kind[] {
+  const kinds: Kind[] = city.houses.map(h => h.role), plots = plotsOf(city), n = plots.length, taken = new Set<number>()
+  const gates = city.circuits.filter(c => c.role === 'city').reduce((s, c) => s + c.gates.length, 0)
+  CIVIC.forEach(({ kind, count, apart, fit }, k) => {
+    const base = count(n, gates), factor = kind === 'mill' ? Math.min(1, shares.workshops * 1e3) : shares.civic
+    const wanted = base && factor > 0 ? Math.max(1, Math.round(base * factor)) : 0
+    if (!wanted) return
+    const ranked = plots.map(p => ({ p, score: fit(p) + new Rng(seed, p.h.id, 40 + k).next() * 0.5 })).filter(r => r.score > no).sort((a, b) => b.score - a.score)
+    const chosen: Pt[] = []
+    for (const { p } of ranked) {
+      if (chosen.length === wanted) break
+      if (taken.has(p.h.id) || chosen.some(c => dist(c, p.h.centre) < apart)) continue
+      chosen.push(p.h.centre)
+      taken.add(p.h.id)
+      kinds[p.h.id] = kind
+    }
+  })
+  for (const p of plots) {
+    if (taken.has(p.h.id) || p.front < 4 || p.street < 1.8) continue
+    const s = sharesOf(p.h), r = new Rng(seed, p.h.id, 50), craft = r.next(), craftKind = r.next(), sell = r.next(), sellKind = r.next()
+    if (craft < s.workshops * (1.25 - 0.5 * p.h.centrality)) kinds[p.h.id] = choose(WORKSHOPS, p, craftKind, seed)
+    else if (sell < s.shops * (0.25 + 1.5 * p.h.centrality) * (p.street > 6 ? 1.4 : 1)) kinds[p.h.id] = choose(SHOPS, p, sellKind, seed)
+  }
+  return kinds
+}
+
+/** Weighted choice; each district favours some crafts, as real streets of weavers or butchers did. */
+function choose<K extends Trade>(from: Record<K, (p: Plot) => number>, p: Plot, t: number, seed: number): K {
+  const names = Object.keys(from) as K[], weights = names.map((k, i) => from[k](p) * (0.4 + (hash(seed, p.h.district, i, k.length) % 1000) / 600))
+  let left = t * weights.reduce((a, b) => a + b, 0)
+  return names[weights.findIndex(w => (left -= w) < 0)] ?? names[0]!
+}

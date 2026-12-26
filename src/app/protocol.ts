@@ -1,7 +1,14 @@
-import type { Box, Pt } from '../core/geom.ts'
-import type { GroundGrid } from '../core/ground.ts'
-import type { StyleOptions } from '../core/options.ts'
+import type { HouseFact } from '../build/buildings/house.ts'
 import type { CityMeshes } from '../build/result.ts'
+import type { BuildingRole } from '../core/city.ts'
+import type { Edits } from '../core/edits.ts'
+import type { Box, Pt, Ring } from '../core/geom.ts'
+import type { GroundGrid } from '../core/ground.ts'
+import type { MeshPart } from '../core/mesh.ts'
+import type { StyleOptions } from '../core/options.ts'
+
+/** Outline of a building for picking; `door` is the middle of its street wall and `front` points away from it. The index is the building id. */
+export interface Plot { ring: Ring; centre: Pt; door: Pt; front: Pt; district: number; role: BuildingRole }
 
 export interface CityInfo {
   name: string
@@ -11,6 +18,7 @@ export interface CityInfo {
   centre: Pt
   /** Radius around `centre` that holds the built-up area. */
   radius: number
+  plots: Plot[]
 }
 
 /** Ground seen from above: the town in detail and the whole slab. */
@@ -18,9 +26,12 @@ export interface GroundMaps { town: ImageBitmap; all: ImageBitmap }
 
 export type Request =
   | { type: 'load'; id: number; name: string; text: string }
-  | { type: 'build'; id: number; options: StyleOptions; paint: boolean }
+  /** `fresh` asks for everything, even when only edits differ from the last build. */
+  | { type: 'build'; id: number; options: StyleOptions; edits: Edits; paint: boolean; fresh: boolean }
 
 export type Response =
   | { type: 'loaded'; id: number; info: CityInfo; grid: Omit<GroundGrid, 'shore'> }
-  | { type: 'built'; id: number; meshes: CityMeshes; heights: Float32Array; maps: GroundMaps | null; ms: number }
+  | { type: 'built'; id: number; meshes: CityMeshes; heights: Float32Array; maps: GroundMaps | null; facts: Map<number, HouseFact>; ms: number }
+  /** New houses for some map cells; everything else stays. */
+  | { type: 'patched'; id: number; cells: string[]; houses: MeshPart[]; facts: Map<number, HouseFact>; ms: number }
   | { type: 'failed'; id: number; message: string }

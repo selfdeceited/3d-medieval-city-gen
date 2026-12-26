@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { kindsOf, noEdits } from '../../src/core/edits.ts'
 import { signedArea, type Pt } from '../../src/core/geom.ts'
 import { Ground } from '../../src/core/ground.ts'
 import { MeshSink, type MeshPart } from '../../src/core/mesh.ts'
@@ -11,10 +12,10 @@ const lowfair = loadCity('lowfair'), fingerprint = (parts: MeshPart[]) => parts.
 describe('buildings', () => {
   it('gives every building a closed base over its whole footprint', () => {
     const bad: string[] = []
-    const options = defaultOptions(), { ground } = lowfair
+    const options = defaultOptions(), { ground } = lowfair, kinds = kindsOf(lowfair.city, options, noEdits())
     for (const h of lowfair.city.houses) {
       const sink = new MeshSink()
-      buildBuildings({ ...lowfair.city, houses: [h] }, ground, options, sink)
+      buildBuildings(lowfair.city, ground, options, sink, { kinds, only: id => id === h.id })
       const parts = sink.finish().filter(p => p.layer === 'base'), g = ground.range(h.ring)
       let up = 0, broken = false
       for (const p of parts) {
@@ -66,7 +67,7 @@ describe('buildings', () => {
 
   it('builds higher near the centre than in the outskirts', () => {
     const { ground } = lowfair
-    const height = (id: number) => heights(build(lowfair, () => {}, k => k === id).filter(p => p.layer === 'base')).max - ground.range(lowfair.city.houses[id]!.ring).max
+    const height = (id: number) => heights(build(lowfair, o => { o.trades = { workshops: 0, shops: 0, civic: 0 } }, k => k === id).filter(p => p.layer === 'base')).max - ground.range(lowfair.city.houses[id]!.ring).max
     const mean = (ids: number[]) => ids.reduce((s, id) => s + height(id), 0) / ids.length
     const houses = lowfair.city.houses.filter(h => h.role === 'house').sort((a, b) => b.centrality - a.centrality).map(h => h.id)
     expect(mean(houses.slice(0, 60))).toBeGreaterThan(mean(houses.slice(-60)) + 2)

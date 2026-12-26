@@ -20,6 +20,9 @@ export type Layer = 'base' | 'detail'
 
 export const CELL = 240
 
+/** Map cell of an object: everything standing in one cell is drawn, culled and rebuilt together. */
+export const cellOf = (p: Pt): string => `${Math.floor(p[0] / CELL)},${Math.floor(p[1] / CELL)}`
+
 export class MeshBuffer {
   private pos = new Float32Array(3072)
   private nor = new Int8Array(3072)
@@ -136,7 +139,7 @@ export class MeshSink {
 
   /** Buffer for an object standing at p. Use the same p for the whole object. */
   get(material: MaterialId, layer: Layer, p: Pt): MeshBuffer {
-    const cell = `${Math.floor(p[0] / CELL)},${Math.floor(p[1] / CELL)}`, key = `${material}|${layer}|${cell}`
+    const cell = cellOf(p), key = `${material}|${layer}|${cell}`
     let part = this.parts.get(key)
     if (!part) this.parts.set(key, (part = { material, layer, cell, buffer: new MeshBuffer() }))
     return part.buffer

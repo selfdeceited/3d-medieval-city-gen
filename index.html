@@ -13,8 +13,13 @@
     <header class="title">
       <h1 id="city-name">Загрузка…</h1>
       <p id="city-facts"></p>
-      <button id="open-city" class="primary" type="button">Другой город</button>
+      <div class="title-buttons">
+        <button id="open-city" class="primary" type="button">Другой город</button>
+        <button id="save" type="button" title="Карта, настройки и правки в одном файле" disabled>Сохранить</button>
+      </div>
     </header>
+
+    <aside id="card" aria-label="Выбранное здание" hidden></aside>
 
     <aside id="panel" aria-label="Настройки моделей">
       <div class="panel-head">
@@ -28,7 +33,7 @@
       <button id="overview" type="button">Весь город</button>
       <label class="time"><span>Время</span><input id="hour" type="range" min="0" max="24" step="0.25" value="15" /><output id="hour-value" for="hour">15:00</output></label>
     </div>
-    <p class="hint" id="hint">Левая кнопка двигает, правая вращает, колесо приближает</p>
+    <p class="hint" id="hint">Левая кнопка двигает, правая вращает, колесо приближает. Щелчок по зданию открывает его настройки</p>
 
     <div id="busy" role="status" hidden>Строю город…</div>
     <div id="notice" role="alert" hidden><p></p><button type="button">Закрыть</button></div>
@@ -69,7 +74,7 @@
         </form>
         <section>
           <h3>Из файла</h3>
-          <p>В генераторе: правая кнопка, Export, JSON. Файл можно перетащить прямо в окно.</p>
+          <p>В генераторе: правая кнопка, Export, JSON. Сохранённый здесь город открывается так же. Файл можно перетащить прямо в окно.</p>
           <label class="button">Выбрать файл<input id="file" type="file" accept=".json,application/json" /></label>
         </section>
         <section>

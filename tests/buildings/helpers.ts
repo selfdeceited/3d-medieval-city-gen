@@ -25,7 +25,7 @@ export function build({ city, ground }: Loaded, edit: (o: StyleOptions) => void 
   const options = defaultOptions()
   edit(options)
   const sink = new MeshSink()
-  buildBuildings(only ? { ...city, houses: city.houses.filter(h => only(h.id)) } : city, ground, options, sink)
+  buildBuildings(city, ground, options, sink, only && { only })
   return sink.finish()
 }
 

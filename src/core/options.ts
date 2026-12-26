@@ -31,6 +31,14 @@ export interface StyleOptions {
     /** Random lightness and hue shift per house, 0..1. */
     colourVariation: number
   }
+  trades: {
+    /** Share of plots with a street front that hold a workshop, 0..0.6. */
+    workshops: number
+    /** The same for shops; more of them near the centre. */
+    shops: number
+    /** Multiplies the number of taverns, schools, hospitals and so on, 0..2. */
+    civic: number
+  }
   landmarks: {
     /** Multiplies the height of the castle, cathedral and churches. */
     heightScale: number
@@ -57,6 +65,22 @@ export interface StyleOptions {
   }
 }
 
+/** Allowed range of every number, for sliders and for files from outside. */
+export const LIMITS: Record<string, readonly [number, number]> = {
+  seed: [0, 2 ** 31 - 1],
+  'buildings.heightScale': [0.6, 1.8], 'buildings.minFloors': [1, 6], 'buildings.maxFloors': [1, 8], 'buildings.centreBias': [0, 1],
+  'buildings.roofs.gable': [0, 1], 'buildings.roofs.hip': [0, 1], 'buildings.roofs.pyramid': [0, 1], 'buildings.roofs.flat': [0, 1], 'buildings.roofPitch': [15, 65],
+  'buildings.timber': [0, 1], 'buildings.stone': [0, 1], 'buildings.jetty': [0, 0.6], 'buildings.colourVariation': [0, 1],
+  'trades.workshops': [0, 0.6], 'trades.shops': [0, 0.6], 'trades.civic': [0, 2],
+  'landmarks.heightScale': [0.6, 1.8], 'walls.height': [4, 20], 'walls.towerHeight': [6, 32], 'environment.relief': [0, 1], 'environment.trees': [0, 1],
+}
+export const CHOICES = {
+  roof: [['gable', 'Двускатная'], ['hip', 'Вальмовая'], ['pyramid', 'Шатровая'], ['flat', 'Плоская']],
+  cover: [['tile', 'Черепица'], ['slate', 'Сланец'], ['thatch', 'Солома'], ['shingle', 'Дранка']],
+  walls: [['plaster', 'Штукатурка'], ['timber', 'Фахверк'], ['stone', 'Камень'], ['planks', 'Доски']],
+  towerRoof: [['cone', 'Шатёр'], ['open', 'Открытая площадка']],
+} as const
+
 export interface Preset { id: string; title: string; hint: string; options: StyleOptions }
 
 const halfTimbered: StyleOptions = {
@@ -69,6 +93,7 @@ const halfTimbered: StyleOptions = {
     roofColours: ['#a5492f', '#b4573a', '#8f3f2c', '#9c5a3c', '#7d4a3a'],
     timberColour: '#4a3426', colourVariation: 0.45,
   },
+  trades: { workshops: 0.11, shops: 0.14, civic: 1 },
   landmarks: { heightScale: 1, stoneColour: '#cbbfa8', roofColour: '#4d5a66' },
   walls: { height: 9, towerHeight: 14, towerRoof: 'cone', battlements: true, stoneColour: '#b3a892', roofColour: '#8f4632' },
   environment: {
@@ -83,6 +108,7 @@ const variant = (over: {
 }): StyleOptions => ({
   seed: 1,
   buildings: { ...halfTimbered.buildings, ...over.buildings },
+  trades: { ...halfTimbered.trades },
   landmarks: { ...halfTimbered.landmarks, ...over.landmarks },
   walls: { ...halfTimbered.walls, ...over.walls },
   environment: { ...halfTimbered.environment, ...over.environment },

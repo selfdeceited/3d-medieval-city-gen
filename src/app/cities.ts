@@ -1,8 +1,10 @@
 import { nameFromFile } from '../core/parse.ts'
+import { readProject, type Project } from '../core/project.ts'
 import { checkRequest, parseLink, randomSeed, type CityRequest } from '../core/request.ts'
 import type { FetchedCity } from '../server/bridge.ts'
 
-export interface Source { name: string; text: string; seed?: number }
+/** `project` holds the saved settings when a project file was opened. */
+export interface Source { name: string; text: string; seed?: number; project?: Project }
 
 export const SAMPLES = [
   { file: 'blackgrove', title: 'Blackgrove, 58 зданий' },
@@ -16,7 +18,12 @@ export async function sample(file: string): Promise<Source> {
   return { name: nameFromFile(file), text: await r.text() }
 }
 
-export async function fromFile(file: File): Promise<Source> { return { name: nameFromFile(file.name), text: await file.text() } }
+/** A project file or a plain export of the generator. */
+export async function fromFile(file: File): Promise<Source> {
+  const text = await file.text(), project = readProject(text)
+  if (!project) return { name: nameFromFile(file.name), text }
+  return { name: project.name, text: project.map, project, ...(project.seed === undefined ? {} : { seed: project.seed }) }
+}
 
 /** Asks the local bridge to get a city from the MFCG page. */
 export async function fromGenerator(request: CityRequest): Promise<Source> {

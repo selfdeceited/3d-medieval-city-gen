@@ -53,6 +53,13 @@ export class Terrain {
     return shape === this.shape && heights.length === this.heights.length && heights.every((h, i) => h === this.heights[i])
   }
 
+  /** Surface height at a map point. */
+  height(x: number, y: number): number {
+    const { x0, y0, cell, nx, ny } = this.shape, u = Math.max(0, Math.min(nx - 1.001, (x - x0) / cell)), v = Math.max(0, Math.min(ny - 1.001, (y - y0) / cell))
+    const i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j, h = (a: number, b: number) => this.heights[b * nx + a]!
+    return (h(i, j) * (1 - s) + h(i + 1, j) * s) * (1 - t) + (h(i, j + 1) * (1 - s) + h(i + 1, j + 1) * s) * t
+  }
+
   paint(maps: { town: THREE.Texture; all: THREE.Texture }, water: string): void {
     this.town.map = maps.town
     this.around.map = maps.all

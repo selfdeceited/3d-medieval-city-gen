@@ -1,0 +1,81 @@
+import type { DistrictEdit, Edits, HouseEdit } from './edits.ts'
+import { CHOICES, defaultOptions, LIMITS, type StyleOptions } from './options.ts'
+import { CityFormatError } from './parse.ts'
+import { isKind } from './trades.ts'
+
+/** A city with everything the user did to it. The map is stored inside, so building ids stay valid. */
+export interface Project {
+  name: string
+  /** MFCG export, as text. */
+  map: string
+  /** Generator seed, when known. */
+  seed?: number
+  options: StyleOptions
+  edits: Edits
+  hour?: number
+  /** Eye and target in scene coordinates. */
+  camera?: number[]
+}
+
+const FORMAT = 'city-upscale-3d', VERSION = 1
+
+export function writeProject({ map, ...rest }: Project): string { return JSON.stringify({ format: FORMAT, version: VERSION, ...rest, map: JSON.parse(map) as unknown }) }
+
+type Json = Record<string, unknown>
+const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v)
+const number = (v: unknown, min: number, max: number): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : undefined)
+const colour = (v: unknown): string | undefined => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : undefined)
+const colours = (v: unknown): string[] | undefined => { const c = Array.isArray(v) ? v.slice(0, 12).filter(x => colour(x)) as string[] : []; return c.length ? c : undefined }
+const among = <T extends string>(items: readonly (readonly [T, string])[], v: unknown): T | undefined => items.find(([k]) => k === v)?.[0]
+
+/** Null when the text is something else, such as a plain MFCG export. Bad values fall back to the defaults. */
+export function readProject(text: string): Project | null {
+  let j: unknown
+  try { j = JSON.parse(text) } catch { return null }
+  if (!isObject(j) || j.format !== FORMAT) return null
+  if (typeof j.version !== 'number' || j.version > VERSION) throw new CityFormatError('Проект сохранён более новой версией приложения.')
+  if (!isObject(j.map)) throw new CityFormatError('В файле проекта нет карты города.')
+  const p: Project = { name: typeof j.name === 'string' && j.name.trim() ? j.name.slice(0, 80) : 'Город', map: JSON.stringify(j.map), options: cleanOptions(j.options), edits: cleanEdits(j.edits) }
+  const seed = number(j.seed, 0, Number.MAX_SAFE_INTEGER), hour = number(j.hour, 0, 24)
+  if (seed !== undefined) p.seed = seed
+  if (hour !== undefined) p.hour = hour
+  if (Array.isArray(j.camera) && j.camera.length === 6 && j.camera.every(v => number(v, -1e5, 1e5) === v)) p.camera = j.camera as number[]
+  return p
+}
+
+/** Follows the shape of the default options, so files from older versions get the new settings too. */
+export function cleanOptions(v: unknown): StyleOptions {
+  const enums: Record<string, readonly (readonly [string, string])[]> = { 'buildings.roofCover': CHOICES.cover, 'walls.towerRoof': CHOICES.towerRoof }
+  const walk = (base: unknown, given: unknown, path: string): unknown => {
+    if (typeof base === 'number') { const [a, b] = LIMITS[path] ?? [base, base]; return number(given, a, b) ?? base }
+    if (typeof base === 'boolean') return typeof given === 'boolean' ? given : base
+    if (Array.isArray(base)) return colours(given) ?? base
+    if (typeof base === 'string') return (enums[path] ? among(enums[path], given) : colour(given)) ?? base
+    return Object.fromEntries(Object.entries(base as Json).map(([k, b]) => [k, walk(b, isObject(given) ? given[k] : undefined, path ? `${path}.${k}` : k)]))
+  }
+  return walk(defaultOptions(), v, '') as StyleOptions
+}
+
+export function cleanEdits(v: unknown): Edits {
+  const clean = <T extends object>(all: unknown, one: (e: Json) => T): Record<string, T> => {
+    const out: Record<string, T> = {}
+    if (isObject(all)) for (const [id, e] of Object.entries(all)) {
+      if (!/^(-1|\d{1,6})$/.test(id) || !isObject(e)) continue
+      const kept = Object.fromEntries(Object.entries(one(e)).filter(([, x]) => x !== undefined)) as T
+      if (Object.keys(kept).length) out[id] = kept
+    }
+    return out
+  }
+  const whole = (x: unknown, max: number) => { const n = number(x, 1, max); return n === undefined ? undefined : Math.round(n) }
+  const given = isObject(v) ? v : {}
+  return {
+    houses: clean(given.houses, (e): { [K in keyof HouseEdit]: HouseEdit[K] | undefined } => ({
+      kind: isKind(e.kind) ? e.kind : undefined, floors: whole(e.floors, 8), walls: among(CHOICES.walls, e.walls), roof: among(CHOICES.roof, e.roof), cover: among(CHOICES.cover, e.cover),
+      wallColour: colour(e.wallColour), roofColour: colour(e.roofColour),
+    })) as Record<string, HouseEdit>,
+    districts: clean(given.districts, (e): { [K in keyof DistrictEdit]: DistrictEdit[K] | undefined } => ({
+      minFloors: whole(e.minFloors, 6), maxFloors: whole(e.maxFloors, 8), stone: number(e.stone, 0, 1), timber: number(e.timber, 0, 1), roof: among(CHOICES.roof, e.roof), roofCover: among(CHOICES.cover, e.roofCover),
+      wallColours: colours(e.wallColours), roofColours: colours(e.roofColours), workshops: number(e.workshops, 0, 0.6), shops: number(e.shops, 0, 0.6),
+    })) as Record<string, DistrictEdit>,
+  }
+}

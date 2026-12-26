@@ -8,4 +8,5 @@ export interface TreeBatch {
   data: Float32Array
 }
 
-export interface CityMeshes { parts: MeshPart[]; trees: TreeBatch[] }
+/** Houses are kept apart from the rest, so that an edit replaces only their cells. */
+export interface CityMeshes { houses: MeshPart[]; parts: MeshPart[]; trees: TreeBatch[] }

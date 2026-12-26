@@ -1,0 +1,111 @@
+import type { HouseFact } from '../build/buildings/house.ts'
+import { districtBuildings, edited, type DistrictEdit, type Edits, type HouseEdit } from '../core/edits.ts'
+import { CHOICES, type RoofType, type StyleOptions } from '../core/options.ts'
+import { GROUP_TITLES, isLandmark, KINDS, type Kind, type KindGroup } from '../core/trades.ts'
+import { el, Form, plural, share, type Control } from './form.ts'
+import type { CityInfo } from './protocol.ts'
+
+const kindsIn = (g: KindGroup) => (Object.keys(KINDS) as Kind[]).filter(k => KINDS[k].group === g).map(k => [k, KINDS[k].title] as const)
+const HOUSE: Control[] = [
+  { kind: 'choice', path: 'kind', label: 'Назначение', items: kindsIn('home'), groups: (['workshop', 'shop', 'civic', 'landmark'] as const).map(g => ({ title: GROUP_TITLES[g], items: kindsIn(g) })) },
+  { kind: 'slider', path: 'floors', label: 'Этажи', range: [1, 8], step: 1 },
+  { kind: 'choice', path: 'walls', label: 'Материал стен', items: CHOICES.walls },
+  { kind: 'choice', path: 'roof', label: 'Форма крыши', items: CHOICES.roof },
+  { kind: 'choice', path: 'cover', label: 'Покрытие крыши', items: CHOICES.cover },
+  { kind: 'colours', path: 'wallColour', label: 'Цвет стен' }, { kind: 'colours', path: 'roofColour', label: 'Цвет крыши' },
+]
+/** The only fields that a church, a cathedral or a castle obeys. */
+const GRAND = new Set(['kind', 'wallColour', 'roofColour'])
+const DISTRICT: Control[] = [
+  { kind: 'slider', path: 'minFloors', label: 'Этажей на окраине', range: [1, 6], step: 1 }, { kind: 'slider', path: 'maxFloors', label: 'Этажей у площади', range: [1, 8], step: 1 },
+  { ...share('stone', 'Каменные дома'), range: [0, 1] } as Control, { ...share('timber', 'Дома с фахверком'), range: [0, 1] } as Control,
+  { ...share('workshops', 'Мастерские'), range: [0, 0.6] } as Control, { ...share('shops', 'Лавки'), range: [0, 0.6] } as Control,
+  { kind: 'choice', path: 'roof', label: 'Форма крыш', items: [['', 'Как в городе'], ...CHOICES.roof] },
+  { kind: 'choice', path: 'roofCover', label: 'Покрытие крыш', items: CHOICES.cover },
+  { kind: 'colours', path: 'wallColours', label: 'Стены' }, { kind: 'colours', path: 'roofColours', label: 'Крыши' },
+]
+const ROOFS = Object.fromEntries(CHOICES.roof) as Record<RoofType, string>
+
+export interface CardSource { info: () => CityInfo | null; facts: () => ReadonlyMap<number, HouseFact>; options: () => StyleOptions; edits: () => Edits; change: (e: Edits) => void; closed: () => void }
+
+/** Card of the selected building with a second tab for its district. */
+export class Card {
+  private readonly source: CardSource
+  private readonly root: HTMLElement
+  private readonly title = el('h2')
+  private readonly place = el('p', { className: 'note' })
+  private readonly note = el('p', { className: 'note' })
+  private readonly tabs: HTMLButtonElement[]
+  private readonly pages: HTMLElement[]
+  private readonly rows = new Map<string, HTMLElement>()
+  private readonly forms: Form[]
+  private readonly resets: HTMLButtonElement[]
+  private tab = 0
+  id: number | null = null
+
+  constructor(root: HTMLElement, source: CardSource) {
+    this.root = root
+    this.source = source
+    const house = new Form({
+      get: k => { const e = this.houseEdit() as Record<string, unknown>, f = this.fact() as unknown as Record<string, unknown> | undefined; return e[k] ?? f?.[k] },
+      set: (k, v) => this.change('houses', String(this.id), k, v), changed: k => k in this.houseEdit(), clear: k => this.change('houses', String(this.id), k, undefined),
+    })
+    const district = new Form({
+      get: k => { const o = source.options(), e = this.districtEdit(); return k === 'roof' ? e.roof ?? '' : ({ ...districtBuildings(o.buildings, e), workshops: e.workshops ?? o.trades.workshops, shops: e.shops ?? o.trades.shops } as Record<string, unknown>)[k] },
+      set: (k, v) => this.change('districts', this.district(), k, v === '' ? undefined : v), changed: k => k in this.districtEdit(), clear: k => this.change('districts', this.district(), k, undefined),
+    })
+    this.forms = [house, district]
+    this.resets = [
+      el('button', { type: 'button', className: 'reset', onclick: () => this.drop('houses', String(this.id)) }, 'Сбросить правки здания'),
+      el('button', { type: 'button', className: 'reset', onclick: () => this.drop('districts', this.district()) }, 'Сбросить правки квартала'),
+    ]
+    this.pages = [
+      el('div', { className: 'page' }, ...HOUSE.map(c => { const row = house.control(c); this.rows.set(c.path, row); return row }), this.note, this.resets[0]!),
+      el('div', { className: 'page' }, el('p', { className: 'note' }, 'Действует на все здания квартала, кроме изменённых отдельно.'), ...DISTRICT.map(c => district.control(c)), this.resets[1]!),
+    ]
+    this.tabs = ['Здание', 'Квартал'].map((t, i) => el('button', { type: 'button', onclick: () => { this.tab = i; this.refresh() } }, t))
+    root.append(
+      el('div', { className: 'panel-head' }, this.title, el('button', { type: 'button', id: 'close-card', onclick: () => this.close() }, 'Закрыть')),
+      this.place, el('div', { className: 'tabs', role: 'group', ariaLabel: 'Что менять' }, ...this.tabs), ...this.pages,
+    )
+  }
+
+  open(id: number): void { this.id = id; this.refresh(); this.root.hidden = false }
+  close(): void {
+    if (this.id === null) return
+    this.id = null
+    this.root.hidden = true
+    this.source.closed()
+  }
+
+  refresh(): void {
+    const plot = this.id === null ? undefined : this.source.info()?.plots[this.id], fact = this.fact()
+    if (!plot || !fact) return
+    const kind = this.houseEdit().kind ?? fact.kind, grand = isLandmark(kind), asked = this.houseEdit().roof
+    this.title.textContent = KINDS[kind].title
+    this.place.textContent = [this.source.info()!.districts[plot.district] ?? 'Предместья', fact.floors ? plural(fact.floors, 'этаж', 'этажа', 'этажей') : ''].filter(Boolean).join(', ')
+    this.tabs.forEach((t, i) => t.setAttribute('aria-pressed', String(i === this.tab)))
+    this.pages.forEach((p, i) => { p.hidden = i !== this.tab })
+    this.forms.forEach(f => f.refresh())
+    for (const [k, row] of this.rows) row.hidden = grand && !GRAND.has(k)
+    this.note.textContent = !grand && asked && asked !== fact.roof && fact.kind === kind ? `${ROOFS[asked]} крыша не ложится на такой контур, построена ${ROOFS[fact.roof].toLowerCase()}.` : ''
+    this.resets[0]!.disabled = !Object.keys(this.houseEdit()).length
+    this.resets[1]!.disabled = !Object.keys(this.districtEdit()).length
+  }
+
+  private fact(): HouseFact | undefined { return this.id === null ? undefined : this.source.facts().get(this.id) }
+  private district(): string { return String(this.id === null ? -1 : this.source.info()?.plots[this.id]?.district ?? -1) }
+  private houseEdit(): HouseEdit { return this.source.edits().houses[String(this.id)] ?? {} }
+  private districtEdit(): DistrictEdit { return this.source.edits().districts[this.district()] ?? {} }
+
+  private change(level: keyof Edits, id: string, field: string, value: unknown): void {
+    const e = this.source.edits()
+    this.source.change(level === 'houses' ? { ...e, houses: edited(e.houses, id, field as keyof HouseEdit, value) } : { ...e, districts: edited(e.districts, id, field as keyof DistrictEdit, value) })
+    this.refresh()
+  }
+  private drop(level: keyof Edits, id: string): void {
+    const e = this.source.edits(), { [id]: _, ...rest } = e[level]
+    this.source.change({ ...e, [level]: rest })
+    this.refresh()
+  }
+}

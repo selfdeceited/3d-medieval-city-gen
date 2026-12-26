@@ -1,14 +1,31 @@
 import type { City } from '../core/city.ts'
+import { changedHouses, kindsOf, type Edits } from '../core/edits.ts'
 import { Ground, type GroundGrid } from '../core/ground.ts'
-import { MeshSink } from '../core/mesh.ts'
+import { cellOf, MeshSink, type MeshPart } from '../core/mesh.ts'
 import type { StyleOptions } from '../core/options.ts'
+import type { Kind } from '../core/trades.ts'
+import type { HouseFact } from './buildings/house.ts'
 import { buildBuildings } from './buildings/index.ts'
 import { buildEnvironment } from './environment/index.ts'
 import type { CityMeshes } from './result.ts'
 
-export function buildCity(city: City, grid: GroundGrid, options: StyleOptions): CityMeshes & { ground: Ground } {
-  const ground = new Ground(city, grid, options.environment.relief), sink = new MeshSink()
-  buildBuildings(city, ground, options, sink)
-  const trees = buildEnvironment(city, ground, options, sink)
-  return { ground, parts: sink.finish(), trees }
+/** What an edit needs to know about the city it changes. */
+export interface Built { ground: Ground; options: StyleOptions; edits: Edits; kinds: Kind[] }
+
+export function buildCity(city: City, grid: GroundGrid, options: StyleOptions, edits: Edits): CityMeshes & { built: Built; facts: Map<number, HouseFact> } {
+  const ground = new Ground(city, grid, options.environment.relief), houses = new MeshSink(), rest = new MeshSink(), kinds = kindsOf(city, options, edits)
+  const facts = buildBuildings(city, ground, options, houses, { edits, kinds })
+  const trees = buildEnvironment(city, ground, options, rest)
+  return { houses: houses.finish(), parts: rest.finish(), trees, facts, built: { ground, options, edits, kinds } }
+}
+
+export interface Patch { cells: string[]; houses: MeshPart[]; facts: Map<number, HouseFact>; built: Built }
+
+/** Rebuilds the map cells touched by new edits; null when the city options changed too. */
+export function patchCity(city: City, last: Built, options: StyleOptions, edits: Edits): Patch | null {
+  if (JSON.stringify(options) !== JSON.stringify(last.options)) return null
+  const kinds = kindsOf(city, options, edits), cells = new Set(changedHouses(city, last.edits, edits).map(id => cellOf(city.houses[id]!.centre)))
+  kinds.forEach((k, id) => { if (k !== last.kinds[id]) cells.add(cellOf(city.houses[id]!.centre)) })
+  const sink = new MeshSink(), facts = buildBuildings(city, last.ground, options, sink, { edits, kinds, only: id => cells.has(cellOf(city.houses[id]!.centre)) })
+  return { cells: [...cells], houses: sink.finish(), facts, built: { ...last, edits, kinds } }
 }
