@@ -5,6 +5,8 @@ import { IRON, TIMBER, TIMBER_DARK } from '../environment/palette.ts'
 
 /** Texture coordinates that tell the material not to use the wood grain, and to glow at night. */
 export const PLAIN = -200, GLOW = -400
+/** Cloth that hangs free: no grain, and the second coordinate is the length below the line, metres. */
+export const CLOTH = -280
 
 /** Draws one thing around the origin: x is its front, y runs along the wall behind it, z = 0 is the ground. Wood grain by default. */
 export class Kit {
@@ -15,6 +17,9 @@ export class Kit {
   /** Everything drawn inside has no wood grain: cloth, metal, stone, hay. */
   plain(draw: () => void): void { this.marked(PLAIN, draw) }
   glow(draw: () => void): void { this.marked(GLOW, draw) }
+  /** Everything drawn inside hangs from the height `top` and moves in the wind. */
+  hang(top: number, draw: () => void): void { const from = this.b.vertexCount; draw(); this.hung.push([from, this.b.vertexCount, top]) }
+  private readonly hung: [from: number, to: number, top: number][] = []
   private marked(mode: number, draw: () => void): void { const from = this.b.vertexCount; draw(); this.marks.push([from, this.b.vertexCount, mode]) }
 
   /** Draws in axes moved and turned within the current ones. */
@@ -97,6 +102,7 @@ export class Kit {
   finish(): MeshArrays {
     const m = this.b.finish()
     for (const [from, to, mode] of this.marks) for (let i = from; i < to; i++) if (m.uvs[i * 2]! > PLAIN / 2) m.uvs[i * 2] = m.uvs[i * 2 + 1] = mode
+    for (const [from, to, top] of this.hung) for (let i = from; i < to; i++) { m.uvs[i * 2] = CLOTH; m.uvs[i * 2 + 1] = Math.max(0, top - m.positions[i * 3 + 2]!) }
     return m
   }
 }

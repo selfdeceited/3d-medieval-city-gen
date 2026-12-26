@@ -10,7 +10,7 @@ const RANGE = [320, 620, Infinity] as const
 const STEP = 20
 const BIN = 6
 
-interface Batch { mesh: THREE.InstancedMesh; range: number; items: number[]; shown: number[] }
+interface Batch { mesh: THREE.InstancedMesh; range: number; water: boolean; items: number[]; shown: number[] }
 export interface Blocker { x: number; y: number; r: number; thing: true }
 
 /** Draws all things of the city: one instanced mesh for every kind and colour variant. */
@@ -48,6 +48,30 @@ export class Things {
     }
   }
 
+  /** Boats go up and down with the water and rock on it; at low tide they lie on the bed. */
+  float(level: number, time: number, sway: number, bed: (x: number, y: number) => number): void {
+    const x = new THREE.Vector3(), y = new THREE.Vector3(), z = new THREE.Vector3()
+    for (const b of this.batches.values()) if (b.water) {
+      const { array } = b.mesh.instanceMatrix
+      b.shown.forEach((i, k) => {
+        const t = this.list[i]!, m = this.matrices, o = i * 16, ground = bed(t.x, t.y) + 0.25, free = Math.min(1, Math.max(0, (level - ground) / 0.3)) * sway
+        const pitch = Math.sin(time * 0.9 + t.x) * 0.028 * free, roll = Math.sin(time * 1.25 + t.y) * 0.05 * free
+        x.set(m[o]!, m[o + 1]!, -pitch).normalize()
+        z.crossVectors(x, y.set(m[o + 4]!, m[o + 5]!, roll)).normalize()
+        y.crossVectors(z, x)
+        array.set([x.x, x.y, x.z, 0, y.x, y.y, y.z, 0, z.x, z.y, z.z, 0, t.x, t.y, Math.max(level, ground) + Math.sin(time * 1.1 + t.x + t.y) * 0.06 * free, 1], k * 16)
+      })
+      b.mesh.boundingSphere = null
+      b.mesh.instanceMatrix.needsUpdate = b.shown.length > 0
+    }
+  }
+
+  /** The water shows boats and nothing smaller. */
+  mirrored(on: boolean): void {
+    this.signs.mesh.layers.set(on ? 1 : 0)
+    for (const b of this.batches.values()) b.mesh.layers.set(on && !b.water && b.range !== Infinity ? 1 : 0)
+  }
+
   show(list: readonly PlacedThing[]): void {
     this.list = list
     this.prepare(list)
@@ -74,7 +98,7 @@ export class Things {
         mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array((items.length + 8) * 3), 3)
         mesh.castShadow = mesh.receiveShadow = true
         mesh.frustumCulled = false
-        this.batches.set(key, (b = { mesh, range: RANGE[thing(kind).far], items, shown: [] }))
+        this.batches.set(key, (b = { mesh, range: RANGE[thing(kind).far], water: thing(kind).water ?? false, items, shown: [] }))
         this.group.add(mesh)
       }
       b.items = items

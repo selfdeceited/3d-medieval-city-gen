@@ -6,13 +6,17 @@ import { linear } from '../core/colour.ts'
 import type { GroundGrid } from '../core/ground.ts'
 import type { Pt, Ring } from '../core/geom.ts'
 import { CELL, offsetRing, type MaterialId, type MeshArrays, type MeshPart } from '../core/mesh.ts'
-import type { StyleOptions } from '../core/options.ts'
+import { defaultOptions, type StyleOptions } from '../core/options.ts'
+import { waterLevel } from '../core/water.ts'
+import { Air } from './air.ts'
+import { LEVELS, type Graphics } from './graphics.ts'
 import { Lamplight, lightsOf } from './lamplight.ts'
 import { Pavement, roadTextures } from './pavement.ts'
+import { Post } from './post.ts'
 import type { CityInfo, GroundMaps, RoadData } from './protocol.ts'
 import type { PlacedThing } from '../core/things.ts'
 import { Solid, type World } from '../core/walk.ts'
-import { daylight } from './sky.ts'
+import { Sea } from './sea.ts'
 import { Terrain } from './terrain.ts'
 import { surface } from './textures.ts'
 import { Things } from './things.ts'
@@ -33,7 +37,6 @@ export class CityScene {
   private readonly root = new THREE.Group()
   private readonly sun = new THREE.DirectionalLight()
   private readonly sky = new THREE.HemisphereLight()
-  private readonly dome: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>
   private readonly materials = new Map<string, THREE.MeshStandardMaterial>()
   private readonly night = { value: 0 }
   private details: { mesh: THREE.Mesh; centre: THREE.Vector3 }[] = []
@@ -48,7 +51,17 @@ export class CityScene {
   private readonly pavement = new Pavement()
   readonly things = new Things(this.night, geometry)
   private readonly lamps = new Lamplight()
-  private mood: StyleOptions['night'] = { lamps: 1, dark: 0.5 }
+  private readonly air = new Air()
+  private readonly sea = new Sea(this.air)
+  private readonly post: Post
+  private options = defaultOptions()
+  private effects: Graphics = { ...LEVELS[1].graphics }
+  /** Mouths of the chimneys that may smoke. */
+  private chimneys: (readonly [number, number, number])[] = []
+  private readonly smokeAt = new THREE.Vector3(Infinity, 0, 0)
+  private drawn = 0
+  /** The water rose or sank. */
+  onLevel: (() => void) | null = null
   private town = { x: 0, y: 0, w: 1, h: 1 }
   private info: CityInfo | null = null
   private hour = 15
@@ -77,25 +90,17 @@ export class CityScene {
     this.renderer.shadowMap.autoUpdate = false
     this.sun.castShadow = true
     this.sun.shadow.mapSize.set(4096, 4096)
+    this.post = new Post(this.renderer)
+    this.glow.fog = false
     this.staging.overrideMaterial = new THREE.MeshBasicMaterial()
     this.root.rotation.x = -Math.PI / 2
     this.root.add(this.city, this.things.group)
     this.lamps.shine(this.things.material)
     this.lamps.shine(this.things.signs.mesh.material)
-    this.dome = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 16), new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false, depthTest: false,
-      uniforms: { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, below: { value: new THREE.Color() } },
-      vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `varying vec3 vDir; uniform vec3 top, horizon, below;
-        void main(){ float h = normalize(vDir).y; vec3 c = h > 0.0 ? mix(horizon, top, pow(h, 0.55)) : mix(horizon, below, pow(-h, 0.45));
-        gl_FragColor = vec4(c, 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-        }`,
-    }))
-    this.dome.renderOrder = -1
-    this.dome.frustumCulled = false
-    this.scene.add(this.root, this.sun, this.sun.target, this.sky, this.dome)
+    this.air.touch(this.things.material, 'cloth')
+    this.air.touch(this.things.signs.mesh.material)
+    this.scene.add(this.root, this.sun, this.sun.target, this.sky, this.air.dome, this.air.drifting)
+    this.scene.fog = this.air.fog
     this.controls = new MapControls(this.camera, canvas)
     this.controls.enableDamping = true
     this.controls.dampingFactor = 0.12
@@ -113,7 +118,7 @@ export class CityScene {
   private resize(): void {
     const { clientWidth: w, clientHeight: h } = this.renderer.domElement
     if (!w || !h) return
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5))
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.effects.sharp ? 1.5 : 1))
     this.renderer.setSize(w, h, false)
     this.camera.aspect = w / h
     if (this.inset) this.camera.setViewOffset(w, h, this.inset / 2, 0, w, h); else this.camera.clearViewOffset()
@@ -135,6 +140,7 @@ export class CityScene {
         }
       }
       this.lamps.shine(m)
+      if (id !== 'glass') this.air.touch(m, id === 'plaster' ? 'flag' : 'still')
       this.materials.set(id, m)
     }
     return m
@@ -192,9 +198,10 @@ export class CityScene {
     this.town = { x: x0 + i0 * cell, y: y0 + j0 * cell, w: (i1 - i0) * cell, h: (j1 - j0) * cell }
     if (!this.terrain?.matches(shape, heights)) {
       const old = this.terrain, { x, z } = this.controls.target, before = this.foreign ? null : old?.height(x, -z)
-      this.terrain = new Terrain(shape, heights, this.pavement)
+      this.terrain = new Terrain(shape, heights, this.pavement, this.sea.material)
+      this.sea.land(shape, heights, this.info?.flow ?? null)
       this.root.add(this.terrain.group)
-      this.terrain.materials.forEach(m => { this.lamps.shine(m) })
+      this.terrain.materials.forEach(m => { this.lamps.shine(m); this.air.touch(m, 'still', true) })
       if (old) { this.root.remove(old.group); old.dispose() }
       // The view rises and sinks together with the land below it.
       this.foreign = false
@@ -204,7 +211,8 @@ export class CityScene {
       }
     }
     this.foreign = false
-    this.terrain.paint(textures!, options.environment.waterColour)
+    this.terrain.paint(textures!)
+    this.flood()
     if (maps) { this.groundMaps?.town.dispose(); this.groundMaps?.all.dispose(); this.groundMaps = textures }
     city.traverse(o => { o.frustumCulled = true })
     this.root.remove(this.city)
@@ -229,12 +237,38 @@ export class CityScene {
   /** True when the paving tiles are on the GPU. */
   get tiled(): boolean { return this.pavement.tiled }
 
-  /** Everything that needs no new models: roads, snow and the night. */
+  /** Height of the water now. */
+  get level(): number { return this.sea.level }
+
+  /** Everything that needs no new models: roads, snow, weather, water and the night. */
   style(options: StyleOptions): void {
-    this.mood = options.night
+    this.options = options
+    this.air.set(options.weather, this.effects.clouds)
+    this.sea.style(options, this.air.rain)
+    this.flood()
     this.pavement.style(options, this.info?.roadWidth ?? 8)
     this.dirty = true
   }
+
+  private flood(): void {
+    const z = waterLevel(this.options.water, this.hour, this.info?.sea ?? false), moved = Math.abs(z - this.sea.level) > 0.004
+    this.sea.level = this.pavement.level = z
+    this.terrain?.flood(z)
+    if (moved) this.onLevel?.()
+  }
+
+  set graphics(g: Graphics) {
+    const { shadow } = this.sun, side = Math.min(Number(g.shadows), this.renderer.capabilities.maxTextureSize)
+    this.effects = g
+    if (shadow.mapSize.x !== side) { shadow.mapSize.set(side, side); shadow.map?.dispose(); shadow.map = null }
+    if (!Post.wanted(g)) this.post.free()
+    this.air.set(this.options.weather, g.clouds)
+    this.smokeAt.x = Infinity
+    this.resize()
+  }
+
+  /** Chimneys of the houses that stand now. */
+  set hearths(list: (readonly [number, number, number])[]) { this.chimneys = list; this.smokeAt.x = Infinity; this.dirty = true }
 
   private part(p: MeshPart, houses: boolean, details: typeof this.details): THREE.Mesh {
     const mesh = new THREE.Mesh(geometry(p), this.material(p.material))
@@ -275,10 +309,12 @@ export class CityScene {
   }
 
   /** The city as something to walk in. Always the models on screen, edits included. */
-  world(shore: number): World {
+  world(): World {
     let asked = 0
+    const { sea } = this
     return {
-      shore, level: (x, y) => this.terrain!.height(x, y), inside: (x, y) => this.terrain!.contains(x, y, 2),
+      // Ankle-deep water at a very high tide stops nobody.
+      get shore() { return Math.min(sea.level + 0.3, -0.3) }, level: (x, y) => this.terrain!.height(x, y), inside: (x, y) => this.terrain!.contains(x, y, 2),
       trunks: (x, y) => [...this.trunkList.filter(t => Math.abs(t.x - x) < 3 && Math.abs(t.y - y) < 3), ...this.things.blockers(x, y)],
       solids: (x, y) => {
         const out: Solid[] = [], frame = this.renderer.info.render.frame
@@ -363,6 +399,7 @@ export class CityScene {
     let material = this.materials.get('tree')
     if (!material) this.materials.set('tree', (material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })))
     this.lamps.shine(material)
+    this.air.touch(material, 'tree')
     const n = data.length / 6, mesh = new THREE.InstancedMesh(geometry(treeGeometry(kind)), material, n)
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 0, 1), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color()
     for (let i = 0; i < n; i++) {
@@ -381,6 +418,7 @@ export class CityScene {
 
   setHour(hour: number): void {
     this.hour = hour
+    this.flood()
     this.dirty = true
   }
 
@@ -403,6 +441,7 @@ export class CityScene {
       this.flight = { from: this.camera.position.clone(), to: position, fromTarget: this.controls.target.clone(), toTarget: target, start: performance.now() }
       return
     }
+    this.flight = null
     this.camera.position.copy(position)
     this.controls.target.copy(target)
     this.controls.update()
@@ -423,28 +462,62 @@ export class CityScene {
       const { x, y, z } = this.camera.position, low = this.terrain?.contains(x, -z, 0) ? this.terrain.height(x, -z) + 2 : -Infinity
       if (y < low) { this.camera.position.y = low; this.camera.lookAt(this.controls.target); this.dirty = true }
     }
-    if (!this.dirty) return
-    this.dirty = false
-    this.light()
-    const eye = this.camera.position
-    for (const d of this.details) d.mesh.visible = Math.hypot(d.centre.x - eye.x, eye.y, d.centre.z - eye.z) < DETAIL_RANGE + CELL / 2
-    this.things.cull(new THREE.Vector3(eye.x, -eye.z, eye.y))
-    this.dome.position.copy(eye)
-    this.camera.near = this.onFoot ? 0.12 : Math.max(0.3, this.camera.position.distanceTo(this.controls.target) / 200)
-    this.camera.updateProjectionMatrix()
-    this.renderer.render(this.scene, this.camera)
+    // With nothing but wind and water going on, half the frames are enough, and the shadows stay.
+    const { effects } = this, moving = effects.motion && this.info !== null
+    if (!this.dirty && !(moving && now - this.drawn > 28)) return
+    const eye = this.camera.position, far = eye.distanceTo(this.controls.target), seconds = Math.min(0.1, (now - this.drawn) / 1000)
+    this.drawn = now
+    if (this.dirty) {
+      this.dirty = false
+      this.light()
+      for (const d of this.details) d.mesh.visible = Math.hypot(d.centre.x - eye.x, eye.y, d.centre.z - eye.z) < DETAIL_RANGE + CELL / 2
+      this.things.cull(new THREE.Vector3(eye.x, -eye.z, eye.y))
+      this.air.dome.position.copy(eye)
+      this.camera.near = this.onFoot ? 0.12 : Math.max(0.3, far / 200)
+      this.camera.updateProjectionMatrix()
+      this.air.look(far, this.onFoot)
+      if (this.smokeAt.distanceTo(eye) > 40) this.smoke(eye, moving)
+    }
+    this.sky.intensity = this.air.step(seconds, moving)
+    this.things.float(this.sea.level, this.air.uniforms.airTime.value, moving ? 0.35 + this.options.water.waves * (0.3 + this.options.weather.wind) : 0, (x, y) => this.ground(x, y))
+    const whole = Post.wanted(effects)
+    // Fog is mixed in after the exposure when the picture goes straight to the screen.
+    this.air.fog.color.copy(this.air.uniforms.skyHorizon.value).multiplyScalar(whole ? 1 : this.renderer.toneMappingExposure)
+    this.reflect(effects.mirror && this.terrain !== null && !!this.info?.wet && this.camera.reversedDepth === this.renderer.capabilities.reversedDepthBuffer)
+    if (!whole) { this.renderer.render(this.scene, this.camera); return }
+    const { sunWay, starry } = this.air.uniforms
+    this.post.render(this.scene, this.camera, effects, { radius: this.onFoot ? 1.3 : Math.max(1.5, Math.min(6, far * 0.012)), fog: this.air.fog.density, sun: { way: sunWay.value, power: (1 - starry.value) * (1 - this.air.overcast) } })
+  }
+
+  private reflect(on: boolean): void {
+    const size = this.renderer.getDrawingBufferSize(new THREE.Vector2())
+    if (!on) { this.sea.reflect(this.renderer, this.scene, null, size); return }
+    const small = [this.air.dome, this.air.drifting, ...this.details.map(d => d.mesh), ...(this.fence ? [this.fence] : [])].filter(o => o.visible)
+    for (const o of small) o.visible = false
+    this.things.mirrored(true)
+    this.terrain!.mirrored = true
+    this.sea.reflect(this.renderer, this.scene, this.camera, size)
+    this.terrain!.mirrored = false
+    this.things.mirrored(false)
+    for (const o of small) o.visible = true
+  }
+
+  /** Every fourth chimney or so smokes; only the near ones are drawn. */
+  private smoke(eye: THREE.Vector3, on: boolean): void {
+    this.smokeAt.copy(eye)
+    const far = (c: readonly [number, number, number]) => Math.hypot(c[0] - eye.x, -c[1] - eye.z, c[2] - eye.y)
+    this.air.kindle(on ? this.chimneys.map(c => ({ c, d: far(c) })).filter(o => o.d < 700).sort((a, b) => a.d - b.d).slice(0, 160).map(o => o.c) : [])
   }
 
   private light(): void {
-    const d = daylight(this.hour), target = this.controls.target
-    const dim = 1 - this.mood.dark * 0.85 * d.night
-    this.sun.color.copy(d.sunColour); this.sun.intensity = d.sunIntensity * dim
-    this.lamps.power = this.mood.lamps * d.night
-    this.sky.color.copy(d.skyColour); this.sky.groundColor.copy(d.groundColour); this.sky.intensity = d.skyIntensity * dim
+    const mood = this.options.night, d = this.air.daylight(this.hour, mood.dark), target = this.controls.target
+    this.sun.color.copy(d.sunColour); this.sun.intensity = d.sunIntensity
+    // Lamps are lit early under a black sky.
+    const dusk = Math.max(d.night, Math.max(0, this.air.overcast - 0.6) * 1.1)
+    this.lamps.power = mood.lamps * dusk
+    this.sky.color.copy(d.skyColour); this.sky.groundColor.copy(d.groundColour)
     // Up close the same glow would burn out the window bars.
-    this.night.value = d.night * (this.onFoot ? 0.9 : 2.4)
-    const u = this.dome.material.uniforms
-    u.top!.value.copy(d.top).multiplyScalar(dim); u.horizon!.value.copy(d.horizon).multiplyScalar(dim); u.below!.value.copy(d.below).multiplyScalar(dim)
+    this.night.value = dusk * (this.onFoot ? 0.9 : 2.4)
     if (!this.info) return
     // The shadow box follows the view: sharp up close, whole city from afar.
     const e = this.info.extent, whole = Math.hypot(e.maxX - e.minX, e.maxY - e.minY) / 2
@@ -458,7 +531,7 @@ export class CityScene {
     s.updateProjectionMatrix()
     // Bias is a fraction of the depth range; keep it near 5 cm, or walls lose the shadow at their foot.
     this.sun.shadow.bias = -0.05 / (s.far - s.near)
-    this.sun.shadow.normalBias = (r / 4096) * 1.5
+    this.sun.shadow.normalBias = (r / this.sun.shadow.mapSize.x) * 1.5
     this.renderer.shadowMap.needsUpdate = true
   }
 }

@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { noEdits, type Edits } from '../core/edits.ts'
 import { centroid, lineDistance, pointInRing, type Pt } from '../core/geom.ts'
 import { WATER_LEVEL } from '../core/ground.ts'
-import { defaultOptions, PRESETS } from '../core/options.ts'
+import { CHOICES, defaultOptions, PRESETS } from '../core/options.ts'
 import { writeProject } from '../core/project.ts'
 import { FREE_PLACE, houseOf, placeTitle, thing, type Thing, type ThingKind } from '../core/things.ts'
 import { isKind, KINDS, type Kind } from '../core/trades.ts'
@@ -11,6 +11,7 @@ import { Compass } from './compass.ts'
 import { cityDialog, fromFile, sample, type Source } from './cities.ts'
 import { Engine } from './engine.ts'
 import { plural } from './form.ts'
+import { firstGraphics, keepGraphics } from './graphics.ts'
 import { settingsPanel } from './panel.ts'
 import { CityScene } from './scene.ts'
 import { ThingList } from './thingList.ts'
@@ -18,11 +19,16 @@ import { Walk } from './walk.ts'
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!
 // Address parameters open a given view: city, preset, hour, view=eyeX,eyeY,eyeZ,targetX,targetY,targetZ in map metres,
+// graphics=simple|normal|high, weather=kind,
 // visit=kind[,number] to look at a building of that kind, walk to start on foot there.
 const query = new URLSearchParams(location.search)
 const options = structuredClone(PRESETS.find(p => p.id === query.get('preset'))?.options ?? defaultOptions())
+const sky = CHOICES.weather.find(([k]) => k === query.get('weather'))
+if (sky) options.weather.kind = sky[0]
+const graphics = firstGraphics(query.get('graphics'))
 const scene = new CityScene($<HTMLCanvasElement>('#view')), engine = new Engine(scene, options)
 
+scene.graphics = graphics
 const walk = new Walk(scene), notice = $('#notice'), busy = $('#busy')
 const compass = new Compass($('#compass')), compassButton = $<HTMLButtonElement>('#toggle-compass')
 let guided = true
@@ -30,6 +36,8 @@ const showCompass = () => { compassButton.hidden = !walk.active; compassButton.s
 // The mouse belongs to the view while walking, so there is a key as well.
 window.addEventListener('keydown', e => { if (e.code === 'KeyC' && walk.active && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) compassButton.click() })
 compassButton.onclick = () => { guided = !guided; showCompass(); $('#view').focus() }
+// A walker overtaken by the tide steps back to dry land.
+scene.onLevel = () => { if (engine.info) walk.settle(engine.info.plots) }
 scene.onFrame = () => { if (walk.at && guided) compass.update(walk.at, walk.facing) }
 const warn = (message: string) => { notice.querySelector('p')!.textContent = message; notice.hidden = false }
 notice.querySelector('button')!.onclick = () => { notice.hidden = true }
@@ -43,6 +51,7 @@ engine.onBusy = on => {
 engine.onError = warn
 engine.onBuilt = ms => {
   showCounts()
+  scene.hearths = [...engine.facts].flatMap(([id, f]) => (f.smoke && (id * 0.618) % 1 < 0.28 ? [f.smoke] : []))
   card.refresh()
   walk.settle(engine.info!.plots)
   compass.set(engine.info!, engine.goals)
@@ -92,6 +101,7 @@ async function open(next: Promise<Source>): Promise<void> {
 
 function changeEdits(e: Edits): void { engine.restyle(engine.options, e); panelView.edits(e) }
 const panelView = settingsPanel($('#panel-body'), options, {
+  graphics, setGraphics: g => { scene.graphics = g; keepGraphics(g) },
   changed: o => engine.restyle(o), find: findNext,
   findThing, openPlace: goTo, placeName,
   putThing: kind => point(kind, t => { changeEdits(ThingList.with(engine.edits, FREE_PLACE, scene.things.of(FREE_PLACE), t)); openAt(FREE_PLACE, t) }),
@@ -108,7 +118,7 @@ const things = new ThingList({
   mark: (t, fly) => {
     if (!t) { scene.mark(card.id === null ? spotRing(card.spot) : engine.info!.plots[card.id]!.ring); return }
     const placed = scene.things.of(card.spot!).find(o => o.kind === t.kind && Math.abs(o.x - t.x) + Math.abs(o.y - t.y) < 0.01), [deep, long] = thing(t.kind).half, c = Math.cos(t.turn), s = Math.sin(t.turn)
-    const foot = placed?.z ?? (thing(t.kind).water ? WATER_LEVEL : scene.ground(t.x, t.y) + (t.up ?? 0))
+    const foot = thing(t.kind).water ? scene.level : placed?.z ?? scene.ground(t.x, t.y) + (t.up ?? 0)
     scene.mark(([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([a, b]): Pt => [t.x + c * a * deep - s * b * long, t.y + s * a * deep + c * b * long]), { foot })
     if (fly) scene.approach({ ...t, z: foot, place: '' })
   },
@@ -170,11 +180,11 @@ function point(kind: ThingKind, done: (t: Thing) => void): void {
 function stopPlacing(): void { placing = null; prompt.hidden = true; document.body.classList.remove('placing') }
 prompt.querySelector('button')!.onclick = stopPlacing
 function putAt({ at: [x, y], z, sight }: NonNullable<ReturnType<CityScene['pick']>>): void {
-  const { kind, done } = placing!, ground = scene.ground(x, y), afloat = thing(kind).water ?? false, up = z - ground, wet = ground < WATER_LEVEL - 0.1
+  const { kind, done } = placing!, ground = scene.ground(x, y), afloat = thing(kind).water ?? false, up = z - ground, wet = ground < WATER_LEVEL - 0.1, covered = ground < scene.level - 0.1
   const refuse = (text: string) => { prompt.querySelector('p')!.textContent = text }
   if (engine.info!.plots.some(p => pointInRing([x, y], p.ring))) { refuse('Здесь стоит здание. Щёлкните свободное место'); return }
   if (afloat && !wet) { refuse('Лодку можно поставить только на воду'); return }
-  if (!afloat && wet && z < WATER_LEVEL + 0.15) { refuse('Здесь вода. Щёлкните берег, причал или мост'); return }
+  if (!afloat && covered && z < scene.level + 0.15) { refuse('Здесь вода. Щёлкните берег, причал или мост'); return }
   stopPlacing()
   const r = (v: number) => Math.round(v * 1000) / 1000
   // It looks at the user; on a pier, a bridge or a wall it remembers how far above the ground it stands.
@@ -259,10 +269,31 @@ forward.onpointerup = forward.onpointercancel = () => hold(false)
 function setHour(): void {
   const h = hour.valueAsNumber
   scene.setHour(h)
-  $('#hour-value').textContent = `${Math.floor(h) % 24}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`
+  const minutes = Math.round(h * 60)
+  $('#hour-value').textContent = `${Math.floor(minutes / 60) % 24}:${String(minutes % 60).padStart(2, '0')}`
   document.body.classList.toggle('night', h < 6.4 || h > 17.8)
 }
 hour.oninput = setHour
+/** Time runs by itself: a day in two minutes. */
+const run = $<HTMLButtonElement>('#run-time')
+let running = 0
+run.onclick = () => {
+  const on = !running
+  clearInterval(running)
+  running = 0
+  run.setAttribute('aria-pressed', String(on))
+  if (!on) return
+  let last = performance.now(), now = hour.valueAsNumber
+  running = window.setInterval(() => {
+    const t = performance.now(), shown = hour.valueAsNumber
+    // The slider rounds; a bigger difference means that the user moved it.
+    if (Math.abs(shown - now) > 0.3) now = shown
+    now = (now + Math.min(0.5, (t - last) / 1000) * 0.2) % 24
+    last = t
+    hour.value = String(now)
+    setHour()
+  }, 40)
+}
 if (query.has('hour')) hour.value = query.get('hour')!
 setHour()
 

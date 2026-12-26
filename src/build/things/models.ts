@@ -29,12 +29,12 @@ function wagonBed(k: Kit, half: number, r: number, axles: readonly number[], c: 
   }
   for (const y of axles) { k.beam([-0.78, y, r], [0.78, y, r], 0.1, TIMBER_DARK); for (const s of [-1, 1]) k.at(s * 0.76, y, Math.PI / 2, () => k.wheel(0, 0, r)) }
 }
-const cloths = (k: Kit, v: number, from: number, to: number, z: number, drop: number, n: number) => {
+const cloths = (k: Kit, v: number, from: number, to: number, z: number, drop: number, n: number) => k.hang(z, () => {
   for (let i = 0; i < n; i++) {
     const a = from + ((to - from) * (i + 0.12)) / n, b = from + ((to - from) * (i + 0.88)) / n, long = drop * (0.6 + ((i * 7 + v * 3) % 5) * 0.1)
     k.sheet([[0.03, a, z - long], [-0.05, b, z - long * 0.97], [0, b, z], [0, a, z]], v === 0 ? at([CANVAS, [226, 220, 208], [196, 206, 214]] as Rgb[], i) : at(CLOTHS, i + v))
   }
-}
+})
 const flames = (k: Kit, z: number, r: number) => k.glow(() => { k.tube(0, 0, r, z, r * 0.7, z + r * 0.6, FIRE, 6, null); k.tube(0, 0, r * 0.7, z + r * 0.6, 0, z + r * 2, [255, 190, 92], 6) })
 
 const MODELS: Record<ThingKind, (k: Kit, v: number) => void> = {

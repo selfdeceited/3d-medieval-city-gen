@@ -1,6 +1,5 @@
 import * as THREE from 'three'
 import { lineDistance, pointInRing, type Pt } from '../core/geom.ts'
-import { WATER_LEVEL } from '../core/ground.ts'
 import { EYE, Walker } from '../core/walk.ts'
 import type { CityScene } from './scene.ts'
 
@@ -54,7 +53,7 @@ export class Walk {
 
   /** Stands on the free spot nearest to `near`, looking at `to`. False when there is none. */
   start(near: Pt, to: Pt | null, houses: readonly { ring: readonly Pt[] }[]): boolean {
-    const walker = new Walker(this.scene.world(WATER_LEVEL + 0.3)), spot = freeSpot(walker, near, houses)
+    const walker = new Walker(this.scene.world()), spot = freeSpot(walker, near, houses)
     if (!spot) return false
     walker.place(spot)
     const aim = to ?? this.sight(spot)

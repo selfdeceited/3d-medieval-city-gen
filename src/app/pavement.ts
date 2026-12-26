@@ -14,7 +14,7 @@ uniform float metres[${LAYERS.length}];
 uniform int kinds[4];
 uniform vec3 tints[4];
 uniform vec3 soil;
-uniform float halfWidth, kerb, wear, snowFrom;
+uniform float halfWidth, kerb, wear, snowFrom, waterAt;
 varying vec3 vPlace;
 varying vec3 vFacing;
 flat varying vec3 vEast, vNorth;
@@ -105,6 +105,10 @@ for (int pass = 0; pass < 2; pass++) {
 }
 // Damp and dirt at the foot of the walls.
 colour *= mix(0.62, 1.0, smoothstep(0.0, 1.5, toHouse + (patches - 0.5) * 0.5));
+// Land just left by the water is dark and wet.
+float washed = smoothstep(waterAt + 0.6, waterAt + 0.1, vPlace.z + (patches - 0.5) * 0.35);
+colour *= 1.0 - 0.42 * washed;
+roughHere = mix(roughHere, 0.45, washed);
 diffuseColor.rgb *= colour;
 `
 
@@ -144,13 +148,15 @@ export class Pavement {
   private readonly shared = {
     tiles: { value: null as THREE.DataArrayTexture | null }, metres: { value: layerMetres },
     kinds: { value: [0, 0, 0, 0] }, tints: { value: [0, 1, 2, 3].map(() => new THREE.Color()) }, soil: { value: new THREE.Color() },
-    halfWidth: { value: 4 }, kerb: { value: 1 }, wear: { value: 0.4 }, snowFrom: { value: 1e6 },
+    halfWidth: { value: 4 }, kerb: { value: 1 }, wear: { value: 0.4 }, snowFrom: { value: 1e6 }, waterAt: { value: WATER_LEVEL },
   }
   private readonly masks = { town: { zones: { value: null as THREE.Texture | null }, around: { value: null as THREE.Texture | null } }, all: { zones: { value: null as THREE.Texture | null }, around: { value: null as THREE.Texture | null } } }
 
   /** Distances to houses in town, for the shadows of lamplight. */
   get around(): THREE.Texture | null { return this.masks.town.around.value }
   get tiled(): boolean { return this.shared.tiles.value !== null }
+
+  set level(z: number) { this.shared.waterAt.value = z }
 
   use({ tiles, town, whole }: RoadTextures): void {
     if (tiles) { this.shared.tiles.value?.dispose(); this.shared.tiles.value = tiles }

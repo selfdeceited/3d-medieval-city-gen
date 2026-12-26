@@ -4,6 +4,7 @@ import { CHOICES, defaultOptions, landHeight, landRange, NATURAL, PRESETS, type 
 import { GROUP_TITLES, KINDS, type Kind, type KindGroup } from '../core/trades.ts'
 import { thingPanel, type ThingActions } from './thingPanel.ts'
 import type { ThingKind } from '../core/things.ts'
+import { GRADES, LEVELS, levelOf, type Graphics } from './graphics.ts'
 import { el, factor, Form, metres, percent, plural, share, type Control } from './form.ts'
 
 const GROUPS: { id?: string; title: string; open?: boolean; controls: Control[] }[] = [
@@ -64,6 +65,11 @@ const GROUPS: { id?: string; title: string; open?: boolean; controls: Control[] 
   },
   { id: 'land', title: 'Рельеф', controls: [] },
   { id: 'things', title: 'Предметы', controls: [] },
+  { id: 'weather', title: 'Погода', controls: [
+    { kind: 'choice', path: 'weather.kind', label: 'Погода', items: CHOICES.weather }, share('weather.power', 'Сила непогоды и облачность'),
+    share('weather.wind', 'Ветер'), { kind: 'choice', path: 'weather.from', label: 'Откуда дует', items: CHOICES.wind },
+  ] },
+  { id: 'water', title: 'Вода', controls: [] },
   { id: 'night', title: 'Ночь', controls: [factor('night.lamps', 'Свет фонарей и огня'), share('night.dark', 'Темнота')] },
   {
     title: 'Окружение', controls: [
@@ -74,6 +80,7 @@ const GROUPS: { id?: string; title: string; open?: boolean; controls: Control[] 
   },
 ]
 
+const signed = (v: number) => `${v > 0 ? '+' : ''}${metres(v)}`
 const read = (o: StyleOptions, path: string): unknown => path.split('.').reduce<unknown>((v, k) => (v as Record<string, unknown>)[k], o)
 function write(o: StyleOptions, path: string, value: unknown): void {
   const keys = path.split('.'), last = keys.pop()!
@@ -82,13 +89,15 @@ function write(o: StyleOptions, path: string, value: unknown): void {
 
 export interface PanelActions extends ThingActions {
   changed: (o: StyleOptions) => void
+  graphics: Graphics
+  setGraphics: (g: Graphics) => void
   /** Go to the next building of a kind. */
   find: (kind: Kind) => void
   dropEdits: () => void
 }
 export interface Panel {
   /** A city without a citadel has no castle hill. */
-  city: (info: { citadel: boolean; radius: number }) => void
+  city: (info: { citadel: boolean; radius: number; sea: boolean; wet: boolean; flow: unknown }) => void
   /** Shows options that came from a file. */
   show: (o: StyleOptions) => void
   /** Number of buildings of each kind in the city now. */
@@ -97,8 +106,8 @@ export interface Panel {
 }
 
 /** Builds the settings panel. Every change produces a fresh copy of the options. */
-export function settingsPanel(root: HTMLElement, initial: StyleOptions, { changed, find, dropEdits, ...act }: PanelActions): Panel {
-  const presetOf = (o: StyleOptions) => PRESETS.find(p => JSON.stringify({ ...p.options, seed: 0, things: 0, land: 0, night: 0 }) === JSON.stringify({ ...o, seed: 0, things: 0, land: 0, night: 0 }))
+export function settingsPanel(root: HTMLElement, initial: StyleOptions, { changed, find, dropEdits, graphics: firstGraphics, setGraphics, ...act }: PanelActions): Panel {
+  const presetOf = (o: StyleOptions) => PRESETS.find(p => JSON.stringify({ ...p.options, seed: 0, things: 0, land: 0, night: 0, weather: 0, water: 0 }) === JSON.stringify({ ...o, seed: 0, things: 0, land: 0, night: 0, weather: 0, water: 0 }))
   let options = structuredClone(initial), preset = presetOf(initial) ?? PRESETS[0]!
   const emit = () => changed(structuredClone(options))
   const form = new Form({ get: path => read(options, path), set: (path, value) => {
@@ -109,7 +118,7 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
     if (path === 'land.shape') { options.land.height = landHeight(value as LandShape, radius); form.refresh(); showLand() }
     emit()
   } })
-  let citadel = true, radius = 300
+  let citadel = true, radius = 300, wet = { sea: true, wet: true, flow: true }
   const has = (...s: LandShape[]) => s.includes(options.land.shape), land: [HTMLElement, () => boolean][] = ([
     [{ kind: 'choice', path: 'land.shape', label: 'Местность', items: CHOICES.land }, () => true],
     [{ kind: 'slider', path: 'land.height', label: 'Перепад высоты', step: 5, show: metres, range: () => landRange(options.land.shape) }, () => !has('plain')],
@@ -120,8 +129,30 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
     [share('environment.relief', 'Мелкие холмы'), () => true],
   ] as [Control, () => boolean][]).map(([c, when]) => [form.control(c), when]), noCastle = el('p', { className: 'note' }, 'В этом городе нет цитадели, поэтому холма под замком тоже нет.')
   const showLand = () => { for (const [row, when] of land) row.hidden = !when(); noCastle.hidden = citadel }
-  const buttons = PRESETS.map(p => el('button', { type: 'button', onclick: () => { preset = p; useOptions({ ...p.options, seed: options.seed, things: options.things, land: options.land, night: options.night }) } }, p.title)), hint = el('p', { className: 'preset-hint' })
-  const refresh = () => { hint.textContent = preset.hint; buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(PRESETS[i] === preset))); form.refresh(); showLand() }
+  const water: [HTMLElement, () => boolean][] = ([
+    [factor('water.flow', 'Скорость течения'), () => wet.flow],
+    [factor('water.waves', 'Волны'), () => wet.wet],
+    [{ kind: 'slider', path: 'water.level', label: 'Уровень воды', step: 0.05, show: signed }, () => wet.wet],
+    [{ kind: 'slider', path: 'water.tide', label: 'Размах прилива', step: 0.05, show: v => metres(Math.round(v * 200) / 100) }, () => wet.sea],
+  ] as [Control, () => boolean][]).map(([c, when]) => [form.control(c), when]), waterNote = el('p', { className: 'note' })
+  const showWater = () => { for (const [row, when] of water) row.hidden = !when(); waterNote.textContent = wet.sea ? 'Прилив самый высокий в 4 и 16 часов, отлив в 10 и 22.' : wet.wet ? 'Приливы бывают только в городах у моря.' : 'В этом городе нет ни реки, ни моря.' }
+
+  // Belongs to this computer, so it has a form of its own and is not reset with the city.
+  let graphics = firstGraphics
+  const look = new Form({ get: path => graphics[path as keyof Graphics], set: (path, value) => { graphics = { ...graphics, [path]: value }; showGraphics(); setGraphics(graphics) } })
+  const levels = LEVELS.map(l => el('button', { type: 'button', onclick: () => { graphics = { ...l.graphics, grade: graphics.grade }; showGraphics(); setGraphics(graphics) } }, l.title)), levelHint = el('p', { className: 'note' })
+  const showGraphics = () => { const now = levelOf(graphics); levels.forEach((b, i) => b.setAttribute('aria-pressed', String(LEVELS[i] === now))); levelHint.textContent = now?.hint ?? 'Свой набор эффектов'; look.refresh() }
+  const graphicsRows = ([
+    { kind: 'check', path: 'motion', label: 'Движение: вода, ветер, осадки' }, { kind: 'check', path: 'clouds', label: 'Облака и их тени' },
+    { kind: 'check', path: 'corners', label: 'Мягкие тени в углах' }, { kind: 'check', path: 'glow', label: 'Сияние и лучи солнца' }, { kind: 'check', path: 'mirror', label: 'Город отражается в воде' },
+    { kind: 'choice', path: 'shadows', label: 'Чёткость теней', items: [['2048', 'Низкая'], ['4096', 'Средняя'], ['8192', 'Высокая']] }, { kind: 'check', path: 'sharp', label: 'Полная чёткость экрана' },
+    { kind: 'choice', path: 'grade', label: 'Цвет картинки', items: GRADES },
+  ] as Control[]).map(c => look.control(c))
+  const extra: Record<string, () => (Node | string)[]> = {
+    trades: () => [found], things: () => things.root, land: () => [...land.map(([row]) => row), noCastle], water: () => [...water.map(([row]) => row), waterNote],
+  }
+  const buttons = PRESETS.map(p => el('button', { type: 'button', onclick: () => { preset = p; useOptions({ ...p.options, seed: options.seed, things: options.things, land: options.land, night: options.night, weather: options.weather, water: options.water }) } }, p.title)), hint = el('p', { className: 'preset-hint' })
+  const refresh = () => { hint.textContent = preset.hint; buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(PRESETS[i] === preset))); form.refresh(); showLand(); showWater() }
   const useOptions = (o: StyleOptions) => { options = structuredClone(o); refresh(); emit() }
 
   const editText = el('span'), editLine = el('div', { className: 'edit-line', hidden: true }, editText, el('button', { type: 'button', id: 'drop-edits', onclick: dropEdits }, 'Сбросить правки'))
@@ -132,12 +163,14 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
       el('button', { type: 'button', title: 'Те же улицы, другие дома', onclick: () => { options.seed = 1 + Math.floor(Math.random() * 1e6); emit() } }, 'Перемешать'),
       el('button', { type: 'button', title: 'Вернуть значения пресета', onclick: () => useOptions({ ...preset.options, seed: defaultOptions().seed }) }, 'Сбросить')),
     editLine,
-    ...GROUPS.map(g => el('details', { open: g.open ?? false }, el('summary', {}, g.title), el('div', {}, ...g.controls.map(c => form.control(c)), ...(g.id === 'trades' ? [found] : g.id === 'things' ? things.root : g.id === 'land' ? [...land.map(([row]) => row), noCastle] : [])))),
+    ...GROUPS.map(g => el('details', { open: g.open ?? false }, el('summary', {}, g.title), el('div', {}, ...g.controls.map(c => form.control(c)), ...(extra[g.id ?? '']?.() ?? [])))),
   )
+  root.append(el('details', { id: 'graphics' }, el('summary', {}, 'Графика'), el('div', {}, el('div', { className: 'presets', role: 'group', ariaLabel: 'Качество графики' }, ...levels), levelHint, ...graphicsRows, el('p', { className: 'note' }, 'Хранится на этом компьютере, а не в файле города.'))))
   refresh()
+  showGraphics()
 
   return {
-    city: info => { ({ citadel, radius } = info); showLand() },
+    city: info => { ({ citadel, radius } = info); wet = { sea: info.sea, wet: info.wet, flow: !!info.flow }; showLand(); showWater() },
     show: o => { options = structuredClone(o); preset = presetOf(o) ?? preset; refresh() },
     count: (kinds, placed) => {
       things.count(placed)

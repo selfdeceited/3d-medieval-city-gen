@@ -1,6 +1,7 @@
+import { waving } from './flag.ts'
 import { add, scale, type Pt } from '../../core/geom.ts'
 import type { Ground } from '../../core/ground.ts'
-import { circle, shade, type MeshBuffer, type MeshSink, type Rgb, type V3 } from '../../core/mesh.ts'
+import { circle, shade, type MeshBuffer, type MeshSink, type Rgb } from '../../core/mesh.ts'
 import { disc, frustum } from './frame.ts'
 import { CLOTHS, IRON, VOID, type WallColours } from './palette.ts'
 
@@ -80,10 +81,7 @@ export function slit(b: MeshBuffer, f: Facet, z: number, frame: Rgb): void {
 }
 
 export function flag(sink: MeshSink, at: Pt, z: number, height: number, turn: number, c: Rgb = CLOTHS[0]!): void {
-  const cloth = sink.get('plaster', 'detail', at), d: Pt = [Math.cos(turn), Math.sin(turn)], top = z + height
+  const top = z + height
   frustum(sink.get('timber', 'detail', at), at, 0.09, z, 0.06, top + 0.2, 5, [96, 76, 56])
-  const on = (l: number, h: number, sway: number): V3 => [at[0] + d[0] * l - d[1] * sway, at[1] + d[1] * l + d[0] * sway, h]
-  const near = [on(0.05, top - 1.3, 0), on(1.2, top - 1.15, 0.18), on(1.2, top - 0.15, 0.18), on(0.05, top, 0)]
-  const far = [on(1.2, top - 1.15, 0.18), on(2.6, top - 0.72, -0.1), on(1.2, top - 0.15, 0.18)]
-  for (const f of [near, far]) { cloth.polygon(f, c); cloth.polygon(f.slice().reverse(), c) }
+  waving(sink.get('plaster', 'detail', at), at, turn, 2.6, [[0, -1.3, 0], [0.45, -1.15, -0.12], [1, -0.7, -0.62]], top, c)
 }

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { PlacedThing, ThingKind } from '../core/things.ts'
+import { after, hook } from './hook.ts'
 
 /** A flame: height above its foot and strength; 1 is a street lamp. */
 const FLAMES: Partial<Record<ThingKind, readonly [z: number, power: number]>> = { lamp: [3, 1], brazier: [1.15, 0.75], campfire: [0.55, 0.6], cauldron: [0.35, 0.4] }
@@ -73,17 +74,11 @@ export class Lamplight {
   shine(m: THREE.Material): void {
     if (this.done.has(m) || !(m instanceof THREE.MeshStandardMaterial)) return
     this.done.add(m)
-    const own = m.onBeforeCompile, name = own.toString()
-    m.onBeforeCompile = (s, r) => {
-      own.call(m, s, r)
+    hook(m, 'lamps', s => {
       Object.assign(s.uniforms, this.shared)
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLampAt;')
-        .replace('#include <project_vertex>', '#include <project_vertex>\nvec4 lampAt = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nlampAt = instanceMatrix * lampAt;\n#endif\nvLampAt = (modelMatrix * lampAt).xyz;')
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${SHARED}`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${SHADE}`)
-    }
-    // Programs are shared by the text of the hook, which is the same for all of these.
-    m.customProgramCacheKey = () => `lamps ${name}`
-    m.needsUpdate = true
+      s.vertexShader = after(after(s.vertexShader, 'common', 'varying vec3 vLampAt;'), 'project_vertex', 'vec4 lampAt = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nlampAt = instanceMatrix * lampAt;\n#endif\nvLampAt = (modelMatrix * lampAt).xyz;')
+      s.fragmentShader = after(after(s.fragmentShader, 'common', SHARED), 'lights_fragment_end', SHADE)
+    })
   }
 
   /** `around` is the map of distances to houses, `town` the part of the land it covers. */

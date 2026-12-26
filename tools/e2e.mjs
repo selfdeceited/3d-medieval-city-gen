@@ -21,8 +21,9 @@ async function scenario(name, run) {
   /** Runs an action and waits until the scene has been rebuilt. */
   const rebuilt = async action => { await page.evaluate('window.built = 0'); await action(); await built() }
   try {
-    await page.goto(base); await built()
-    await run({ page, name: name$, rebuilt })
+    // The simple picture keeps many pages at once fast; the look has a scenario of its own.
+    await page.goto(`${base}?graphics=simple`); await built()
+    await run({ page, name: name$, rebuilt, built })
   } catch (e) { check(name, false, e.message.split('\n')[0]) }
   check(`${name}: no page errors`, errors.length === 0, errors.join(' | '))
   await page.close()
@@ -89,10 +90,10 @@ await Promise.all([
     }
     await page.evaluate(() => document.querySelectorAll('details').forEach(d => { d.open = true }))
     const dead = []
-    for (const input of await page.$$('#panel-body details input, #panel-body details select:not([data-tool])')) {
+    for (const input of await page.$$('#panel-body details:not(#graphics) input, #panel-body details:not(#graphics) select:not([data-tool])')) {
       const label = await input.evaluate(e => e.ariaLabel || e.closest('label').textContent), sent = await page.evaluate(() => JSON.stringify(window.engine.options))
       // Roads, snow and the night are drawn anew without a build; only the width of roads moves things.
-      const roads = await input.evaluate(e => e.closest('details').querySelector('summary').textContent === 'Дороги' && !e.closest('label')?.textContent.startsWith('Ширина') || e.closest('label')?.textContent.startsWith('Снег') || e.closest('details').querySelector('summary').textContent === 'Ночь')
+      const roads = await input.evaluate(e => e.closest('details').querySelector('summary').textContent === 'Дороги' && !e.closest('label')?.textContent.startsWith('Ширина') || e.closest('label')?.textContent.startsWith('Снег') || e.closest('details').querySelector('summary').textContent === 'Ночь' || ['Погода', 'Вода'].includes(e.closest('details').querySelector('summary').textContent))
       await (roads ? f => f() : rebuilt)(() => input.evaluate(e => {
         if (e.type === 'checkbox') return e.click()
         if (e.type === 'range') e.value = e.value === e.max ? e.min : e.max
@@ -246,7 +247,7 @@ await Promise.all([
     await rebuilt(() => row('Местность').locator('select').selectOption('foothill'))
     const mountain = await land()
     check('a mountain stands by the town', mountain.top > 130 && mountain.centre < 60 && mountain.eye > 2, JSON.stringify(mountain))
-    check('its settings appear', await row('Перепад высоты').isVisible() && await row('Снег').isVisible())
+    check('its settings appear', await row('Перепад высоты').isVisible() && await row('Снег на вершинах').isVisible())
     await page.screenshot({ path: `${out}/mountain.png` })
     const peak = () => page.evaluate(() => { const { heights: h, shape: s } = window.scene.terrain, k = h.reduce((m, z, i) => (z > h[m] ? i : m), 0); return [s.x0 + (k % s.nx) * s.cell - window.engine.info.centre[0], s.y0 + Math.floor(k / s.nx) * s.cell - window.engine.info.centre[1]] })
     await rebuilt(() => row('С какой стороны').locator('select').selectOption('e'))
@@ -333,6 +334,55 @@ await Promise.all([
     await page.click('#walk')
     await page.waitForFunction(() => !window.scene.flight)
     check('the end returns the overview', await page.evaluate(() => !window.walk.active && window.scene.controls.enabled && window.scene.camera.fov === 42) && await page.isVisible('#panel'))
+  }),
+  scenario('atmosphere', async ({ page, rebuilt, built }) => {
+    const hour = h => page.locator('#hour').evaluate((e, h) => { e.value = h; e.dispatchEvent(new Event('input')) }, String(h)), later = () => page.waitForTimeout(300)
+    const row = text => page.locator('#panel-body label', { hasText: text })
+    const state = () => page.evaluate(() => { const s = window.scene, u = s.air.uniforms, boat = [...s.things.batches.values()].find(b => b.water && b.shown.length), at = s.things.list[boat.shown[0]]; return { level: s.level, wet: u.wetness.value, snow: u.snowing.value, rain: s.air.fall.visible, time: u.airTime.value, boat: boat.mesh.instanceMatrix.array[14], bed: s.ground(at.x, at.y), effects: { ...s.effects } } })
+    await page.evaluate(() => { document.querySelectorAll('details').forEach(d => { d.open = true }); window.built = 0 })
+    check('simple graphics stand still', !(await state()).effects.motion)
+    await page.locator('#graphics button', { hasText: 'Обычная' }).click()
+    await row(/^Погода/).locator('select').selectOption('rain'); await later()
+    const rain = await state()
+    check('rain wets the city and falls', rain.wet > 0.5 && rain.rain)
+    await page.locator('#graphics button', { hasText: 'Повышенная' }).click()
+    await row(/^Погода/).locator('select').selectOption('snow'); await later()
+    check('snow lies on the city', (await state()).snow > 0.5 && (await state()).wet === 0)
+    await page.screenshot({ path: `${folder}/snow.png` })
+    check('time goes on while nothing is touched', (await state()).time > rain.time)
+
+    await hour(4); await later()
+    const flood = await state()
+    await hour(10); await later()
+    const ebb = await state()
+    check('the tide rises and falls without flooding the land', flood.level - ebb.level > 0.9 && flood.level < 0, `${flood.level.toFixed(2)} / ${ebb.level.toFixed(2)}`)
+    check('boats follow the water', Math.abs(flood.boat - flood.level) < 0.2 && Math.abs(ebb.boat - Math.max(ebb.level, ebb.bed + 0.25)) < 0.2, `${flood.boat.toFixed(2)} / ${ebb.boat.toFixed(2)}`)
+    check('weather and water need no rebuild', await page.evaluate('window.built') === 0)
+    await rebuilt(() => page.click('.presets button:text-is("Южный берег")'))
+    check('a preset keeps the weather', await page.evaluate(() => window.engine.options.weather.kind) === 'snow')
+
+    // Ground that the tide covers and leaves.
+    const beach = await page.evaluate(([low, high]) => { const { plots, centre } = window.engine.info, s = window.scene; for (let r = 0; r < 500; r += 2) for (let a = 0; a < 6.28; a += 2 / (r + 1)) { const x = centre[0] + Math.cos(a) * r, y = centre[1] + Math.sin(a) * r, z = s.ground(x, y); if (z > low + 0.4 && z < high - 0.4 && window.walk.start([x, y], null, plots)) { if (s.ground(...window.walk.at) < high - 0.1) return window.walk.at; window.walk.stop() } } return null }, [ebb.level, flood.level])
+    await hour(4); await later()
+    const dry = await page.evaluate(() => ({ on: window.walk.active, z: window.walk.at && window.walk.walker.z, level: window.scene.level }))
+    check('the tide drives a walker back to dry land', beach !== null && dry.on && dry.z > dry.level, `${beach} ${dry.z?.toFixed(2)} / ${dry.level.toFixed(2)}`)
+    await page.evaluate(() => { window.walk.stop(); document.exitPointerLock() })
+
+    await hour(12)
+    await page.click('#run-time'); await page.waitForTimeout(1500); await page.click('#run-time')
+    const now = await page.inputValue('#hour')
+    await later()
+    check('time runs and stops', Number(now) > 12.1 && await page.inputValue('#hour') === now, now)
+
+    await page.goto(base); await built()
+    check('the browser remembers the graphics', (await state()).effects.mirror && (await state()).effects.corners)
+    await page.goto(`${base}?city=blackgrove`); await built()
+    await page.evaluate(() => document.querySelectorAll('details').forEach(d => { d.open = true }))
+    check('no tide without a sea', !await row('Размах прилива').isVisible() && await row('Скорость течения').isVisible())
+    await page.evaluate(() => localStorage.clear())
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto(base); await built()
+    check('less motion is respected', !(await state()).effects.motion && (await state()).effects.clouds)
   }),
   live && scenario('live MFCG', async ({ page, name, rebuilt }) => {
     await page.click('#open-city')

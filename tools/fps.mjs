@@ -1,10 +1,10 @@
-// Frame rate while the camera circles a city: node tools/fps.mjs [city] [seconds]
+// Frame rate while the camera circles a city: node tools/fps.mjs [city] [seconds]; QUERY=graphics=high adds to the address
 import { chromium } from 'playwright-core'
 
 const [city = 'ashhill', seconds = '5'] = process.argv.slice(2), base = process.env.APP_URL ?? 'http://127.0.0.1:5173/'
 const browser = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--force_high_performance_gpu', '--disable-frame-rate-limit', '--disable-gpu-vsync'] })
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } })
-await page.goto(`${base}?city=${city}`)
+await page.goto(`${base}?city=${city}&${process.env.QUERY ?? ''}`)
 await page.waitForFunction('window.built', null, { timeout: 40000 })
 await page.waitForTimeout(1000)
 const run = (title, k) => page.evaluate(async ([title, k, seconds]) => {

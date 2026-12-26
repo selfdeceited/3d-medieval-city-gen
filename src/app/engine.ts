@@ -5,8 +5,8 @@ import type { Goal } from '../build/things/guide.ts'
 import type { CityInfo, Request, Response } from './protocol.ts'
 import type { CityScene, Shape } from './scene.ts'
 
-/** The worker uses only the width of roads, to keep things off them; the scene draws the rest, the snow and the night at once. */
-const forWorker = (o: StyleOptions): StyleOptions => ({ ...o, roads: { ...defaultOptions().roads, width: o.roads.width }, land: { ...o.land, snow: 0 }, night: defaultOptions().night })
+/** The worker uses only the width of roads, to keep things off them; the scene draws the rest, the snow, the night, the weather and the water at once. */
+const forWorker = (o: StyleOptions): StyleOptions => ({ ...o, roads: { ...defaultOptions().roads, width: o.roads.width }, land: { ...o.land, snow: 0 }, night: defaultOptions().night, weather: defaultOptions().weather, water: defaultOptions().water })
 
 export interface Look { options: StyleOptions; edits: Edits }
 

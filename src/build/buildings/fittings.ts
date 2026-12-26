@@ -1,3 +1,4 @@
+import { waving } from '../environment/flag.ts'
 import { lineDistance, pointInRing, type Ring } from '../../core/geom.ts'
 import { GLASS_LIT, shade, type MaterialId, type Rgb, type V3 } from '../../core/mesh.ts'
 import type { Rng } from '../../core/random.ts'
@@ -163,10 +164,9 @@ export function banner(brush: Brush, f: Facade, x: number, z: number, width: num
 }
 
 export function pennant(brush: Brush, at: readonly [number, number], z: number, height: number, turn: number, c: Rgb): void {
-  const f = new Frame(at, [Math.cos(turn), Math.sin(turn)]), top = z + height, m = brush.base('plaster')
+  const top = z + height
   frustum(brush.base('planks'), at, 0.08, z, 0.05, top + 0.2, 5, TIMBER)
-  const cloth: V3[] = [[0.05, 0, top - 1.1], [1.9, 0.1, top - 0.62], [0.05, 0, top]]
-  f.poly(m, cloth, c); f.poly(m, cloth.slice().reverse(), c)
+  waving(brush.base('plaster'), at, turn, 1.9, [[0, -1.1, 0], [1, -0.62, -0.62]], top, c)
 }
 
 // ---- roof pieces ----
@@ -174,6 +174,7 @@ export function pennant(brush: Brush, at: readonly [number, number], z: number, 
 /** Tapering brick chimney of a hearth, oven or kiln. */
 export function stack(brush: Brush, at: readonly [number, number], z0: number, z1: number, r: number, c: Rgb, glow: Rgb | null = null): void {
   const m = brush.base('masonry')
+  brush.smoke.push([at[0], at[1], z1 + 0.35])
   frustum(m, at, r, z0, r * 0.68, z1, 8, c)
   frustum(m, at, r * 0.86, z1 - 0.1, r * 0.86, z1 + 0.25, 8, shade(c, 0.8)); disc(m, at, r * 0.86, z1 + 0.25, 8, shade(c, 0.7)); disc(m, at, r * 0.86, z1 - 0.1, 8, shade(c, 0.6), 0, 0, true)
   disc(brush.detail(glow === GLASS_LIT ? 'glass' : 'plaster'), at, r * 0.5, z1 + 0.27, 8, glow ?? VOID)

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { BED_LEVEL, WATER_LEVEL } from '../core/ground.ts'
+import { BED_LEVEL } from '../core/ground.ts'
 import type { Pavement } from './pavement.ts'
 import type { Shape } from './scene.ts'
 import { surface } from './textures.ts'
@@ -14,9 +14,11 @@ export class Terrain {
   private readonly heights: Float32Array
   private readonly town: THREE.MeshStandardMaterial
   private readonly around: THREE.MeshStandardMaterial
-  private readonly water = new THREE.MeshStandardMaterial({ roughness: 0.36, metalness: 0, transparent: true, opacity: 0.86 })
+  private readonly water: THREE.Mesh[]
+  private readonly edge: [number, number, number][] = []
+  private level = NaN
 
-  constructor(shape: Shape, heights: Float32Array, pavement: Pavement) {
+  constructor(shape: Shape, heights: Float32Array, pavement: Pavement, water: THREE.Material) {
     this.shape = shape
     this.heights = heights
     grain ??= surface('soil')
@@ -24,7 +26,7 @@ export class Terrain {
     const add = (g: THREE.BufferGeometry, m: THREE.Material) => {
       const mesh = new THREE.Mesh(g, m)
       mesh.receiveShadow = true
-      mesh.castShadow = m !== this.water
+      mesh.castShadow = m !== water
       this.group.add(mesh)
       return mesh
     }
@@ -33,17 +35,30 @@ export class Terrain {
     add(patch(shape, heights, normals, t), this.town)
     if (t[0] > 0 || t[1] > 0 || t[2] < nx - 1 || t[3] < ny - 1) add(patch(shape, heights, normals, [0, 0, nx - 1, ny - 1], t), this.around)
 
-    const edge: [number, number, number][] = []
-    const push = (i: number, j: number) => edge.push([x0 + i * cell, y0 + j * cell, heights[j * nx + i]!])
+    const { edge } = this, push = (i: number, j: number) => edge.push([x0 + i * cell, y0 + j * cell, heights[j * nx + i]!])
     for (let i = 0; i < nx; i++) push(i, 0)
     for (let j = 1; j < ny; j++) push(nx - 1, j)
     for (let i = nx - 2; i >= 0; i--) push(i, ny - 1)
     for (let j = ny - 2; j >= 0; j--) push(0, j)
     add(strip(edge.map(p => [...p, BASE])), new THREE.MeshStandardMaterial({ color: '#7a6248', roughness: 1, map: grain.map }))
-    add(strip(edge.map(([x, y, z]) => [x, y, WATER_LEVEL, Math.min(z, WATER_LEVEL)])), this.water)
     const w = (nx - 1) * cell, h = (ny - 1) * cell
-    add(new THREE.PlaneGeometry(w, h), this.water).position.set(x0 + w / 2, y0 + h / 2, WATER_LEVEL)
+    const sheet = add(new THREE.PlaneGeometry(w, h), water)
+    sheet.position.set(x0 + w / 2, y0 + h / 2, 0)
+    this.water = [sheet, add(new THREE.BufferGeometry(), water)]
   }
+
+  /** Raises or lowers the water. */
+  flood(level: number): void {
+    if (Math.abs(level - this.level) < 0.004) return
+    this.level = level
+    const [sheet, side] = this.water as [THREE.Mesh, THREE.Mesh]
+    sheet.position.z = level
+    side.geometry.dispose()
+    side.geometry = strip(this.edge.map(([x, y, z]) => [x, y, level, Math.min(z, level)]))
+  }
+
+  /** Everything but the ground itself is left out of reflections. */
+  set mirrored(on: boolean) { for (const m of this.water) m.visible = !on }
 
   /** True when a restyle left the land as it was, so only the paint changes. */
   matches(shape: Shape, heights: Float32Array): boolean {
@@ -78,16 +93,15 @@ export class Terrain {
     return x > x0 + margin && y > y0 + margin && x < x0 + (nx - 1) * cell - margin && y < y0 + (ny - 1) * cell - margin
   }
 
-  paint(maps: { town: THREE.Texture; all: THREE.Texture }, water: string): void {
+  paint(maps: { town: THREE.Texture; all: THREE.Texture }): void {
     this.town.map = maps.town
     this.around.map = maps.all
-    this.water.color.set(water)
   }
 
-  get materials(): THREE.Material[] { return [this.town, this.around, this.water] }
+  get materials(): THREE.Material[] { return [this.town, this.around] }
 
   dispose(): void {
-    this.group.traverse(o => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose() } })
+    this.group.traverse(o => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); if (!this.water.includes(o)) (o.material as THREE.Material).dispose() } })
   }
 }
 

@@ -9,6 +9,7 @@ import { paintGround } from '../build/environment/paint.ts'
 import type { City } from '../core/city.ts'
 import { linear } from '../core/colour.ts'
 import { dist, lerp, outward, sub, unit } from '../core/geom.ts'
+import { flowOf } from '../core/water.ts'
 import { prepareGround, type GroundGrid } from '../core/ground.ts'
 import { interpret } from '../core/interpret.ts'
 import type { MeshPart } from '../core/mesh.ts'
@@ -47,12 +48,12 @@ function load(id: number, name: string, text: string): void {
   // Assigned only after everything succeeded, so a bad file leaves the previous city usable.
   current = { city, grid, last: null, masks: masksOf(city, grid), trunks: [], layer: null, guide: null, layerKey: '', laid: '' }
   const reach = city.houses.map(h => dist(h.centre, city.centre)).sort((a, b) => a - b)
-  const { shore: _, ...shape } = grid
+  const { shore: _, ...shape } = grid, flow = city.rivers.length ? flowOf(city, grid) : null
   send({
     type: 'loaded', id, grid: shape,
     info: {
       name, buildings: city.houses.length, districts: city.districts.map(d => d.name), extent: city.extent,
-      centre: city.centre, radius: reach[Math.floor(reach.length * 0.95)]! + 20, roadWidth: city.roadWidth, citadel: city.citadel !== null,
+      centre: city.centre, radius: reach[Math.floor(reach.length * 0.95)]! + 20, roadWidth: city.roadWidth, citadel: city.citadel !== null, sea: city.water.length > 0, wet: city.water.length > 0 || city.rivers.length > 0, flow,
       plots: city.houses.map(h => {
         const { ring, edges } = tidy(h.ring, h.edges), k = Math.max(0, doorEdge(ring, edges)), a = ring[k]!, b = ring[(k + 1) % ring.length]!
         return { ring: h.ring, centre: h.centre, door: lerp(a, b, 0.5), front: outward(a, b), district: h.district, role: h.role }

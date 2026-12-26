@@ -5,6 +5,8 @@ import { normalise, type MaterialId, type MeshBuffer, type MeshSink, type Rgb, t
 export class Brush {
   private readonly bases: Partial<Record<MaterialId, MeshBuffer>> = {}
   private readonly details: Partial<Record<MaterialId, MeshBuffer>> = {}
+  /** Mouths of the chimneys. */
+  readonly smoke: V3[] = []
   private readonly sink: MeshSink
   private readonly home: Pt
   constructor(sink: MeshSink, home: Pt) { this.sink = sink; this.home = home }

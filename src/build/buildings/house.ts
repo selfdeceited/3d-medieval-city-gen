@@ -62,7 +62,7 @@ function doorway(ring: Ring, edges: readonly { clearance: number; open: number }
 export const doorOf = (h: Building, seed: number, use: Kind): Doorway | null => { const { ring, edges } = tidy(h.ring, h.edges); return doorway(ring, edges, new Rng(seed, h.id, STREAM.door), PROFILES[use]?.front === true) }
 
 /** What the interface shows about a finished building. */
-export interface HouseFact { kind: Kind; floors: number; walls: WallKind; roof: RoofType; cover: RoofCover; wallColour: string; roofColour: string }
+export interface HouseFact { kind: Kind; floors: number; walls: WallKind; roof: RoofType; cover: RoofCover; wallColour: string; roofColour: string; smoke?: V3 }
 
 export const hex = (c: Rgb): string => '#' + c.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('')
 
@@ -205,9 +205,12 @@ export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Bru
     front: street, bay, clearance: doorAt >= 0 ? edges[doorAt]!.clearance : 0, upper: rings.map(r => (doorAt >= 0 ? facade(r, doorAt) : null)), slot, door, floor: floor0, storey, floors, eave,
     roof, top, body, wall, stone: vary(s.stone, new Rng(s.seed, h.id, 30), v), roofColour, cover, windows: o.windows, chimneys: o.chimneys, thickness, profile: doorAt >= 0 ? profiles[doorAt]! : [],
   }, brush, p => ground.height(p[0], p[1]), new Rng(s.seed, h.id, 31))
+  const smoking = () => { if (brush.smoke[0]) fact.smoke = brush.smoke[0] }
+  smoking()
   if (flat || profile.bareRoof) return fact
   const cr = rng(STREAM.chimney)
   if (o.chimneys) drawChimneys(brush, roof, eave, cr, h.area > s.medianArea * 1.3 ? 2 : 1, stone ? shade(rubble, 0.92) : mix(plinthColour, [150, 92, 72], 0.55))
+  smoking()
   if (o.windows && roof.rise > 4 && slope > 0.7) dormers(brush, roof, edges.map(e => e.clearance > 3), eave, rng(STREAM.dormer), { ...look, shutters: null }, body, wall, cover, roofColour)
   return fact
 }
@@ -325,6 +328,7 @@ function drawChimneys(brush: Brush, roof: Roof, eave: number, r: Rng, count: num
     const z = eave + here.z, head = Math.max(z + 1.3, eave + p[2] + (q[2] - p[2]) * t + r.range(0.5, 1)), m = brush.base('masonry')
     m.box(at, d, l, w, z - 1.6, head, colour, { top: false })
     m.box(at, d, l + 0.2, w + 0.2, head, head + 0.18, shade(colour, 0.85), { top: true, bottom: true })
+    brush.smoke.push([at[0], at[1], head + 0.7])
     const pots = l > 1.1 ? [-0.28, 0.28] : [0]
     for (const s of pots) brush.detail('tile').box([at[0] + d[0] * s, at[1] + d[1] * s], d, 0.3, 0.3, head + 0.18, head + 0.6, [150, 84, 62])
   }

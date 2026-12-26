@@ -10,6 +10,8 @@ export type RoofCover = 'tile' | 'slate' | 'thatch' | 'shingle'
 export type LandShape = 'plain' | 'hill' | 'mesa' | 'slope' | 'foothill' | 'valley'
 export type LandSide = 'auto' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw'
 
+export type Weather = 'clear' | 'cloudy' | 'rain' | 'storm' | 'fog' | 'snow'
+
 export interface StyleOptions {
   /** Changes the variety without changing the map. */
   seed: number
@@ -84,6 +86,25 @@ export interface StyleOptions {
     /** 0 = swept, 1 = half buried in dirt. */
     wear: number
   }
+  weather: {
+    kind: Weather
+    /** How much of it, 0..1. */
+    power: number
+    /** 0 = calm, 1 = storm. */
+    wind: number
+    /** Where the wind comes from. */
+    from: Exclude<LandSide, 'auto'>
+  }
+  water: {
+    /** Speed of the rivers, 0..2. */
+    flow: number
+    /** Height of the waves, 0..2; the wind raises them too. */
+    waves: number
+    /** Metres above or below the usual level. */
+    level: number
+    /** Metres the sea rises and falls. */
+    tide: number
+  }
   night: {
     /** Brightness of lamps, braziers and fires, 0..2. */
     lamps: number
@@ -123,7 +144,7 @@ export const LIMITS: Record<string, readonly [number, number]> = {
   'buildings.roofs.gable': [0, 1], 'buildings.roofs.hip': [0, 1], 'buildings.roofs.pyramid': [0, 1], 'buildings.roofs.flat': [0, 1], 'buildings.roofPitch': [15, 65],
   'buildings.timber': [0, 1], 'buildings.stone': [0, 1], 'buildings.jetty': [0, 0.6], 'buildings.colourVariation': [0, 1],
   'trades.workshops': [0, 0.6], 'trades.shops': [0, 0.6], 'trades.civic': [0, 2],
-  'landmarks.heightScale': [0.6, 1.8], 'walls.height': [4, 20], 'walls.towerHeight': [6, 32], 'roads.width': [0.6, 1.6], 'roads.wear': [0, 1], 'environment.relief': [0, 1], 'land.height': [10, 500], 'land.castle': [0, 80], 'land.steep': [0, 1], 'land.snow': [0, 1], 'night.lamps': [0, 2], 'night.dark': [0, 1], 'things.amount': [0, 2], ...Object.fromEntries(THING_KINDS.map(k => [`things.kinds.${k}`, [0, 2] as const])), 'environment.trees': [0, 1],
+  'landmarks.heightScale': [0.6, 1.8], 'walls.height': [4, 20], 'walls.towerHeight': [6, 32], 'roads.width': [0.6, 1.6], 'roads.wear': [0, 1], 'environment.relief': [0, 1], 'land.height': [10, 500], 'land.castle': [0, 80], 'land.steep': [0, 1], 'land.snow': [0, 1], 'weather.power': [0, 1], 'weather.wind': [0, 1], 'water.flow': [0, 2], 'water.waves': [0, 2], 'water.level': [-0.9, 0.9], 'water.tide': [0, 1], 'night.lamps': [0, 2], 'night.dark': [0, 1], 'things.amount': [0, 2], ...Object.fromEntries(THING_KINDS.map(k => [`things.kinds.${k}`, [0, 2] as const])), 'environment.trees': [0, 1],
 }
 export const CHOICES = {
   roof: [['gable', 'Двускатная'], ['hip', 'Вальмовая'], ['pyramid', 'Шатровая'], ['flat', 'Плоская']],
@@ -132,6 +153,8 @@ export const CHOICES = {
   paving: [['cobble', 'Булыжник'], ['setts', 'Брусчатка'], ['flags', 'Каменные плиты'], ['brick', 'Кирпич ёлочкой'], ['gravel', 'Гравий'], ['earth', 'Утоптанная земля']],
   land: [['plain', 'Равнина'], ['hill', 'Город на холме'], ['mesa', 'Город на плато'], ['slope', 'Город на склоне'], ['foothill', 'У подножия горы'], ['valley', 'В горной долине']],
   side: [['auto', 'Выбрать самому'], ['n', 'Север'], ['ne', 'Северо-восток'], ['e', 'Восток'], ['se', 'Юго-восток'], ['s', 'Юг'], ['sw', 'Юго-запад'], ['w', 'Запад'], ['nw', 'Северо-запад']],
+  weather: [['clear', 'Ясно'], ['cloudy', 'Облачно'], ['rain', 'Дождь'], ['storm', 'Гроза'], ['fog', 'Туман'], ['snow', 'Снег']],
+  wind: [['n', 'Север'], ['ne', 'Северо-восток'], ['e', 'Восток'], ['se', 'Юго-восток'], ['s', 'Юг'], ['sw', 'Юго-запад'], ['w', 'Запад'], ['nw', 'Северо-запад']],
   towerRoof: [['cone', 'Шатёр'], ['open', 'Открытая площадка']],
 } as const
 
@@ -165,6 +188,8 @@ const halfTimbered: StyleOptions = {
     main: 'setts', street: 'cobble', square: 'flags', country: 'earth',
     mainColour: '#a8a196', streetColour: '#a0958a', squareColour: '#c9bfa9', countryColour: '#b89c70', width: 1, kerb: true, wear: 0.35,
   },
+  weather: { kind: 'clear', power: 0.5, wind: 0.3, from: 'w' },
+  water: { flow: 1, waves: 1, level: 0, tide: 0.5 },
   night: { lamps: 1, dark: 0.5 },
   land: { shape: 'plain', height: 60, side: 'auto', castle: 8, steep: 0.45, snow: 0.35 },
   environment: {
@@ -184,6 +209,8 @@ const variant = (over: {
   walls: { ...halfTimbered.walls, ...over.walls },
   things: structuredClone(halfTimbered.things),
   roads: { ...halfTimbered.roads, ...over.roads },
+  weather: { ...halfTimbered.weather },
+  water: { ...halfTimbered.water },
   night: { ...halfTimbered.night },
   land: { ...halfTimbered.land },
   environment: { ...halfTimbered.environment, ...over.environment },

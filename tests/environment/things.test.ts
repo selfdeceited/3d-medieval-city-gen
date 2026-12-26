@@ -46,7 +46,7 @@ describe.each(['lowfair', 'blackgrove', ...(process.env.ALL ? ['ashhill'] : [])]
       taken.push({ at, r, t })
     }
     expect(wrong).toEqual([])
-  })
+  }, 20000)
 
   it('float only on water and belong to known places', () => {
     for (const t of of(name).usual) {

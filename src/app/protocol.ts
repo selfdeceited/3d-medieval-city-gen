@@ -23,6 +23,11 @@ export interface CityInfo {
   radius: number
   roadWidth: number
   citadel: boolean
+  /** Open water with tides, and any water at all. */
+  sea: boolean
+  wet: boolean
+  /** Current at every point of the ground grid, two numbers each; null without rivers. */
+  flow: Float32Array | null
   plots: Plot[]
   /** Lanterns on the outer side of the city gates; `z` is metres above the ground. */
   lanterns: { x: number; y: number; z: number }[]
