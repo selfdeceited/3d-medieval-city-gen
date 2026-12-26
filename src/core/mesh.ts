@@ -100,7 +100,7 @@ export class MeshBuffer {
     const at = (p: V3, s: number, t: number): V3 => [0, 1, 2].map(k => p[k]! + side[k]! * s * (width / 2) + up[k]! * t * (height / 2)) as unknown as V3
     const [a0, a1, a2, a3] = [at(a, -1, -1), at(a, 1, -1), at(a, 1, 1), at(a, -1, 1)]
     const [b0, b1, b2, b3] = [at(b, -1, -1), at(b, 1, -1), at(b, 1, 1), at(b, -1, 1)]
-    for (const f of [[a1, a0, b0, b1], [a2, a1, b1, b2], [a3, a2, b2, b3], [a0, a3, b3, b0], [a0, a1, a2, a3], [b3, b2, b1, b0]] as V3[][]) this.polygon(f, c, undefined)
+    for (const f of [[a0, a1, b1, b0], [a1, a2, b2, b1], [a2, a3, b3, b2], [a3, a0, b0, b3], [a3, a2, a1, a0], [b0, b1, b2, b3]] as V3[][]) this.polygon(f, c)
   }
 
   finish(): MeshArrays {
