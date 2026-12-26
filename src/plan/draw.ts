@@ -1,19 +1,22 @@
 import { add, scale, unit, type Pt } from '../core/geom.ts'
+import type { District } from './districts.ts'
 import { contours } from './field.ts'
 import type { Plan } from './plan.ts'
 import { areaOf, pieces, simplify, walkLine, type Shape } from './poly.ts'
-import { WIDTH } from './roads.ts'
+import { isMain, WIDTH } from './roads.ts'
 
 const f = (v: number) => String(Math.round(v * 10) / 10)
 const move = (l: readonly Pt[], closed = false) => `M${l.map(p => `${f(p[0])} ${f(-p[1])}`).join('L')}${closed ? 'Z' : ''}`
 const fill = (s: Shape) => s.map(r => move(r, true)).join('')
-const TINT = { old: '#c9a27c', new: '#dcc3a0', harbour: '#a9b5b0', suburb: '#d5cba6' } as const
+const TINT = { old: '#c9a27c', new: '#dcc3a0', planned: '#d8bd8f', harbour: '#a9b5b0', suburb: '#d5cba6' } as const
+/** The first core is the darkest. */
+const tint = ({ stage, kind }: District, stages: number) => (kind === 'old' && stages - stage > 2 ? '#b58460' : TINT[kind])
 
 export interface DrawOptions { /** Numbers of districts, scale bar and names. */ labels: boolean }
 
 /** The plan as an SVG picture, north up. Knows nothing about the page, so that a server can use it too. */
 export function drawPlan(p: Plan, { labels }: DrawOptions): string {
-  const { site } = p, { grid: g } = site, h = Math.min(g.half - 4, site.R * 1.95 + 60), out: string[] = [], thick = Math.max(3.5, site.R / 95)
+  const { site } = p, { grid: g } = site, h = Math.min(g.half - 4, Math.max(site.R * 1.95 + 60, 1.12 * Math.max(...(p.stages.at(-1) ?? []).flat().map(q => Math.max(Math.abs(q[0]), Math.abs(q[1])))))), out: string[] = [], thick = Math.max(3.5, site.R / 95)
   const path = (d: string, attrs: string) => { if (d) out.push(`<path d="${d}" ${attrs}/>`) }
   out.push(`<rect x="${-h}" y="${-h}" width="${2 * h}" height="${2 * h}" fill="#e4e0c4"/>`)
   // Lines of equal height, closer where it is steep.
@@ -24,18 +27,19 @@ export function drawPlan(p: Plan, { labels }: DrawOptions): string {
   path(fill(site.water), `fill="#9dbac4" stroke="#54727d" stroke-width="${f(thick * 0.35)}"`)
   // Cliffs get strokes down to the water.
   const ticks: string[] = []
-  if (!site.river) for (const ring of site.water) for (const q of walkLine([...ring, ring[0]!], thick * 1.9)) {
-    if (g.read(site.cliff, q) < 0.45 || Math.max(Math.abs(q[0]), Math.abs(q[1])) > g.half - 8) continue
+  if (site.land.sea !== 'none') for (const ring of site.water) for (const q of walkLine([...ring, ring[0]!], thick * 1.9)) {
+    if (g.read(site.cliff, q) < 0.45 || g.read(site.sea, q) > 12 || Math.max(Math.abs(q[0]), Math.abs(q[1])) > g.half - 8) continue
     const d = unit([g.read(site.sea, [q[0] + 6, q[1]]) - g.read(site.sea, [q[0] - 6, q[1]]), g.read(site.sea, [q[0], q[1] + 6]) - g.read(site.sea, [q[0], q[1] - 6])])
     ticks.push(move([q, add(q, scale(d, thick * (ticks.length % 2 ? 1.7 : 2.6)))]))
   }
   path(ticks.join(''), `fill="none" stroke="#5b5240" stroke-width="${f(thick * 0.32)}"`)
   for (const s of p.stages.slice(-1)) path(fill(s), 'fill="#f3ead2" fill-opacity=".85"')
-  if (site.river) path(fill(site.water), 'fill="#9dbac4"')
-  for (const d of p.districts) path(fill(d.shape), `fill="${TINT[d.kind]}" stroke="#7c6547" stroke-width="${f(thick * 0.16)}" fill-opacity=".78" data-district="${d.id}"`)
-  for (const r of p.roads) if (r.kind !== 'street' && r.kind !== 'ring') path(move(r.line), `fill="none" stroke="#fbf6e6" stroke-width="${WIDTH[r.kind]}" stroke-linecap="round" stroke-linejoin="round"`)
+  if (site.rivers.length) path(fill(site.water), 'fill="#9dbac4"')
+  for (const d of p.districts) path(fill(d.shape), `fill="${tint(d, p.stages.length)}" stroke="#7c6547" stroke-width="${f(thick * 0.16)}" fill-opacity=".78" data-district="${d.id}"`)
+  for (const r of p.roads) if (isMain(r)) path(move(r.line), `fill="none" stroke="#fbf6e6" stroke-width="${WIDTH[r.kind]}" stroke-linecap="round" stroke-linejoin="round"`)
   for (const r of p.roads) if (r.kind === 'trade') path(move(r.line), `fill="none" stroke="#a08a62" stroke-width="${f(thick * 0.14)}" stroke-dasharray="${f(thick * 1.4)} ${f(thick)}"`)
   for (const b of p.bridges) path(move(b.line), `fill="none" stroke="#6b5a40" stroke-width="${b.width + 3}"`), path(move(b.line), `fill="none" stroke="#efe4c8" stroke-width="${b.width - 1}"`)
+  for (const o of p.ferries) path(move(o.line), `fill="none" stroke="#3d5a66" stroke-width="${f(thick * 0.45)}" stroke-dasharray="${f(thick * 0.9)} ${f(thick * 1.1)}"`)
   for (const q of p.harbour?.piers ?? []) path(move(q), `fill="none" stroke="#6b5a40" stroke-width="${f(Math.max(5, thick * 0.8))}"`)
   path(move(p.market, true), `fill="#fffaf0" stroke="#7c6547" stroke-width="${f(thick * 0.25)}"`)
   for (const r of p.remains) path(move(r), `fill="none" stroke="#5d5140" stroke-width="${f(thick * 0.6)}"`)
@@ -44,6 +48,7 @@ export function drawPlan(p: Plan, { labels }: DrawOptions): string {
   const dot = (q: Pt, r: number, c: string) => out.push(`<circle cx="${f(q[0])}" cy="${f(-q[1])}" r="${f(r)}" fill="${c}"/>`)
   for (const t of p.towers) dot(t, thick * 0.95, '#33302b')
   for (const o of p.gates) { const n: Pt = [-o.out[1], o.out[0]]; for (const s of [-1, 1]) dot(add(o.at, scale(n, s * (WIDTH.trade / 2 + thick * 0.6))), thick * 1.25, '#8c2f22') }
+  for (const n of p.nuclei.slice(1)) out.push(n.kind === 'springs' ? `<g fill="none" stroke="#2f6f86" stroke-width="${f(thick * 0.5)}">${[-1, 0, 1].map(k => `<path d="M${f(n.at[0] + k * thick * 1.5)} ${f(-n.at[1] + thick * 1.6)}q${f(-thick)} ${f(-thick)} 0 ${f(-thick * 1.6)}t0 ${f(-thick * 1.6)}"/>`).join('')}</g>` : `<circle cx="${f(n.at[0])}" cy="${f(-n.at[1])}" r="${f(thick * 1.5)}" fill="#fffaf0" stroke="#7c6547" stroke-width="${f(thick * 0.5)}"/>`)
   if (labels) {
     const size = f(thick * 4.2), text = (q: Pt, s: string, extra = '') => out.push(`<text x="${f(q[0])}" y="${f(-q[1])}" font-size="${size}" text-anchor="middle" dominant-baseline="central" ${extra}>${s}</text>`)
     out.push(`<g font-family="Constantia, Georgia, serif" fill="#3a2f22" stroke="#f3ead2" stroke-width="${f(thick * 0.9)}" paint-order="stroke" stroke-linejoin="round">`)
@@ -51,6 +56,7 @@ export function drawPlan(p: Plan, { labels }: DrawOptions): string {
     const c = p.castle?.reduce((s, q): Pt => [s[0] + q[0] / p.castle!.length, s[1] + q[1] / p.castle!.length], [0, 0] as Pt)
     if (c) text(c, 'Замок')
     text(p.market.reduce((s, q): Pt => [s[0] + q[0] / 4, s[1] + q[1] / 4], [0, 0] as Pt), 'Рынок')
+    for (const n of p.nuclei.slice(1)) text(add(n.at, [0, -thick * 4.6]), n.name)
     if (p.harbour) text(add(p.harbour.at, scale(p.harbour.out, thick * 11)), 'Гавань')
     out.push('</g>')
     const bar = [50, 100, 200, 500, 1000].find(v => v > h * 0.28) ?? 1000, x = -h * 0.95, y = h * 0.95

@@ -1,10 +1,10 @@
 import type { Pt, Ring } from '../core/geom.ts'
-import { chooseAnchors, type Anchors, type Issue } from './anchors.ts'
+import { chooseAnchors, type Anchors, type Issue, type Nucleus } from './anchors.ts'
 import type { Brief } from './brief.ts'
 import { makeDistricts, type District } from './districts.ts'
-import { areaOf, band, cut, lengthOf, type Shape } from './poly.ts'
-import { findBridges, layRoads, type Bridge, type Road } from './roads.ts'
-import { makeSite, SETBACK, type Site } from './site.ts'
+import { areaOf, cut, lengthOf, type Shape } from './poly.ts'
+import { findBridges, layRoads, type Bridge, type Ferry, type Road } from './roads.ts'
+import { makeSite, type Site } from './site.ts'
 import { buildTown, type Gate, type Wall } from './town.ts'
 
 export interface Harbour { at: Pt; out: Pt; piers: (readonly [Pt, Pt])[] }
@@ -15,6 +15,9 @@ export interface Plan {
   site: Site
   roads: Road[]
   bridges: Bridge[]
+  ferries: Ferry[]
+  /** Places the town grew from; the first one is the main market. */
+  nuclei: Nucleus[]
   market: Ring
   castle: Ring | null
   harbour: Harbour | null
@@ -31,12 +34,14 @@ export interface Plan {
 }
 
 export function buildPlan(brief: Brief): Plan {
-  const site = makeSite(brief), anchors = chooseAnchors(site, brief), roads = layRoads(site, anchors)
+  const site = makeSite(brief), anchors = chooseAnchors(site, brief), { roads, ferries } = layRoads(site, anchors)
   const town = buildTown(site, anchors, roads, brief), districts = makeDistricts(site, town, roads, anchors, brief.seed)
-  const now = town.stages.at(-1) ?? [], land = site.river ? cut(now, band(site.river.line, site.river.width + 2 * SETBACK)) : now
+  const now = town.stages.at(-1) ?? [], land = cut(now, site.banks)
+  const quays = piers(site, anchors), harbour = anchors.harbour && quays.length ? { ...anchors.harbour, piers: quays } : null
+  if (anchors.harbour && !harbour) anchors.issues.push({ what: 'harbour', reason: 'берег слишком извилист для причалов.', hard: brief.pins.some(p => p.what === 'harbour' && p.strength === 'must') })
   const { stages, castle, market, walls, towers, gates, rings, remains } = town
   return {
-    brief, site, roads, bridges: findBridges(site, roads), market, castle, harbour: anchors.harbour && { ...anchors.harbour, piers: piers(site, anchors) }, stages, walls, towers, gates, rings, remains, districts, issues: anchors.issues,
+    brief, site, roads, bridges: findBridges(site, roads), ferries, nuclei: anchors.nuclei, market, castle, harbour, stages, walls, towers, gates, rings, remains, districts, issues: anchors.issues,
     facts: { population: brief.population, hectares: (areaOf(land) + town.suburbs.reduce((s, o) => s + areaOf(o), 0)) / 1e4, wall: walls.reduce((s, w) => s + lengthOf(w.line), 0), gates: gates.length, districts: districts.length },
   }
 }
@@ -44,7 +49,7 @@ export function buildPlan(brief: Brief): Plan {
 /** Landing stages across the water, more of them in a bigger town. */
 function piers(site: Site, { harbour, market }: Anchors): (readonly [Pt, Pt])[] {
   if (!harbour) return []
-  const { at, out } = harbour, side: Pt = [-out[1], out[0]], n = Math.max(1, Math.min(5, Math.round(site.R / 130))), long = site.river ? Math.min(16, site.river.width * 0.3) : Math.min(70, 26 + site.R * 0.07), found: (readonly [Pt, Pt])[] = []
+  const { at, out } = harbour, side: Pt = [-out[1], out[0]], n = Math.max(1, Math.min(5, Math.round(site.R / 130))), atRiver = site.grid.read(site.sea, at) > 30, long = atRiver ? Math.min(16, Math.max(...site.rivers.map(r => r.width)) * 0.3) : Math.min(70, 26 + site.R * 0.07), found: (readonly [Pt, Pt])[] = []
   const wet = (p: Pt) => site.grid.read(site.height, p) < 0
   for (let i = 0; i < n; i++) {
     const s = (i - (n - 1) / 2) * 34, base: Pt = [at[0] + side[0] * s, at[1] + side[1] * s]

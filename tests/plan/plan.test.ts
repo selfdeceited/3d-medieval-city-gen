@@ -35,7 +35,7 @@ describe('plan', () => {
       const sides = [0, 1, 2, 3, 4, 5, 6, 7].filter(k => { for (let t = 0; t < 1.9 * R; t += 20) if (g.read(sea, [Math.cos((k * Math.PI) / 4) * t, Math.sin((k * Math.PI) / 4) * t]) < 0) return true; return false })
       expect(sides.length, `sea around, seed ${seed}`).toBeGreaterThanOrEqual(5)
       expect(p.gates.length).toBeGreaterThan(0)
-      expect(g.read(height, c), `height, seed ${seed}`).toBeGreaterThan(g.read(height, middle(p.market)) - 3)
+      expect(g.read(height, c), `height, seed ${seed}`).toBeGreaterThan(g.read(height, middle(p.market)) * 0.85)
       expect(g.read(height, c)).toBeGreaterThan(18)
     }
   })

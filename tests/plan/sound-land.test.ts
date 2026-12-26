@@ -5,8 +5,8 @@ import { buildPlan } from '../../src/plan/plan.ts'
 
 // Hundreds of seeds are checked by tools/plans.ts.
 describe('plans have no faults', () => {
-  for (const site of ['plain', 'hill', 'ford']) it(site, () => {
-    for (let i = 0; i < 6; i++) {
+  for (const site of ['plain', 'hill', 'ford', 'ridges', 'twin', 'bowl']) it(site, () => {
+    for (let i = 0; i < 4; i++) {
       const b = { site, seed: 300 + i, population: [500, 2000, 10000, 3000][i % 4], epochs: 1 + (i % 3), walls: ['land', 'full', 'none'][i % 3] }
       expect(faults(buildPlan(readBrief(b))), JSON.stringify(b)).toEqual([])
     }

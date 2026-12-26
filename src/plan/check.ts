@@ -1,9 +1,9 @@
 import { dist, type Pt } from '../core/geom.ts'
 import { hectares } from './brief.ts'
 import type { Plan } from './plan.ts'
-import { areaOf, band, common, crossings, cut, edgeDistance, inShape, join, lengthOf, walkLine } from './poly.ts'
-import { WIDTH } from './roads.ts'
-import { SETBACK } from './site.ts'
+import { areaOf, band, common, crossings, cut, edgeDistance, inShape, join, lengthOf, pieces, walkLine } from './poly.ts'
+import { isMain, WIDTH } from './roads.ts'
+import { hasQuay } from './site.ts'
 
 /** Everything that is wrong with a plan, in plain words. An empty list means a sound skeleton. */
 export function faults(p: Plan): string[] {
@@ -14,13 +14,17 @@ export function faults(p: Plan): string[] {
   const trade = roads.filter(r => r.kind === 'trade')
   if (!trade.length) out.push('Нет въезда')
   if (brief.entries && trade.length < brief.entries && !p.issues.some(i => i.what === 'entry')) out.push(`Въездов ${trade.length} вместо ${brief.entries}`)
-  // Every road leads to the market through the roads it joins.
-  const market = p.market, open = roads.filter(r => r.kind !== 'street' && r.kind !== 'ring'), reached = new Set(open.filter(r => inShape(r.line.at(-1)!, [market]) || edgeDistance(r.line.at(-1)!, [market]) < 1))
+  // Every road leads to the market, or to a part over the sea, through the roads it joins.
+  const market = p.market, open = roads.filter(isMain), roots = p.nuclei.filter(n => n.overseas), reached = new Set(open.filter(r => inShape(r.line.at(-1)!, [market]) || edgeDistance(r.line.at(-1)!, [market]) < 1 || roots.some(n => dist(n.at, r.line.at(-1)!) < 1)))
   for (let more = true; more;) { more = false; for (const r of open) if (!reached.has(r) && [...reached].some(o => edgeOf(r.line.at(-1)!, o.line) < 1)) { reached.add(r); more = true } }
   if (reached.size < open.length) out.push(`Дорог без связи с рынком: ${open.length - reached.size}`)
+  if (p.ferries.length < roots.length) out.push('Часть города за водой без переправы')
+  for (const n of p.nuclei) if (!inShape(n.at, now)) out.push(`Точка роста вне города: ${n.kind}`)
+  for (const s of pieces(now)) if (!p.nuclei.some(n => inShape(n.at, [s[0]!]))) out.push('Часть города без точки роста')
+  for (const f of p.ferries) if (walkLine(f.line, 10).slice(2, -2).some(q => g.read(site.sea, q) > 4)) out.push('Переправа по суше')
   for (const r of open) for (const q of walkLine(r.line, 5)) {
     if (g.read(site.sea, q) < 0) { out.push(`Дорога в море у ${q.map(Math.round).join()}`); break }
-    if (site.river && g.read(site.bank, q) < -1 && !p.bridges.some(b => edgeOf(q, b.line) < b.width + 6)) { out.push(`Дорога в реке без моста у ${q.map(Math.round).join()}`); break }
+    if (g.read(site.bank, q) < -1 && !p.bridges.some(b => edgeOf(q, b.line) < b.width + 6)) { out.push(`Дорога в реке без моста у ${q.map(Math.round).join()}`); break }
   }
   if (p.bridges.some(b => b.line.some(e => g.read(site.bank, e) < 0))) out.push('Мост кончается в воде')
   if (brief.walls !== 'none') {
@@ -36,7 +40,7 @@ export function faults(p: Plan): string[] {
     // In a hamlet the first wall was a fence around a few yards.
     if (brief.walls !== 'none' && brief.population >= 1000 && !p.rings.length) out.push('Не видно прежней стены')
   }
-  const inTown = p.districts.filter(d => d.kind !== 'suburb'), sum = inTown.reduce((s, d) => s + d.area, 0), river = site.river ? band(site.river.line, site.river.width + 2 * SETBACK) : []
+  const inTown = p.districts.filter(d => d.kind !== 'suburb'), sum = inTown.reduce((s, d) => s + d.area, 0), river = site.banks
   const cover = join(...inTown.map(d => d.shape), [market], p.castle ? [p.castle] : [], river, ...roads.map(r => band(r.line, WIDTH[r.kind] + 1, true)), ...p.rings.map(r => band(r, WIDTH.ring + 1, true)))
   const bare = areaOf(cut(now, cover)) / areaOf(now)
   if (bare > 0.004) out.push(`Без района ${(bare * 100).toFixed(1)}% города`)
@@ -48,7 +52,7 @@ export function faults(p: Plan): string[] {
     if (areaOf(common([p.castle], [market])) > 1) out.push('Замок на рынке')
   }
   if (areaOf(common([market], site.water)) > 1) out.push('Рынок в воде')
-  if (brief.harbour && site.water.length && !p.harbour && !p.issues.some(i => i.what === 'harbour')) out.push('Нет гавани')
+  if (brief.harbour && hasQuay(site) && !p.harbour && !p.issues.some(i => i.what === 'harbour')) out.push('Нет гавани')
   if (p.harbour && !p.harbour.piers.length) out.push('Гавань без причалов')
   if (lengthOf(p.market, true) < 60) out.push('Рынок слишком мал')
   return out

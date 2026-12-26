@@ -1,17 +1,31 @@
-import { add, dist, pointInRing, scale, sub, unit, type Pt } from '../core/geom.ts'
+import { add, dist, lerp, pointInRing, scale, sub, unit, type Pt } from '../core/geom.ts'
 import { Rng } from '../core/random.ts'
-import { PINNED, sideAngle, type Brief, type Pin, type Pinned } from './brief.ts'
+import { NUCLEI, PINNED, sideAngle, type Brief, type NucleusKind, type NucleusWish, type Pin, type Pinned } from './brief.ts'
 import { travel } from './field.ts'
-import { inShape, walkLine } from './poly.ts'
-import { SETBACK, type Site } from './site.ts'
+import { crossings, inShape, walkLine } from './poly.ts'
+import { hasQuay, SETBACK, shoreGap, type Site } from './site.ts'
 
 /** A condition of the brief that could not be met. */
-export interface Issue { what: Pinned; reason: string; /** False for a wish. */ hard: boolean }
+export interface Issue { what: Pinned | NucleusKind; reason: string; /** False for a wish. */ hard: boolean }
+/** A place the town grows from. */
+export interface Nucleus {
+  kind: NucleusKind
+  name: string
+  at: Pt
+  /** Stage of growth in which it appears, from 1. */
+  stage: number
+  share: number
+  open: boolean
+  /** The way to it from the main market goes over the sea. */
+  overseas: boolean
+}
 export interface Anchors {
   market: Pt
   castle: { at: Pt; radius: number } | null
   /** `out` points from the quay to open water. */
   harbour: { at: Pt; out: Pt } | null
+  /** Places of growth; the first one is the main market. */
+  nuclei: Nucleus[]
   /** Points on the border of the map where roads come in. */
   entries: Pt[]
   issues: Issue[]
@@ -19,17 +33,19 @@ export interface Anchors {
 
 const turnBetween = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
 const angle = ([x, y]: Pt) => Math.atan2(y, x)
-export const riverGap = (s: Site, p: Pt): number => (s.river ? s.grid.read(s.bank, p) : Infinity)
+export const riverGap = (s: Site, p: Pt): number => (s.rivers.length ? s.grid.read(s.bank, p) : Infinity)
 const slopeAt = ({ grid: g, height }: Site, [x, y]: Pt): number => {
   const d = g.cell * 1.5, h = (a: number, b: number) => g.read(height, [x + a, y + b])
   return Math.hypot(h(d, 0) - h(-d, 0), h(0, d) - h(0, -d)) / (2 * d)
 }
+/** Metres of water on the straight way between two points; `field` tells which water counts. */
+const waterBetween = (s: Site, a: Pt, b: Pt, field: Float32Array): number => { const n = Math.ceil(dist(a, b) / 12); let wet = 0; for (let i = 1; i < n; i++) if (s.grid.read(field, lerp(a, b, i / n)) < 0) wet += dist(a, b) / n; return wet }
 
 export const marketArea = (population: number): number => Math.min(15000, 1600 + population * 0.42)
 
 /** Decides why the town stands here: the places everything else grows around. */
 export function chooseAnchors(site: Site, brief: Brief): Anchors {
-  const { grid: g, R, height, sea, cliff } = site, issues: Issue[] = [], r = new Rng(brief.seed, 2)
+  const { grid: g, R, height, sea, cliff, land } = site, issues: Issue[] = [], r = new Rng(brief.seed, 2)
   const pinsOf = (what: Pinned) => brief.pins.filter(p => p.what === what && p.strength !== 'free')
   const fail = (p: Pin, reason: string) => issues.push({ what: p.what, reason, hard: p.strength === 'must' })
   const cells: Pt[] = []
@@ -59,21 +75,26 @@ export function chooseAnchors(site: Site, brief: Brief): Anchors {
   const market = pick('market', [0, 0], 45, p => {
     const d = Math.hypot(...p) / R, shore = g.read(sea, p), bank = riverGap(site, p)
     if (d > 0.75 || shore < 60 || bank < 50) return -Infinity
-    // The market is rarely in the very middle.
-    return -0.9 * Math.max(0, d - off) - 7 * slopeAt(site, p) - Math.max(0, bank < 1e4 ? bank / R - 0.35 : 0)
+    // The market is rarely in the very middle. Where ridges meet, it lies on the saddle.
+    return -0.9 * Math.max(0, d - off) - 7 * slopeAt(site, p) - Math.max(0, bank < 1e4 && land.river !== 'loop' && land.river !== 'fork' ? bank / R - 0.35 : 0) - (land.relief === 'ridge' ? 1.6 * d : 0)
+      // On a peninsula people settle at its end, where the harbour and the defence are.
+      + (land.sea === 'horn' ? (0.6 * (p[0] * Math.cos(site.facing) + p[1] * Math.sin(site.facing))) / R : 0)
   }) ?? [0, 0]
+  const shore = site.shores[g.near(market)]!, side = site.parts[g.near(market)]!
 
   let castle: Anchors['castle'] = null
   if (brief.castle) {
     const radius = Math.max(26, Math.min(80, 22 + Math.sqrt(brief.population) * 0.42)), room = radius * 0.8
     const free = cells.filter(p => g.read(sea, p) > room && riverGap(site, p) > room), hs = free.map(p => g.read(height, p)), low = Math.min(...hs), span = Math.max(6, Math.max(...hs) - low)
     // Never on top of the market, even in a village.
-    const apart = radius * 1.45 + Math.sqrt(marketArea(brief.population)) * 0.8, most = Math.max(0.98 * R, apart * 1.3)
+    const apart = radius * 1.45 + Math.sqrt(marketArea(brief.population)) * 0.8, most = Math.max((land.relief === 'heights' ? 1.35 : 0.98) * R, apart * 1.3)
+    // Below a long slope the castle takes its first spur, not the plateau far above.
+    const slope = land.relief === 'slope' || land.relief === 'bowl', usual = slope ? 0.5 : 0.68
     const at = pick('castle', market, 20, p => {
-      const d = dist(p, market) / R, shore = g.read(sea, p) - radius * g.read(cliff, p)
-      if (d < 0.3 || d * R < apart || d * R > most || shore < room * 0.7 || riverGap(site, p) < room) return -Infinity
+      const d = dist(p, market) / R, edge = g.read(sea, p) - radius * g.read(cliff, p)
+      if (d < 0.3 || d * R < apart || d * R > most || edge < room * 0.7 || riverGap(site, p) < room || site.shores[g.near(p)] !== shore || waterBetween(site, p, market, sea) > 40) return -Infinity
       // High, near the edge of a cliff, and not in the middle of the town.
-      return (1.5 * (g.read(height, p) - low)) / span + 0.7 * g.read(cliff, p) * Math.exp(-Math.max(0, shore - radius) / 60) - 0.8 * Math.abs(d - 0.68) - 1.5 * Math.max(0, slopeAt(site, p) - 0.16)
+      return ((slope ? 0.9 : 1.5) * (g.read(height, p) - low)) / span + 0.7 * g.read(cliff, p) * Math.exp(-Math.max(0, edge - radius) / 60) - (slope ? 1.8 : 0.8) * Math.abs(d - usual) - 1.5 * Math.max(0, slopeAt(site, p) - 0.16)
     })
     if (at) castle = { at, radius }
   }
@@ -82,23 +103,18 @@ export function chooseAnchors(site: Site, brief: Brief): Anchors {
   const pin = pinsOf('harbour')[0]
   if (brief.harbour || pin) {
     const quays: { at: Pt; out: Pt; score: number }[] = []
-    const consider = (at: Pt, out: Pt) => {
+    const gap = (x: number, y: number) => shoreGap(site, [x, y])
+    if (hasQuay(site)) for (const ring of site.water) for (const p of walkLine([...ring, ring[0]!], 24)) {
+      if (dist(p, market) > 1.3 * R || Math.max(Math.abs(p[0]), Math.abs(p[1])) > g.half - 30) continue
+      const d = 12, out = unit([gap(p[0] - d, p[1]) - gap(p[0] + d, p[1]), gap(p[0], p[1] - d) - gap(p[0], p[1] + d)]), dry = add(p, scale(out, -20)), marine = g.read(sea, p) < 25
+      // The very corner between the river and the sea is no quay.
+      if (g.read(sea, p) < 70 && riverGap(site, p) < 50) continue
+      if (!pin && site.parts[g.near(dry)] !== side) continue
       let sheltered = 0
       const ray = 0.9 * R, n = 14
-      for (let i = 0; i < n; i++) { const a = angle(out) + ((i + 0.5) / n - 0.5) * Math.PI; for (let t = 30; t < ray; t += 25) if (g.read(sea, add(at, [Math.cos(a) * t, Math.sin(a) * t])) > 4) { sheltered += 1 / n; break } }
-      const d = dist(at, market) / R, off = castle ? dist(at, castle.at) / castle.radius : 9
-      if (off < 1.8) return
-      quays.push({ at, out, score: (site.river ? 0 : 0.9 * sheltered) - 1.1 * d - 1.6 * g.read(cliff, at) + r.next() * 0.1 })
-    }
-    if (site.river) for (const [i, p] of site.river.line.entries()) {
-      const b = site.river.line[i + 1]
-      if (!b || dist(p, market) > 1.3 * R) continue
-      const across = unit([p[1] - b[1], b[0] - p[0]]), toTown = (across[0] * (market[0] - p[0]) + across[1] * (market[1] - p[1])) > 0 ? 1 : -1
-      consider(add(p, scale(across, (toTown * site.river.width) / 2)), scale(across, -toTown))
-    } else for (const ring of site.water) for (const p of walkLine([...ring, ring[0]!], 24)) {
-      if (dist(p, market) > 1.3 * R) continue
-      const d = 12, out = unit([g.read(sea, [p[0] - d, p[1]]) - g.read(sea, [p[0] + d, p[1]]), g.read(sea, [p[0], p[1] - d]) - g.read(sea, [p[0], p[1] + d])])
-      consider(p, out)
+      if (marine) for (let i = 0; i < n; i++) { const a = angle(out) + ((i + 0.5) / n - 0.5) * Math.PI; for (let t = 30; t < ray; t += 25) if (g.read(sea, add(p, [Math.cos(a) * t, Math.sin(a) * t])) > 4) { sheltered += 1 / n; break } }
+      if (castle && dist(p, castle.at) / castle.radius < 1.8) continue
+      quays.push({ at: p, out, score: (marine ? 0.15 : 0) + 0.9 * sheltered - (1.1 * dist(p, market)) / R - 1.6 * g.read(cliff, p) + r.next() * 0.1 })
     }
     let fit = quays
     if (pin?.at) {
@@ -107,16 +123,18 @@ export function chooseAnchors(site: Site, brief: Brief): Anchors {
     } else if (pin?.side) {
       fit = quays.filter(q => turnBetween(angle(sub(q.at, market)), sideAngle(pin.side!)) < 0.62)
       if (!fit.length) fail(pin, 'с этой стороны от рынка нет берега.')
-    } else if (!quays.length && site.water.length) issues.push({ what: 'harbour', reason: 'не нашлось пологого берега рядом с городом.', hard: false })
+    } else if (!quays.length && hasQuay(site)) issues.push({ what: 'harbour', reason: 'не нашлось пологого берега рядом с городом.', hard: false })
     const best = fit.sort((a, b) => b.score - a.score)[0]
     if (best) harbour = { at: best.at, out: best.out }
   }
+
+  const nuclei = chooseNuclei(site, brief, { market, castle, harbour }, issues)
 
   // Roads come from the land border, as far from each other as they can.
   const edge: { p: Pt; a: number; s: number }[] = [], e = g.half - g.cell
   for (let t = -0.94; t < 1; t += 0.06) for (const p of [[e, t * e], [-e, t * e], [t * e, e], [t * e, -e]] as Pt[]) if (g.read(sea, p) > 60 && riverGap(site, p) > 60) edge.push({ p, a: angle(sub(p, market)), s: r.next() })
   // A cape may leave some of the border out of reach.
-  const reach = travel(g, [[g.near(market), 0]], (_, to, l) => (sea[to]! < 8 ? Infinity : l)).cost, open = edge.filter(o => reach[g.near(o.p)]! < Infinity)
+  const roots = nuclei.filter((n, i) => !i || n.overseas), reach = travel(g, roots.map(n => [g.near(n.at), 0] as const), (_, to, l) => (sea[to]! < 8 ? Infinity : l)).cost, open = edge.filter(o => reach[g.near(o.p)]! < Infinity)
   const wanted = brief.entries ?? (brief.population < 1500 ? 2 : brief.population < 7000 ? 3 : brief.population < 20000 ? 4 : 5), entries: Pt[] = [], used: number[] = []
   const take = (o: { p: Pt; a: number }) => { entries.push(o.p); used.push(o.a) }
   for (const p of pinsOf('entry')) {
@@ -128,10 +146,82 @@ export function chooseAnchors(site: Site, brief: Brief): Anchors {
     if (!best) break
     take(best.o)
   }
-  return { market, castle, harbour, entries, issues }
+  // Every part has its own way inland.
+  for (const n of roots) {
+    if (entries.some(p => rootOf(site, roots, p) === n)) continue
+    const own = open.filter(o => rootOf(site, roots, o.p) === n).sort((a, b) => dist(a.p, n.at) - a.s * R - dist(b.p, n.at) + b.s * R)[0]
+    if (own) take(own)
+  }
+  return { market, castle, harbour, nuclei, entries, issues }
 }
 
-export const describeIssue = (i: Issue): string => `${PINNED[i.what][0]!.toUpperCase()}${PINNED[i.what].slice(1)}: ${i.reason}`
+/** The part of the town a road from this point leads to: the nearest one that needs no boat. */
+export function rootOf(site: Site, roots: readonly Nucleus[], p: Pt): Nucleus | undefined {
+  const { grid: g, shores } = site
+  return roots.filter(n => shores[g.near(n.at)] === shores[g.near(p)]).map(n => ({ n, d: dist(n.at, p) + 1.5 * waterBetween(site, n.at, p, site.sea) })).sort((a, b) => a.d - b.d)[0]?.n
+}
+
+const SHARE: Record<NucleusKind, number> = { market: 1, castle: 0.35, harbour: 0.35, springs: 0.4, colony: 0.4, abbey: 0.22, planned: 0.6 }
+
+/** What the land and the age of the town suggest, the most telling first. */
+function suggest({ land, R, rivers }: Site, brief: Brief, castleFar: number, harbourFar: number): NucleusWish[] {
+  const r = new Rng(brief.seed, 14), out: NucleusWish[] = [], big = brief.population >= 4000, late = Math.min(2, brief.epochs), some = brief.centres !== undefined
+  const wide = rivers.some(o => o.width > 0.2 * R)
+  if (wide || land.sea === 'strait' || land.sea === 'horn') out.push({ kind: 'colony', across: true, share: wide ? r.range(0.35, 0.8) : r.range(0.25, 0.45), stage: r.chance(0.5) ? 1 : late })
+  if (land.sea === 'horn') out.push({ kind: 'colony', across: true, share: r.range(0.18, 0.35), stage: late })
+  if (land.springs) out.push({ kind: 'springs' })
+  if (castleFar > (some ? 0.45 : 0.72) && (big || some)) out.push({ kind: 'castle' })
+  if (harbourFar > (some ? 0.35 : 0.55) && (big || some)) out.push({ kind: 'harbour', stage: late })
+  if (brief.epochs > 1 && (some || (big && r.chance(0.35)))) out.push({ kind: 'abbey', stage: 1 })
+  if (brief.epochs > 1 && (some || (brief.population > 7000 && r.chance(0.35)))) out.push({ kind: 'planned', stage: brief.epochs })
+  if (some) out.push({ kind: 'abbey', stage: late }, { kind: 'planned', stage: brief.epochs }, { kind: 'abbey', stage: brief.epochs })
+  return some ? out.slice(0, brief.centres! - 1) : out
+}
+
+function chooseNuclei(site: Site, brief: Brief, { market, castle, harbour }: Pick<Anchors, 'market' | 'castle' | 'harbour'>, issues: Issue[]): Nucleus[] {
+  const { grid: g, R, height, sea, shores } = site, r = new Rng(brief.seed, 15), out: Nucleus[] = []
+  const wishes = brief.nuclei?.slice(1) ?? suggest(site, brief, castle ? dist(castle.at, market) / R : 0, harbour ? dist(harbour.at, market) / R : 0), main = brief.nuclei?.[0]
+  const put = (w: NucleusWish, at: Pt) => out.push({ kind: w.kind, name: w.name ?? NUCLEI.find(([k]) => k === w.kind)![1], at, stage: Math.min(brief.epochs, w.stage ?? (w.kind === 'planned' ? brief.epochs : 1)), share: w.share ?? SHARE[w.kind], open: w.open ?? false, overseas: out.length > 0 && (shores[g.near(at)] !== shores[g.near(market)] || waterBetween(site, at, market, sea) > 40) })
+  put({ stage: 1, ...main, kind: 'market' }, market)
+  const cells: Pt[] = [], half = Math.min(g.half - 60, 2.7 * R)
+  for (let y = -half; y <= half; y += R / 18) for (let x = -half; x <= half; x += R / 18) if (shoreGap(site, [x, y]) > 40) cells.push([x, y])
+  const jitter = cells.map(() => r.next()), wetSea = cells.map(p => waterBetween(site, p, market, sea)), over = cells.map((p, i) => wetSea[i]! > 40 || site.rivers.reduce((s, o) => s + crossings([p, market], o.line).length, 0) % 2 === 1)
+  const high = (p: Pt) => Math.max(...[0, 1, 2, 3, 4, 5, 6, 7].map(k => g.read(height, add(p, [Math.cos((k * Math.PI) / 4) * 0.25 * R, Math.sin((k * Math.PI) / 4) * 0.25 * R])))) - g.read(height, p)
+  const top0 = site.land.relief === 'ridge' ? Math.max(1, ...cells.map(p => g.read(height, p))) : 1
+  for (const w of wishes) {
+    const wanted = !!brief.nuclei, refuse = (reason: string) => { if (wanted) issues.push({ what: w.kind, reason, hard: true }) }
+    if (w.at) { if (Math.max(Math.abs(w.at[0]), Math.abs(w.at[1])) > g.half - 60) refuse('место за краем карты.'); else if (shoreGap(site, w.at) < 25) refuse('там вода или самый берег.'); else put(w, w.at); continue }
+    // Second centres stand anywhere from next door, like the baths of Tbilisi, to the far end of the town, like Vyšehrad.
+    const far = 0.36, rim = r.range(0.4, 1.5), away = r.range(1.6, 2.4)
+    let best: Pt | null = null, top = -Infinity
+    cells.forEach((p, i) => {
+      const d = dist(p, market) / R, gap = shoreGap(site, p)
+      if (!w.apart && d > 1.85) return
+      if (d < (w.apart ? 1.4 : far) || out.some(o => dist(o.at, p) < 0.34 * R) || (castle && dist(castle.at, p) < castle.radius * 1.35)) return
+      if (w.side && turnBetween(angle(sub(p, market)), sideAngle(w.side)) > 0.7) return
+      if (w.across !== undefined && w.across !== over[i]) return
+      // Around a cape one can walk; only a strait or an inlet needs a boat.
+      if (wetSea[i]! > 40 && site.land.sea !== 'strait' && site.land.sea !== 'horn') return
+      if (w.across === undefined && (wetSea[i]! > 40 || (w.kind !== 'castle' && site.land.river !== 'stream' && over[i]))) return
+      const slope = slopeAt(site, p)
+      let s = -3 * slope + 0.15 * jitter[i]! + (site.land.relief === 'ridge' ? (2.5 * g.read(height, p)) / top0 : 0)
+      if (w.apart) s -= 1.6 * Math.abs(d - away) + 0.4 * jitter[i]!
+      else if (w.kind === 'castle') { if (!castle) return; s -= (3 * dist(castle.at, p)) / R + (0.6 * d) }
+      else if (w.kind === 'harbour') { if (!harbour) return; s -= (3 * dist(harbour.at, p)) / R }
+      else if (w.kind === 'springs') s += 2.2 * Math.min(0.25, high(p) / R) * 4 - 0.6 * Math.abs(d - rim * 0.6) - (gap < 1e4 ? 1.2 * Math.max(0, gap / R - 0.2) : 0)
+      else if (w.kind === 'colony') s -= 1.3 * d + 0.8 * Math.max(0, gap / R - 0.25) + (out.some(o => o.kind === 'colony' && (dist(o.at, p) < 0.9 * R || shores[g.near(o.at)] === shores[g.near(p)])) ? 0.9 : 0)
+      else if (w.kind === 'abbey') s -= 1.6 * Math.abs(d - rim) - 0.8 * jitter[i]!
+      else s -= 1.6 * Math.abs(d - rim) + 5 * slope - 0.8 * jitter[i]!
+      if (s > top) { top = s; best = p }
+    })
+    if (best) put(w, best)
+    else refuse(w.kind === 'castle' && !castle ? 'в задании нет замка.' : w.kind === 'harbour' && !harbour ? 'у города нет гавани.' : w.across ? 'за водой нет подходящего места.' : 'не нашлось подходящего места.')
+  }
+  return out
+}
+
+const NAMES: Record<string, string> = { ...PINNED, ...Object.fromEntries(NUCLEI.filter(([k]) => !(k in PINNED))) }
+export const describeIssue = (i: Issue): string => `${NAMES[i.what]![0]!.toUpperCase()}${NAMES[i.what]!.slice(1)}: ${i.reason}`
 /** The point lies on land where one can build. */
 export const onFirm = (s: Site, p: Pt): boolean => inShape(p, s.firm) && riverGap(s, p) > SETBACK
 export const inAny = (p: Pt, rings: readonly (readonly Pt[])[]): boolean => rings.some(r => pointInRing(p, r))

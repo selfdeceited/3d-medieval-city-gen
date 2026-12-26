@@ -11,6 +11,9 @@ aside > .button { justify-self: start; text-decoration: none; }
 #brief .field > :is(select, input) { grid-column: 1 / -1; }
 #brief .field output { grid-area: 1 / 2; font-variant-numeric: tabular-nums; }
 #brief select { width: 100%; font: inherit; color: var(--text); background: #141b1c; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+#brief small { grid-column: 1 / -1; color: var(--muted); }
+#brief fieldset { display: grid; gap: 10px; border: 1px solid var(--line); border-radius: 8px; margin: 0; padding: 10px 12px 12px; }
+#brief legend { padding: 0 5px; }
 .ticks { display: flex; gap: 18px; }
 .tick { display: flex; gap: 7px; align-items: center; }
 main { padding: 22px; min-width: 0; }
@@ -32,6 +35,9 @@ main { padding: 22px; min-width: 0; }
 #one dt { color: var(--muted); }
 #one dd { margin: 0; font-variant-numeric: tabular-nums; }
 .issues { display: grid; gap: 4px; color: var(--bad); }
+.centres { list-style: none; margin: 0; padding: 0; width: 100%; }
+.centres li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; }
+.centres li span:last-child { color: var(--muted); }
 .districts { list-style: none; margin: 0; padding: 0; width: 100%; }
 .districts li { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; padding: 4px 6px; margin: 0 -6px; border-radius: 5px; }
 .districts li:hover { background: var(--ink-2); }

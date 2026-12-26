@@ -1,13 +1,30 @@
 import type { Pt } from '../core/geom.ts'
 
-export const SITES = [['plain', 'Равнина на перекрёстке'], ['ford', 'Речная переправа'], ['bay', 'Морская бухта'], ['hill', 'Холм'], ['cape', 'Мыс с утёсом']] as const
+/** Ready sets of dominants: what made people settle here. Any of them can be changed on its own. */
+export const SITES = [
+  ['plain', 'Равнина на перекрёстке'], ['ford', 'Речная переправа'], ['bay', 'Морская бухта'], ['mouth', 'Гавань у устья реки'], ['cape', 'Мыс с утёсом'], ['straits', 'Пролив и залив'], ['hill', 'Холм'],
+  ['ridges', 'Сходящиеся гребни'], ['twin', 'Два берега широкой реки'], ['gorge', 'Источники под горой'], ['loop', 'Излучина'], ['fork', 'Стрелка двух рек'], ['bowl', 'Котловина с ручьём'],
+] as const
 export type SiteKind = (typeof SITES)[number][0]
+export const SEAS = [['none', 'Нет'], ['bay', 'Бухта'], ['cape', 'Мыс'], ['strait', 'Пролив'], ['horn', 'Пролив с заливом']] as const
+export const RIVERS = [['none', 'Нет'], ['ford', 'Рядом с городом'], ['wide', 'Широкая'], ['stream', 'Ручей или канал'], ['loop', 'Излучина'], ['fork', 'Слияние двух рек']] as const
+export const RELIEFS = [['flat', 'Равнина'], ['hill', 'Холм'], ['ridge', 'Гребни'], ['heights', 'Высоты за водой'], ['slope', 'Склон у воды'], ['bowl', 'Котловина']] as const
+export interface Land { sea: (typeof SEAS)[number][0]; river: (typeof RIVERS)[number][0]; relief: (typeof RELIEFS)[number][0]; /** Hot or healing springs. */ springs: boolean }
+const LAND: Record<SiteKind, Land> = {
+  plain: { sea: 'none', river: 'none', relief: 'flat', springs: false }, ford: { sea: 'none', river: 'ford', relief: 'flat', springs: false }, bay: { sea: 'bay', river: 'none', relief: 'flat', springs: false },
+  mouth: { sea: 'bay', river: 'ford', relief: 'flat', springs: false }, cape: { sea: 'cape', river: 'none', relief: 'flat', springs: false }, straits: { sea: 'horn', river: 'none', relief: 'flat', springs: false },
+  hill: { sea: 'none', river: 'none', relief: 'hill', springs: false }, ridges: { sea: 'none', river: 'none', relief: 'ridge', springs: false }, twin: { sea: 'none', river: 'wide', relief: 'heights', springs: false },
+  gorge: { sea: 'none', river: 'ford', relief: 'slope', springs: true }, loop: { sea: 'none', river: 'loop', relief: 'flat', springs: false }, fork: { sea: 'none', river: 'fork', relief: 'flat', springs: false }, bowl: { sea: 'none', river: 'stream', relief: 'bowl', springs: true },
+}
 export const SIDES = [['e', 'восток'], ['ne', 'северо-восток'], ['n', 'север'], ['nw', 'северо-запад'], ['w', 'запад'], ['sw', 'юго-запад'], ['s', 'юг'], ['se', 'юго-восток']] as const
 export type Side = (typeof SIDES)[number][0]
 export const sideAngle = (s: Side): number => (SIDES.findIndex(([k]) => k === s) * Math.PI) / 4
 export const WALLS = [['none', 'Без стен'], ['land', 'С суши'], ['full', 'Со всех сторон']] as const
 export type Walls = (typeof WALLS)[number][0]
 export const PINNED = { market: 'рынок', castle: 'замок', harbour: 'гавань', entry: 'въезд' } as const
+/** Why a part of the town began to grow. */
+export const NUCLEI = [['market', 'Торг'], ['castle', 'Посад у замка'], ['harbour', 'Портовая слобода'], ['springs', 'Квартал у источников'], ['colony', 'Город за водой'], ['abbey', 'Монастырская слобода'], ['planned', 'Новый город по плану']] as const
+export type NucleusKind = (typeof NUCLEI)[number][0]
 export type Pinned = keyof typeof PINNED
 /** `must` is never given up silently, `should` is a wish, `free` only records a fact. */
 export const STRENGTHS = ['must', 'should', 'free'] as const
@@ -16,7 +33,26 @@ export type Strength = (typeof STRENGTHS)[number]
 /** A condition on the place of something: a point in metres from the middle of the map, or a side of the town. */
 export interface Pin { what: Pinned; at?: Pt; side?: Side; strength: Strength; /** Where the condition comes from. */ source?: string }
 
-export interface Brief {
+/** A place the town grows from. The first market is the middle of the town. */
+export interface NucleusWish {
+  kind: NucleusKind
+  /** Stage of growth in which it appears, from 1. */
+  stage?: number
+  /** Weight next to the other parts; the main market has 1. */
+  share?: number
+  /** Side as seen from the main market, or a point in metres. */
+  side?: Side
+  at?: Pt
+  /** On the other side of a river or a strait. */
+  across?: boolean
+  /** Stands on its own with fields between, like a royal town beside a merchant one. */
+  apart?: boolean
+  /** Without a wall of its own. */
+  open?: boolean
+  name?: string
+}
+
+export interface Brief extends Partial<Land> {
   site: SiteKind
   /** Side of the sea, or the direction of the river. Without it the seed decides. */
   facing?: Side
@@ -26,13 +62,19 @@ export interface Brief {
   walls: Walls
   castle: boolean
   harbour: boolean
+  /** Places of growth. Without them the land decides. */
+  centres?: number
+  /** The same places one by one instead of their number. */
+  nuclei?: NucleusWish[]
   /** Roads that come from outside. Without it the population decides. */
   entries?: number
   pins: Pin[]
   seed: number
 }
 
-export const POPULATION = [200, 60000] as const, EPOCHS = [1, 3] as const, ENTRIES = [1, 6] as const
+export const POPULATION = [200, 200000] as const, EPOCHS = [1, 3] as const, ENTRIES = [1, 6] as const, CENTRES = [1, 5] as const
+/** The dominants of a brief: those of its site, changed where the brief says so. */
+export const landOf = (b: Brief): Land => ({ sea: b.sea ?? LAND[b.site].sea, river: b.river ?? LAND[b.site].river, relief: b.relief ?? LAND[b.site].relief, springs: b.springs ?? LAND[b.site].springs })
 export const defaultBrief = (): Brief => ({ site: 'ford', population: 8000, epochs: 2, walls: 'land', castle: true, harbour: true, pins: [], seed: 1 })
 
 export class BriefError extends Error {
@@ -46,35 +88,55 @@ const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null 
 /** Checks a brief from outside. Missing fields get their defaults, wrong ones stop the work with a reason. */
 export function readBrief(v: unknown): Brief {
   if (!isObject(v)) throw new BriefError('задание', 'нужен объект JSON.')
-  const d = defaultBrief(), known = new Set(['site', 'facing', 'population', 'epochs', 'walls', 'castle', 'harbour', 'entries', 'pins', 'seed'])
+  const d = defaultBrief(), known = new Set(['site', 'facing', 'population', 'epochs', 'walls', 'castle', 'harbour', 'entries', 'pins', 'seed', 'sea', 'river', 'relief', 'springs', 'centres', 'nuclei'])
   for (const k of Object.keys(v)) if (!known.has(k)) throw new BriefError(k, `неизвестно. Есть: ${[...known].join(', ')}.`)
   const among = <T extends string>(o: Json, k: string, items: readonly T[], name = k): T | undefined => {
     if (o[k] === undefined) return undefined
     if (!items.includes(o[k] as T)) throw new BriefError(name, `«${String(o[k])}» не подходит. Можно: ${items.join(', ')}.`)
     return o[k] as T
   }
-  const whole = (k: string, [min, max]: readonly [number, number]): number | undefined => {
-    const n = v[k]
+  const whole = (k: string, [min, max]: readonly [number, number], o: Json = v, name = k): number | undefined => {
+    const n = o[k]
     if (n === undefined) return undefined
-    if (typeof n !== 'number' || !Number.isInteger(n) || n < min || n > max) throw new BriefError(k, `нужно целое число от ${min} до ${max}.`)
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < min || n > max) throw new BriefError(name, `нужно целое число от ${min} до ${max}.`)
     return n
   }
-  const flag = (k: string): boolean | undefined => { if (v[k] !== undefined && typeof v[k] !== 'boolean') throw new BriefError(k, 'нужно true или false.'); return v[k] as boolean | undefined }
+  const flag = (k: string, o: Json = v, name = k): boolean | undefined => { if (o[k] !== undefined && typeof o[k] !== 'boolean') throw new BriefError(name, 'нужно true или false.'); return o[k] as boolean | undefined }
+  const spot = (at: unknown, name: string): Pt | undefined => {
+    if (at !== undefined && !(Array.isArray(at) && at.length === 2 && at.every(n => typeof n === 'number' && Number.isFinite(n)))) throw new BriefError(name, 'нужны два числа: метры на восток и на север от середины карты.')
+    return at as Pt | undefined
+  }
+  const sides = SIDES.map(([k]) => k)
   if (v.pins !== undefined && !Array.isArray(v.pins)) throw new BriefError('pins', 'нужен список условий.')
-  const sides = SIDES.map(([k]) => k), pins = ((v.pins ?? []) as unknown[]).map((p, i): Pin => {
+  const pins = ((v.pins ?? []) as unknown[]).map((p, i): Pin => {
     const name = `pins[${i}]`
     if (!isObject(p)) throw new BriefError(name, 'нужен объект.')
-    const what = among(p, 'what', Object.keys(PINNED) as Pinned[], `${name}.what`), side = among(p, 'side', sides, `${name}.side`), at = p.at
+    const what = among(p, 'what', Object.keys(PINNED) as Pinned[], `${name}.what`), side = among(p, 'side', sides, `${name}.side`), at = spot(p.at, `${name}.at`)
     if (!what) throw new BriefError(`${name}.what`, `не указано, к чему условие. Можно: ${Object.keys(PINNED).join(', ')}.`)
-    if (at !== undefined && !(Array.isArray(at) && at.length === 2 && at.every(n => typeof n === 'number' && Number.isFinite(n)))) throw new BriefError(`${name}.at`, 'нужны два числа: метры на восток и на север от середины карты.')
     if (!at === !side) throw new BriefError(name, 'нужно одно из двух: at или side.')
-    return { what, strength: among(p, 'strength', STRENGTHS, `${name}.strength`) ?? 'must', ...(at ? { at: at as unknown as Pt } : {}), ...(side ? { side } : {}), ...(typeof p.source === 'string' ? { source: p.source } : {}) }
+    return { what, strength: among(p, 'strength', STRENGTHS, `${name}.strength`) ?? 'must', ...(at ? { at } : {}), ...(side ? { side } : {}), ...(typeof p.source === 'string' ? { source: p.source } : {}) }
   })
-  const facing = among(v, 'facing', sides), entries = whole('entries', ENTRIES)
+  if (v.nuclei !== undefined && (!Array.isArray(v.nuclei) || !v.nuclei.length || v.nuclei.length > 6)) throw new BriefError('nuclei', 'нужен список, от одной до шести точек роста.')
+  const nuclei = (v.nuclei as unknown[] | undefined)?.map((o, i): NucleusWish => {
+    const name = `nuclei[${i}]`
+    if (!isObject(o)) throw new BriefError(name, 'нужен объект.')
+    for (const k of Object.keys(o)) if (!['kind', 'stage', 'share', 'side', 'at', 'across', 'apart', 'open', 'name'].includes(k)) throw new BriefError(`${name}.${k}`, 'неизвестно. Есть: kind, stage, share, side, at, across, apart, open, name.')
+    const kind = among(o, 'kind', NUCLEI.map(([k]) => k), `${name}.kind`), share = o.share
+    if (!kind) throw new BriefError(`${name}.kind`, `не указан вид. Можно: ${NUCLEI.map(([k]) => k).join(', ')}.`)
+    if (share !== undefined && !(typeof share === 'number' && share >= 0.05 && share <= 5)) throw new BriefError(`${name}.share`, 'нужно число от 0,05 до 5.')
+    if (o.name !== undefined && (typeof o.name !== 'string' || o.name.length > 40)) throw new BriefError(`${name}.name`, 'нужна строка до 40 знаков.')
+    const all = { stage: whole('stage', EPOCHS, o, `${name}.stage`), share, side: among(o, 'side', sides, `${name}.side`), at: spot(o.at, `${name}.at`), across: flag('across', o, `${name}.across`), apart: flag('apart', o, `${name}.apart`), open: flag('open', o, `${name}.open`), name: o.name }
+    return { kind, ...Object.fromEntries(Object.entries(all).filter(([, x]) => x !== undefined)) }
+  })
+  if (nuclei && (nuclei[0]!.at || nuclei[0]!.side)) throw new BriefError('nuclei[0]', 'место главного рынка задаёт условие в pins: { "what": "market" }.')
+  if (nuclei && nuclei[0]!.kind !== 'market') throw new BriefError('nuclei[0].kind', 'первым идёт главный рынок: market.')
+  const facing = among(v, 'facing', sides), entries = whole('entries', ENTRIES), centres = whole('centres', CENTRES), springs = flag('springs')
+  const sea = among(v, 'sea', SEAS.map(([k]) => k)), river = among(v, 'river', RIVERS.map(([k]) => k)), relief = among(v, 'relief', RELIEFS.map(([k]) => k))
   return {
     site: among(v, 'site', SITES.map(([k]) => k)) ?? d.site, population: whole('population', POPULATION) ?? d.population, epochs: whole('epochs', EPOCHS) ?? d.epochs,
     walls: among(v, 'walls', WALLS.map(([k]) => k)) ?? d.walls, castle: flag('castle') ?? d.castle, harbour: flag('harbour') ?? d.harbour, seed: whole('seed', [0, 2 ** 31 - 1]) ?? d.seed, pins,
-    ...(facing ? { facing } : {}), ...(entries ? { entries } : {}),
+    ...(facing ? { facing } : {}), ...(entries ? { entries } : {}), ...(centres ? { centres } : {}), ...(nuclei ? { nuclei } : {}),
+    ...(sea ? { sea } : {}), ...(river ? { river } : {}), ...(relief ? { relief } : {}), ...(springs !== undefined ? { springs } : {}),
   }
 }
 

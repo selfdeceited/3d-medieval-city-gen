@@ -71,6 +71,20 @@ export function contours(g: Grid, v: ArrayLike<number>, level: number): Shape {
   return out
 }
 
+/** Numbers connected cells for which the test holds; the rest get -1. */
+export function regions(g: Grid, ok: (k: number) => boolean): Int32Array {
+  const out = new Int32Array(g.size).fill(-1), { nx } = g, stack: number[] = []
+  let next = 0
+  for (let k0 = 0; k0 < g.size; k0++) {
+    if (out[k0]! >= 0 || !ok(k0)) continue
+    out[k0] = next
+    stack.push(k0)
+    while (stack.length) { const k = stack.pop()!, x = k % nx; for (const m of [x ? k - 1 : -1, x < nx - 1 ? k + 1 : -1, k - nx, k + nx]) if (m >= 0 && m < g.size && out[m]! < 0 && ok(m)) { out[m] = next; stack.push(m) } }
+    next++
+  }
+  return out
+}
+
 const STEPS: readonly (readonly [number, number, number])[] = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1], [2, 1], [1, 2], [-1, 2], [-2, 1], [-2, -1], [-1, -2], [1, -2], [2, -1]].map(([a, b]) => [a!, b!, Math.hypot(a!, b!)] as const)
 
 export interface Travel { cost: Float32Array; from: Int32Array; /** The cell where the search stopped, or -1. */ end: number }

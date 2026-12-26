@@ -1,11 +1,12 @@
-import { BriefError, defaultBrief, readBrief, SIDES, SITES, WALLS, type Brief, type Pinned, type Side } from '../plan/brief.ts'
+import { BriefError, defaultBrief, landOf, readBrief, RELIEFS, RIVERS, SEAS, SIDES, SITES, WALLS, type Brief, type Land, type Pinned, type Side } from '../plan/brief.ts'
+import { TOWNS } from '../plan/towns.ts'
 import type { DistrictKind } from '../plan/districts.ts'
 import { el, plural } from './form.ts'
 import type { PlanAnswer, Shown } from './plans.worker.ts'
 import './plans.css'
 
 const VARIANTS = 6
-const KIND: Record<DistrictKind, string> = { old: 'Старый город', new: 'Новый город', harbour: 'Гавань', suburb: 'Предместье' }
+const KIND: Record<DistrictKind, string> = { old: 'Старый город', new: 'Новый город', planned: 'Город по плану', harbour: 'Гавань', suburb: 'Предместье' }
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!
 const sheet = $('#sheet'), one = $('#one'), fault = $('#fault')
 
@@ -14,7 +15,7 @@ const query = new URLSearchParams(location.search)
 let brief = defaultBrief(), chosen: number | null = null, from = 1 + Math.floor(Math.random() * 9000)
 try {
   const raw: Record<string, unknown> = {}
-  for (const [k, v] of query) if (k !== 'from') raw[k] = k === 'pins' ? JSON.parse(v) : v === 'true' ? true : v === 'false' ? false : /^\d+$/.test(v) ? Number(v) : v
+  for (const [k, v] of query) if (k !== 'from') raw[k] = k === 'pins' || k === 'nuclei' ? JSON.parse(v) : v === 'true' ? true : v === 'false' ? false : /^\d+$/.test(v) ? Number(v) : v
   brief = readBrief(raw)
   if (query.has('seed')) chosen = brief.seed
   if (/^\d{1,8}$/.test(query.get('from') ?? '')) from = Number(query.get('from'))
@@ -22,8 +23,9 @@ try {
 
 function remember(): void {
   const q = new URLSearchParams(), d = defaultBrief()
-  for (const [k, v] of Object.entries(brief)) if (k !== 'seed' && k !== 'pins' && v !== d[k as keyof Brief]) q.set(k, String(v))
+  for (const [k, v] of Object.entries(brief)) if (k !== 'seed' && k !== 'pins' && k !== 'nuclei' && v !== d[k as keyof Brief]) q.set(k, String(v))
   if (brief.pins.length) q.set('pins', JSON.stringify(brief.pins))
+  if (brief.nuclei) q.set('nuclei', JSON.stringify(brief.nuclei))
   q.set('from', String(from))
   if (chosen !== null) q.set('seed', String(chosen))
   history.replaceState(null, '', `?${q}`)
@@ -92,11 +94,12 @@ async function showOne(seed: number, mine: number): Promise<void> {
   if ('error' in a) { one.replaceChildren(back, el('p', {}, a.error)); return }
   const picture = el('div', { className: 'picture' }), f = a.facts, rows: [string, string][] = [['Население', f.population.toLocaleString('ru')], ['Площадь', hectares(f.hectares)], ['Жителей на гектар', String(Math.round(f.population / f.hectares))], ['Длина стен', f.wall ? `${Math.round(f.wall).toLocaleString('ru')} м` : 'нет'], ['Ворота', String(f.gates)]]
   picture.innerHTML = a.large
+  const ages = ['Первая эпоха', 'Вторая эпоха', 'Третья эпоха'], centres = el('ul', { className: 'centres' }, ...a.nuclei.map(n => el('li', {}, el('span', {}, n.name), el('span', {}, ages[n.stage - 1]!))))
   const list = el('ul', { className: 'districts' }, ...a.districts.map(d => el('li', { onmouseenter: () => mark(d.id, true), onmouseleave: () => mark(d.id, false) }, el('b', {}, d.id), el('span', {}, KIND[d.kind]), el('span', {}, hectares(d.hectares)))))
   const mark = (id: string, on: boolean) => picture.querySelector(`[data-district="${id}"]`)?.classList.toggle('marked', on)
   one.replaceChildren(picture, el('div', { className: 'about' }, back, el('h2', {}, `Вариант ${seed}`),
     ...(a.issues.length ? [el('div', { className: 'issues' }, el('h3', {}, 'Не выполнено'), ...a.issues.map(i => el('p', {}, i.text)))] : []),
-    el('dl', {}, ...rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)])), el('h3', {}, 'Районы'), list))
+    el('dl', {}, ...rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)])), el('h3', {}, 'Точки роста'), centres, el('h3', {}, 'Районы'), list))
 }
 
 let timer = 0
@@ -116,15 +119,25 @@ function form(): void {
   const pin = (what: Pinned, side: string) => change({ pins: [...brief.pins.filter(p => p.what !== what), ...(side ? [{ what, side: side as Side, strength: 'must' as const }] : [])] })
   // People differ by times, not by thousands, so the slider is logarithmic.
   const people = el('input', { type: 'range', min: '0', max: '100', id: 'population' }), count = el('output', {}), nice = (v: number) => { const p = 10 ** Math.max(1, Math.floor(Math.log10(v)) - 1); return Math.round(v / p) * p }
-  const LOW = 300, HIGH = 40000, read = () => nice(LOW * (HIGH / LOW) ** (people.valueAsNumber / 100)), tell = (n: number) => { count.textContent = n.toLocaleString('ru') }
+  const LOW = 300, HIGH = 200000, read = () => nice(LOW * (HIGH / LOW) ** (people.valueAsNumber / 100)), tell = (n: number) => { count.textContent = n.toLocaleString('ru') }
   people.value = String(Math.round((100 * Math.log(brief.population / LOW)) / Math.log(HIGH / LOW)))
   tell(brief.population)
   people.oninput = () => { tell(read()); change({ population: read() }) }
-  const without = (k: 'facing' | 'entries') => { const b = { ...brief }; delete b[k]; brief = b; change({}) }
+  const land = landOf(brief), without = (k: 'facing' | 'entries' | 'centres') => { const b = { ...brief }; delete b[k]; brief = b; change({}) }
+  /** A choice that changes other fields as well shows the whole form anew. */
+  const renew = (b: Brief, id: string) => { brief = b; change({}); form(); $(`#${id}`).focus() }
+  /** The number of centres and the list of them answer the same question; new land needs new centres. */
+  const freed = (): Brief => { const b = { ...brief }; for (const k of ['nuclei', 'sea', 'river', 'relief', 'springs'] as const) delete b[k]; return b }
+  const dominant = <K extends 'sea' | 'river' | 'relief'>(k: K, label: string, items: readonly (readonly [Land[K], string])[]) => field(label, Object.assign(select(items, land[k], v => { const b = { ...brief, [k]: v }; delete b.nuclei; renew(b, k) }), { id: k }))
+  // Checked briefs keep their fields in one order, so they can be compared as text.
+  const same = (b: object) => JSON.stringify(readBrief(b).nuclei), town = brief.nuclei && TOWNS.find(t => same(t.brief) === same(brief))
   const f = $<HTMLFormElement>('#brief')
   f.onsubmit = e => e.preventDefault()
   f.replaceChildren(
-    field('Место', Object.assign(select(SITES, brief.site, v => change({ site: v as Brief['site'] })), { id: 'site' })),
+    field('По образцу', Object.assign(select([['', 'Свой город'], ...TOWNS.map(t => [t.id, `${t.name}, ${t.when}`] as const)], town?.id ?? '', v => { const t = TOWNS.find(o => o.id === v); renew(t ? { ...t.brief, seed: brief.seed } : { ...freed(), pins: [] }, 'town') }), { id: 'town' }), ...(town ? [el('small', {}, town.why)] : [])),
+    field('Место', Object.assign(select(SITES, brief.site, v => renew({ ...freed(), site: v as Brief['site'] }, 'site')), { id: 'site' })),
+    el('fieldset', {}, el('legend', {}, 'Доминанты'), dominant('sea', 'Море', SEAS), dominant('river', 'Река', RIVERS), dominant('relief', 'Рельеф', RELIEFS), tick('Горячие источники', land.springs, v => { const b = { ...brief, springs: v }; delete b.nuclei; brief = b; change({}) })),
+    field('Точки роста', Object.assign(select([['', 'По месту'], ['1', 'Одна'], ...[2, 3, 4, 5].map(n => [String(n), String(n)] as const), ...(brief.nuclei ? [['own', 'Заданы поимённо'] as const] : [])], brief.nuclei ? 'own' : String(brief.centres ?? ''), v => { if (v === 'own') return; const b = { ...brief }; delete b.nuclei; delete b.centres; renew(v ? { ...b, centres: Number(v) } : b, 'centres') }), { id: 'centres' })),
     field('Где море, куда течёт река', select(sides, brief.facing ?? '', v => (v ? change({ facing: v as Side }) : without('facing')))),
     field('Население', people, count),
     field('Возраст', select([['1', 'Молодой город'], ['2', 'Старое ядро и новая часть'], ['3', 'Три эпохи роста']], String(brief.epochs), v => change({ epochs: Number(v) }))),
