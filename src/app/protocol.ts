@@ -6,6 +6,7 @@ import type { Box, Pt, Ring } from '../core/geom.ts'
 import type { GroundGrid } from '../core/ground.ts'
 import type { MeshPart } from '../core/mesh.ts'
 import type { StyleOptions } from '../core/options.ts'
+import type { StreetMask } from '../core/streets.ts'
 
 /** Outline of a building for picking; `door` is the middle of its street wall and `front` points away from it. The index is the building id. */
 export interface Plot { ring: Ring; centre: Pt; door: Pt; front: Pt; district: number; role: BuildingRole }
@@ -18,20 +19,26 @@ export interface CityInfo {
   centre: Pt
   /** Radius around `centre` that holds the built-up area. */
   radius: number
+  roadWidth: number
   plots: Plot[]
 }
 
 /** Ground seen from above: the town in detail and the whole slab. */
 export interface GroundMaps { town: ImageBitmap; all: ImageBitmap }
 
+/** Drawn on the ground by the scene. `tiles` come until the scene has them, the masks once per city. */
+export interface RoadData { tiles: Uint8Array | null; town: StreetMask; all: StreetMask }
+
 export type Request =
+  /** Comes first: lines to two threads that work on the ground beside the build. */
+  | { type: 'helpers'; ports: MessagePort[] }
   | { type: 'load'; id: number; name: string; text: string }
-  /** `fresh` asks for everything, even when only edits differ from the last build. */
-  | { type: 'build'; id: number; options: StyleOptions; edits: Edits; paint: boolean; fresh: boolean }
+  /** `fresh` asks for everything, even when only edits differ from the last build; `tiled` says that the scene has the paving tiles. */
+  | { type: 'build'; id: number; options: StyleOptions; edits: Edits; paint: boolean; fresh: boolean; tiled: boolean }
 
 export type Response =
   | { type: 'loaded'; id: number; info: CityInfo; grid: Omit<GroundGrid, 'shore'> }
-  | { type: 'built'; id: number; meshes: CityMeshes; heights: Float32Array; maps: GroundMaps | null; facts: Map<number, HouseFact>; ms: number }
+  | { type: 'built'; id: number; meshes: CityMeshes; heights: Float32Array; maps: GroundMaps | null; roads: RoadData | null; facts: Map<number, HouseFact>; ms: number }
   /** New houses for some map cells; everything else stays. */
   | { type: 'patched'; id: number; cells: string[]; houses: MeshPart[]; facts: Map<number, HouseFact>; ms: number }
   | { type: 'failed'; id: number; message: string }

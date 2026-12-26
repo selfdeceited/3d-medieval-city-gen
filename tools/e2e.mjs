@@ -90,7 +90,9 @@ await Promise.all([
     const dead = []
     for (const input of await page.$$('#panel-body details input, #panel-body details select')) {
       const label = await input.evaluate(e => e.ariaLabel || e.closest('label').textContent), sent = await page.evaluate(() => JSON.stringify(window.engine.options))
-      await rebuilt(() => input.evaluate(e => {
+      // Roads are drawn anew without a build.
+      const roads = await input.evaluate(e => e.closest('details').querySelector('summary').textContent === 'Дороги')
+      await (roads ? f => f() : rebuilt)(() => input.evaluate(e => {
         if (e.type === 'checkbox') return e.click()
         if (e.type === 'range') e.value = e.value === e.max ? e.min : e.max
         else if (e.type === 'color') e.value = e.value === '#ff0000' ? '#00ff00' : '#ff0000'
@@ -162,6 +164,20 @@ await Promise.all([
     await page.click('#open-city')
     await rebuilt(() => page.setInputFiles('#file', `${out}/project.json`))
     check('a project returns the city with its edits', await name() === 'Lowfair' && JSON.stringify(await facts()) === JSON.stringify(now))
+  }),
+  scenario('roads', async ({ page }) => {
+    const group = page.locator('details', { has: page.locator('summary', { hasText: /^Дороги$/ }) })
+    await group.locator('summary').click()
+    const look = () => page.evaluate(() => { const g = window.scene.renderer.getContext(), s = window.scene; s.dirty = true; s.frame(performance.now()); const p = new Uint8Array(40 * 40 * 4); g.readPixels(g.drawingBufferWidth >> 1, g.drawingBufferHeight >> 1, 40, 40, g.RGBA, g.UNSIGNED_BYTE, p); return [0, 1, 2].map(c => p.reduce((v, x, i) => (i % 4 === c ? v + x / 1600 : v), 0)) })
+    // Straight down at the main square.
+    await page.evaluate(() => { const s = window.scene, t = s.controls.target.clone().set(8, 0, 6); s.lookFrom(t.clone().add({ x: 0, y: 22, z: 4 }), t, false); window.built = 0 })
+    const before = await look()
+    await group.locator('label', { hasText: /^Площадь/ }).locator('select').selectOption('brick')
+    const after = await look()
+    check('a new surface shows on the ground at once', after[0] - after[2] > before[0] - before[2] + 25, `${before.map(Math.round)} -> ${after.map(Math.round)}`)
+    check('it brings its own colour', await page.evaluate(() => window.engine.options.roads.squareColour) === '#b4694b')
+    await page.waitForTimeout(400)
+    check('roads change without a rebuild', await page.evaluate(() => window.built) === 0)
   }),
   scenario('walking', async ({ page }) => {
     const pose = () => page.evaluate(() => ({ at: window.walk.at, eye: window.scene.camera.position.y, ground: window.walk.at && window.scene.terrain.height(...window.walk.at), look: window.scene.camera.getWorldDirection(window.scene.camera.position.clone()).toArray() }))

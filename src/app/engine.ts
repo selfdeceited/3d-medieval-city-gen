@@ -1,8 +1,11 @@
 import type { HouseFact } from '../build/buildings/house.ts'
 import { noEdits, type Edits } from '../core/edits.ts'
-import type { StyleOptions } from '../core/options.ts'
+import { defaultOptions, type StyleOptions } from '../core/options.ts'
 import type { CityInfo, Request, Response } from './protocol.ts'
 import type { CityScene, Shape } from './scene.ts'
+
+/** The worker does not use road settings; a fixed value keeps them from forcing a full rebuild. */
+const ROADS = defaultOptions().roads
 
 export interface Look { options: StyleOptions; edits: Edits }
 
@@ -22,6 +25,7 @@ export class Engine {
   private busy = false
   private queued = false
   private painted = ''
+  private asked = ''
   onBusy: ((busy: boolean) => void) | null = null
   onBuilt: ((ms: number) => void) | null = null
   onError: ((message: string) => void) | null = null
@@ -29,6 +33,13 @@ export class Engine {
   constructor(scene: CityScene, options: StyleOptions) {
     this.scene = scene
     this.options = options
+    // Made here, not in the worker: a nested worker would start only when its busy parent is done.
+    const ports = [0, 1].map(() => {
+      const helper = new Worker(new URL('./ground.worker.ts', import.meta.url), { type: 'module' }), { port1, port2 } = new MessageChannel()
+      helper.postMessage(port1, [port1])
+      return port2
+    })
+    this.worker.postMessage({ type: 'helpers', ports } satisfies Request, ports)
     this.worker.onmessage = (e: MessageEvent<Response>) => void this.receive(e.data)
     this.worker.onerror = e => { this.busy = false; this.onBusy?.(false); this.onError?.(`Сбой построения: ${e.message}`) }
   }
@@ -45,22 +56,27 @@ export class Engine {
   restyle(options: StyleOptions, edits = this.edits): void {
     this.options = options
     this.edits = edits
-    if (this.shape) this.build()
+    // Roads are drawn by the scene, so they change at once and need no build.
+    this.scene.styleRoads(options)
+    if (this.shape && this.wanted() !== this.asked) this.build()
   }
+
+  private wanted(): string { const { roads: _, ...o } = this.options; return JSON.stringify([this.sequence, o, this.edits]) }
 
   private build(): void {
     if (this.busy) { this.queued = true; return }
     this.busy = true
+    this.asked = this.wanted()
     this.onBusy?.(true)
     // Repainting the ground is the slow part and depends on few options.
     const { trees: _t, relief: _r, waterColour: _w, ...look } = this.options.environment, key = JSON.stringify(look) + this.sequence
-    this.post({ type: 'build', id: this.sequence, options: this.options, edits: this.edits, paint: key !== this.painted, fresh: this.fresh })
+    this.post({ type: 'build', id: this.sequence, options: { ...this.options, roads: ROADS }, edits: this.edits, paint: key !== this.painted, fresh: this.fresh, tiled: this.scene.tiled })
     this.painted = key
     this.fresh = false
   }
 
   /** The scene no longer matches what the worker built last. */
-  private repeat(): void { this.painted = ''; this.fresh = true }
+  private repeat(): void { this.painted = ''; this.asked = ''; this.fresh = true }
 
   private post(m: Request): void { this.worker.postMessage(m) }
 
@@ -69,6 +85,7 @@ export class Engine {
       if (m.id !== this.loading?.id) return
       this.shape = m.grid
       this.painted = ''
+      this.fresh = true
       Object.assign(this, this.loading.state)
       this.info = m.info
       this.facts = new Map()
@@ -87,7 +104,7 @@ export class Engine {
     else if (this.shape && m.id === this.sequence) {
       try {
         if (m.type === 'patched') this.scene.replaceHouses(m.cells, m.houses)
-        else await this.scene.showMeshes(m.meshes, this.shape, m.heights, m.maps, this.options)
+        else await this.scene.showMeshes(m.meshes, this.shape, m.heights, m.maps, m.roads, this.options)
         for (const [id, f] of m.facts) this.facts.set(id, f)
         this.onBuilt?.(m.ms)
       } catch (e) { this.repeat(); this.onError?.(`Не удалось показать город: ${(e as Error).message}`) }

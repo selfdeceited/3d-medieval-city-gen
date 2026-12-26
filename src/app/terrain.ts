@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { BED_LEVEL, WATER_LEVEL } from '../core/ground.ts'
+import type { Pavement } from './pavement.ts'
 import type { Shape } from './scene.ts'
 import { surface } from './textures.ts'
 
@@ -15,7 +16,7 @@ export class Terrain {
   private readonly around: THREE.MeshStandardMaterial
   private readonly water = new THREE.MeshStandardMaterial({ roughness: 0.12, metalness: 0.05, transparent: true, opacity: 0.86 })
 
-  constructor(shape: Shape, heights: Float32Array) {
+  constructor(shape: Shape, heights: Float32Array, pavement: Pavement) {
     this.shape = shape
     this.heights = heights
     grain ??= surface('soil')
@@ -26,13 +27,8 @@ export class Terrain {
       this.group.add(mesh)
       return mesh
     }
-    const material = (i0: number, j0: number, i1: number, j1: number) => {
-      const bump = grain!.normalMap.clone()
-      bump.repeat.set(((i1 - i0) * cell) / 9, ((j1 - j0) * cell) / 9)
-      return new THREE.MeshStandardMaterial({ normalMap: bump, normalScale: new THREE.Vector2(0.5, 0.5), roughness: 1 })
-    }
-    this.town = material(...t)
-    this.around = material(0, 0, nx - 1, ny - 1)
+    this.town = pavement.material('town')
+    this.around = pavement.material('all')
     add(patch(shape, heights, normals, t), this.town)
     if (t[0] > 0 || t[1] > 0 || t[2] < nx - 1 || t[3] < ny - 1) add(patch(shape, heights, normals, [0, 0, nx - 1, ny - 1], t), this.around)
 
@@ -74,8 +70,6 @@ export class Terrain {
   }
 
   dispose(): void {
-    this.town.normalMap?.dispose()
-    this.around.normalMap?.dispose()
     this.group.traverse(o => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose() } })
   }
 }

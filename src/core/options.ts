@@ -1,4 +1,7 @@
 export type RoofType = 'gable' | 'hip' | 'pyramid' | 'flat'
+/** In texture order; see build/environment/pavement.ts. */
+export const PAVINGS = ['cobble', 'setts', 'flags', 'brick', 'gravel', 'earth'] as const
+export type Paving = (typeof PAVINGS)[number]
 export type RoofCover = 'tile' | 'slate' | 'thatch' | 'shingle'
 
 /** Everything the user can change about the models. Plain JSON, so it can be sent to the worker and saved. */
@@ -53,6 +56,23 @@ export interface StyleOptions {
     stoneColour: string
     roofColour: string
   }
+  roads: {
+    /** Surface of the main roads in town, the lanes between houses, the squares and the roads outside. */
+    main: Paving
+    street: Paving
+    square: Paving
+    country: Paving
+    mainColour: string
+    streetColour: string
+    squareColour: string
+    countryColour: string
+    /** Multiplies the width of the main roads, 0.6..1.6. */
+    width: number
+    /** Kerb stones along paved main roads and squares. */
+    kerb: boolean
+    /** 0 = swept, 1 = half buried in dirt. */
+    wear: number
+  }
   environment: {
     /** 0 = flat map, 1 = strongest hills. */
     relief: number
@@ -60,6 +80,7 @@ export interface StyleOptions {
     trees: number
     grassColour: string
     fieldColours: string[]
+    /** Bare soil: yards, verges, shores, dirt on the roads. */
     roadColour: string
     waterColour: string
   }
@@ -72,14 +93,18 @@ export const LIMITS: Record<string, readonly [number, number]> = {
   'buildings.roofs.gable': [0, 1], 'buildings.roofs.hip': [0, 1], 'buildings.roofs.pyramid': [0, 1], 'buildings.roofs.flat': [0, 1], 'buildings.roofPitch': [15, 65],
   'buildings.timber': [0, 1], 'buildings.stone': [0, 1], 'buildings.jetty': [0, 0.6], 'buildings.colourVariation': [0, 1],
   'trades.workshops': [0, 0.6], 'trades.shops': [0, 0.6], 'trades.civic': [0, 2],
-  'landmarks.heightScale': [0.6, 1.8], 'walls.height': [4, 20], 'walls.towerHeight': [6, 32], 'environment.relief': [0, 1], 'environment.trees': [0, 1],
+  'landmarks.heightScale': [0.6, 1.8], 'walls.height': [4, 20], 'walls.towerHeight': [6, 32], 'roads.width': [0.6, 1.6], 'roads.wear': [0, 1], 'environment.relief': [0, 1], 'environment.trees': [0, 1],
 }
 export const CHOICES = {
   roof: [['gable', 'Двускатная'], ['hip', 'Вальмовая'], ['pyramid', 'Шатровая'], ['flat', 'Плоская']],
   cover: [['tile', 'Черепица'], ['slate', 'Сланец'], ['thatch', 'Солома'], ['shingle', 'Дранка']],
   walls: [['plaster', 'Штукатурка'], ['timber', 'Фахверк'], ['stone', 'Камень'], ['planks', 'Доски']],
+  paving: [['cobble', 'Булыжник'], ['setts', 'Брусчатка'], ['flags', 'Каменные плиты'], ['brick', 'Кирпич ёлочкой'], ['gravel', 'Гравий'], ['earth', 'Утоптанная земля']],
   towerRoof: [['cone', 'Шатёр'], ['open', 'Открытая площадка']],
 } as const
+
+/** What each paving looks like when nobody chose a colour. */
+export const NATURAL: Record<Paving, string> = { cobble: '#a0958a', setts: '#a8a196', flags: '#c9bfa9', brick: '#b4694b', gravel: '#b3a78f', earth: '#a5835a' }
 
 export interface Preset { id: string; title: string; hint: string; options: StyleOptions }
 
@@ -96,6 +121,10 @@ const halfTimbered: StyleOptions = {
   trades: { workshops: 0.11, shops: 0.14, civic: 1 },
   landmarks: { heightScale: 1, stoneColour: '#cbbfa8', roofColour: '#4d5a66' },
   walls: { height: 9, towerHeight: 14, towerRoof: 'cone', battlements: true, stoneColour: '#b3a892', roofColour: '#8f4632' },
+  roads: {
+    main: 'setts', street: 'cobble', square: 'flags', country: 'earth',
+    mainColour: '#a8a196', streetColour: '#a0958a', squareColour: '#c9bfa9', countryColour: '#b89c70', width: 1, kerb: true, wear: 0.35,
+  },
   environment: {
     relief: 0.45, trees: 0.6, grassColour: '#86a05a', fieldColours: ['#c9b465', '#a9ad58', '#8f9a4c', '#b98f57', '#d2c078'],
     roadColour: '#c9b48f', waterColour: '#3f7f92',
@@ -104,13 +133,14 @@ const halfTimbered: StyleOptions = {
 
 const variant = (over: {
   buildings?: Partial<StyleOptions['buildings']>; landmarks?: Partial<StyleOptions['landmarks']>
-  walls?: Partial<StyleOptions['walls']>; environment?: Partial<StyleOptions['environment']>
+  walls?: Partial<StyleOptions['walls']>; roads?: Partial<StyleOptions['roads']>; environment?: Partial<StyleOptions['environment']>
 }): StyleOptions => ({
   seed: 1,
   buildings: { ...halfTimbered.buildings, ...over.buildings },
   trades: { ...halfTimbered.trades },
   landmarks: { ...halfTimbered.landmarks, ...over.landmarks },
   walls: { ...halfTimbered.walls, ...over.walls },
+  roads: { ...halfTimbered.roads, ...over.roads },
   environment: { ...halfTimbered.environment, ...over.environment },
 })
 
@@ -125,6 +155,7 @@ export const PRESETS: readonly Preset[] = [
       },
       landmarks: { stoneColour: '#e2d3b4', roofColour: '#bb6a45' },
       walls: { towerRoof: 'open', stoneColour: '#d8c6a2', roofColour: '#bb6a45' },
+      roads: { main: 'flags', street: 'brick', mainColour: '#d6c6a6', streetColour: '#c4926f', squareColour: '#e4d7bc', countryColour: '#d2b98c', wear: 0.25 },
       environment: { grassColour: '#a3a861', fieldColours: ['#d6bf73', '#c7b061', '#9da65a', '#c79d63', '#b6b36a'], roadColour: '#d9c6a0', waterColour: '#2f8f9f' },
     }),
   },
@@ -137,6 +168,7 @@ export const PRESETS: readonly Preset[] = [
       },
       landmarks: { stoneColour: '#9d9a90', roofColour: '#3f474c' },
       walls: { height: 8, towerHeight: 12, stoneColour: '#8f8d84', roofColour: '#4f4438' },
+      roads: { main: 'gravel', street: 'earth', square: 'cobble', mainColour: '#a39b8d', streetColour: '#97805f', squareColour: '#96958f', countryColour: '#94805f', kerb: false, wear: 0.6 },
       environment: { relief: 0.7, trees: 0.85, grassColour: '#6f8a55', fieldColours: ['#a99c5a', '#8b9150', '#7a8248', '#97794e'], roadColour: '#a8967a', waterColour: '#3a6675' },
     }),
   },
@@ -149,6 +181,7 @@ export const PRESETS: readonly Preset[] = [
       },
       landmarks: { heightScale: 1.25, stoneColour: '#d5cdbc', roofColour: '#3e4a57' },
       walls: { height: 12, towerHeight: 19, stoneColour: '#bdb5a5', roofColour: '#46525f' },
+      roads: { street: 'setts', main: 'flags', country: 'gravel', mainColour: '#b5b3ac', streetColour: '#8f9093', squareColour: '#d0cbbf', countryColour: '#b3a78f', width: 1.15, wear: 0.15 },
       environment: { grassColour: '#7f9a5c', roadColour: '#bfb39b' },
     }),
   },

@@ -1,8 +1,8 @@
 import type { Edits } from '../core/edits.ts'
 import { countEdits } from '../core/edits.ts'
-import { CHOICES, defaultOptions, PRESETS, type StyleOptions } from '../core/options.ts'
+import { CHOICES, defaultOptions, NATURAL, PRESETS, type Paving, type StyleOptions } from '../core/options.ts'
 import { GROUP_TITLES, KINDS, type Kind, type KindGroup } from '../core/trades.ts'
-import { el, factor, Form, metres, plural, share, type Control } from './form.ts'
+import { el, factor, Form, metres, percent, plural, share, type Control } from './form.ts'
 
 const GROUPS: { id?: string; title: string; open?: boolean; controls: Control[] }[] = [
   {
@@ -51,10 +51,20 @@ const GROUPS: { id?: string; title: string; open?: boolean; controls: Control[] 
     ],
   },
   {
+    id: 'roads', title: 'Дороги', controls: [
+      { kind: 'choice', path: 'roads.main', label: 'Главные дороги', items: CHOICES.paving }, { kind: 'colours', path: 'roads.mainColour', label: 'Цвет главных дорог' },
+      { kind: 'slider', path: 'roads.width', label: 'Ширина главных дорог', step: 0.05, show: percent },
+      { kind: 'choice', path: 'roads.street', label: 'Улицы', items: CHOICES.paving }, { kind: 'colours', path: 'roads.streetColour', label: 'Цвет улиц' },
+      { kind: 'choice', path: 'roads.square', label: 'Площадь', items: CHOICES.paving }, { kind: 'colours', path: 'roads.squareColour', label: 'Цвет площади' },
+      { kind: 'choice', path: 'roads.country', label: 'За городом', items: CHOICES.paving }, { kind: 'colours', path: 'roads.countryColour', label: 'Цвет за городом' },
+      share('roads.wear', 'Износ и грязь'), { kind: 'check', path: 'roads.kerb', label: 'Бордюр' },
+    ],
+  },
+  {
     title: 'Окружение', controls: [
       share('environment.relief', 'Рельеф'), share('environment.trees', 'Деревья'),
       { kind: 'colours', path: 'environment.grassColour', label: 'Трава' }, { kind: 'colours', path: 'environment.fieldColours', label: 'Поля' },
-      { kind: 'colours', path: 'environment.roadColour', label: 'Дороги' }, { kind: 'colours', path: 'environment.waterColour', label: 'Вода' },
+      { kind: 'colours', path: 'environment.roadColour', label: 'Голая земля' }, { kind: 'colours', path: 'environment.waterColour', label: 'Вода' },
     ],
   },
 ]
@@ -84,7 +94,12 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
   const presetOf = (o: StyleOptions) => PRESETS.find(p => JSON.stringify({ ...p.options, seed: 0 }) === JSON.stringify({ ...o, seed: 0 }))
   let options = structuredClone(initial), preset = presetOf(initial) ?? PRESETS[0]!
   const emit = () => changed(structuredClone(options))
-  const form = new Form({ get: path => read(options, path), set: (path, value) => { write(options, path, value); emit() } })
+  const form = new Form({ get: path => read(options, path), set: (path, value) => {
+    write(options, path, value)
+    // A new surface comes in its own colour: brick is red, earth is brown. It can be changed after that.
+    if (/^roads\.(main|street|square|country)$/.test(path)) { write(options, `${path}Colour`, NATURAL[value as Paving]); form.refresh() }
+    emit()
+  } })
   const buttons = PRESETS.map(p => el('button', { type: 'button', onclick: () => { preset = p; useOptions({ ...p.options, seed: options.seed }) } }, p.title)), hint = el('p', { className: 'preset-hint' })
   const refresh = () => { hint.textContent = preset.hint; buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(PRESETS[i] === preset))); form.refresh() }
   const useOptions = (o: StyleOptions) => { options = structuredClone(o); refresh(); emit() }

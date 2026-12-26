@@ -24,6 +24,7 @@ export function paintGround(ctx: OffscreenCanvasRenderingContext2D, city: City, 
   meadows(ctx, city, grass, options.seed)
   fields(ctx, city, options, grass, px, seen)
 
+  // Roads, streets and squares are not here: the scene draws them from core/streets.ts.
   // Trodden earth: the town inside the walls, and a worn halo around every house.
   const walls = city.walls.map(w => w.ring)
   trace(ctx, walls)
@@ -34,8 +35,6 @@ export function paintGround(ctx: OffscreenCanvasRenderingContext2D, city: City, 
   soften(ctx, earth, [[24, 0.16], [17, 0.26], [11, 0.42], [6, 0.6]])
 
   greens(ctx, city, lush, earth, road)
-  roads(ctx, city, earth, road, px)
-  squares(ctx, city, road, px)
   shores(ctx, city, options, grass, road)
 
   ctx.lineCap = 'butt'
@@ -183,41 +182,6 @@ function greens(ctx: Ctx, city: City, lush: Rgb, earth: Rgb, road: Rgb): void {
     dots(ctx, [{ at: c, radius }], 1)
     ctx.fillStyle = css(mix(lush, [196, 206, 120], 0.22)); ctx.fill()
     soften(ctx, mix(road, earth, 0.3), [[4, 0.35], [2.4, 0.85]])
-  }
-}
-
-function roads(ctx: Ctx, city: City, earth: Rgb, road: Rgb, px: number): void {
-  if (!city.roads.length) return
-  trace(ctx, city.roads.map(r => r.pts), false)
-  const w = city.roadWidth
-  soften(ctx, earth, [[w + 7, 0.2], [w + 4, 0.35], [w + 1.6, 0.6]])
-  soften(ctx, road, [[w - 0.6, 0.75], [w - 2.6, 0.7]])
-  if (px > 1) return
-  // Two wheel ruts.
-  ctx.beginPath()
-  for (const { pts } of city.roads) for (const side of [-1, 1]) pts.forEach((p, i) => {
-    const d = unit(sub(pts[Math.min(i + 1, pts.length - 1)]!, pts[Math.max(i - 1, 0)]!)), q: Pt = [p[0] - d[1] * side * 1.15, p[1] + d[0] * side * 1.15]
-    if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1])
-  })
-  soften(ctx, shade(earth, 0.8), [[1.1, 0.22], [0.6, 0.25]])
-}
-
-function squares(ctx: Ctx, city: City, road: Rgb, px: number): void {
-  const paved = mix(road, [172, 170, 164], 0.75)
-  for (const ring of city.squares) {
-    trace(ctx, [ring])
-    soften(ctx, paved, [[7, 0.25], [4, 0.35]])
-    ctx.fillStyle = css(paved)
-    ctx.fill()
-    if (px > 1) continue
-    ctx.save()
-    ctx.clip()
-    const b = bounds([ring]), c = centroid(ring), reach = Math.hypot(b.maxX - b.minX, b.maxY - b.minY)
-    ctx.beginPath()
-    for (let r = 5; r < reach; r += 5) { ctx.moveTo(c[0] + r, c[1]); ctx.arc(c[0], c[1], r, 0, Math.PI * 2) }
-    for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; ctx.moveTo(c[0] + Math.cos(a) * 10, c[1] + Math.sin(a) * 10); ctx.lineTo(c[0] + Math.cos(a) * reach, c[1] + Math.sin(a) * reach) }
-    soften(ctx, shade(paved, 0.72), [[0.5, 0.4]])
-    ctx.restore()
   }
 }
 

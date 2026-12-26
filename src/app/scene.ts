@@ -7,7 +7,8 @@ import type { GroundGrid } from '../core/ground.ts'
 import type { Pt, Ring } from '../core/geom.ts'
 import { CELL, offsetRing, type MaterialId, type MeshArrays, type MeshPart } from '../core/mesh.ts'
 import type { StyleOptions } from '../core/options.ts'
-import type { CityInfo, GroundMaps } from './protocol.ts'
+import { Pavement, roadTextures } from './pavement.ts'
+import type { CityInfo, GroundMaps, RoadData } from './protocol.ts'
 import { Solid, type World } from '../core/walk.ts'
 import { daylight } from './sky.ts'
 import { Terrain } from './terrain.ts'
@@ -41,6 +42,7 @@ export class CityScene {
   private fence: THREE.Mesh | null = null
   private readonly glow = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false, toneMapped: false })
   private groundMaps: { town: THREE.Texture; all: THREE.Texture } | null = null
+  private readonly pavement = new Pavement()
   private info: CityInfo | null = null
   private hour = 15
   private dirty = true
@@ -131,7 +133,7 @@ export class CityScene {
   }
 
   /** Swaps in a rebuilt city. Buffers go to the GPU over several frames, so the page never freezes; the old city stays until then. */
-  async showMeshes(meshes: CityMeshes, shape: Shape, heights: Float32Array, maps: GroundMaps | null, options: StyleOptions): Promise<void> {
+  async showMeshes(meshes: CityMeshes, shape: Shape, heights: Float32Array, maps: GroundMaps | null, roads: RoadData | null, options: StyleOptions): Promise<void> {
     const revision = ++this.revision, city = new THREE.Group(), details: typeof this.details = []
     let batch: THREE.Object3D[] = [], bytes = 0
     const stale = () => revision !== this.revision
@@ -164,9 +166,15 @@ export class CityScene {
       textures = { town: groundTexture(maps.town), all: groundTexture(maps.all) }
       for (const t of [textures.town, textures.all]) { this.renderer.initTexture(t); await new Promise(requestAnimationFrame) }
     }
+    if (roads) {
+      const ready = roadTextures(roads)
+      for (const t of ready.all) { this.renderer.initTexture(t); await new Promise(requestAnimationFrame) }
+      this.pavement.use(ready)
+    }
+    this.styleRoads(options)
     if (!this.terrain?.matches(shape, heights)) {
       const old = this.terrain
-      this.terrain = new Terrain(shape, heights)
+      this.terrain = new Terrain(shape, heights, this.pavement)
       this.root.add(this.terrain.group)
       if (old) { this.root.remove(old.group); old.dispose() }
     }
@@ -179,6 +187,14 @@ export class CityScene {
     this.trunkList = meshes.trees.flatMap(t => (t.kind === 'bush' ? [] : Array.from({ length: t.data.length / 6 }, (_, i) => ({ x: t.data[i * 6]!, y: t.data[i * 6 + 1]!, r: 0.05 * t.data[i * 6 + 3]! }))))
     this.root.add(city)
     this.details = details
+    this.dirty = true
+  }
+
+  /** True when the paving tiles are on the GPU. */
+  get tiled(): boolean { return this.pavement.tiled }
+
+  styleRoads(options: StyleOptions): void {
+    this.pavement.style(options, this.info?.roadWidth ?? 8)
     this.dirty = true
   }
 
