@@ -2,15 +2,18 @@ import * as THREE from 'three'
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js'
 import { treeGeometry } from '../build/environment/treeGeometry.ts'
 import type { CityMeshes, TreeBatch } from '../build/result.ts'
+import { linear } from '../core/colour.ts'
 import type { GroundGrid } from '../core/ground.ts'
 import { CELL, type MaterialId, type MeshArrays } from '../core/mesh.ts'
 import type { StyleOptions } from '../core/options.ts'
 import type { CityInfo, GroundMaps } from './protocol.ts'
 import { daylight } from './sky.ts'
-import { terrainMeshes } from './terrain.ts'
+import { Terrain } from './terrain.ts'
 import { surface } from './textures.ts'
 
 const DETAIL_RANGE = 620
+/** Geometry sent to the GPU per frame while a new city is being prepared. */
+const UPLOAD_BYTES = 14e6
 const ROUGHNESS: Partial<Record<MaterialId, number>> = { glass: 0.25, metal: 0.45, slate: 0.7, tile: 0.85 }
 
 export type Shape = Omit<GroundGrid, 'shore'>
@@ -29,7 +32,10 @@ export class CityScene {
   private readonly night = { value: 0 }
   private details: { mesh: THREE.Mesh; centre: THREE.Vector3 }[] = []
   private city = new THREE.Group()
-  private land = new THREE.Group()
+  private terrain: Terrain | null = null
+  private readonly staging = new THREE.Scene()
+  private readonly pixel = new THREE.WebGLRenderTarget(1, 1)
+  private revision = 0
   private groundMaps: { town: THREE.Texture; all: THREE.Texture } | null = null
   private info: CityInfo | null = null
   private hour = 15
@@ -49,8 +55,9 @@ export class CityScene {
     this.renderer.shadowMap.autoUpdate = false
     this.sun.castShadow = true
     this.sun.shadow.mapSize.set(4096, 4096)
+    this.staging.overrideMaterial = new THREE.MeshBasicMaterial()
     this.root.rotation.x = -Math.PI / 2
-    this.root.add(this.city, this.land)
+    this.root.add(this.city)
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 16), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, depthTest: false,
       uniforms: { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, below: { value: new THREE.Color() } },
@@ -113,29 +120,60 @@ export class CityScene {
     this.overview(false)
   }
 
-  showMeshes(meshes: CityMeshes, shape: Shape, heights: Float32Array, maps: GroundMaps | null, options: StyleOptions): void {
-    this.city.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); if (o instanceof THREE.InstancedMesh) o.dispose() })
-    this.city.clear()
-    this.details = []
+  /** Swaps in a rebuilt city. Buffers go to the GPU over several frames, so the page never freezes; the old city stays until then. */
+  async showMeshes(meshes: CityMeshes, shape: Shape, heights: Float32Array, maps: GroundMaps | null, options: StyleOptions): Promise<void> {
+    const revision = ++this.revision, city = new THREE.Group(), details: typeof this.details = []
+    let batch: THREE.Object3D[] = [], bytes = 0
+    const stale = () => revision !== this.revision
+    const upload = async () => {
+      this.staging.add(...batch)
+      this.renderer.setRenderTarget(this.pixel)
+      this.renderer.render(this.staging, this.camera)
+      this.renderer.setRenderTarget(null)
+      city.add(...batch)
+      batch = []
+      bytes = 0
+      await new Promise(requestAnimationFrame)
+    }
+    const add = async (mesh: THREE.Mesh, size: number) => {
+      mesh.frustumCulled = false
+      batch.push(mesh)
+      if ((bytes += size) > UPLOAD_BYTES) await upload()
+    }
     for (const p of meshes.parts) {
       const mesh = new THREE.Mesh(geometry(p), this.material(p.material))
       mesh.castShadow = p.layer === 'base'
       mesh.receiveShadow = true
-      this.city.add(mesh)
       if (p.layer === 'detail') {
         const [x, y] = p.cell.split(',').map(Number) as [number, number]
-        this.details.push({ mesh, centre: new THREE.Vector3((x + 0.5) * CELL, 0, -(y + 0.5) * CELL) })
+        details.push({ mesh, centre: new THREE.Vector3((x + 0.5) * CELL, 0, -(y + 0.5) * CELL) })
       }
+      await add(mesh, p.positions.length * 10 + p.indices.length * 4)
+      if (stale()) break
     }
-    for (const t of meshes.trees) if (t.data.length) this.city.add(this.trees(t))
+    if (!stale()) for (const t of meshes.trees) if (t.data.length) await add(this.trees(t), t.data.length * 40)
+    if (batch.length) await upload()
+    if (stale()) { release(city); maps?.town.close(); maps?.all.close(); return }
+
+    let textures = this.groundMaps
     if (maps) {
-      this.groundMaps?.town.dispose()
-      this.groundMaps?.all.dispose()
-      this.groundMaps = { town: groundTexture(maps.town), all: groundTexture(maps.all) }
+      textures = { town: groundTexture(maps.town), all: groundTexture(maps.all) }
+      for (const t of [textures.town, textures.all]) { this.renderer.initTexture(t); await new Promise(requestAnimationFrame) }
     }
-    this.land.traverse(o => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); const m = o.material as THREE.MeshStandardMaterial; m.normalMap?.dispose(); m.dispose() } })
-    this.land.clear()
-    this.land.add(...terrainMeshes(shape, heights, this.groundMaps!, options.environment.waterColour))
+    if (!this.terrain?.matches(shape, heights)) {
+      const old = this.terrain
+      this.terrain = new Terrain(shape, heights)
+      this.root.add(this.terrain.group)
+      if (old) { this.root.remove(old.group); old.dispose() }
+    }
+    this.terrain.paint(textures!, options.environment.waterColour)
+    if (maps) { this.groundMaps?.town.dispose(); this.groundMaps?.all.dispose(); this.groundMaps = textures }
+    city.traverse(o => { o.frustumCulled = true })
+    this.root.remove(this.city)
+    release(this.city)
+    this.city = city
+    this.root.add(city)
+    this.details = details
     this.dirty = true
   }
 
@@ -229,11 +267,17 @@ export class CityScene {
   }
 }
 
+function release(group: THREE.Group): void {
+  group.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); if (o instanceof THREE.InstancedMesh) o.dispose() })
+}
+
 function groundTexture(image: ImageBitmap): THREE.Texture {
   const t = new THREE.Texture(image)
   t.colorSpace = THREE.SRGBColorSpace
   t.anisotropy = 16
   t.flipY = false
+  // The bitmap is opaque; claiming it is premultiplied skips a slow per-pixel conversion on upload.
+  t.premultiplyAlpha = true
   t.needsUpdate = true
   return t
 }
@@ -243,14 +287,7 @@ function geometry(a: MeshArrays): THREE.BufferGeometry {
   g.setAttribute('position', new THREE.BufferAttribute(a.positions, 3))
   g.setAttribute('normal', new THREE.BufferAttribute(a.normals, 3, true))
   g.setAttribute('uv', new THREE.BufferAttribute(a.uvs, 2))
-  g.setAttribute('color', new THREE.BufferAttribute(linear(a.colours), 3, true))
+  g.setAttribute('color', new THREE.BufferAttribute(a.colours instanceof Uint8Array ? linear(a.colours) : a.colours, 3, true))
   g.setIndex(new THREE.BufferAttribute(a.indices, 1))
   return g
-}
-
-const LINEAR = Uint16Array.from({ length: 256 }, (_, i) => { const c = i / 255; return Math.round((c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4) * 65535) })
-function linear(srgb: Uint8Array): Uint16Array {
-  const out = new Uint16Array(srgb.length)
-  for (let i = 0; i < srgb.length; i++) out[i] = LINEAR[srgb[i]!]!
-  return out
 }

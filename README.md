@@ -32,6 +32,7 @@ npm start
 | `node tools/e2e.mjs` | сценарии в настоящем Edge при запущенном `npm run dev`; с `--live` ещё и запрос к генератору |
 | `node tools/shot.mjs <папка> имя="city=lowfair&hour=18"` | снимки заданных видов |
 | `node tools/fps.mjs ashhill` | частота кадров |
+| `node tools/restyle.mjs ashhill` | скорость перестроения и паузы интерфейса |
 
 ## Где что лежит
 

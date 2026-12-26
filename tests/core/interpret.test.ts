@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { City } from '../../src/core/city.ts'
 import { dist, lerp, lineDistance, pointInRing } from '../../src/core/geom.ts'
 import { interpret } from '../../src/core/interpret.ts'
-import { city, NAMES } from '../cities.ts'
+import { parseCityText } from '../../src/core/parse.ts'
+import { city, FILES, NAMES } from '../cities.ts'
 
 const roles = (c: City, role: string) => c.houses.filter(h => h.role === role).map(h => h.id)
 
@@ -72,6 +74,8 @@ describe('water crossings', () => {
     for (const n of NAMES) {
       const c = city(n), e = c.extent, inside = (p: readonly number[]) => p[0]! > e.minX && p[0]! < e.maxX && p[1]! > e.minY && p[1]! < e.maxY
       for (const r of c.rivers) for (const p of [r.pts[0]!, r.pts.at(-1)!]) if (inside(p)) expect(Math.min(...c.water.map(w => lineDistance(p, w, true)))).toBeLessThan(5)
+      const raw = parseCityText(readFileSync(FILES.find(f => f.endsWith(`/${n}.json`))!, 'utf8'), n)
+      c.roads.forEach((r, i) => expect(r.pts[0]).toEqual(raw.roads[i]!.pts[0]))
       for (const r of c.roads) if (inside(r.pts.at(-1)!)) expect(c.walls.some(w => w.ring.some(q => dist(q, r.pts.at(-1)!) < 1.5))).toBe(true)
     }
   })

@@ -1,6 +1,7 @@
 import { buildCity } from '../build/index.ts'
 import { paintGround } from '../build/environment/paint.ts'
 import type { City } from '../core/city.ts'
+import { linear } from '../core/colour.ts'
 import { dist } from '../core/geom.ts'
 import { prepareGround, type GroundGrid } from '../core/ground.ts'
 import { interpret } from '../core/interpret.ts'
@@ -26,6 +27,8 @@ self.onmessage = (e: MessageEvent<Request>) => {
 
 function load(id: number, name: string, text: string): void {
   const city = interpret(parseCityText(text, name)), grid = prepareGround(city)
+  // The grid is rounded up to whole cells; paint and plant right up to its edge.
+  city.extent = { minX: grid.x0, minY: grid.y0, maxX: grid.x0 + (grid.nx - 1) * grid.cell, maxY: grid.y0 + (grid.ny - 1) * grid.cell }
   // Assigned only after everything succeeded, so a bad file leaves the previous city usable.
   current = { city, grid }
   const reach = city.houses.map(h => dist(h.centre, city.centre)).sort((a, b) => a - b)
@@ -43,6 +46,7 @@ function build(id: number, options: StyleOptions, paint: boolean): void {
   if (!current) throw new Error('город ещё не загружен')
   const start = performance.now(), { city, grid } = current
   const { ground, parts, trees } = buildCity(city, grid, options)
+  for (const p of parts) if (p.colours instanceof Uint8Array) p.colours = linear(p.colours)
   const maps = paint ? paintMaps(city, grid, options) : null
   const transfer: Transferable[] = [
     ground.heights.buffer, ...trees.map(t => t.data.buffer),
@@ -57,7 +61,7 @@ function paintMaps(city: City, grid: GroundGrid, options: StyleOptions): GroundM
   const { x0, y0, cell, nx, ny, town: [i0, j0, i1, j1] } = grid
   const paint = (a: number, b: number, c: number, d: number, size: number): ImageBitmap => {
     const w = (c - a) * cell, h = (d - b) * cell, k = size / Math.max(w, h)
-    const canvas = new OffscreenCanvas(Math.round(w * k), Math.round(h * k)), ctx = canvas.getContext('2d')!
+    const canvas = new OffscreenCanvas(Math.round(w * k), Math.round(h * k)), ctx = canvas.getContext('2d', { alpha: false })!
     ctx.setTransform(k, 0, 0, -k, -(x0 + a * cell) * k, (y0 + d * cell) * k)
     paintGround(ctx, city, options, 1 / k)
     return canvas.transferToImageBitmap()

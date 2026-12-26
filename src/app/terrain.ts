@@ -7,54 +7,88 @@ const BASE = BED_LEVEL - 9
 let grain: ReturnType<typeof surface> | null = null
 
 /** The world is a slab: painted surface, cut sides showing soil, and a water sheet. */
-export function terrainMeshes({ x0, y0, cell, nx, ny, town }: Shape, heights: Float32Array, maps: { town: THREE.Texture; all: THREE.Texture }, water: string): THREE.Mesh[] {
-  grain ??= surface('soil')
-  const normals = surfaceNormals(heights, nx, ny, cell)
-  const patch = (map: THREE.Texture, i0: number, j0: number, i1: number, j1: number, hole?: Shape['town']): THREE.Mesh => {
-    const w = i1 - i0 + 1, h = j1 - j0 + 1
-    const positions = new Float32Array(w * h * 3), normal = new Float32Array(w * h * 3), uvs = new Float32Array(w * h * 2), indices: number[] = []
-    for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) {
-      const s = (j + j0) * nx + i + i0
-      positions.set([x0 + (i + i0) * cell, y0 + (j + j0) * cell, heights[s]!], k * 3)
-      normal.set(normals.subarray(s * 3, s * 3 + 3), k * 3)
-      uvs[k * 2] = i / (w - 1); uvs[k * 2 + 1] = 1 - j / (h - 1)
-    }
-    for (let j = 0; j < h - 1; j++) for (let i = 0; i < w - 1; i++) {
-      if (hole && i >= hole[0] && i < hole[2] && j >= hole[1] && j < hole[3]) continue
-      const a = j * w + i
-      // Same a-d diagonal as Ground.height.
-      indices.push(a, a + 1, a + w + 1, a, a + w + 1, a + w)
-    }
-    const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.BufferAttribute(positions, 3))
-    g.setAttribute('normal', new THREE.BufferAttribute(normal, 3))
-    g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2))
-    g.setIndex(new THREE.BufferAttribute(new Uint32Array(indices), 1))
-    const bump = grain!.normalMap.clone()
-    bump.repeat.set(((w - 1) * cell) / 9, ((h - 1) * cell) / 9)
-    const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map, normalMap: bump, normalScale: new THREE.Vector2(0.5, 0.5), roughness: 1 }))
-    mesh.receiveShadow = true
-    return mesh
-  }
-  const land = [patch(maps.town, ...town)]
-  if (town[0] > 0 || town[1] > 0 || town[2] < nx - 1 || town[3] < ny - 1) land.push(patch(maps.all, 0, 0, nx - 1, ny - 1, town))
+export class Terrain {
+  readonly group = new THREE.Group()
+  private readonly shape: Shape
+  private readonly heights: Float32Array
+  private readonly town: THREE.MeshStandardMaterial
+  private readonly around: THREE.MeshStandardMaterial
+  private readonly water = new THREE.MeshStandardMaterial({ roughness: 0.12, metalness: 0.05, transparent: true, opacity: 0.86 })
 
-  const edge: [number, number, number][] = []
-  const push = (i: number, j: number) => edge.push([x0 + i * cell, y0 + j * cell, heights[j * nx + i]!])
-  for (let i = 0; i < nx; i++) push(i, 0)
-  for (let j = 1; j < ny; j++) push(nx - 1, j)
-  for (let i = nx - 2; i >= 0; i--) push(i, ny - 1)
-  for (let j = ny - 2; j >= 0; j--) push(0, j)
-  const side = strip(edge.map(p => [...p, BASE]))
-  const soil = new THREE.Mesh(side, new THREE.MeshStandardMaterial({ color: '#7a6248', roughness: 1, map: grain.map }))
-  const wet = strip(edge.map(([x, y, z]) => [x, y, WATER_LEVEL, Math.min(z, WATER_LEVEL)]))
-  const waterMaterial = () => new THREE.MeshStandardMaterial({ color: water, roughness: 0.12, metalness: 0.05, transparent: true, opacity: 0.86 })
-  const front = new THREE.Mesh(wet, waterMaterial())
-  const w = (nx - 1) * cell, h = (ny - 1) * cell
-  const sheet = new THREE.Mesh(new THREE.PlaneGeometry(w, h), waterMaterial())
-  sheet.position.set(x0 + w / 2, y0 + h / 2, WATER_LEVEL)
-  sheet.receiveShadow = true
-  return [...land, soil, front, sheet]
+  constructor(shape: Shape, heights: Float32Array) {
+    this.shape = shape
+    this.heights = heights
+    grain ??= surface('soil')
+    const { x0, y0, cell, nx, ny, town: t } = shape, normals = surfaceNormals(heights, nx, ny, cell)
+    const add = (g: THREE.BufferGeometry, m: THREE.Material) => {
+      const mesh = new THREE.Mesh(g, m)
+      mesh.receiveShadow = true
+      this.group.add(mesh)
+      return mesh
+    }
+    const material = (i0: number, j0: number, i1: number, j1: number) => {
+      const bump = grain!.normalMap.clone()
+      bump.repeat.set(((i1 - i0) * cell) / 9, ((j1 - j0) * cell) / 9)
+      return new THREE.MeshStandardMaterial({ normalMap: bump, normalScale: new THREE.Vector2(0.5, 0.5), roughness: 1 })
+    }
+    this.town = material(...t)
+    this.around = material(0, 0, nx - 1, ny - 1)
+    add(patch(shape, heights, normals, t), this.town)
+    if (t[0] > 0 || t[1] > 0 || t[2] < nx - 1 || t[3] < ny - 1) add(patch(shape, heights, normals, [0, 0, nx - 1, ny - 1], t), this.around)
+
+    const edge: [number, number, number][] = []
+    const push = (i: number, j: number) => edge.push([x0 + i * cell, y0 + j * cell, heights[j * nx + i]!])
+    for (let i = 0; i < nx; i++) push(i, 0)
+    for (let j = 1; j < ny; j++) push(nx - 1, j)
+    for (let i = nx - 2; i >= 0; i--) push(i, ny - 1)
+    for (let j = ny - 2; j >= 0; j--) push(0, j)
+    add(strip(edge.map(p => [...p, BASE])), new THREE.MeshStandardMaterial({ color: '#7a6248', roughness: 1, map: grain.map }))
+    add(strip(edge.map(([x, y, z]) => [x, y, WATER_LEVEL, Math.min(z, WATER_LEVEL)])), this.water)
+    const w = (nx - 1) * cell, h = (ny - 1) * cell
+    add(new THREE.PlaneGeometry(w, h), this.water).position.set(x0 + w / 2, y0 + h / 2, WATER_LEVEL)
+  }
+
+  /** True when a restyle left the land as it was, so only the paint changes. */
+  matches(shape: Shape, heights: Float32Array): boolean {
+    return shape === this.shape && heights.length === this.heights.length && heights.every((h, i) => h === this.heights[i])
+  }
+
+  paint(maps: { town: THREE.Texture; all: THREE.Texture }, water: string): void {
+    this.town.map = maps.town
+    this.around.map = maps.all
+    this.water.color.set(water)
+  }
+
+  dispose(): void {
+    this.town.normalMap?.dispose()
+    this.around.normalMap?.dispose()
+    this.group.traverse(o => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose() } })
+  }
+}
+
+function patch({ x0, y0, cell, nx }: Shape, heights: Float32Array, normals: Float32Array, [i0, j0, i1, j1]: Shape['town'], hole?: Shape['town']): THREE.BufferGeometry {
+  const w = i1 - i0 + 1, h = j1 - j0 + 1
+  const positions = new Float32Array(w * h * 3), normal = new Float32Array(w * h * 3), uvs = new Float32Array(w * h * 2), indices = new Uint32Array((w - 1) * (h - 1) * 6)
+  for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) {
+    const s = (j + j0) * nx + i + i0
+    positions[k * 3] = x0 + (i + i0) * cell; positions[k * 3 + 1] = y0 + (j + j0) * cell; positions[k * 3 + 2] = heights[s]!
+    for (let c = 0; c < 3; c++) normal[k * 3 + c] = normals[s * 3 + c]!
+    uvs[k * 2] = i / (w - 1); uvs[k * 2 + 1] = 1 - j / (h - 1)
+  }
+  let n = 0
+  for (let j = 0; j < h - 1; j++) for (let i = 0; i < w - 1; i++) {
+    if (hole && i >= hole[0] && i < hole[2] && j >= hole[1] && j < hole[3]) continue
+    const a = j * w + i
+    // Same a-d diagonal as Ground.height.
+    indices[n++] = a; indices[n++] = a + 1; indices[n++] = a + w + 1
+    indices[n++] = a; indices[n++] = a + w + 1; indices[n++] = a + w
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+  g.setAttribute('normal', new THREE.BufferAttribute(normal, 3))
+  g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2))
+  g.setIndex(new THREE.BufferAttribute(indices.slice(0, n), 1))
+  return g
 }
 
 function surfaceNormals(h: Float32Array, nx: number, ny: number, cell: number): Float32Array {

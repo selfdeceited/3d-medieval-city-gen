@@ -20,7 +20,7 @@ export class Engine {
   constructor(scene: CityScene, options: StyleOptions) {
     this.scene = scene
     this.options = options
-    this.worker.onmessage = (e: MessageEvent<Response>) => this.receive(e.data)
+    this.worker.onmessage = (e: MessageEvent<Response>) => void this.receive(e.data)
     this.worker.onerror = e => { this.busy = false; this.onBusy?.(false); this.onError?.(`Сбой построения: ${e.message}`) }
   }
 
@@ -50,7 +50,7 @@ export class Engine {
 
   private post(m: Request): void { this.worker.postMessage(m) }
 
-  private receive(m: Response): void {
+  private async receive(m: Response): Promise<void> {
     if (m.type === 'loaded') {
       if (m.id !== this.loading?.id) return
       this.shape = m.grid
@@ -66,12 +66,14 @@ export class Engine {
       this.loading = null
       return
     }
-    this.busy = false
     if (m.type === 'failed') { this.painted = ''; this.onError?.(m.message) }
     else if (this.shape && m.id === this.sequence) {
-      this.scene.showMeshes(m.meshes, this.shape, m.heights, m.maps, this.options)
-      this.onBuilt?.(m.ms)
+      try {
+        await this.scene.showMeshes(m.meshes, this.shape, m.heights, m.maps, this.options)
+        this.onBuilt?.(m.ms)
+      } catch (e) { this.painted = ''; this.onError?.(`Не удалось показать город: ${(e as Error).message}`) }
     }
+    this.busy = false
     if (this.queued) { this.queued = false; this.build() } else this.onBusy?.(false)
   }
 }

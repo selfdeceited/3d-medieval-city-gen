@@ -123,8 +123,8 @@ export interface MeshArrays {
   /** Normalised signed bytes. */
   normals: Int8Array
   uvs: Float32Array
-  /** sRGB bytes. */
-  colours: Uint8Array
+  /** sRGB bytes from the builders; the worker turns them into linear 16-bit values for the scene. */
+  colours: Uint8Array | Uint16Array
   indices: Uint32Array
 }
 

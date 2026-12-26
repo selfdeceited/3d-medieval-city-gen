@@ -24,7 +24,7 @@ export function interpret(source: RawCity): City {
   for (const h of houses) h.centrality = Math.max(0, 1 - dist(h.centre, centre) / reach)
 
   const extent = findExtent(raw, houses, centre)
-  raw = runToEdge(raw, extent.extent, centre, reach / 4)
+  raw = runToEdge(raw, extent.extent)
   const onShore = (p: Pt) => raw.water.some(w => lineDistance(p, w, true) < 1.5)
   return {
     ...raw, houses, citadel, centre,
@@ -188,12 +188,12 @@ function walk(pts: readonly Pt[], i: number, step: 1 | -1, done: (p: Pt) => bool
   return []
 }
 
-/** The export ends rivers and country roads at its own border, which can lie inside the rendered slab. */
-function runToEdge(raw: RawCity, e: Box, centre: Pt, inner: number): RawCity {
+/** The export ends rivers and country roads at its own border, which can lie inside the rendered slab. Roads start in the town, so only their far end grows. */
+function runToEdge(raw: RawCity, e: Box): RawCity {
   const inside = (p: Pt) => p[0] > e.minX && p[0] < e.maxX && p[1] > e.minY && p[1] < e.maxY
   const extend = (line: Line, stops: (p: Pt) => boolean): Line => {
     const grow = (end: Pt, before: Pt): Pt[] => {
-      if (!inside(end) || dist(end, centre) < inner || stops(end)) return []
+      if (!inside(end) || stops(end)) return []
       return [add(end, scale(unit(sub(end, before)), Math.hypot(e.maxX - e.minX, e.maxY - e.minY)))]
     }
     const { pts } = line
@@ -201,7 +201,7 @@ function runToEdge(raw: RawCity, e: Box, centre: Pt, inner: number): RawCity {
   }
   const nearSea = (p: Pt) => raw.water.some(w => pointInRing(p, w) || lineDistance(p, w, true) < 5)
   const atWall = (p: Pt) => raw.walls.some(w => w.ring.some(q => same(p, q)))
-  return { ...raw, rivers: raw.rivers.map(r => extend(r, nearSea)), roads: raw.roads.map(r => extend(r, p => nearSea(p) || atWall(p))) }
+  return { ...raw, rivers: raw.rivers.map(r => extend(r, nearSea)), roads: raw.roads.map(r => extend(r, p => p === r.pts[0] || nearSea(p) || atWall(p))) }
 }
 
 function findExtent(raw: RawCity, houses: Building[], centre: Pt): { town: Box; extent: Box } {
