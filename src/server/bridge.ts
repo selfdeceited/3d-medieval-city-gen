@@ -1,8 +1,9 @@
 import { readFile } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { chromium, type Browser } from 'playwright-core'
 import type { Plugin } from 'vite'
 import { checkRequest, cityLink, RequestError, type CityRequest } from '../core/request.ts'
+import { launch, NoBrowserError } from './browser.ts'
+import { BodyError, readJson, rejectForeign, reply as send } from './guard.ts'
 
 export interface FetchedCity { file: string; text: string; link: string }
 
@@ -26,46 +27,22 @@ export async function fetchCity(request: CityRequest): Promise<FetchedCity> {
   } finally { await browser.close() }
 }
 
-async function launch(): Promise<Browser> {
-  for (const channel of ['msedge', 'chrome'])
-    try { return await chromium.launch({ channel, headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }) } catch { /* try the next browser */ }
-  throw new BridgeError(501, 'Не найден Microsoft Edge или Google Chrome: без них нельзя получить город из генератора.')
-}
-
-/**
- * The bridge starts a browser, so only this app's own page may call it: the JSON content type forces
- * a CORS preflight for other sites, and the host check stops DNS rebinding.
- */
-export function rejectForeign(headers: IncomingMessage['headers']): string | null {
-  const host = headers.host ?? ''
-  if (!/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host)) return 'Мост доступен только с этого компьютера.'
-  if (headers.origin && headers.origin !== `http://${host}`) return 'Мост доступен только из приложения.'
-  if (!headers['content-type']?.startsWith('application/json')) return 'Ожидается JSON.'
-  return null
-}
-
+/** The bridge starts a browser, so only this app's own page may call it. */
 let busy = false
 
 async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  const reply = (status: number, body: unknown) => {
-    res.statusCode = status
-    res.setHeader('Content-Type', 'application/json; charset=utf-8')
-    res.end(JSON.stringify(body))
-  }
+  const reply = (status: number, body: unknown) => send(res, status, body)
   if (req.method !== 'POST') return reply(405, { error: 'Нужен POST.' })
   const foreign = rejectForeign(req.headers)
   if (foreign) return reply(403, { error: foreign })
   if (busy) return reply(429, { error: 'Генератор уже строит город, подождите.' })
   busy = true
   try {
-    let body = ''
-    for await (const chunk of req) { body += chunk; if (body.length > 4096) throw new RequestError('Слишком большой запрос.') }
-    let json: unknown
-    try { json = JSON.parse(body) } catch { throw new RequestError('Запрос не является JSON.') }
-    reply(200, await fetchCity(checkRequest(json)))
+    reply(200, await fetchCity(checkRequest(await readJson(req, 4096))))
   } catch (e) {
-    if (e instanceof RequestError) reply(400, { error: e.message })
+    if (e instanceof RequestError || e instanceof BodyError) reply(400, { error: e.message })
     else if (e instanceof BridgeError) reply(e.status, { error: e.message })
+    else if (e instanceof NoBrowserError) reply(501, { error: e.message })
     else { console.error(e); reply(500, { error: 'Мост к генератору неожиданно остановился.' }) }
   } finally { busy = false }
 }

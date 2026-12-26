@@ -76,7 +76,7 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
   for (const o of p.gates) { const n: Pt = [-o.out[1], o.out[0]]; for (const s of [-1, 1]) dot(add(o.at, scale(n, s * (WIDTH.trade / 2 + thick * 0.6))), thick * 1.25, '#8c2f22') }
   for (const n of p.nuclei.slice(1)) out.push(n.kind === 'springs' ? `<g fill="none" stroke="#2f6f86" stroke-width="${f(thick * 0.5)}">${[-1, 0, 1].map(k => `<path d="M${f(n.at[0] + k * thick * 1.5)} ${f(-n.at[1] + thick * 1.6)}q${f(-thick)} ${f(-thick)} 0 ${f(-thick * 1.6)}t0 ${f(-thick * 1.6)}"/>`).join('')}</g>` : `<circle cx="${f(n.at[0])}" cy="${f(-n.at[1])}" r="${f(thick * 1.5)}" fill="#fffaf0" stroke="#7c6547" stroke-width="${f(thick * 0.5)}"/>`)
   if (labels) {
-    const size = f(thick * 4.2), text = (q: Pt, s: string, extra = '') => out.push(`<text x="${f(q[0])}" y="${f(-q[1])}" font-size="${size}" text-anchor="middle" dominant-baseline="central" ${extra}>${s}</text>`)
+    const size = f(thick * 4.2), text = (q: Pt, s: string, extra = '') => out.push(`<text x="${f(q[0])}" y="${f(-q[1])}" font-size="${size}" text-anchor="middle" dominant-baseline="central" ${extra}>${s.replace(/[&<>]/g, c => `&#${c.charCodeAt(0)};`)}</text>`)
     out.push(`<g font-family="Constantia, Georgia, serif" fill="#3a2f22" stroke="#f3ead2" stroke-width="${f(thick * 0.9)}" paint-order="stroke" stroke-linejoin="round">`)
     for (const d of p.districts) text(heartOf(d.shape), d.id)
     const c = p.castle?.reduce((s, q): Pt => [s[0] + q[0] / p.castle!.length, s[1] + q[1] / p.castle!.length], [0, 0] as Pt)

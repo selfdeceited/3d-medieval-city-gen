@@ -1,6 +1,7 @@
 // Walks through the city-source and customization scenarios in real Edge: node tools/e2e.mjs [out-dir] [--live]
 // ONLY=fantasy,land runs the named scenarios. --live also asks the real MFCG page for one small city.
 import { mkdir, writeFile } from 'node:fs/promises'
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { chromium } from 'playwright-core'
 
 const live = process.argv.includes('--live'), out = process.argv.slice(2).find(a => !a.startsWith('--')) ?? 'artifacts/e2e', base = process.env.APP_URL ?? 'http://127.0.0.1:5173/'
@@ -17,6 +18,8 @@ async function scenario(name, run) {
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } }), errors = []
   page.on('pageerror', e => errors.push(e.message))
   page.on('console', m => { if (m.type() === 'error' && !/status of 5\d\d/.test(m.text())) errors.push(m.text().slice(0, 300)) })
+  // The assistant talks to the page used last, so the other pages of this run stay away from its line.
+  if (name !== 'assistant') await page.route('**/api/editor**', r => r.fulfill({ status: 204 }))
   const name$ = () => page.textContent('#city-name')
   const built = () => page.waitForFunction('window.built', null, { timeout: 40000 })
   /** Runs an action and waits until the scene has been rebuilt. */
@@ -691,6 +694,45 @@ await Promise.all([
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto(base); await built()
     check('less motion is respected', !(await state()).effects.motion && (await state()).effects.clouds)
+  }),
+  scenario('assistant', async ({ page, name, built }) => {
+    const client = new Client({ name: 'e2e', version: '1' }), made = []
+    await client.connect(new StreamableHTTPClientTransport(new URL('mcp', base)))
+    const call = async (tool, args = {}) => { const r = await client.callTool({ name: tool, arguments: args }); return { bad: !!r.isError, text: r.content.filter(b => b.type === 'text').map(b => b.text).join('\n'), picture: r.content.find(b => b.type === 'image')?.data } }
+    /** Mean difference of two pictures, 0..255. */
+    const differ = (a, b) => page.evaluate(async two => { const [p, q] = await Promise.all(two.map(async d => { const i = await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${d}`)).blob()), c = new OffscreenCanvas(160, 100).getContext('2d'); c.drawImage(i, 0, 0, 160, 100); return c.getImageData(0, 0, 160, 100).data })); return p.reduce((s, v, i) => s + Math.abs(v - q[i]), 0) / p.length }, [a, b])
+    try {
+      const towns = await call('make_towns', { name: 'Проверка', conditions: { site: 'mouth', population: 1500, facing: 'w' }, variants: 2, seed: 5 })
+      made.push(...[...towns.text.matchAll(/^(t\d+) «/gm)].map(m => m[1]))
+      check('assistant: two towns with a picture', made.length === 2 && towns.picture?.length > 20000, made.join(' '))
+      const opened = await call('open_in_editor', { town: made[0] })
+      check('assistant: opens a town in the page', !opened.bad && await name() === 'Проверка, вариант 1' && page.url().endsWith(`#town=${made[0]}`) && opened.picture?.length > 20000)
+      const tavern = Number(/#(\d+) {2}таверна/.exec((await call('find_buildings', { kind: 'tavern' })).text)[1]), before = (await call('show_in_editor', { spot: { building: tavern } })).picture
+      const changed = await call('change_editor', { houses: [{ house: tavern, set: { floors: 1, roofColour: '#2244cc' } }], options: { 'weather.kind': 'snow' }, hour: 10 })
+      const seen = await page.evaluate(id => ({ floors: window.engine.facts.get(id).floors, sky: window.engine.options.weather.kind, hour: document.querySelector('#hour').value, told: document.querySelector('#told').hidden ? '' : document.querySelector('#told').textContent }), tavern)
+      check('assistant: changes a house, the weather and the hour', !changed.bad && seen.floors === 1 && seen.sky === 'snow' && seen.hour === '10' && seen.told.startsWith('Claude: '), JSON.stringify(seen))
+      check('assistant: the picture shows it', await differ(before, changed.picture) > 6)
+      const refused = await call('open_in_editor', { town: made[1] })
+      check('assistant: unsaved edits are safe', refused.bad && /несохран/.test(refused.text) && await name() === 'Проверка, вариант 1')
+      const plain = await call('show_in_editor', { spot: { place: 'harbour:0' } })
+      check('assistant: a key of the plan gets a helpful refusal', plain.bad && /ключ плана/.test(plain.text))
+      const back = await call('undo_in_editor')
+      check('assistant: takes its change back', !back.bad && await page.evaluate(() => window.engine.options.weather.kind === 'clear' && !Object.keys(window.engine.edits.houses).length))
+      check('assistant: another town opens then', !(await call('open_in_editor', { town: made[1] })).bad && await name() === 'Проверка, вариант 2')
+      // The plan page follows the assistant, and the assistant sees what was done by hand.
+      await page.goto(`${base}plan.html?town=${made[0]}`)
+      await page.waitForFunction(() => document.body.dataset.ready === 'yes', null, { timeout: 40000 })
+      const houses = () => page.evaluate(() => document.querySelector('.about dl').textContent), was = await houses()
+      await call('change_town', { town: made[0], edits: [{ do: 'town', to: { density: 1.6 } }] })
+      await page.waitForFunction(old => document.body.dataset.ready === 'yes' && document.querySelector('.about dl')?.textContent !== old, was, { timeout: 40000 })
+      check('assistant: the open plan follows', await page.inputValue('#density') === '160')
+      await page.click('#undo')
+      await page.waitForFunction(() => document.querySelector('#density')?.value === '100', null, { timeout: 40000 })
+      await page.waitForTimeout(500)
+      check('assistant: sees edits by hand', /правка мышью/.test((await call('look_at_towns', { towns: [made[0]] })).text))
+      await page.goto(`${base}?graphics=simple#town=${made[1]}`); await built()
+      check('assistant: a short address opens the town in 3D', await name() === 'Проверка, вариант 2')
+    } finally { for (const town of made) await call('remove_town', { town }); await client.close() }
   }),
   live && scenario('live MFCG', async ({ page, name, rebuilt }) => {
     await page.click('#open-city')

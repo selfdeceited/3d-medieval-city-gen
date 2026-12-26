@@ -6,6 +6,7 @@ import { WARD_TITLES, type Ward } from '../core/wards.ts'
 import type { Edit } from '../plan/edit.ts'
 import { edit, type Editor } from './draft.ts'
 import { el, plural } from './form.ts'
+import { link, savedTown } from './link.ts'
 import type { Job, PlanAnswer, Shown } from './plans.worker.ts'
 import './plans.css'
 
@@ -17,20 +18,21 @@ const sheet = $('#sheet'), one = $('#one'), fault = $('#fault')
 /** The address holds the whole brief, so a plan can be opened again. `seed` opens one plan, `from` a sheet of them. */
 const query = new URLSearchParams(location.search)
 /** Drafts changed by hand. They live in the browser, and the address of an open one holds all of it. */
-interface Draft { id: number; brief: Brief }
+interface Draft { id: number; brief: Brief; /** Number and name of a town of the assistant; its changes go to the server and come from there. */ town?: string; name?: string }
 let drafts: Draft[] = [], open: Draft | null = null, past: Brief[] = [], editor: Editor | null = null, pick: { key: string | null; focus: boolean } = { key: null, focus: false }
 const STORE = 'plan-drafts', KEEP = 12
-try { drafts = (JSON.parse(localStorage.getItem(STORE) ?? '[]') as Draft[]).filter(d => Number.isInteger(d.id)).map(d => ({ id: d.id, brief: readBrief(d.brief) })) } catch { drafts = [] }
+try { drafts = (JSON.parse(localStorage.getItem(STORE) ?? '[]') as Draft[]).filter(d => Number.isInteger(d.id)).map(d => ({ id: d.id, brief: readBrief(d.brief), ...(typeof d.town === 'string' ? { town: d.town, name: String(d.name) } : {}) })) } catch { drafts = [] }
 const same = (a: Brief, b: Brief) => JSON.stringify(a) === JSON.stringify(b)
 function store(): void { try { localStorage.setItem(STORE, JSON.stringify(drafts)) } catch { fault.textContent = 'Браузер не дал сохранить черновик. Его целиком хранит адрес страницы.' } }
-function newDraft(b: Brief): Draft { const d = { id: 1 + Math.max(0, ...drafts.map(o => o.id)), brief: b }; drafts = [...drafts, d].slice(-KEEP); store(); return d }
+const titleOf = (d: Draft) => d.name ?? `Черновик ${d.id}`
+function newDraft(b: Brief, town: { town?: string; name?: string } = {}): Draft { const d = { id: 1 + Math.max(0, ...drafts.map(o => o.id)), brief: b, ...town }; drafts = [...drafts, d].slice(-KEEP); store(); return d }
 
 /** Fields of the brief that the address holds as JSON. */
 const LISTS = new Set(['pins', 'nuclei', 'widths', 'hills', 'rivers', 'isles', 'areas', 'bridges'])
 let brief = defaultBrief(), chosen: number | null = null, from = 1 + Math.floor(Math.random() * 9000)
 try {
   const raw: Record<string, unknown> = {}
-  for (const [k, v] of query) if (k !== 'from' && k !== 'draft') raw[k] = LISTS.has(k) ? JSON.parse(v) : v === 'true' ? true : v === 'false' ? false : /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v
+  for (const [k, v] of query) if (k !== 'from' && k !== 'draft' && k !== 'town') raw[k] = LISTS.has(k) ? JSON.parse(v) : v === 'true' ? true : v === 'false' ? false : /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v
   brief = readBrief(raw)
   if (query.has('seed')) chosen = brief.seed
   if (/^\d{1,8}$/.test(query.get('from') ?? '')) from = Number(query.get('from'))
@@ -42,7 +44,8 @@ function remember(): void {
   for (const [k, v] of Object.entries(brief)) if (k !== 'seed' && (LISTS.has(k) ? (v as unknown[]).length > 0 || k === 'rivers' || k === 'isles' || k === 'bridges' : v !== d[k as keyof Brief])) q.set(k, LISTS.has(k) ? JSON.stringify(v) : String(v))
   q.set('from', String(from))
   if (chosen !== null) q.set('seed', String(chosen))
-  if (open) q.set('draft', JSON.stringify(open.brief))
+  if (open?.town) q.set('town', open.town)
+  else if (open) q.set('draft', JSON.stringify(open.brief))
   history.replaceState(null, '', `?${q}`)
 }
 
@@ -99,7 +102,7 @@ async function showSheet(mine: number): Promise<void> {
     const picture = el('span', { className: 'picture' }), text = el('span', { className: 'facts' }, 'Строится…')
     return { b, picture, text, card: el('button', { type: 'button', className: 'variant', ariaLabel: name, onclick: go }, picture, el('span', { className: 'name' }, name), text) }
   }
-  const cards = [...[...drafts].reverse().map(d => make(`Черновик ${d.id}`, d.brief, () => enter(d, null))), ...Array.from({ length: VARIANTS }, (_, i) => make(`Вариант ${from + i}`, { ...brief, seed: from + i }, () => enter(null, from + i)))]
+  const cards = [...[...drafts].reverse().map(d => make(titleOf(d), d.brief, () => enter(d, null))), ...Array.from({ length: VARIANTS }, (_, i) => make(`Вариант ${from + i}`, { ...brief, seed: from + i }, () => enter(null, from + i)))]
   sheet.replaceChildren(...cards.map(c => c.card))
   await Promise.all(cards.map(async ({ b, picture, text, card }) => {
     const a = await ask(b)
@@ -117,7 +120,7 @@ function enter(draft: Draft | null, seed: number | null): void {
   void show()
 }
 async function showOne(mine: number): Promise<void> {
-  const name = open ? `Черновик ${open.id}` : `Вариант ${chosen}`, now = open?.brief ?? { ...brief, seed: chosen! }
+  const name = open ? titleOf(open) : `Вариант ${chosen}`, now = open?.brief ?? { ...brief, seed: chosen! }
   const back = el('button', { type: 'button', id: 'back', onclick: () => { enter(null, null); sheet.querySelector<HTMLElement>(`[aria-label="${name}"]`)?.focus() } }, 'К вариантам')
   // The old picture stays while the new plan is being built.
   if (!one.childElementCount) one.replaceChildren(back, el('p', {}, 'Строится…'))
@@ -158,7 +161,7 @@ async function alter(a: Shown, e: Edit, keep: { key: string | null; known: strin
   past.push(a.settled)
   const was = open
   if (!open) open = newDraft(next.settled)
-  else { open.brief = next.settled; store() }
+  else { open.brief = next.settled; store(); share(open) }
   chosen = null
   // What was added is selected at once.
   pick = { key: keep.key === 'new' ? next.places.find(p => !keep.known.includes(p.key))?.key ?? null : keep.key, focus: true }
@@ -171,6 +174,7 @@ function undo(): void {
   if (!open || !b) return
   open.brief = b
   store()
+  share(open)
   pick = { key: null, focus: false }
   form()
   void show()
@@ -200,7 +204,7 @@ function draftForm(draft: Draft): void {
   people.onchange = () => void town({ population: read() })
   const choice = (label: string, id: string, items: readonly (readonly [string, string])[], value: string, go: (v: string) => void) => { const s = el('select', { id }, ...items.map(([k, t]) => el('option', { value: k }, t))); s.value = value; s.onchange = () => go(s.value); return el('label', { className: 'field' }, el('span', {}, label), s) }
   f.onsubmit = e => e.preventDefault()
-  f.replaceChildren(el('h2', {}, `Черновик ${draft.id}`), el('p', { className: 'note' }, 'Земля черновика закреплена. Меняйте город здесь, а рынки, гавани, холмы и реки прямо на плане.'),
+  f.replaceChildren(el('h2', {}, titleOf(draft)), el('p', { className: 'note' }, 'Земля черновика закреплена. Меняйте город здесь, а рынки, гавани, холмы и реки прямо на плане.'),
     el('label', { className: 'field' }, el('span', {}, 'Население'), people, count),
     choice('Возраст', 'epochs', AGES, String(b.epochs), v => void town({ epochs: Number(v) })), choice('Стены', 'walls', WALLS, b.walls, v => void town({ walls: v as Brief['walls'] })),
     weaveFields(b, to => void town(to)),
@@ -267,5 +271,27 @@ function form(): void {
     el('button', { type: 'button', className: 'primary', id: 'more', onclick: () => { from += VARIANTS; enter(null, null) } }, 'Другие варианты'),
   )
 }
+/** An edit by hand goes to the town of the assistant, so that both see the same one. */
+let sharing: Promise<void> = Promise.resolve()
+function share({ town, brief: b }: Draft): void {
+  if (!town) return
+  sharing = sharing.then(async () => {
+    try { const r = await fetch('/api/towns', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: town, brief: b }) }); if (!r.ok) throw new Error((await r.json() as { error: string }).error) } catch (e) { fault.textContent = `Правка осталась только в браузере. ${(e as Error).message}` }
+  })
+}
+/** Opens a town of the assistant, or shows what became of the open one. */
+async function follow(id: string): Promise<void> {
+  try {
+    await sharing
+    const t = await savedTown(id), b = readBrief(t.brief), d = drafts.find(o => o.town === id)
+    if (open?.town === id) { if (same(open.brief, b)) return; past.push(open.brief) } else past = []
+    if (d) { d.brief = b; d.name = t.name; store() }
+    open = d ?? newDraft(b, { town: id, name: t.name })
+    chosen = null
+    pick = { key: null, focus: false }
+  } catch (e) { fault.textContent = (e as Error).message }
+}
+link('plan', { town: ({ id }: { id: string }) => { if (open?.town === id) void follow(id).then(() => { form(); return show() }) } })
+if (query.has('town')) await follow(query.get('town')!)
 form()
 void show()

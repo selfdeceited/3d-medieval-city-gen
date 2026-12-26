@@ -1,0 +1,112 @@
+import { edited, type DistrictEdit, type Edits, type HouseEdit } from './edits.ts'
+import { landHeight, LIMITS, NATURAL, PRESETS, type LandShape, type Paving, type StyleOptions } from './options.ts'
+import { cleanEdits, cleanOptions, ENUMS } from './project.ts'
+import { FREE_PLACE, isPlace, isThing, MOST_THINGS, THING_KINDS, type Thing } from './things.ts'
+
+export interface Look { options: StyleOptions; edits: Edits }
+/** A change of the look from outside. Options go by their path, such as `buildings.roofPitch`. Null gives a value back to the level above. */
+export interface Restyle {
+  preset?: string
+  options?: Record<string, unknown>
+  districts?: { district: number; set: Record<string, unknown> | null }[]
+  houses?: { house: number; set: Record<string, unknown> | null }[]
+  things?: ThingChange[]
+}
+export type ThingChange =
+  | { do: 'add'; kind: string; at: readonly [number, number]; turn?: number; place?: string }
+  /** Without a kind everything goes. */
+  | { do: 'clear'; place: string; kind?: string }
+  /** The things that the settings put there. */
+  | { do: 'reset'; place: string }
+
+/** What the open city is made of, so that a change cannot name something that is not there. */
+export interface Scope { radius: number; houses: number; districts: number; /** Things that stand at a place now. */ thingsOf: (place: string) => readonly Thing[]; /** Why a thing cannot stand here, or null. */ blocked: (kind: string, at: readonly [number, number]) => string | null }
+
+export class RestyleError extends Error {}
+
+const leaves = (v: unknown, path = ''): [string, unknown][] => (typeof v === 'object' && v !== null && !Array.isArray(v) ? Object.entries(v).flatMap(([k, x]) => leaves(x, path ? `${path}.${k}` : k)) : [[path, v]])
+export const readOption = (o: StyleOptions, path: string): unknown => path.split('.').reduce<unknown>((v, k) => (v as Record<string, unknown>)[k], o)
+export function writeOption(o: StyleOptions, path: string, value: unknown): void {
+  const keys = path.split('.'), last = keys.pop()!
+  ;(keys.reduce<unknown>((v, k) => (v as Record<string, unknown>)[k], o) as Record<string, unknown>)[last] = value
+}
+
+/** Sets an option together with what usually comes with it, except for what is chosen in the same go. */
+export function chooseOption(o: StyleOptions, path: string, value: unknown, radius: number, own: (path: string) => boolean = () => false): void {
+  writeOption(o, path, value)
+  const also = (p: string, v: unknown) => { if (!own(p)) writeOption(o, p, v) }
+  // A new surface comes in its own colour: brick is red, earth is brown. It can be changed after that.
+  if (/^roads\.(main|street|square|country)$/.test(path)) also(`${path}Colour`, NATURAL[value as Paving])
+  // Choosing a character while there is no fantasy asks for some.
+  if (path === 'fantasy.kind' && !o.fantasy.degree) also('fantasy.degree', 0.5)
+  // A mountain and a town hill need different heights.
+  if (path === 'land.shape') also('land.height', landHeight(value as LandShape, radius))
+}
+
+/** Every option with its value and what it may be, for one who cannot see the panel. */
+export function optionTable(o: StyleOptions): { path: string; value: unknown; allowed: string }[] {
+  return leaves(o).map(([path, value]) => ({ path, value, allowed: ENUMS[path]?.map(([k]) => k).join('|') ?? (LIMITS[path] ? LIMITS[path].join('..') : typeof value === 'boolean' ? 'true|false' : Array.isArray(value) ? 'список цветов #rrggbb, до 12' : 'цвет #rrggbb') }))
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+const show = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v))
+
+/** What a preset decides; the rest belongs to the user. */
+export const withPreset = (p: StyleOptions, now: StyleOptions): StyleOptions => structuredClone({ ...p, seed: now.seed, things: now.things, land: now.land, night: now.night, weather: now.weather, water: now.water, fantasy: now.fantasy })
+
+/** Makes the whole change or none of it. Files are read leniently; here a value that does not fit is an error with a reason. */
+export function restyle(now: Look, c: Restyle, city: Scope): Look & { said: string[] } {
+  const said: string[] = []
+  let options = structuredClone(now.options), edits = now.edits
+  if (c.preset !== undefined) {
+    const p = PRESETS.find(o => o.id === c.preset)
+    if (!p) throw new RestyleError(`Стиля «${c.preset}» нет. Есть: ${PRESETS.map(o => o.id).join(', ')}.`)
+    options = withPreset(p.options, options)
+    said.push(`стиль «${p.title}»`)
+  }
+  if (c.options) {
+    const table = new Map(optionTable(options).map(r => [r.path, r]))
+    for (const [path, value] of Object.entries(c.options)) {
+      const row = table.get(path)
+      if (!row) throw new RestyleError(`Настройки «${path}» нет. Все настройки с пределами даёт editor_state с options: true.`)
+      const next = structuredClone(options)
+      writeOption(next, path, value)
+      const clean = readOption(cleanOptions(next), path)
+      if (!same(clean, value)) throw new RestyleError(`Настройка «${path}»: ${show(value)} не подходит. Можно: ${row.allowed}.`)
+      chooseOption(options, path, value, city.radius, p => p in c.options!)
+      said.push(`${path}: ${show(row.value)} → ${show(value)}`)
+    }
+  }
+  const alter = (what: 'houses' | 'districts', id: number, set: Record<string, unknown> | null) => {
+    const name = what === 'houses' ? `Дом ${id}` : `Район ${id}`
+    if (!Number.isInteger(id) || id < (what === 'houses' ? 0 : -1) || id >= city[what]) throw new RestyleError(`${name}: такого нет. ${what === 'houses' ? 'Номера даёт find_buildings' : 'Номера даёт editor_state'}.`)
+    if (!set) { const all = { ...edits[what] }; delete all[id]; edits = { ...edits, [what]: all }; said.push(`${name}: как в городе`); return }
+    for (const [field, raw] of Object.entries(set)) {
+      const value = raw ?? undefined, before = (edits[what] as Record<string, Record<string, unknown>>)[id]?.[field]
+      if (value !== undefined) {
+        const clean = (cleanEdits({ [what]: { [id]: { [field]: value } } })[what][id] as Record<string, unknown> | undefined)?.[field]
+        if (!same(clean, value)) throw new RestyleError(`${name}, поле «${field}»: ${show(value)} не подходит${clean === undefined ? '' : `, ближайшее возможное ${show(clean)}`}.`)
+      }
+      edits = { ...edits, [what]: edited(edits[what] as Record<string, HouseEdit & DistrictEdit>, String(id), field as never, value) }
+      said.push(`${name}, ${field}: ${before === undefined ? '' : `${show(before)} → `}${value === undefined ? 'как в городе' : show(value)}`)
+    }
+  }
+  for (const { district, set } of c.districts ?? []) alter('districts', district, set)
+  for (const { house, set } of c.houses ?? []) alter('houses', house, set)
+  for (const t of c.things ?? []) {
+    const place = ('place' in t ? t.place : undefined) ?? FREE_PLACE
+    if (!isPlace(place)) throw new RestyleError(`Места предметов «${place}» нет. У дома 12 это h12.`)
+    if (t.do !== 'reset' && t.kind !== undefined && !isThing(t.kind)) throw new RestyleError(`Предмета «${t.kind}» нет. Есть: ${THING_KINDS.join(', ')}.`)
+    const list = edits.places[place] ?? city.thingsOf(place)
+    if (t.do === 'reset') { const all = { ...edits.places }; delete all[place]; edits = { ...edits, places: all }; said.push(`${place}: предметы по настройкам`); continue }
+    if (t.do === 'clear') { const left = t.kind ? list.filter(o => o.kind !== t.kind) : []; edits = { ...edits, places: { ...edits.places, [place]: [...left] } }; said.push(`${place}: убрано предметов ${list.length - left.length}`); continue }
+    const reason = city.blocked(t.kind, t.at)
+    if (reason) throw new RestyleError(`Предмет ${t.kind} в точке ${t.at.join(', ')}: ${reason}`)
+    if (list.length >= MOST_THINGS) throw new RestyleError(`${place}: больше ${MOST_THINGS} предметов на одном месте нельзя.`)
+    const one = { kind: t.kind, x: t.at[0], y: t.at[1], turn: ((t.turn ?? 0) * Math.PI) / 180, v: Math.abs(Math.round(t.at[0] * 7 + t.at[1] * 13)) % 1000 } as Thing
+    edits = { ...edits, places: { ...edits.places, [place]: [...list, one] } }
+    said.push(`${place}: добавлен предмет ${t.kind}`)
+  }
+  if (!said.length) throw new RestyleError('Не сказано, что менять.')
+  return { options, edits, said }
+}

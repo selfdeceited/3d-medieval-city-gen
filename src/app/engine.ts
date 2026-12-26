@@ -27,6 +27,7 @@ export class Engine {
   private loading: { id: number; state: Look; resolve: (i: CityInfo) => void; reject: (e: Error) => void } | null = null
   private busy = false
   private queued = false
+  private resting: (() => void)[] = []
   private painted = ''
   /** City whose models are on screen. */
   private shown = 0
@@ -48,7 +49,7 @@ export class Engine {
     })
     this.worker.postMessage({ type: 'helpers', ports } satisfies Request, ports)
     this.worker.onmessage = (e: MessageEvent<Response>) => { this.turn = this.turn.then(() => this.receive(e.data)) }
-    this.worker.onerror = e => { this.busy = false; this.onBusy?.(false); this.onError?.(`Сбой построения: ${e.message}`) }
+    this.worker.onerror = e => { this.busy = false; this.onBusy?.(false); this.rest(); this.onError?.(`Сбой построения: ${e.message}`) }
   }
 
   /** Rejects with a message for the user; the previous city then stays on screen. */
@@ -67,6 +68,10 @@ export class Engine {
     this.scene.style(options)
     if (this.shape && this.wanted() !== this.asked) this.build()
   }
+
+  /** Waits until everything that was asked for is on screen. */
+  idle(): Promise<void> { return this.busy || this.loading ? new Promise(ok => this.resting.push(ok)) : Promise.resolve() }
+  private rest(): void { for (const f of this.resting.splice(0)) f() }
 
   private wanted(): string { return JSON.stringify([this.sequence, forWorker(this.options), this.edits]) }
 
@@ -124,6 +129,6 @@ export class Engine {
     // Things or a failure come last; the models alone do not end a build.
     if (m.type !== 'things' && m.type !== 'failed') return
     this.busy = false
-    if (this.queued) { this.queued = false; this.build() } else this.onBusy?.(false)
+    if (this.queued) { this.queued = false; this.build() } else { this.onBusy?.(false); this.rest() }
   }
 }

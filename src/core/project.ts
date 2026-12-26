@@ -54,14 +54,16 @@ export function readProject(text: string): Project | null {
   return p
 }
 
+/** Options that are one of a list. */
+export const ENUMS: Record<string, readonly (readonly [string, string])[]> = { 'buildings.roofCover': CHOICES.cover, 'buildings.openings': CHOICES.openings, 'buildings.gables': CHOICES.gables, 'buildings.framing': CHOICES.framing, 'walls.material': CHOICES.rampart, 'landmarks.temple': CHOICES.temple, 'landmarks.masonry': CHOICES.masonry, 'environment.flora': CHOICES.flora, 'environment.goods': CHOICES.goods, 'fantasy.kind': CHOICES.flavour, 'walls.towerRoof': CHOICES.towerRoof, 'land.shape': CHOICES.land, 'land.side': CHOICES.side, 'weather.kind': CHOICES.weather, 'weather.from': CHOICES.wind, 'roads.main': CHOICES.paving, 'roads.street': CHOICES.paving, 'roads.square': CHOICES.paving, 'roads.country': CHOICES.paving }
+
 /** Follows the shape of the default options, so files from older versions get the new settings too. */
 export function cleanOptions(v: unknown): StyleOptions {
-  const enums: Record<string, readonly (readonly [string, string])[]> = { 'buildings.roofCover': CHOICES.cover, 'buildings.openings': CHOICES.openings, 'buildings.gables': CHOICES.gables, 'buildings.framing': CHOICES.framing, 'walls.material': CHOICES.rampart, 'landmarks.temple': CHOICES.temple, 'landmarks.masonry': CHOICES.masonry, 'environment.flora': CHOICES.flora, 'environment.goods': CHOICES.goods, 'fantasy.kind': CHOICES.flavour, 'walls.towerRoof': CHOICES.towerRoof, 'land.shape': CHOICES.land, 'land.side': CHOICES.side, 'weather.kind': CHOICES.weather, 'weather.from': CHOICES.wind, 'roads.main': CHOICES.paving, 'roads.street': CHOICES.paving, 'roads.square': CHOICES.paving, 'roads.country': CHOICES.paving }
   const walk = (base: unknown, given: unknown, path: string): unknown => {
     if (typeof base === 'number') { const [a, b] = LIMITS[path] ?? [base, base]; return number(given, a, b) ?? base }
     if (typeof base === 'boolean') return typeof given === 'boolean' ? given : base
     if (Array.isArray(base)) return colours(given) ?? base
-    if (typeof base === 'string') return (enums[path] ? among(enums[path], given) : colour(given)) ?? base
+    if (typeof base === 'string') return (ENUMS[path] ? among(ENUMS[path], given) : colour(given)) ?? base
     return Object.fromEntries(Object.entries(base as Json).map(([k, b]) => [k, walk(b, isObject(given) ? given[k] : undefined, path ? `${path}.${k}` : k)]))
   }
   const o = walk(defaultOptions(), v, '') as StyleOptions

@@ -1,0 +1,81 @@
+import * as z from 'zod'
+import { CHOICES, PRESETS } from '../core/options.ts'
+import { THING_KINDS } from '../core/things.ts'
+import { GROUP_TITLES, KINDS } from '../core/trades.ts'
+import { WARDS } from '../core/wards.ts'
+import { CENTRES, CORES, ENTRIES, EPOCHS, FABRIC, HILL, ISLE, MOST, NUCLEI, PINNED, POPULATION, RELIEFS, RIVERS, SEAS, SIDES, SITES, STREAM, STRENGTHS, WALLS } from '../plan/brief.ts'
+import { KINDS as PLACES } from '../plan/edit.ts'
+
+/** Descriptions are read by the model; the lists come from the rules themselves, so the two cannot disagree. */
+type List = readonly (readonly [string, string])[]
+const one = (items: List) => z.enum(items.map(([k]) => k) as [string, ...string[]])
+const told = (items: List, about: string) => one(items).describe(`${about}: ${items.map(([k, t]) => `${k} = ${t}`).join('; ')}`)
+const whole = ([min, max]: readonly [number, number]) => z.int().min(min).max(max)
+const range = ([min, max]: readonly [number, number]) => z.number().min(min).max(max)
+const keys = (o: object) => z.enum(Object.keys(o) as [string, ...string[]])
+const side = one(SIDES)
+export const point = z.tuple([z.number(), z.number()]).describe('Metres [east, north] from the middle of the map')
+const colour = z.string().regex(/^#[0-9a-fA-F]{6}$/)
+
+/** The brief, without what a settled draft remembers about its land. */
+export const conditions = z.strictObject({
+  site: told(SITES, 'Ready landscape; sea, river, relief and springs change parts of it'),
+  sea: told(SEAS, 'Sea'), river: told(RIVERS, 'River'), relief: told(RELIEFS, 'Relief'), springs: z.boolean().describe('Hot or healing springs'),
+  facing: side.describe('Side of the sea, or where the river flows'),
+  population: whole(POPULATION).describe('8000 is a usual large medieval town, 1000 a small one'),
+  epochs: whole(EPOCHS).describe('Stages of growth, each with its own wall'),
+  walls: told(WALLS, 'Town walls'), castle: z.boolean(), harbour: z.boolean(),
+  entries: whole(ENTRIES).describe('Roads from outside'),
+  centres: whole(CENTRES).describe('How many places the town grows from, when they need no names'),
+  nuclei: z.array(z.strictObject({
+    kind: told(NUCLEI, 'Why this part grew'), name: z.string().max(40), stage: whole(EPOCHS).describe('Stage in which it appears'), share: z.number().min(0.05).max(5).describe('Weight; the main market is 1'),
+    side: side.describe('Side seen from the main market'), at: point, across: z.boolean().describe('Behind a river or a strait'), apart: z.boolean().describe('Fields between it and the town'), open: z.boolean().describe('Without a wall of its own'),
+  }).partial().required({ kind: true })).min(1).max(MOST.nuclei).describe('Parts of the town one by one. The first is the main market, without side or at'),
+  pins: z.array(z.strictObject({ what: keys(PINNED), side, at: point, strength: z.enum(STRENGTHS).describe('must (default) or should, a wish'), source: z.string().max(200).describe('Where the condition comes from') }).partial().required({ what: true })).max(20).describe('Where something stands: a side of the town or a point, one of the two'),
+  widths: z.array(range(STREAM)).min(1).max(2).describe('Metres: the river, then the one that joins it'),
+  hills: z.array(z.strictObject({ at: point, radius: range(HILL.radius), height: range(HILL.height) })).max(MOST.hills),
+  rivers: z.array(z.strictObject({ line: z.array(point).min(2).max(80), width: range(STREAM) })).max(MOST.rivers).describe('Rivers drawn by hand instead of the usual one; prefer river'),
+  isles: z.array(z.strictObject({ at: point, radius: range(ISLE), turn: z.number().min(-10).max(10), castle: z.boolean().describe('The castle stands on it') }).partial()).max(MOST.isles).describe('Islands; without at it lies in the nearest water'),
+  core: told(CORES, 'Streets of the oldest part'),
+  density: range(FABRIC.density).describe('Share of land under houses, 1 is usual'), houses: range(FABRIC.houses).describe('Size of houses, 1 is usual'), lanes: range(FABRIC.lanes).describe('Width of side streets, 1 is usual'),
+}).partial()
+
+const where = z.union([point, z.strictObject({ from: z.string().describe('Key of a place or a district, such as market or district:1-3'), side: side.optional(), metres: z.number().min(1).max(5000).optional() })]).describe('A point, or metres to a side of a place')
+export const spotOnPlan = where
+const key = z.string().max(40)
+export const planEdit = z.discriminatedUnion('do', [
+  z.strictObject({ do: z.literal('move'), key, at: where }),
+  z.strictObject({ do: z.literal('add'), kind: z.enum(PLACES), at: where.optional(), line: z.array(where).min(2).max(80).optional().describe('For a river, instead of at') }),
+  z.strictObject({ do: z.literal('remove'), key }),
+  z.strictObject({ do: z.literal('set'), key, to: z.strictObject({
+    name: z.string().max(40), stage: whole(EPOCHS), share: z.number().min(0.05).max(5), open: z.boolean(), radius: z.number(), height: range(HILL.height), width: z.number(),
+    density: range(FABRIC.density).nullable(), ward: one(WARDS).nullable(),
+  }).partial() }).describe('Nuclei: name, stage, share, open. Hill: radius, height. River, bridge: width. Isle: radius. District: density, ward; null gives the usual back'),
+  z.strictObject({ do: z.literal('town'), to: z.strictObject({ population: whole(POPULATION), epochs: whole(EPOCHS), walls: one(WALLS), core: one(CORES), density: range(FABRIC.density), houses: range(FABRIC.houses), lanes: range(FABRIC.lanes) }).partial() }),
+])
+
+
+const share = z.number().min(0).max(1)
+export const districtSet = z.strictObject({
+  ward: one(WARDS), minFloors: z.int().min(1).max(6), maxFloors: z.int().min(1).max(8), stone: share, brick: share, logs: share, planks: share, timber: share, fantasy: share,
+  openings: one(CHOICES.openings), roof: one(CHOICES.roof), roofCover: one(CHOICES.cover), wallColours: z.array(colour).min(1).max(12), roofColours: z.array(colour).min(1).max(12),
+  workshops: z.number().min(0).max(0.6), shops: z.number().min(0).max(0.6), things: z.number().min(0).max(2).describe('Multiplies things in the streets'),
+})
+export const houseSet = z.strictObject({
+  kind: keys(KINDS), floors: z.int().min(1).max(8), walls: one(CHOICES.walls), roof: one(CHOICES.roof), cover: one(CHOICES.cover), openings: one(CHOICES.openings), gables: one(CHOICES.gables), fantasy: share, wallColour: colour, roofColour: colour,
+})
+/** Every field may be left out, and null gives the value back to the level above. */
+const loose = <S extends z.ZodRawShape>(o: z.ZodObject<S>) => z.strictObject(Object.fromEntries(Object.entries(o.shape).map(([k, v]) => [k, (v as z.ZodType).nullable().optional()])))
+export const lookChange = {
+  preset: told(PRESETS.map(p => [p.id, p.title] as const), 'Style of the whole city').optional(),
+  options: z.record(z.string(), z.unknown()).optional().describe('Settings of the whole city by path, for example {"weather.kind": "rain", "buildings.roofPitch": 52}. editor_state with options: true lists them all with limits'),
+  districts: z.array(z.strictObject({ district: z.int().min(-1).describe('Number from editor_state; -1 is the land outside'), set: loose(districtSet).nullable().describe('null drops all changes of the district') })).max(80).optional(),
+  houses: z.array(z.strictObject({ house: z.int().min(0).describe('Number from find_buildings'), set: loose(houseSet).nullable().describe('null drops all changes of the house') })).max(200).optional(),
+  things: z.array(z.discriminatedUnion('do', [
+    z.strictObject({ do: z.literal('add'), kind: z.enum(THING_KINDS as [string, ...string[]]), at: point, turn: z.number().optional().describe('Where its front looks, degrees from east to north'), place: z.string().optional().describe('h12 for the yard of house 12') }),
+    z.strictObject({ do: z.literal('clear'), place: z.string(), kind: z.enum(THING_KINDS as [string, ...string[]]).optional() }),
+    z.strictObject({ do: z.literal('reset'), place: z.string() }),
+  ])).max(100).optional().describe('Barrels, carts, stalls and the like'),
+}
+export const hour = z.number().min(0).max(24)
+export const buildingKind = keys(KINDS), buildingGroup = keys(GROUP_TITLES)

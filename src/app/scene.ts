@@ -451,6 +451,22 @@ export class CityScene {
     this.dirty = true
   }
 
+  /** What the camera sees, without the panels, as JPEG in base64. Works in a tab nobody looks at as well. */
+  snapshot(width = 1280): string {
+    const { inset } = this, canvas = document.createElement('canvas'), from = this.renderer.domElement
+    this.flight = null
+    this.setInset(0)
+    this.dirty = true
+    this.frame(performance.now())
+    // Read in the same task: later the drawing may be gone.
+    canvas.width = Math.min(width, from.width)
+    canvas.height = Math.round((canvas.width * from.height) / from.width)
+    canvas.getContext('2d')!.drawImage(from, 0, 0, canvas.width, canvas.height)
+    this.setInset(inset)
+    this.dirty = true
+    return canvas.toDataURL('image/jpeg', 0.86).split(',')[1]!
+  }
+
   /** Frames the whole built-up area. */
   overview(animate = true): void {
     if (!this.info) return

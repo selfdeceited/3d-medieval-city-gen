@@ -52,7 +52,7 @@ export async function fromGenerator(request: CityRequest): Promise<Source> {
 }
 
 /** The dialog closes only when the chosen city was really loaded; otherwise it shows the reason. */
-export function cityDialog(open: (s: Promise<Source>) => Promise<void>): HTMLDialogElement {
+export function cityDialog(open: (s: Promise<Source>) => Promise<unknown>): HTMLDialogElement {
   const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!
   const dialog = $<HTMLDialogElement>('#city-dialog'), error = $('#dialog-error'), generate = $<HTMLFormElement>('#generate'), link = $<HTMLFormElement>('#by-link')
   const file = $<HTMLInputElement>('#file')

@@ -91,7 +91,7 @@ export function circlesOf({ kind, x, y, turn }: Thing): { at: Pt; r: number }[] 
 const PLACES = { h: 'Здание', p: 'Причал', s: 'Площадь', g: 'Ворота', r: 'Дорога', b: 'Берег реки', c: 'Берег моря', f: 'Поле', k: 'Парк', w: 'Перекрёсток', x: 'Отдельные предметы' } as const
 export const FREE_PLACE = 'x0'
 export const isPlace = (key: string): boolean => /^[hpsgrbcfkwx]\d{1,6}(-\d{1,6})?$/.test(key)
-export const houseOf = (key: string): number | null => (key[0] === 'h' ? Number(key.slice(1)) : null)
+export const houseOf = (key: string): number | null => (/^h\d+$/.test(key) ? Number(key.slice(1)) : null)
 export function placeTitle(key: string): string {
   const title = PLACES[key[0] as keyof typeof PLACES] ?? '', n = Number(key.slice(1))
   return 'pg'.includes(key[0]!) ? `${title} ${n + 1}` : title

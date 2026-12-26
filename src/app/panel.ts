@@ -1,6 +1,7 @@
 import type { Edits } from '../core/edits.ts'
 import { countEdits } from '../core/edits.ts'
-import { CHOICES, defaultOptions, landHeight, landRange, NATURAL, PRESETS, type LandShape, type Paving, type StyleOptions } from '../core/options.ts'
+import { CHOICES, defaultOptions, landRange, PRESETS, type LandShape, type StyleOptions } from '../core/options.ts'
+import { chooseOption, readOption, withPreset, writeOption } from '../core/restyle.ts'
 import { NO_STAIRS } from '../core/stairs.ts'
 import { degreeTitle } from '../core/fantasy.ts'
 import { GROUP_TITLES, KINDS, type Kind, type KindGroup } from '../core/trades.ts'
@@ -97,11 +98,6 @@ const GROUPS: { id?: string; title: string; open?: boolean; controls: Control[] 
 ]
 
 const signed = (v: number) => `${v > 0 ? '+' : ''}${metres(v)}`
-const read = (o: StyleOptions, path: string): unknown => path.split('.').reduce<unknown>((v, k) => (v as Record<string, unknown>)[k], o)
-function write(o: StyleOptions, path: string, value: unknown): void {
-  const keys = path.split('.'), last = keys.pop()!
-  ;(keys.reduce<unknown>((v, k) => (v as Record<string, unknown>)[k], o) as Record<string, unknown>)[last] = value
-}
 
 export interface PanelActions extends ThingActions {
   changed: (o: StyleOptions) => void
@@ -129,14 +125,9 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
   const styled = (o: StyleOptions) => JSON.stringify({ ...o, seed: 0, things: 0, land: 0, night: 0, weather: 0, water: 0, fantasy: 0 }), presetOf = (o: StyleOptions) => PRESETS.find(p => styled(p.options) === styled(o))
   let options = structuredClone(initial), preset = presetOf(initial) ?? PRESETS[0]!
   const emit = () => changed(structuredClone(options))
-  const form = new Form({ get: path => read(options, path), set: (path, value) => {
-    write(options, path, value)
-    // A new surface comes in its own colour: brick is red, earth is brown. It can be changed after that.
-    if (/^roads\.(main|street|square|country)$/.test(path)) { write(options, `${path}Colour`, NATURAL[value as Paving]); form.refresh() }
-    // Choosing a character while there is no fantasy asks for some.
-    if (path === 'fantasy.kind' && !options.fantasy.degree) { options.fantasy.degree = 0.5; form.refresh() }
-    // A mountain and a town hill need different heights.
-    if (path === 'land.shape') { options.land.height = landHeight(value as LandShape, radius); form.refresh(); showLand() }
+  const form = new Form({ get: path => readOption(options, path), set: (path, value) => {
+    chooseOption(options, path, value, radius)
+    if (/^(roads\.(main|street|square|country)|fantasy\.kind|land\.shape)$/.test(path)) { form.refresh(); showLand() }
     emit()
   } })
   let citadel = true, radius = 300, wet = { sea: true, wet: true, flow: true }
@@ -174,7 +165,7 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
     roads: () => [stairs],
     fantasy: () => [el('p', { className: 'note' }, 'Накладывается на любой стиль. До 30% меняются в основном цвета, до 60% дома и башни, дальше появляются чудеса. Сказочных предметов на улицах тоже становится больше.')], trades: () => [found], things: () => things.root, land: () => [...land.map(([row]) => row), noCastle], water: () => [...water.map(([row]) => row), waterNote],
   }
-  const buttons = PRESETS.map(p => el('button', { type: 'button', onclick: () => { preset = p; useOptions({ ...p.options, seed: options.seed, things: options.things, land: options.land, night: options.night, weather: options.weather, water: options.water, fantasy: options.fantasy }) } }, p.title)), hint = el('p', { className: 'preset-hint' })
+  const buttons = PRESETS.map(p => el('button', { type: 'button', onclick: () => { preset = p; useOptions(withPreset(p.options, options)) } }, p.title)), hint = el('p', { className: 'preset-hint' })
   const refresh = () => { hint.textContent = preset.hint; buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(PRESETS[i] === preset))); form.refresh(); showLand(); showWater() }
   const useOptions = (o: StyleOptions) => { options = structuredClone(o); refresh(); emit() }
 
@@ -194,7 +185,7 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
 
   return {
     city: info => { ({ citadel, radius } = info); wet = { sea: info.sea, wet: info.wet, flow: !!info.flow }; stairs.hidden = !info.lanes; showLand(); showWater() },
-    set: (path, value) => { write(options, path, value); form.refresh(); emit() },
+    set: (path, value) => { writeOption(options, path, value); form.refresh(); emit() },
     show: o => { options = structuredClone(o); preset = presetOf(o) ?? preset; refresh() },
     count: (kinds, placed) => {
       things.count(placed)

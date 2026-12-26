@@ -14,6 +14,8 @@ import { plural } from './form.ts'
 import { firstGraphics, keepGraphics } from './graphics.ts'
 import { settingsPanel } from './panel.ts'
 import { Photo } from './photo.ts'
+import { savedTown } from './link.ts'
+import { Remote } from './remote.ts'
 import { CityScene } from './scene.ts'
 import { ThingList } from './thingList.ts'
 import { Walk } from './walk.ts'
@@ -72,8 +74,8 @@ const work = () => JSON.stringify([engine.edits, photo.points])
 let saved = JSON.stringify([noEdits(), []])
 const unsaved = () => work() !== saved
 
-async function open(next: Promise<Source>): Promise<void> {
-  if (unsaved() && !confirm('Правки или точки съёмки не сохранены и пропадут. Открыть другой город?')) {
+async function open(next: Promise<Source>, discard = false): Promise<Source> {
+  if (unsaved() && !discard && !confirm('Правки или точки съёмки не сохранены и пропадут. Открыть другой город?')) {
     next.catch(() => {})
     throw new Error('Город не открыт. Сохраните правки кнопкой «Сохранить» и попробуйте снова.')
   }
@@ -103,6 +105,8 @@ async function open(next: Promise<Source>): Promise<void> {
   ].filter(Boolean).join(', ')
   notice.hidden = true
   $<HTMLButtonElement>('#save').disabled = false
+  remote.forget()
+  return s
 }
 
 function changeEdits(e: Edits): void { engine.restyle(engine.options, e); panelView.edits(e) }
@@ -185,12 +189,16 @@ function point(kind: ThingKind, done: (t: Thing) => void): void {
 }
 function stopPlacing(): void { placing = null; prompt.hidden = true; document.body.classList.remove('placing') }
 prompt.querySelector('button')!.onclick = stopPlacing
+/** Why a thing cannot stand here. */
+function blocked(kind: ThingKind, [x, y]: Pt, z: number): string | null {
+  const ground = scene.ground(x, y), afloat = thing(kind).water ?? false
+  if (engine.info!.plots.some(p => pointInRing([x, y], p.ring))) return 'Здесь стоит здание. Щёлкните свободное место'
+  if (afloat && ground >= WATER_LEVEL - 0.1) return 'Лодку можно поставить только на воду'
+  return !afloat && ground < scene.level - 0.1 && z < scene.level + 0.15 ? 'Здесь вода. Щёлкните берег, причал или мост' : null
+}
 function putAt({ at: [x, y], z, sight }: NonNullable<ReturnType<CityScene['pick']>>): void {
-  const { kind, done } = placing!, ground = scene.ground(x, y), afloat = thing(kind).water ?? false, up = z - ground, wet = ground < WATER_LEVEL - 0.1, covered = ground < scene.level - 0.1
-  const refuse = (text: string) => { prompt.querySelector('p')!.textContent = text }
-  if (engine.info!.plots.some(p => pointInRing([x, y], p.ring))) { refuse('Здесь стоит здание. Щёлкните свободное место'); return }
-  if (afloat && !wet) { refuse('Лодку можно поставить только на воду'); return }
-  if (!afloat && covered && z < scene.level + 0.15) { refuse('Здесь вода. Щёлкните берег, причал или мост'); return }
+  const { kind, done } = placing!, afloat = thing(kind).water ?? false, up = z - scene.ground(x, y), reason = blocked(kind, [x, y], z)
+  if (reason) { prompt.querySelector('p')!.textContent = reason; return }
   stopPlacing()
   const r = (v: number) => Math.round(v * 1000) / 1000
   // It looks at the user; on a pier, a bridge or a wall it remembers how far above the ground it stands.
@@ -340,8 +348,20 @@ window.addEventListener('drop', e => {
 })
 
 if (query.has('bare')) document.body.classList.add('bare')
+const told = $('#told')
+let toldTimer = 0
+const remote = new Remote({
+  engine, scene, unsaved,
+  open: async ({ town, name, brief }) => { const s = await open(fromPlan(JSON.stringify(brief), name), true); history.replaceState(null, '', `${location.pathname}${location.search}#town=${town}`); return s },
+  hour: { get: () => hour.valueAsNumber, set: h => { hour.value = String(h); setHour() } },
+  look: l => { panelView.show(l.options); engine.restyle(l.options, l.edits); panelView.edits(l.edits); card.refresh() },
+  free: () => { photo.leave(); if (walk.active) walk.stop(); stopPlacing(); card.close() },
+  blocked: (kind, at) => blocked(kind as ThingKind, at, scene.ground(...at)),
+  tell: text => { told.textContent = `Claude: ${text}`; told.hidden = false; clearTimeout(toldTimer); toldTimer = window.setTimeout(() => { told.hidden = true }, 6000) },
+})
 Object.assign(window, { scene, engine, walk, photo })
 const ofPlan = (q: URLSearchParams) => fromPlan(q.get('plan')!, q.get('name')?.slice(0, 80) || 'Город по плану'), hashed = () => new URLSearchParams(location.hash.slice(1))
-const planned = [query, hashed()].find(q => q.has('plan'))
-open(planned ? ofPlan(planned) : sample(query.get('city') ?? 'lowfair')).catch((e: Error) => warn(e.message))
-window.addEventListener('hashchange', () => { source = null; if (hashed().has('plan')) open(ofPlan(hashed())).catch((e: Error) => warn(e.message)) })
+const ofTown = async (id: string) => { const t = await savedTown(id); return fromPlan(JSON.stringify(t.brief), t.name) }
+const planned = [query, hashed()].find(q => q.has('plan') || q.has('town')), ours = (q: URLSearchParams) => (q.has('town') ? ofTown(q.get('town')!) : ofPlan(q))
+open(planned ? ours(planned) : sample(query.get('city') ?? 'lowfair')).catch((e: Error) => warn(e.message))
+window.addEventListener('hashchange', () => { source = null; const q = hashed(); if (q.has('plan') || q.has('town')) open(ours(q)).catch((e: Error) => warn(e.message)) })
