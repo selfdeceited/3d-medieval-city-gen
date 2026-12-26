@@ -123,6 +123,18 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 3px; }
 .hint.gone { opacity: 0; }
 
 body.walking :is(.title, #panel, #card, #hint, #overview) { display: none; }
+/* A ribbon like a surveyor's tape: the notch marks the direction of sight. */
+#compass { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); width: min(920px, calc(100vw - 28px)); pointer-events: none; text-align: center; }
+#compass .strip { position: relative; height: 62px; overflow: hidden; background: rgb(27 35 36 / 0.78); border-radius: 8px; }
+#compass .strip::after { content: ''; position: absolute; left: 50%; top: 0; transform: translateX(-50%); border: 6px solid transparent; border-top: 8px solid var(--accent); border-bottom: 0; }
+#compass .strip > span { position: absolute; left: 0; white-space: nowrap; will-change: transform; }
+#compass .wind { top: 7px; font: 400 16px/1 var(--display); color: var(--muted); }
+#compass .wind.small { font-size: 12px; top: 10px; }
+#compass .goal { top: 26px; line-height: 1.15; }
+#compass .goal small { display: block; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+#compass p { display: inline-block; margin-top: 6px; padding: 2px 10px; border-radius: 6px; background: rgb(27 35 36 / 0.78); }
+#compass p:empty { display: none; }
+#toggle-compass[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
 #forward { position: fixed; right: 22px; bottom: 96px; width: 92px; height: 92px; border-radius: 50%; touch-action: none; user-select: none; }
 #forward[data-held] { background: var(--accent); color: var(--accent-ink); }
 

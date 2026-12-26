@@ -148,6 +148,8 @@ export class Pavement {
   }
   private readonly masks = { town: { zones: { value: null as THREE.Texture | null }, around: { value: null as THREE.Texture | null } }, all: { zones: { value: null as THREE.Texture | null }, around: { value: null as THREE.Texture | null } } }
 
+  /** Distances to houses in town, for the shadows of lamplight. */
+  get around(): THREE.Texture | null { return this.masks.town.around.value }
   get tiled(): boolean { return this.shared.tiles.value !== null }
 
   use({ tiles, town, whole }: RoadTextures): void {

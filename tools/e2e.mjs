@@ -4,6 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 
 const live = process.argv.includes('--live'), out = process.argv.slice(2).find(a => !a.startsWith('--')) ?? 'artifacts/e2e', base = process.env.APP_URL ?? 'http://127.0.0.1:5173/'
+const folder = out
 await mkdir(out, { recursive: true })
 await writeFile(`${out}/bad.json`, 'not json')
 await writeFile(`${out}/foreign.json`, JSON.stringify({ type: 'FeatureCollection', features: [] }))
@@ -90,8 +91,8 @@ await Promise.all([
     const dead = []
     for (const input of await page.$$('#panel-body details input, #panel-body details select:not([data-tool])')) {
       const label = await input.evaluate(e => e.ariaLabel || e.closest('label').textContent), sent = await page.evaluate(() => JSON.stringify(window.engine.options))
-      // Roads and snow are drawn anew without a build; only the width of roads moves things.
-      const roads = await input.evaluate(e => e.closest('details').querySelector('summary').textContent === 'Дороги' && !e.closest('label')?.textContent.startsWith('Ширина') || e.closest('label')?.textContent.startsWith('Снег'))
+      // Roads, snow and the night are drawn anew without a build; only the width of roads moves things.
+      const roads = await input.evaluate(e => e.closest('details').querySelector('summary').textContent === 'Дороги' && !e.closest('label')?.textContent.startsWith('Ширина') || e.closest('label')?.textContent.startsWith('Снег') || e.closest('details').querySelector('summary').textContent === 'Ночь')
       await (roads ? f => f() : rebuilt)(() => input.evaluate(e => {
         if (e.type === 'checkbox') return e.click()
         if (e.type === 'range') e.value = e.value === e.max ? e.min : e.max
@@ -257,6 +258,54 @@ await Promise.all([
     await page.click('#open-city')
     await rebuilt(() => page.setInputFiles('#file', `${out}/land.json`))
     check('a project keeps the land', await name() === 'Lowfair' && (await peak())[0] > 200 && await ground(...castle) > 40)
+  }),
+  scenario('lamps and signs', async ({ page, rebuilt }) => {
+    const hour = h => page.locator('#hour').evaluate((e, h) => { e.value = h; e.dispatchEvent(new Event('input')) }, String(h))
+    /** Mean warmth (red minus blue) of the picture around its middle. */
+    const warmth = () => page.evaluate(async () => {
+      await new Promise(r => setTimeout(r, 300))
+      const s = window.scene, c = document.createElement('canvas'), x = c.getContext('2d')
+      c.width = c.height = 40
+      await new Promise(done => { const old = s.onFrame; s.setHour(s.hour); s.onFrame = ms => { const v = s.renderer.domElement; x.drawImage(v, v.width * 0.4, v.height * 0.4, v.width * 0.2, v.height * 0.2, 0, 0, 40, 40); s.onFrame = old; old?.(ms); done() } })
+      const d = x.getImageData(0, 0, 40, 40).data
+      let sum = 0
+      for (let i = 0; i < d.length; i += 4) sum += d[i] - d[i + 2]
+      return sum / 1600
+    })
+    const lamp = await page.evaluate(() => { const t = window.scene.things.all.find(t => t.kind === 'lamp' && t.place[0] === 's'), V = window.scene.camera.position.constructor; window.scene.lookFrom(new V(t.x + 6, t.z + 14, -t.y + 6), new V(t.x, t.z, -t.y), false); return t.place })
+    await hour(23)
+    const lit = await warmth()
+    const slider = text => page.locator('#panel-body label', { hasText: text }).locator('input')
+    await page.locator('summary', { hasText: /^Ночь$/ }).click()
+    await page.evaluate('window.built = 0')
+    await slider('Свет фонарей').fill('0')
+    const out = await warmth()
+    check('a lamp lights the ground at night', lamp && lit > out + 25, `${out.toFixed(0)} -> ${lit.toFixed(0)}`)
+    check('the night changes without a rebuild', await page.evaluate('window.built') === 0)
+    await slider('Свет фонарей').fill('1')
+    await page.locator('summary', { hasText: /^Предметы$/ }).click()
+    await rebuilt(() => page.evaluate(() => { const o = structuredClone(window.engine.options); o.things.kinds.lamp = 0; window.engine.restyle(o) }))
+    check('without the lamp its light is gone', await warmth() < out + 12)
+    await rebuilt(() => page.evaluate(() => { const o = structuredClone(window.engine.options); o.things.kinds.lamp = 1; window.engine.restyle(o) }))
+    await hour(12)
+    const day = await warmth()
+    await slider('Свет фонарей').fill('2')
+    check('lamps do nothing by day', Math.abs(await warmth() - day) < 2)
+
+    const sign = await page.evaluate(() => { const t = window.scene.things.all.find(t => t.kind === 'signpost' && t.place[0] === 'w'); return { ...t } })
+    check('signposts at crossings name places', sign.arms.length > 1, sign.arms.map(a => a.text).join(', '))
+    await rebuilt(() => page.evaluate(t => { const s = window.engine, e = structuredClone(s.edits), far = window.scene.things.all.find(o => o.kind === 'signpost' && o.place[0] === 'g'); e.places.x0 = [{ kind: 'signpost', x: far.x + 1, y: far.y + 1, turn: 0, v: 1 }]; s.restyle(s.options, e) }, sign))
+    check('a signpost put by hand has names too', await page.evaluate(() => window.scene.things.of('x0')[0].arms.length) > 0)
+
+    await page.evaluate(([x, y]) => window.walk.start([x + 4, y], [x, y], window.engine.info.plots), [sign.x, sign.y])
+    await page.waitForTimeout(400)
+    const castle = await page.evaluate(() => { const w = window.walk, g = window.engine.goals.find(g => g.title === 'Замок').at[0]; w.turn = Math.atan2(g[1] - w.at[1], g[0] - w.at[0]); return w.facing })
+    await page.waitForTimeout(300)
+    const middle = await page.evaluate(() => { const m = [...document.querySelectorAll('#compass .goal')].find(e => e.textContent.startsWith('Замок') && !e.hidden)?.getBoundingClientRect(), s = document.querySelector('#compass .strip').getBoundingClientRect(); return m && Math.abs(m.x + m.width / 2 - s.x - s.width / 2) })
+    check('the compass shows the castle straight ahead', middle !== undefined && middle < 3, `${castle.toFixed(2)} rad, ${middle} px`)
+    await page.screenshot({ path: `${folder}/compass.png` })
+    await page.keyboard.press('c')
+    check('the compass can be hidden', !await page.isVisible('#compass') && await page.isVisible('#toggle-compass'))
   }),
   scenario('walking', async ({ page }) => {
     const pose = () => page.evaluate(() => ({ at: window.walk.at, eye: window.scene.camera.position.y, ground: window.walk.at && window.scene.terrain.height(...window.walk.at), look: window.scene.camera.getWorldDirection(window.scene.camera.position.clone()).toArray() }))

@@ -25,12 +25,14 @@ const SPARE = 2.5
 const TRIES = 7
 /** Least distance between two lamps. */
 const LIGHT = 9
+/** Least distance between two crossings with a signpost. */
+const CROSSINGS = 62
 const angle = (d: Pt) => Math.atan2(d[1], d[0])
 
 /** Tells streets from closed yards. Nothing outside the mask is a street. */
 export class Ways {
   private readonly m: StreetMask
-  private readonly box: MaskBox
+  readonly box: MaskBox
   constructor(m: StreetMask, box: MaskBox) { this.m = m; this.box = box }
   private cell([x, y]: Pt): number {
     const { nx, ny } = this.m, i = Math.floor(((x - this.box.x0) / this.box.w) * nx), j = Math.floor(((y - this.box.y0) / this.box.h) * ny)
@@ -38,6 +40,10 @@ export class Ways {
   }
   /** Metres inside the edge of a street or a square, negative elsewhere. */
   street(p: Pt): number { const k = this.cell(p); return k < 0 ? -8 : (Math.max(this.m.zones[k * 4 + 1]!, this.m.zones[k * 4 + 2]!) - 128) / PER_METRE }
+  /** Metres to the nearest building, up to 8; 0 inside. */
+  toHouse(p: Pt): number { const k = this.cell(p); return k < 0 ? 8 : this.m.around[k * 2]! / 32 }
+  /** Metres to the middle of the nearest main road, up to 16. */
+  toRoad(p: Pt): number { const k = this.cell(p); return k < 0 ? 16 : (255 - this.m.zones[k * 4]!) / PER_METRE }
   town(p: Pt): boolean { const k = this.cell(p); return k >= 0 && this.m.around[k * 2 + 1]! > 127 }
 }
 
@@ -94,6 +100,7 @@ export class ThingLayer {
       ...this.decks.map((d, i): [string, Candidate[]] => [`p${i}`, ground.contains(...d.f.pt(d.length, 0)) ? this.pier(d, i) : []]),
       ...city.squares.map((s, i): [string, Candidate[]] => [`s${i}`, this.square(s, i)]),
       ...city.circuits.filter(c => c.role === 'city').flatMap(c => c.gates).map((g, i): [string, Candidate[]] => [`g${i}`, this.gate(g.pos, g.dir, g.roadWidth, i)]),
+      ...this.crossings(),
       ...this.shores(),
       ...city.roads.flatMap((_, i) => this.road(i)),
       ...city.greens.map((g, i): [string, Candidate[]] => [`k${i}`, this.park(g, i)]),
@@ -121,7 +128,7 @@ export class ThingLayer {
         put(place, t)
       }
     }
-    const [near, rest] = [this.open.filter(([p]) => 'psg'.includes(p[0]!)), this.open.filter(([p]) => !'psg'.includes(p[0]!))]
+    const [near, rest] = [this.open.filter(([p]) => 'psgw'.includes(p[0]!)), this.open.filter(([p]) => !'psgw'.includes(p[0]!))]
     for (const [place, items] of near) fill(place, items, amount)
     for (const { h, items } of houses) fill(`h${h.id}`, items, amount * (edits.districts[h.district]?.things ?? 1))
     for (const [place, items] of rest) fill(place, items, amount)
@@ -201,7 +208,7 @@ export class ThingLayer {
     const placed = corner.items.slice(), any = (r: Rng): Spot => { const e = r.int(0, ring.length - 1), at = lerp(lerp(ring[e]!, ring[(e + 1) % ring.length]!, r.range(0.08, 0.92)), middle, r.range(0.06, 0.2)); return { at, turn: angle(sub(middle, at)) } }
     if (placed.length) corner.add(['crate', 'crates', 'barrel', 'baskets', 'sacks', 'handcart'], placed.length * 0.55, r => { const s = r.pick(placed), t = s.turn + Math.PI + r.range(-0.5, 0.5); return { at: [s.x + Math.cos(t) * r.range(2.4, 3.2), s.y + Math.sin(t) * r.range(2.4, 3.2)], turn: s.turn } })
     const size = Math.min(3, spots.length / 12)
-    for (const [k, n] of [['board', 0.9], ['pillory', 0.6], ['lamp', 2 + size], ['bench', 1.5 + size], ['cart', 0.6 + size / 2], ['wagon', 0.4 + size / 4], ['produce', 0.6 + size / 2], ['tub', 1 + size]] as const) corner.add(k, n, any)
+    for (const [k, n] of [['board', 0.9], ['pillory', 0.6], ['lamp', 2 + size], ['bench', 1.5 + size], ['cart', 0.6 + size / 2], ['wagon', 0.4 + size / 4], ['produce', 0.6 + size / 2], ['tub', 1 + size], ['signpost', 0.9 + size / 3]] as const) corner.add(k, n, any)
     return corner.items
   }
 
@@ -211,8 +218,36 @@ export class ThingLayer {
     const beside = (from: number, to: number, away: number) => (r: Rng, k: ThingKind): Spot => { const s = r.chance(0.5) ? 1 : -1; return { at: f.pt(r.range(from, to), s * (half + 0.8 + thing(k).half[0] + r.range(0, away))), turn: angle(dir) - (s * Math.PI) / 2 + r.range(-0.15, 0.15) } }
     for (const [k, n] of [['signpost', 0.9], ['barricade', 1.2], ['wagon', 0.7], ['cart', 0.6], ['hitch', 0.5], ['trough', 0.5], ['shrine', 0.4]] as const) corner.add(k, n, beside(17.5, 36, 3))
     corner.add('tent', 1.4, beside(22, 46, 14)); corner.add('campfire', 0.8, beside(22, 46, 10)); corner.add(['haystack', 'crates', 'barrel'], 0.8, beside(22, 46, 10))
-    for (const [k, n] of [['brazier', 0.8], ['weapons', 0.8], ['lamp', 1], ['barrel', 0.6], ['crates', 0.5], ['bench', 0.5]] as const) corner.add(k, n, beside(-34, -17.5, 3))
+    for (const [k, n] of [['brazier', 0.8], ['weapons', 0.8], ['lamp', 1], ['barrel', 0.6], ['crates', 0.5], ['bench', 0.5], ['signpost', 1.1]] as const) corner.add(k, n, beside(-34, -17.5, 3), this.land, k === 'signpost' ? 24 : TRIES)
     return corner.items
+  }
+
+  /** Places where at least three streets meet: a signpost and a lamp at the corners. */
+  private crossings(): [string, Candidate[]][] {
+    const { x0, y0, w, h } = this.ways.box, STEP = 5, found: { at: Pt; rank: number }[] = [], out: [string, Candidate[]][] = [], kept: Pt[] = []
+    for (let y = y0 + STEP; y < y0 + h; y += STEP) for (let x = x0 + STEP; x < x0 + w; x += STEP) {
+      const at: Pt = [x, y], wide = this.ways.street(at)
+      if (wide < 1 || !this.ways.town(at)) continue
+      // Streets cross a circle around a junction three times or more.
+      let ways = 0, before = this.ways.street([x + 9, y]) > 0.3
+      const first = before
+      for (let i = 1; i < 28; i++) { const a = (i / 28) * Math.PI * 2, on = this.ways.street([x + Math.cos(a) * 9, y + Math.sin(a) * 9]) > 0.3; if (on && !before) ways++; before = on }
+      if (first && !before) ways++
+      if (ways >= 3) found.push({ at, rank: Math.min(ways, 4) * 2 + wide + hash(this.seed, x, y) })
+    }
+    found.sort((a, b) => b.rank - a.rank)
+    for (const { at } of found) {
+      if (kept.some(p => dist(p, at) < CROSSINGS)) continue
+      const corner = new Corner(c => this.land(c) && this.ways.street(c.at) > 0.25, this.seed, Math.round(at[0]), Math.round(at[1]), 208)
+      /** At the edge of the pavement, out of the way. */
+      const edge = (r: Rng): Spot | null => { const a = r.range(0, 6.2832), d = r.range(2, 8), p: Pt = [at[0] + Math.cos(a) * d, at[1] + Math.sin(a) * d], s = this.ways.street(p); return s > 0.25 && s < 1.5 ? { at: p, turn: a + Math.PI } : null }
+      corner.add('signpost', 1.2, edge, undefined, 40)
+      if (!corner.items.length) continue
+      corner.add('lamp', 1.2, edge, undefined, 30)
+      kept.push(at)
+      out.push([`w${kept.length}`, corner.items])
+    }
+    return out
   }
 
   /** Banks of rivers and the coast near houses, piece by piece. */

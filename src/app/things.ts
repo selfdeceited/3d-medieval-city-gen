@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { thingModel } from '../build/things/models.ts'
 import { circlesOf, thing, type PlacedThing, type ThingKind } from '../core/things.ts'
+import { Signs } from './signs.ts'
 import { surface } from './textures.ts'
 
 /** Metres from the eye within which things of each size class are drawn. */
@@ -24,13 +25,16 @@ export class Things {
   private readonly batches = new Map<string, Batch>()
   private readonly places = new Map<string, number[]>()
   private readonly bins = new Map<string, Blocker[]>()
-  private readonly material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })
+  readonly material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })
   private readonly eye = new THREE.Vector3(Infinity, 0, 0)
   private readonly models = new Map<string, THREE.BufferGeometry>()
+  readonly signs: Signs
   private readonly toGeometry: (a: ReturnType<typeof thingModel>) => THREE.BufferGeometry
 
   constructor(night: { value: number }, toGeometry: (a: ReturnType<typeof thingModel>) => THREE.BufferGeometry) {
     this.toGeometry = toGeometry
+    this.signs = new Signs(night)
+    this.group.add(this.signs.mesh)
     const { map, normalMap } = surface('planks')
     this.material.map = map
     this.material.normalMap = normalMap
@@ -47,6 +51,7 @@ export class Things {
   show(list: readonly PlacedThing[]): void {
     this.list = list
     this.prepare(list)
+    this.signs.show(list)
     this.top = list.reduce((m, t) => Math.max(m, t.z), 0)
     this.places.clear()
     this.bins.clear()
@@ -121,6 +126,7 @@ export class Things {
   hit(ray: THREE.Raycaster): { thing: PlacedThing; distance: number } | null {
     const hit = ray.intersectObjects(this.group.children.filter(o => o.visible), false)[0]
     if (!hit) return null
+    if (hit.object === this.signs.mesh) return { thing: this.signs.owner(hit.faceIndex!), distance: hit.distance }
     const b = [...this.batches.values()].find(x => x.mesh === hit.object)!
     return { thing: this.list[b.shown[hit.instanceId!]!]!, distance: hit.distance }
   }

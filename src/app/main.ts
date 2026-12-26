@@ -7,6 +7,7 @@ import { writeProject } from '../core/project.ts'
 import { FREE_PLACE, houseOf, placeTitle, thing, type Thing, type ThingKind } from '../core/things.ts'
 import { isKind, KINDS, type Kind } from '../core/trades.ts'
 import { Card } from './card.ts'
+import { Compass } from './compass.ts'
 import { cityDialog, fromFile, sample, type Source } from './cities.ts'
 import { Engine } from './engine.ts'
 import { plural } from './form.ts'
@@ -23,6 +24,13 @@ const options = structuredClone(PRESETS.find(p => p.id === query.get('preset'))?
 const scene = new CityScene($<HTMLCanvasElement>('#view')), engine = new Engine(scene, options)
 
 const walk = new Walk(scene), notice = $('#notice'), busy = $('#busy')
+const compass = new Compass($('#compass')), compassButton = $<HTMLButtonElement>('#toggle-compass')
+let guided = true
+const showCompass = () => { compassButton.hidden = !walk.active; compassButton.setAttribute('aria-pressed', String(guided)); compass.shown = walk.active && guided }
+// The mouse belongs to the view while walking, so there is a key as well.
+window.addEventListener('keydown', e => { if (e.code === 'KeyC' && walk.active && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) compassButton.click() })
+compassButton.onclick = () => { guided = !guided; showCompass(); $('#view').focus() }
+scene.onFrame = () => { if (walk.at && guided) compass.update(walk.at, walk.facing) }
 const warn = (message: string) => { notice.querySelector('p')!.textContent = message; notice.hidden = false }
 notice.querySelector('button')!.onclick = () => { notice.hidden = true }
 let busyTimer = 0
@@ -37,6 +45,7 @@ engine.onBuilt = ms => {
   showCounts()
   card.refresh()
   walk.settle(engine.info!.plots)
+  compass.set(engine.info!, engine.goals)
   $<HTMLButtonElement>('#walk').disabled = false
   const v = query.get('view')?.split(',').map(Number)
   if (v?.length === 6 && !('built' in window)) scene.lookFrom(new THREE.Vector3(v[0], v[2], -v[1]!), new THREE.Vector3(v[3], v[5], -v[4]!), false)
@@ -240,6 +249,7 @@ walk.onChange = on => {
   if (on) hintTimer = window.setTimeout(() => $('#walk-hint').classList.add('gone'), 9000)
   forward.hidden = !on || !matchMedia('(pointer: coarse)').matches
   if (!on) card.close()
+  showCompass()
   inset()
 }
 const hold = (on: boolean) => { walk.forward = on; forward.toggleAttribute('data-held', on) }

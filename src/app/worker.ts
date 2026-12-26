@@ -2,6 +2,7 @@ import { buildCity, patchCity, type Built } from '../build/index.ts'
 import { doorEdge } from '../build/buildings/house.ts'
 import { tidy } from '../build/buildings/plan.ts'
 import { ThingLayer, trunksOf, Ways } from '../build/things/lay.ts'
+import { Guide, type Goal } from '../build/things/guide.ts'
 import { pierHalf } from '../build/environment/props.ts'
 import { Frame } from '../build/environment/frame.ts'
 import { paintGround } from '../build/environment/paint.ts'
@@ -23,7 +24,7 @@ const WHOLE_MAP = 2048
 const TOWN_MASK = 2048
 const WHOLE_MASK = 1024
 let first: Ask, second: Ask, tiles: Promise<Uint8Array>
-interface Current { city: City; grid: GroundGrid; last: Built | null; masks: Promise<[StreetMask, StreetMask]>; trunks: ReturnType<typeof trunksOf>; layer: ThingLayer | null; layerKey: string; laid: string }
+interface Current { city: City; grid: GroundGrid; last: Built | null; masks: Promise<[StreetMask, StreetMask]>; trunks: ReturnType<typeof trunksOf>; layer: ThingLayer | null; guide: Guide | null; layerKey: string; laid: string }
 let current: Current | null = null
 const send = (r: Response, transfer: Transferable[] = []) => self.postMessage(r, { transfer })
 
@@ -44,7 +45,7 @@ function load(id: number, name: string, text: string): void {
   // The grid is rounded up to whole cells; paint and plant right up to its edge.
   city.extent = { minX: grid.x0, minY: grid.y0, maxX: grid.x0 + (grid.nx - 1) * grid.cell, maxY: grid.y0 + (grid.ny - 1) * grid.cell }
   // Assigned only after everything succeeded, so a bad file leaves the previous city usable.
-  current = { city, grid, last: null, masks: masksOf(city, grid), trunks: [], layer: null, layerKey: '', laid: '' }
+  current = { city, grid, last: null, masks: masksOf(city, grid), trunks: [], layer: null, guide: null, layerKey: '', laid: '' }
   const reach = city.houses.map(h => dist(h.centre, city.centre)).sort((a, b) => a - b)
   const { shore: _, ...shape } = grid
   send({
@@ -57,6 +58,7 @@ function load(id: number, name: string, text: string): void {
         return { ring: h.ring, centre: h.centre, door: lerp(a, b, 0.5), front: outward(a, b), district: h.district, role: h.role }
       }),
       spots: spotsOf(city),
+      lanterns: city.circuits.flatMap(c => c.gates).flatMap(g => { const f = new Frame(g.pos, g.dir), y = g.roadWidth / 2 + 0.9; return [y, -y].map(s => { const [a, b] = f.pt(4.6, s); return { x: a, y: b, z: 3.9 } }) }),
     },
   })
 }
@@ -105,17 +107,23 @@ async function buildModels({ id, options, edits, paint, fresh, tiled }: Extract<
 }
 
 /** Things for the current look of the city; null when they stay as they are. */
-async function layThings({ options, edits, fresh }: Extract<Request, { type: 'build' }>, mine: Current): Promise<PlacedThing[] | null> {
+async function layThings({ options, edits, fresh }: Extract<Request, { type: 'build' }>, mine: Current): Promise<{ list: PlacedThing[]; goals: Goal[] } | null> {
   const { city, grid, masks } = mine, { ground, kinds } = mine.last!, { seed, land, environment: { relief, trees } } = options
   const layerKey = JSON.stringify([seed, relief, land, options.roads.width]), districts = Object.entries(edits.districts).map(([k, e]) => [k, e.things ?? 1]).filter(([, n]) => n !== 1)
   const laid = JSON.stringify([layerKey, trees, options.things, edits.places, districts, kinds])
   if (laid === mine.laid && !fresh) return null
   if (!mine.layer || mine.layerKey !== layerKey) {
-    mine.layer = new ThingLayer(city, ground, new Ways((await masks)[0], townBox(grid)), options)
+    const ways = new Ways((await masks)[0], townBox(grid))
+    mine.layer = new ThingLayer(city, ground, ways, options)
+    // Streets run the same on any land.
+    mine.guide ??= new Guide(city, ground, ways)
     mine.layerKey = layerKey
   }
   mine.laid = laid
-  return mine.layer.lay(kinds, options, edits, mine.trunks)
+  const list = mine.layer.lay(kinds, options, edits, mine.trunks), guide = mine.guide!
+  guide.aim(kinds)
+  guide.label(list)
+  return { list, goals: guide.goals }
 }
 
 type Ask = <T extends GroundResponse>(m: GroundRequest) => Promise<T>

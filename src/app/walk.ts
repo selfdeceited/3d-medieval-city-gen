@@ -48,6 +48,8 @@ export class Walk {
   }
 
   get active(): boolean { return this.walker !== null }
+  /** Direction of sight on the map, radians from east. */
+  get facing(): number { return this.turn }
   get at(): Pt | null { return this.walker?.at ?? null }
 
   /** Stands on the free spot nearest to `near`, looking at `to`. False when there is none. */

@@ -57,7 +57,9 @@ export interface Thing {
   up?: number
 }
 /** A thing in the finished city: which place it belongs to and the height of its foot. */
-export interface PlacedThing extends Thing { place: string; z: number }
+export interface PlacedThing extends Thing { place: string; z: number; arms?: Arm[] }
+/** Board of a signpost: where it points, radians from east. */
+export interface Arm { text: string; turn: number }
 
 /** Circles that cover the footprint. */
 export function circlesOf({ kind, x, y, turn }: Thing): { at: Pt; r: number }[] {
@@ -68,9 +70,9 @@ export function circlesOf({ kind, x, y, turn }: Thing): { at: Pt; r: number }[] 
 }
 
 /** Place keys: a letter for the sort of place and its number on the map. */
-const PLACES = { h: 'Здание', p: 'Причал', s: 'Площадь', g: 'Ворота', r: 'Дорога', b: 'Берег реки', c: 'Берег моря', f: 'Поле', k: 'Парк', x: 'Отдельные предметы' } as const
+const PLACES = { h: 'Здание', p: 'Причал', s: 'Площадь', g: 'Ворота', r: 'Дорога', b: 'Берег реки', c: 'Берег моря', f: 'Поле', k: 'Парк', w: 'Перекрёсток', x: 'Отдельные предметы' } as const
 export const FREE_PLACE = 'x0'
-export const isPlace = (key: string): boolean => /^[hpsgrbcfkx]\d{1,6}(-\d{1,6})?$/.test(key)
+export const isPlace = (key: string): boolean => /^[hpsgrbcfkwx]\d{1,6}(-\d{1,6})?$/.test(key)
 export const houseOf = (key: string): number | null => (key[0] === 'h' ? Number(key.slice(1)) : null)
 export function placeTitle(key: string): string {
   const title = PLACES[key[0] as keyof typeof PLACES] ?? '', n = Number(key.slice(1))

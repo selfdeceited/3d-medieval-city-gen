@@ -64,6 +64,7 @@ const GROUPS: { id?: string; title: string; open?: boolean; controls: Control[] 
   },
   { id: 'land', title: 'Рельеф', controls: [] },
   { id: 'things', title: 'Предметы', controls: [] },
+  { id: 'night', title: 'Ночь', controls: [factor('night.lamps', 'Свет фонарей и огня'), share('night.dark', 'Темнота')] },
   {
     title: 'Окружение', controls: [
       share('environment.trees', 'Деревья'),
@@ -97,7 +98,7 @@ export interface Panel {
 
 /** Builds the settings panel. Every change produces a fresh copy of the options. */
 export function settingsPanel(root: HTMLElement, initial: StyleOptions, { changed, find, dropEdits, ...act }: PanelActions): Panel {
-  const presetOf = (o: StyleOptions) => PRESETS.find(p => JSON.stringify({ ...p.options, seed: 0, things: 0, land: 0 }) === JSON.stringify({ ...o, seed: 0, things: 0, land: 0 }))
+  const presetOf = (o: StyleOptions) => PRESETS.find(p => JSON.stringify({ ...p.options, seed: 0, things: 0, land: 0, night: 0 }) === JSON.stringify({ ...o, seed: 0, things: 0, land: 0, night: 0 }))
   let options = structuredClone(initial), preset = presetOf(initial) ?? PRESETS[0]!
   const emit = () => changed(structuredClone(options))
   const form = new Form({ get: path => read(options, path), set: (path, value) => {
@@ -119,7 +120,7 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
     [share('environment.relief', 'Мелкие холмы'), () => true],
   ] as [Control, () => boolean][]).map(([c, when]) => [form.control(c), when]), noCastle = el('p', { className: 'note' }, 'В этом городе нет цитадели, поэтому холма под замком тоже нет.')
   const showLand = () => { for (const [row, when] of land) row.hidden = !when(); noCastle.hidden = citadel }
-  const buttons = PRESETS.map(p => el('button', { type: 'button', onclick: () => { preset = p; useOptions({ ...p.options, seed: options.seed, things: options.things, land: options.land }) } }, p.title)), hint = el('p', { className: 'preset-hint' })
+  const buttons = PRESETS.map(p => el('button', { type: 'button', onclick: () => { preset = p; useOptions({ ...p.options, seed: options.seed, things: options.things, land: options.land, night: options.night }) } }, p.title)), hint = el('p', { className: 'preset-hint' })
   const refresh = () => { hint.textContent = preset.hint; buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(PRESETS[i] === preset))); form.refresh(); showLand() }
   const useOptions = (o: StyleOptions) => { options = structuredClone(o); refresh(); emit() }
 

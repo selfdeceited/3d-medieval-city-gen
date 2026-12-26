@@ -7,6 +7,7 @@ import type { GroundGrid } from '../core/ground.ts'
 import type { Pt, Ring } from '../core/geom.ts'
 import { CELL, offsetRing, type MaterialId, type MeshArrays, type MeshPart } from '../core/mesh.ts'
 import type { StyleOptions } from '../core/options.ts'
+import { Lamplight, lightsOf } from './lamplight.ts'
 import { Pavement, roadTextures } from './pavement.ts'
 import type { CityInfo, GroundMaps, RoadData } from './protocol.ts'
 import type { PlacedThing } from '../core/things.ts'
@@ -46,6 +47,9 @@ export class CityScene {
   private groundMaps: { town: THREE.Texture; all: THREE.Texture } | null = null
   private readonly pavement = new Pavement()
   readonly things = new Things(this.night, geometry)
+  private readonly lamps = new Lamplight()
+  private mood: StyleOptions['night'] = { lamps: 1, dark: 0.5 }
+  private town = { x: 0, y: 0, w: 1, h: 1 }
   private info: CityInfo | null = null
   private hour = 15
   private dirty = true
@@ -76,6 +80,8 @@ export class CityScene {
     this.staging.overrideMaterial = new THREE.MeshBasicMaterial()
     this.root.rotation.x = -Math.PI / 2
     this.root.add(this.city, this.things.group)
+    this.lamps.shine(this.things.material)
+    this.lamps.shine(this.things.signs.mesh.material)
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 16), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, depthTest: false,
       uniforms: { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, below: { value: new THREE.Color() } },
@@ -128,6 +134,7 @@ export class CityScene {
             .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= night * smoothstep(0.02, 0.06, vColor.r - vColor.b);')
         }
       }
+      this.lamps.shine(m)
       this.materials.set(id, m)
     }
     return m
@@ -180,11 +187,14 @@ export class CityScene {
       for (const t of ready.all) { this.renderer.initTexture(t); await new Promise(requestAnimationFrame) }
       this.pavement.use(ready)
     }
-    this.styleRoads(options)
+    this.style(options)
+    const { x0, y0, cell, town: [i0, j0, i1, j1] } = shape
+    this.town = { x: x0 + i0 * cell, y: y0 + j0 * cell, w: (i1 - i0) * cell, h: (j1 - j0) * cell }
     if (!this.terrain?.matches(shape, heights)) {
       const old = this.terrain, { x, z } = this.controls.target, before = this.foreign ? null : old?.height(x, -z)
       this.terrain = new Terrain(shape, heights, this.pavement)
       this.root.add(this.terrain.group)
+      this.terrain.materials.forEach(m => { this.lamps.shine(m) })
       if (old) { this.root.remove(old.group); old.dispose() }
       // The view rises and sinks together with the land below it.
       this.foreign = false
@@ -208,6 +218,8 @@ export class CityScene {
 
   showThings(list: readonly PlacedThing[]): void {
     this.things.show(list)
+    const gates = (this.info?.lanterns ?? []).map(l => ({ x: l.x, y: l.y, z: this.ground(l.x, l.y) + l.z, power: 0.9 }))
+    this.lamps.bake(this.renderer, list.length || !this.foreign ? [...lightsOf(list), ...gates] : [], this.pavement.around, this.town)
     this.dirty = true
   }
 
@@ -217,7 +229,9 @@ export class CityScene {
   /** True when the paving tiles are on the GPU. */
   get tiled(): boolean { return this.pavement.tiled }
 
-  styleRoads(options: StyleOptions): void {
+  /** Everything that needs no new models: roads, snow and the night. */
+  style(options: StyleOptions): void {
+    this.mood = options.night
     this.pavement.style(options, this.info?.roadWidth ?? 8)
     this.dirty = true
   }
@@ -348,6 +362,7 @@ export class CityScene {
   private trees({ kind, data }: TreeBatch): THREE.InstancedMesh {
     let material = this.materials.get('tree')
     if (!material) this.materials.set('tree', (material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })))
+    this.lamps.shine(material)
     const n = data.length / 6, mesh = new THREE.InstancedMesh(geometry(treeGeometry(kind)), material, n)
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 0, 1), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color()
     for (let i = 0; i < n; i++) {
@@ -422,12 +437,14 @@ export class CityScene {
 
   private light(): void {
     const d = daylight(this.hour), target = this.controls.target
-    this.sun.color.copy(d.sunColour); this.sun.intensity = d.sunIntensity
-    this.sky.color.copy(d.skyColour); this.sky.groundColor.copy(d.groundColour); this.sky.intensity = d.skyIntensity
+    const dim = 1 - this.mood.dark * 0.85 * d.night
+    this.sun.color.copy(d.sunColour); this.sun.intensity = d.sunIntensity * dim
+    this.lamps.power = this.mood.lamps * d.night
+    this.sky.color.copy(d.skyColour); this.sky.groundColor.copy(d.groundColour); this.sky.intensity = d.skyIntensity * dim
     // Up close the same glow would burn out the window bars.
     this.night.value = d.night * (this.onFoot ? 0.9 : 2.4)
     const u = this.dome.material.uniforms
-    u.top!.value.copy(d.top); u.horizon!.value.copy(d.horizon); u.below!.value.copy(d.below)
+    u.top!.value.copy(d.top).multiplyScalar(dim); u.horizon!.value.copy(d.horizon).multiplyScalar(dim); u.below!.value.copy(d.below).multiplyScalar(dim)
     if (!this.info) return
     // The shadow box follows the view: sharp up close, whole city from afar.
     const e = this.info.extent, whole = Math.hypot(e.maxX - e.minX, e.maxY - e.minY) / 2

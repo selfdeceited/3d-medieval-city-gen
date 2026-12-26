@@ -1,11 +1,12 @@
 import type { HouseFact } from '../build/buildings/house.ts'
 import { noEdits, type Edits } from '../core/edits.ts'
 import { defaultOptions, type StyleOptions } from '../core/options.ts'
+import type { Goal } from '../build/things/guide.ts'
 import type { CityInfo, Request, Response } from './protocol.ts'
 import type { CityScene, Shape } from './scene.ts'
 
-/** The worker uses only the width of roads, to keep things off them; the scene draws the rest and the snow at once. */
-const forWorker = (o: StyleOptions): StyleOptions => ({ ...o, roads: { ...defaultOptions().roads, width: o.roads.width }, land: { ...o.land, snow: 0 } })
+/** The worker uses only the width of roads, to keep things off them; the scene draws the rest, the snow and the night at once. */
+const forWorker = (o: StyleOptions): StyleOptions => ({ ...o, roads: { ...defaultOptions().roads, width: o.roads.width }, land: { ...o.land, snow: 0 }, night: defaultOptions().night })
 
 export interface Look { options: StyleOptions; edits: Edits }
 
@@ -18,6 +19,8 @@ export class Engine {
   /** What stands on every plot now, by building id. */
   facts = new Map<number, HouseFact>()
   info: CityInfo | null = null
+  /** Places that signposts and the compass lead to. */
+  goals: Goal[] = []
   private shape: Shape | null = null
   private sequence = 0
   private fresh = true
@@ -60,8 +63,8 @@ export class Engine {
   restyle(options: StyleOptions, edits = this.edits): void {
     this.options = options
     this.edits = edits
-    // Roads are drawn by the scene, so they change at once.
-    this.scene.styleRoads(options)
+    // Roads and light are drawn by the scene, so they change at once.
+    this.scene.style(options)
     if (this.shape && this.wanted() !== this.asked) this.build()
   }
 
@@ -108,7 +111,7 @@ export class Engine {
     else if (this.shape && m.id === this.sequence) {
       try {
         if (m.type === 'things') {
-          if (m.things) this.scene.showThings(m.things)
+          if (m.things) { this.goals = m.things.goals; this.scene.showThings(m.things.list) }
           this.onBuilt?.(m.ms)
         } else if (m.type === 'patched') this.scene.replaceHouses(m.cells, m.houses)
         else await this.scene.showMeshes(m.meshes, this.shape, m.heights, m.maps, m.roads, this.options)

@@ -84,6 +84,8 @@ export class Terrain {
     this.water.color.set(water)
   }
 
+  get materials(): THREE.Material[] { return [this.town, this.around, this.water] }
+
   dispose(): void {
     this.group.traverse(o => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose() } })
   }
