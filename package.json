@@ -1,0 +1,30 @@
+{
+  "name": "city-upscale-3d",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Turns Medieval Fantasy City Generator maps into interactive 3D cities",
+  "engines": {
+    "node": ">=22.20.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "start": "vite build && vite preview",
+    "check": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "earcut": "^3.3.0",
+    "playwright-core": "^1.66.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@fission-ai/openspec": "^2.4.2",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

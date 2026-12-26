@@ -1,0 +1,9 @@
+schema: spec-driven
+skillsScope: project
+
+context: |
+  Artifacts are written in Russian; keep SHALL/MUST and GIVEN/WHEN/THEN in English for the validator.
+  Code, identifiers and code comments are in English; UI text is in Russian.
+  Input cities come from watabou's Medieval Fantasy City Generator (MFCG). Its source is GPL-3.0:
+  never copy or port its code. Exported maps may be used freely.
+  Autonomous decisions are logged in DECISIONS.md at the repository root.

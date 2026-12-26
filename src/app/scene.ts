@@ -1,0 +1,245 @@
+import * as THREE from 'three'
+import { MapControls } from 'three/examples/jsm/controls/MapControls.js'
+import { treeGeometry } from '../build/environment/treeGeometry.ts'
+import type { CityMeshes, TreeBatch } from '../build/result.ts'
+import type { GroundGrid } from '../core/ground.ts'
+import { CELL, type MaterialId, type MeshArrays } from '../core/mesh.ts'
+import type { StyleOptions } from '../core/options.ts'
+import type { CityInfo, GroundMaps } from './protocol.ts'
+import { daylight } from './sky.ts'
+import { terrainMeshes } from './terrain.ts'
+import { surface } from './textures.ts'
+
+const DETAIL_RANGE = 620
+const ROUGHNESS: Partial<Record<MaterialId, number>> = { glass: 0.25, metal: 0.45, slate: 0.7, tile: 0.85 }
+
+export type Shape = Omit<GroundGrid, 'shore'>
+
+export class CityScene {
+  readonly camera = new THREE.PerspectiveCamera(42, 1, 1, 12000)
+  readonly controls: MapControls
+  readonly renderer: THREE.WebGLRenderer
+  private readonly scene = new THREE.Scene()
+  /** Model space is z-up; see core/mesh.ts. */
+  private readonly root = new THREE.Group()
+  private readonly sun = new THREE.DirectionalLight()
+  private readonly sky = new THREE.HemisphereLight()
+  private readonly dome: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>
+  private readonly materials = new Map<string, THREE.MeshStandardMaterial>()
+  private readonly night = { value: 0 }
+  private details: { mesh: THREE.Mesh; centre: THREE.Vector3 }[] = []
+  private city = new THREE.Group()
+  private land = new THREE.Group()
+  private groundMaps: { town: THREE.Texture; all: THREE.Texture } | null = null
+  private info: CityInfo | null = null
+  private hour = 15
+  private dirty = true
+  private flight: { from: THREE.Vector3; to: THREE.Vector3; fromTarget: THREE.Vector3; toTarget: THREE.Vector3; start: number } | null = null
+  onFrame: ((ms: number) => void) | null = null
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', reversedDepthBuffer: true })
+    this.renderer.toneMapping = THREE.NeutralToneMapping
+    this.renderer.shadowMap.enabled = true
+    this.renderer.shadowMap.type = THREE.PCFShadowMap
+    this.renderer.shadowMap.autoUpdate = false
+    this.sun.castShadow = true
+    this.sun.shadow.mapSize.set(4096, 4096)
+    this.sun.shadow.bias = -0.0004
+    this.root.rotation.x = -Math.PI / 2
+    this.root.add(this.city, this.land)
+    this.dome = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 16), new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, depthTest: false,
+      uniforms: { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, below: { value: new THREE.Color() } },
+      vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `varying vec3 vDir; uniform vec3 top, horizon, below;
+        void main(){ float h = normalize(vDir).y; vec3 c = h > 0.0 ? mix(horizon, top, pow(h, 0.55)) : mix(horizon, below, pow(-h, 0.45));
+        gl_FragColor = vec4(c, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        }`,
+    }))
+    this.dome.renderOrder = -1
+    this.dome.frustumCulled = false
+    this.scene.add(this.root, this.sun, this.sun.target, this.sky, this.dome)
+    this.controls = new MapControls(this.camera, canvas)
+    this.controls.enableDamping = true
+    this.controls.dampingFactor = 0.12
+    this.controls.zoomToCursor = true
+    this.controls.minDistance = 12
+    this.controls.maxPolarAngle = Math.PI * 0.492
+    this.controls.addEventListener('change', () => { this.dirty = true })
+    this.controls.addEventListener('start', () => { this.flight = null })
+    new ResizeObserver(() => this.resize()).observe(canvas)
+    this.resize()
+    let last = performance.now()
+    this.renderer.setAnimationLoop(now => { this.frame(now); this.onFrame?.(now - last); last = now })
+  }
+
+  private resize(): void {
+    const { clientWidth: w, clientHeight: h } = this.renderer.domElement
+    if (!w || !h) return
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5))
+    this.renderer.setSize(w, h, false)
+    this.camera.aspect = w / h
+    this.camera.updateProjectionMatrix()
+    this.dirty = true
+  }
+
+  private material(id: MaterialId): THREE.MeshStandardMaterial {
+    let m = this.materials.get(id)
+    if (!m) {
+      const { map, normalMap } = surface(id)
+      m = new THREE.MeshStandardMaterial({ map, normalMap, vertexColors: true, roughness: ROUGHNESS[id] ?? 0.95, metalness: id === 'metal' ? 0.6 : 0 })
+      if (id === 'glass') {
+        m.emissive.set('#ffb35c')
+        m.onBeforeCompile = s => {
+          s.uniforms.night = this.night
+          s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float night;')
+            .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= night * smoothstep(0.02, 0.06, vColor.r - vColor.b);')
+        }
+      }
+      this.materials.set(id, m)
+    }
+    return m
+  }
+
+  showCity(info: CityInfo): void {
+    this.info = info
+    this.overview(false)
+  }
+
+  showMeshes(meshes: CityMeshes, shape: Shape, heights: Float32Array, maps: GroundMaps | null, options: StyleOptions): void {
+    this.city.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); if (o instanceof THREE.InstancedMesh) o.dispose() })
+    this.city.clear()
+    this.details = []
+    for (const p of meshes.parts) {
+      const mesh = new THREE.Mesh(geometry(p), this.material(p.material))
+      mesh.castShadow = p.layer === 'base'
+      mesh.receiveShadow = true
+      this.city.add(mesh)
+      if (p.layer === 'detail') {
+        const [x, y] = p.cell.split(',').map(Number) as [number, number]
+        this.details.push({ mesh, centre: new THREE.Vector3((x + 0.5) * CELL, 0, -(y + 0.5) * CELL) })
+      }
+    }
+    for (const t of meshes.trees) if (t.data.length) this.city.add(this.trees(t))
+    if (maps) {
+      this.groundMaps?.town.dispose()
+      this.groundMaps?.all.dispose()
+      this.groundMaps = { town: groundTexture(maps.town), all: groundTexture(maps.all) }
+    }
+    this.land.traverse(o => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose() } })
+    this.land.clear()
+    this.land.add(...terrainMeshes(shape, heights, this.groundMaps!, options.environment.waterColour))
+    this.dirty = true
+  }
+
+  private trees({ kind, data }: TreeBatch): THREE.InstancedMesh {
+    let material = this.materials.get('tree')
+    if (!material) this.materials.set('tree', (material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })))
+    const n = data.length / 6, mesh = new THREE.InstancedMesh(geometry(treeGeometry(kind)), material, n)
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 0, 1), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color()
+    for (let i = 0; i < n; i++) {
+      const [x, y, z, k, r, tint] = data.subarray(i * 6, i * 6 + 6) as unknown as [number, number, number, number, number, number]
+      mesh.setMatrixAt(i, m.compose(p.set(x, y, z), q.setFromAxisAngle(up, r), s.setScalar(k)))
+      mesh.setColorAt(i, c.setHSL(0.2 + tint * 0.1, 0.18 + tint * 0.2, 0.78 + tint * 0.16))
+    }
+    mesh.castShadow = mesh.receiveShadow = true
+    return mesh
+  }
+
+  setHour(hour: number): void {
+    this.hour = hour
+    this.dirty = true
+  }
+
+  /** Frames the whole built-up area. */
+  overview(animate = true): void {
+    if (!this.info) return
+    const { centre, radius } = this.info
+    const target = new THREE.Vector3(centre[0], 0, -centre[1])
+    const fit = radius / Math.tan((this.camera.fov * Math.PI) / 360) / Math.min(1, this.camera.aspect)
+    this.lookFrom(target.clone().add(new THREE.Vector3(-0.35, 0.72, 0.85).normalize().multiplyScalar(fit * 1.12)), target, animate)
+    this.controls.maxDistance = fit * 3
+  }
+
+  lookFrom(position: THREE.Vector3, target: THREE.Vector3, animate: boolean): void {
+    if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.flight = { from: this.camera.position.clone(), to: position, fromTarget: this.controls.target.clone(), toTarget: target, start: performance.now() }
+      return
+    }
+    this.camera.position.copy(position)
+    this.controls.target.copy(target)
+    this.controls.update()
+    this.dirty = true
+  }
+
+  private frame(now: number): void {
+    if (this.flight) {
+      const f = this.flight, t = Math.min(1, (now - f.start) / 900), k = 1 - (1 - t) ** 3
+      this.camera.position.lerpVectors(f.from, f.to, k)
+      this.controls.target.lerpVectors(f.fromTarget, f.toTarget, k)
+      if (t === 1) this.flight = null
+      this.dirty = true
+    }
+    this.controls.update()
+    if (!this.dirty) return
+    this.dirty = false
+    this.light()
+    const eye = this.camera.position
+    for (const d of this.details) d.mesh.visible = Math.hypot(d.centre.x - eye.x, eye.y, d.centre.z - eye.z) < DETAIL_RANGE + CELL / 2
+    this.dome.position.copy(eye)
+    this.camera.near = Math.max(0.3, this.camera.position.distanceTo(this.controls.target) / 200)
+    this.camera.updateProjectionMatrix()
+    this.renderer.render(this.scene, this.camera)
+  }
+
+  private light(): void {
+    const d = daylight(this.hour), target = this.controls.target
+    this.sun.color.copy(d.sunColour); this.sun.intensity = d.sunIntensity
+    this.sky.color.copy(d.skyColour); this.sky.groundColor.copy(d.groundColour); this.sky.intensity = d.skyIntensity
+    this.night.value = d.night * 2.4
+    const u = this.dome.material.uniforms
+    u.top!.value.copy(d.top); u.horizon!.value.copy(d.horizon); u.below!.value.copy(d.below)
+    if (!this.info) return
+    // The shadow box follows the view: sharp up close, whole city from afar.
+    const e = this.info.extent, whole = Math.hypot(e.maxX - e.minX, e.maxY - e.minY) / 2
+    const r = Math.min(whole, Math.max(90, this.camera.position.distanceTo(target) * 1.15)), s = this.sun.shadow.camera
+    const centre = r >= whole ? new THREE.Vector3((e.minX + e.maxX) / 2, 0, -(e.minY + e.maxY) / 2) : target.clone().setY(0)
+    const step = (r * 2) / 256
+    centre.set(Math.round(centre.x / step) * step, 0, Math.round(centre.z / step) * step)
+    this.sun.target.position.copy(centre)
+    this.sun.position.copy(centre).addScaledVector(d.direction, whole + 400)
+    s.left = s.bottom = -r; s.right = s.top = r; s.near = 1; s.far = (whole + 400) * 2
+    s.updateProjectionMatrix()
+    this.sun.shadow.normalBias = (r / 4096) * 2.2
+    this.renderer.shadowMap.needsUpdate = true
+  }
+}
+
+function groundTexture(image: ImageBitmap): THREE.Texture {
+  const t = new THREE.Texture(image)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.anisotropy = 16
+  t.flipY = false
+  t.needsUpdate = true
+  return t
+}
+
+function geometry(a: MeshArrays): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.BufferAttribute(a.positions, 3))
+  g.setAttribute('normal', new THREE.BufferAttribute(a.normals, 3, true))
+  g.setAttribute('uv', new THREE.BufferAttribute(a.uvs, 2))
+  g.setAttribute('color', new THREE.BufferAttribute(linear(a.colours), 3, true))
+  g.setIndex(new THREE.BufferAttribute(a.indices, 1))
+  return g
+}
+
+const LINEAR = Uint16Array.from({ length: 256 }, (_, i) => { const c = i / 255; return Math.round((c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4) * 65535) })
+function linear(srgb: Uint8Array): Uint16Array {
+  const out = new Uint16Array(srgb.length)
+  for (let i = 0; i < srgb.length; i++) out[i] = LINEAR[srgb[i]!]!
+  return out
+}
