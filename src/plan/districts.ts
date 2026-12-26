@@ -74,8 +74,10 @@ export function makeDistricts(site: Site, town: Town, roads: Road[], anchors: An
   // The street goes on to the next wall or road, further than the old wall did.
   const rings = town.rings.map(line => stretches(stretch(line, 60), p => inShape(p, now) && riverGap(site, p) > SETBACK).sort((a, b) => lengthOf(b) - lengthOf(a))[0] ?? line)
   for (const line of rings) roads.push({ kind: 'ring', line })
-  const taken = join([town.market], town.castle ? [town.castle] : [], site.banks, ...roads.map(r => band(r.line, WIDTH[r.kind], r.kind !== 'ring')))
-  const whole = areaOf(cut(now, taken)), size = whole / (4 + Math.sqrt(whole / 1e4) * 0.85), r = new Rng(seed, 8)
+  const taken = join([town.market], ...town.squares.map(s => [s]), town.castle ? [town.castle] : [], site.banks, ...roads.map(r => band(r.line, WIDTH[r.kind], r.kind !== 'ring')))
+  const whole = areaOf(cut(now, taken)), size = whole / (4 + Math.sqrt(whole / 1e4) * 0.85)
+  /** Chance belongs to the place, so a change at one end of the town leaves the streets at the other. */
+  const chance = (f: Shape) => { const c = middle(f[0]!); return new Rng(seed, 8, Math.round(c[0]), Math.round(c[1])) }
   const stageOf = (f: Shape): number => { const i = town.stages.findIndex(s => areaOf(common(f, s)) > 0.5 * areaOf(f)); return i < 0 ? town.stages.length - 1 : i }
   const nucleusOf = ([ring]: Shape): number => { const c = middle(ring!), votes = nuclei.map(() => 0); for (const p of ring!) for (const t of [0.15, 0.6]) votes[town.owner[site.grid.near(lerp(p, c, t))]!]!++; return votes.indexOf(Math.max(...votes)) }
   // A planned part follows the road that leads to it.
@@ -88,7 +90,7 @@ export function makeDistricts(site: Site, town: Town, roads: Road[], anchors: An
   const faces: Shape[] = [], queue = pieces(cut(now, taken))
   while (queue.length) {
     const f = queue.pop()!, a = areaOf(f), { goal, manner } = about(f)
-    const way = f.length > 1 ? open(f) : a > 1.75 * goal ? divide(f[0]!, r, manner) : null, kind = manner === 'crooked' ? 'lane' : 'street'
+    const way = f.length > 1 ? open(f) : a > 1.75 * goal ? divide(f[0]!, chance(f), manner) : null, kind = manner === 'crooked' ? 'lane' : 'street'
     if (!way) { faces.push(f); continue }
     roads.push({ kind, line: way })
     queue.push(...pieces(cut(f, band(stretch(way, 8), WIDTH[kind]))))
@@ -105,8 +107,8 @@ export function makeDistricts(site: Site, town: Town, roads: Road[], anchors: An
     groups = groups.filter(o => o !== small)
   }
   const round = (s: Shape) => { const c = middle(s[0]!), m = anchors.market; return (Math.atan2(c[0] - m[0], c[1] - m[1]) + 2 * Math.PI) % (2 * Math.PI) }
-  const quay = anchors.harbour?.at, port = quay && groups.map(g => ({ g, d: edgeDistance(quay, g.shape) })).sort((a, b) => a.d - b.d)[0]
-  const out = groups.sort((a, b) => a.stage - b.stage || round(a.shape) - round(b.shape)).map((g): District => ({ id: '', kind: port && port.g === g && port.d < 140 ? 'harbour' : g.planned ? 'planned' : g.stage < town.stages.length - 1 ? 'old' : 'new', stage: g.stage, nucleus: g.nucleus, shape: g.shape, area: g.area }))
+  const ports = new Set(anchors.harbours.map(h => groups.map(g => ({ g, d: edgeDistance(h.at, g.shape) })).sort((a, b) => a.d - b.d)[0]).filter(o => o && o.d < 140).map(o => o!.g))
+  const out = groups.sort((a, b) => a.stage - b.stage || round(a.shape) - round(b.shape)).map((g): District => ({ id: '', kind: ports.has(g) ? 'harbour' : g.planned ? 'planned' : g.stage < town.stages.length - 1 ? 'old' : 'new', stage: g.stage, nucleus: g.nucleus, shape: g.shape, area: g.area }))
   out.forEach((d, i) => { d.id = `${d.stage + 1}-${out.slice(0, i).filter(o => o.stage === d.stage).length + 1}` })
   const lanes = join([], ...roads.map(o => band(o.line, WIDTH[o.kind], true)))
   town.suburbs.map(s => cut(s, lanes)).filter(s => areaOf(s) > 500).sort((a, b) => round(a) - round(b)).forEach((shape, i) => out.push({ id: `s-${i + 1}`, kind: 'suburb', stage: town.stages.length, nucleus: nucleusOf(shape), shape, area: areaOf(shape) }))

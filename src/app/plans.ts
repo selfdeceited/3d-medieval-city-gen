@@ -1,8 +1,10 @@
 import { BriefError, defaultBrief, landOf, readBrief, RELIEFS, RIVERS, SEAS, SIDES, SITES, WALLS, type Brief, type Land, type Pinned, type Side } from '../plan/brief.ts'
 import { TOWNS } from '../plan/towns.ts'
 import type { DistrictKind } from '../plan/districts.ts'
+import type { Edit } from '../plan/edit.ts'
+import { edit, type Editor } from './draft.ts'
 import { el, plural } from './form.ts'
-import type { PlanAnswer, Shown } from './plans.worker.ts'
+import type { Job, PlanAnswer, Shown } from './plans.worker.ts'
 import './plans.css'
 
 const VARIANTS = 6
@@ -12,13 +14,23 @@ const sheet = $('#sheet'), one = $('#one'), fault = $('#fault')
 
 /** The address holds the whole brief, so a plan can be opened again. `seed` opens one plan, `from` a sheet of them. */
 const query = new URLSearchParams(location.search)
+/** Drafts changed by hand. They live in the browser, and the address of an open one holds all of it. */
+interface Draft { id: number; brief: Brief }
+let drafts: Draft[] = [], open: Draft | null = null, past: Brief[] = [], editor: Editor | null = null, pick: { key: string | null; focus: boolean } = { key: null, focus: false }
+const STORE = 'plan-drafts', KEEP = 12
+try { drafts = (JSON.parse(localStorage.getItem(STORE) ?? '[]') as Draft[]).filter(d => Number.isInteger(d.id)).map(d => ({ id: d.id, brief: readBrief(d.brief) })) } catch { drafts = [] }
+const same = (a: Brief, b: Brief) => JSON.stringify(a) === JSON.stringify(b)
+function store(): void { try { localStorage.setItem(STORE, JSON.stringify(drafts)) } catch { fault.textContent = 'Браузер не дал сохранить черновик. Его целиком хранит адрес страницы.' } }
+function newDraft(b: Brief): Draft { const d = { id: 1 + Math.max(0, ...drafts.map(o => o.id)), brief: b }; drafts = [...drafts, d].slice(-KEEP); store(); return d }
+
 let brief = defaultBrief(), chosen: number | null = null, from = 1 + Math.floor(Math.random() * 9000)
 try {
   const raw: Record<string, unknown> = {}
-  for (const [k, v] of query) if (k !== 'from') raw[k] = k === 'pins' || k === 'nuclei' ? JSON.parse(v) : v === 'true' ? true : v === 'false' ? false : /^\d+$/.test(v) ? Number(v) : v
+  for (const [k, v] of query) if (k !== 'from' && k !== 'draft') raw[k] = k === 'pins' || k === 'nuclei' ? JSON.parse(v) : v === 'true' ? true : v === 'false' ? false : /^\d+$/.test(v) ? Number(v) : v
   brief = readBrief(raw)
   if (query.has('seed')) chosen = brief.seed
   if (/^\d{1,8}$/.test(query.get('from') ?? '')) from = Number(query.get('from'))
+  if (query.has('draft')) { const b = readBrief(JSON.parse(query.get('draft')!)); open = drafts.find(d => same(d.brief, b)) ?? newDraft(b); chosen = null }
 } catch (e) { fault.textContent = e instanceof BriefError ? `Адрес не подходит. ${e.message}` : 'Адрес не подходит: условия записаны с ошибкой.' }
 
 function remember(): void {
@@ -28,31 +40,35 @@ function remember(): void {
   if (brief.nuclei) q.set('nuclei', JSON.stringify(brief.nuclei))
   q.set('from', String(from))
   if (chosen !== null) q.set('seed', String(chosen))
+  if (open) q.set('draft', JSON.stringify(open.brief))
   history.replaceState(null, '', `?${q}`)
 }
 
 // Plans are counted beside the page, a few at a time.
-const done = new Map<string, PlanAnswer>(), waiting = new Map<string, ((a: PlanAnswer) => void)[]>(), queue: { key: string; brief: Brief }[] = []
+const done = new Map<string, PlanAnswer>(), waiting = new Map<string, ((a: PlanAnswer) => void)[]>(), queue: Job[] = []
 const crew = Array.from({ length: Math.max(1, Math.min(3, navigator.hardwareConcurrency - 2)) }, () => ({ worker: new Worker(new URL('./plans.worker.ts', import.meta.url), { type: 'module' }), busy: false }))
 function next(): void {
-  for (const c of crew) { if (c.busy) continue; const job = queue.shift(); if (!job) return; c.busy = true; c.worker.postMessage(job) }
+  // The first worker remembers the plan being edited, so edits go to it.
+  crew.forEach((c, i) => { if (c.busy) return; const k = queue.findIndex(j => !j.edit || !i); if (k < 0) return; c.busy = true; c.worker.postMessage(queue.splice(k, 1)[0]) })
 }
 for (const c of crew) c.worker.onmessage = (e: MessageEvent<PlanAnswer>) => {
   c.busy = false
-  if (done.size > 60) done.delete(done.keys().next().value!)
+  if (done.size > 80) done.delete(done.keys().next().value!)
   done.set(e.data.key, e.data)
+  // An edited plan is the plan of its new brief.
+  if (!('error' in e.data)) done.set(JSON.stringify(e.data.settled), e.data)
   waiting.get(e.data.key)?.forEach(f => f(e.data))
   waiting.delete(e.data.key)
   next()
 }
-function ask(b: Brief): Promise<PlanAnswer> {
-  const key = JSON.stringify(b), ready = done.get(key)
+function ask(b: Brief, change?: Edit): Promise<PlanAnswer> {
+  const key = JSON.stringify(b) + (change ? JSON.stringify(change) : ''), ready = done.get(key)
   if (ready) return Promise.resolve(ready)
   return new Promise(ok => {
     const w = waiting.get(key)
     if (w) { w.push(ok); return }
     waiting.set(key, [ok])
-    queue.push({ key, brief: b })
+    queue.push({ key, brief: b, ...(change ? { edit: change } : {}) })
     next()
   })
 }
@@ -65,20 +81,25 @@ async function show(): Promise<void> {
   // Plans nobody waits for any more give way.
   for (const j of queue.splice(0)) waiting.delete(j.key)
   remember()
-  sheet.hidden = chosen !== null
-  one.hidden = chosen === null
+  const alone = open !== null || chosen !== null
+  sheet.hidden = alone
+  one.hidden = !alone
   Object.assign(document.body.dataset, { ready: '' })
-  if (chosen !== null) await showOne(chosen, mine); else await showSheet(mine)
+  if (alone) await showOne(mine); else await showSheet(mine)
   if (mine === round) document.body.dataset.ready = 'yes'
 }
 async function showSheet(mine: number): Promise<void> {
-  const cards = Array.from({ length: VARIANTS }, (_, i) => {
-    const seed = from + i, picture = el('span', { className: 'picture' }), text = el('span', { className: 'facts' }, 'Строится…')
-    return { seed, picture, text, card: el('button', { type: 'button', className: 'variant', ariaLabel: `Вариант ${seed}`, onclick: () => { chosen = seed; void show() } }, picture, el('span', { className: 'name' }, `Вариант ${seed}`), text) }
-  })
+  editor?.stop()
+  editor = null
+  one.replaceChildren()
+  const make = (name: string, b: Brief, go: () => void) => {
+    const picture = el('span', { className: 'picture' }), text = el('span', { className: 'facts' }, 'Строится…')
+    return { b, picture, text, card: el('button', { type: 'button', className: 'variant', ariaLabel: name, onclick: go }, picture, el('span', { className: 'name' }, name), text) }
+  }
+  const cards = [...[...drafts].reverse().map(d => make(`Черновик ${d.id}`, d.brief, () => enter(d, null))), ...Array.from({ length: VARIANTS }, (_, i) => make(`Вариант ${from + i}`, { ...brief, seed: from + i }, () => enter(null, from + i)))]
   sheet.replaceChildren(...cards.map(c => c.card))
-  await Promise.all(cards.map(async ({ seed, picture, text, card }) => {
-    const a = await ask({ ...brief, seed })
+  await Promise.all(cards.map(async ({ b, picture, text, card }) => {
+    const a = await ask(b)
     if (mine !== round) return
     if ('error' in a) { text.textContent = a.error; card.disabled = true; return }
     picture.innerHTML = a.small
@@ -86,21 +107,65 @@ async function showSheet(mine: number): Promise<void> {
     if (a.issues.length) text.append(el('span', { className: 'issue' }, a.issues[0]!.text))
   }))
 }
-async function showOne(seed: number, mine: number): Promise<void> {
-  const back = el('button', { type: 'button', onclick: () => { chosen = null; void show().then(() => sheet.querySelector<HTMLElement>(`[aria-label="Вариант ${seed}"]`)?.focus()) } }, 'К вариантам')
-  one.replaceChildren(back, el('p', {}, 'Строится…'))
-  const a = await ask({ ...brief, seed })
+/** Opens a draft or a variant. */
+function enter(draft: Draft | null, seed: number | null): void {
+  open = draft; chosen = seed; past = []; pick = { key: null, focus: false }
+  form()
+  void show()
+}
+async function showOne(mine: number): Promise<void> {
+  const name = open ? `Черновик ${open.id}` : `Вариант ${chosen}`, now = open?.brief ?? { ...brief, seed: chosen! }
+  const back = el('button', { type: 'button', id: 'back', onclick: () => { enter(null, null); sheet.querySelector<HTMLElement>(`[aria-label="${name}"]`)?.focus() } }, 'К вариантам')
+  // The old picture stays while the new plan is being built.
+  if (!one.childElementCount) one.replaceChildren(back, el('p', {}, 'Строится…'))
+  const a = await ask(now)
   if (mine !== round) return
+  editor?.stop()
+  editor = null
   if ('error' in a) { one.replaceChildren(back, el('p', {}, a.error)); return }
   const picture = el('div', { className: 'picture' }), f = a.facts, rows: [string, string][] = [['Население', f.population.toLocaleString('ru')], ['Площадь', hectares(f.hectares)], ['Жителей на гектар', String(Math.round(f.population / f.hectares))], ['Длина стен', f.wall ? `${Math.round(f.wall).toLocaleString('ru')} м` : 'нет'], ['Ворота', String(f.gates)]]
   picture.innerHTML = a.large
   const ages = ['Первая эпоха', 'Вторая эпоха', 'Третья эпоха'], centres = el('ul', { className: 'centres' }, ...a.nuclei.map(n => el('li', {}, el('span', {}, n.name), el('span', {}, ages[n.stage - 1]!))))
   const list = el('ul', { className: 'districts' }, ...a.districts.map(d => el('li', { onmouseenter: () => mark(d.id, true), onmouseleave: () => mark(d.id, false) }, el('b', {}, d.id), el('span', {}, KIND[d.kind]), el('span', {}, hectares(d.hectares)))))
   const mark = (id: string, on: boolean) => picture.querySelector(`[data-district="${id}"]`)?.classList.toggle('marked', on)
-  one.replaceChildren(picture, el('div', { className: 'about' }, back, el('h2', {}, `Вариант ${seed}`),
+  const steps = el('div', { className: 'steps' }, back)
+  if (open) {
+    const draft = open
+    steps.append(el('button', { type: 'button', id: 'undo', title: 'Ctrl+Z', disabled: !past.length, onclick: undo }, 'Отменить правку'), el('button', { type: 'button', id: 'drop-draft', onclick: () => { if (!confirm(`Удалить «${name}»? Вернуть его можно будет только по сохранённому адресу.`)) return; drafts = drafts.filter(d => d.id !== draft.id); store(); enter(null, null) } }, 'Удалить черновик'))
+  }
+  const about = el('div', { className: 'about' }, steps, el('h2', {}, name))
+  one.replaceChildren(picture, about)
+  const hand = editor = edit({ shown: a, picture, selected: pick.key, focus: pick.focus, send: (e, keep) => alter(a, e, keep) })
+  about.append(hand.note, hand.place, hand.tools,
     ...(a.issues.length ? [el('div', { className: 'issues' }, el('h3', {}, 'Не выполнено'), ...a.issues.map(i => el('p', {}, i.text)))] : []),
-    el('dl', {}, ...rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)])), el('h3', {}, 'Точки роста'), centres, el('h3', {}, 'Районы'), list))
+    el('dl', {}, ...rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)])), el('h3', {}, 'Точки роста'), centres, el('h3', {}, 'Районы'), list)
 }
+/** Changes the open plan. A variant becomes a draft with the first edit and itself stays on the sheet. */
+async function alter(a: Shown, e: Edit, keep: { key: string | null; known: string[] }): Promise<string | null> {
+  const mine = round, next = await ask(a.settled, e)
+  if (mine !== round) return ''
+  if ('error' in next) return next.error
+  past.push(a.settled)
+  const was = open
+  if (!open) open = newDraft(next.settled)
+  else { open.brief = next.settled; store() }
+  chosen = null
+  // What was added is selected at once.
+  pick = { key: keep.key === 'new' ? next.places.find(p => !keep.known.includes(p.key))?.key ?? null : keep.key, focus: true }
+  if (!was || e.do === 'town') form()
+  await show()
+  return null
+}
+function undo(): void {
+  const b = past.pop()
+  if (!open || !b) return
+  open.brief = b
+  store()
+  pick = { key: null, focus: false }
+  form()
+  void show()
+}
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === 'KeyZ' && open && !(e.target instanceof HTMLInputElement && e.target.type === 'text')) { e.preventDefault(); undo() } })
 
 let timer = 0
 /** A new brief shows on the sheet; a plan already open is built again with the same seed. */
@@ -110,7 +175,29 @@ function change(part: Partial<Brief>): void {
   clearTimeout(timer)
   timer = window.setTimeout(() => void show(), 180)
 }
+/** A draft keeps its land, so only the town on it can be changed here. */
+function draftForm(draft: Draft): void {
+  const f = $<HTMLFormElement>('#brief'), { brief: b } = draft, HIGH = Math.min(200000, Math.floor((((Math.PI * (1.4 * (b.ground ?? 300)) ** 2) / 1e4 / 0.119) ** (1 / 0.714)) / 100) * 100), LOW = Math.min(300, b.population)
+  const town = async (to: Extract<Edit, { do: 'town' }>['to']) => {
+    const a = await ask(open!.brief)
+    if ('error' in a || open !== draft) return
+    const reason = await alter(a, { do: 'town', to }, { key: null, known: [] })
+    if (reason) { fault.textContent = reason; form() } else fault.textContent = ''
+  }
+  const nice = (v: number) => { const p = 10 ** Math.max(1, Math.floor(Math.log10(v)) - 1); return Math.max(200, Math.min(HIGH, Math.round(v / p) * p)) }, people = el('input', { type: 'range', min: '0', max: '100', id: 'population' }), count = el('output', {}, b.population.toLocaleString('ru')), read = () => nice(LOW * (HIGH / LOW) ** (people.valueAsNumber / 100))
+  people.value = String(Math.round((100 * Math.log(b.population / LOW)) / Math.log(HIGH / LOW)))
+  people.oninput = () => { count.textContent = read().toLocaleString('ru') }
+  people.onchange = () => void town({ population: read() })
+  const choice = (label: string, id: string, items: readonly (readonly [string, string])[], value: string, go: (v: string) => void) => { const s = el('select', { id }, ...items.map(([k, t]) => el('option', { value: k }, t))); s.value = value; s.onchange = () => go(s.value); return el('label', { className: 'field' }, el('span', {}, label), s) }
+  f.onsubmit = e => e.preventDefault()
+  f.replaceChildren(el('h2', {}, `Черновик ${draft.id}`), el('p', { className: 'note' }, 'Земля черновика закреплена. Меняйте город здесь, а рынки, гавани, холмы и реки прямо на плане.'),
+    el('label', { className: 'field' }, el('span', {}, 'Население'), people, count),
+    choice('Возраст', 'epochs', AGES, String(b.epochs), v => void town({ epochs: Number(v) })), choice('Стены', 'walls', WALLS, b.walls, v => void town({ walls: v as Brief['walls'] })),
+    el('button', { type: 'button', onclick: () => enter(null, null) }, 'К вариантам'))
+}
+const AGES = [['1', 'Молодой город'], ['2', 'Старое ядро и новая часть'], ['3', 'Три эпохи роста']] as const
 function form(): void {
+  if (open) { draftForm(open); return }
   const field = (label: string, input: HTMLElement, note?: HTMLElement) => el('label', { className: 'field' }, el('span', {}, label), input, ...(note ? [note] : []))
   const select = (items: readonly (readonly [string, string])[], value: string, onpick: (v: string) => void) => { const s = el('select', {}, ...items.map(([k, t]) => el('option', { value: k }, t))); s.value = value; s.onchange = () => onpick(s.value); return s }
   const tick = (label: string, value: boolean, onpick: (v: boolean) => void) => { const c = el('input', { type: 'checkbox', checked: value }); c.onchange = () => onpick(c.checked); return el('label', { className: 'tick' }, c, label) }
@@ -130,7 +217,7 @@ function form(): void {
   const freed = (): Brief => { const b = { ...brief }; for (const k of ['nuclei', 'sea', 'river', 'relief', 'springs'] as const) delete b[k]; return b }
   const dominant = <K extends 'sea' | 'river' | 'relief'>(k: K, label: string, items: readonly (readonly [Land[K], string])[]) => field(label, Object.assign(select(items, land[k], v => { const b = { ...brief, [k]: v }; delete b.nuclei; renew(b, k) }), { id: k }))
   // Checked briefs keep their fields in one order, so they can be compared as text.
-  const same = (b: object) => JSON.stringify(readBrief(b).nuclei), town = brief.nuclei && TOWNS.find(t => same(t.brief) === same(brief))
+  const centresOf = (b: object) => JSON.stringify(readBrief(b).nuclei), town = brief.nuclei && TOWNS.find(t => centresOf(t.brief) === centresOf(brief))
   const f = $<HTMLFormElement>('#brief')
   f.onsubmit = e => e.preventDefault()
   f.replaceChildren(
@@ -140,13 +227,13 @@ function form(): void {
     field('Точки роста', Object.assign(select([['', 'По месту'], ['1', 'Одна'], ...[2, 3, 4, 5].map(n => [String(n), String(n)] as const), ...(brief.nuclei ? [['own', 'Заданы поимённо'] as const] : [])], brief.nuclei ? 'own' : String(brief.centres ?? ''), v => { if (v === 'own') return; const b = { ...brief }; delete b.nuclei; delete b.centres; renew(v ? { ...b, centres: Number(v) } : b, 'centres') }), { id: 'centres' })),
     field('Где море, куда течёт река', select(sides, brief.facing ?? '', v => (v ? change({ facing: v as Side }) : without('facing')))),
     field('Население', people, count),
-    field('Возраст', select([['1', 'Молодой город'], ['2', 'Старое ядро и новая часть'], ['3', 'Три эпохи роста']], String(brief.epochs), v => change({ epochs: Number(v) }))),
+    field('Возраст', select(AGES, String(brief.epochs), v => change({ epochs: Number(v) }))),
     field('Стены', select(WALLS, brief.walls, v => change({ walls: v as Brief['walls'] }))),
     field('Въезды', select([['', 'По размеру города'], ...[1, 2, 3, 4, 5, 6].map(n => [String(n), String(n)] as const)], String(brief.entries ?? ''), v => (v ? change({ entries: Number(v) }) : without('entries')))),
     el('div', { className: 'ticks' }, tick('Замок', brief.castle, v => change({ castle: v })), tick('Гавань', brief.harbour, v => change({ harbour: v }))),
     field('Замок с какой стороны', Object.assign(select(sides, pinned('castle'), v => pin('castle', v)), { id: 'castle-side' })),
     field('Гавань с какой стороны', Object.assign(select(sides, pinned('harbour'), v => pin('harbour', v)), { id: 'harbour-side' })),
-    el('button', { type: 'button', className: 'primary', id: 'more', onclick: () => { from += VARIANTS; chosen = null; void show() } }, 'Другие варианты'),
+    el('button', { type: 'button', className: 'primary', id: 'more', onclick: () => { from += VARIANTS; enter(null, null) } }, 'Другие варианты'),
   )
 }
 form()

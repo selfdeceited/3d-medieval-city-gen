@@ -30,7 +30,7 @@ const nearestOn = (p: Pt, line: readonly Pt[]): Pt => {
 }
 
 /** Least-cost roads over the land. A road already there is cheaper than a new one, so roads that go the same way merge. */
-export function layRoads(site: Site, { castle, harbour, nuclei, entries }: Anchors): { roads: Road[]; ferries: Ferry[] } {
+export function layRoads(site: Site, { castle, harbours, nuclei, entries }: Anchors): { roads: Road[]; ferries: Ferry[] } {
   const { grid: g, height, sea, cliff, bank } = site, paved = new Uint8Array(g.size), wet = site.bank.map(d => (d < 2 ? 1 : 0)), roads: Road[] = [], ferries: Ferry[] = [], widest = Math.max(0, ...site.rivers.map(r => r.width)), ford = site.land.river === 'stream' ? 5 : 26
   const keep = castle && g.make((x, y) => (dist([x, y], castle.at) < castle.radius * 1.25 ? 1 : 0))
   const roots = nuclei.filter((n, i) => !i || n.overseas)
@@ -75,7 +75,7 @@ export function layRoads(site: Site, { castle, harbour, nuclei, entries }: Ancho
   // The oldest road joins the parts of the town; the others turn into it.
   for (const n of nuclei) if (!roots.includes(n)) lay(n.at, 'link', main)
   for (const e of entries) lay(e, 'trade', (rootOf(site, roots, e) ?? nuclei[0]!).at)
-  if (harbour) lay(add(harbour.at, scale(harbour.out, -14)), 'harbour', main)
+  for (const h of harbours) { const dry = add(h.at, scale(h.out, -14)); lay(dry, 'harbour', (rootOf(site, roots, dry) ?? nuclei[0]!).at) }
   if (castle) lay(castle.at, 'castle', main)
   for (const n of roots.slice(1)) {
     const f = findFerry(site, main, n.at)

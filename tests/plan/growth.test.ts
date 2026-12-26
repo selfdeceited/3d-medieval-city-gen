@@ -17,7 +17,7 @@ describe('dominants', () => {
       const p = make({ site: 'mouth', seed }), { grid: g, sea, rivers, R } = p.site, end = rivers[0]!.line.at(-1)!
       expect(g.read(sea, end)).toBeLessThan(0)
       expect(Math.min(...rivers[0]!.line.map(q => Math.hypot(...q)))).toBeLessThan(R)
-      expect(p.harbour).not.toBeNull()
+      expect(p.harbours).toHaveLength(1)
       expect(faults(p)).toEqual([])
     }
   })

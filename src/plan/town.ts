@@ -1,22 +1,26 @@
 import { add, dist, lerp, lineDistance, scale, unit, type Pt, type Ring } from '../core/geom.ts'
 import { noise2, Rng } from '../core/random.ts'
-import { marketArea, riverGap, type Anchors, type Nucleus } from './anchors.ts'
+import { marketArea, riverGap, type Anchors, type Nucleus, type Quay } from './anchors.ts'
 import { hectares, type Brief } from './brief.ts'
 import { blur, contours, travel } from './field.ts'
 import { areaOf, band, common, crossings, cut, edgeDistance, grow, inShape, join, lengthOf, pieces, simplify, stretches, walkLine, type Shape } from './poly.ts'
 import { isMain, type Road } from './roads.ts'
 import { SETBACK, shoreGap, type Site } from './site.ts'
 
-/** Built-up share of every stage. Real cores differ a lot: 6 to 18 per cent of the town after three stages, 15 to 40 after two. */
-const sharesOf = (epochs: number, r: Rng): number[] => (epochs === 1 ? [1] : epochs === 2 ? [r.range(0.15, 0.4), 1] : [r.range(0.06, 0.18), r.range(0.34, 0.55), 1])
+/** Built-up share of every stage. Real cores differ a lot: 6 to 21 per cent of the town after three stages, 15 to 40 after two. */
+const sharesOf = (epochs: number, r: Rng): number[] => (epochs === 1 ? [1] : epochs === 2 ? [r.range(0.14, 0.44), 1] : [r.range(0.05, 0.22), r.range(0.34, 0.55), 1])
 
 export interface Gate { at: Pt; /** Unit vector out of the town. */ out: Pt; road: number }
 export interface Wall { line: Pt[]; shore: boolean }
 export interface Town {
   /** Built-up area of every stage, the oldest first; several outlines while the parts stand apart. The last one is the town now. */
   stages: Shape[]
+  /** The way it stretches, in radians. */
+  axis: number
   castle: Ring | null
   market: Ring
+  /** Squares of the other markets. */
+  squares: Ring[]
   walls: Wall[]
   towers: Pt[]
   gates: Gate[]
@@ -29,12 +33,15 @@ export interface Town {
 }
 
 /** The town spreads from its nuclei as far as people walk: faster along roads, slower uphill. */
-function spread(site: Site, nucleus: Nucleus, { market, castle, harbour, nuclei }: Anchors, paved: Uint8Array, seed: number): Float32Array {
+function spread(site: Site, nucleus: Nucleus, { market, castle, harbours, nuclei }: Anchors, paved: Uint8Array, seed: number): Float32Array {
   const { grid: g, height, sea, R } = site, main = nucleus.at === market
   const rough = g.make((x, y) => 0.75 + 0.55 * noise2(x / (R * 0.5) + 9, y / (R * 0.5) + 9, seed * 5 + 1))
   const sources: [number, number][] = [[g.near(nucleus.at), 0]]
   // Without parts of their own the harbour and the castle draw the main one towards them.
-  if (main && harbour && !nuclei.some(n => n.kind === 'harbour')) sources.push([g.near(add(harbour.at, scale(harbour.out, -14))), 0.35 * dist(harbour.at, market)])
+  const quay = (h: Quay) => sources.push([g.near(add(h.at, scale(h.out, -14))), 0.35 * dist(h.at, nucleus.at)])
+  if (main && harbours[0] && !nuclei.some(n => n.kind === 'harbour')) quay(harbours[0])
+  // Other harbours belong to the part next to them.
+  for (const h of harbours.slice(1)) { const near = nuclei.reduce((a, b) => (dist(b.at, h.at) < dist(a.at, h.at) ? b : a)); if (near === nucleus && near.kind !== 'harbour') quay(h) }
   if (main && castle && !nuclei.some(n => n.kind === 'castle') && !site.rivers.some(o => crossings([castle.at, market], o.line).length)) sources.push([g.near(castle.at), 0.5 * dist(castle.at, market)])
   // A river that closes the town in keeps it there.
   const over = site.land.river === 'loop' || site.land.river === 'fork' ? 7 : 0.8
@@ -56,14 +63,14 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
   const ways = nuclei.map(n => spread(site, n, anchors, paved, brief.seed)), owner = new Uint8Array(g.size)
 
   // Towns stretch along the shore, the river or the main road; few are round.
-  const ra = new Rng(brief.seed, 17), first = roads.find(r => r.kind === 'trade')?.line[0] ?? [1, 0], along = site.land.sea !== 'none' ? site.facing + Math.PI / 2 : site.rivers.length && site.land.river !== 'loop' ? site.facing : Math.atan2(first[1] - heart[1], first[0] - heart[0])
+  const ra = new Rng(brief.seed, 17), first = roads.find(r => r.kind === 'trade')?.line[0] ?? [1, 0], along = brief.axis ?? (site.land.sea !== 'none' ? site.facing + Math.PI / 2 : site.rivers.length && site.land.river !== 'loop' ? site.facing : Math.atan2(first[1] - heart[1], first[0] - heart[0]))
   const longer = ra.range(1, 1.75), ax = Math.cos(along), ay = Math.sin(along)
 
   /** How long it takes to reach every cell from the nearest part that exists at this stage; a bigger part grows faster. */
   const reachAt = (stage: number): Float32Array => {
     const parts = nuclei.map((n, i) => ({ n, i })).filter(({ n }) => n.stage <= stage).map(({ n, i }) => {
       // Every stage leans to some side: better soil, a landlord who sold his fields, or just a habit.
-      const r = new Rng(brief.seed, 9, i ? i * 10 + brief.epochs - stage : brief.epochs - stage), lean = r.range(0, Math.PI * 2), pull = r.range(0.25, 0.55)
+      const r = new Rng(brief.seed, 9, n.id ? n.id * 10 + brief.epochs - stage : brief.epochs - stage), lean = r.range(0, Math.PI * 2), pull = r.range(0.25, 0.55)
       return { way: ways[i]!, i, at: n.at, lx: Math.cos(lean) * pull, ly: Math.sin(lean) * pull, speed: 1 / Math.sqrt(n.share), size: 0.2 * R * Math.sqrt(n.share) }
     })
     return g.make((x, y, k) => {
@@ -73,7 +80,7 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
     })
   }
   /** Separate parts of a shape that belong to the town: with a nucleus inside or big enough on their own. */
-  const ownParts = (s: Shape, stage: number, least = 0.14): Shape => { const all = pieces(s), sum = all.reduce((a, p) => a + areaOf([p[0]!]), 0); return all.filter(p => nuclei.some(n => n.stage <= stage && inShape(n.at, [p[0]!])) || areaOf([p[0]!]) > least * sum).map(p => p[0]!) }
+  const ownParts = (s: Shape, stage: number, least = 0.14): Shape => { const all = pieces(s), sum = all.reduce((a, p) => a + areaOf([p[0]!]), 0); return all.filter(p => nuclei.some(n => n.stage <= stage && inShape(n.at, [p[0]!])) || areaOf([p[0]!]) > Math.max(400, least * sum)).map(p => p[0]!) }
   /** Outline of what lies within `limit` of the nuclei, on a field already smoothed for a town of this size. */
   const outline = (soft: Float32Array, limit: number, scaleBy: number, stage: number): Shape => {
     const s = contours(g, soft, -limit)
@@ -127,7 +134,13 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
   // The owners of the land today, not of an older stage counted later.
   const today = owner.slice(), stages: Shape[] = [withCastle]
   for (let s = last - 1; s >= 1; s--) stages.unshift(ownParts(common(cover(target * shares[s - 1]!, s), stages[0]!), s, 0.05))
-  const market = marketRing(site, heart, roads, brief)
+  const market = marketRing(site, heart, roads, brief.seed, marketArea(brief.population)), squares: Ring[] = []
+  for (const n of nuclei.slice(1)) {
+    if (n.kind !== 'market') continue
+    const ring = marketRing(site, n.at, roads, brief.seed + 31 * n.id, marketArea(brief.population) * Math.min(0.8, 0.35 + 0.5 * n.share))
+    // A square has houses all around it.
+    if (areaOf(cut(grow([ring], 6), withCastle)) < 1 && !areaOf(common([ring], join([market], ...squares.map(s => [s]), castle ? [castle] : [])))) squares.push(ring)
+  }
 
   const walls: Wall[] = [], gates: Gate[] = [], towers: Pt[] = [], rings: Pt[][] = [], remains: Pt[][] = []
   const onShore = (p: Pt) => g.read(sea, p) < g.read(site.cliff, p) * 17 + SETBACK + 6 || riverGap(site, p) < SETBACK + 6, inRiver = (p: Pt) => riverGap(site, p) < 4, atCastle = (p: Pt) => !!castle && (lineDistance(p, castle, true) < 3 || inShape(p, [castle]))
@@ -169,7 +182,7 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
       if (part.length > 5) remains.push(simplify(part.map((p, k): Pt => { const q = pts[from + k + 1] ?? p, o = pts[from + k - 1] ?? p, n = unit([o[1] - q[1], q[0] - o[0]]); return add(p, scale(n, inShape(add(p, scale(n, 8)), s) ? 8 : -8)) }), 0.4))
     }
   }
-  return { stages, castle, market, walls, towers, gates, rings, remains, owner: today, suburbs: outside ? suburbs(site, withCastle, gates, roads, target - solid(withCastle)) : [] }
+  return { stages, axis: along, castle, market, squares, walls, towers, gates, rings, remains, owner: today, suburbs: outside ? suburbs(site, withCastle, gates, roads, target - solid(withCastle)) : [] }
 }
 
 const grown = (ring: Ring, by: number): Shape => [ring.map((p): Pt => { const c = ring.reduce((s, q): Pt => [s[0] + q[0] / ring.length, s[1] + q[1] / ring.length], [0, 0] as Pt); return add(p, scale(unit([p[0] - c[0], p[1] - c[1]]), by)) })]
@@ -184,11 +197,11 @@ function castleRing(site: Site, { at, radius }: NonNullable<Anchors['castle']>, 
 }
 
 /** A square of slightly uneven sides along the main road, or a wide market street. */
-function marketRing(site: Site, at: Pt, roads: readonly Road[], brief: Brief): Ring {
-  const r = new Rng(brief.seed, 6), size = marketArea(brief.population), main = roads.find(o => dist(o.line.at(-1)!, at) < 1), back = main ? walkLine(main.line, 5).at(-9) ?? main.line[0]! : add(at, [1, 0])
+function marketRing(site: Site, at: Pt, roads: readonly Road[], seed: number, size: number): Ring {
+  const r = new Rng(seed, 6), main = roads.find(o => dist(o.line.at(-1)!, at) < 1)?.line ?? roads.map(o => [...o.line].reverse()).find(l => dist(l.at(-1)!, at) < 1), back = main ? walkLine(main, 5).at(-9) ?? main[0]! : add(at, [1, 0])
   const long = r.chance(0.28) ? r.range(2.6, 3.8) : r.range(1, 1.7), d = unit([back[0] - at[0], back[1] - at[1]]), n: Pt = [-d[1], d[0]]
   for (let k = 1; ; k *= 0.88) {
-    const a = (Math.sqrt(size * long) / 2) * k, b = (Math.sqrt(size / long) / 2) * k, rr = new Rng(brief.seed, 7), wob = () => rr.range(0.86, 1.12)
+    const a = (Math.sqrt(size * long) / 2) * k, b = (Math.sqrt(size / long) / 2) * k, rr = new Rng(seed, 7), wob = () => rr.range(0.86, 1.12)
     const ring = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([x, y]): Pt => add(at, add(scale(d, x * a * wob()), scale(n, y * b * wob()))))
     if (k < 0.3 || ring.every((p, i) => { const q = lerp(p, ring[(i + 1) % 4]!, 0.5); return [p, q].every(o => site.grid.read(site.sea, o) > SETBACK + 12 && riverGap(site, o) > SETBACK + 10) })) return ring
   }

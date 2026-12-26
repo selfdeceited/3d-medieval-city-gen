@@ -1,0 +1,174 @@
+import type { Pt } from '../core/geom.ts'
+import { HILL, STREAM } from '../plan/brief.ts'
+import type { Change, Edit, PlaceKind } from '../plan/edit.ts'
+import { el } from './form.ts'
+import type { Shown } from './plans.worker.ts'
+
+/** Icons in a box of 16, drawn with lines. */
+const ICON: Record<PlaceKind, string> = {
+  market: 'M2 6.5L3.5 3h9L14 6.5zM3.5 6.5V13h9V6.5M6.5 13V9.5h3V13', castle: 'M3 13V6l5-3.5L13 6v7zM6.5 13V9.5h3V13', harbour: 'M2 9h12l-2 4H4zM8 9V2.5l4 4H8', springs: 'M4 13c-2-2.5 2-3.5 0-6s1-3 1-4M8.5 13c-2-2.5 2-3.5 0-6s1-3 1-4M13 13c-2-2.5 2-3.5 0-6s1-3 1-4', colony: 'M1.5 12h13M3 12c0-6 10-6 10 0M8 7.500V12', abbey: 'M8 2v12M4.5 5.500h7', planned: 'M2.5 2.500h11v11h-11zM8 2.500v11M2.5 8h11',
+  quay: 'M8 5.500V14M5 7.500h6M2.5 9.500c.5 3 2.5 4.5 5.5 4.500s5-1.5 5.5-4.500M8 5.500a1.75 1.75 0 1 0 0-3.500a1.75 1.75 0 0 0 0 3.5', keep: 'M3 14V3h2.500v2h1.500V3h2v2h1.500V3H13v11z', entry: 'M2.5 14V7a5.5 5.5 0 0 1 11 0v7M8 13V7M5.5 9.500L8 7l2.5 2.5', hill: 'M1.5 13L6.5 4l3 5 1.5-2 3.5 6z', river: 'M2 5c2-2 4 2 6 0s4 2 6 0M2 10.500c2-2 4 2 6 0s4 2 6 0',
+}
+const ADD: readonly (readonly [PlaceKind, string, string])[] = [
+  ['market', 'Рынок', 'Площадь, вокруг которой растёт своя часть города'], ['quay', 'Гавань', 'Причалы и дорога к ним, на берегу'], ['keep', 'Замок', 'Один на город'], ['castle', 'Посад', 'Часть города у замка'], ['harbour', 'Слобода', 'Часть города у гавани'], ['abbey', 'Монастырь', 'Малая слобода, часто на отшибе'],
+  ['springs', 'Источники', 'Квартал у бань'], ['planned', 'Новый город', 'Прямые улицы по плану'], ['entry', 'Въезд', 'Дорога с этой стороны'], ['hill', 'Холм', 'Высота, которую обходят стены и дороги'], ['river', 'Река', 'Русло по нескольким точкам'],
+]
+const NS = 'http://www.w3.org/2000/svg'
+const svg = (tag: string, attrs: Record<string, string | number>, ...children: Node[]): SVGElement => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v)); e.append(...children); return e }
+const icon = (kind: PlaceKind) => svg('svg', { viewBox: '0 0 16 16', class: 'icon', 'aria-hidden': 'true' }, svg('path', { d: ICON[kind] }))
+
+export interface Host {
+  shown: Shown
+  picture: HTMLElement
+  /** Sends the edit away. Resolves with the reason when it was refused, and with nothing when the page shows the new plan. */
+  send: (e: Edit, keep: { key: string | null; known: string[] }) => Promise<string | null>
+  /** The place selected after an edit, and whether to put the focus on it. */
+  selected: string | null
+  focus: boolean
+}
+export interface Editor { tools: HTMLElement; place: HTMLElement; note: HTMLElement; stop: () => void }
+
+/** Handles over the picture of a plan and the controls beside it. */
+export function edit({ shown, picture, send, selected, focus }: Host): Editor {
+  const { places, view, settled } = shown, canvas = picture.querySelector('svg')!, layer = svg('g', { class: 'handles' }), off = new AbortController(), on = { signal: off.signal }
+  const note = el('p', { className: 'edit-note' }), place = el('section', { className: 'place' }), tools = el('div', { className: 'add' })
+  note.setAttribute('role', 'status')
+  let busy = false, adding: PlaceKind | null = null, course: Pt[] = [], ghost: Pt = [0, 0], timer = 0
+  canvas.append(layer)
+  picture.classList.add('editing')
+
+  const say = (text: string, bad = false) => { note.textContent = text; note.classList.toggle('bad', bad) }
+  /** Metres in a pixel of the screen. */
+  const unit = () => (2 * view) / (picture.clientWidth || 700)
+  const inside = (v: number) => Math.max(-view, Math.min(view, v))
+  const point = (e: PointerEvent | MouseEvent): Pt => { const b = canvas.getBoundingClientRect(); return [Math.round(inside(((e.clientX - b.left) / b.width) * 2 * view - view)), Math.round(inside(view - ((e.clientY - b.top) / b.height) * 2 * view))] }
+  const visible = (p: Pt) => Math.max(Math.abs(p[0]), Math.abs(p[1])) < view * 0.985
+  const put = (e: Element, p: Pt) => e.setAttribute('transform', `translate(${p[0]} ${-p[1]}) scale(${unit()})`)
+  const run = async (e: Edit, key: string | null): Promise<boolean> => {
+    if (busy) return false
+    busy = true
+    picture.setAttribute('aria-busy', 'true')
+    say('Строится…')
+    const reason = await send(e, { key, known: places.map(p => p.key) })
+    busy = false
+    picture.removeAttribute('aria-busy')
+    if (reason === null) return true
+    draw()
+    say(reason, true)
+    return false
+  }
+
+  function handle(key: string, at: Pt, name: string, look: string, inner: Node[], pick: () => void, move: string | null): SVGElement {
+    const g = svg('g', { class: `handle ${look}`, tabindex: 0, role: 'button', 'aria-label': name, 'data-key': key }, svg('circle', { r: 17, class: 'reach' }), ...inner)
+    g.prepend(svg('title', {}, document.createTextNode(name)))
+    put(g, at)
+    let now = at, from: { x: number; y: number; at: Pt } | null = null, moved = false
+    const settle = () => { if (move && moved) { moved = false; void run({ do: 'move', key: move, at: now }, selected) } }
+    g.addEventListener('pointerdown', e => { if (busy || adding || (e as PointerEvent).button) return; e.preventDefault(); (g as unknown as HTMLElement).focus({ preventScroll: true }); from = { x: (e as PointerEvent).clientX, y: (e as PointerEvent).clientY, at }; g.setPointerCapture((e as PointerEvent).pointerId) }, on)
+    g.addEventListener('pointermove', e => {
+      const p = e as PointerEvent
+      if (!from || !move || (!moved && Math.hypot(p.clientX - from.x, p.clientY - from.y) < 4)) return
+      moved = true
+      now = point(p)
+      put(g, now)
+    }, on)
+    g.addEventListener('pointerup', () => { if (!from) return; from = null; if (moved) settle(); else pick() }, on)
+    g.addEventListener('pointercancel', () => { from = null; moved = false; now = at; put(g, at) }, on)
+    g.addEventListener('keydown', e => {
+      const k = (e as KeyboardEvent).key, step = (e as KeyboardEvent).shiftKey ? 50 : 10, d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[k]
+      if (busy || adding) return
+      if (k === 'Enter' || k === ' ') { e.preventDefault(); pick() }
+      else if (k === 'Delete' && places.find(p => p.key === key)?.removable) { e.preventDefault(); void run({ do: 'remove', key }, null) }
+      else if (d && move) { e.preventDefault(); moved = true; now = [inside(now[0] + d[0]! * step), inside(now[1] + d[1]! * step)]; put(g, now); clearTimeout(timer); timer = window.setTimeout(settle, 700) }
+    }, on)
+    return g
+  }
+
+  function draw(): void {
+    const held = layer.contains(document.activeElement) ? document.activeElement!.getAttribute('data-key') : null
+    layer.replaceChildren()
+    const one = places.find(p => p.key === selected)
+    if (one?.line) {
+      const mid = one.line.slice(1).map((q, i): Pt => [(q[0] + one.line![i]![0]) / 2, (q[1] + one.line![i]![1]) / 2])
+      mid.forEach((q, i) => { if (visible(q)) layer.append(handle(`${one.key}:${i}.5`, q, 'Новая точка реки', 'half', [svg('circle', { r: 4 })], () => say('Потяните точку, чтобы изогнуть реку.'), `${one.key}:${i}.5`)) })
+      one.line.forEach((q, i) => { if (visible(q)) layer.append(handle(`${one.key}:${i}`, q, `Точка реки ${i + 1}`, 'bend', [svg('circle', { r: 6.5 })], () => say('Потяните точку, чтобы передвинуть реку.'), `${one.key}:${i}`)) })
+    }
+    for (const p of places) {
+      if (!visible(p.mark)) continue
+      const own = [svg('circle', { r: 12 }), svg('path', { d: ICON[p.kind], transform: 'translate(-8 -8)' })]
+      layer.append(handle(p.key, p.mark, p.name, p.key === selected ? 'on' : '', own, () => choose(p.key), p.line ? null : p.key))
+    }
+    if (adding) {
+      if (course.length) layer.append(svg('path', { d: `M${[...course, ghost].map(q => `${q[0]} ${-q[1]}`).join('L')}`, class: 'course', 'stroke-width': 5 * unit() }))
+      const g = svg('g', { class: 'handle ghost' }, svg('circle', { r: 12 }), svg('path', { d: ICON[adding], transform: 'translate(-8 -8)' }))
+      put(g, ghost)
+      layer.append(g)
+    }
+    // New handles take over the focus of the old ones.
+    if (held) (layer.querySelector(`[data-key="${held}"]`) as SVGElement | null)?.focus({ preventScroll: true })
+  }
+
+  function choose(key: string | null): void {
+    selected = key
+    draw()
+    panel()
+    if (key) (layer.querySelector(`[data-key="${key}"]`) as SVGElement | null)?.focus({ preventScroll: true })
+  }
+
+  function panel(): void {
+    const p = places.find(o => o.key === selected)
+    if (!p) { place.replaceChildren(el('p', { className: 'note' }, 'Метки на плане можно перетаскивать. Нажмите на метку, чтобы изменить её или удалить.')); return }
+    const set = (to: Change) => void run({ do: 'set', key: p.key, to }, p.key), rows: HTMLElement[] = []
+    const slider = (label: string, value: number, [min, max]: readonly [number, number], show: (v: number) => string, to: (v: number) => Change, log = false) => {
+      const f = (v: number) => (log ? Math.log(v) : v), out = el('output', {}, show(value)), i = el('input', { type: 'range', min: String(f(min)), max: String(f(max)), step: log ? '0.01' : '1' }), read = () => { const v = log ? Math.exp(i.valueAsNumber) : i.valueAsNumber; return v < 1 ? Math.round(v * 100) / 100 : v < 5 ? Math.round(v * 10) / 10 : Math.round(v) }
+      i.value = String(f(value))
+      i.oninput = () => { out.textContent = show(read()) }
+      i.onchange = () => set(to(Math.max(min, Math.min(max, read()))))
+      rows.push(el('label', { className: 'slider' }, el('span', {}, label), out, i))
+    }
+    if (p.kind === 'market' || p.key.startsWith('nucleus')) { const i = el('input', { type: 'text', value: p.name, maxLength: 40 }); i.onchange = () => { if (i.value.trim()) set({ name: i.value.trim() }) }; rows.push(el('label', { className: 'field' }, el('span', {}, 'Название'), i)) }
+    if (p.stage !== undefined && settled.epochs > 1) { const s = el('select', {}, ...['Первая эпоха', 'Вторая эпоха', 'Третья эпоха'].slice(0, settled.epochs).map((t, i) => el('option', { value: String(i + 1) }, t))); s.value = String(p.stage); s.onchange = () => set({ stage: Number(s.value) }); rows.push(el('label', { className: 'field' }, el('span', {}, 'Когда появилось'), s)) }
+    if (p.share !== undefined) slider('Вес рядом с главным рынком', p.share, [0.05, 3], v => `${Math.round(v * 100)}%`, share => ({ share }), true)
+    if (p.open !== undefined && settled.walls !== 'none') { const c = el('input', { type: 'checkbox', checked: p.open }); c.onchange = () => set({ open: c.checked }); rows.push(el('label', { className: 'tick' }, c, 'Без своей стены, если стоит отдельно')) }
+    if (p.height !== undefined) slider('Высота', p.height, HILL.height, v => `${v} м`, height => ({ height }), true)
+    if (p.radius !== undefined) slider('Радиус', p.radius, [HILL.radius[0], Math.max(p.radius, Math.min(HILL.radius[1], Math.round(view)))], v => `${v} м`, radius => ({ radius }), true)
+    if (p.width !== undefined) slider('Ширина', p.width, [STREAM[0], Math.max(p.width, Math.min(STREAM[1], Math.round(view * 0.5)))], v => `${v} м`, width => ({ width }), true)
+    if (p.line) rows.push(el('p', { className: 'note' }, 'Тяните точки русла. Малые точки между ними добавляют новый изгиб.'))
+    if (p.key === 'market') rows.push(el('p', { className: 'note' }, 'Главный рынок можно передвинуть, но не удалить.'))
+    place.replaceChildren(el('h3', {}, p.name), ...rows, ...(p.removable ? [el('button', { type: 'button', id: 'remove', onclick: () => void run({ do: 'remove', key: p.key }, null) }, 'Удалить')] : []))
+  }
+
+  const buttons = ADD.filter(([k]) => k !== 'keep' || !settled.castle).map(([kind, name, title]) => { const b = el('button', { type: 'button', title, onclick: () => (adding === kind ? cancel() : start(kind)) }, icon(kind), name); b.dataset.add = kind; b.setAttribute('aria-pressed', 'false'); return b })
+  const finish = el('button', { type: 'button', id: 'finish', className: 'primary', hidden: true, onclick: () => pour() }, 'Проложить реку')
+  tools.append(el('h3', {}, 'Добавить'), el('div', { className: 'kinds' }, ...buttons), finish, el('p', { className: 'note' }, 'Площадь города зависит от населения, поэтому новая часть забирает место у остальных.'))
+  function start(kind: PlaceKind): void {
+    if (busy) return
+    adding = kind; course = []; ghost = [0, 0]
+    finish.hidden = kind !== 'river'
+    buttons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.add === kind)))
+    picture.classList.add('adding')
+    say(kind === 'river' ? 'Отметьте русло несколькими точками и нажмите «Проложить реку». Esc отменяет.' : 'Укажите место на плане: мышью или стрелками и Enter. Esc отменяет.')
+    draw()
+    canvas.setAttribute('tabindex', '0')
+    ;(canvas as unknown as HTMLElement).focus({ preventScroll: true })
+  }
+  function cancel(): void { adding = null; course = []; finish.hidden = true; buttons.forEach(b => b.setAttribute('aria-pressed', 'false')); picture.classList.remove('adding'); canvas.removeAttribute('tabindex'); say(''); draw() }
+  const pour = () => { const line = course; if (line.length < 2) { say('Реке нужны хотя бы две точки.', true); return } cancel(); void run({ do: 'add', kind: 'river', line }, 'new') }
+  const here = (at: Pt) => { const kind = adding!; if (kind === 'river') { course.push(at); draw(); return } cancel(); void run({ do: 'add', kind, at }, 'new') }
+  canvas.addEventListener('pointermove', e => { if (adding) { ghost = point(e); draw() } }, on)
+  canvas.addEventListener('click', e => { if (adding) here(point(e)); else if (!(e.target as Element).closest('.handle') && selected) choose(null) }, on)
+  document.addEventListener('keydown', e => {
+    if (!adding) return
+    const step = e.shiftKey ? 50 : 10, d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]
+    if (e.key === 'Escape') { e.preventDefault(); cancel() }
+    else if (e.target !== canvas) return
+    else if (e.key === 'Enter') { e.preventDefault(); here(ghost) }
+    else if (d) { e.preventDefault(); ghost = [inside(ghost[0] + d[0]! * step), inside(ghost[1] + d[1]! * step)]; draw() }
+  }, on)
+  const size = new ResizeObserver(() => { if (!busy) draw() })
+  size.observe(picture)
+  draw()
+  panel()
+  if (focus && selected) queueMicrotask(() => (layer.querySelector(`[data-key="${selected}"]`) as SVGElement | null)?.focus({ preventScroll: true }))
+  return { tools, place, note, stop: () => { off.abort(); size.disconnect(); clearTimeout(timer) } }
+}

@@ -50,7 +50,13 @@ export interface NucleusWish {
   /** Without a wall of its own. */
   open?: boolean
   name?: string
+  /** Stays with the place when others come and go: its habits of growth depend on it. */
+  id?: number
 }
+/** A height added to the land. */
+export interface Hill { at: Pt; /** Metres from the top to the foot. */ radius: number; height: number }
+/** A river through these points. Ends that stop on dry land go on to the edge of the map. */
+export interface Stream { line: Pt[]; width: number }
 
 export interface Brief extends Partial<Land> {
   site: SiteKind
@@ -70,9 +76,20 @@ export interface Brief extends Partial<Land> {
   entries?: number
   pins: Pin[]
   seed: number
+  /** Width of the river in metres, then of the one that joins it. Without them the size of the town decides. */
+  widths?: number[]
+  hills?: Hill[]
+  /** These rivers instead of the one the land suggests. An empty list means no river. */
+  rivers?: Stream[]
+  /** What a settled draft remembers about its land, see `settle`: the way round it lies, its size in metres, the axis along which the town stretches, room for parts that stand apart. */
+  hand?: 1 | -1
+  ground?: number
+  axis?: number
+  roomy?: boolean
 }
 
 export const POPULATION = [200, 200000] as const, EPOCHS = [1, 3] as const, ENTRIES = [1, 6] as const, CENTRES = [1, 5] as const
+export const HILL = { radius: [40, 1500], height: [3, 150] } as const, STREAM = [5, 700] as const, MOST = { nuclei: 9, hills: 8, rivers: 4 } as const
 /** The dominants of a brief: those of its site, changed where the brief says so. */
 export const landOf = (b: Brief): Land => ({ sea: b.sea ?? LAND[b.site].sea, river: b.river ?? LAND[b.site].river, relief: b.relief ?? LAND[b.site].relief, springs: b.springs ?? LAND[b.site].springs })
 export const defaultBrief = (): Brief => ({ site: 'ford', population: 8000, epochs: 2, walls: 'land', castle: true, harbour: true, pins: [], seed: 1 })
@@ -88,7 +105,7 @@ const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null 
 /** Checks a brief from outside. Missing fields get their defaults, wrong ones stop the work with a reason. */
 export function readBrief(v: unknown): Brief {
   if (!isObject(v)) throw new BriefError('задание', 'нужен объект JSON.')
-  const d = defaultBrief(), known = new Set(['site', 'facing', 'population', 'epochs', 'walls', 'castle', 'harbour', 'entries', 'pins', 'seed', 'sea', 'river', 'relief', 'springs', 'centres', 'nuclei'])
+  const d = defaultBrief(), known = new Set(['site', 'facing', 'population', 'epochs', 'walls', 'castle', 'harbour', 'entries', 'pins', 'seed', 'sea', 'river', 'relief', 'springs', 'centres', 'nuclei', 'widths', 'hills', 'rivers', 'hand', 'ground', 'axis', 'roomy'])
   for (const k of Object.keys(v)) if (!known.has(k)) throw new BriefError(k, `неизвестно. Есть: ${[...known].join(', ')}.`)
   const among = <T extends string>(o: Json, k: string, items: readonly T[], name = k): T | undefined => {
     if (o[k] === undefined) return undefined
@@ -106,6 +123,18 @@ export function readBrief(v: unknown): Brief {
     if (at !== undefined && !(Array.isArray(at) && at.length === 2 && at.every(n => typeof n === 'number' && Number.isFinite(n)))) throw new BriefError(name, 'нужны два числа: метры на восток и на север от середины карты.')
     return at as Pt | undefined
   }
+  const number = (o: Json, k: string, [min, max]: readonly [number, number], name = k): number | undefined => {
+    const n = o[k]
+    if (n !== undefined && !(typeof n === 'number' && n >= min && n <= max)) throw new BriefError(name, `нужно число от ${min} до ${max}.`)
+    return n as number | undefined
+  }
+  const list = (k: string, most: number): Json[] | undefined => {
+    const l = v[k]
+    if (l === undefined) return undefined
+    if (!Array.isArray(l) || l.length > most || !l.every(isObject)) throw new BriefError(k, `нужен список объектов, не больше ${most}.`)
+    return l
+  }
+  const need = <T>(x: T | undefined, name: string): T => { if (x === undefined) throw new BriefError(name, 'не указано.'); return x }
   const sides = SIDES.map(([k]) => k)
   if (v.pins !== undefined && !Array.isArray(v.pins)) throw new BriefError('pins', 'нужен список условий.')
   const pins = ((v.pins ?? []) as unknown[]).map((p, i): Pin => {
@@ -116,20 +145,31 @@ export function readBrief(v: unknown): Brief {
     if (!at === !side) throw new BriefError(name, 'нужно одно из двух: at или side.')
     return { what, strength: among(p, 'strength', STRENGTHS, `${name}.strength`) ?? 'must', ...(at ? { at } : {}), ...(side ? { side } : {}), ...(typeof p.source === 'string' ? { source: p.source } : {}) }
   })
-  if (v.nuclei !== undefined && (!Array.isArray(v.nuclei) || !v.nuclei.length || v.nuclei.length > 6)) throw new BriefError('nuclei', 'нужен список, от одной до шести точек роста.')
+  if (v.nuclei !== undefined && (!Array.isArray(v.nuclei) || !v.nuclei.length || v.nuclei.length > MOST.nuclei)) throw new BriefError('nuclei', `нужен список, от одной до ${MOST.nuclei} точек роста.`)
   const nuclei = (v.nuclei as unknown[] | undefined)?.map((o, i): NucleusWish => {
     const name = `nuclei[${i}]`
     if (!isObject(o)) throw new BriefError(name, 'нужен объект.')
-    for (const k of Object.keys(o)) if (!['kind', 'stage', 'share', 'side', 'at', 'across', 'apart', 'open', 'name'].includes(k)) throw new BriefError(`${name}.${k}`, 'неизвестно. Есть: kind, stage, share, side, at, across, apart, open, name.')
+    for (const k of Object.keys(o)) if (!['kind', 'stage', 'share', 'side', 'at', 'across', 'apart', 'open', 'name', 'id'].includes(k)) throw new BriefError(`${name}.${k}`, 'неизвестно. Есть: kind, stage, share, side, at, across, apart, open, name, id.')
     const kind = among(o, 'kind', NUCLEI.map(([k]) => k), `${name}.kind`), share = o.share
     if (!kind) throw new BriefError(`${name}.kind`, `не указан вид. Можно: ${NUCLEI.map(([k]) => k).join(', ')}.`)
     if (share !== undefined && !(typeof share === 'number' && share >= 0.05 && share <= 5)) throw new BriefError(`${name}.share`, 'нужно число от 0,05 до 5.')
     if (o.name !== undefined && (typeof o.name !== 'string' || o.name.length > 40)) throw new BriefError(`${name}.name`, 'нужна строка до 40 знаков.')
-    const all = { stage: whole('stage', EPOCHS, o, `${name}.stage`), share, side: among(o, 'side', sides, `${name}.side`), at: spot(o.at, `${name}.at`), across: flag('across', o, `${name}.across`), apart: flag('apart', o, `${name}.apart`), open: flag('open', o, `${name}.open`), name: o.name }
+    const all = { stage: whole('stage', EPOCHS, o, `${name}.stage`), share, side: among(o, 'side', sides, `${name}.side`), at: spot(o.at, `${name}.at`), across: flag('across', o, `${name}.across`), apart: flag('apart', o, `${name}.apart`), open: flag('open', o, `${name}.open`), name: o.name, id: whole('id', [0, 10000], o, `${name}.id`) }
     return { kind, ...Object.fromEntries(Object.entries(all).filter(([, x]) => x !== undefined)) }
   })
   if (nuclei && (nuclei[0]!.at || nuclei[0]!.side)) throw new BriefError('nuclei[0]', 'место главного рынка задаёт условие в pins: { "what": "market" }.')
   if (nuclei && nuclei[0]!.kind !== 'market') throw new BriefError('nuclei[0].kind', 'первым идёт главный рынок: market.')
+  const ids = (nuclei ?? []).map((n, i) => n.id ?? i)
+  if (new Set(ids).size < ids.length) throw new BriefError('nuclei', 'номера id повторяются.')
+  const hills = list('hills', MOST.hills)?.map((o, i): Hill => ({ at: need(spot(o.at, `hills[${i}].at`), `hills[${i}].at`), radius: need(number(o, 'radius', HILL.radius, `hills[${i}].radius`), `hills[${i}].radius`), height: need(number(o, 'height', HILL.height, `hills[${i}].height`), `hills[${i}].height`) }))
+  const rivers = list('rivers', MOST.rivers)?.map((o, i): Stream => {
+    const name = `rivers[${i}]`
+    if (!Array.isArray(o.line) || o.line.length < 2 || o.line.length > 80) throw new BriefError(`${name}.line`, 'нужны от 2 до 80 точек.')
+    return { line: o.line.map((p, k) => need(spot(p, `${name}.line[${k}]`), `${name}.line[${k}]`)), width: need(number(o, 'width', STREAM, `${name}.width`), `${name}.width`) }
+  })
+  if (v.widths !== undefined && !(Array.isArray(v.widths) && v.widths.length > 0 && v.widths.length < 3 && v.widths.every(n => typeof n === 'number' && n >= STREAM[0] && n <= STREAM[1]))) throw new BriefError('widths', `нужны одно или два числа от ${STREAM[0]} до ${STREAM[1]}: ширина реки и притока в метрах.`)
+  const hand = number(v, 'hand', [-1, 1]), ground = number(v, 'ground', [50, 3000]), axis = number(v, 'axis', [-10, 10]), roomy = flag('roomy')
+  if (hand !== undefined && Math.abs(hand) !== 1) throw new BriefError('hand', 'нужно 1 или -1.')
   const facing = among(v, 'facing', sides), entries = whole('entries', ENTRIES), centres = whole('centres', CENTRES), springs = flag('springs')
   const sea = among(v, 'sea', SEAS.map(([k]) => k)), river = among(v, 'river', RIVERS.map(([k]) => k)), relief = among(v, 'relief', RELIEFS.map(([k]) => k))
   return {
@@ -137,6 +177,7 @@ export function readBrief(v: unknown): Brief {
     walls: among(v, 'walls', WALLS.map(([k]) => k)) ?? d.walls, castle: flag('castle') ?? d.castle, harbour: flag('harbour') ?? d.harbour, seed: whole('seed', [0, 2 ** 31 - 1]) ?? d.seed, pins,
     ...(facing ? { facing } : {}), ...(entries ? { entries } : {}), ...(centres ? { centres } : {}), ...(nuclei ? { nuclei } : {}),
     ...(sea ? { sea } : {}), ...(river ? { river } : {}), ...(relief ? { relief } : {}), ...(springs !== undefined ? { springs } : {}),
+    ...(v.widths ? { widths: v.widths as number[] } : {}), ...(hills ? { hills } : {}), ...(rivers ? { rivers } : {}), ...(hand ? { hand: hand as 1 | -1 } : {}), ...(ground ? { ground } : {}), ...(axis !== undefined ? { axis } : {}), ...(roomy ? { roomy } : {}),
   }
 }
 

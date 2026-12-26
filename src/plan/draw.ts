@@ -14,9 +14,12 @@ const tint = ({ stage, kind }: District, stages: number) => (kind === 'old' && s
 
 export interface DrawOptions { /** Numbers of districts, scale bar and names. */ labels: boolean }
 
+/** Half of the side of the picture, in metres. */
+export const viewOf = ({ site, stages }: Plan): number => Math.min(site.grid.half - 4, Math.max(site.R * 1.95 + 60, 1.12 * Math.max(...(stages.at(-1) ?? []).flat().map(q => Math.max(Math.abs(q[0]), Math.abs(q[1]))))))
+
 /** The plan as an SVG picture, north up. Knows nothing about the page, so that a server can use it too. */
 export function drawPlan(p: Plan, { labels }: DrawOptions): string {
-  const { site } = p, { grid: g } = site, h = Math.min(g.half - 4, Math.max(site.R * 1.95 + 60, 1.12 * Math.max(...(p.stages.at(-1) ?? []).flat().map(q => Math.max(Math.abs(q[0]), Math.abs(q[1])))))), out: string[] = [], thick = Math.max(3.5, site.R / 95)
+  const { site } = p, { grid: g } = site, h = viewOf(p), out: string[] = [], thick = Math.max(3.5, site.R / 95)
   const path = (d: string, attrs: string) => { if (d) out.push(`<path d="${d}" ${attrs}/>`) }
   out.push(`<rect x="${-h}" y="${-h}" width="${2 * h}" height="${2 * h}" fill="#e4e0c4"/>`)
   // Lines of equal height, closer where it is steep.
@@ -40,8 +43,8 @@ export function drawPlan(p: Plan, { labels }: DrawOptions): string {
   for (const r of p.roads) if (r.kind === 'trade') path(move(r.line), `fill="none" stroke="#a08a62" stroke-width="${f(thick * 0.14)}" stroke-dasharray="${f(thick * 1.4)} ${f(thick)}"`)
   for (const b of p.bridges) path(move(b.line), `fill="none" stroke="#6b5a40" stroke-width="${b.width + 3}"`), path(move(b.line), `fill="none" stroke="#efe4c8" stroke-width="${b.width - 1}"`)
   for (const o of p.ferries) path(move(o.line), `fill="none" stroke="#3d5a66" stroke-width="${f(thick * 0.45)}" stroke-dasharray="${f(thick * 0.9)} ${f(thick * 1.1)}"`)
-  for (const q of p.harbour?.piers ?? []) path(move(q), `fill="none" stroke="#6b5a40" stroke-width="${f(Math.max(5, thick * 0.8))}"`)
-  path(move(p.market, true), `fill="#fffaf0" stroke="#7c6547" stroke-width="${f(thick * 0.25)}"`)
+  for (const q of p.harbours.flatMap(h => h.piers)) path(move(q), `fill="none" stroke="#6b5a40" stroke-width="${f(Math.max(5, thick * 0.8))}"`)
+  for (const m of [p.market, ...p.squares]) path(move(m, true), `fill="#fffaf0" stroke="#7c6547" stroke-width="${f(thick * 0.25)}"`)
   for (const r of p.remains) path(move(r), `fill="none" stroke="#5d5140" stroke-width="${f(thick * 0.6)}"`)
   for (const w of p.walls) path(move(w.line), `fill="none" stroke="#33302b" stroke-width="${f(thick)}" stroke-linejoin="round"`)
   if (p.castle) path(move(p.castle, true), `fill="#8a7d6b" stroke="#33302b" stroke-width="${f(thick)}" stroke-linejoin="round"`)
@@ -54,10 +57,12 @@ export function drawPlan(p: Plan, { labels }: DrawOptions): string {
     out.push(`<g font-family="Constantia, Georgia, serif" fill="#3a2f22" stroke="#f3ead2" stroke-width="${f(thick * 0.9)}" paint-order="stroke" stroke-linejoin="round">`)
     for (const d of p.districts) text(inside(d.shape), d.id)
     const c = p.castle?.reduce((s, q): Pt => [s[0] + q[0] / p.castle!.length, s[1] + q[1] / p.castle!.length], [0, 0] as Pt)
-    if (c) text(c, 'Замок')
-    text(p.market.reduce((s, q): Pt => [s[0] + q[0] / 4, s[1] + q[1] / 4], [0, 0] as Pt), 'Рынок')
-    for (const n of p.nuclei.slice(1)) text(add(n.at, [0, -thick * 4.6]), n.name)
-    if (p.harbour) text(add(p.harbour.at, scale(p.harbour.out, thick * 11)), 'Гавань')
+    // Names stand below their places, clear of the marks a page puts there.
+    const low: Pt = [0, -thick * 9]
+    if (c) text(add(c, low), 'Замок')
+    text(add(p.market.reduce((s, q): Pt => [s[0] + q[0] / 4, s[1] + q[1] / 4], [0, 0] as Pt), low), 'Рынок')
+    for (const n of p.nuclei.slice(1)) text(add(n.at, low), n.name)
+    for (const h of p.harbours) text(add(h.at, scale(h.out, thick * 19)), 'Гавань')
     out.push('</g>')
     const bar = [50, 100, 200, 500, 1000].find(v => v > h * 0.28) ?? 1000, x = -h * 0.95, y = h * 0.95
     out.push(`<g stroke="#33302b" stroke-width="${f(thick * 0.4)}"><path d="M${f(x)} ${f(y - thick)}v${f(thick)}h${bar}v${f(-thick)}" fill="none"/></g><text x="${f(x + bar / 2)}" y="${f(y - thick * 2.4)}" font-size="${size}" text-anchor="middle" fill="#33302b" font-family="Constantia, Georgia, serif">${bar} м</text>`)

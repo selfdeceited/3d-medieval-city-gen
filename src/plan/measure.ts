@@ -1,6 +1,6 @@
 import { cross, dist, sub, type Pt } from '../core/geom.ts'
 import type { Plan } from './plan.ts'
-import { areaOf, common, cut, pieces, type Shape } from './poly.ts'
+import { areaOf, band, common, cut, join, pieces, type Shape } from './poly.ts'
 
 /** What a plan and a map of a real town have in common: outlines, water and places of growth, in metres. */
 export interface Outline { stages: readonly Shape[]; water: Shape; /** The main market first. */ nuclei: readonly Pt[]; }
@@ -47,4 +47,5 @@ export function measure({ stages, water, nuclei }: Outline): Measure {
 }
 
 /** A brook does not part a town, so it does not count as water. */
-export const measurePlan = (p: Plan): Measure => measure({ stages: p.stages, water: p.site.land.river === 'stream' && p.site.land.sea === 'none' ? [] : p.site.water, nuclei: p.nuclei.map(n => n.at) })
+const BROOK = 20
+export const measurePlan = (p: Plan): Measure => measure({ stages: p.stages, water: cut(p.site.water, join(...p.site.rivers.filter(o => o.width < BROOK).map(o => band(o.line, o.width + 1)))), nuclei: p.nuclei.map(n => n.at) })

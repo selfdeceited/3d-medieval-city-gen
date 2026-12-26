@@ -1,7 +1,9 @@
 import { describeIssue } from '../plan/anchors.ts'
+import { walkLine } from '../plan/poly.ts'
+import { applyEdit, EditError, placesOf, settle, type Edit, type Place } from '../plan/edit.ts'
 import type { Brief } from '../plan/brief.ts'
 import type { DistrictKind } from '../plan/districts.ts'
-import { drawPlan } from '../plan/draw.ts'
+import { drawPlan, viewOf } from '../plan/draw.ts'
 import { buildPlan, type Plan } from '../plan/plan.ts'
 
 export interface Shown {
@@ -12,15 +14,36 @@ export interface Shown {
   districts: { id: string; kind: DistrictKind; hectares: number }[]
   nuclei: { name: string; stage: number }[]
   issues: { text: string; hard: boolean }[]
+  /** The same plan with every place written down, ready to be edited. */
+  settled: Brief
+  /** `mark` is where the place is shown: a way into the town may begin outside the picture. */
+  places: (Place & { mark: Place['at'] })[]
+  /** Half of the side of the picture, in metres. */
+  view: number
 }
 export type PlanAnswer = Shown | { key: string; error: string }
+export interface Job { key: string; brief: Brief; edit?: Edit }
 
-self.onmessage = (e: MessageEvent<{ key: string; brief: Brief }>) => {
-  const { key, brief } = e.data
+function show(key: string, p: Plan): Shown {
+  const view = viewOf(p), clamp = (v: number) => Math.max(-0.95 * view, Math.min(0.95 * view, v))
+  const places = placesOf(p).map(o => {
+    const road = o.kind === 'entry' ? p.roads.find(r => r.kind === 'trade' && r.line[0]![0] === o.at[0] && r.line[0]![1] === o.at[1]) : undefined, seen = road ? walkLine(road.line, 10).find(q => Math.max(Math.abs(q[0]), Math.abs(q[1])) < 0.95 * view) ?? o.at : o.at
+    return { ...o, mark: o.kind === 'entry' ? [clamp(seen[0]), clamp(seen[1])] as const : seen }
+  })
+  return { key, small: drawPlan(p, { labels: false }), large: drawPlan(p, { labels: true }), facts: p.facts, districts: p.districts.map(d => ({ id: d.id, kind: d.kind, hectares: d.area / 1e4 })), nuclei: p.nuclei.map((n, i) => ({ name: i ? n.name : places[0]!.name, stage: n.stage })), issues: p.issues.map(i => ({ text: describeIssue(i), hard: i.hard })), settled: settle(p), places, view }
+}
+
+/** The plan being edited is built once, not before every edit. */
+let last: { text: string; plan: Plan } | null = null
+const built = (brief: Brief): Plan => { const text = JSON.stringify(brief); if (last?.text !== text) last = { text, plan: buildPlan(brief) }; return last.plan }
+
+self.onmessage = (e: MessageEvent<Job>) => {
+  const { key, brief, edit } = e.data
   let answer: PlanAnswer
   try {
-    const p = buildPlan(brief)
-    answer = { key, small: drawPlan(p, { labels: false }), large: drawPlan(p, { labels: true }), facts: p.facts, districts: p.districts.map(d => ({ id: d.id, kind: d.kind, hectares: d.area / 1e4 })), nuclei: p.nuclei.map(n => ({ name: n.kind === 'market' && n === p.nuclei[0] && n.name === 'Торг' ? 'Рынок' : n.name, stage: n.stage })), issues: p.issues.map(i => ({ text: describeIssue(i), hard: i.hard })) }
-  } catch (error) { console.error(error); answer = { key, error: 'Этот план построить не удалось. Выберите другой вариант.' } }
+    let p = built(brief)
+    if (edit) { p = applyEdit(p, edit); last = { text: JSON.stringify(settle(p)), plan: p } }
+    answer = show(key, p)
+  } catch (error) { if (error instanceof EditError) answer = { key, error: error.message }; else { console.error(error); answer = { key, error: 'Этот план построить не удалось. Выберите другой вариант.' } } }
   self.postMessage(answer)
 }

@@ -37,11 +37,12 @@ export function faults(p: Plan): string[] {
   }
   if (brief.epochs > 1) {
     if (p.stages.length < brief.epochs) out.push('Потеряна эпоха роста')
-    // In a hamlet the first wall was a fence around a few yards.
-    if (brief.walls !== 'none' && brief.population >= 1000 && !p.rings.length) out.push('Не видно прежней стены')
+    // In a hamlet, or around several small parts, the first wall was a fence around a few yards.
+    const old = Math.max(0, ...p.stages.slice(0, -1).flat().map(r => lengthOf(r, true)))
+    if (brief.walls !== 'none' && brief.population >= 1000 && old > 6 * Math.min(110, 0.28 * site.R) && !p.rings.length) out.push('Не видно прежней стены')
   }
   const inTown = p.districts.filter(d => d.kind !== 'suburb'), sum = inTown.reduce((s, d) => s + d.area, 0), river = site.banks
-  const cover = join(...inTown.map(d => d.shape), [market], p.castle ? [p.castle] : [], river, ...roads.map(r => band(r.line, WIDTH[r.kind] + 1, true)), ...p.rings.map(r => band(r, WIDTH.ring + 1, true)))
+  const cover = join(...inTown.map(d => d.shape), [market], ...p.squares.map(s => [s]), p.castle ? [p.castle] : [], river, ...roads.map(r => band(r.line, WIDTH[r.kind] + 1, true)), ...p.rings.map(r => band(r, WIDTH.ring + 1, true)))
   const bare = areaOf(cut(now, cover)) / areaOf(now)
   if (bare > 0.004) out.push(`Без района ${(bare * 100).toFixed(1)}% города`)
   if (areaOf(join(...p.districts.map(d => d.shape))) < 0.999 * p.districts.reduce((s, d) => s + d.area, 0)) out.push('Районы накладываются')
@@ -52,8 +53,9 @@ export function faults(p: Plan): string[] {
     if (areaOf(common([p.castle], [market])) > 1) out.push('Замок на рынке')
   }
   if (areaOf(common([market], site.water)) > 1) out.push('Рынок в воде')
-  if (brief.harbour && hasQuay(site) && !p.harbour && !p.issues.some(i => i.what === 'harbour')) out.push('Нет гавани')
-  if (p.harbour && !p.harbour.piers.length) out.push('Гавань без причалов')
+  if (brief.harbour && hasQuay(site) && !p.harbours.length && !p.issues.some(i => i.what === 'harbour')) out.push('Нет гавани')
+  if (p.harbours.some(h => !h.piers.length)) out.push('Гавань без причалов')
+  for (const s of p.squares) { if (areaOf(common([s], site.water)) > 1) out.push('Площадь в воде'); if (areaOf(cut([s], now)) > 1) out.push('Площадь вне города') }
   if (lengthOf(p.market, true) < 60) out.push('Рынок слишком мал')
   return out
 }
