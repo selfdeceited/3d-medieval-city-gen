@@ -4,7 +4,7 @@ import type { Ground } from '../../core/ground.ts'
 import { circle, shade, type MeshBuffer, type MeshSink, type Rgb } from '../../core/mesh.ts'
 import type { TowerRoof } from '../../core/options.ts'
 import { disc, frustum, sweep, vault } from './frame.ts'
-import { crystal, orb } from './glow.ts'
+import { crystal } from './glow.ts'
 import { CLOTHS, IRON, VOID, type WallColours } from './palette.ts'
 
 export interface TowerSpec {
@@ -46,11 +46,6 @@ export function buildTower(sink: MeshSink, ground: Ground, t: TowerSpec, c: Wall
     disc(stone, at, head - THICK, top, sides, c.walk, phase)
     if (t.battlements) merlons(stone, at, head, top + PARAPET, sides, phase, c.stone)
   } else frustum(stone, at, head, top - 0.2, head, eave, sides, c.stone, phase)
-  if (t.roof === 'open' && c.light && sides > 10) {
-    // A light burns where a roof would be.
-    crystal(sink.get('glow', 'base', at), at, top + 2.2, r * 0.2, r * 1.1, c.light, phase * 6, 0.18)
-    return
-  }
   if (t.roof === 'open') { if (t.flag) flag(sink, at, top, 5.5, phase, c.cloth); return }
 
   if (t.battlements) frustum(stone, at, head - THICK - 0.35, top, head - THICK - 0.35, eave, sides, VOID, phase)
@@ -65,7 +60,6 @@ export function buildTower(sink: MeshSink, ground: Ground, t: TowerSpec, c: Wall
   }
   if (c.stepped) {
     for (let i = 0; i < 3; i++) { const q = rim * (1 - i * 0.27), z = eave + 0.14 + i * 1.5; frustum(roof, at, q, z, q, z + 1.2, sides, c.roof, phase); frustum(stone, at, q + 0.1, z + 1.2, q + 0.1, z + 1.5, sides, c.metal ?? c.trim, phase); disc(stone, at, q + 0.1, z + 1.5, sides, c.trim, phase) }
-    if (c.light) orb(sink.get('glow', 'base', at), at, eave + 5.4, 0.6, c.light)
     return
   }
   if (c.curve > 0.02) sweep(roof, at, rim, eave + 0.14, eave + h, sides, c.roof, c.curve, phase)

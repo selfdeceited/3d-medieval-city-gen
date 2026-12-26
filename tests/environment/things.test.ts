@@ -3,13 +3,14 @@ import { buildCity } from '../../src/build/index.ts'
 import { doorOf } from '../../src/build/buildings/house.ts'
 import { tidy } from '../../src/build/buildings/plan.ts'
 import { ThingLayer, trunksOf, Ways } from '../../src/build/things/lay.ts'
+import { FABLE, LOCAL, localKind } from '../../src/build/things/local.ts'
 import { thingModel } from '../../src/build/things/models.ts'
 import { noEdits, type Edits } from '../../src/core/edits.ts'
 import { bounds, dist, lineDistance, pointInRing } from '../../src/core/geom.ts'
 import { prepareGround, WATER_LEVEL } from '../../src/core/ground.ts'
 import { defaultOptions, type StyleOptions } from '../../src/core/options.ts'
 import { streetMask } from '../../src/core/streets.ts'
-import { circlesOf, isPlace, THING_KINDS, thing, type PlacedThing } from '../../src/core/things.ts'
+import { circlesOf, isPlace, THING_KINDS, thing, type PlacedThing, type ThingKind } from '../../src/core/things.ts'
 import { isLandmark } from '../../src/core/trades.ts'
 import { city } from '../cities.ts'
 
@@ -121,6 +122,45 @@ describe('edited places', () => {
     const { c, lay, usual } = of('lowfair'), d = c.houses[200]!.district, now = lay(() => {}, { districts: { [d]: { things: 0 } } }), at = (t: PlacedThing) => (t.place[0] === 'h' ? c.houses[Number(t.place.slice(1))]!.district : -9)
     expect(usual.some(t => at(t) === d)).toBe(true)
     expect(now.some(t => at(t) === d)).toBe(false)
+  })
+})
+
+describe('local things', () => {
+  it('fit where the ordinary ones stood', () => {
+    const reach = (k: ThingKind) => circlesOf({ kind: k, x: 0, y: 0, turn: 0, v: 0 })
+    for (const set of [...Object.values(LOCAL), ...Object.values(FABLE)]) for (const [from, list] of Object.entries(set)) {
+      const old = reach(from as ThingKind), r = old[0]!.r, far = Math.max(...old.map(c => Math.abs(c.at[1])))
+      expect(list!.reduce((s, [, share]) => s + share, 0)).toBeLessThanOrEqual(1)
+      for (const [to] of list!) {
+        for (const c of reach(to)) { expect(c.r, `${from} > ${to}`).toBeLessThanOrEqual(r); expect(Math.abs(c.at[1]) + c.r, `${from} > ${to}`).toBeLessThanOrEqual(far + r + 1e-9) }
+        expect(thing(to).water, `${from} > ${to}`).toBe(thing(from as ThingKind).water)
+      }
+    }
+  })
+
+  it('take places without moving anything', () => {
+    const { lay, usual } = of('lowfair'), desert = lay(o => { o.environment.goods = 'desert' }), spot = (t: PlacedThing) => `${t.x} ${t.y} ${t.turn}`, now = new Map(desert.map(t => [spot(t), t.kind]))
+    expect(desert.filter(t => thing(t.kind).group === 'south').length).toBeGreaterThan(40)
+    expect(usual.filter(t => !now.has(spot(t)))).toEqual([])
+    // Without jars the rest stays the same.
+    const less = lay(o => { o.environment.goods = 'desert'; o.things.kinds.jar = 0 }), left = new Set(less.map(key))
+    expect(less.some(t => t.kind === 'jar')).toBe(false)
+    expect(desert.filter(t => t.kind !== 'jar' && !left.has(key(t)))).toEqual([])
+  })
+
+  it('of a tale grow with the degree and follow the house', () => {
+    const { lay, usual, c } = of('lowfair'), tale = (kind: 'elven' | 'dwarven' | 'arcane', degree: number, edits: Partial<Edits> = {}) => lay(o => { o.fantasy = { kind, degree } }, edits).filter(t => t.place && thing(t.kind).group === 'fable')
+    expect(tale('arcane', 0)).toEqual([])
+    for (const kind of ['elven', 'dwarven', 'arcane'] as const) {
+      const some = tale(kind, 0.4), all = new Set(tale(kind, 1).map(key))
+      expect(some.length).toBeGreaterThan(3)
+      expect(all.size).toBeGreaterThan(some.length)
+      expect(some.filter(t => !all.has(key(t)))).toEqual([])
+    }
+    const d = c.houses[200]!.district, mine = tale('arcane', 0, { districts: { [d]: { fantasy: 1 } } })
+    expect(mine.length).toBeGreaterThan(0)
+    expect(mine.every(t => t.place[0] === 'h' && c.houses[Number(t.place.slice(1))]!.district === d)).toBe(true)
+    expect(usual.every(t => localKind(t.kind, t.x, t.y, 1, 'common', 'arcane', 0) === t.kind)).toBe(true)
   })
 })
 

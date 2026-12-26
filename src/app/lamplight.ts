@@ -3,7 +3,7 @@ import type { PlacedThing, ThingKind } from '../core/things.ts'
 import { after, hook } from './hook.ts'
 
 /** A flame: height above its foot and strength; 1 is a street lamp. */
-const FLAMES: Partial<Record<ThingKind, readonly [z: number, power: number]>> = { lamp: [3, 1], brazier: [1.15, 0.75], campfire: [0.55, 0.6], cauldron: [0.35, 0.4] }
+const FLAMES: Partial<Record<ThingKind, readonly [z: number, power: number]>> = { lamp: [3, 1], paperlamp: [2.1, 0.9], brazier: [1.15, 0.75], campfire: [0.55, 0.6], cauldron: [0.35, 0.4] }
 /** Metres lit around a lamp, and the height its pool of light is worked out for. */
 const REACH = 15, HANG = 2.9
 const MOST = 2048, FINEST = 0.45
@@ -11,7 +11,7 @@ const MOST = 2048, FINEST = 0.45
 export interface Light { x: number; y: number; z: number; power: number }
 export const lightsOf = (things: readonly PlacedThing[]): Light[] => things.flatMap(t => { const f = FLAMES[t.kind]; return f ? [{ x: t.x, y: t.y, z: t.z + f[0], power: f[1] }] : [] })
 
-const SHARED = `uniform sampler2D lampMap; uniform vec4 lampBox; uniform float lampOn; uniform vec3 lampTint; varying vec3 vLampAt;`
+const SHARED = `uniform sampler2D lampMap; uniform vec4 lampBox; uniform float lampOn; varying vec3 vLampAt;`
 const SHADE = /* glsl */ `
 if (lampOn > 0.0) {
   vec3 lampN = inverseTransformDirection(normal, viewMatrix);
@@ -24,7 +24,7 @@ if (lampOn > 0.0) {
     float flat2 = dot(way.xz, way.xz), far2 = flat2 + way.y * way.y;
     float facing = dot(lampN, way) / sqrt(far2 + 0.05);
     float lit = lamp.a * min(2.0, (flat2 + ${(HANG * HANG).toFixed(2)}) / (far2 + 1.5)) * (max(facing, 0.0) * 0.92 + 0.08);
-    reflectedLight.directDiffuse += lampOn * lit * lampTint * BRDF_Lambert(material.diffuseContribution);
+    reflectedLight.directDiffuse += lampOn * lit * vec3(1.0, 0.6, 0.27) * BRDF_Lambert(material.diffuseContribution);
   }
 }
 `
@@ -34,7 +34,7 @@ if (lampOn > 0.0) {
  * rgb = way to the light (east, north) and its height, all multiplied by a = strength.
  */
 export class Lamplight {
-  private readonly shared = { lampMap: { value: null as THREE.Texture | null }, lampBox: { value: new THREE.Vector4(0, 0, 1, 1) }, lampOn: { value: 0 }, lampTint: { value: new THREE.Vector3(1, 0.6, 0.27) } }
+  private readonly shared = { lampMap: { value: null as THREE.Texture | null }, lampBox: { value: new THREE.Vector4(0, 0, 1, 1) }, lampOn: { value: 0 } }
   private readonly done = new WeakSet<THREE.Material>()
   private readonly scene = new THREE.Scene()
   private readonly camera = new THREE.OrthographicCamera()
@@ -66,9 +66,6 @@ export class Lamplight {
     this.quads.frustumCulled = false
     this.scene.add(this.quads)
   }
-
-  /** Linear colour of the light. */
-  set tint(c: THREE.Color) { this.shared.lampTint.value.set(c.r, c.g, c.b) }
 
   /** 0 = lamps are out. */
   set power(v: number) { this.shared.lampOn.value = this.target ? v * 13 : 0 }

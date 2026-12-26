@@ -76,7 +76,7 @@ export class Engine {
     this.asked = this.wanted()
     this.onBusy?.(true)
     // Repainting the ground is the slow part and depends on few options.
-    const { trees: _t, flora: _f, relief: _r, waterColour: _w, ...look } = this.options.environment, key = JSON.stringify(look) + this.sequence
+    const { trees: _t, flora: _f, goods: _g, relief: _r, waterColour: _w, ...look } = this.options.environment, key = JSON.stringify(look) + this.sequence
     this.post({ type: 'build', id: this.sequence, options: forWorker(this.options), edits: this.edits, paint: key !== this.painted, fresh: this.fresh, tiled: this.scene.tiled })
     this.painted = key
     this.fresh = false

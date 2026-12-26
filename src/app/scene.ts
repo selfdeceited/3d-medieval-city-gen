@@ -3,7 +3,6 @@ import { MapControls } from 'three/examples/jsm/controls/MapControls.js'
 import { treeGeometry } from '../build/environment/treeGeometry.ts'
 import type { CityMeshes, TreeBatch } from '../build/result.ts'
 import { linear } from '../core/colour.ts'
-import { LOOKS } from '../core/fantasy.ts'
 import type { GroundGrid } from '../core/ground.ts'
 import type { Pt, Ring } from '../core/geom.ts'
 import { CELL, offsetRing, type MaterialId, type MeshArrays, type MeshPart } from '../core/mesh.ts'
@@ -254,13 +253,6 @@ export class CityScene {
   /** Everything that needs no new models: roads, snow, weather, water and the night. */
   style(options: StyleOptions): void {
     this.options = options
-    const { kind, degree } = options.fantasy, fey = new THREE.Color(LOOKS[kind].light), bright = (c: THREE.Color) => c.r * 0.3 + c.g * 0.59 + c.b * 0.11
-    /** Another colour of the same brightness: the eye sees green and violet light as stronger. */
-    const tinted = (r: number, g: number, b: number, much: number) => { const warm = new THREE.Color(r, g, b), c = warm.clone().lerp(fey, degree * much); return c.multiplyScalar((bright(warm) / bright(c)) * (1 - 0.25 * degree)) }
-    this.lamps.tint = tinted(1, 0.6, 0.27, 0.8)
-    const fire = tinted(1, 0.68, 0.34, 0.8)
-    this.things.fire.value.set(fire.r, fire.g, fire.b)
-    this.material('glass').emissive.set('#ffb35c').lerp(fey, degree * 0.55)
     this.air.set(options.weather, this.effects.clouds)
     this.sea.style(options, this.air.rain)
     this.flood()

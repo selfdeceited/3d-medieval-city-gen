@@ -13,6 +13,7 @@ import { Frame } from '../environment/frame.ts'
 import { obstaclesOf, type Obstacles } from '../environment/obstacles.ts'
 import { DECK, pierHalf, pierLine } from '../environment/props.ts'
 import type { TreeBatch } from '../result.ts'
+import { localKind } from './local.ts'
 import { AT_BUILDING, COUNTER, GATED, RURAL, type Zone } from './rules.ts'
 
 /** A possible thing: it stands there when the chosen amount exceeds `need`. So a slider adds and removes things but never moves them. */
@@ -110,27 +111,28 @@ export class ThingLayer {
 
   /** Everything that stands in the city now. Places changed by the user come first and are taken as they are. */
   lay(kinds: readonly Kind[], options: StyleOptions, edits: Edits, trees: readonly Circle[]): PlacedThing[] {
-    const { amount, kinds: of } = options.things, out: PlacedThing[] = [], room = new Room(), light = new Room()
+    const { amount, kinds: of } = options.things, { goods } = options.environment, { kind: tale, degree: city } = options.fantasy, out: PlacedThing[] = [], room = new Room(), light = new Room()
     const put = (place: string, t: Thing) => { out.push({ kind: t.kind, x: t.x, y: t.y, turn: t.turn, v: t.v, ...(t.up === undefined ? {} : { up: t.up }), place, z: this.level(t) }) }
     for (const [place, list] of Object.entries(edits.places)) for (const t of list) { put(place, t); for (const c of circlesOf(t)) room.take(c, place) }
     for (const t of trees) room.take(t, 'tree')
     const houses = this.city.houses.map(h => ({ h, ...this.house(h, kinds[h.id] ?? h.role) }))
     for (const { door } of houses) if (door) room.take(door, 'door')
-    const fill = (place: string, items: readonly Candidate[], factor: number) => {
+    const fill = (place: string, items: readonly Candidate[], factor: number, degree = city) => {
       if (place in edits.places) return
-      for (const t of items) {
+      for (const c of items) {
+        const t: Candidate = { ...c, kind: localKind(c.kind, c.x, c.y, this.seed, goods, tale, degree) }
         if (t.need >= factor * (of[t.kind] ?? 1)) continue
         const circles = circlesOf(t)
         if (circles.some(c => room.taken(c, place))) continue
         // One lamp is enough for a stretch of street.
-        if (t.kind === 'lamp') { const glow = { at: [t.x, t.y] as Pt, r: LIGHT / 2 }; if (light.taken(glow, '')) continue; light.take(glow, place) }
+        if (c.kind === 'lamp') { const glow = { at: [t.x, t.y] as Pt, r: LIGHT / 2 }; if (light.taken(glow, '')) continue; light.take(glow, place) }
         for (const c of circles) room.take(c, place)
         put(place, t)
       }
     }
     const [near, rest] = [this.open.filter(([p]) => 'psgw'.includes(p[0]!)), this.open.filter(([p]) => !'psgw'.includes(p[0]!))]
     for (const [place, items] of near) fill(place, items, amount)
-    for (const { h, items } of houses) fill(`h${h.id}`, items, amount * (edits.districts[h.district]?.things ?? 1))
+    for (const { h, items } of houses) fill(`h${h.id}`, items, amount * (edits.districts[h.district]?.things ?? 1), edits.houses[h.id]?.fantasy ?? edits.districts[h.district]?.fantasy ?? city)
     for (const [place, items] of rest) fill(place, items, amount)
     return out
   }

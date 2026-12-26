@@ -163,7 +163,7 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
     { kind: 'choice', path: 'grade', label: 'Цвет картинки', items: GRADES },
   ] as Control[]).map(c => look.control(c))
   const extra: Record<string, () => (Node | string)[]> = {
-    fantasy: () => [el('p', { className: 'note' }, 'Накладывается на любой стиль. До 30% меняются цвета и огни, до 60% дома и башни, дальше появляются чудеса.')], trades: () => [found], things: () => things.root, land: () => [...land.map(([row]) => row), noCastle], water: () => [...water.map(([row]) => row), waterNote],
+    fantasy: () => [el('p', { className: 'note' }, 'Накладывается на любой стиль. До 30% меняются в основном цвета, до 60% дома и башни, дальше появляются чудеса. Сказочных предметов на улицах тоже становится больше.')], trades: () => [found], things: () => things.root, land: () => [...land.map(([row]) => row), noCastle], water: () => [...water.map(([row]) => row), waterNote],
   }
   const buttons = PRESETS.map(p => el('button', { type: 'button', onclick: () => { preset = p; useOptions({ ...p.options, seed: options.seed, things: options.things, land: options.land, night: options.night, weather: options.weather, water: options.water, fantasy: options.fantasy }) } }, p.title)), hint = el('p', { className: 'preset-hint' })
   const refresh = () => { hint.textContent = preset.hint; buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(PRESETS[i] === preset))); form.refresh(); showLand(); showWater() }

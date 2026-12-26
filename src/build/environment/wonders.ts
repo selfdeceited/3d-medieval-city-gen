@@ -1,13 +1,13 @@
 import type { City } from '../../core/city.ts'
-import { add, dist, lerp, scale, sub, unit, type Pt } from '../../core/geom.ts'
-import { grown, LOOKS, type Flavour } from '../../core/fantasy.ts'
+import { add, dist, scale, type Pt } from '../../core/geom.ts'
+import { grown, LOOKS } from '../../core/fantasy.ts'
 import type { Ground } from '../../core/ground.ts'
 import { circle, mix, rgb, shade, type MeshSink, type Rgb, type V3 } from '../../core/mesh.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import { Rng } from '../../core/random.ts'
 import type { TreeBatch } from '../result.ts'
 import { disc, Frame, frustum, sweep } from './frame.ts'
-import { crystal, orb, RUNES, shining } from './glow.ts'
+import { crystal, RUNES, shining } from './glow.ts'
 import type { Obstacles } from './obstacles.ts'
 import { wallColours } from './palette.ts'
 import type { Post } from './trees.ts'
@@ -22,21 +22,6 @@ export function buildWonders(city: City, ground: Ground, o: StyleOptions, sink: 
   const c = wallColours(o), look = LOOKS[kind], light = rgb(look.light), metal = rgb(look.metal)
   const spot = (at: Pt, reach: number, r: Rng): Spot => { const { min, max } = ground.range(circle(at, reach, 8)); return { at, z: max, low: min - 0.6, sink, stone: c.stone, light, metal, r } }
 
-  // Along the roads outside: stones, crystals or lights.
-  city.roads.forEach((road, i) => {
-    let left = 20
-    for (let k = 0; k + 1 < road.pts.length; k++) {
-      const a = road.pts[k]!, b = road.pts[k + 1]!, l = dist(a, b), d = unit(sub(b, a))
-      for (; left < l; left += 42) {
-        const r = new Rng(o.seed, 90, i, Math.round(a[0] + left)), side = r.chance(0.5) ? 1 : -1, off = side * (road.width / 2 + r.range(3, 5)), q = lerp(a, b, left / l), at: Pt = [q[0] - d[1] * off, q[1] + d[0] * off]
-        if (r.next() >= grown(degree, 0.05, 0.85) || !ground.contains(...at) || !obstacles.free(at, 1.2) || ground.slope(...at) > 0.6) continue
-        posts.push({ at, r: 1.6 })
-        waymark(kind, spot(at, 1, r), new Frame(at, [d[1] * side, -d[0] * side]))
-      }
-      left -= l
-    }
-  })
-
   const gates = city.circuits.filter(k => k.role === 'city').flatMap(k => k.gates)
   if (kind === 'dwarven' && degree > 0.45) for (const g of gates) {
     const f = new Frame(g.pos, g.dir), size = 9 + 11 * grown(degree, 0.45, 1), off = g.roadWidth / 2 + size * 0.28 + 1.5
@@ -47,11 +32,6 @@ export function buildWonders(city: City, ground: Ground, o: StyleOptions, sink: 
       guardian(spot(at, size * 0.26, new Rng(o.seed, 91, Math.round(at[0]))), new Frame(at, g.dir), size)
     }
   }
-  if (kind === 'arcane' && degree > 0.35) for (const g of gates) {
-    const f = new Frame(g.pos, g.dir)
-    for (const s of [-1, 1]) { const at = f.pt(11, s * (g.roadWidth / 2 + 3.5)), h = 3 + 3.5 * degree; if (ground.contains(...at)) crystal(sink.get('glow', 'base', at), at, ground.height(...at) + 3.4, h * 0.2, h, light, s, 0.5, 0.45) }
-  }
-
   if (kind === 'elven' && degree > 0.4) {
     const e = city.extent, step = 44, share = 0.34 * grown(degree, 0.4, 1), town = city.houses.map(h => h.centre), reach = town.map(p => dist(p, city.centre)).sort((a, b) => a - b)[Math.floor(town.length * 0.95)] ?? 200
     let n = 0
@@ -63,9 +43,6 @@ export function buildWonders(city: City, ground: Ground, o: StyleOptions, sink: 
       if (!at || roll >= share || far * reach * 2.4 < dist(at, city.centre) - reach * 0.7) continue
       posts.push({ at, r: 5 })
       giants.push(at[0], at[1], ground.height(...at) - 0.2, size, r.range(0, 6.28), r.next())
-      // Lights hang in the crown.
-      const b = sink.get('glow', 'detail', at), z = ground.height(...at)
-      for (let k = 0; k < 7; k++) { const a = r.range(0, 6.28), d = size * r.range(0.16, 0.42); orb(b, [at[0] + Math.cos(a) * d, at[1] + Math.sin(a) * d], z + size * r.range(0.48, 0.62), r.range(0.22, 0.42), light, a, 0.15) }
     }
   }
 
@@ -82,25 +59,6 @@ export function buildWonders(city: City, ground: Ground, o: StyleOptions, sink: 
   }
   const batch = (k: TreeBatch['kind'], data: number[]): TreeBatch[] => (data.length ? [{ kind: k, data: Float32Array.from(data) }] : [])
   return { trees: [...batch('giant', giants), ...batch('broadleaf', trees)], posts }
-}
-
-function waymark(kind: Flavour, s: Spot, f: Frame): void {
-  const { sink, at, z, low, light, stone, r } = s, m = sink.get('masonry', 'base', at)
-  if (kind === 'arcane') {
-    const n = r.int(3, 5)
-    for (let i = 0; i < n; i++) { const a = r.range(0, 6.28), d = i ? r.range(0.5, 1) : 0, h = i ? r.range(0.8, 1.7) : r.range(2, 3.4); crystal(sink.get('glow', 'base', at), [at[0] + Math.cos(a) * d, at[1] + Math.sin(a) * d], z - 0.4, h * 0.13, h, mix(light, [255, 255, 255], r.range(0, 0.25)), a, 0, 0.05, [Math.cos(a) * 0.14 * Math.min(i, 1), Math.sin(a) * 0.14 * Math.min(i, 1)]) }
-  } else if (kind === 'dwarven') {
-    const h = r.range(2.2, 3.2), w = h * 0.24
-    f.poly(m, [[0.3, -w, low], [0.3, w, low], [0.22, w * 0.8, z + h], [0.22, -w * 0.8, z + h]], stone); f.poly(m, [[-0.3, w, low], [-0.3, -w, low], [-0.22, -w * 0.8, z + h], [-0.22, w * 0.8, z + h]], stone)
-    for (const k of [1, -1]) f.poly(m, k > 0 ? [[0.3, w, low], [-0.3, w, low], [-0.22, w * 0.8, z + h], [0.22, w * 0.8, z + h]] : [[-0.3, -w, low], [0.3, -w, low], [0.22, -w * 0.8, z + h], [-0.22, -w * 0.8, z + h]], shade(stone, 0.92))
-    f.poly(m, [[0.22, -w * 0.8, z + h], [0.22, w * 0.8, z + h], [-0.22, w * 0.8, z + h], [-0.22, -w * 0.8, z + h]], shade(stone, 1.1))
-    letters(s, f, 0.31, 0, z + h * 0.25, 1, 3, h * 0.2)
-  } else {
-    // A curled silver stem with a light.
-    const b = sink.get('metal', 'base', at), pts: V3[] = [[0, 0, low], [0, 0, z + 1.6], [0.12, 0, z + 2.5], [0.5, 0, z + 3], [0.95, 0, z + 2.95], [1.1, 0, z + 2.6]]
-    for (let i = 0; i + 1 < pts.length; i++) f.beam(b, pts[i]!, pts[i + 1]!, 0.13 - i * 0.015, 0.13 - i * 0.015, [206, 212, 200])
-    orb(sink.get('glow', 'base', at), f.pt(1.1, 0), z + 2.25, 0.24, light, r.range(0, 6), 0.05)
-  }
 }
 
 /** Glowing letters on an upright face at local x. */
@@ -136,7 +94,6 @@ export function monument(at: Pt, r: number, ground: Ground, o: StyleOptions, sin
       const a = (i / 5) * Math.PI * 2, f = new Frame(at, [Math.cos(a), Math.sin(a)]), p: V3[] = [[r * 0.55, 0, b - 0.1], [r * 0.62, 0.3, b + 1.6 * tall], [r * 0.4, 0.75, b + 3.2 * tall], [r * 0.12, 0.85, b + 4.6 * tall], [0.05, 0.4, b + 6 * tall]]
       for (let k = 0; k + 1 < p.length; k++) f.beam(b2, p[k]!, p[k + 1]!, 0.22 - k * 0.035, 0.22 - k * 0.035, silver)
     }
-    orb(glow, at, b + 3.3 * tall, 0.62 * tall, light, 0, 0.18)
   }
 }
 
@@ -182,7 +139,6 @@ function island(sink: MeshSink, at: Pt, z: number, r: number, o: StyleOptions, l
   const wall = c.trim, m = sink.get('masonry', 'base', at), t = Math.min(2.6, r * 0.2), h = r * rng.range(0.75, 1.1), roof = sink.get(c.cover, 'base', at)
   frustum(m, at, t * 1.15, z - 0.5, t * 0.85, z + h, 12, wall); frustum(m, at, t * 0.85, z + h, t * 1.3, z + h + 1, 12, shade(wall, 0.9)); frustum(m, at, t * 1.3, z + h + 1, t * 1.3, z + h + 3, 12, wall)
   disc(roof, at, t * 1.7, z + h + 3, 12, shade(c.roof, 0.5), 0, 0, true); sweep(roof, at, t * 1.7, z + h + 3, z + h + 3 + t * 4, 12, c.roof, 0.5)
-  orb(sink.get('glow', 'base', at), at, z + h + 3.6 + t * 4, 0.4, light)
   for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2, f = new Frame(at, [Math.cos(a), Math.sin(a)]), g = sink.get('glass', 'detail', at), x = t * 1.3 * Math.cos(Math.PI / 12) + 0.05; f.poly(g, [[x, -0.4, z + h + 1.3], [x, 0.4, z + h + 1.3], [x, 0.4, z + h + 2.6], [x, -0.4, z + h + 2.6]], [104, 82, 50]) }
   // A small house beside the tower.
   const a = rng.range(0, 6.28), f = new Frame(add(at, scale([Math.cos(a), Math.sin(a)], r * 0.5)), [-Math.sin(a), Math.cos(a)]), w = r * 0.15, l = r * 0.2, e = z + 2.8, top = e + w * 1.3

@@ -85,10 +85,11 @@ describe('fantasy', () => {
   it.each(FLAVOURS)('%s grows with the degree and stays sound', kind => {
     let last = -1
     for (const degree of [0, 0.3, 0.6, 1]) {
-      const m = buildCity(town.city, town.grid, at(kind, degree), noEdits()), parts = [...m.houses, ...m.parts], lights = triangles(parts.filter(p => p.material === 'glow'))
+      const m = buildCity(town.city, town.grid, at(kind, degree), noEdits()), parts = [...m.houses, ...m.parts], marks = triangles(parts.filter(p => p.material === 'glow' || p.material === 'metal'))
       expect(broken(parts) / triangles(parts)).toBeLessThan(1e-4)
-      expect(lights).toBeGreaterThan(last)
-      last = degree ? lights : 0
+      // Runes, crystals, spikes and gold: more with every step.
+      expect(marks, String(degree)).toBeGreaterThan(last)
+      last = marks
     }
   })
 

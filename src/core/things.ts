@@ -1,8 +1,9 @@
 import type { Pt } from './geom.ts'
 
-export type ThingGroup = 'harbour' | 'cargo' | 'craft' | 'yard' | 'street' | 'guard' | 'country'
+export type ThingGroup = 'harbour' | 'cargo' | 'craft' | 'yard' | 'street' | 'guard' | 'country' | 'south' | 'gothic' | 'north' | 'east' | 'fable'
 export const THING_GROUPS: Record<ThingGroup, string> = {
   harbour: 'Порт и берег', cargo: 'Грузы и повозки', craft: 'Мастерские', yard: 'Дворы', street: 'Улицы и площадь', guard: 'Стража', country: 'Поля и дороги',
+  south: 'Пустыня и острова', gothic: 'Порт и готика', north: 'Дерево, фьорд и горы', east: 'Дальний Восток', fable: 'Сказочные',
 }
 
 interface Spec {
@@ -40,6 +41,23 @@ export const THINGS = {
   brazier: spec('guard', 'Жаровня', 0.4, 0.4), weapons: spec('guard', 'Стойка с оружием', 0.35, 1), target: spec('guard', 'Мишень', 0.5, 0.6), barricade: spec('guard', 'Рогатки', 0.65, 1.4, 1),
 
   scarecrow: spec('country', 'Пугало', 0.4, 0.7, 1), sheaves: spec('country', 'Снопы', 0.9, 1.1, 1), plough: spec('country', 'Плуг', 0.5, 1.2), milestone: spec('country', 'Межевой камень', 0.3, 0.3), tent: spec('country', 'Палатка', 1.6, 1.6, 2, { variants: 3 }), campfire: spec('country', 'Костёр', 0.75, 0.75),
+
+  // Of one style or tale; they take the places of ordinary things, see build/things/local.ts.
+  jar: spec('south', 'Большой кувшин', 0.38, 0.38, 0, { variants: 4 }), amphorae: spec('south', 'Амфоры', 0.8, 0.95), rugs: spec('south', 'Ковры на жерди', 0.3, 1.9, 1, { variants: 3 }), lowtable: spec('south', 'Столик с подушками', 0.9, 0.95), camel: spec('south', 'Верблюд', 0.6, 1.25, 1, { variants: 2 }),
+  palmpot: spec('south', 'Пальма в кадке', 0.35, 0.35), spices: spec('south', 'Лоток со специями', 0.5, 1.25), donkey: spec('south', 'Ослик с поклажей', 0.42, 0.95, 0, { variants: 2 }), blooms: spec('south', 'Цветы в белом горшке', 0.35, 0.35, 0, { variants: 2 }), octopus: spec('south', 'Осьминоги на сушке', 0.4, 1.4), column: spec('south', 'Обломок колонны', 0.3, 0.3),
+
+  herring: spec('gothic', 'Сельдь в бочках', 0.8, 0.95), chest: spec('gothic', 'Сундук', 0.4, 0.48), tulips: spec('gothic', 'Тюльпаны', 0.35, 0.35, 0, { variants: 3 }), cheese: spec('gothic', 'Головки сыра', 0.48, 1.25), cannon: spec('gothic', 'Пушка', 0.6, 1.2, 1), bollard: spec('gothic', 'Швартовая тумба', 0.28, 0.28),
+  gargoyle: spec('gothic', 'Горгулья', 0.45, 0.45, 1), gibbet: spec('gothic', 'Железная клетка', 0.9, 0.9, 1), coffins: spec('gothic', 'Гробы', 0.48, 1.1), ravens: spec('gothic', 'Столб с вороном', 0.28, 0.28), tomb: spec('gothic', 'Саркофаг', 0.85, 1.2), thorns: spec('gothic', 'Терновник в кадке', 0.35, 0.35),
+
+  sledge: spec('north', 'Сани', 0.48, 1.1), samovar: spec('north', 'Стол с самоваром', 0.9, 0.95), idol: spec('north', 'Резной столб', 0.3, 0.3, 1, { variants: 2 }), mushrooms: spec('north', 'Связки грибов', 0.3, 1.9), birch: spec('north', 'Туеса с ягодами', 0.45, 0.7),
+  drakkar: spec('north', 'Драккар', 1.4, 4.2, 2, { water: true, variants: 3 }), shields: spec('north', 'Щиты и топоры', 0.35, 1), stockfish: spec('north', 'Вешала с треской', 0.45, 1.45, 1), furs: spec('north', 'Меха на жерди', 0.3, 1.1), runestone: spec('north', 'Рунный камень', 0.3, 0.3, 1, { variants: 2 }),
+  orecart: spec('north', 'Вагонетка с рудой', 0.48, 1.1, 0, { variants: 2 }), cairn: spec('north', 'Пирамидка из камней', 0.3, 0.3), goat: spec('north', 'Коза', 0.3, 0.65, 0, { variants: 3 }), picks: spec('north', 'Кирки и лопаты', 0.35, 0.95),
+
+  paperlamp: spec('east', 'Бумажный фонарь', 0.2, 0.2, 1), bonsai: spec('east', 'Деревце в горшке', 0.35, 0.35), teatable: spec('east', 'Чайный столик', 0.9, 0.95), lion: spec('east', 'Каменный лев', 0.45, 0.45, 1), rickshaw: spec('east', 'Коляска', 0.5, 1.15), ricebales: spec('east', 'Рисовые тюки', 0.9, 1.1), junk: spec('east', 'Джонка', 1.4, 4.2, 2, { water: true, variants: 3 }), gong: spec('east', 'Гонг', 0.3, 0.65),
+
+  elfstatue: spec('fable', 'Статуя эльфийки', 0.42, 0.42, 1), swanboat: spec('fable', 'Лодка-лебедь', 0.95, 2.8, 1, { water: true }), leafarch: spec('fable', 'Арка с листвой', 0.3, 1.2, 1), harp: spec('fable', 'Арфа', 0.28, 0.6), deer: spec('fable', 'Олень', 0.35, 0.9, 0, { variants: 2 }),
+  dwarfidol: spec('fable', 'Каменный предок', 0.45, 0.45, 1), runeanvil: spec('fable', 'Рунная наковальня', 0.4, 0.45), alekeg: spec('fable', 'Эль на козлах', 0.55, 1.3), boiler: spec('fable', 'Паровой котёл', 0.68, 0.68, 1), ingots: spec('fable', 'Слитки', 0.42, 0.5),
+  books: spec('fable', 'Стопки книг', 0.42, 0.5), potions: spec('fable', 'Лоток с зельями', 0.5, 1.2), alembic: spec('fable', 'Перегонный куб', 0.65, 0.65), telescope: spec('fable', 'Телескоп', 0.7, 0.7, 1), armillary: spec('fable', 'Небесная сфера', 0.45, 0.45, 1), brooms: spec('fable', 'Стойка с мётлами', 0.25, 1.2),
 } satisfies Record<string, Spec>
 export type ThingKind = keyof typeof THINGS
 export const THING_KINDS = Object.keys(THINGS) as ThingKind[]

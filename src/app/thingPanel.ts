@@ -1,5 +1,5 @@
 import type { Edits } from '../core/edits.ts'
-import { defaultOptions, type StyleOptions } from '../core/options.ts'
+import { CHOICES, defaultOptions, type StyleOptions } from '../core/options.ts'
 import { THING_GROUPS, THING_KINDS, THINGS, type ThingGroup, type ThingKind } from '../core/things.ts'
 import { el, factor, plural, type Form } from './form.ts'
 import { thingChoice } from './thingList.ts'
@@ -44,7 +44,7 @@ export function thingPanel(form: Form, things: () => StyleOptions['things'], cha
         button('Убрать все', () => { if (act.dropPlaces()) { things().amount = 0; form.refresh(); changed() } }),
         button('Обычное число', () => { Object.assign(things(), defaultOptions().things); form.refresh(); changed() })),
       el('div', { className: 'thing-add' }, el('label', { className: 'choice' }, 'Поставить один предмет', kind), button('Поставить', () => act.putThing(kind.value as ThingKind))),
-      ...groups, places,
+      form.control({ kind: 'choice', path: 'environment.goods', label: 'Местные предметы', items: CHOICES.goods }), ...groups, places,
     ],
     count: n => {
       whole.textContent = `Сейчас в городе: ${plural([...n.values()].reduce((a, b) => a + b, 0), 'предмет', 'предмета', 'предметов')}`

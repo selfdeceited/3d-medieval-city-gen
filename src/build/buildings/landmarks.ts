@@ -11,7 +11,7 @@ import { hex, type HouseFact } from './house.ts'
 import { archOutline, drawArchWindow, drawPortal, drawRose } from './openings.ts'
 import { mainAxis, Plan, safeOffset, tidy, type Slot } from './plan.ts'
 import { runes } from './enchant.ts'
-import { crystal, orb } from '../environment/glow.ts'
+import { crystal } from '../environment/glow.ts'
 import { vault } from '../environment/frame.ts'
 import { domedTemple } from './temples.ts'
 import { makeRoof, roofHeight, type Roof, type RoofSpec } from './roof.ts'
@@ -124,10 +124,9 @@ function cone(site: Site, ring: Ring, z0: number, z1: number, flare = 0.25): voi
 }
 
 function tip(site: Site, c: Pt, z1: number): void {
-  const metal = site.brush.detail('metal'), { metal: gold, light, degree } = site.s
+  const metal = site.brush.detail('metal'), { metal: gold } = site.s
   metal.box(c, [1, 0], 0.16, 0.16, z1 - 0.5, z1 + 1.5, gold)
   metal.box(c, [1, 0], 0.5, 0.5, z1 - 0.1, z1 + 0.3, gold, { top: true, bottom: true })
-  if (light && degree > 0.2) orb(site.brush.detail('glow'), c, z1 + 1.8, 0.35 + 0.3 * degree, light)
 }
 
 /** Any other form of a pointed roof over the same outline. */

@@ -1,6 +1,5 @@
 import type { Pt } from '../../core/geom.ts'
 import { circle, shade, type MeshBuffer, type Rgb, type V3 } from '../../core/mesh.ts'
-import { frustum } from './frame.ts'
 
 /** Draws into the shining material and tells it how the piece bobs: 0 = it stands still. */
 export function shining(b: MeshBuffer, phase: number, swing: number, draw: () => void): void { const from = b.vertexCount; draw(); b.mark(from, phase, swing) }
@@ -17,10 +16,6 @@ export function crystal(b: MeshBuffer, at: Pt, z: number, r: number, h: number, 
       b.polygon([up(p, 0.72), up(q, 0.72), tip], shade(k, 1.15))
     })
   })
-}
-
-export function orb(b: MeshBuffer, at: Pt, z: number, r: number, c: Rgb, phase = 0, swing = 0): void {
-  shining(b, phase, swing, () => { frustum(b, at, 0, z - r, r * 0.8, z - r * 0.55, 6, shade(c, 0.85)); frustum(b, at, r * 0.8, z - r * 0.55, r * 0.8, z + r * 0.55, 6, c); frustum(b, at, r * 0.8, z + r * 0.55, 0, z + r, 6, c) })
 }
 
 /** Strokes of angular letters inside a unit square. */

@@ -182,8 +182,10 @@ await Promise.all([
     await rebuilt(() => page.click('.presets button:text-is("Мрачная готика")'))
     check('a style keeps the fantasy', JSON.stringify(await state()) === '{"kind":"arcane","degree":1}' && await glow() > 0)
     check('the style button stays pressed', (await page.textContent('.presets [aria-pressed=true], .presets .on, .presets .active').catch(() => '')) === 'Мрачная готика')
+    const kinds = group => page.evaluate(async g => { const { THINGS } = await import('/src/core/things.ts'); return window.scene.things.all.filter(t => THINGS[t.kind].group === g).length }, group)
+    check('a style and a tale bring their own things', await kinds('gothic') > 5 && await kinds('fable') > 5, `${await kinds('gothic')}, ${await kinds('fable')}`)
     await rebuilt(() => slider.fill('0'))
-    check('degree 0 removes it', await glow() === 0)
+    check('degree 0 removes it', await glow() === 0 && await kinds('fable') === 0)
     // One house, then its district.
     await page.click('summary:text-is("Заведения")')
     await page.click('#kinds [data-kind=hospital]')

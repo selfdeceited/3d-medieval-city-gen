@@ -4,8 +4,8 @@ import { circle, GLASS_DARK, GLASS_LIT, mix, rgb, shade, type MaterialId, type R
 import type { Gables, Openings, RoofCover } from '../../core/options.ts'
 import { Rng } from '../../core/random.ts'
 import { disc, frustum, sweep, type Vault } from '../environment/frame.ts'
-import { crystal, orb, RUNES, shining } from '../environment/glow.ts'
-import { facade, panel, plan, point, strip, type Brush, type Facade } from './brush.ts'
+import { crystal, RUNES, shining } from '../environment/glow.ts'
+import { facade, panel, point, strip, type Brush, type Facade } from './brush.ts'
 import { cornerPost, spike } from './details.ts'
 import { innermost, stack } from './fittings.ts'
 import { archOutline } from './openings.ts'
@@ -71,12 +71,8 @@ interface Shell {
 
 export function drawSpell(brush: Brush, s: Spell, h: Shell): void {
   const { on, light } = s, r = new Rng(s.r.next() * 1e9, 1), f = h.front, room = innermost(h.top), over = (roofHeight(h.roof, room.at)?.z ?? 0) + h.eave
-  if (f && h.door && on(10, 0.75, 0.05, 0.6)) {
-    const z = h.floor + 2.75
-    if (s.kind === 'elven') for (const d of [-1, 1]) { const x = h.door.x + d * (h.door.width / 2 + 0.45); if (x > 0.2 && x < f.len - 0.2) { brush.detail('metal').beam(point(f, x, z, 0), point(f, x, z + 0.12, 0.42), 0.05, 0.05, s.metal); orb(brush.detail('glow'), plan(f, x, 0.42), z - 0.2, 0.17, light) } }
-    else runes(brush, f, h.door.x, z, s.kind === 'dwarven' ? 3 : 1, 0.42, light, r)
-    if (s.kind === 'arcane') halo(brush, f, h.door.x, z + 0.21, 0.42, light)
-  }
+  // Letters over the door; elves have none.
+  if (f && h.door && s.kind !== 'elven' && on(10, 0.75, 0.05, 0.6)) runes(brush, f, h.door.x, h.floor + 2.75, s.kind === 'dwarven' ? 3 : 1, 0.42, light, r)
   if (s.kind === 'elven') {
     for (const [i, { low, door }] of h.faces.entries()) if (on(20 + i, 0.36, 0.05, 0.7) && low.len > 3) ivy(brush, low, h.floor - 0.4, Math.min(h.storey * h.floors, 3 + r.next() * 5), r, door)
     if (h.bare && room.r > 1.9 && on(11, 0.16, 0.3, 1)) spireTower(brush, room.at, Math.min(1.9, room.r * 0.5), over - 1, h.eave + h.roof.rise + 3 + r.range(1, 5) * (0.6 + s.degree), h, s)
@@ -100,11 +96,6 @@ export function runes(brush: Brush, f: Facade, x: number, z: number, n: number, 
   shining(b, 0, 0, () => {
     for (let i = 0; i < n; i++) { const x0 = x + (i - n / 2) * size * 1.05; for (const [a, p, d, q] of r.pick(RUNES)) strip(b, f, x0 + a * size, z + p * size, x0 + d * size, z + q * size, size * 0.13, off, c) }
   })
-}
-
-function halo(brush: Brush, f: Facade, x: number, z: number, radius: number, c: Rgb): void {
-  const b = brush.detail('glow'), at = (i: number) => [x + Math.cos((i / 6) * Math.PI) * radius, z + Math.sin((i / 6) * Math.PI) * radius] as const
-  shining(b, 0, 0, () => { for (let i = 0; i < 12; i++) strip(b, f, ...at(i), ...at(i + 1), 0.05, 0.1, c) })
 }
 
 function zigzag(brush: Brush, f: Facade, z: number, h: number, gold: Rgb, back: Rgb): void {
@@ -142,7 +133,6 @@ export function spireTower(brush: Brush, at: Pt, r: number, z0: number, z1: numb
   disc(brush.base(h.cover), at, r * 1.4, z1, n, shade(h.roofColour, 0.5), 0, 0, true)
   sweep(brush.base(h.cover), at, r * 1.4, z1, tip, n, h.roofColour, Math.max(0.4, s.curve))
   spike(brush, at, tip - 0.4, 1.8, s.metal)
-  orb(brush.detail('glow'), at, tip + 1.6, 0.16, s.light)
 }
 
 /** Tower that widens at the top, with a study full of light under a crooked hat. */

@@ -29,8 +29,6 @@ export class Things {
   private readonly eye = new THREE.Vector3(Infinity, 0, 0)
   private readonly models = new Map<string, THREE.BufferGeometry>()
   readonly signs: Signs
-  /** Colour of flames. */
-  readonly fire = { value: new THREE.Vector3(1, 0.68, 0.34) }
   private readonly toGeometry: (a: ReturnType<typeof thingModel>) => THREE.BufferGeometry
 
   constructor(night: { value: number }, toGeometry: (a: ReturnType<typeof thingModel>) => THREE.BufferGeometry) {
@@ -43,11 +41,10 @@ export class Things {
     // Texture coordinates far below zero mark parts without wood grain and parts that shine at night; see build/things/kit.ts.
     this.material.onBeforeCompile = s => {
       s.uniforms.night = night
-      s.uniforms.fireTint = this.fire
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float night;\nuniform vec3 fireTint;')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float night;')
         .replace('#include <map_fragment>', 'bool grain = vMapUv.x > -20.0;\nvec4 bare = diffuseColor;\n#include <map_fragment>\nif (!grain) diffuseColor = bare;')
         .replace('#include <normal_fragment_maps>', 'vec3 smoothNormal = normal;\n#include <normal_fragment_maps>\nif (!grain) normal = smoothNormal;')
-        .replace('#include <emissivemap_fragment>', 'if (vMapUv.x < -150.0) totalEmissiveRadiance += vColor.rgb * fireTint * (0.12 + night * 1.3);')
+        .replace('#include <emissivemap_fragment>', 'if (vMapUv.x < -150.0) totalEmissiveRadiance += vColor.rgb * vec3(1.0, 0.68, 0.34) * (0.12 + night * 1.3);')
     }
   }
 

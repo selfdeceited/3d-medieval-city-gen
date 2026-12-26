@@ -2,6 +2,7 @@ import { mix, shade, type MeshArrays, type Rgb, type V3 } from '../../core/mesh.
 import type { ThingKind } from '../../core/things.ts'
 import { CANVAS, CLOTHS, IRON, TIMBER, TIMBER_DARK } from '../environment/palette.ts'
 import { Kit } from './kit.ts'
+import { LOCAL_MODELS } from './localModels.ts'
 
 const WOOD = shade(TIMBER, 1.2), PALE: Rgb = [196, 156, 104], HAY: Rgb = [210, 176, 92], ROPE: Rgb = [198, 178, 134], STONE: Rgb = [166, 160, 148], WATER: Rgb = [84, 122, 134], SOIL: Rgb = [104, 78, 54], LEAF: Rgb = [96, 132, 62], FIRE: Rgb = [255, 158, 66]
 const FRUIT: Rgb[] = [[186, 58, 44], [222, 160, 58], [118, 150, 66], [206, 106, 50], [146, 84, 120]], HULLS: Rgb[] = [TIMBER, shade(TIMBER, 1.3), [92, 104, 108], [150, 84, 60]], FLOWERS: Rgb[] = [[198, 64, 72], [226, 180, 72], [142, 104, 176]]
@@ -38,6 +39,7 @@ const cloths = (k: Kit, v: number, from: number, to: number, z: number, drop: nu
 const flames = (k: Kit, z: number, r: number) => k.glow(() => { k.tube(0, 0, r, z, r * 0.7, z + r * 0.6, FIRE, 6, null); k.tube(0, 0, r * 0.7, z + r * 0.6, 0, z + r * 2, [255, 190, 92], 6) })
 
 const MODELS: Record<ThingKind, (k: Kit, v: number) => void> = {
+  ...LOCAL_MODELS,
   // ---- harbour ----
   /** Treadwheel crane: men walk in the two drums and wind the rope. */
   crane: k => {
