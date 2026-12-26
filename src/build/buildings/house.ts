@@ -1,0 +1,319 @@
+import type { Building } from '../../core/city.ts'
+import { cross, dist, lerp, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
+import type { Ground } from '../../core/ground.ts'
+import { mix, rgb, shade, type MaterialId, type Rgb, type V3 } from '../../core/mesh.ts'
+import type { RoofType, StyleOptions } from '../../core/options.ts'
+import { Rng } from '../../core/random.ts'
+import { facade, panel, plan, plate, point, strip, walls, type Brush, type Facade } from './brush.ts'
+import { drawDoor, drawWindow, type WindowLook } from './openings.ts'
+import { mainAxis, Plan, safeOffset, tidy } from './plan.ts'
+import { makeRoof, roofHeight, type Roof } from './roof.ts'
+import { drawGables, drawParapet, drawRoof, profileAt, TUCK } from './roofMesh.ts'
+
+const STOREY = 2.8
+const OVERHANG = 0.35
+/** Windows and doors need this much air in front of them. */
+const AIR = 1.6
+/** Above this rise the pitch is reduced progressively: MFCG plots are often 15 m deep. */
+const EASY_RISE = 5
+const TOP_RISE = 9
+
+/** Independent random streams, so that one option never shifts another choice. */
+const STREAM = { floors: 1, kind: 2, colour: 3, roof: 4, windows: 5, frame: 6, chimney: 7, door: 8, dormer: 9 } as const
+
+export interface HouseStyle {
+  options: StyleOptions['buildings']
+  seed: number
+  medianArea: number
+  walls: Rgb[]
+  roofs: Rgb[]
+  timber: Rgb
+  stone: Rgb
+}
+
+export function houseStyle(options: StyleOptions, medianArea: number): HouseStyle {
+  const b = options.buildings
+  return {
+    options: b, seed: options.seed, medianArea, timber: rgb(b.timberColour), stone: rgb(options.walls.stoneColour),
+    walls: b.wallColours.map(rgb), roofs: b.roofColours.map(rgb),
+  }
+}
+
+export function floorsOf(h: Building, s: HouseStyle): number {
+  const { minFloors, maxFloors, centreBias } = s.options, lo = Math.max(1, Math.round(minFloors)), hi = Math.max(lo, Math.round(maxFloors))
+  const r = new Rng(s.seed, h.id, STREAM.floors), size = Math.log2(h.area / s.medianArea)
+  let t = 0.45 + centreBias * (h.centrality - 0.5) * 1.5 + r.range(-0.26, 0.26) + Math.max(-0.2, Math.min(0.12, size * 0.14))
+  if (h.district < 0) t -= 0.25
+  return lo + Math.max(0, Math.min(hi - lo, Math.round(t * (hi - lo))))
+}
+
+export function vary(c: Rgb, r: Rng, amount: number): Rgb {
+  const light = 1 + r.range(-0.16, 0.12) * amount, warm = r.range(-0.07, 0.07) * amount
+  return [c[0] * light * (1 + warm), c[1] * light, c[2] * light * (1 - warm)].map(v => Math.max(0, Math.min(255, Math.round(v)))) as unknown as Rgb
+}
+
+function pickRoof(weights: Record<RoofType, number>, t: number): RoofType {
+  const types: RoofType[] = ['gable', 'hip', 'pyramid', 'flat'], total = types.reduce((s, k) => s + Math.max(0, weights[k]), 0)
+  let left = t * total
+  for (const k of types) if (total > 0 && (left -= Math.max(0, weights[k])) < 0) return k
+  return 'gable'
+}
+
+export function easeRise(run: number): number { return run <= EASY_RISE ? run : Math.min(TOP_RISE, EASY_RISE + (run - EASY_RISE) * 0.45) }
+
+export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Brush): void {
+  const o = s.options, rng = (k: number) => new Rng(s.seed, h.id, k)
+  const { ring, edges } = tidy(h.ring, h.edges), n = ring.length
+  const free = edges.map(e => e.clearance > 0.9), airy = edges.map(e => e.clearance > AIR)
+
+  const kind = rng(STREAM.kind), stoneRoll = kind.next(), timberRoll = kind.next(), baseRoll = kind.next()
+  const stone = stoneRoll < o.stone, framed = !stone && timberRoll < o.timber
+  const tint = rng(STREAM.colour), v = o.colourVariation
+  const plaster = vary(tint.pick(s.walls), tint, v), roofColour = vary(tint.pick(s.roofs), tint, v), rubble = vary(mix(s.stone, plaster, 0.35), tint, v)
+  const plinthColour = shade(vary(s.stone, tint, v), 0.86)
+  const body: MaterialId = stone ? 'masonry' : 'plaster', wall = stone ? rubble : plaster
+
+  const { min, max } = ground.range(ring), floors = floorsOf(h, s), storey = STOREY * o.heightScale, floor0 = max + 0.32
+  const foot = safeOffset(ring, i => (free[i] ? 0.09 : 0)) ?? ring
+  walls(brush.base('masonry'), foot, min - 0.5, floor0, plinthColour)
+  ring.forEach((a, i) => {
+    const k = (i + 1) % n, b = ring[k]!, c = foot[i]!, d = foot[k]!
+    if (free[i] && foot !== ring) plate(brush.base('masonry'), [c[0], c[1], floor0], [d[0], d[1], floor0], [b[0], b[1], floor0], [a[0], a[1], floor0], plinthColour)
+  })
+
+  // Every upper storey steps out over the street, at most twice.
+  const rings: Ring[] = [ring]
+  for (let k = 1; k < floors; k++) {
+    const step = stone || k > 2 ? 0 : o.jetty, prev = rings[k - 1]!
+    rings.push((step > 0.02 && safeOffset(prev, i => (edges[i]!.clearance > 2.4 ? step : 0))) || prev)
+  }
+  const eave = floor0 + floors * storey
+  // A bare stone ground floor under plastered storeys.
+  const stoneBase = !stone && floors > 1 && baseRoll < 0.35
+  for (let k = 0, from = 0; k < floors; k++) {
+    const masonry = stoneBase && k === 0, last = k === floors - 1
+    if (!last && rings[k + 1] === rings[k] && !masonry) continue
+    const r = rings[k]!, z1 = floor0 + (k + 1) * storey
+    walls(brush.base(masonry ? 'masonry' : body), r, floor0 + from * storey, z1, masonry ? rubble : wall, i => (last && free[i] ? TUCK : 0))
+    if (!last && rings[k + 1] !== r) jetty(brush, r, rings[k + 1]!, z1, shade(s.timber, 1.25))
+    from = k + 1
+  }
+
+  const top = rings[floors - 1]!, rr = rng(STREAM.roof), type = pickRoof(o.roofs, rr.next())
+  const pitch = Math.max(15, Math.min(65, o.roofPitch + rr.range(-4, 4))), slope = Math.tan((pitch * Math.PI) / 180), half = halfSpan(ring)
+  const roof = makeRoof(top, {
+    type, slope: slope * (easeRise(half * slope) / (half * slope)), maxRise: TOP_RISE, shared: edges.map(e => e.clearance < 0.9),
+    clip: rr.chance(0.22) && o.roofCover !== 'slate' ? rr.range(0.25, 0.45) : 0,
+  })
+  let profiles: [number, number][][] = ring.map(() => [])
+  const flat = roof.type === 'flat', thickness = o.roofCover === 'thatch' ? 0.34 : 0.17
+  if (flat) {
+    const rim = drawParapet(brush, top, eave - TUCK, eave + 0.55, 0.3, body, wall, shade(s.stone, 1.02))
+    brush.base('paving').polygon(rim.map(([x, y]): V3 => [x, y, eave + 0.04]), mix(plaster, s.stone, 0.5))
+    if (h.area > 110) roofHut(brush, top, eave, rng(STREAM.dormer), body, wall, o.roofCover, roofColour)
+  } else {
+    drawRoof(brush, roof, eave, {
+      cover: o.roofCover, colour: roofColour, ridge: true, thickness, overhang: i => (free[i] ? OVERHANG : 0),
+    })
+    profiles = drawGables(brush, roof, eave, body, wall, i => free[i]!)
+  }
+
+  const wr = rng(STREAM.windows), dr = rng(STREAM.door), fr = rng(STREAM.frame)
+  const accents: Rgb[] = [[92, 60, 42], [70, 88, 78], [104, 52, 44], [76, 84, 104], [120, 96, 66]]
+  const look: WindowLook = {
+    frame: wr.chance(0.5) ? shade(mix(wall, [255, 250, 240], 0.5), 1) : [96, 72, 52],
+    shutters: wr.chance(0.42) ? vary(wr.pick(accents), wr, 0.6) : null, width: wr.range(0.85, 1.05), height: wr.range(1.1, 1.3) * Math.min(1.25, o.heightScale),
+  }
+  const bay = wr.range(2.9, 3.5), sill = 0.95 * o.heightScale, doorAt = doorEdge(ring, edges)
+  // Deep eaves would cover the heads of the top windows.
+  const headroom = storey - thickness - (OVERHANG * roof.rise) / Math.max(1, half) - look.height - 0.2, topSill = flat ? sill : Math.max(0.5, Math.min(sill, headroom))
+  const door = doorAt >= 0 ? { x: facade(ring, doorAt).len * dr.range(0.35, 0.65), width: dr.range(0.95, 1.25), wood: vary(dr.pick(accents), dr, 0.5) } : null
+  if (door) {
+    const f = facade(ring, doorAt), p = plan(f, door.x, 1)
+    drawDoor(brush, f, door.x, floor0, Math.min(floor0, ground.height(p[0], p[1])), door.width, door.wood, look.frame, plinthColour)
+  }
+
+  const timber: Timbering = { colour: shade(vary(s.timber, fr, v), 1), style: fr.int(0, 3), off: 0.04 }
+  for (let i = 0; i < n; i++) {
+    if (!airy[i]) continue
+    for (let k = 0; k < floors; k++) {
+      const f = facade(rings[k]!, i), low = k === floors - 1 ? topSill : sill, z = floor0 + k * storey, bays = Math.max(1, Math.round(f.len / bay)), w = f.len / bays
+      if (f.len < 0.7) continue
+      const frame = framed && !(stoneBase && k === 0), open: boolean[] = []
+      for (let b = 0; b < bays; b++) {
+        const x = (b + 0.5) * w, blocked = k === 0 && i === doorAt && door && Math.abs(x - door.x) < look.width * (look.shutters ? 1 : 0.5) + door.width / 2 + 0.35
+        const has = wr.chance(k ? 0.86 : 0.7) && w > 1.75 && !blocked, lit = wr.chance(0.22), closed = !look.shutters || w > look.width * 2 + 0.45
+        open.push(has)
+        if (has && o.windows) drawWindow(brush, f, x, z + low, closed ? look : { ...look, shutters: null }, lit)
+      }
+      if (frame) drawFrame(brush, f, z, storey, low, open, timber, k === 0 && i === doorAt ? door : null)
+    }
+    const p = profiles[i]!, f = facade(top, i), apex = p.reduce((a, q) => (q[1] > a[1] ? q : a), [0, 0] as [number, number])
+    if (apex[1] < 1.6) continue
+    if (framed) drawGableFrame(brush, f, p, apex, eave, timber)
+    const lit = wr.chance(0.2)
+    if (o.windows && apex[1] > 3) {
+      const z = eave + 0.75, pair = apex[1] > 5 && f.len > 9
+      for (const dx of pair ? [-1.3, 1.3] : [0]) if (profileAt(p, apex[0] + dx + 0.7 * Math.sign(dx || 1)) > 2.3) drawWindow(brush, f, apex[0] + dx, z, { ...look, shutters: null }, lit, 0.85)
+      if (apex[1] > 5.6) drawWindow(brush, f, apex[0], z + 2.5, { ...look, shutters: null }, false, 0.6)
+    }
+  }
+
+  if (flat) return
+  const cr = rng(STREAM.chimney)
+  if (o.chimneys) drawChimneys(brush, roof, eave, cr, h.area > s.medianArea * 1.3 ? 2 : 1, stone ? shade(rubble, 0.92) : mix(plinthColour, [150, 92, 72], 0.55))
+  if (o.windows && roof.rise > 4 && slope > 0.7) dormers(brush, roof, edges.map(e => e.clearance > 3), eave, rng(STREAM.dormer), { ...look, shutters: null }, body, wall, o.roofCover, roofColour)
+}
+
+/** Stair head on a flat roof: a small room with a lean-to roof and a door. */
+function roofHut(brush: Brush, ring: Ring, z: number, r: Rng, body: MaterialId, wall: Rgb, cover: MaterialId, roofColour: Rgb): void {
+  const p = new Plan(ring, mainAxis(ring)), w = r.range(2.8, 3.8), l = r.range(3.6, 5.2), mid = (p.v[0] + p.v[1]) / 2, dv = (p.v[1] - p.v[0]) * 0.25
+  const slot = p.bestBand(w, false, 1.2, mid - dv, mid + dv)
+  if (!slot || slot.u1 - slot.u0 < l) return
+  const u0 = r.range(slot.u0, slot.u1 - l), box = p.rect({ ...slot, u0, u1: u0 + l }), roof = makeRoof(box, { type: r.chance(0.5) ? 'gable' : 'hip', slope: 0.4, maxRise: 1.5 })
+  walls(brush.base(body), box, z, z + 2.5, wall, () => TUCK)
+  drawRoof(brush, roof, z + 2.5, { cover, colour: roofColour, thickness: 0.15, overhang: () => 0.3, ridge: false })
+  drawGables(brush, roof, z + 2.5, body, wall)
+  panel(brush.detail('planks'), facade(box, r.chance(0.5) ? 0 : 2), l / 2 - 0.5, l / 2 + 0.5, z + 0.04, z + 2, 0.05, [104, 74, 52])
+}
+
+/** Mean half-depth of the outline, the run of a typical rafter. */
+function halfSpan(ring: Ring): number {
+  let area = 0, around = 0
+  ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]!; area += cross(a, b) / 2; around += dist(a, b) })
+  const p = around / 2
+  return Math.max(1, (p - Math.sqrt(Math.max(0, p * p - 4 * area))) / 4)
+}
+
+/** The door faces the widest street; longer walls win ties. */
+function doorEdge(ring: Ring, edges: readonly { clearance: number; open: number }[]): number {
+  let best = -1, top = 0
+  edges.forEach((e, i) => {
+    const l = dist(ring[i]!, ring[(i + 1) % ring.length]!), score = e.clearance + Math.min(l, 12) * 0.05
+    if (l > 1.9 && e.clearance > 1 && score > top) { top = score; best = i }
+  })
+  return best
+}
+
+function jetty(brush: Brush, lower: Ring, upper: Ring, z: number, wood: Rgb): void {
+  const m = brush.base('planks'), d = brush.detail('planks')
+  lower.forEach((a, i) => {
+    const k = (i + 1) % lower.length, b = lower[k]!, ua = upper[i]!, ub = upper[k]!, f = facade(lower, i), g = facade(upper, i)
+    const deep = (g.a[0] - a[0]) * f.n[0] + (g.a[1] - a[1]) * f.n[1]
+    if (deep < 0.02) return
+    plate(m, [a[0], a[1], z], [b[0], b[1], z], [ub[0], ub[1], z], [ua[0], ua[1], z], shade(wood, 0.6))
+    // Bressummer and joist ends.
+    panel(d, g, 0, g.len, z - 0.02, z + 0.2, 0.06, wood)
+    const joists = Math.floor(f.len / 2.1)
+    for (let j = 0; j < joists; j++) { const x = ((j + 0.5) * f.len) / joists; panel(d, f, x - 0.1, x + 0.1, z - 0.22, z, deep - 0.02, shade(wood, 0.85)); plate(d, point(f, x - 0.1, z - 0.4, 0), point(f, x + 0.1, z - 0.4, 0), point(f, x + 0.1, z - 0.22, deep - 0.02), point(f, x - 0.1, z - 0.22, deep - 0.02), shade(wood, 0.6)) }
+  })
+}
+
+interface Timbering { colour: Rgb; style: number; off: number }
+
+function drawFrame(brush: Brush, f: Facade, z: number, h: number, sill: number, open: readonly boolean[], t: Timbering, door: { x: number; width: number } | null): void {
+  const m = brush.detail('timber'), n = open.length, w = f.len / n, c = t.colour, half = 0.11, clear = (x: number) => !door || Math.abs(x - door.x) > door.width / 2 + 0.3
+  const beam = (x0: number, z0: number, x1: number, z1: number, width: number) => strip(m, f, x0, z0, x1, z1, width, t.off, c)
+  // Kept clear of the wall top, where the eaves slope down through the beam's plane.
+  beam(-t.off, z + h - 0.22, f.len + t.off, z + h - 0.22, 0.24)
+  if (door) { beam(-t.off, z + 0.1, door.x - door.width / 2 - 0.14, z + 0.1, 0.2); beam(door.x + door.width / 2 + 0.14, z + 0.1, f.len + t.off, z + 0.1, 0.2) } else beam(-t.off, z + 0.1, f.len + t.off, z + 0.1, 0.2)
+  const rail = z + sill - 0.2, whole = !door
+  // One long rail just behind the posts instead of a piece per bay.
+  if (whole) strip(m, f, 0, rail, f.len, rail, 0.17, t.off - 0.01, c)
+  for (let i = 0; i <= n; i++) {
+    const x = i === 0 ? half - t.off : i === n ? f.len - half + t.off : i * w
+    if (clear(x)) beam(x, z + 0.2, x, z + h - 0.34, 0.22)
+  }
+  for (let i = 0; i < n; i++) {
+    const a = i * w + half, b = (i + 1) * w - half, low = z + 0.2, high = z + h - 0.34, mid = rail
+    if (door && door.x + door.width / 2 + 0.2 > a && door.x - door.width / 2 - 0.2 < b) continue
+    if (b - a < 0.7) continue
+    if (!whole) beam(a, mid, b, mid, 0.17)
+    if (open[i]) { if (t.style === 1) { beam(a, low, b, mid - 0.08, 0.14); beam(a, mid - 0.08, b, low, 0.14) } continue }
+    // Braces stiffen the bays without windows.
+    if (t.style === 2) { beam(a, low, b, high, 0.17); beam(a, high, b, low, 0.17) } else if (i < n / 2) beam(a, low, b, high, 0.18)
+    else beam(a, high, b, low, 0.18)
+  }
+}
+
+function drawGableFrame(brush: Brush, f: Facade, p: readonly [number, number][], apex: readonly [number, number], eave: number, t: Timbering): void {
+  const m = brush.detail('timber'), beam = (x0: number, z0: number, x1: number, z1: number, w: number) => strip(m, f, x0, eave + z0, x1, eave + z1, w, t.off, t.colour)
+  /** Span of the wall at a height, a little inside the roof line. */
+  const span = (z: number): [number, number] => {
+    let lo = Infinity, hi = -Infinity
+    for (let i = 0; i + 1 < p.length; i++) {
+      const [x0, z0] = p[i]!, [x1, z1] = p[i + 1]!
+      if (Math.max(z0, z1) < z) continue
+      for (const [x, y] of [p[i]!, p[i + 1]!]) if (y >= z) { lo = Math.min(lo, x); hi = Math.max(hi, x) }
+      if ((z0 - z) * (z1 - z) < 0) { const x = x0 + ((x1 - x0) * (z - z0)) / (z1 - z0); lo = Math.min(lo, x); hi = Math.max(hi, x) }
+    }
+    return [lo, hi]
+  }
+  const rails: number[] = []
+  for (let z = 2.4; z < apex[1] - 0.7; z += 2.4) { const [a, b] = span(z + 0.1); beam(a, z, b, z, 0.2); rails.push(z) }
+  const n = Math.max(2, Math.round(f.len / 2.6)), first = rails[0] ?? apex[1]
+  for (let i = 1; i < n; i++) {
+    const x = (f.len * i) / n, top = Math.min(profileAt(p, x) - 0.12, first - 0.1)
+    if (top > 0.5 && Math.abs(x - apex[0]) > 0.75) beam(x, -0.12, x, top, 0.18)
+  }
+  // Rafters along the roof line.
+  for (let i = 0; i + 1 < p.length; i++) {
+    const [x0, z0] = p[i]!, [x1, z1] = p[i + 1]!, l = Math.hypot(x1 - x0, z1 - z0)
+    if (l < 0.5 || Math.max(z0, z1) < 0.3) continue
+    const nx = ((z1 - z0) / l) * 0.2, nz = (-(x1 - x0) / l) * 0.2
+    beam(x0 + nx, Math.max(0.05, z0 + nz), x1 + nx, Math.max(0.05, z1 + nz), 0.2)
+  }
+  if (rails.length > 1) { const [a, b] = span(rails[1]!), z = rails[0]!; beam(lerp([a, 0], [b, 0], 0.5)[0] - 1.4, z, a + (b - a) * 0.3, rails[1]!, 0.16); beam((a + b) / 2 + 1.4, z, b - (b - a) * 0.3, rails[1]!, 0.16) }
+}
+
+function drawChimneys(brush: Brush, roof: Roof, eave: number, r: Rng, count: number, colour: Rgb): void {
+  // Stand beside the ridge: take the longest high edge inside the roof.
+  let a: V3 | null = null, b: V3 | null = null, top = 0
+  for (const f of roof.faces) f.tags.forEach((t, i) => {
+    const p = f.pts[i]!, q = f.pts[(i + 1) % f.pts.length]!, l = Math.hypot(q[0] - p[0], q[1] - p[1]) * (p[2] + q[2])
+    if (t < 0 && l > top) { top = l; a = p; b = q }
+  })
+  if (!a || !b) return
+  const [p, q] = [a as V3, b as V3], d = unit(sub([q[0], q[1]], [p[0], p[1]])), first = r.range(0.14, 0.32)
+  for (let k = 0; k < count; k++) {
+    const t = k ? 1 - first * r.range(0.6, 1.1) : first, side = r.range(0.7, 1.3) * (r.chance(0.5) ? 1 : -1), w = r.range(0.75, 1), l = r.range(0.8, 1.4)
+    const at: Pt = [p[0] + (q[0] - p[0]) * t - d[1] * side, p[1] + (q[1] - p[1]) * t + d[0] * side]
+    const here = roofHeight(roof, at)
+    if (!here) continue
+    const z = eave + here.z, head = Math.max(z + 1.3, eave + p[2] + (q[2] - p[2]) * t + r.range(0.5, 1)), m = brush.base('masonry')
+    m.box(at, d, l, w, z - 1.6, head, colour, { top: false })
+    m.box(at, d, l + 0.2, w + 0.2, head, head + 0.18, shade(colour, 0.85), { top: true, bottom: true })
+    const pots = l > 1.1 ? [-0.28, 0.28] : [0]
+    for (const s of pots) brush.detail('tile').box([at[0] + d[0] * s, at[1] + d[1] * s], d, 0.3, 0.3, head + 0.18, head + 0.6, [150, 84, 62])
+  }
+}
+
+function dormers(brush: Brush, roof: Roof, airy: readonly boolean[], eave: number, r: Rng, look: WindowLook, body: MaterialId, wall: Rgb, cover: MaterialId, roofColour: Rgb): void {
+  if (!r.chance(0.4)) return
+  const w = 0.95, front = 1.25, peak = 0.9
+  for (const face of roof.faces) face.tags.forEach((t, i) => {
+    const a = face.pts[i]!, b = face.pts[(i + 1) % face.pts.length]!
+    if (t < 0 || !airy[t] || a[2] > 0.01 || b[2] > 0.01) return
+    const f = facade(roof.ring, t), x0 = (a[0] - f.a[0]) * f.d[0] + (a[1] - f.a[1]) * f.d[1], l = dist([a[0], a[1]], [b[0], b[1]])
+    const inset = 1.1, tan = Math.hypot(face.normal[0], face.normal[1]) / face.normal[2], count = Math.min(3, Math.floor(l / 4.2))
+    const sill = tan * inset, back = inset + (front + peak) / tan, cheek = inset + front / tan
+    if (sill + front + peak > roof.rise - 0.3 || count < 1) return
+    for (let k = 0; k < count; k++) {
+      const x = x0 + ((k + 0.5) * l) / count, fits = (dx: number, s: number) => { const here = roofHeight(roof, plan(f, x + dx, -s)); return here !== null && here.face === face }
+      if (!fits(-w - 0.2, inset) || !fits(w + 0.2, inset) || !fits(-w - 0.2, cheek) || !fits(w + 0.2, cheek) || !fits(0, back)) continue
+      const z = eave + sill, p = (dx: number, h: number, s: number) => point(f, x + dx, z + h, -s), m = brush.detail(body), g = brush.detail(cover)
+      m.polygon([p(-w, -0.15, inset), p(w, -0.15, inset), p(w, front, inset), p(0, front + peak, inset), p(-w, front, inset)], wall)
+      m.polygon([p(-w, front, inset), p(-w, front, cheek), p(-w, -0.15, inset)], wall)
+      m.polygon([p(w, -0.15, inset), p(w, front, cheek), p(w, front, inset)], wall)
+      const e = 0.18, drop = (e * peak) / w, lip = inset - 0.25, along: V3 = [f.n[0], f.n[1], 0], deep = 0.12 / tan
+      g.polygon([p(-w - e, front - drop, lip), p(0, front + peak, lip), p(0, front + peak, back + deep), p(-w - e, front - drop, cheek - drop / tan + deep)], roofColour, along)
+      g.polygon([p(0, front + peak, lip), p(w + e, front - drop, lip), p(w + e, front - drop, cheek - drop / tan + deep), p(0, front + peak, back + deep)], roofColour, along)
+      for (const s of [-1, 1]) {
+        const outerZ = front - drop, rim = [p(s * (w + e), outerZ - 0.14, lip), p(0, front + peak - 0.14, lip), p(0, front + peak, lip), p(s * (w + e), outerZ, lip)]
+        brush.detail('planks').polygon(s < 0 ? rim : rim.reverse(), look.frame)
+      }
+      const inner: Facade = { ...f, a: plan(f, 0, -inset) }
+      drawWindow(brush, inner, x, z + 0.15, look, r.chance(0.2), 0.85)
+    }
+  })
+}
