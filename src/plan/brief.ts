@@ -25,6 +25,7 @@ export const PINNED = { market: 'рынок', castle: 'замок', harbour: 'г
 /** Why a part of the town began to grow. */
 export const NUCLEI = [['market', 'Торг'], ['castle', 'Посад у замка'], ['harbour', 'Портовая слобода'], ['springs', 'Квартал у источников'], ['colony', 'Город за водой'], ['abbey', 'Монастырская слобода'], ['planned', 'Новый город по плану']] as const
 export type NucleusKind = (typeof NUCLEI)[number][0]
+export const SHARE: Record<NucleusKind, number> = { market: 1, castle: 0.35, harbour: 0.35, springs: 0.4, colony: 0.4, abbey: 0.22, planned: 0.6 }
 export type Pinned = keyof typeof PINNED
 /** `must` is never given up silently, `should` is a wish, `free` only records a fact. */
 export const STRENGTHS = ['must', 'should', 'free'] as const
@@ -81,11 +82,11 @@ export interface Brief extends Partial<Land> {
   hills?: Hill[]
   /** These rivers instead of the one the land suggests. An empty list means no river. */
   rivers?: Stream[]
-  /** What a settled draft remembers about its land, see `settle`: the way round it lies, its size in metres, the axis along which the town stretches, room for parts that stand apart. */
+  /** What a settled draft remembers about its land, see `settle`: the way round it lies, its size in metres, the axis along which the town stretches, room for parts that stand apart (half of the map in radii of the town, `true` is 3). */
   hand?: 1 | -1
   ground?: number
   axis?: number
-  roomy?: boolean
+  roomy?: boolean | number
   /** Streets of the oldest part: `lanes` nobody planned, or the straight `grid` of an ancient town. */
   core?: (typeof CORES)[number][0]
   /** How the blocks are filled, 1 is usual: the share of land under houses, the size of a house, the width of side streets. The skeleton does not depend on them. */
@@ -184,7 +185,7 @@ export function readBrief(v: unknown): Brief {
   const areas = list('areas', MOST.areas)?.map((o, i): Area => ({ at: need(spot(o.at, `areas[${i}].at`), `areas[${i}].at`), density: need(number(o, 'density', FABRIC.density, `areas[${i}].density`), `areas[${i}].density`) }))
   const bridges = list('bridges', MOST.bridges)?.map((o, i): Crossing => { const width = number(o, 'width', BRIDGE, `bridges[${i}].width`); return { at: need(spot(o.at, `bridges[${i}].at`), `bridges[${i}].at`), ...(width === undefined ? {} : { width }) } })
   if (v.widths !== undefined && !(Array.isArray(v.widths) && v.widths.length > 0 && v.widths.length < 3 && v.widths.every(n => typeof n === 'number' && n >= STREAM[0] && n <= STREAM[1]))) throw new BriefError('widths', `нужны одно или два числа от ${STREAM[0]} до ${STREAM[1]}: ширина реки и притока в метрах.`)
-  const hand = number(v, 'hand', [-1, 1]), ground = number(v, 'ground', [50, 3000]), axis = number(v, 'axis', [-10, 10]), roomy = flag('roomy')
+  const hand = number(v, 'hand', [-1, 1]), ground = number(v, 'ground', [50, 3000]), axis = number(v, 'axis', [-10, 10]), roomy = typeof v.roomy === 'number' ? number(v, 'roomy', [2, 6]) : flag('roomy')
   if (hand !== undefined && Math.abs(hand) !== 1) throw new BriefError('hand', 'нужно 1 или -1.')
   const core = among(v, 'core', CORES.map(([k]) => k)), density = number(v, 'density', FABRIC.density), houses = number(v, 'houses', FABRIC.houses), lanes = number(v, 'lanes', FABRIC.lanes)
   const facing = among(v, 'facing', sides), entries = whole('entries', ENTRIES), centres = whole('centres', CENTRES), springs = flag('springs')

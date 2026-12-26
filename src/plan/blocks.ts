@@ -1,6 +1,6 @@
 import { dist, lineDistance, signedArea, type Pt, type Ring } from '../core/geom.ts'
 import { Rng } from '../core/random.ts'
-import { divide, middle, open, stretch, type District, type Manner } from './districts.ts'
+import { divide, middle, open, stretch, toilOn, type District, type Manner } from './districts.ts'
 import { halve } from './faces.ts'
 import type { Plan } from './plan.ts'
 import { areaOf, band, cut, join, pieces, simplify, soften, type Shape } from './poly.ts'
@@ -41,7 +41,7 @@ const laneWidth = (m: Manner): number => (m === 'crooked' ? 3 : m === 'usual' ? 
 /** Cuts every district into blocks by side streets. */
 export function layLanes(p: Plan): { lanes: Lane[]; blocks: Block[] } {
   const { brief } = p, busy = nearness(p), taken = reserved(p), lanes: Lane[] = [], blocks: Block[] = [], size = brief.houses ?? 1, spare = brief.lanes ?? 1
-  const roomy = roomOf(p)
+  const roomy = roomOf(p), toil = toilOn(p.site)
   const quick = (ring: Ring, path: readonly Pt[]): number[] => halve(ring, path).map(signedArea)
   for (const d of p.districts) {
     const age = d.kind === 'suburb' ? 0 : p.stages.length - 1 - d.stage, width = laneWidth(d.manner) * spare, suburb = d.kind === 'suburb'
@@ -59,7 +59,7 @@ export function layLanes(p: Plan): { lanes: Lane[]; blocks: Block[] } {
         }
         const ring = f[0]!, c = middle(ring), area = signedArea(ring)
         if (suburb || area < 1.65 * goal(c)) continue
-        const way = divide(ring, new Rng(brief.seed, 21, Math.round(c[0]), Math.round(c[1])), d.manner, quick)
+        const way = divide(ring, new Rng(brief.seed, 21, Math.round(c[0]), Math.round(c[1])), d.manner, quick, toil)
         if (!way) continue
         const line = soften(simplify(way, 0.5), 1)
         own.push({ line, width })

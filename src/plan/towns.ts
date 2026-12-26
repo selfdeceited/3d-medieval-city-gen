@@ -1,15 +1,15 @@
 import type { Brief } from './brief.ts'
 import type { Measure } from './measure.ts'
 
-/** A brief after a real town: only what is known about its land and its growth, no outlines and no coordinates. */
+/** A brief after a real town up to about 1600: only what is known about its land and its growth, no outlines and no coordinates. */
 export interface Town { id: string; name: string; when: string; why: string; brief: Omit<Brief, 'seed'>; /** The same numbers measured on the map of the town, see docs/generator/references.md. */ real: Measure; /** The rules were checked on it before they were tuned. */ blind?: true }
 
 export const TOWNS: readonly Town[] = [
   { id: 'budapest', name: 'Будапешт', when: 'около 1480', why: 'Крепость на узкой высоте, торговый город на плоском берегу, старая Обуда поодаль',
     brief: { site: 'twin', widths: [400], facing: 's', population: 20000, epochs: 2, walls: 'land', castle: true, harbour: true, pins: [{ what: 'castle', side: 'w', strength: 'must' }], nuclei: [{ kind: 'market', name: 'Пешт', share: 0.6 }, { kind: 'castle', name: 'Буда', share: 0.7 }, { kind: 'colony', name: 'Обуда', across: true, apart: true, side: 'nw', share: 0.25 }] },
     real: { parts: 3, main: 0.56, core: 0.33, long: 2.66, full: 0.27, water: 0.19, nuclei: 3, spread: 4.04 } },
-  { id: 'tbilisi', name: 'Тбилиси', when: 'около 1735', why: 'Горячие источники под крепостью, мост и утёс напротив',
-    brief: { site: 'gorge', facing: 'se', population: 19000, epochs: 2, walls: 'land', castle: true, harbour: false, pins: [{ what: 'castle', side: 's', strength: 'should' }], nuclei: [{ kind: 'market', name: 'Мейдан' }, { kind: 'springs', name: 'Абанотубани' }, { kind: 'colony', name: 'Метехи', across: true, share: 0.3 }] },
+  { id: 'tbilisi', name: 'Тбилиси', when: 'около 1550', why: 'Горячие источники под крепостью, мост и утёс напротив',
+    brief: { site: 'gorge', facing: 'se', population: 10000, epochs: 2, walls: 'land', castle: true, harbour: false, pins: [{ what: 'castle', side: 's', strength: 'should' }], nuclei: [{ kind: 'market', name: 'Мейдан' }, { kind: 'springs', name: 'Абанотубани' }, { kind: 'colony', name: 'Метехи', across: true, share: 0.3 }] },
     real: { parts: 2, main: 0.77, core: 0.18, long: 1.67, full: 0.72, water: 0.06, nuclei: 3, spread: 0.42 } },
   { id: 'istanbul', name: 'Стамбул', when: 'около 1550', why: 'Полуостров между заливом и морем, генуэзская Галата и Ускюдар за водой',
     brief: { site: 'straits', facing: 'e', population: 200000, epochs: 3, walls: 'full', castle: true, harbour: true, pins: [], nuclei: [{ kind: 'market', name: 'Стамбул' }, { kind: 'colony', name: 'Галата', across: true, side: 'n', stage: 2, share: 0.1 }, { kind: 'colony', name: 'Ускюдар', across: true, side: 'e', stage: 3, share: 0.06, open: true }] },
@@ -26,9 +26,9 @@ export const TOWNS: readonly Town[] = [
   { id: 'fez', name: 'Фес', when: 'около 1400', why: 'Два города по берегам ручья в котловине, выше отдельный царский город',
     brief: { site: 'bowl', springs: false, facing: 'ne', population: 45000, epochs: 2, walls: 'land', castle: false, harbour: false, pins: [], nuclei: [{ kind: 'market', name: 'Карауин' }, { kind: 'market', name: 'Андалусский берег', across: true, share: 0.8 }, { kind: 'planned', name: 'Фес-эль-Джедид', side: 'sw', apart: true, share: 0.45 }] },
     real: { parts: 2, main: 0.78, core: 0.3, long: 2.8, full: 0.74, water: 0, nuclei: 3, spread: 1.32 } },
-  { id: 'kanazawa', name: 'Канадзава', when: 'около 1700', why: 'Замок на краю террасы между двумя реками, храмовые слободы за ними, стены нет',
-    brief: { site: 'fork', widths: [70, 45], facing: 'nw', population: 120000, epochs: 2, walls: 'none', castle: true, harbour: false, pins: [], nuclei: [{ kind: 'market', name: 'Овари-тё' }, { kind: 'castle', name: 'Замок', share: 0.6 }, { kind: 'abbey', name: 'Тэрамати', across: true, side: 'sw', stage: 2, share: 0.15 }, { kind: 'abbey', name: 'Хигасияма', across: true, side: 'ne', stage: 2, share: 0.12 }] },
-    real: { parts: 3, main: 0.86, core: 0.15, long: 1.37, full: 0.85, water: 0.01, nuclei: 4, spread: 0.79 } },
+  { id: 'kanazawa', name: 'Канадзава', when: 'около 1600', why: 'Замок на краю террасы между двумя реками, вокруг молодой призамковый город за валом и рвом',
+    brief: { site: 'fork', facing: 'nw', population: 50000, epochs: 2, walls: 'land', castle: true, harbour: false, widths: [70, 45], pins: [], nuclei: [{ kind: 'market', name: 'Овари-тё' }, { kind: 'castle', name: 'Замок', share: 0.6 }] },
+    real: { parts: 1, main: 1, core: 0.31, long: 1.29, full: 1.0, water: 0.01, nuclei: 2, spread: 0.9 } },
   { id: 'bukhara', name: 'Бухара', when: 'около 1600', why: 'Цитадель рядом с малым внутренним городом, вокруг большой пригород за одной стеной, канал насквозь',
     brief: { site: 'plain', river: 'stream', facing: 'w', population: 60000, epochs: 3, walls: 'land', castle: true, harbour: false, pins: [{ what: 'castle', side: 'w', strength: 'must' }], nuclei: [{ kind: 'market', name: 'Токи Заргарон' }, { kind: 'castle', name: 'Арк', share: 0.1 }, { kind: 'market', name: 'Рабад', side: 's', stage: 2, share: 0.4 }] },
     real: { parts: 1, main: 1, core: 0.08, long: 1.7, full: 1, water: 0, nuclei: 3, spread: 0.51 } },
@@ -38,19 +38,19 @@ export const TOWNS: readonly Town[] = [
   { id: 'naples', name: 'Неаполь', when: 'около 1600', why: 'Греческая сетка на плато, рынок и гавань под ним у берега, новые кварталы на склоне', blind: true,
     brief: { site: 'bay', relief: 'slope', facing: 'se', population: 200000, epochs: 3, walls: 'full', castle: true, harbour: true, pins: [{ what: 'castle', side: 's', strength: 'should' }], nuclei: [{ kind: 'market', name: 'Неаполис' }, { kind: 'market', name: 'Меркато', side: 'e', stage: 2, share: 0.3 }, { kind: 'castle', name: 'Кастель-Нуово', stage: 2, share: 0.3 }, { kind: 'planned', name: 'Испанские кварталы', side: 'w', stage: 3, share: 0.5 }] },
     real: { parts: 1, main: 1, core: 0.21, long: 2.33, full: 0.8, water: 0.26, nuclei: 4, spread: 1.15 } },
-  { id: 'copenhagen', name: 'Копенгаген', when: 'около 1660', why: 'Старый город у пролива, рядом новый по плану за тем же валом, напротив город на канале', blind: true,
-    brief: { site: 'bay', sea: 'strait', facing: 'se', population: 30000, epochs: 2, walls: 'land', castle: true, harbour: true, pins: [{ what: 'castle', side: 'se', strength: 'should' }], nuclei: [{ kind: 'market', name: 'Гаммельторв' }, { kind: 'harbour', name: 'Бремерхольм', side: 'e', stage: 2, share: 0.2 }, { kind: 'planned', name: 'Новый Копенгаген', side: 'ne', stage: 2, share: 1 }, { kind: 'colony', name: 'Кристиансхавн', across: true, side: 'se', stage: 2, share: 0.2 }] },
-    real: { parts: 2, main: 0.9, core: 0.29, long: 1.24, full: 0.68, water: 0.13, nuclei: 4, spread: 1.37 } },
-  { id: 'tromso', name: 'Тромсё', when: '1903', why: 'Лента вдоль берега острова: церковь на мысу, торг у гавани, сетка кварталов по склону, стен нет', blind: true,
-    brief: { site: 'bay', sea: 'strait', relief: 'slope', facing: 'e', population: 7000, epochs: 3, walls: 'none', castle: false, harbour: true, entries: 2, pins: [], nuclei: [{ kind: 'market', name: 'Торг' }, { kind: 'abbey', name: 'Церковь на мысу', side: 's', share: 0.3 }, { kind: 'planned', name: 'Новые кварталы', side: 'n', stage: 3, share: 0.4 }] },
-    real: { parts: 1, main: 1, core: 0.17, long: 2.69, full: 0.73, water: 0.29, nuclei: 3, spread: 0.96 } },
-  { id: 'kazan', name: 'Казань', when: 'около 1675', why: 'Кремль на отроге над рекой, посад перед ним, протока внутри городской стены', blind: true,
-    brief: { site: 'fork', relief: 'hill', facing: 'nw', population: 11000, epochs: 3, walls: 'land', castle: true, harbour: false, pins: [{ what: 'castle', side: 'n', strength: 'must' }], nuclei: [{ kind: 'market', name: 'Гостиный двор' }, { kind: 'castle', name: 'Кремль', share: 0.15 }, { kind: 'colony', name: 'Забулачье', across: true, side: 'sw', stage: 3, share: 0.4 }], widths: [50, 12] },
-    real: { parts: 1, main: 1, core: 0.08, long: 1.21, full: 0.95, water: 0.02, nuclei: 3, spread: 0.59 } },
+  { id: 'copenhagen', name: 'Копенгаген', when: 'около 1500', why: 'Торговый город за дугой вала у пролива, замок на островке у гавани', blind: true,
+    brief: { site: 'bay', sea: 'strait', facing: 'se', population: 10000, epochs: 2, walls: 'land', castle: true, harbour: true, entries: 3, pins: [{ what: 'castle', side: 'se', strength: 'should' }], nuclei: [{ kind: 'market', name: 'Гаммельторв' }, { kind: 'harbour', name: 'Амагерторв', side: 'e', stage: 2, share: 0.5 }] },
+    real: { parts: 1, main: 1, core: 0.21, long: 1.43, full: 0.98, water: 0.02, nuclei: 2, spread: 0.96 } },
+  { id: 'york', name: 'Йорк', when: 'около 1400', why: 'Римская крепость у слияния двух рек стала старым городом, за каждой рекой своя обнесённая стеной часть', blind: true,
+    brief: { site: 'fork', facing: 's', population: 12000, epochs: 2, walls: 'land', castle: true, harbour: true, entries: 5, widths: [50, 20], pins: [{ what: 'castle', side: 's', strength: 'must' }], nuclei: [{ kind: 'market', name: 'Рынки' }, { kind: 'abbey', name: 'Минстер', side: 'n', share: 0.3 }, { kind: 'colony', name: 'Миклгейт', across: true, side: 'sw', stage: 2, share: 0.5 }, { kind: 'colony', name: 'Уолмгейт', across: true, side: 'se', stage: 2, share: 0.3 }] },
+    real: { parts: 3, main: 0.53, core: 0.42, long: 1.14, full: 0.81, water: 0.09, nuclei: 4, spread: 0.87 } },
+  { id: 'kazan', name: 'Казань', when: 'около 1550', why: 'Ханская крепость на отроге над рекой, торг и посад перед ней за деревянной стеной, протока вдоль стены', blind: true,
+    brief: { site: 'fork', relief: 'hill', facing: 'nw', population: 12000, epochs: 2, walls: 'land', castle: true, harbour: false, widths: [50, 12], pins: [{ what: 'castle', side: 'n', strength: 'must' }], nuclei: [{ kind: 'market', name: 'Торг' }, { kind: 'castle', name: 'Кремль', share: 0.2 }] },
+    real: { parts: 1, main: 1, core: 0.16, long: 1.78, full: 0.94, water: 0.01, nuclei: 2, spread: 0.86 } },
   { id: 'tyre', name: 'Тир', when: 'около 1200', why: 'Остров, ставший полуостровом: берег и есть стена, гавань с подветренной стороны', blind: true,
     brief: { site: 'cape', facing: 'w', population: 20000, epochs: 2, walls: 'full', castle: false, harbour: true, entries: 1, pins: [{ what: 'harbour', side: 'n', strength: 'must' }], nuclei: [{ kind: 'market', name: 'Остров' }, { kind: 'harbour', name: 'Венецианский квартал', stage: 2, share: 0.3 }] },
     real: { parts: 1, main: 1, core: 0.58, long: 1.28, full: 0.77, water: 0.44, nuclei: 2, spread: 0.54 } },
-  { id: 'chongqing', name: 'Чунцин', when: 'около 1800', why: 'Скалистая стрелка двух великих рек, один сухопутный вход, малый город за рекой', blind: true,
-    brief: { site: 'fork', relief: 'hill', facing: 'ne', population: 65000, epochs: 3, walls: 'full', castle: false, harbour: true, entries: 1, pins: [{ what: 'harbour', side: 'ne', strength: 'should' }], nuclei: [{ kind: 'market', name: 'Нижний город' }, { kind: 'market', name: 'Верхний город', side: 'w', stage: 2, share: 0.6 }, { kind: 'colony', name: 'Цзянбэй', across: true, side: 'n', stage: 3, share: 0.2 }], widths: [600, 330] },
-    real: { parts: 2, main: 0.83, core: 0.16, long: 1.67, full: 0.59, water: 0.3, nuclei: 3, spread: 1.56 } },
+  { id: 'kyoto', name: 'Киото', when: 'около 1560', why: 'Два города после войны, каждый за своим рвом, между ними одна улица через поля, внутри старая сетка', blind: true,
+    brief: { site: 'ford', facing: 's', population: 60000, epochs: 2, walls: 'full', castle: false, harbour: false, core: 'grid', widths: [100], pins: [], nuclei: [{ kind: 'market', name: 'Симогё' }, { kind: 'planned', name: 'Камигё', side: 'n', stage: 2, apart: true, share: 1.5 }] },
+    real: { parts: 2, main: 0.51, core: 0.51, long: 5.02, full: 0.66, water: 0, nuclei: 2, spread: 3.15 } },
 ]

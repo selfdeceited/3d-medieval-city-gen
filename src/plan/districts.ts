@@ -31,12 +31,24 @@ export type Manner = 'crooked' | 'usual' | Lattice
 /** Blocks of a town laid out by a landlord, and of an ancient one. */
 const PLANNED = { across: 62, along: 96 }, ANCIENT = { across: 46, along: 104 }
 
+/** How much harder a way is than a level one of the same length. */
+export type Toil = (path: readonly Pt[]) => number
+const level: Toil = () => 1
+/** People climb 5 in 100 without noticing it, 12 is twice as hard, and nobody builds a street straight up a bank. */
+export function toilOn({ grid: g, height }: Site): Toil {
+  return path => {
+    let sum = 0, all = 0
+    const l = walkLine(path, 8)
+    for (let i = 1; i < l.length; i++) { const m = dist(l[i - 1]!, l[i]!); if (m < 0.01) continue; all += m; sum += m * Math.min(20, (Math.max(0, Math.abs(g.read(height, l[i]!) - g.read(height, l[i - 1]!)) / m - 0.04) / 0.08) ** 2) }
+    return all ? 1 + sum / all : 1
+  }
+}
 const halvesOf = (ring: Ring, path: readonly Pt[]): number[] => pieces(cut([ring], band(stretch(path, 8), WIDTH.street))).map(areaOf)
 /** The shortest way across a region near its middle; it leaves both sides at right angles. `halves` tells the areas on both sides of a path. */
-export function divide(ring: Ring, r: Rng, manner: Manner, halves = halvesOf): Pt[] | null {
+export function divide(ring: Ring, r: Rng, manner: Manner, halves = halvesOf, toil: Toil = level): Pt[] | null {
   const c = middle(ring), area = signedArea(ring), size = Math.sqrt(area) * 3
   let best: Pt[] | null = null, top = Infinity
-  if (typeof manner === 'object') { const way = latticeWay(ring, manner, r); if (way || area < 3 * manner.across * manner.along) return way }
+  if (typeof manner === 'object') { const way = latticeWay(ring, manner, r, toil); if (way || area < 3 * manner.across * manner.along) return way }
   const shift = manner === 'crooked' ? 0.22 : 0.12
   for (let i = 0; i < 18; i++) {
     const a = ((i + r.range(-0.3, 0.3)) / 18) * Math.PI, d: Pt = [Math.cos(a), Math.sin(a)], o = add(c, scale([-d[1], d[0]], r.range(-shift, shift) * Math.sqrt(area))), line = [add(o, scale(d, -size)), add(o, scale(d, size))]
@@ -50,11 +62,16 @@ export function divide(ring: Ring, r: Rng, manner: Manner, halves = halvesOf): P
     const n1 = normal(p.b), n2 = normal(q.b), lean = 2 - Math.abs(n1[0] * d[0] + n1[1] * d[1]) - Math.abs(n2[0] * d[0] + n2[1] * d[1])
     const p1 = add(p.at, scale(n1, l / 3)), p2 = add(q.at, scale(n2, l / 3)), curve = Array.from({ length: 13 }, (_, s): Pt => { const t = s / 12, u = 1 - t; return [u ** 3 * p.at[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t ** 3 * q.at[0], u ** 3 * p.at[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t ** 3 * q.at[1]] })
     if (manner === 'crooked') { const w = r.range(0.03, 0.075) * l * (r.chance(0.5) ? 1 : -1), f = r.range(1.2, 2.2), h = r.range(0, 0.6); for (let s = 1; s < 12; s++) curve[s] = add(curve[s]!, scale([-d[1], d[0]], w * Math.sin(((s / 12) * f + h) * Math.PI * 2) * Math.sin((s / 12) * Math.PI))) }
-    const path = curve.slice(1, -1).every(s => pointInRing(s, ring)) ? curve : [p.at, lerp(p.at, q.at, 0.5), q.at]
+    let path = curve.slice(1, -1).every(s => pointInRing(s, ring)) ? curve : [p.at, lerp(p.at, q.at, 0.5), q.at], hard = toil(path)
+    // On a slope a street swings out to climb slowly.
+    if (hard > 2.2) for (const by of [0.12, -0.12, 0.24, -0.24]) for (const twice of [false, true]) {
+      const bent = Array.from({ length: 13 }, (_, s): Pt => add(lerp(p.at, q.at, s / 12), scale([-d[1], d[0]], by * l * Math.sin((s / 12) * Math.PI * (twice ? 2 : 1))))), h = toil(bent) * (1 + 1.5 * Math.abs(by))
+      if (h < hard && bent.slice(1, -1).every(s => pointInRing(s, ring))) { path = bent; hard = h }
+    }
     // Both halves should be real districts.
     const half = halves(ring, path).sort((x, y) => y - x)
     if (half.length < 2 || half[1]! < (manner === 'crooked' ? 0.2 : 0.27) * area) continue
-    const score = l * (manner === 'crooked' ? r.range(1, 1.5) : 1) * (1 + 0.5 * lean) * (1 + 0.6 * (half[0]! / area - 0.5))
+    const score = hard * l * (manner === 'crooked' ? r.range(1, 1.5) : 1) * (1 + 0.5 * lean) * (1 + 0.6 * (half[0]! / area - 0.5))
     if (score < top) { top = score; best = path }
   }
   if (best) return best
@@ -63,16 +80,16 @@ export function divide(ring: Ring, r: Rng, manner: Manner, halves = halvesOf): P
   for (let i = 1; i < sides.length - 1; i++) {
     const p = sides[i]!, e = unit([sides[i + 1]![0] - sides[i - 1]![0], sides[i + 1]![1] - sides[i - 1]![1]]), d: Pt = [-e[1], e[0]], from = add(p, scale(d, 1)), h = crossings([from, add(from, scale(d, size))], ring, true)[0]
     if (!h) continue
-    const q = h.at, l = dist(p, q)
+    const q = h.at, path = [p, lerp(p, q, 0.5), q], l = dist(p, q) * toil(path)
     if (l >= top) continue
-    const path = [p, lerp(p, q, 0.5), q], half = halves(ring, path).sort((x, y) => y - x)
+    const half = halves(ring, path).sort((x, y) => y - x)
     if (half.length < 2 || half[1]! < 0.24 * area) continue
     top = l; best = path
   }
   return best
 }
 /** A stretch of a line of the lattice that parts the region well. All streets of a lattice stand on its lines, whatever region they cross. */
-function latticeWay(ring: Ring, { at, axis, across, along }: Lattice, r: Rng): Pt[] | null {
+function latticeWay(ring: Ring, { at, axis, across, along }: Lattice, r: Rng, toil: Toil): Pt[] | null {
   const area = signedArea(ring), least = Math.min(0.2 * area, 0.6 * across * along)
   let best: Pt[] | null = null, top = Infinity
   for (const [turn, step] of [[0, across], [Math.PI / 2, along]] as const) {
@@ -82,7 +99,7 @@ function latticeWay(ring: Ring, { at, axis, across, along }: Lattice, r: Rng): P
       for (let i = 0; i + 1 < hits.length; i++) {
         const p = hits[i]!.at, q = hits[i + 1]!.at, m = lerp(p, q, 0.5)
         if (dist(p, q) < 3 || !pointInRing(m, ring)) continue
-        const half = Math.min(...halve(ring, [p, m, q]).map(signedArea)), score = (dist(p, q) / Math.sqrt(half)) * r.range(0.97, 1.03)
+        const half = Math.min(...halve(ring, [p, m, q]).map(signedArea)), score = (dist(p, q) / Math.sqrt(half)) * r.range(0.97, 1.03) * Math.min(3, toil([p, q]))
         if (half >= least && score < top) { top = score; best = [p, m, q] }
       }
     }
@@ -122,7 +139,7 @@ export function makeDistricts(site: Site, town: Town, roads: Road[], anchors: An
   const rings = town.rings.map(line => stretches(stretch(line, 60), p => inShape(p, now) && riverGap(site, p) > SETBACK).sort((a, b) => lengthOf(b) - lengthOf(a))[0] ?? line).map(line => (bridges ? between(site, line, bridges) : line)).filter(l => l.length > 1)
   for (const line of rings) roads.push({ kind: 'ring', line })
   const taken = join([town.market], ...town.squares.map(s => [s]), town.castle ? [town.castle] : [], site.banks, ...roads.map(r => band(r.line, WIDTH[r.kind], r.kind !== 'ring')))
-  const whole = areaOf(cut(now, taken)), size = whole / (4 + Math.sqrt(whole / 1e4) * 0.85)
+  const toil = toilOn(site), whole = areaOf(cut(now, taken)), size = whole / (4 + Math.sqrt(whole / 1e4) * 0.85)
   /** Chance belongs to the place, so a change at one end of the town leaves the streets at the other. */
   const chance = (f: Shape) => { const c = middle(f[0]!); return new Rng(seed, 8, Math.round(c[0]), Math.round(c[1])) }
   const stageOf = (f: Shape): number => { const i = town.stages.findIndex(s => areaOf(common(f, s)) > 0.5 * areaOf(f)); return i < 0 ? town.stages.length - 1 : i }
@@ -137,7 +154,7 @@ export function makeDistricts(site: Site, town: Town, roads: Road[], anchors: An
   const faces: Shape[] = [], queue = pieces(cut(now, taken))
   while (queue.length) {
     const f = queue.pop()!, a = areaOf(f), { goal, manner } = about(f)
-    const way = f.length > 1 ? open(f) : a > 1.75 * goal ? divide(f[0]!, chance(f), manner) : null, kind = manner === 'crooked' ? 'lane' : 'street'
+    const way = f.length > 1 ? open(f) : a > 1.75 * goal ? divide(f[0]!, chance(f), manner, halvesOf, toil) : null, kind = manner === 'crooked' ? 'lane' : 'street'
     if (!way) { faces.push(f); continue }
     roads.push({ kind, line: way })
     queue.push(...pieces(cut(f, band(stretch(way, 8), WIDTH[kind]))))

@@ -19,15 +19,19 @@ export interface Fabric {
   facts: { /** On a street. */ houses: number; /** Second houses in the yards. */ backs: number; /** People in one house on a street. */ people: number; /** Share of the land of blocks under houses. */ built: number; /** Square metres of a usual house. */ size: number }
 }
 
+/** A bank steeper than this stays green. */
+const STEEP = 0.45
+
 export function weave(p: Plan): Fabric {
   const { brief } = p, usual = { density: brief.density ?? 1, houses: brief.houses ?? 1, seed: brief.seed, room: roomOf(p) }, own = densities(p), { lanes, blocks: all } = layLanes(p), { blocks, closes, naves } = parishes(p, all)
   const roads = streetsOf(p, []), lots: Lot[] = [], houses: House[] = [...naves]
+  const { grid: g, height } = p.site, tilt = (r: Ring): number => { const [x, y] = middle(r), z = (u: number, v: number) => g.read(height, [x + u, y + v]); return Math.hypot(z(6, 0) - z(-6, 0), z(0, 6) - z(0, -6)) / 12 }
   if (p.castle) houses.unshift({ ring: keepOf(p.castle), front: -1, role: 'castle', district: '' })
   for (const b of blocks) {
     // Behind the gates only the road is a street; the backs look at the fields.
     const habits = { ...usual, density: own.get(b.district) ?? usual.density }, near = b.district.kind === 'suburb' ? roads.filter(r => lineDistance(middle(b.ring), r.line) < 120) : null
     for (const l of makeLots(b, habits, near ? at => onStreet(at, near) : () => true)) {
-      const h = makeHouse(l, b, habits)
+      const h = tilt(l.ring) > STEEP ? null : makeHouse(l, b, habits)
       lots.push({ ...l, house: h ? houses.length : -1 })
       if (!h) continue
       houses.push({ ring: h.ring, front: h.front, role: 'house', district: b.district.id })

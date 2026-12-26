@@ -1,6 +1,6 @@
 import { add, dist, lineDistance, scale, unit, type Pt } from '../core/geom.ts'
 import { noise2, Rng } from '../core/random.ts'
-import { hectares, landOf, sideAngle, type Brief, type Land, type Side } from './brief.ts'
+import { hectares, landOf, SHARE, sideAngle, type Brief, type Land, type NucleusWish, type Side } from './brief.ts'
 import { contours, Grid, regions } from './field.ts'
 import { band, join, simplify, soften, type Shape } from './poly.ts'
 
@@ -15,7 +15,7 @@ export interface Site {
   /** The same for the town the land was made for, and the way round it lies. */
   ground: number
   hand: 1 | -1
-  roomy: boolean
+  roomy: number | undefined
   height: Float32Array
   /** Metres to the sea, negative in it; a big number when there is none. */
   sea: Float32Array
@@ -62,9 +62,24 @@ function handOf(brief: Brief, land: Land, facing: number): 1 | -1 | null {
 type Field = (u: number, v: number) => number
 interface Sea { far: Field; cliff: Field; /** What the shore adds to the height, given the distance to the sea and the cliff there. */ rise: (u: number, v: number, d: number, steep: number) => number; /** Where a river falls in and the way it comes. */ mouth: Pt[] }
 
+/** How far a part that stands apart is from the market, in the radii of both together: towns stretch up to a third beyond them. */
+export const APART = [1.65, 2.1] as const
+/** Radii of the main town and of the largest part apart from it, in radii of a round town of the whole size. */
+export function extents(brief: Brief): [number, number] {
+  const share = (n: NucleusWish, i: number) => n.share ?? (i ? SHARE[n.kind] : 1), all = brief.nuclei ?? [], sum = all.reduce((s, n, i) => s + share(n, i), 0) || 1, off = all.slice(1).flatMap((n, i) => (n.apart ? [share(n, i + 1)] : []))
+  return [Math.sqrt((sum - off.reduce((a, b) => a + b, 0)) / sum), Math.sqrt(Math.max(0, ...off) / sum)]
+}
+/** Half of the map in radii of the town when some part stands apart: the farthest place of the largest one has to fit. */
+function roomFor(brief: Brief): number | undefined {
+  if (brief.roomy) return brief.roomy === true ? 3 : brief.roomy
+  if (!brief.nuclei?.some(n => n.apart)) return undefined
+  const [main, off] = extents(brief)
+  return Math.max(3, APART[1] * (main + off) + 1.4 * off)
+}
+
 /** Every place is made in its own axes: u towards the sea or down the river, v to the left. The three parts, sea, rivers and relief, know nothing about each other. */
 export function makeSite(brief: Brief): Site {
-  const { seed } = brief, wanted = landOf(brief), town = Math.sqrt((hectares(brief.population) * 1e4) / Math.PI), R = brief.ground ?? town, roomy = brief.roomy ?? !!brief.nuclei?.some(n => n.apart), grid = new Grid(R * (roomy ? 3 : 2.1) + 180, Math.max(3.5, Math.min(18, R / 60)))
+  const { seed } = brief, wanted = landOf(brief), town = Math.sqrt((hectares(brief.population) * 1e4) / Math.PI), R = brief.ground ?? town, roomy = roomFor(brief), grid = new Grid(R * (roomy ?? 2.1) + 180, Math.max(3.5, Math.min(18, R / 60)))
   const r = new Rng(seed, 1), facing = brief.facing ? sideAngle(brief.facing) : r.range(0, Math.PI * 2), c = Math.cos(facing), s = Math.sin(facing), flip = brief.hand ?? handOf(brief, wanted, facing) ?? (r.chance(0.5) ? 1 : -1), tall = Math.min(1, R / 420)
   const own = (x: number, y: number): Pt => [x * c + y * s, y * c - x * s], world = ([u, v]: Pt): Pt => [u * c - v * s, u * s + v * c]
   const n = (u: number, v: number, size: number, k: number) => noise2(u / size + 50, v / size + 50, seed * 7 + k) * 2 - 1
@@ -93,7 +108,9 @@ export function makeSite(brief: Brief): Site {
     const [u, v] = own(x, y), d = Math.min(far[k]!, bank[k]!), rolling = 0.65 * n(u, v, R * 0.8 + 60, 1) + 0.25 * n(u, v, R * 0.33 + 30, 2) + 0.1 * n(u, v, 45, 3)
     // Low and even at the water, higher and rougher inland.
     const base = 1.2 * smooth(0, 6, d) + Math.min(1, d / 90) * (2.5 + rolling * (4 + (wanted.relief === 'flat' && d > 1e4 ? 4 * tall : 0))) + 10 * tall * smooth(60, R * 1.6, d)
-    return Math.max(0.4, base + (relief(u, v, brief.rivers ? Math.min(far[k]!, bed[k]!) : d) + hills.reduce((s, h) => s + h.height * bump(Math.hypot(x - h.at[0], y - h.at[1]), h.radius * 0.6), 0)) * smooth(0, 70 - 45 * steep[k]!, d) + (wanted.relief !== 'flat' && plainStrait ? 0 : sea?.rise(u, v, far[k]!, steep[k]!) ?? 0) || 0)
+    const up = relief(u, v, brief.rivers ? Math.min(far[k]!, bed[k]!) : d) + hills.reduce((s, h) => s + h.height * bump(Math.hypot(x - h.at[0], y - h.at[1]), h.radius * 0.6), 0)
+    // A high bank rises slowly enough to build on it; only a rocky cape is steep.
+    return Math.max(0.4, base + up * smooth(0, Math.max(70 - 45 * steep[k]!, Math.min(190, 3.6 * up) * (1 - steep[k]!)), d) + (wanted.relief !== 'flat' && plainStrait ? 0 : sea?.rise(u, v, far[k]!, steep[k]!) ?? 0) || 0)
   })
   const firm = far.map((d, k) => d - SETBACK - (CLIFF_SETBACK - SETBACK) * steep[k]!), line = (v: Float32Array) => contours(grid, v, 0).map(q => simplify(q, 1.2, true)).filter(q => q.length > 2)
   const beds = rivers.map(o => band(o.line, o.width)), wet = sea ? line(far.map(d => -d)) : []
@@ -203,7 +220,7 @@ function makeRelief({ relief: kind, sea, river }: Land, r: Rng, R: number, flip:
     return (u, v) => { const l = Math.hypot(u / long, v / (v * flip > 0 ? scarp : 1.15)) / (0.82 * R) + n(u, v, R * 0.45, 4) * 0.1; return up * (0.72 * Math.exp(-l * l * 1.1) + 0.28 * Math.exp(-(l * l) * 9)) }
   }
   if (kind === 'ridge') {
-    const up = r.range(0.15, 0.2) * Math.min(R, 520), turn = r.range(0, 6), arms = [0, r.range(1.8, 2.4), r.range(3.9, 4.5)].map((a): Pt[] => { const b = turn + a, w = r.range(-0.35, 0.35); return Array.from({ length: 9 }, (_, i): Pt => { const l = (i / 8) * 1.9 * R, t = b + (w * l) / R; return [Math.cos(t) * l, Math.sin(t) * l] }) })
+    const up = r.range(0.11, 0.145) * Math.min(R, 560), turn = r.range(0, 6), arms = [0, r.range(1.8, 2.4), r.range(3.9, 4.5)].map((a): Pt[] => { const b = turn + a, w = r.range(-0.35, 0.35); return Array.from({ length: 9 }, (_, i): Pt => { const l = (i / 8) * 1.9 * R, t = b + (w * l) / R; return [Math.cos(t) * l, Math.sin(t) * l] }) })
     return (u, v) => { const l = Math.hypot(u, v) / R, d = Math.min(...arms.map(a => lineDistance([u, v], a))); return up * bump(d, (0.25 + 0.05 * n(u, v, R * 0.4, 6)) * R) * (1 - 0.3 * Math.min(1, l / 1.9)) }
   }
   if (kind === 'bowl') { const up = r.range(0.13, 0.19) * Math.min(R, 700); return (u, v, d) => up * smooth(0.2 * R, 1.45 * R, line ? d : Math.hypot(u, v * 1.4) + n(u, v, R * 0.5, 6) * 0.15 * R) }

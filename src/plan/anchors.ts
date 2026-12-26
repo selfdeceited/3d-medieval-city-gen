@@ -1,9 +1,9 @@
 import { add, dist, lerp, scale, sub, unit, type Pt } from '../core/geom.ts'
 import { Rng } from '../core/random.ts'
-import { NUCLEI, PINNED, sideAngle, type Brief, type NucleusKind, type NucleusWish, type Pin, type Pinned } from './brief.ts'
+import { NUCLEI, PINNED, SHARE, sideAngle, type Brief, type NucleusKind, type NucleusWish, type Pin, type Pinned } from './brief.ts'
 import { travel } from './field.ts'
 import { crossings, walkLine } from './poly.ts'
-import { hasQuay, shoreGap, type Site } from './site.ts'
+import { APART, extents, hasQuay, shoreGap, type Site } from './site.ts'
 
 /** A condition of the brief that could not be met. */
 export interface Issue { what: Pinned | NucleusKind | 'bridge'; reason: string; /** False for a wish. */ hard: boolean }
@@ -176,7 +176,6 @@ export function rootOf(site: Site, roots: readonly Nucleus[], p: Pt): Nucleus | 
   return roots.filter(n => shores[g.near(n.at)] === shores[g.near(p)]).map(n => ({ n, d: dist(n.at, p) + 1.5 * waterBetween(site, n.at, p, site.sea) })).sort((a, b) => a.d - b.d)[0]?.n
 }
 
-const SHARE: Record<NucleusKind, number> = { market: 1, castle: 0.35, harbour: 0.35, springs: 0.4, colony: 0.4, abbey: 0.22, planned: 0.6 }
 
 /** What the land and the age of the town suggest, the most telling first. */
 function suggest({ land, R, rivers }: Site, brief: Brief, castleFar: number, harbourFar: number): NucleusWish[] {
@@ -201,7 +200,7 @@ function chooseNuclei(site: Site, brief: Brief, { market, castle, harbours }: Pi
   const straits = site.land.sea === 'strait' || site.land.sea === 'horn'
   const loose = looseness(brief), put = (w: NucleusWish, at: Pt) => out.push({ kind: w.kind, name: w.name ?? NUCLEI.find(([k]) => k === w.kind)![1], at, stage: Math.min(brief.epochs, w.stage ?? (w.kind === 'planned' ? brief.epochs : 1)), share: w.share ?? SHARE[w.kind], open: w.open ?? false, overseas: out.length > 0 && (shores[g.near(at)] !== shores[g.near(market)] || (straits && waterBetween(site, at, market, sea) > 40)), id: w.id ?? out.length })
   put({ stage: 1, ...main, kind: 'market' }, market)
-  const cells: Pt[] = [], half = Math.min(g.half - 60, 2.7 * R)
+  const near = extents(brief).reduce((a, b) => a + b), cells: Pt[] = [], half = Math.min(g.half - 60, Math.max(2.7, (APART[1] + 0.2) * near) * R)
   for (let y = -half; y <= half; y += R / 18) for (let x = -half; x <= half; x += R / 18) if (shoreGap(site, [x, y]) > 40) cells.push([x, y])
   const jitter = cells.map(() => r.next()), wetSea = cells.map(p => waterBetween(site, p, market, sea)), over = cells.map((p, i) => wetSea[i]! > 40 || site.rivers.reduce((s, o) => s + crossings([p, market], o.line).length, 0) % 2 === 1)
   const high = (p: Pt) => Math.max(...[0, 1, 2, 3, 4, 5, 6, 7].map(k => g.read(height, add(p, [Math.cos((k * Math.PI) / 4) * 0.25 * R, Math.sin((k * Math.PI) / 4) * 0.25 * R])))) - g.read(height, p)
@@ -210,13 +209,13 @@ function chooseNuclei(site: Site, brief: Brief, { market, castle, harbours }: Pi
     const wanted = !!brief.nuclei, refuse = (reason: string) => { if (wanted) issues.push({ what: w.kind, reason, hard: true }) }
     if (w.at) { if (Math.max(Math.abs(w.at[0]), Math.abs(w.at[1])) > g.half - 60) refuse('место за краем карты.'); else if (shoreGap(site, w.at) < 25) refuse('там вода или самый берег.'); else put(w, w.at); continue }
     // Second centres stand anywhere from next door, like the baths of Tbilisi, to the far end of the town, like Vyšehrad.
-    const far = 0.36, rim = r.range(0.6, 1.2) * loose, away = r.range(1.6, 2.4)
+    const far = 0.36, rim = r.range(0.6, 1.2) * loose, chance = r.next(), away = Math.max(1.6 + 0.8 * chance, (APART[0] + (APART[1] - APART[0]) * chance) * near)
     let best: Pt | null = null, top = -Infinity
     // When the asked side is full, its neighbours will do.
     for (const sector of [0.7, 1.25]) if (!best) cells.forEach((p, i) => {
       const d = dist(p, market) / R, gap = shoreGap(site, p)
       if (!w.apart && d > 1.85) return
-      if (d < (w.apart ? 1.4 : far) || out.some(o => dist(o.at, p) < 0.34 * R) || (castle && dist(castle.at, p) < castle.radius * 1.35)) return
+      if (d < (w.apart ? Math.max(1.4, 0.95 * APART[0] * near) : far) || out.some(o => dist(o.at, p) < 0.34 * R) || (castle && dist(castle.at, p) < castle.radius * 1.35)) return
       if (w.side && turnBetween(angle(sub(p, market)), sideAngle(w.side)) > sector) return
       if (w.across !== undefined && w.across !== over[i]) return
       if (wetSea[i]! > 40 && !straits) return
