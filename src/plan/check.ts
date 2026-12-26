@@ -51,10 +51,14 @@ export function faults(p: Plan): string[] {
   if (new Set(p.districts.map(d => d.id)).size < p.districts.length) out.push('Номера районов повторяются')
   for (const o of site.isles) if (o.land < 0) out.push('Остров под водой')
   if (site.land.sea === 'isle' && !brief.isles && site.shores[g.near(p.anchors.market)] !== site.isles[0]?.land) out.push('Рынок не на острове')
-  if (site.isles.length && p.anchors.castle && !roads.some(r => r.kind === 'castle' && dist(r.line[0]!, p.anchors.castle!.at) < 1)) out.push('К замку нет дороги')
   if (p.castle) {
     if (areaOf(common([p.castle], site.water)) > 1) out.push('Замок в воде')
     if (areaOf(common([p.castle], [market])) > 1) out.push('Замок на рынке')
+    const gate = p.castleGate!, way = roads.find(r => r.kind === 'castle' && edgeOf(gate.at, r.line) < 0.1)
+    if (!way) out.push('К замку нет дороги')
+    else if (crossings(way.line, p.castle, true).length !== 1) out.push('Дорога режет стену замка')
+    for (const r of roads) if (r !== way && walkLine(r.line, 4).some(q => inShape(q, [p.castle!]) && edgeDistance(q, [p.castle!]) > 1)) { out.push(`Улица внутри замка: ${r.kind}`); break }
+    if (p.walls.some(w => edgeOf([gate.at[0] + gate.out[0] * 8, gate.at[1] + gate.out[1] * 8], w.line) < 9)) out.push('Городская стена у ворот замка')
   }
   if (areaOf(common([market], site.water)) > 1) out.push('Рынок в воде')
   if (brief.harbour && hasQuay(site) && !p.harbours.length && !p.issues.some(i => i.what === 'harbour')) out.push('Нет гавани')

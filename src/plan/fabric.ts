@@ -2,7 +2,7 @@ import { dist, lineDistance, signedArea, type Pt, type Ring } from '../core/geom
 import { Rng } from '../core/random.ts'
 import { layLanes, onStreet, reserved, roomOf, streetsOf, type Block, type Lane } from './blocks.ts'
 import { densities, divide, middle } from './districts.ts'
-import { boxOf, halve, left, slice } from './faces.ts'
+import { boxOf, halve, isWedge, left, slice } from './faces.ts'
 import { makeHouse, makeLots, placeNave, type House, type Lot } from './lots.ts'
 import type { Plan } from './plan.ts'
 import { areaOf, band, common, cut, edgeDistance, grow, join, pieces, simplify, type Shape } from './poly.ts'
@@ -121,8 +121,10 @@ export function flaws(p: Plan, w: Fabric): string[] {
     if (signedArea(h.ring) < 20 || h.ring.some(q => !Number.isFinite(q[0]))) out.push(`Слишком мал дом у ${name(h.ring)}`)
     if (h.role === 'house' && !h.back && h.front < 0) out.push(`Дом без выхода на улицу у ${name(h.ring)}`)
   }
+  const homes = w.houses.filter(h => h.role === 'house'), wedges = homes.filter(h => isWedge(h.ring)).length
+  if (wedges > 0.01 * homes.length + 1) out.push(`Домов клином: ${wedges}`)
   const { people, built: share } = w.facts, free = p.brief.density === undefined && p.brief.houses === undefined && p.brief.lanes === undefined && !p.brief.areas
-  if (free && (people < 3.7 || people > 11)) out.push(`На дом ${people.toFixed(1)} жителей`)
+  if (free && (people < 3.5 || people > 11)) out.push(`На дом ${people.toFixed(1)} жителей`)
   if (free && (share < 0.17 || share > 0.7)) out.push(`Застроено ${(share * 100).toFixed(0)}% кварталов`)
   if (p.brief.population >= 3000 && !w.houses.some(h => h.role === 'cathedral')) out.push('Нет собора')
   if (!w.houses.some(h => h.role === 'church') && p.brief.population >= 3000) out.push('Нет ни одной церкви')

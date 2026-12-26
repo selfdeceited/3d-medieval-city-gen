@@ -59,12 +59,44 @@ export function boxOf(ring: Ring): { at: Pt; axis: Pt; long: number; wide: numbe
 /** How far an outline goes along a direction. */
 export const span = (ring: readonly Pt[], d: Pt): [number, number] => { let a = Infinity, b = -Infinity; for (const p of ring) { const t = dot(p, d); a = Math.min(a, t); b = Math.max(b, t) } return [a, b] }
 
+/** The angle at a corner, in radians. */
+export const cornerOf = (r: Ring, i: number): number => { const p = r[i]!, a = sub(r.at(i - 1)!, p), b = sub(r[(i + 1) % r.length]!, p); return Math.abs(Math.atan2(cross(b, a), dot(a, b))) }
+const sharpest = (r: Ring): number => Math.min(...r.map((_, i) => cornerOf(r, i)))
+/** Far from a rectangle: a wedge, or walls that lean too much. */
+export const skewed = (r: Ring): boolean => { const b = boxOf(r); return signedArea(r) < 0.8 * b.long * b.wide || sharpest(r) < 1.2 }
+/** Fills little of its box and has no wing to explain it. */
+export const isWedge = (r: Ring): boolean => { const b = boxOf(r); return signedArea(r) < 0.7 * b.long * b.wide && r.every((p, i) => cross(sub(p, r.at(i - 1)!), sub(r[(i + 1) % r.length]!, p)) > -0.5) }
+/** The largest rectangle inside an outline that stands on the line through `p` along `d`, with the inside to the left. Neither side is longer than `most`. */
+export function standing(ring: Ring, p: Pt, d: Pt, most: Pt): Ring | null {
+  const n = left(d), own = ring.map((q): Pt => { const s = sub(q, p); return [dot(s, d), dot(s, n)] })
+  /** The widest part of the outline at this height. */
+  const chord = (h: number): Pt => {
+    const xs: number[] = []
+    own.forEach((a, i) => { const b = own[(i + 1) % own.length]!; if (a[1] > h !== b[1] > h) xs.push(a[0] + ((b[0] - a[0]) * (h - a[1])) / (b[1] - a[1])) })
+    xs.sort((a, b) => a - b)
+    let best: Pt = [0, 0]
+    for (let i = 0; i + 1 < xs.length; i += 2) if (xs[i + 1]! - xs[i]! > best[1] - best[0]) best = [xs[i]!, xs[i + 1]!]
+    return best
+  }
+  let [a, b] = chord(0.05), top = 0, best: Ring | null = null
+  for (let h = 1; h <= most[1] + 0.01; h++) {
+    const [c, e] = chord(h - 0.05)
+    a = Math.max(a, c); b = Math.min(b, e)
+    const wide = Math.min(b - a, most[0]), size = wide * h * Math.min(1, 0.4 + (0.9 * Math.min(wide, h)) / Math.max(wide, h))
+    if (wide < 4) break
+    // Against the straighter neighbour rather than in the middle.
+    const s = Math.abs(chord(0.05)[0] - a) < Math.abs(chord(0.05)[1] - b) ? a : b - wide
+    if (h >= 4 && size > top) { top = size; best = ([[s, 0], [s + wide, 0], [s + wide, h], [s, h]] as const).map(([x, y]) => add(p, add(scale(d, x), scale(n, y)))) }
+  }
+  return best
+}
+
 /** Corners sharper than this are cut off, in radians. */
 const SHARP = 0.75
 export function blunt(ring: Ring | null, by = 3): Ring | null {
   let r = ring
   for (let t = 0; r && t < 4; t++) {
-    const n = r.length, k = r.findIndex((p, i) => { const a = sub(r!.at(i - 1)!, p), b = sub(r![(i + 1) % n]!, p); return Math.abs(Math.atan2(cross(b, a), dot(a, b))) < SHARP })
+    const n = r.length, k = r.findIndex((_, i) => cornerOf(r!, i) < SHARP)
     if (k < 0) return r
     const p = r[k]!, a = unit(sub(r.at(k - 1)!, p)), b = unit(sub(r[(k + 1) % n]!, p)), m = unit(add(a, b)), half = Math.acos(Math.max(-1, Math.min(1, dot(a, m))))
     // The new side is `by` metres long.

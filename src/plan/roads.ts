@@ -1,8 +1,9 @@
-import { add, cross, dist, dot, lerp, lineDistance, scale, segmentDistance, sub, type Pt } from '../core/geom.ts'
+import { add, cross, dist, dot, lerp, lineDistance, pointInRing, scale, segmentDistance, sub, type Pt, type Ring } from '../core/geom.ts'
 import { rootOf, type Anchors, type Issue } from './anchors.ts'
 import type { Crossing } from './brief.ts'
+import { openCastle, type Castle } from './castle.ts'
 import { travel } from './field.ts'
-import { crossings, simplify, soften, walkLine } from './poly.ts'
+import { crossings, lengthOf, simplify, soften, walkLine } from './poly.ts'
 import { shoreGap, type Site } from './site.ts'
 import { decksOf, endsOf, nearestOn, onSpot, passes, spotOn, tickOf, type Spot } from './spans.ts'
 
@@ -52,11 +53,12 @@ class Gauge {
 }
 
 /** Least-cost roads over the land. A road already there is cheaper than a new one, so roads that go the same way merge. */
-export function layRoads(site: Site, { castle, harbours, nuclei, entries, roots, links }: Anchors, grid: { /** Radians between its axis and the shore. */ turn: number; reach: number } | null = null, wanted?: readonly Crossing[]): { roads: Road[]; ferries: Ferry[]; issues: Issue[] } {
+export function layRoads(site: Site, { castle, harbours, nuclei, entries, roots, links }: Anchors, fort: Ring | null, grid: { /** Radians between its axis and the shore. */ turn: number; reach: number } | null = null, wanted?: readonly Crossing[]): { roads: Road[]; ferries: Ferry[]; issues: Issue[]; keep: Castle | null } {
   const { grid: g, height, sea, cliff, bank } = site, paved = new Uint8Array(g.size), wet = site.bank.map(d => (d < 2 ? 1 : 0)), roads: Road[] = [], ferries: Ferry[] = [], widest = Math.max(0, ...site.rivers.map(r => r.width)), ford = site.land.river === 'stream' ? 5 : 26
   const issues: Issue[] = [], spots = wanted ? wanted.flatMap(w => { const s = spotOn(site, w.at); if (!s) issues.push({ what: 'bridge', reason: 'рядом нет ни реки, ни узкого пролива у острова.', hard: true }); return s ? [s] : [] }) : links.spots, gauge = wanted ? new Gauge(site, spots, wet) : null
   const straits = spots.filter(s => s.river < 0), decks = straits.length ? decksOf(site, spots) : null, aloft = (p: Pt, wide = 5) => straits.some(s => onSpot(s, p, wide, 8))
-  const keep = castle && g.make((x, y) => (dist([x, y], castle.at) < castle.radius * 1.25 ? 1 : 0))
+  const keep = fort && g.make((x, y) => (pointInRing([x, y], fort) || lineDistance([x, y], fort, true) < 14 ? 1 : 0)), storms = (l: readonly Pt[], kind: RoadKind) => !!fort && kind !== 'castle' && walkLine(l, 4).some(q => pointInRing(q, fort) || lineDistance(q, fort, true) < 7)
+  let opened: Castle | null = null
   // The two main streets of an ancient grid were there first; later roads came to their ends.
   const heart = nuclei[0]!.at, inner = grid && g.make((x, y) => (dist([x, y], heart) < grid.reach ? 1 : 0))
   if (grid) for (let k = 0; k < 4; k++) {
@@ -75,7 +77,7 @@ export function layRoads(site: Site, { castle, harbours, nuclei, entries, roots,
       const deck = !!decks && sea[b]! < 7 + 16 * cliff[b]! && decks[b]! >= 0 && decks[b] !== gauge?.shut
       if ((!deck && sea[b]! < 7 + 16 * cliff[b]!) || (gauge && !gauge.open(a, b))) return Infinity
       const base = deck ? 3 : wet[b] ? ford : climb(height[b]! - height[a]!, l) * (sea[b]! < 26 || bank[b]! < 14 ? 2.5 : 1)
-      return l * base * (paved[a] && paved[b] ? 0.42 : 1) * (keep?.[b] && kind !== 'castle' ? 30 : 1) * (inner?.[b] && !paved[b] ? 5 : 1)
+      return l * base * (paved[a] && paved[b] ? 0.42 : 1) * (keep?.[b] && kind !== 'castle' ? 60 : 1) * (inner?.[b] && !paved[b] ? 5 : 1)
     }
     const start = g.near(from), t = travel(g, [[start, 0]], price, goal === null ? out : k => k === goal, goal === null ? undefined : k => 0.42 * dist(g.at(k), g.at(goal)))
     if (t.end < 0) return false
@@ -93,17 +95,17 @@ export function layRoads(site: Site, { castle, harbours, nuclei, entries, roots,
       while (own.length > 2 && (lineDistance(own.at(-1)!, other.line) < 32 || g.read(bank, own.at(-1)!) < 10) && (!straits.length || g.read(sea, own.at(-2)!) > 5)) own.pop()
       const tip = own.at(-1)!, spot = nearestOn(tip, other.line)
       // Roads meet on dry ground of the same bank, never on a bridge.
-      const sound = (q: Pt) => g.read(bank, q) > 12 && (!straits.length || walkLine([tip, q], 6).slice(1).every(o => g.read(sea, o) > 4)) && !site.rivers.some(o => crossings([tip, q], o.line).length)
+      const sound = (q: Pt) => g.read(bank, q) > 12 && !storms([tip, q], kind) && (!straits.length || walkLine([tip, q], 6).slice(1).every(o => g.read(sea, o) > 4)) && !site.rivers.some(o => crossings([tip, q], o.line).length)
       own.push(sound(spot) ? spot : walkLine(other.line, 4).filter(sound).sort((a, b) => dist(a, tip) - dist(b, tip))[0] ?? spot)
     } else if (to) own[own.length - 1] = to
     /** Over a river beside its bridges. */
     const stray = (l: readonly Pt[]) => !!gauge && site.rivers.some(o => crossings(l, o.line).some(h => g.read(sea, h.at) > 0 && !spots.some(s => dist(s.at, h.at) < 30)))
-    const course = stray(own) ? straight : own
-    for (const [by, times] of [[g.cell * 1.3, 3], [g.cell * 0.7, 2], [0.1, 1]] as const) {
-      const line = square(spots, overWater(site, soften(simplify(course, by), times)))
+    const course = stray(own) ? straight : own, even = calm(course)
+    for (const [path, by, times] of [...(lengthOf(course) > 1.04 * lengthOf(even) ? [[even, g.cell * 0.5, 2]] as const : []), [course, g.cell * 1.3, 3], [course, g.cell * 0.7, 2], [course, 0.1, 1]] as const) {
+      const line = square(spots, overWater(site, soften(simplify(path, by), times)))
       // Smoothing must not push the road into the water, except on the bridge.
       const spans = site.rivers.flatMap(o => crossings(line, o.line).map(h => h.at))
-      if (by > 0.1 && (stray(line) || walkLine(line, 6).some(p => (g.read(sea, p) < 5 && !aloft(p)) || (g.read(bank, p) < 1 && !spans.some(o => dist(o, p) < widest * 0.95 + 4))))) continue
+      if (by > 0.1 && (stray(line) || storms(line, kind) || walkLine(line, 6).some(p => (g.read(sea, p) < 5 && !aloft(p)) || (g.read(bank, p) < 1 && !spans.some(o => dist(o, p) < widest * 0.95 + 4))))) continue
       roads.push({ kind, line })
       break
     }
@@ -119,7 +121,14 @@ export function layRoads(site: Site, { castle, harbours, nuclei, entries, roots,
   for (const n of nuclei) if (!roots.includes(n)) cutOff(lay(n.at, 'link', main), n.kind)
   for (const e of entries) cutOff(lay(e, 'trade', (rootOf(site, links, roots, e) ?? nuclei[0]!).at), 'entry')
   for (const h of harbours) { const dry = add(h.at, scale(h.out, -14)); cutOff(lay(dry, 'harbour', (rootOf(site, links, roots, dry) ?? nuclei[0]!).at), 'harbour'); quay(dry, h.out) }
-  if (castle) cutOff(lay(castle.at, 'castle', (rootOf(site, links, roots, castle.at) ?? nuclei[0]!).at), 'castle')
+  if (castle && fort) {
+    const before = paved.slice()
+    cutOff(lay(castle.at, 'castle', (rootOf(site, links, roots, castle.at) ?? nuclei[0]!).at), 'castle')
+    opened = openCastle(site, fort, roads, main)
+    // Later roads join the way to the gate, not the one through the wall.
+    paved.set(before)
+    for (const p of walkLine(roads.find(r => r.kind === 'castle')!.line.slice(1), g.cell * 0.5)) paved[g.near(p)] = 1
+  }
   for (const n of roots.slice(1)) {
     const f = findFerry(site, main, n.at)
     if (!f) continue
@@ -138,7 +147,15 @@ export function layRoads(site: Site, { castle, harbours, nuclei, entries, roots,
     if (joined.includes(true)) roads.push({ kind: 'link', line: joined[0] ? [...ends].reverse() : ends })
     for (const p of walkLine(ends, g.cell * 0.5)) paved[g.near(p)] = 1
   }
-  return { roads, ferries, issues }
+  // A castle moved onto another part of the town takes the start of its street.
+  if (fort) for (const r of roads) if (r.kind !== 'castle' && pointInRing(r.line[0]!, fort)) { const pts = walkLine(r.line, 3), k = pts.findLastIndex(q => pointInRing(q, fort) || lineDistance(q, fort, true) < 9); if (k < pts.length - 2) r.line = pts.slice(k + 1) }
+  return { roads, ferries, issues, keep: opened }
+}
+
+/** Without the small teeth that a way on the grid cuts to climb a bank; real bends stay. */
+function calm(line: readonly Pt[]): Pt[] {
+  const pts = walkLine(line, 5), n = pts.length - 1
+  return pts.map((_, i): Pt => { const w = Math.min(8, i, n - i); let x = 0, y = 0; for (let k = i - w; k <= i + w; k++) { x += pts[k]![0]; y += pts[k]![1] } return [x / (2 * w + 1), y / (2 * w + 1)] })
 }
 
 /** The shortest way by land and boat between two parts of the town. */

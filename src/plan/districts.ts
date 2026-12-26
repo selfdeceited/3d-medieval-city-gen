@@ -2,10 +2,11 @@ import { add, dist, lerp, lineDistance, pointInRing, scale, signedArea, unit, ty
 import { Rng } from '../core/random.ts'
 import { riverGap, type Anchors } from './anchors.ts'
 import type { Brief } from './brief.ts'
-import { halve } from './faces.ts'
-import { areaOf, band, common, crossings, cut, edgeDistance, grow, inShape, join, lengthOf, pieces, stretches, walkLine, type Shape } from './poly.ts'
-import { between, WIDTH, type Road } from './roads.ts'
+import { boxOf, halve } from './faces.ts'
+import { areaOf, band, common, crossings, cut, edgeDistance, grow, inShape, join, lengthOf, pieces, simplify, stretches, walkLine, type Shape } from './poly.ts'
+import { between, isMain, WIDTH, type Road } from './roads.ts'
 import { SETBACK, type Site } from './site.ts'
+import { nearestOn } from './spans.ts'
 import type { Town } from './town.ts'
 
 export type DistrictKind = 'old' | 'new' | 'planned' | 'harbour' | 'suburb'
@@ -44,12 +45,14 @@ export function toilOn({ grid: g, height }: Site): Toil {
   }
 }
 const halvesOf = (ring: Ring, path: readonly Pt[]): number[] => pieces(cut([ring], band(stretch(path, 8), WIDTH.street))).map(areaOf)
+/** How far the worse half is from a rectangle: 0 for a rectangle, 0.5 for a triangle. */
+const wedge = (ring: Ring, path: readonly Pt[]): number => Math.max(...halve(ring, path).map(h => { if (h.length < 3) return 1; const b = boxOf(h); return 1 - signedArea(h) / Math.max(1, b.long * b.wide) }))
 /** The shortest way across a region near its middle; it leaves both sides at right angles. `halves` tells the areas on both sides of a path. */
 export function divide(ring: Ring, r: Rng, manner: Manner, halves = halvesOf, toil: Toil = level): Pt[] | null {
   const c = middle(ring), area = signedArea(ring), size = Math.sqrt(area) * 3
   let best: Pt[] | null = null, top = Infinity
   if (typeof manner === 'object') { const way = latticeWay(ring, manner, r, toil); if (way || area < 3 * manner.across * manner.along) return way }
-  const shift = manner === 'crooked' ? 0.22 : 0.12
+  const shift = manner === 'crooked' ? 0.22 : 0.12, within = (path: readonly Pt[]) => walkLine(path, 5).slice(1, -1).every(s => pointInRing(s, ring))
   for (let i = 0; i < 18; i++) {
     const a = ((i + r.range(-0.3, 0.3)) / 18) * Math.PI, d: Pt = [Math.cos(a), Math.sin(a)], o = add(c, scale([-d[1], d[0]], r.range(-shift, shift) * Math.sqrt(area))), line = [add(o, scale(d, -size)), add(o, scale(d, size))]
     const hits = crossings(line, ring, true), k = hits.findIndex(h => h.a > 0.5)
@@ -62,17 +65,20 @@ export function divide(ring: Ring, r: Rng, manner: Manner, halves = halvesOf, to
     const n1 = normal(p.b), n2 = normal(q.b), lean = 2 - Math.abs(n1[0] * d[0] + n1[1] * d[1]) - Math.abs(n2[0] * d[0] + n2[1] * d[1])
     const p1 = add(p.at, scale(n1, l / 3)), p2 = add(q.at, scale(n2, l / 3)), curve = Array.from({ length: 13 }, (_, s): Pt => { const t = s / 12, u = 1 - t; return [u ** 3 * p.at[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t ** 3 * q.at[0], u ** 3 * p.at[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t ** 3 * q.at[1]] })
     if (manner === 'crooked') { const w = r.range(0.03, 0.075) * l * (r.chance(0.5) ? 1 : -1), f = r.range(1.2, 2.2), h = r.range(0, 0.6); for (let s = 1; s < 12; s++) curve[s] = add(curve[s]!, scale([-d[1], d[0]], w * Math.sin(((s / 12) * f + h) * Math.PI * 2) * Math.sin((s / 12) * Math.PI))) }
-    let path = curve.slice(1, -1).every(s => pointInRing(s, ring)) ? curve : [p.at, lerp(p.at, q.at, 0.5), q.at], hard = toil(path)
+    let path = within(curve) ? curve : [p.at, lerp(p.at, q.at, 0.5), q.at], hard = toil(path)
     // On a slope a street swings out to climb slowly.
     if (hard > 2.2) for (const by of [0.12, -0.12, 0.24, -0.24]) for (const twice of [false, true]) {
       const bent = Array.from({ length: 13 }, (_, s): Pt => add(lerp(p.at, q.at, s / 12), scale([-d[1], d[0]], by * l * Math.sin((s / 12) * Math.PI * (twice ? 2 : 1))))), h = toil(bent) * (1 + 1.5 * Math.abs(by))
-      if (h < hard && bent.slice(1, -1).every(s => pointInRing(s, ring))) { path = bent; hard = h }
+      if (h < hard && within(bent)) { path = bent; hard = h }
     }
     // Both halves should be real districts.
     const half = halves(ring, path).sort((x, y) => y - x)
     if (half.length < 2 || half[1]! < (manner === 'crooked' ? 0.2 : 0.27) * area) continue
     const score = hard * l * (manner === 'crooked' ? r.range(1, 1.5) : 1) * (1 + 0.5 * lean) * (1 + 0.6 * (half[0]! / area - 0.5))
-    if (score < top) { top = score; best = path }
+    if (score >= top) continue
+    // Wedges give houses without a right angle.
+    const shaped = score * (1 + 2.5 * wedge(ring, path))
+    if (shaped < top) { top = shaped; best = path }
   }
   if (best) return best
   // A region bent like a horseshoe has its middle outside: cross it from its own sides instead.
@@ -132,11 +138,24 @@ export function densities({ districts, brief }: { districts: readonly District[]
 /** Longer at both ends, so that a cut goes right through. */
 export const stretch = (l: readonly Pt[], by: number): Pt[] => [add(l[0]!, scale(unit([l[0]![0] - l[1]![0], l[0]![1] - l[1]![1]]), by)), ...l, add(l.at(-1)!, scale(unit([l.at(-1)![0] - l.at(-2)![0], l.at(-1)![1] - l.at(-2)![1]]), by))]
 
+/** The parts of a street that do not run side by side with a road; crossing one is fine. */
+function apart(line: readonly Pt[], roads: readonly (readonly Pt[])[]): Pt[][] {
+  const pts = walkLine(line, 4), close = pts.map(p => roads.some(r => lineDistance(p, r) < 17)), out: Pt[][] = [[]], meet = (p: Pt): Pt => roads.map(r => nearestOn(p, r)).sort((a, b) => dist(a, p) - dist(b, p))[0]!
+  for (let i = 0; i < pts.length;) {
+    let k = i
+    while (k < pts.length && close[k] === close[i]) k++
+    // Over 45 metres next to a road it is the same street.
+    if (close[i] && (k - i) * 4 > 45) { if (i) out.at(-1)!.push(meet(pts[i]!)); out.push(k < pts.length ? [meet(pts[k - 1]!)] : []) } else out.at(-1)!.push(...pts.slice(i, k))
+    i = k
+  }
+  return out.length === 1 ? [[...line]] : out.filter(l => lengthOf(l) > 45).map(l => simplify(l, 0.2))
+}
+
 /** Cuts the town into districts along roads, walls and water. New streets divide what is too big; they are added to `roads`. */
 export function makeDistricts(site: Site, town: Town, roads: Road[], anchors: Anchors, { seed, core, bridges }: Brief): District[] {
-  const now = town.stages.at(-1) ?? [], { nuclei } = anchors
+  const now = town.stages.at(-1) ?? [], { nuclei } = anchors, main = roads.filter(isMain).map(r => r.line)
   // The street goes on to the next wall or road, further than the old wall did.
-  const rings = town.rings.map(line => stretches(stretch(line, 60), p => inShape(p, now) && riverGap(site, p) > SETBACK).sort((a, b) => lengthOf(b) - lengthOf(a))[0] ?? line).map(line => (bridges ? between(site, line, bridges) : line)).filter(l => l.length > 1)
+  const rings = town.rings.map(line => stretches(stretch(line, 60), p => inShape(p, now) && riverGap(site, p) > SETBACK && !(town.castle && pointInRing(p, town.castle))).sort((a, b) => lengthOf(b) - lengthOf(a))[0] ?? line).map(line => (bridges ? between(site, line, bridges) : line)).flatMap(line => apart(line, main)).filter(l => l.length > 1)
   for (const line of rings) roads.push({ kind: 'ring', line })
   const taken = join([town.market], ...town.squares.map(s => [s]), town.castle ? [town.castle] : [], site.banks, ...roads.map(r => band(r.line, WIDTH[r.kind], r.kind !== 'ring')))
   const toil = toilOn(site), whole = areaOf(cut(now, taken)), size = whole / (4 + Math.sqrt(whole / 1e4) * 0.85)

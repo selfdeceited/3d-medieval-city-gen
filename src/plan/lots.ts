@@ -2,8 +2,8 @@ import { add, cross, dist, dot, lerp, pointInRing, scale, signedArea, sub, unit,
 import { Rng } from '../core/random.ts'
 import type { Block } from './blocks.ts'
 import { middle } from './districts.ts'
-import { blunt, boxOf, keep, left, slice, span } from './faces.ts'
-import { join, pieces } from './poly.ts'
+import { blunt, boxOf, keep, left, skewed, slice, span, standing } from './faces.ts'
+import { cut, join, pieces, simplify } from './poly.ts'
 
 export type HouseRole = 'house' | 'church' | 'cathedral' | 'castle'
 /** `front` is the number of the wall that faces the street, or -1. */
@@ -103,6 +103,9 @@ export function makeLots(block: Block, habits: Habits, isStreet: (at: Pt) => boo
     if (main.length > 1.55 * face) row(ring, main, !suburb); else finish(ring)
   }
   parcel(block.ring, 0)
+  // A bent block leaves tongues of land behind the cuts; they get owners too.
+  const whole = signedArea(block.ring)
+  if (whole - out.reduce((t, l) => t + signedArea(l.ring), 0) > 40) for (const piece of pieces(cut([block.ring], join([], ...out.map(l => [l.ring]))))) if (piece.length < 2 && signedArea(piece[0]!) > 40) parcel(simplify(piece[0]!, 0.05, true), 4)
   return out
 }
 
@@ -132,7 +135,18 @@ export function makeHouse(lot: { ring: Ring; street: boolean[] }, block: Block, 
   if (a > t0) body = keep(body, at(a, 0), scale(inward, -1))
   if (b < t1) body = keep(body, at(b, 0), inward)
   body = blunt(body)
-  if (!body || !fit(body)) return null
+  if (!body) return null
+  if (skewed(body)) {
+    // On a crooked lot stands a straight house, along the street that leaves it more room; the sharp end is a yard.
+    const most: Pt = [13.5 * s, Math.max(deep, 7)], own = standing(lot.ring, at(0, h0 + away), d, most), size = own ? signedArea(own) : 0
+    const other = fronts.slice(1).filter(o => o.length > 5).map(o => { const u = unit(sub(o.to, o.from)); return standing(lot.ring, add(o.from, scale(left(u), 0.05)), u, most) }).filter(o => !!o).sort((x, y) => signedArea(y) - signedArea(x))[0]
+    if (other && signedArea(other) > 1.35 * size) return fit(other) ? { ring: other, front: 0, back: null } : null
+    if (!own) return null
+    body = own
+    const [u0, u1] = span(own.map(p => sub(p, f.from)), d)
+    a = u0; b = u1; deep = span(own.map(p => sub(p, f.from)), inward)[1] - h0 - away
+  }
+  if (!fit(body)) return null
   // A wing along one side of the yard.
   const rest = depth - away - deep
   if (rest > 9 && b - a > 6.5 && r.next() < (suburb ? 0.12 : 0.12 + 0.42 * busy) * (0.4 + 0.6 * q) * (q > 1 ? 1 + 0.6 * (q - 1) : 1)) {
@@ -147,7 +161,7 @@ export function makeHouse(lot: { ring: Ring; street: boolean[] }, block: Block, 
   if (front[k]! <= 1.9) return null
   // In a crowded town a second house stands at the end of the yard, with light and air between them.
   const room2 = depth - away - Math.max(...body.map(p => dot(sub(p, f.from), inward) - h0 - away)), rear = q > 1 && r.next() < 1.15 * (q - 1) && room2 > 8.2
-  const back = rear ? blunt(keep(lot.ring, at(0, h0 + depth - Math.min(room2 - 3.6, r.range(5, 8.5) * Math.sqrt(s))), d)) : null
+  const yard = depth - Math.min(room2 - 3.6, r.range(5, 8.5) * Math.sqrt(s)), end = rear ? blunt(keep(lot.ring, at(0, h0 + yard), d)) : null, back = end && skewed(end) ? standing(lot.ring, at(0, h0 + yard), d, [13.5 * s, Math.max(5, depth - yard)]) : end
   return { ring: body, front: k, back: back && fit(back) && corners(back) ? back : null }
 }
 

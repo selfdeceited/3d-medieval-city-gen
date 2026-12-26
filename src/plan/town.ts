@@ -2,6 +2,7 @@ import { add, dist, lerp, lineDistance, scale, unit, type Pt, type Ring } from '
 import { noise2, Rng } from '../core/random.ts'
 import { marketArea, riverGap, type Anchors, type Nucleus, type Quay } from './anchors.ts'
 import { hectares, type Brief } from './brief.ts'
+import { forecourt, type Castle } from './castle.ts'
 import { blur, contours, travel } from './field.ts'
 import { areaOf, band, common, crossings, cut, edgeDistance, grow, inShape, join, lengthOf, pieces, simplify, stretches, walkLine, type Shape } from './poly.ts'
 import { isMain, type Road } from './roads.ts'
@@ -53,10 +54,10 @@ function spread(site: Site, nucleus: Nucleus, { market, castle, harbours, nuclei
   }).cost
 }
 
-export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], brief: Brief): Town {
+export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], brief: Brief, keep: Castle | null): Town {
   const { grid: g, R, sea, firm, banks } = site, { market: heart, nuclei } = anchors
-  const dry = g.make((_x, _y, k) => (sea[k]! > 0 && site.bank[k]! > 0 ? 1 : 0)), castle = anchors.castle && castleRing(site, anchors.castle, brief.seed)
-  const target = hectares(brief.population) * 1e4, outside = brief.walls !== 'none' && brief.population >= 1500 ? 0.09 : 0
+  const dry = g.make((_x, _y, k) => (sea[k]! > 0 && site.bank[k]! > 0 ? 1 : 0))
+  const castle = keep?.ring ?? null, target = hectares(brief.population) * 1e4, outside = brief.walls !== 'none' && brief.population >= 1500 ? 0.09 : 0
   const paved = new Uint8Array(g.size)
   for (const r of roads) for (const p of walkLine(r.line, g.cell * 0.5)) paved[g.near(p)] = 1
   const ways = nuclei.map(n => spread(site, n, anchors, paved, brief.seed, brief.bridges?.length !== 0)), owner = new Uint8Array(g.size)
@@ -132,7 +133,9 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
     return best
   }
   const shares = sharesOf(brief.epochs, new Rng(brief.seed, 16)), last = shares.length
-  const now = hold(cover(target * (1 - outside), last)), withCastle = castle && inShape(anchors.castle!.at, join(now, grown(castle, 30))) && areaOf(common(now, [castle])) > 0.15 * areaOf([castle]) ? ownParts(join(now, [castle]), last) : now
+  const now = hold(cover(target * (1 - outside), last)), court = keep ? [forecourt(keep)] : [], facing = areaOf(common(court, now)) > 1
+  // A castle whose gate looks into the town belongs to it, together with the place in front of the gate.
+  const withCastle = castle && (facing || (inShape(anchors.castle!.at, join(now, grown(castle, 30))) && areaOf(common(now, [castle])) > 0.15 * areaOf([castle]))) ? ownParts(join(now, [castle], facing ? common(grow(court, 12), firm) : []), last) : now
   // The owners of the land today, not of an older stage counted later.
   const today = owner.slice(), stages: Shape[] = [withCastle]
   for (let s = last - 1; s >= 1; s--) stages.unshift(ownParts(common(cover(target * shares[s - 1]!, s), stages[0]!), s, 0.05))
@@ -181,16 +184,6 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
 }
 
 const grown = (ring: Ring, by: number): Shape => [ring.map((p): Pt => { const c = ring.reduce((s, q): Pt => [s[0] + q[0] / ring.length, s[1] + q[1] / ring.length], [0, 0] as Pt); return add(p, scale(unit([p[0] - c[0], p[1] - c[1]]), by)) })]
-/** Only the outer ring of the largest piece. */
-const biggest = (s: Shape): Shape => { const p = pieces(s).sort((a, b) => areaOf(b) - areaOf(a))[0]; return p ? [p[0]!] : [] }
-
-function castleRing(site: Site, { at, radius }: NonNullable<Anchors['castle']>, seed: number): Ring {
-  const r = new Rng(seed, 5), n = r.int(5, 7), turn = r.range(0, 6), long = r.range(1, 1.35), axis = r.range(0, 6), c = Math.cos(axis), s = Math.sin(axis)
-  const ring = Array.from({ length: n }, (_, i): Pt => { const a = turn + ((i + r.range(-0.22, 0.22)) / n) * Math.PI * 2, u = Math.cos(a) * radius * long, v = (Math.sin(a) * radius) / long; return add(at, [u * c - v * s, u * s + v * c]) })
-  const dry = biggest(cut(common([ring], site.firm), site.banks))
-  return dry[0] ? simplify(dry[0], 3, true) : ring
-}
-
 /** A square of slightly uneven sides along the main road, or a wide market street. */
 function marketRing(site: Site, at: Pt, roads: readonly Road[], seed: number, size: number): Ring {
   const r = new Rng(seed, 6), main = roads.find(o => dist(o.line.at(-1)!, at) < 1)?.line ?? roads.map(o => [...o.line].reverse()).find(l => dist(l.at(-1)!, at) < 1), back = main ? walkLine(main, 5).at(-9) ?? main[0]! : add(at, [1, 0])
