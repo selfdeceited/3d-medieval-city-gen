@@ -4,7 +4,7 @@ import { applyEdit, EditError, placesOf, settle, type Edit, type Place } from '.
 import { writeMap } from '../core/ownMap.ts'
 import type { Brief } from '../plan/brief.ts'
 import { mapOf } from '../plan/map.ts'
-import type { DistrictKind } from '../plan/districts.ts'
+import { densities, type DistrictKind } from '../plan/districts.ts'
 import { drawPlan, viewOf } from '../plan/draw.ts'
 import { weave, type Fabric } from '../plan/fabric.ts'
 import { buildPlan, type Plan } from '../plan/plan.ts'
@@ -14,7 +14,7 @@ export interface Shown {
   small: string
   large: string
   facts: Plan['facts'] & Fabric['facts']
-  districts: { id: string; kind: DistrictKind; hectares: number }[]
+  districts: { id: string; kind: DistrictKind; hectares: number; /** Its own one, or null when it follows the town. */ density: number | null }[]
   nuclei: { name: string; stage: number }[]
   issues: { text: string; hard: boolean }[]
   /** The same plan with every place written down, ready to be edited. */
@@ -30,12 +30,12 @@ export interface Job { key: string; brief: Brief; edit?: Edit; map?: string }
 export type MapAnswer = { map: string } | { error: string }
 
 function show(key: string, p: Plan): Shown {
-  const fabric = weave(p), view = viewOf(p), clamp = (v: number) => Math.max(-0.95 * view, Math.min(0.95 * view, v))
+  const fabric = weave(p), own = densities(p), view = viewOf(p), clamp = (v: number) => Math.max(-0.95 * view, Math.min(0.95 * view, v))
   const places = placesOf(p).map(o => {
     const road = o.kind === 'entry' ? p.roads.find(r => r.kind === 'trade' && r.line[0]![0] === o.at[0] && r.line[0]![1] === o.at[1]) : undefined, seen = road ? walkLine(road.line, 10).find(q => Math.max(Math.abs(q[0]), Math.abs(q[1])) < 0.95 * view) ?? o.at : o.at
     return { ...o, mark: o.kind === 'entry' ? [clamp(seen[0]), clamp(seen[1])] as const : seen }
   })
-  return { key, small: drawPlan(p, { labels: false, fabric }), large: drawPlan(p, { labels: true, fabric }), facts: { ...p.facts, ...fabric.facts }, districts: p.districts.map(d => ({ id: d.id, kind: d.kind, hectares: d.area / 1e4 })), nuclei: p.nuclei.map((n, i) => ({ name: i ? n.name : places[0]!.name, stage: n.stage })), issues: p.issues.map(i => ({ text: describeIssue(i), hard: i.hard })), settled: settle(p), places, view }
+  return { key, small: drawPlan(p, { labels: false, fabric }), large: drawPlan(p, { labels: true, fabric }), facts: { ...p.facts, ...fabric.facts }, districts: p.districts.map(d => ({ id: d.id, kind: d.kind, hectares: d.area / 1e4, density: own.get(d) ?? null })), nuclei: p.nuclei.map((n, i) => ({ name: i ? n.name : places[0]!.name, stage: n.stage })), issues: p.issues.map(i => ({ text: describeIssue(i), hard: i.hard })), settled: settle(p), places, view }
 }
 
 /** The plan being edited is built once, not before every edit. */

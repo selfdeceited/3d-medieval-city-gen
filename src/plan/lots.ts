@@ -7,11 +7,11 @@ import { join, pieces } from './poly.ts'
 
 export type HouseRole = 'house' | 'church' | 'cathedral' | 'castle'
 /** `front` is the number of the wall that faces the street, or -1. */
-export interface House { ring: Ring; front: number; role: HouseRole; district: string }
+export interface House { ring: Ring; front: number; role: HouseRole; district: string; /** Stands in the yard behind another house. */ back?: true }
 /** A piece of land with one owner. `street` tells which of its sides lie on a street. */
 export interface Lot { ring: Ring; street: boolean[]; house: number }
 
-export interface Habits { density: number; houses: number; seed: number; /** Small towns are spacious, big ones crowded: how wide a lot is next to a usual one. */ room: number }
+export interface Habits { /** 1 is usual. */ density: number; houses: number; seed: number; /** Small towns are spacious, big ones crowded: how wide a lot is next to a usual one. */ room: number }
 
 const len = (r: Ring, i: number) => dist(r[i]!, r[(i + 1) % r.length]!)
 
@@ -41,10 +41,10 @@ export function frontsOf(ring: Ring, street: readonly boolean[]): Front[] {
 
 /** Cuts a block into lots: first down the middle, then across, so that every lot has its own piece of street. */
 export function makeLots(block: Block, habits: Habits, isStreet: (at: Pt) => boolean): { ring: Ring; street: boolean[] }[] {
-  const { district, near, age } = block, { houses: s, room } = habits, c = middle(block.ring), r = new Rng(habits.seed, 22, Math.round(c[0]), Math.round(c[1]))
+  const { district, near, age } = block, { houses: s, room, density: q } = habits, c = middle(block.ring), r = new Rng(habits.seed, 22, Math.round(c[0]), Math.round(c[1]))
   const grid = typeof district.manner === 'object', suburb = district.kind === 'suburb'
   /** Usual width of a lot on the street and its depth. */
-  const face = (suburb ? 14 : grid ? 9 * Math.max(1, room) ** 1.2 : age ? 9.4 - near : 12 - 3 * near) * s * room, deep = (suburb ? 32 : age ? 21 : 27) * Math.sqrt(s * room), out: { ring: Ring; street: boolean[] }[] = []
+  const face = (suburb ? 14 : grid ? 9 * Math.max(1, room) ** 1.2 : age ? 9.4 - near : 12 - 3 * near) * s * room * q ** (q > 1 ? -0.3 : -0.55), deep = (suburb ? 32 : age ? 21 : 27) * Math.sqrt(s * room), out: { ring: Ring; street: boolean[] }[] = []
   const sides = (ring: Ring) => outer(ring, block.ring, isStreet)
   const put = (ring: Ring | null) => { if (ring && signedArea(ring) > 12) out.push({ ring, street: sides(ring) }) }
 
@@ -107,16 +107,16 @@ export function makeLots(block: Block, habits: Habits, isStreet: (at: Pt) => boo
 }
 
 /** The house on a lot: the lot itself, cut at the depth of the house, so that neighbours share a wall. Null leaves a garden. */
-export function makeHouse(lot: { ring: Ring; street: boolean[] }, block: Block, habits: Habits): { ring: Ring; front: number } | null {
+export function makeHouse(lot: { ring: Ring; street: boolean[] }, block: Block, habits: Habits): { ring: Ring; front: number; back: Ring | null } | null {
   const c = middle(lot.ring), r = new Rng(habits.seed, 23, Math.round(c[0] * 2), Math.round(c[1] * 2)), { near, age, district } = block, { density: q, houses: s, room } = habits, suburb = district.kind === 'suburb', grid = typeof district.manner === 'object'
   const busy = Math.min(1, near + (age ? 0.25 : 0)), roll = r.next(), fronts = frontsOf(lot.ring, lot.street), f = fronts[0]
   if (!f || f.length < 3.6) return null
   // Gardens and empty places are common at the edge of the town and rare in its heart.
-  if (roll < Math.min(0.6, (suburb ? 0.18 : 0.02 + 0.2 * room * (1 - busy) ** 1.5) * (q > 1 ? 1 - 1.7 * (q - 1) : 1 + 3.2 * (1 - q)))) return null
+  if (roll < Math.min(0.6, (suburb ? 0.18 : 0.02 + 0.2 * room * (1 - busy) ** 1.5) * (q > 1 ? Math.max(0, 1 - 1.7 * (q - 1)) : 1 + 3.2 * (1 - q)) + 0.3 * Math.max(0, 1 - q))) return null
   const d = unit(sub(f.to, f.from)), inward = left(d), inside = lot.ring.filter((_, i) => lot.street[i] || lot.street.at(i - 1)).map(p => ({ t: dot(sub(p, f.from), d), h: dot(sub(p, f.from), inward) })).filter(o => o.t > -0.1 && o.t < f.length + 0.1 && o.h < 2.5)
   // The front wall is straight even where the street bends a little.
-  const h0 = Math.max(0, ...inside.map(o => o.h)), [, deepest] = span(lot.ring.map(p => sub(p, f.from)), inward), depth = deepest - h0, away = suburb ? r.range(0.5, 4) : r.chance(Math.max(0, 0.5 - busy) * (2 - q)) ? r.range(0.4, 2.6) : 0
-  let deep = r.range(8.6, 12.4) * (0.9 + 0.25 * busy) * Math.sqrt(s) * (q > 1 ? 1 + 0.3 * (q - 1) : 1)
+  const h0 = Math.max(0, ...inside.map(o => o.h)), [, deepest] = span(lot.ring.map(p => sub(p, f.from)), inward), depth = deepest - h0, away = suburb ? r.range(0.5, 4) : r.chance(Math.max(0, 0.5 - busy) * Math.max(0, 2 - q)) ? r.range(0.4, 2.6) : 0
+  let deep = r.range(8.6, 12.4) * (0.9 + 0.25 * busy) * Math.sqrt(s) * (q > 1 ? 1 + 0.3 * (q - 1) : 0.7 + 0.3 * q)
   if (depth - away < 14 * Math.sqrt(s) || deep > 0.68 * (depth - away)) deep = Math.min(depth - away, Math.max(deep, 0.6 * (depth - away)), 15 * s)
   if (deep < 4) return null
   const at = (t: number, h: number): Pt => add(f.from, add(scale(d, t), scale(inward, h)))
@@ -144,7 +144,11 @@ export function makeHouse(lot: { ring: Ring; street: boolean[] }, block: Block, 
     }
   }
   const front = body.map((p, i) => { const n = body![(i + 1) % body!.length]!, m = lerp(p, n, 0.5); return Math.abs(dot(sub(m, f.from), inward) - h0 - away) < 0.3 ? dist(p, n) : 0 }), k = front.indexOf(Math.max(...front))
-  return front[k]! > 1.9 ? { ring: body, front: k } : null
+  if (front[k]! <= 1.9) return null
+  // In a crowded town a second house stands at the end of the yard, with light and air between them.
+  const room2 = depth - away - Math.max(...body.map(p => dot(sub(p, f.from), inward) - h0 - away)), rear = q > 1 && r.next() < 1.15 * (q - 1) && room2 > 8.2
+  const back = rear ? blunt(keep(lot.ring, at(0, h0 + depth - Math.min(room2 - 3.6, r.range(5, 8.5) * Math.sqrt(s))), d)) : null
+  return { ring: body, front: k, back: back && fit(back) && corners(back) ? back : null }
 }
 
 /** Points on a straight line and tiny steps make bad walls. */

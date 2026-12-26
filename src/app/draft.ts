@@ -1,5 +1,5 @@
 import type { Pt } from '../core/geom.ts'
-import { HILL, STREAM } from '../plan/brief.ts'
+import { BRIDGE, FABRIC, HILL, STREAM } from '../plan/brief.ts'
 import type { Change, Edit, PlaceKind } from '../plan/edit.ts'
 import { el } from './form.ts'
 import type { Shown } from './plans.worker.ts'
@@ -7,11 +7,11 @@ import type { Shown } from './plans.worker.ts'
 /** Icons in a box of 16, drawn with lines. */
 const ICON: Record<PlaceKind, string> = {
   market: 'M2 6.5L3.5 3h9L14 6.5zM3.5 6.5V13h9V6.5M6.5 13V9.5h3V13', castle: 'M3 13V6l5-3.5L13 6v7zM6.5 13V9.5h3V13', harbour: 'M2 9h12l-2 4H4zM8 9V2.5l4 4H8', springs: 'M4 13c-2-2.5 2-3.5 0-6s1-3 1-4M8.5 13c-2-2.5 2-3.5 0-6s1-3 1-4M13 13c-2-2.5 2-3.5 0-6s1-3 1-4', colony: 'M1.5 12h13M3 12c0-6 10-6 10 0M8 7.500V12', abbey: 'M8 2v12M4.5 5.500h7', planned: 'M2.5 2.500h11v11h-11zM8 2.500v11M2.5 8h11',
-  quay: 'M8 5.500V14M5 7.500h6M2.5 9.500c.5 3 2.5 4.5 5.5 4.500s5-1.5 5.5-4.500M8 5.500a1.75 1.75 0 1 0 0-3.500a1.75 1.75 0 0 0 0 3.5', keep: 'M3 14V3h2.500v2h1.500V3h2v2h1.500V3H13v11z', entry: 'M2.5 14V7a5.5 5.5 0 0 1 11 0v7M8 13V7M5.5 9.500L8 7l2.5 2.5', hill: 'M1.5 13L6.5 4l3 5 1.5-2 3.5 6z', river: 'M2 5c2-2 4 2 6 0s4 2 6 0M2 10.500c2-2 4 2 6 0s4 2 6 0',
+  quay: 'M8 5.500V14M5 7.500h6M2.5 9.500c.5 3 2.5 4.5 5.5 4.500s5-1.5 5.5-4.500M8 5.500a1.75 1.75 0 1 0 0-3.500a1.75 1.75 0 0 0 0 3.5', keep: 'M3 14V3h2.500v2h1.500V3h2v2h1.500V3H13v11z', entry: 'M2.5 14V7a5.5 5.5 0 0 1 11 0v7M8 13V7M5.5 9.500L8 7l2.5 2.5', hill: 'M1.5 13L6.5 4l3 5 1.5-2 3.5 6z', river: 'M2 5c2-2 4 2 6 0s4 2 6 0M2 10.500c2-2 4 2 6 0s4 2 6 0', bridge: 'M1.5 7h13M3 7v5M13 7v5M5 12a3 3 0 0 1 6 0M1.5 4.500h13',
 }
 const ADD: readonly (readonly [PlaceKind, string, string])[] = [
   ['market', 'Рынок', 'Площадь, вокруг которой растёт своя часть города'], ['quay', 'Гавань', 'Причалы и дорога к ним, на берегу'], ['keep', 'Замок', 'Один на город'], ['castle', 'Посад', 'Часть города у замка'], ['harbour', 'Слобода', 'Часть города у гавани'], ['abbey', 'Монастырь', 'Малая слобода, часто на отшибе'],
-  ['springs', 'Источники', 'Квартал у бань'], ['planned', 'Новый город', 'Прямые улицы по плану'], ['entry', 'Въезд', 'Дорога с этой стороны'], ['hill', 'Холм', 'Высота, которую обходят стены и дороги'], ['river', 'Река', 'Русло по нескольким точкам'],
+  ['springs', 'Источники', 'Квартал у бань'], ['planned', 'Новый город', 'Прямые улицы по плану'], ['entry', 'Въезд', 'Дорога с этой стороны'], ['hill', 'Холм', 'Высота, которую обходят стены и дороги'], ['river', 'Река', 'Русло по нескольким точкам'], ['bridge', 'Мост', 'Поперёк реки, дороги придут к нему сами'],
 ]
 const NS = 'http://www.w3.org/2000/svg'
 const svg = (tag: string, attrs: Record<string, string | number>, ...children: Node[]): SVGElement => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v)); e.append(...children); return e }
@@ -26,7 +26,7 @@ export interface Host {
   selected: string | null
   focus: boolean
 }
-export interface Editor { tools: HTMLElement; place: HTMLElement; note: HTMLElement; stop: () => void }
+export interface Editor { tools: HTMLElement; place: HTMLElement; note: HTMLElement; /** Selects a place or, as `district:1-3`, a part of the town. */ choose: (key: string | null) => void; stop: () => void }
 
 /** Handles over the picture of a plan and the controls beside it. */
 export function edit({ shown, picture, send, selected, focus }: Host): Editor {
@@ -110,14 +110,35 @@ export function edit({ shown, picture, send, selected, focus }: Host): Editor {
 
   function choose(key: string | null): void {
     selected = key
+    lit()
     draw()
     panel()
     if (key) (layer.querySelector(`[data-key="${key}"]`) as SVGElement | null)?.focus({ preventScroll: true })
   }
 
+  /** Marks the chosen district on the plan and in the list. */
+  function lit(): void {
+    const id = selected?.startsWith('district:') ? selected.slice(9) : null
+    canvas.querySelectorAll<SVGElement>('[data-district]').forEach(e => e.classList.toggle('chosen', e.dataset.district === id))
+    document.querySelectorAll<HTMLElement>('.districts button').forEach(e => e.setAttribute('aria-pressed', String(e.dataset.id === id)))
+  }
+  /** A district has only its density to change. */
+  function quarter(id: string): void {
+    const d = shown.districts.find(o => o.id === id)
+    if (!d) { choose(null); return }
+    const key = `district:${id}`, common = settled.density ?? 1, out = el('output'), i = el('input', { type: 'range', id: 'district-density', min: String(FABRIC.density[0] * 100), max: String(FABRIC.density[1] * 100), step: '5' }), tell = (own: boolean) => { out.textContent = own ? `${i.value}%` : `${i.value}%, как в городе` }
+    i.value = String(Math.round((d.density ?? common) * 100))
+    tell(d.density !== null)
+    i.oninput = () => tell(true)
+    i.onchange = () => void run({ do: 'set', key, to: { density: i.valueAsNumber / 100 } }, key)
+    place.replaceChildren(el('h3', {}, `Район ${id}`), el('label', { className: 'slider' }, el('span', {}, 'Плотность района'), out, i), el('p', { className: 'note' }, 'Своя плотность не меняется вместе с общей.'),
+      ...(d.density === null ? [] : [el('button', { type: 'button', id: 'as-town', onclick: () => void run({ do: 'set', key, to: { density: null } }, key) }, 'Как в городе')]))
+  }
+
   function panel(): void {
+    if (selected?.startsWith('district:')) { quarter(selected.slice(9)); return }
     const p = places.find(o => o.key === selected)
-    if (!p) { place.replaceChildren(el('p', { className: 'note' }, 'Метки на плане можно перетаскивать. Нажмите на метку, чтобы изменить её или удалить.')); return }
+    if (!p) { place.replaceChildren(el('p', { className: 'note' }, 'Метки на плане можно перетаскивать. Нажмите на метку, чтобы изменить её или удалить. Щелчок по району открывает его плотность.')); return }
     const set = (to: Change) => void run({ do: 'set', key: p.key, to }, p.key), rows: HTMLElement[] = []
     const slider = (label: string, value: number, [min, max]: readonly [number, number], show: (v: number) => string, to: (v: number) => Change, log = false) => {
       const f = (v: number) => (log ? Math.log(v) : v), out = el('output', {}, show(value)), i = el('input', { type: 'range', min: String(f(min)), max: String(f(max)), step: log ? '0.01' : '1' }), read = () => { const v = log ? Math.exp(i.valueAsNumber) : i.valueAsNumber; return v < 1 ? Math.round(v * 100) / 100 : v < 5 ? Math.round(v * 10) / 10 : Math.round(v) }
@@ -132,8 +153,9 @@ export function edit({ shown, picture, send, selected, focus }: Host): Editor {
     if (p.open !== undefined && settled.walls !== 'none') { const c = el('input', { type: 'checkbox', checked: p.open }); c.onchange = () => set({ open: c.checked }); rows.push(el('label', { className: 'tick' }, c, 'Без своей стены, если стоит отдельно')) }
     if (p.height !== undefined) slider('Высота', p.height, HILL.height, v => `${v} м`, height => ({ height }), true)
     if (p.radius !== undefined) slider('Радиус', p.radius, [HILL.radius[0], Math.max(p.radius, Math.min(HILL.radius[1], Math.round(view)))], v => `${v} м`, radius => ({ radius }), true)
-    if (p.width !== undefined) slider('Ширина', p.width, [STREAM[0], Math.max(p.width, Math.min(STREAM[1], Math.round(view * 0.5)))], v => `${v} м`, width => ({ width }), true)
+    if (p.width !== undefined) slider('Ширина', p.width, p.kind === 'bridge' ? BRIDGE : [STREAM[0], Math.max(p.width, Math.min(STREAM[1], Math.round(view * 0.5)))], v => `${v} м`, width => ({ width }), true)
     if (p.line) rows.push(el('p', { className: 'note' }, 'Тяните точки русла. Малые точки между ними добавляют новый изгиб.'))
+    if (p.kind === 'bridge') rows.push(el('p', { className: 'note' }, 'Мост встаёт на ближайшую реку. После первой правки мостов дороги переходят реки только по ним.'))
     if (p.key === 'market') rows.push(el('p', { className: 'note' }, 'Главный рынок можно передвинуть, но не удалить.'))
     place.replaceChildren(el('h3', {}, p.name), ...rows, ...(p.removable ? [el('button', { type: 'button', id: 'remove', onclick: () => void run({ do: 'remove', key: p.key }, null) }, 'Удалить')] : []))
   }
@@ -156,7 +178,7 @@ export function edit({ shown, picture, send, selected, focus }: Host): Editor {
   const pour = () => { const line = course; if (line.length < 2) { say('Реке нужны хотя бы две точки.', true); return } cancel(); void run({ do: 'add', kind: 'river', line }, 'new') }
   const here = (at: Pt) => { const kind = adding!; if (kind === 'river') { course.push(at); draw(); return } cancel(); void run({ do: 'add', kind, at }, 'new') }
   canvas.addEventListener('pointermove', e => { if (adding) { ghost = point(e); draw() } }, on)
-  canvas.addEventListener('click', e => { if (adding) here(point(e)); else if (!(e.target as Element).closest('.handle') && selected) choose(null) }, on)
+  canvas.addEventListener('click', e => { if (adding) here(point(e)); else if (!(e.target as Element).closest('.handle')) { const d = quarterAt(e); if (d || selected) choose(d && `district:${d}` !== selected ? `district:${d}` : null) } }, on)
   document.addEventListener('keydown', e => {
     if (!adding) return
     const step = e.shiftKey ? 50 : 10, d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]
@@ -165,10 +187,13 @@ export function edit({ shown, picture, send, selected, focus }: Host): Editor {
     else if (e.key === 'Enter') { e.preventDefault(); here(ghost) }
     else if (d) { e.preventDefault(); ghost = [inside(ghost[0] + d[0]! * step), inside(ghost[1] + d[1]! * step)]; draw() }
   }, on)
+  /** Houses and lanes lie over the districts, so everything under the pointer counts. */
+  function quarterAt(e: MouseEvent): string | null { for (const o of document.elementsFromPoint(e.clientX, e.clientY)) { const id = (o as SVGElement).dataset?.district; if (id) return id } return null }
   const size = new ResizeObserver(() => { if (!busy) draw() })
   size.observe(picture)
   draw()
+  lit()
   panel()
-  if (focus && selected) queueMicrotask(() => (layer.querySelector(`[data-key="${selected}"]`) as SVGElement | null)?.focus({ preventScroll: true }))
-  return { tools, place, note, stop: () => { off.abort(); size.disconnect(); clearTimeout(timer) } }
+  if (focus && selected) queueMicrotask(() => (selected?.startsWith('district:') ? place.querySelector<HTMLElement>('input') : (layer.querySelector(`[data-key="${selected}"]`) as SVGElement | null))?.focus({ preventScroll: true }))
+  return { tools, place, note, choose, stop: () => { off.abort(); size.disconnect(); clearTimeout(timer) } }
 }

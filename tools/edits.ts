@@ -6,6 +6,7 @@ import { faults } from '../src/plan/check.ts'
 import { drawPlan, viewOf } from '../src/plan/draw.ts'
 import { applyEdit, EditError, KINDS, placesOf, settle, type Edit } from '../src/plan/edit.ts'
 import { buildPlan, type Plan } from '../src/plan/plan.ts'
+import { walkLine } from '../src/plan/poly.ts'
 import { TOWNS } from '../src/plan/towns.ts'
 
 const [count = '13', first = '1'] = process.argv.slice(2), text = (p: Plan) => drawPlan(p, { labels: true })
@@ -22,13 +23,17 @@ for (let i = 0; i < Number(count); i++) {
   p = again
   for (let k = 0; k < 6; k++) {
     const h = viewOf(p) * 0.6, at: Pt = [Math.round(r.range(-h, h)), Math.round(r.range(-h, h))], places = placesOf(p), one = r.pick(places), kind = r.pick(KINDS)
-    const e: Edit = r.chance(0.45) ? { do: 'add', kind, at, line: [at, [at[1], -at[0]]] } : r.chance(0.3) ? { do: 'remove', key: one.key } : one.line ? { do: 'move', key: `${one.key}:${one.line.length >> 1}`, at } : { do: 'move', key: one.key, at: r.chance(0.6) ? [Math.round(one.at[0] + r.range(-90, 90)), Math.round(one.at[1] + r.range(-90, 90))] : at }
+    // Most points of a map are far from its rivers.
+    const wet = p.site.rivers.length ? r.pick(walkLine(r.pick(p.site.rivers).line, 20)) : at, quarter = r.pick(p.districts)
+    const e: Edit = r.chance(0.12) ? { do: 'set', key: `district:${quarter.id}`, to: { density: r.pick([0.3, 1.6, 2, null]) } } : one.kind === 'bridge' ? (r.chance(0.3) ? { do: 'remove', key: one.key } : { do: 'move', key: one.key, at: wet }) : kind === 'bridge' ? { do: 'add', kind, at: wet } : r.chance(0.45) ? { do: 'add', kind, at, line: [at, [at[1], -at[0]]] } : r.chance(0.3) ? { do: 'remove', key: one.key } : one.line ? { do: 'move', key: `${one.key}:${one.line.length >> 1}`, at } : { do: 'move', key: one.key, at: r.chance(0.6) ? [Math.round(one.at[0] + r.range(-90, 90)), Math.round(one.at[1] + r.range(-90, 90))] : at }
     try {
-      const next = applyEdit(p, e), moved = placesOf(next).filter(q => !q.line && q.kind !== 'river').filter(q => { const old = places.find(o => o.key === q.key); // Another shore moves a quay along with it, but not far.
+      const next = applyEdit(p, e), moved = placesOf(next).filter(q => !q.line && q.kind !== 'river' && q.kind !== 'bridge').filter(q => { const old = places.find(o => o.key === q.key); // Another shore moves a quay along with it, but not far.
         const river = q.kind === 'quay' && (('kind' in e && e.kind === 'river') || ('key' in e && e.key.startsWith('river')))
         return old && !('key' in e && (e.key === q.key || e.do === 'remove')) && dist(old.at, q.at) > (river ? 131 : 1) })
       made++
       if (moved.length) say(`${JSON.stringify(e)}: сдвинулись ${moved.map(m => m.key).join()}`)
+      for (const o of next.brief.bridges ?? []) if (!next.bridges.some(({ line: [a, b] }) => dist([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], o.at) < 25)) say(`${JSON.stringify(e)}: нет моста у ${o.at.map(Math.round).join()}`)
+      if (next.brief.bridges && next.bridges.length !== next.brief.bridges.length) say(`${JSON.stringify(e)}: мостов ${next.bridges.length}, задано ${next.brief.bridges.length}`)
       for (const f of faults(next)) say(`${JSON.stringify(e)}: ${f}`)
       p = next
     } catch (x) { if (x instanceof EditError) { refused++; const t = x.message.replace(/\d+/g, '#'); reasons.set(t, (reasons.get(t) ?? 0) + 1) } else say(`${JSON.stringify(e)}: ${(x as Error).stack?.split('\n').slice(0, 3).join(' ')}`) }

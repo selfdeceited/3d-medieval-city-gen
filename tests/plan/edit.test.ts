@@ -58,8 +58,8 @@ describe('edits', () => {
     let same = 0, all = 0
     for (let i = 0; i < p.site.grid.size; i += 7) if (Math.min(p.site.bank[i]!, q.site.bank[i]!) > 100) { all++; if (Math.abs(p.site.height[i]! - q.site.height[i]!) < 2) same++ }
     expect(same / all).toBeGreaterThan(0.95)
-    // Only the quay goes along with its shore.
-    expect(moved(p, q)).toEqual(['harbour:0'])
+    // Only the quay and the bridge go along with the river.
+    expect(moved(p, q)).toEqual(['harbour:0', 'bridge:0'])
   })
   it('raise a hill and pour a river on a plain', () => {
     const p = make({ site: 'plain', seed: 3 }), R = p.site.R, spot: Pt = [Math.round(1.3 * R), Math.round(1.3 * R)], high = applyEdit(applyEdit(p, { do: 'add', kind: 'hill', at: spot }), { do: 'set', key: 'hill:0', to: { height: 30, radius: 200 } })

@@ -1,9 +1,9 @@
 import { add, scale, unit, type Pt } from '../core/geom.ts'
-import type { District } from './districts.ts'
+import { heartOf, type District } from './districts.ts'
 import type { Fabric } from './fabric.ts'
 import { contours } from './field.ts'
 import type { Plan } from './plan.ts'
-import { areaOf, pieces, simplify, walkLine, type Shape } from './poly.ts'
+import { simplify, walkLine, type Shape } from './poly.ts'
 import { isMain, WIDTH } from './roads.ts'
 
 const f = (v: number) => String(Math.round(v * 10) / 10)
@@ -54,7 +54,6 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
   for (const o of p.ferries) path(move(o.line), `fill="none" stroke="#3d5a66" stroke-width="${f(thick * 0.45)}" stroke-dasharray="${f(thick * 0.9)} ${f(thick * 1.1)}"`)
   for (const q of p.harbours.flatMap(h => h.piers)) path(move(q), `fill="none" stroke="#6b5a40" stroke-width="${f(Math.max(5, thick * 0.8))}"`)
   for (const m of [p.market, ...p.squares]) path(move(m, true), `fill="#fffaf0" stroke="#7c6547" stroke-width="${f(thick * 0.25)}"`)
-  for (const r of p.remains) path(move(r), `fill="none" stroke="#5d5140" stroke-width="${f(thick * 0.6)}"`)
   for (const w of p.walls) path(move(w.line), `fill="none" stroke="#33302b" stroke-width="${f(thick)}" stroke-linejoin="round"`)
   if (p.castle) path(move(p.castle, true), `fill="#8a7d6b" stroke="#33302b" stroke-width="${f(thick)}" stroke-linejoin="round"`)
   if (fabric) {
@@ -68,7 +67,7 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
   if (labels) {
     const size = f(thick * 4.2), text = (q: Pt, s: string, extra = '') => out.push(`<text x="${f(q[0])}" y="${f(-q[1])}" font-size="${size}" text-anchor="middle" dominant-baseline="central" ${extra}>${s}</text>`)
     out.push(`<g font-family="Constantia, Georgia, serif" fill="#3a2f22" stroke="#f3ead2" stroke-width="${f(thick * 0.9)}" paint-order="stroke" stroke-linejoin="round">`)
-    for (const d of p.districts) text(inside(d.shape), d.id)
+    for (const d of p.districts) text(heartOf(d.shape), d.id)
     const c = p.castle?.reduce((s, q): Pt => [s[0] + q[0] / p.castle!.length, s[1] + q[1] / p.castle!.length], [0, 0] as Pt)
     // Names stand below their places, clear of the marks a page puts there.
     const low: Pt = [0, -thick * 9]
@@ -82,17 +81,4 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
     out.push(`<g transform="translate(${f(h * 0.9)} ${f(-h * 0.88)})" fill="#33302b"><path d="M0 ${f(-thick * 5)}L${f(thick * 1.6)} ${f(thick * 2)}L0 ${f(thick * 0.6)}L${f(-thick * 1.6)} ${f(thick * 2)}Z"/><text y="${f(-thick * 7.5)}" font-size="${size}" text-anchor="middle" dominant-baseline="central" font-family="Constantia, Georgia, serif">С</text></g>`)
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${f(-h)} ${f(-h)} ${f(2 * h)} ${f(2 * h)}">${out.join('')}</svg>`
-}
-
-/** A point well inside the biggest part, for a label. */
-function inside(s: Shape): Pt {
-  const [ring] = pieces(s).sort((a, b) => areaOf(b) - areaOf(a))[0]!, r = ring!, ys = r.map(p => p[1]), lo = Math.min(...ys), hi = Math.max(...ys)
-  let best = r[0]!, wide = -1
-  for (const t of [0.35, 0.42, 0.5, 0.58, 0.65]) {
-    const y = lo + (hi - lo) * t, xs: number[] = []
-    r.forEach((p, i) => { const q = r[(i + 1) % r.length]!; if (p[1] > y !== q[1] > y) xs.push(p[0] + ((q[0] - p[0]) * (y - p[1])) / (q[1] - p[1])) })
-    xs.sort((a, b) => a - b)
-    for (let i = 0; i + 1 < xs.length; i += 2) if (xs[i + 1]! - xs[i]! > wide) { wide = xs[i + 1]! - xs[i]!; best = [(xs[i]! + xs[i + 1]!) / 2, y] }
-  }
-  return best
 }

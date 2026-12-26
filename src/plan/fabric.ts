@@ -1,7 +1,7 @@
 import { dist, lineDistance, signedArea, type Pt, type Ring } from '../core/geom.ts'
 import { Rng } from '../core/random.ts'
 import { layLanes, onStreet, reserved, roomOf, streetsOf, type Block, type Lane } from './blocks.ts'
-import { divide, middle } from './districts.ts'
+import { densities, divide, middle } from './districts.ts'
 import { boxOf, halve, left, slice } from './faces.ts'
 import { makeHouse, makeLots, placeNave, type House, type Lot } from './lots.ts'
 import type { Plan } from './plan.ts'
@@ -16,24 +16,26 @@ export interface Fabric {
   /** Yards of churches. */
   closes: Ring[]
   fields: Ring[]
-  facts: { houses: number; /** People in one house. */ people: number; /** Share of the land of blocks under houses. */ built: number; /** Square metres of a usual house. */ size: number }
+  facts: { /** On a street. */ houses: number; /** Second houses in the yards. */ backs: number; /** People in one house on a street. */ people: number; /** Share of the land of blocks under houses. */ built: number; /** Square metres of a usual house. */ size: number }
 }
 
 export function weave(p: Plan): Fabric {
-  const { brief } = p, habits = { density: brief.density ?? 1, houses: brief.houses ?? 1, seed: brief.seed, room: roomOf(p) }, { lanes, blocks: all } = layLanes(p), { blocks, closes, naves } = parishes(p, all)
+  const { brief } = p, usual = { density: brief.density ?? 1, houses: brief.houses ?? 1, seed: brief.seed, room: roomOf(p) }, own = densities(p), { lanes, blocks: all } = layLanes(p), { blocks, closes, naves } = parishes(p, all)
   const roads = streetsOf(p, []), lots: Lot[] = [], houses: House[] = [...naves]
   if (p.castle) houses.unshift({ ring: keepOf(p.castle), front: -1, role: 'castle', district: '' })
   for (const b of blocks) {
     // Behind the gates only the road is a street; the backs look at the fields.
-    const near = b.district.kind === 'suburb' ? roads.filter(r => lineDistance(middle(b.ring), r.line) < 120) : null
+    const habits = { ...usual, density: own.get(b.district) ?? usual.density }, near = b.district.kind === 'suburb' ? roads.filter(r => lineDistance(middle(b.ring), r.line) < 120) : null
     for (const l of makeLots(b, habits, near ? at => onStreet(at, near) : () => true)) {
       const h = makeHouse(l, b, habits)
       lots.push({ ...l, house: h ? houses.length : -1 })
-      if (h) houses.push({ ...h, role: 'house', district: b.district.id })
+      if (!h) continue
+      houses.push({ ring: h.ring, front: h.front, role: 'house', district: b.district.id })
+      if (h.back) houses.push({ ring: h.back, front: -1, role: 'house', district: b.district.id, back: true })
     }
   }
-  const plain = houses.filter(h => h.role === 'house').map(h => signedArea(h.ring)).sort((a, b) => a - b), land = blocks.reduce((s, b) => s + signedArea(b.ring), 0)
-  return { lanes, blocks, lots, houses, closes, fields: fieldsOf(p), facts: { houses: plain.length, people: brief.population / Math.max(1, plain.length), built: plain.reduce((a, b) => a + b, 0) / Math.max(1, land), size: plain[plain.length >> 1] ?? 0 } }
+  const plain = houses.filter(h => h.role === 'house' && !h.back).map(h => signedArea(h.ring)).sort((a, b) => a - b), rear = houses.filter(h => h.back), land = blocks.reduce((s, b) => s + signedArea(b.ring), 0)
+  return { lanes, blocks, lots, houses, closes, fields: fieldsOf(p), facts: { houses: plain.length, backs: rear.length, people: brief.population / Math.max(1, plain.length), built: (plain.reduce((a, b) => a + b, 0) + rear.reduce((a, h) => a + signedArea(h.ring), 0)) / Math.max(1, land), size: plain[plain.length >> 1] ?? 0 } }
 }
 
 /** The palace inside the castle wall. */
@@ -113,9 +115,9 @@ export function flaws(p: Plan, w: Fabric): string[] {
   if (p.castle) over('в замке', [p.castle])
   for (const h of w.houses) {
     if (signedArea(h.ring) < 20 || h.ring.some(q => !Number.isFinite(q[0]))) out.push(`Слишком мал дом у ${name(h.ring)}`)
-    if (h.role === 'house' && h.front < 0) out.push(`Дом без выхода на улицу у ${name(h.ring)}`)
+    if (h.role === 'house' && !h.back && h.front < 0) out.push(`Дом без выхода на улицу у ${name(h.ring)}`)
   }
-  const { people, built: share } = w.facts, free = p.brief.density === undefined && p.brief.houses === undefined && p.brief.lanes === undefined
+  const { people, built: share } = w.facts, free = p.brief.density === undefined && p.brief.houses === undefined && p.brief.lanes === undefined && !p.brief.areas
   if (free && (people < 3.7 || people > 11)) out.push(`На дом ${people.toFixed(1)} жителей`)
   if (free && (share < 0.17 || share > 0.7)) out.push(`Застроено ${(share * 100).toFixed(0)}% кварталов`)
   if (p.brief.population >= 3000 && !w.houses.some(h => h.role === 'cathedral')) out.push('Нет собора')

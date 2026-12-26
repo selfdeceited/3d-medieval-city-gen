@@ -24,16 +24,15 @@ export interface Town {
   walls: Wall[]
   towers: Pt[]
   gates: Gate[]
-  /** Streets on the line of former walls and what is left of those walls. */
+  /** Streets on the line of former walls. */
   rings: Pt[][]
-  remains: Pt[][]
   suburbs: Shape[]
   /** Number of the nucleus each cell of the map belongs to. */
   owner: Uint8Array
 }
 
 /** The town spreads from its nuclei as far as people walk: faster along roads, slower uphill. */
-function spread(site: Site, nucleus: Nucleus, { market, castle, harbours, nuclei }: Anchors, paved: Uint8Array, seed: number): Float32Array {
+function spread(site: Site, nucleus: Nucleus, { market, castle, harbours, nuclei }: Anchors, paved: Uint8Array, seed: number, bridged: boolean): Float32Array {
   const { grid: g, height, sea, R } = site, main = nucleus.at === market
   const rough = g.make((x, y) => 0.75 + 0.55 * noise2(x / (R * 0.5) + 9, y / (R * 0.5) + 9, seed * 5 + 1))
   const sources: [number, number][] = [[g.near(nucleus.at), 0]]
@@ -49,7 +48,7 @@ function spread(site: Site, nucleus: Nucleus, { market, castle, harbours, nuclei
   return travel(g, sources, (a, b, l) => {
     if (sea[b]! < 0) return Infinity
     const road = paved[a] && paved[b]
-    if (height[b]! < 0) return l * (road ? over : 9)
+    if (height[b]! < 0) return l * (road ? over : bridged ? 9 : 40)
     return l * rough[b]! * (road ? 0.8 : 1) * Math.min(9, 1 + ((height[b]! - height[a]!) / l / steep) ** 2)
   }).cost
 }
@@ -60,7 +59,7 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
   const target = hectares(brief.population) * 1e4, outside = brief.walls !== 'none' && brief.population >= 1500 ? 0.09 : 0
   const paved = new Uint8Array(g.size)
   for (const r of roads) for (const p of walkLine(r.line, g.cell * 0.5)) paved[g.near(p)] = 1
-  const ways = nuclei.map(n => spread(site, n, anchors, paved, brief.seed)), owner = new Uint8Array(g.size)
+  const ways = nuclei.map(n => spread(site, n, anchors, paved, brief.seed, brief.bridges?.length !== 0)), owner = new Uint8Array(g.size)
 
   // Towns stretch along the shore, the river or the main road; few are round.
   const ra = new Rng(brief.seed, 17), first = roads.find(r => r.kind === 'trade')?.line[0] ?? [1, 0], along = brief.axis ?? (site.land.sea !== 'none' ? site.facing + Math.PI / 2 : site.rivers.length && site.land.river !== 'loop' ? site.facing : Math.atan2(first[1] - heart[1], first[0] - heart[0]))
@@ -142,7 +141,7 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
     if (areaOf(cut(grow([ring], 6), withCastle)) < 1 && !areaOf(common([ring], join([market], ...squares.map(s => [s]), castle ? [castle] : [])))) squares.push(ring)
   }
 
-  const walls: Wall[] = [], gates: Gate[] = [], towers: Pt[] = [], rings: Pt[][] = [], remains: Pt[][] = []
+  const walls: Wall[] = [], gates: Gate[] = [], towers: Pt[] = [], rings: Pt[][] = []
   const onShore = (p: Pt) => g.read(sea, p) < g.read(site.cliff, p) * 17 + SETBACK + 6 || riverGap(site, p) < SETBACK + 6, inRiver = (p: Pt) => riverGap(site, p) < 4, atCastle = (p: Pt) => !!castle && (lineDistance(p, castle, true) < 3 || inShape(p, [castle]))
   /** The wall goes on over the bank, so that nobody walks around its end. */
   const toWater = (p: Pt): Pt[] => {
@@ -173,16 +172,9 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
     const round = walls.reduce((s, w) => s + lengthOf(w.line), 0), step = brief.population > 25000 ? 80 : round > 3000 ? 62 : 46
     for (const w of walls) for (let i = 1; i < w.line.length; i++) for (const p of walkLine([w.line[i - 1]!, w.line[i]!], w.shore ? step * 1.7 : step)) if (!towers.some(t => dist(t, p) < step * 0.45) && !gates.some(o => dist(o.at, p) < 18)) towers.push(p)
     // The former wall became a street. Where it meets the new one, or the shore, there was nothing to rebuild.
-    for (const [i, s] of stages.slice(0, -1).entries()) for (const old of s) for (const line of stretches(old, p => !onShore(p) && riverGap(site, p) > SETBACK + 3 && !atCastle(p) && edgeDistance(p, withCastle) > 45 && lineDistance(p, market, true) > 14 && !rings.some(o => lineDistance(p, o) < 40), true)) {
-      const l = lengthOf(line)
-      if (l < Math.min(110, 0.28 * R)) continue
-      rings.push(line)
-      const rr = new Rng(brief.seed, 4, i, rings.length), pts = walkLine(line, 6), size = Math.floor(Math.min(0.35, rr.range(70, 150) / l) * pts.length), from = rr.int(0, pts.length - size - 1), part = pts.slice(from, from + size + 1)
-      // Its stones stand on the inner side of the street.
-      if (part.length > 5) remains.push(simplify(part.map((p, k): Pt => { const q = pts[from + k + 1] ?? p, o = pts[from + k - 1] ?? p, n = unit([o[1] - q[1], q[0] - o[0]]); return add(p, scale(n, inShape(add(p, scale(n, 8)), s) ? 8 : -8)) }), 0.4))
-    }
+    for (const s of stages.slice(0, -1)) for (const old of s) for (const line of stretches(old, p => !onShore(p) && riverGap(site, p) > SETBACK + 3 && !atCastle(p) && edgeDistance(p, withCastle) > 45 && lineDistance(p, market, true) > 14 && !rings.some(o => lineDistance(p, o) < 40), true)) if (lengthOf(line) >= Math.min(110, 0.28 * R)) rings.push(line)
   }
-  return { stages, axis: along, castle, market, squares, walls, towers, gates, rings, remains, owner: today, suburbs: outside ? suburbs(site, withCastle, gates, roads, target - solid(withCastle)) : [] }
+  return { stages, axis: along, castle, market, squares, walls, towers, gates, rings, owner: today, suburbs: outside ? suburbs(site, withCastle, gates, roads, target - solid(withCastle)) : [] }
 }
 
 const grown = (ring: Ring, by: number): Shape => [ring.map((p): Pt => { const c = ring.reduce((s, q): Pt => [s[0] + q[0] / ring.length, s[1] + q[1] / ring.length], [0, 0] as Pt); return add(p, scale(unit([p[0] - c[0], p[1] - c[1]]), by)) })]

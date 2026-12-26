@@ -23,7 +23,7 @@ const disc = ([x, y]: Pt, r: number): Ring => Array.from({ length: 12 }, (_, i):
 
 /** Land that belongs to something else than houses. */
 export function reserved(p: Plan): Shape {
-  return join([], ...p.walls.map(w => band(w.line, 2 * WALL_GAP, true)), ...p.towers.map(t => [disc(t, 8.5)]), ...p.gates.map(g => [disc(g.at, 14)]), ...p.remains.map(r => band(r, 6, true)), ...(p.castle ? [band([...p.castle, p.castle[0]!], 18, true)] : []),
+  return join([], ...p.walls.map(w => band(w.line, 2 * WALL_GAP, true)), ...p.towers.map(t => [disc(t, 8.5)]), ...p.gates.map(g => [disc(g.at, 14)]), ...(p.castle ? [band([...p.castle, p.castle[0]!], 18, true)] : []),
     ...p.harbours.flatMap(h => h.piers.map(q => band(q, 12))), ...p.bridges.map(b => band(b.line, b.width + 3)))
 }
 

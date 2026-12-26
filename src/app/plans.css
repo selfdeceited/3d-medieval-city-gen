@@ -39,9 +39,12 @@ main { padding: 22px; min-width: 0; }
 .centres li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; }
 .centres li span:last-child { color: var(--muted); }
 .districts { list-style: none; margin: 0; padding: 0; width: 100%; }
-.districts li { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; padding: 4px 6px; margin: 0 -6px; border-radius: 5px; }
-.districts li:hover { background: var(--ink-2); }
+.districts li { margin: 0 -6px; }
+.districts button { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; width: 100%; padding: 4px 6px; text-align: left; background: none; border-color: transparent; border-radius: 5px; }
+.districts button:hover { background: var(--ink-2); }
+.districts button[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); }
 .picture .marked { fill: #7cc4b0; fill-opacity: 1; }
+.picture .chosen { fill: #7cc4b0; fill-opacity: 1; stroke: #1f6d5b; stroke-width: 4; }
 @media (max-width: 1080px) { #one:not([hidden]) { grid-template-columns: minmax(0, 1fr); } #one .picture { max-width: none; } }
 @media (max-width: 720px) { body { display: block; } aside { position: static; max-height: none; min-height: 0; border-right: 0; border-bottom: 1px solid var(--line); } main { padding: 16px; } }
 .steps { display: flex; flex-wrap: wrap; gap: 8px; }

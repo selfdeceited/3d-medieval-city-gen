@@ -32,14 +32,14 @@ export interface Plan {
   towers: Pt[]
   gates: Gate[]
   rings: Pt[][]
-  remains: Pt[][]
   districts: District[]
   issues: Issue[]
   facts: { population: number; hectares: number; wall: number; gates: number; districts: number }
 }
 
 export function buildPlan(brief: Brief): Plan {
-  const site = makeSite(brief), anchors = chooseAnchors(site, brief), { roads, ferries } = layRoads(site, anchors, brief.core === 'grid' ? { turn: new Rng(brief.seed, 18).range(-0.2, 0.2), reach: site.R * (brief.epochs > 1 ? 0.5 : 0.85) } : null)
+  const site = makeSite(brief), anchors = chooseAnchors(site, brief), { roads, ferries, issues } = layRoads(site, anchors, brief.core === 'grid' ? { turn: new Rng(brief.seed, 18).range(-0.2, 0.2), reach: site.R * (brief.epochs > 1 ? 0.5 : 0.85) } : null, brief.bridges)
+  anchors.issues.push(...issues)
   const town = buildTown(site, anchors, roads, brief), districts = makeDistricts(site, town, roads, anchors, brief)
   const now = town.stages.at(-1) ?? [], land = cut(now, site.banks)
   const harbours: Harbour[] = []
@@ -50,9 +50,9 @@ export function buildPlan(brief: Brief): Plan {
   }
   const islands = anchors.nuclei.filter(n => n.overseas)
   if (ferries.length < islands.length) anchors.issues.push({ what: islands.at(-1)!.kind, reason: 'туда не проложить переправу.', hard: true })
-  const { stages, castle, market, squares, axis, walls, towers, gates, rings, remains } = town
+  const { stages, castle, market, squares, axis, walls, towers, gates, rings } = town
   return {
-    brief, site, anchors, axis, roads, bridges: findBridges(site, roads), ferries, nuclei: anchors.nuclei, market, squares, castle, harbours, stages, walls, towers, gates, rings, remains, districts, issues: anchors.issues,
+    brief, site, anchors, axis, roads, bridges: findBridges(site, roads, brief.bridges), ferries, nuclei: anchors.nuclei, market, squares, castle, harbours, stages, walls, towers, gates, rings, districts, issues: anchors.issues,
     facts: { population: brief.population, hectares: (areaOf(land) + town.suburbs.reduce((s, o) => s + areaOf(o), 0)) / 1e4, wall: walls.reduce((s, w) => s + lengthOf(w.line), 0), gates: gates.length, districts: districts.length },
   }
 }

@@ -24,7 +24,7 @@ function store(): void { try { localStorage.setItem(STORE, JSON.stringify(drafts
 function newDraft(b: Brief): Draft { const d = { id: 1 + Math.max(0, ...drafts.map(o => o.id)), brief: b }; drafts = [...drafts, d].slice(-KEEP); store(); return d }
 
 /** Fields of the brief that the address holds as JSON. */
-const LISTS = new Set(['pins', 'nuclei', 'widths', 'hills', 'rivers'])
+const LISTS = new Set(['pins', 'nuclei', 'widths', 'hills', 'rivers', 'areas', 'bridges'])
 let brief = defaultBrief(), chosen: number | null = null, from = 1 + Math.floor(Math.random() * 9000)
 try {
   const raw: Record<string, unknown> = {}
@@ -37,7 +37,7 @@ try {
 
 function remember(): void {
   const q = new URLSearchParams(), d = defaultBrief()
-  for (const [k, v] of Object.entries(brief)) if (k !== 'seed' && (LISTS.has(k) ? (v as unknown[]).length > 0 || k === 'rivers' : v !== d[k as keyof Brief])) q.set(k, LISTS.has(k) ? JSON.stringify(v) : String(v))
+  for (const [k, v] of Object.entries(brief)) if (k !== 'seed' && (LISTS.has(k) ? (v as unknown[]).length > 0 || k === 'rivers' || k === 'bridges' : v !== d[k as keyof Brief])) q.set(k, LISTS.has(k) ? JSON.stringify(v) : String(v))
   q.set('from', String(from))
   if (chosen !== null) q.set('seed', String(chosen))
   if (open) q.set('draft', JSON.stringify(open.brief))
@@ -123,10 +123,15 @@ async function showOne(mine: number): Promise<void> {
   editor?.stop()
   editor = null
   if ('error' in a) { one.replaceChildren(back, el('p', {}, a.error)); return }
-  const picture = el('div', { className: 'picture' }), f = a.facts, rows: [string, string][] = [['Население', f.population.toLocaleString('ru')], ['Площадь', hectares(f.hectares)], ['Жителей на гектар', String(Math.round(f.population / f.hectares))], ['Длина стен', f.wall ? `${Math.round(f.wall).toLocaleString('ru')} м` : 'нет'], ['Ворота', String(f.gates)], ['Дома', f.houses.toLocaleString('ru')], ['Жителей на дом', f.people.toFixed(1).replace('.', ',')], ['Обычный дом', `${Math.round(f.size)} м²`], ['Под домами', `${Math.round(f.built * 100)}% земли кварталов`]]
+  const picture = el('div', { className: 'picture' }), f = a.facts, rows: [string, string][] = [['Население', f.population.toLocaleString('ru')], ['Площадь', hectares(f.hectares)], ['Жителей на гектар', String(Math.round(f.population / f.hectares))], ['Длина стен', f.wall ? `${Math.round(f.wall).toLocaleString('ru')} м` : 'нет'], ['Ворота', String(f.gates)], ['Дома', f.houses.toLocaleString('ru')], ...(f.backs ? [['Вторые дома во дворах', f.backs.toLocaleString('ru')] as [string, string]] : []), ['Жителей на дом', f.people.toFixed(1).replace('.', ',')], ['Обычный дом', `${Math.round(f.size)} м²`], ['Под домами', `${Math.round(f.built * 100)}% земли кварталов`]]
   picture.innerHTML = a.large
   const ages = ['Первая эпоха', 'Вторая эпоха', 'Третья эпоха'], centres = el('ul', { className: 'centres' }, ...a.nuclei.map(n => el('li', {}, el('span', {}, n.name), el('span', {}, ages[n.stage - 1]!))))
-  const list = el('ul', { className: 'districts' }, ...a.districts.map(d => el('li', { onmouseenter: () => mark(d.id, true), onmouseleave: () => mark(d.id, false) }, el('b', {}, d.id), el('span', {}, KIND[d.kind]), el('span', {}, hectares(d.hectares)))))
+  const list = el('ul', { className: 'districts' }, ...a.districts.map(d => {
+    const b: HTMLButtonElement = el('button', { type: 'button', onclick: () => editor?.choose(b.getAttribute('aria-pressed') === 'true' ? null : `district:${d.id}`) }, el('b', {}, d.id), el('span', {}, KIND[d.kind] + (d.density === null ? '' : `, плотность ${Math.round(d.density * 100)}%`)), el('span', {}, hectares(d.hectares)))
+    b.dataset.id = d.id
+    b.setAttribute('aria-pressed', String(pick.key === `district:${d.id}`))
+    return el('li', { onmouseenter: () => mark(d.id, true), onmouseleave: () => mark(d.id, false) }, b)
+  }))
   const mark = (id: string, on: boolean) => picture.querySelector(`[data-district="${id}"]`)?.classList.toggle('marked', on)
   const steps = el('div', { className: 'steps' }, back)
   if (open) {

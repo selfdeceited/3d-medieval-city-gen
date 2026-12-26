@@ -4,7 +4,7 @@ import { riverGap, type Anchors } from './anchors.ts'
 import type { Brief } from './brief.ts'
 import { halve } from './faces.ts'
 import { areaOf, band, common, crossings, cut, edgeDistance, grow, inShape, join, lengthOf, pieces, stretches, walkLine, type Shape } from './poly.ts'
-import { WIDTH, type Road } from './roads.ts'
+import { between, WIDTH, type Road } from './roads.ts'
 import { SETBACK, type Site } from './site.ts'
 import type { Town } from './town.ts'
 
@@ -43,6 +43,8 @@ export function divide(ring: Ring, r: Rng, manner: Manner, halves = halvesOf): P
     const hits = crossings(line, ring, true), k = hits.findIndex(h => h.a > 0.5)
     if (k < 1) continue
     const p = hits[k - 1]!, q = hits[k]!, l = dist(p.at, q.at)
+    // The middle of a bent region may lie outside, and the street with it.
+    if (!pointInRing(lerp(p.at, q.at, 0.5), ring)) continue
     // Inward normals of the sides where the street ends.
     const normal = (h: number): Pt => { const j = Math.floor(h) + 1, u = ring.at(j - 1)!, v = ring[j % ring.length]!, e = unit([v[0] - u[0], v[1] - u[1]]); return [-e[1], e[0]] }
     const n1 = normal(p.b), n2 = normal(q.b), lean = 2 - Math.abs(n1[0] * d[0] + n1[1] * d[1]) - Math.abs(n2[0] * d[0] + n2[1] * d[1])
@@ -88,19 +90,36 @@ function latticeWay(ring: Ring, { at, axis, across, along }: Lattice, r: Rng): P
   return best
 }
 /** A way from an island in the middle, such as the castle, to the nearest outer side. */
-export function open([outer, ...holes]: Shape): Pt[] | null {
-  let best: Pt[] | null = null, far = Infinity
-  for (const h of holes) for (const p of h) for (const q of walkLine([...outer!, outer![0]!], 12)) { const d = dist(p, q); if (d < far && d > 1) { far = d; best = [p, lerp(p, q, 0.5), q] } }
-  return best
+export function open(shape: Shape): Pt[] | null {
+  const [outer, ...holes] = shape, rim = walkLine([...outer!, outer![0]!], 12)
+  // Corners of the island come first. The way must not run through the island itself or over the neighbours.
+  for (const from of [holes, holes.map(h => walkLine([...h, h[0]!], 6))]) {
+    const pairs: { p: Pt; q: Pt; d: number }[] = []
+    for (const h of from) for (const p of h) for (const q of rim) { const d = dist(p, q); if (d > (from === holes ? 1 : 0.05)) pairs.push({ p, q, d }) }
+    pairs.sort((a, b) => a.d - b.d)
+    for (const { p, q } of pairs.slice(0, 40)) if ([0.1, 0.3, 0.5, 0.7, 0.9].every(t => inShape(lerp(p, q, t), shape))) return [p, lerp(p, q, 0.5), q]
+  }
+  return null
+}
+/** The district a point belongs to; a little beside its border still counts. */
+export function districtAt(all: readonly District[], at: Pt, slack = 40): District | null {
+  const near = all.map(d => ({ d, gap: inShape(at, d.shape) ? 0 : edgeDistance(at, d.shape) })).sort((a, b) => a.gap - b.gap)[0]
+  return near && near.gap <= slack ? near.d : null
+}
+/** Districts that have a density of their own. */
+export function densities({ districts, brief }: { districts: readonly District[]; brief: Brief }): Map<District, number> {
+  const out = new Map<District, number>()
+  for (const a of brief.areas ?? []) { const d = districtAt(districts, a.at); if (d) out.set(d, a.density) }
+  return out
 }
 /** Longer at both ends, so that a cut goes right through. */
 export const stretch = (l: readonly Pt[], by: number): Pt[] => [add(l[0]!, scale(unit([l[0]![0] - l[1]![0], l[0]![1] - l[1]![1]]), by)), ...l, add(l.at(-1)!, scale(unit([l.at(-1)![0] - l.at(-2)![0], l.at(-1)![1] - l.at(-2)![1]]), by))]
 
 /** Cuts the town into districts along roads, walls and water. New streets divide what is too big; they are added to `roads`. */
-export function makeDistricts(site: Site, town: Town, roads: Road[], anchors: Anchors, { seed, core }: Brief): District[] {
+export function makeDistricts(site: Site, town: Town, roads: Road[], anchors: Anchors, { seed, core, bridges }: Brief): District[] {
   const now = town.stages.at(-1) ?? [], { nuclei } = anchors
   // The street goes on to the next wall or road, further than the old wall did.
-  const rings = town.rings.map(line => stretches(stretch(line, 60), p => inShape(p, now) && riverGap(site, p) > SETBACK).sort((a, b) => lengthOf(b) - lengthOf(a))[0] ?? line)
+  const rings = town.rings.map(line => stretches(stretch(line, 60), p => inShape(p, now) && riverGap(site, p) > SETBACK).sort((a, b) => lengthOf(b) - lengthOf(a))[0] ?? line).map(line => (bridges ? between(site, line, bridges) : line)).filter(l => l.length > 1)
   for (const line of rings) roads.push({ kind: 'ring', line })
   const taken = join([town.market], ...town.squares.map(s => [s]), town.castle ? [town.castle] : [], site.banks, ...roads.map(r => band(r.line, WIDTH[r.kind], r.kind !== 'ring')))
   const whole = areaOf(cut(now, taken)), size = whole / (4 + Math.sqrt(whole / 1e4) * 0.85)
@@ -141,4 +160,17 @@ export function makeDistricts(site: Site, town: Town, roads: Road[], anchors: An
   const lanes = join([], ...roads.map(o => band(o.line, WIDTH[o.kind], true)))
   town.suburbs.map(s => cut(s, lanes)).filter(s => areaOf(s) > 500).sort((a, b) => round(a) - round(b)).forEach((shape, i) => out.push({ id: `s-${i + 1}`, kind: 'suburb', stage: town.stages.length, nucleus: nucleusOf(shape), manner: 'usual', shape, area: areaOf(shape) }))
   return out
+}
+
+/** A point well inside the biggest part. */
+export function heartOf(s: Shape): Pt {
+  const [ring] = pieces(s).sort((a, b) => areaOf(b) - areaOf(a))[0]!, r = ring!, ys = r.map(p => p[1]), lo = Math.min(...ys), hi = Math.max(...ys)
+  let best = r[0]!, wide = -1
+  for (const t of [0.35, 0.42, 0.5, 0.58, 0.65]) {
+    const y = lo + (hi - lo) * t, xs: number[] = []
+    r.forEach((p, i) => { const q = r[(i + 1) % r.length]!; if (p[1] > y !== q[1] > y) xs.push(p[0] + ((q[0] - p[0]) * (y - p[1])) / (q[1] - p[1])) })
+    xs.sort((a, b) => a - b)
+    for (let i = 0; i + 1 < xs.length; i += 2) if (xs[i + 1]! - xs[i]! > wide) { wide = xs[i + 1]! - xs[i]!; best = [(xs[i]! + xs[i + 1]!) / 2, y] }
+  }
+  return best
 }

@@ -3,7 +3,7 @@ import { dist, lineDistance, pointInRing, signedArea, sub, unit, type Pt, type R
 import { readBrief } from '../../src/plan/brief.ts'
 import { middle } from '../../src/plan/districts.ts'
 import { applyEdit, placesOf, settle } from '../../src/plan/edit.ts'
-import { weave } from '../../src/plan/fabric.ts'
+import { flaws, weave } from '../../src/plan/fabric.ts'
 import { buildPlan } from '../../src/plan/plan.ts'
 import { boxOf, halve, slice } from '../../src/plan/faces.ts'
 
@@ -51,12 +51,14 @@ describe('streets and houses', () => {
     expect(w.fields.length).toBeGreaterThan(10)
   })
   it('follow the density and the sizes, the skeleton stays', () => {
-    const b = { site: 'ford', seed: 3, population: 6000 }, usual = make(b), dense = make({ ...b, density: 1.4 }), loose = make({ ...b, density: 0.6 }), big = make({ ...b, houses: 1.5 })
+    const b = { site: 'ford', seed: 3, population: 6000 }, usual = make(b), dense = make({ ...b, density: 2 }), loose = make({ ...b, density: 0.3 }), big = make({ ...b, houses: 1.5 })
     for (const { plan: p } of [dense, loose, big]) { expect(p.roads).toEqual(usual.plan.roads); expect(p.walls).toEqual(usual.plan.walls); expect(p.districts.map(d => d.shape)).toEqual(usual.plan.districts.map(d => d.shape)) }
     expect(dense.w.facts.houses).toBeGreaterThan(usual.w.facts.houses)
-    expect(dense.w.facts.built).toBeGreaterThan(usual.w.facts.built)
+    expect(dense.w.facts.built).toBeGreaterThan(1.5 * usual.w.facts.built)
+    expect(dense.w.facts.backs).toBeGreaterThan(50)
+    for (const { plan: p, w } of [dense, loose, big]) expect(flaws(p, w)).toEqual([])
     expect(loose.w.facts.houses).toBeLessThan(usual.w.facts.houses)
-    expect(loose.w.facts.built).toBeLessThan(usual.w.facts.built)
+    expect(loose.w.facts.built).toBeLessThan(0.5 * usual.w.facts.built)
     expect(big.w.facts.size).toBeGreaterThan(1.3 * usual.w.facts.size)
   })
   it('far from an edit stay as they are', () => {

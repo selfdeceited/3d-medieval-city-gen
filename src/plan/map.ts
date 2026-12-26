@@ -89,8 +89,7 @@ function circuitsOf(p: Plan): WallCircuit[] {
     const cuts = [...nodes.map(o => o.s), ...gates.flatMap(o => [o.s - PASSAGE, o.s + PASSAGE]).filter(s => s > 0 && s < run.length)].sort((a, b) => a - b)
     for (let i = 1; i < cuts.length; i++) { const a = cuts[i - 1]!, b = cuts[i]!; if (b - a > 1 && !inside((a + b) / 2, PASSAGE - 0.1)) city.spans.push([run.point(a), run.point(b)]) }
   }
-  const old: WallCircuit = { role: 'city', width: 6, spans: p.remains.flatMap(r => r.slice(1).map((q, i) => [r[i]!, q] as const)).filter(([a, b]) => dist(a, b) > 3), towers: [], gates: [] }
-  return [...(city.spans.length ? [city] : []), ...(old.spans.length ? [old] : [])]
+  return city.spans.length ? [city] : []
 }
 
 function citadelOf(p: Plan, ring: Ring): WallCircuit {

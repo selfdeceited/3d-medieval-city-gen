@@ -47,7 +47,7 @@ describe('plan', () => {
   it('grows a ring street out of the old wall', () => {
     const p = make({ site: 'plain', seed: 2, population: 9000, epochs: 3 })
     expect(p.stages).toHaveLength(3)
-    expect(p.remains.length).toBeGreaterThan(0)
+    expect(p.rings.length).toBeGreaterThan(0)
     expect(p.districts.filter(d => d.stage === 0).length).toBeGreaterThan(0)
   })
 })
