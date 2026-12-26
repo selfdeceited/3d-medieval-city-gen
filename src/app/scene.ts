@@ -41,13 +41,14 @@ export class CityScene {
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', reversedDepthBuffer: true })
-    this.renderer.toneMapping = THREE.NeutralToneMapping
+    // A linear curve keeps the colours the user picks; filmic curves shift roofs and slate.
+    this.renderer.toneMapping = THREE.LinearToneMapping
+    this.renderer.toneMappingExposure = 0.92
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.PCFShadowMap
     this.renderer.shadowMap.autoUpdate = false
     this.sun.castShadow = true
     this.sun.shadow.mapSize.set(4096, 4096)
-    this.sun.shadow.bias = -0.0004
     this.root.rotation.x = -Math.PI / 2
     this.root.add(this.city, this.land)
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 16), new THREE.ShaderMaterial({
@@ -221,7 +222,9 @@ export class CityScene {
     this.sun.position.copy(centre).addScaledVector(d.direction, whole + 400)
     s.left = s.bottom = -r; s.right = s.top = r; s.near = 1; s.far = (whole + 400) * 2
     s.updateProjectionMatrix()
-    this.sun.shadow.normalBias = (r / 4096) * 2.2
+    // Bias is a fraction of the depth range; keep it near 5 cm, or walls lose the shadow at their foot.
+    this.sun.shadow.bias = -0.05 / (s.far - s.near)
+    this.sun.shadow.normalBias = (r / 4096) * 1.5
     this.renderer.shadowMap.needsUpdate = true
   }
 }

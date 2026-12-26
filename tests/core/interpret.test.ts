@@ -38,6 +38,11 @@ describe('fortifications', () => {
       expect(pointInRing([g.pos[0] + g.dir[0] * 8, g.pos[1] + g.dir[1] * 8], wall)).toBe(false)
     }
   })
+  it('turns a gate away from a wall it would run along', () => {
+    // The road reaches this citadel corner almost parallel to the wall.
+    const g = city('ashhill').circuits.flatMap(w => w.gates).find(g => dist(g.pos, [-745, 377]) < 5)!
+    for (const j of g.jambs) expect(Math.abs((j[0] - g.pos[0]) * g.dir[0] + (j[1] - g.pos[1]) * g.dir[1])).toBeLessThan(dist(j, g.pos) * 0.75)
+  })
   it('leaves the harbour open and the river free', () => {
     const c = city('ashhill'), spans = c.circuits.flatMap(w => w.spans)
     for (const [a, b] of spans) {
@@ -61,6 +66,13 @@ describe('water crossings', () => {
     for (const b of bridges) {
       expect(b.width).toBeGreaterThanOrEqual(c.roadWidth)
       for (const end of [b.path[0]!, b.path.at(-1)!]) expect(Math.min(...c.rivers.map(r => lineDistance(end, r.pts) - r.width / 2))).toBeGreaterThan(2)
+    }
+  })
+  it('runs rivers and country roads to the edge of the slab', () => {
+    for (const n of NAMES) {
+      const c = city(n), e = c.extent, inside = (p: readonly number[]) => p[0]! > e.minX && p[0]! < e.maxX && p[1]! > e.minY && p[1]! < e.maxY
+      for (const r of c.rivers) for (const p of [r.pts[0]!, r.pts.at(-1)!]) if (inside(p)) expect(Math.min(...c.water.map(w => lineDistance(p, w, true)))).toBeLessThan(5)
+      for (const r of c.roads) if (inside(r.pts.at(-1)!)) expect(c.walls.some(w => w.ring.some(q => dist(q, r.pts.at(-1)!) < 1.5))).toBe(true)
     }
   })
   it('tells piers from footbridges', () => {

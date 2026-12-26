@@ -1,4 +1,4 @@
-import type { Bridge, Building, BuildingEdge, City, RawCity, WallCircuit } from './city.ts'
+import type { Bridge, Building, BuildingEdge, City, Line, RawCity, WallCircuit } from './city.ts'
 import {
   add, bounds, centroid, dist, lerp, lineDistance, outward, pointInRing, scale,
   SegmentIndex, signedArea, sub, unit, type Box, type Pt, type Ring,
@@ -10,7 +10,8 @@ const same = (a: Pt, b: Pt) => dist(a, b) < 1.5
 const median = (v: number[]) => v.slice().sort((a, b) => a - b)[Math.floor(v.length / 2)]!
 
 /** Works out what every object is. The export holds outlines only. */
-export function interpret(raw: RawCity): City {
+export function interpret(source: RawCity): City {
+  let raw = source
   const houses = describeBuildings(raw)
   const citadelIndex = findCitadel(raw, houses)
   const citadel = citadelIndex >= 0 ? raw.walls[citadelIndex]!.ring : null
@@ -22,13 +23,15 @@ export function interpret(raw: RawCity): City {
   const reach = median(houses.map(h => dist(h.centre, centre))) * 2
   for (const h of houses) h.centrality = Math.max(0, 1 - dist(h.centre, centre) / reach)
 
+  const extent = findExtent(raw, houses, centre)
+  raw = runToEdge(raw, extent.extent, centre, reach / 4)
   const onShore = (p: Pt) => raw.water.some(w => lineDistance(p, w, true) < 1.5)
   return {
     ...raw, houses, citadel, centre,
     circuits: buildCircuits(raw, citadelIndex),
     bridges: findBridges(raw, onShore),
     piers: raw.planks.filter(p => onShore(p.pts[0]!) || onShore(p.pts.at(-1)!)),
-    ...findExtent(raw, houses, centre),
+    ...extent,
   }
 }
 
@@ -147,6 +150,11 @@ function gateDirection(raw: RawCity, ring: Ring, p: Pt): Pt | null {
     const i = pts.findIndex(q => same(p, q))
     if (i < 0) continue
     const d = unit(sub(pts[Math.min(i + 1, pts.length - 1)]!, pts[Math.max(i - 1, 0)]!))
+    // A road can meet a sharp wall corner almost along the wall; the passage then follows the corner's bisector.
+    const k = ring.findIndex(q => same(p, q)), before = unit(sub(at(ring, k - 1), p)), after = unit(sub(at(ring, k + 1), p))
+    const limit = Math.cos(Math.PI / 5), across = outward(at(ring, k - 1), at(ring, k + 1))
+    const alongWall = Math.max(...[before, after].map(w => Math.abs(d[0] * w[0] + d[1] * w[1]))) > limit
+    if (alongWall) return across
     return pointInRing(add(p, scale(d, 6)), ring) ? scale(d, -1) : d
   }
   return null
@@ -178,6 +186,22 @@ function walk(pts: readonly Pt[], i: number, step: 1 | -1, done: (p: Pt) => bool
     out.push(b)
   }
   return []
+}
+
+/** The export ends rivers and country roads at its own border, which can lie inside the rendered slab. */
+function runToEdge(raw: RawCity, e: Box, centre: Pt, inner: number): RawCity {
+  const inside = (p: Pt) => p[0] > e.minX && p[0] < e.maxX && p[1] > e.minY && p[1] < e.maxY
+  const extend = (line: Line, stops: (p: Pt) => boolean): Line => {
+    const grow = (end: Pt, before: Pt): Pt[] => {
+      if (!inside(end) || dist(end, centre) < inner || stops(end)) return []
+      return [add(end, scale(unit(sub(end, before)), Math.hypot(e.maxX - e.minX, e.maxY - e.minY)))]
+    }
+    const { pts } = line
+    return { ...line, pts: [...grow(pts[0]!, pts[1]!), ...pts, ...grow(pts.at(-1)!, pts.at(-2)!)] }
+  }
+  const nearSea = (p: Pt) => raw.water.some(w => pointInRing(p, w) || lineDistance(p, w, true) < 5)
+  const atWall = (p: Pt) => raw.walls.some(w => w.ring.some(q => same(p, q)))
+  return { ...raw, rivers: raw.rivers.map(r => extend(r, nearSea)), roads: raw.roads.map(r => extend(r, p => nearSea(p) || atWall(p))) }
 }
 
 function findExtent(raw: RawCity, houses: Building[], centre: Pt): { town: Box; extent: Box } {

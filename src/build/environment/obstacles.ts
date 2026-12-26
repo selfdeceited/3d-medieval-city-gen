@@ -1,0 +1,78 @@
+import type { City } from '../../core/city.ts'
+import { bounds, dist, lineDistance, pointInRing, SegmentIndex, type Pt, type Ring } from '../../core/geom.ts'
+
+const GRID = 32, WIDEST = 6
+
+/** Rings sorted into map cells, for quick "which outline am I in" queries. */
+export class RingIndex {
+  private readonly cells = new Map<number, Ring[]>()
+  constructor(rings: readonly Ring[]) {
+    for (const r of rings) {
+      const b = bounds([r])
+      for (let x = Math.floor(b.minX / GRID); x <= Math.floor(b.maxX / GRID); x++) for (let y = Math.floor(b.minY / GRID); y <= Math.floor(b.maxY / GRID); y++) {
+        const k = x * 65536 + y, c = this.cells.get(k)
+        if (c) c.push(r); else this.cells.set(k, [r])
+      }
+    }
+  }
+  find(p: Pt): Ring | undefined { return this.cells.get(Math.floor(p[0] / GRID) * 65536 + Math.floor(p[1] / GRID))?.find(r => pointInRing(p, r)) }
+}
+
+/** Everything a tree or a stall must not stand on. Depends on the map only. */
+export class Obstacles {
+  readonly houses: RingIndex
+  readonly houseEdges = new SegmentIndex(16)
+  readonly fields: RingIndex
+  /** Segments with half of their width as extra clearance, looked up by owner. */
+  private readonly lines = new SegmentIndex(24)
+  private readonly extra: number[] = []
+  private readonly water = new SegmentIndex(48)
+  private readonly rivers: { index: SegmentIndex; half: number }[]
+  private readonly posts: { at: Pt; r: number }[]
+  private readonly city: City
+
+  constructor(city: City) {
+    this.city = city
+    this.houses = new RingIndex(city.buildings)
+    this.fields = new RingIndex(city.fields)
+    city.buildings.forEach((r, k) => closed(r, (a, b) => this.houseEdges.add(a, b, k)))
+    const line = (pts: readonly Pt[], half: number) => { const owner = this.extra.push(half) - 1; for (let i = 0; i + 1 < pts.length; i++) this.lines.add(pts[i]!, pts[i + 1]!, owner) }
+    for (const r of city.roads) line(r.pts, r.width / 2 + 0.5)
+    for (const c of city.circuits) for (const s of c.spans) line(s, c.width / 2)
+    for (const b of [...city.bridges.map(b => ({ pts: b.path, width: b.width })), ...city.planks]) line(b.pts, b.width / 2 + 0.6)
+    for (const s of [...city.squares, ...city.prisms]) line([...s, s[0]!], 0)
+    city.water.forEach((r, k) => closed(r, (a, b) => this.water.add(a, b, k)))
+    this.rivers = city.rivers.map(r => { const index = new SegmentIndex(48); for (let i = 0; i + 1 < r.pts.length; i++) index.add(r.pts[i]!, r.pts[i + 1]!, 0); return { index, half: r.width / 2 } })
+    this.posts = [
+      ...city.circuits.flatMap(c => c.towers.map(at => ({ at, r: city.towerRadius + 1 }))),
+      ...city.circuits.flatMap(c => c.gates.map(g => ({ at: g.pos, r: 16 }))),
+      ...city.prisms.map(p => ({ at: p[0]!, r: 7 })),
+    ]
+  }
+
+  /** True when p is on land and nothing built is closer than r. */
+  free(p: Pt, r: number, allow: { squares?: boolean } = {}): boolean {
+    if (this.posts.some(q => dist(q.at, p) < q.r + r)) return false
+    if (this.houseEdges.distance(p, r) < r || this.houses.find(p)) return false
+    for (const id of this.lines.near(p, r + WIDEST)) {
+      const s = this.lines.segments[id]!
+      if (lineDistance(p, [s.a, s.b]) < r + this.extra[s.owner]!) return false
+    }
+    if (!allow.squares && this.city.squares.some(s => pointInRing(p, s))) return false
+    return this.dry(p, r + 0.5)
+  }
+
+  dry(p: Pt, r: number): boolean {
+    return !this.rivers.some(v => v.index.distance(p, v.half + r) < v.half + r) && !(this.water.distance(p, r) < r) && !this.city.water.some(w => pointInRing(p, w))
+  }
+}
+
+function closed(r: Ring, add: (a: Pt, b: Pt) => void): void { r.forEach((p, i) => add(p, r[(i + 1) % r.length]!)) }
+
+const cache = new WeakMap<City, Obstacles>()
+/** The index is slow to build and the city never changes, so it is kept. */
+export function obstaclesOf(city: City): Obstacles {
+  let o = cache.get(city)
+  if (!o) cache.set(city, (o = new Obstacles(city)))
+  return o
+}
