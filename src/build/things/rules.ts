@@ -1,5 +1,6 @@
 import { isThing, type ThingKind } from '../../core/things.ts'
 import type { Kind } from '../../core/trades.ts'
+import type { Ward } from '../../core/wards.ts'
 
 /** Where at a building: before the door, in the yard behind, or along any wall. */
 export type Zone = 'front' | 'yard' | 'wall'
@@ -45,6 +46,15 @@ export const AT_BUILDING: Record<Kind, Rule[]> = {
 }
 /** Added outside the districts, where people farm. */
 export const RURAL = rules('yard: haystack .5, coop .45, bed .6, dung .3, plough .2, cart .35, hives .25, woodpile .4, laundry .2; wall: trough .25')
+
+/** What stands at the homes of a district besides the usual things. */
+export const AT_HOME: Partial<Record<Ward, Rule[]>> = {
+  merchant: rules('wall: crates .2, bales .25; yard: crates .3, cart .2, barrels .2'),
+  craft: rules('yard: boards .2, barrels .25, handcart .2, vat .15, woodpile .3; wall: wheels .12, crate .15'),
+  rich: rules('front: tub .9, lamp .2; yard: bed 1, bench .5, tub .5'),
+  poor: rules('yard: laundry .5, coop .35, dung .25, bed .4, block .15; wall: baskets .2, handcart .1, barrel .15'),
+  port: rules('yard: nets .5, fishrack .4, barrels .3; wall: ropes .4, creels .35'),
+}
 
 /** Where a gate, a counter or a bench of goods already takes the middle of the front. */
 export const GATED = new Set<Kind>(['smithy', 'carpenter', 'tannery', 'brewery', 'watch', 'warehouse'])

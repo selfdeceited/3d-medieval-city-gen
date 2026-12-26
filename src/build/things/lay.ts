@@ -1,5 +1,5 @@
 import type { Building, City } from '../../core/city.ts'
-import type { Edits } from '../../core/edits.ts'
+import { districtLook, wardIn, type Edits } from '../../core/edits.ts'
 import { add, centroid, dist, lerp, outward, pointInRing, scale, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
 import { WATER_LEVEL, type Ground } from '../../core/ground.ts'
 import type { StyleOptions } from '../../core/options.ts'
@@ -7,6 +7,7 @@ import { hash, Rng } from '../../core/random.ts'
 import { PER_METRE, type MaskBox, type StreetMask } from '../../core/streets.ts'
 import { circlesOf, thing, type PlacedThing, type Thing, type ThingKind } from '../../core/things.ts'
 import { isLandmark, type Kind } from '../../core/trades.ts'
+import type { Ward } from '../../core/wards.ts'
 import { doorOf } from '../buildings/house.ts'
 import { tidy } from '../buildings/plan.ts'
 import { Frame } from '../environment/frame.ts'
@@ -14,7 +15,7 @@ import { obstaclesOf, type Obstacles } from '../environment/obstacles.ts'
 import { DECK, pierHalf, pierLine } from '../environment/props.ts'
 import type { TreeBatch } from '../result.ts'
 import { localKind } from './local.ts'
-import { AT_BUILDING, COUNTER, GATED, RURAL, type Zone } from './rules.ts'
+import { AT_BUILDING, AT_HOME, COUNTER, GATED, RURAL, type Zone } from './rules.ts'
 
 /** A possible thing: it stands there when the chosen amount exceeds `need`. So a slider adds and removes things but never moves them. */
 interface Candidate extends Thing { need: number }
@@ -86,7 +87,7 @@ export class ThingLayer {
   private readonly wider: number
   private readonly obstacles: Obstacles
   private readonly decks: Deck[]
-  private readonly houses = new Map<number, { kind: Kind; items: Candidate[]; door: Circle | null }>()
+  private readonly houses = new Map<number, { kind: Kind; ward: Ward; items: Candidate[]; door: Circle | null }>()
   private readonly open: [place: string, items: Candidate[]][]
 
   constructor(city: City, ground: Ground, ways: Ways, options: StyleOptions) {
@@ -115,7 +116,9 @@ export class ThingLayer {
     const put = (place: string, t: Thing) => { out.push({ kind: t.kind, x: t.x, y: t.y, turn: t.turn, v: t.v, ...(t.up === undefined ? {} : { up: t.up }), place, z: this.level(t) }) }
     for (const [place, list] of Object.entries(edits.places)) for (const t of list) { put(place, t); for (const c of circlesOf(t)) room.take(c, place) }
     for (const t of trees) room.take(t, 'tree')
-    const houses = this.city.houses.map(h => ({ h, ...this.house(h, kinds[h.id] ?? h.role) }))
+    const wards = new Map<number, Ward>(), wardOf = (d: number): Ward => { let w = wards.get(d); if (!w) wards.set(d, (w = options.buildings.wards ? wardIn(this.city, d, edits) : 'plain')); return w }
+    const thingsIn = (d: number): number => districtLook(options, wardOf(d), edits.districts[d]).things
+    const houses = this.city.houses.map(h => ({ h, ...this.house(h, kinds[h.id] ?? h.role, wardOf(h.district)) }))
     for (const { door } of houses) if (door) room.take(door, 'door')
     const fill = (place: string, items: readonly Candidate[], factor: number, degree = city) => {
       if (place in edits.places) return
@@ -132,7 +135,7 @@ export class ThingLayer {
     }
     const [near, rest] = [this.open.filter(([p]) => 'psgw'.includes(p[0]!)), this.open.filter(([p]) => !'psgw'.includes(p[0]!))]
     for (const [place, items] of near) fill(place, items, amount)
-    for (const { h, items } of houses) fill(`h${h.id}`, items, amount * (edits.districts[h.district]?.things ?? 1), edits.houses[h.id]?.fantasy ?? edits.districts[h.district]?.fantasy ?? city)
+    for (const { h, items } of houses) fill(`h${h.id}`, items, amount * thingsIn(h.district), edits.houses[h.id]?.fantasy ?? edits.districts[h.district]?.fantasy ?? city)
     for (const [place, items] of rest) fill(place, items, amount)
     return out
   }
@@ -150,9 +153,9 @@ export class ThingLayer {
 
   private readonly land = ({ at, r }: Circle): boolean => this.ground.contains(...at) && this.ground.slope(...at) < 0.6 && this.obstacles.free(at, r, { wider: this.wider })
 
-  private house(h: Building, kind: Kind): { items: Candidate[]; door: Circle | null } {
+  private house(h: Building, kind: Kind, ward: Ward): { items: Candidate[]; door: Circle | null } {
     const known = this.houses.get(h.id)
-    if (known?.kind === kind) return known
+    if (known?.kind === kind && known.ward === ward) return known
     const { ring, edges } = tidy(h.ring, h.edges), grand = isLandmark(kind), entry = grand ? null : doorOf(h, this.seed, kind), front = entry?.edge ?? -1, gap = grand ? 1.7 : 0.12
     const sides = edges.map((e, i) => {
       const a = ring[i]!, b = ring[(i + 1) % ring.length]!, n = outward(a, b), len = dist(a, b), out = Math.max(1, Math.min(2.5, e.clearance / 2)), street = this.ways.street(add(lerp(a, b, 0.5), scale(n, out))) > 0.2
@@ -164,7 +167,7 @@ export class ThingLayer {
     // Without a yard its things go to a side wall, and as a last resort to the street.
     const zones: Record<Zone, typeof sides> = { front: door ? [door] : walls, yard: yards.length ? yards : walls.length ? walls : door ? [door] : [], wall: walls.length ? walls : door ? [door] : [] }
     const corner = new Corner(this.land, this.seed, h.id, 200)
-    const list = [...AT_BUILDING[kind], ...(h.district < 0 && ['house', 'mill', 'stable'].includes(kind) ? RURAL : [])]
+    const list = [...AT_BUILDING[kind], ...(h.district < 0 && ['house', 'mill', 'stable'].includes(kind) ? RURAL : []), ...(kind === 'house' ? AT_HOME[ward] ?? [] : [])]
     for (const { zone, kinds, mean } of list) corner.add(kinds, mean, (r, k) => {
       const from = zones[zone], s = from.length ? choose(from, r) : null, [deep, long] = thing(k).half
       if (!s || s.len < long * 2 + 0.2) return null
@@ -177,7 +180,7 @@ export class ThingLayer {
       }
       return { at: [s.a[0] + s.d[0] * x + s.n[0] * off, s.a[1] + s.d[1] * x + s.n[1] * off], turn: angle(s.n) + r.range(-0.06, 0.06) }
     })
-    const made = { kind, items: corner.items, door: door && entry ? { at: [door.a[0] + door.d[0] * entry.x + door.n[0], door.a[1] + door.d[1] * entry.x + door.n[1]] as Pt, r: 0.75 } : null }
+    const made = { kind, ward, items: corner.items, door: door && entry ? { at: [door.a[0] + door.d[0] * entry.x + door.n[0], door.a[1] + door.d[1] * entry.x + door.n[1]] as Pt, r: 0.75 } : null }
     this.houses.set(h.id, made)
     return made
   }

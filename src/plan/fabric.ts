@@ -6,6 +6,7 @@ import { boxOf, halve, isWedge, left, slice } from './faces.ts'
 import { makeHouse, makeLots, placeNave, type House, type Lot } from './lots.ts'
 import type { Plan } from './plan.ts'
 import { areaOf, band, common, cut, edgeDistance, grow, join, pieces, simplify, type Shape } from './poly.ts'
+import { BUILT } from './wards.ts'
 
 /** What fills the skeleton of a town. */
 export interface Fabric {
@@ -29,7 +30,8 @@ export function weave(p: Plan): Fabric {
   if (p.castle) houses.unshift({ ring: keepOf(p.castle), front: -1, role: 'castle', district: '' })
   for (const b of blocks) {
     // Behind the gates only the road is a street; the backs look at the fields.
-    const habits = { ...usual, density: own.get(b.district) ?? usual.density }, near = b.district.kind === 'suburb' ? roads.filter(r => lineDistance(middle(b.ring), r.line) < 120) : null
+    // A density set by hand is the last word; the kind of a district only shifts the usual one.
+    const by = BUILT[b.district.ward], habits = { ...usual, density: own.get(b.district) ?? usual.density * by.density, houses: usual.houses * by.houses }, near = b.district.kind === 'suburb' ? roads.filter(r => lineDistance(middle(b.ring), r.line) < 120) : null
     for (const l of makeLots(b, habits, near ? at => onStreet(at, near) : () => true)) {
       const h = tilt(l.ring) > STEEP ? null : makeHouse(l, b, habits)
       lots.push({ ...l, house: h ? houses.length : -1 })

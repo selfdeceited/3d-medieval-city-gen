@@ -1,5 +1,6 @@
 import { add, scale, sub, unit, type Pt } from '../core/geom.ts'
 import { flightsOf, USUAL_STAIRS, type Flight } from '../core/stairs.ts'
+import type { Ward } from '../core/wards.ts'
 import { heartOf, type District } from './districts.ts'
 import type { Fabric } from './fabric.ts'
 import { contours } from './field.ts'
@@ -11,6 +12,8 @@ const f = (v: number) => String(Math.round(v * 10) / 10)
 const move = (l: readonly Pt[], closed = false) => `M${l.map(p => `${f(p[0])} ${f(-p[1])}`).join('L')}${closed ? 'Z' : ''}`
 const fill = (s: Shape) => s.map(r => move(r, true)).join('')
 const TINT = { old: '#c9a27c', new: '#dcc3a0', planned: '#d8bd8f', harbour: '#a9b5b0', suburb: '#d5cba6' } as const
+/** Houses by who lives in the district. */
+export const WARD_COLOURS: Record<Ward, string> = { plain: '#86593f', merchant: '#c0761f', craft: '#5e6b35', rich: '#8a2d4c', poor: '#8d8478', port: '#33657e' }
 /** The first core is the darkest. */
 const tint = ({ stage, kind }: District, stages: number) => (kind === 'old' && stages - stage > 2 ? '#b58460' : TINT[kind])
 
@@ -63,7 +66,9 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
   for (const w of p.walls) path(move(w.line), `fill="none" stroke="#33302b" stroke-width="${f(thick)}" stroke-linejoin="round"`)
   if (p.castle) path(move(p.castle, true), `fill="#8a7d6b" stroke="#33302b" stroke-width="${f(thick)}" stroke-linejoin="round"`)
   if (fabric) {
-    path(fabric.houses.filter(h => h.role === 'house').map(h => move(h.ring, true)).join(''), `fill="#7a4a35" stroke="#4f2f22" stroke-width=".4"`)
+    const wardOf = new Map(p.districts.map(d => [d.id, d.ward])), homes = new Map<Ward, string>()
+    for (const h of fabric.houses) if (h.role === 'house') { const w = wardOf.get(h.district) ?? 'plain'; homes.set(w, (homes.get(w) ?? '') + move(h.ring, true)) }
+    for (const [w, d] of homes) path(d, `fill="${WARD_COLOURS[w]}" stroke="#3b2a20" stroke-width=".4" data-ward="${w}"`)
     path(fabric.houses.filter(h => h.role !== 'house').map(h => move(h.ring, true)).join(''), `fill="#3f3a45" stroke="#26222b" stroke-width=".6"`)
   }
   const dot = (q: Pt, r: number, c: string) => out.push(`<circle cx="${f(q[0])}" cy="${f(-q[1])}" r="${f(r)}" fill="${c}"/>`)

@@ -6,6 +6,7 @@ import type { HouseEdit, WallKind } from '../../core/edits.ts'
 import type { Gables, Openings, RoofCover, RoofType, StyleOptions } from '../../core/options.ts'
 import { Rng } from '../../core/random.ts'
 import type { Kind } from '../../core/trades.ts'
+import { STRAW } from '../../core/wards.ts'
 import { facade, panel, plan, plate, point, strip, walls, type Brush, type Facade } from './brush.ts'
 import { apexOf, clothFor, crestLine, drawCornerTurret, drawCrest, drawCupola, drawFinials, drawHoist, drawLattice, drawTerrace, openCorner } from './details.ts'
 import { drawSpell, spellOf, ziggurat, type Magic } from './enchant.ts'
@@ -27,7 +28,8 @@ const EASY_RISE = 5
 const TOP_RISE = 9
 
 /** Independent random streams, so that one option never shifts another choice. */
-const STREAM = { floors: 1, kind: 2, colour: 3, roof: 4, windows: 5, frame: 6, chimney: 7, door: 8, dormer: 9, brick: 12, lattice: 13, top: 14, turret: 15, wood: 16, carve: 17, balcony: 18 } as const
+const STREAM = { floors: 1, kind: 2, colour: 3, roof: 4, windows: 5, frame: 6, chimney: 7, door: 8, dormer: 9, brick: 12, lattice: 13, top: 14, turret: 15, wood: 16, carve: 17, balcony: 18, straw: 19 } as const
+const STRAWS = STRAW.map(rgb)
 
 export interface HouseStyle {
   options: StyleOptions['buildings']
@@ -35,16 +37,18 @@ export interface HouseStyle {
   medianArea: number
   walls: Rgb[]
   roofs: Rgb[]
+  /** Share of houses under straw instead of the usual cover. */
+  thatch: number
   bricks: Rgb[]
   timber: Rgb
   stone: Rgb
   magic: Magic
 }
 
-export function houseStyle(options: StyleOptions, medianArea: number): HouseStyle {
+export function houseStyle(options: StyleOptions, medianArea: number, thatch = 0): HouseStyle {
   const b = options.buildings
   return {
-    options: b, seed: options.seed, medianArea, timber: rgb(b.timberColour), stone: rgb(options.walls.stoneColour),
+    options: b, seed: options.seed, medianArea, thatch, timber: rgb(b.timberColour), stone: rgb(options.walls.stoneColour),
     magic: options.fantasy, bricks: b.brickColours.map(rgb), walls: b.wallColours.map(rgb), roofs: b.roofColours.map(rgb),
   }
 }
@@ -95,7 +99,7 @@ function pickRoof(weights: Record<RoofType, number>, t: number): RoofType {
 export function easeRise(run: number): number { return run <= EASY_RISE ? run : Math.min(TOP_RISE, EASY_RISE + (run - EASY_RISE) * 0.45) }
 
 export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Brush, use: Kind = 'house', edit: HouseEdit = {}): HouseFact {
-  const o = s.options, profile = PROFILES[use] ?? {}, cover = edit.cover ?? o.roofCover, rng = (k: number) => new Rng(s.seed, h.id, k)
+  const o = s.options, profile = PROFILES[use] ?? {}, rng = (k: number) => new Rng(s.seed, h.id, k), straw = !edit.cover && rng(STREAM.straw).next() < s.thatch, cover = edit.cover ?? (straw ? 'thatch' : o.roofCover)
   const { ring, edges } = tidy(h.ring, h.edges), n = ring.length
   const free = edges.map(e => e.clearance > 0.9), airy = edges.map(e => e.clearance > AIR)
 
@@ -108,7 +112,7 @@ export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Bru
   // The city slider still removes every beam, except from a house whose owner asked for them.
   const framed = !stone && !planked && !logs && (edit.walls ? edit.walls === 'timber' : spell?.plain ? false : profile.walls === 'timber' ? o.timber > 0 : profile.walls !== 'plaster' && timberRoll < o.timber)
   const tint = rng(STREAM.colour), v = o.colourVariation
-  const ownPlaster = vary(tint.pick(s.walls), tint, v), ownRoof = vary(tint.pick(s.roofs), tint, v), dyed = profile.tint ? mix(ownPlaster, profile.tint, 0.5) : ownPlaster
+  const ownPlaster = vary(tint.pick(s.walls), tint, v), ownRoof = vary(tint.pick(straw ? STRAWS : s.roofs), tint, v), dyed = profile.tint ? mix(ownPlaster, profile.tint, 0.5) : ownPlaster
   const toned = edit.walls === 'logs' ? mix(dyed, [158, 116, 76], 0.7) : boards ? mix(dyed, [128, 98, 70], 0.72) : (logs || boarded) && Math.min(...dyed) > 135 ? mix(dyed, logs ? [150, 108, 70] : [132, 96, 66], 0.72) : dyed
   const plaster = edit.wallColour ? rgb(edit.wallColour) : spell ? spell.wall(toned) : toned, roofColour = edit.roofColour ? rgb(edit.roofColour) : spell ? spell.roof(ownRoof) : ownRoof
   const ownRubble = vary(mix(s.stone, ownPlaster, 0.35), tint, v), fired = brick ? vary(br.pick(s.bricks), br, v) : ownRubble

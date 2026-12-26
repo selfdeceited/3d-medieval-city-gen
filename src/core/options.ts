@@ -30,6 +30,8 @@ export interface StyleOptions {
   /** Changes the variety without changing the map. */
   seed: number
   buildings: {
+    /** How much the kinds of districts differ, 0..1; see core/wards.ts. */
+    wards: number
     /** Multiplies storey height. 1 = 2.8 m storeys. */
     heightScale: number
     minFloors: number
@@ -194,7 +196,7 @@ export interface StyleOptions {
 /** Allowed range of every number, for sliders and for files from outside. */
 export const LIMITS: Record<string, readonly [number, number]> = {
   seed: [0, 2 ** 31 - 1],
-  'buildings.heightScale': [0.6, 1.8], 'buildings.minFloors': [1, 6], 'buildings.maxFloors': [1, 8], 'buildings.centreBias': [0, 1],
+  'buildings.wards': [0, 1], 'buildings.heightScale': [0.6, 1.8], 'buildings.minFloors': [1, 6], 'buildings.maxFloors': [1, 8], 'buildings.centreBias': [0, 1],
   'buildings.roofs.gable': [0, 1], 'buildings.roofs.hip': [0, 1], 'buildings.roofs.pyramid': [0, 1], 'buildings.roofs.flat': [0, 1], 'buildings.roofPitch': [15, 65],
   'buildings.timber': [0, 1], 'buildings.stone': [0, 1], 'buildings.jetty': [0, 0.6], 'buildings.brick': [0, 1], 'buildings.logs': [0, 1], 'buildings.planks': [0, 1], 'buildings.base': [0, 1], 'buildings.carving': [0, 1], 'buildings.balconies': [0, 1], 'buildings.eaves': [0.2, 1.4], 'buildings.corners': [0, 1], 'buildings.roofStones': [0, 1], 'buildings.lattice': [0, 1], 'buildings.roofCurve': [0, 1], 'buildings.domes': [0, 1], 'buildings.terraces': [0, 1], 'buildings.turrets': [0, 1], 'buildings.finials': [0, 1], 'fantasy.degree': [0, 1], 'buildings.colourVariation': [0, 1],
   'trades.workshops': [0, 0.6], 'trades.shops': [0, 0.6], 'trades.civic': [0, 2],
@@ -236,7 +238,7 @@ export interface Preset { id: string; title: string; hint: string; options: Styl
 const halfTimbered: StyleOptions = {
   seed: 1,
   buildings: {
-    heightScale: 1, minFloors: 1, maxFloors: 4, centreBias: 0.7,
+    wards: 1, heightScale: 1, minFloors: 1, maxFloors: 4, centreBias: 0.7,
     roofs: { gable: 0.78, hip: 0.2, pyramid: 0.02, flat: 0 }, roofPitch: 48, roofCover: 'tile',
     timber: 0.65, stone: 0.12, jetty: 0.28, windows: true, chimneys: true,
     logs: 0, planks: 0, base: 0.35, framing: 'braced', carving: 0, balconies: 0, eaves: 0.35, corners: 0, roofStones: 0,

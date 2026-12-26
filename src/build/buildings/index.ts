@@ -1,5 +1,5 @@
 import type { City } from '../../core/city.ts'
-import { districtBuildings, kindsOf, noEdits, type Edits } from '../../core/edits.ts'
+import { districtLook, kindsOf, noEdits, wardIn, type Edits } from '../../core/edits.ts'
 import { signedArea } from '../../core/geom.ts'
 import type { Ground } from '../../core/ground.ts'
 import type { MeshSink } from '../../core/mesh.ts'
@@ -18,7 +18,7 @@ export function buildBuildings(city: City, ground: Ground, options: StyleOptions
   const grand = options.landmarks.masonry === 'stone' ? sink : sink.swap('masonry', options.landmarks.masonry)
   const styleOf = (district: number) => {
     let s = styles.get(district)
-    if (!s) styles.set(district, (s = houseStyle({ ...options, buildings: districtBuildings(options.buildings, edits.districts[district]), fantasy: { ...options.fantasy, degree: edits.districts[district]?.fantasy ?? options.fantasy.degree } }, median)))
+    if (!s) { const look = districtLook(options, wardIn(city, district, edits), edits.districts[district]); styles.set(district, (s = houseStyle({ ...options, buildings: look.buildings, fantasy: { ...options.fantasy, degree: edits.districts[district]?.fantasy ?? options.fantasy.degree } }, median, look.thatch))) }
     return s
   }
   for (const h of city.houses) {

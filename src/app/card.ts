@@ -1,5 +1,5 @@
 import type { HouseFact } from '../build/buildings/house.ts'
-import { districtBuildings, edited, type DistrictEdit, type Edits, type HouseEdit } from '../core/edits.ts'
+import { districtLook, edited, type DistrictEdit, type Edits, type HouseEdit } from '../core/edits.ts'
 import { CHOICES, type RoofType, type StyleOptions } from '../core/options.ts'
 import { GROUP_TITLES, isLandmark, KINDS, type Kind, type KindGroup } from '../core/trades.ts'
 import { el, factor, Form, plural, share, type Control } from './form.ts'
@@ -7,6 +7,7 @@ import type { CityInfo } from './protocol.ts'
 import { degree } from './panel.ts'
 import { placeTitle } from '../core/things.ts'
 import type { ThingList } from './thingList.ts'
+import { WARDS } from '../core/wards.ts'
 
 const kindsIn = (g: KindGroup) => (Object.keys(KINDS) as Kind[]).filter(k => KINDS[k].group === g).map(k => [k, KINDS[k].title] as const)
 const HOUSE: Control[] = [
@@ -22,6 +23,7 @@ const HOUSE: Control[] = [
 /** The only fields that a church, a cathedral or a castle obeys. */
 const GRAND = new Set(['kind', 'fantasy', 'wallColour', 'roofColour'])
 const DISTRICT: Control[] = [
+  { kind: 'choice', path: 'ward', label: 'Характер', items: WARDS },
   { kind: 'slider', path: 'minFloors', label: 'Этажей на окраине', range: [1, 6], step: 1 }, { kind: 'slider', path: 'maxFloors', label: 'Этажей у площади', range: [1, 8], step: 1 },
   { ...share('stone', 'Каменные дома'), range: [0, 1] } as Control, { ...share('timber', 'Дома с фахверком'), range: [0, 1] } as Control,
   { ...share('brick', 'Кирпичные дома'), range: [0, 1] } as Control, { ...share('logs', 'Срубы'), range: [0, 1] } as Control, { ...share('planks', 'Дощатые дома'), range: [0, 1] } as Control, { kind: 'choice', path: 'openings', label: 'Окна и двери', items: CHOICES.openings },
@@ -63,7 +65,7 @@ export class Card {
       set: (k, v) => this.change('houses', String(this.id), k, v), changed: k => k in this.houseEdit(), clear: k => this.change('houses', String(this.id), k, undefined),
     })
     const district = new Form({
-      get: k => { const o = source.options(), e = this.districtEdit(); return k === 'roof' ? e.roof ?? '' : ({ ...districtBuildings(o.buildings, e), workshops: e.workshops ?? o.trades.workshops, shops: e.shops ?? o.trades.shops, things: e.things ?? 1, fantasy: e.fantasy ?? o.fantasy.degree } as Record<string, unknown>)[k] },
+      get: k => { const o = source.options(), e = this.districtEdit(), ward = e.ward ?? source.info()?.districts[Number(this.district())]?.ward ?? 'plain', look = districtLook(o, ward, e); return k === 'roof' ? e.roof ?? '' : ({ ...look.buildings, ward, workshops: look.workshops, shops: look.shops, things: e.things ?? 1, fantasy: e.fantasy ?? o.fantasy.degree } as Record<string, unknown>)[k] },
       set: (k, v) => this.change('districts', this.district(), k, v === '' ? undefined : v), changed: k => k in this.districtEdit(), clear: k => this.change('districts', this.district(), k, undefined),
     })
     this.forms = [house, district]
@@ -110,7 +112,7 @@ export class Card {
     if (!plot || !fact) return
     const kind = this.houseEdit().kind ?? fact.kind, grand = isLandmark(kind), asked = this.houseEdit().roof
     this.title.textContent = KINDS[kind].title
-    this.place.textContent = [this.source.info()!.districts[plot.district] ?? 'Предместья', fact.floors ? plural(fact.floors, 'этаж', 'этажа', 'этажей') : ''].filter(Boolean).join(', ')
+    this.place.textContent = [this.source.info()!.districts[plot.district]?.name ?? 'Предместья', fact.floors ? plural(fact.floors, 'этаж', 'этажа', 'этажей') : ''].filter(Boolean).join(', ')
     this.tabs.forEach((t, i) => t.setAttribute('aria-pressed', String(i === this.tab)))
     this.pages.forEach((p, i) => { p.hidden = i !== this.tab })
     this.forms.forEach(f => f.refresh())

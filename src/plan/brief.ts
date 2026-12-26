@@ -1,4 +1,5 @@
 import type { Pt } from '../core/geom.ts'
+import { WARDS, type Ward } from '../core/wards.ts'
 
 /** Ready sets of dominants: what made people settle here. Any of them can be changed on its own. */
 export const SITES = [
@@ -107,12 +108,12 @@ export interface Brief extends Partial<Land> {
   density?: number
   houses?: number
   lanes?: number
-  /** Districts with a density of their own. A district is known by a point inside it, because numbers change with every edit. */
+  /** Districts with a density or inhabitants of their own. A district is known by a point inside it, because numbers change with every edit. */
   areas?: Area[]
   /** The only places where roads cross rivers. Without the list roads choose for themselves; an empty one means no bridges. */
   bridges?: Crossing[]
 }
-export interface Area { at: Pt; density: number }
+export interface Area { at: Pt; density?: number; ward?: Ward }
 export interface Crossing { at: Pt; /** Metres; without it the road decides. */ width?: number }
 export const CORES = [['lanes', 'Кривые улочки'], ['grid', 'Прямая античная сетка']] as const
 export const FABRIC = { density: [0.3, 2], houses: [0.7, 1.6], lanes: [0.7, 1.6] } as const
@@ -201,7 +202,11 @@ export function readBrief(v: unknown): Brief {
     for (const k of Object.keys(o)) if (!(k in all)) throw new BriefError(`${name}.${k}`, `неизвестно. Есть: ${Object.keys(all).join(', ')}.`)
     return Object.fromEntries(Object.entries(all).filter(([, x]) => x !== undefined))
   })
-  const areas = list('areas', MOST.areas)?.map((o, i): Area => ({ at: need(spot(o.at, `areas[${i}].at`), `areas[${i}].at`), density: need(number(o, 'density', FABRIC.density, `areas[${i}].density`), `areas[${i}].density`) }))
+  const areas = list('areas', MOST.areas)?.map((o, i): Area => {
+    const name = `areas[${i}]`, density = number(o, 'density', FABRIC.density, `${name}.density`), ward = among(o, 'ward', WARDS.map(([k]) => k), `${name}.ward`)
+    if (density === undefined && ward === undefined) throw new BriefError(name, 'нужна плотность density или характер ward.')
+    return { at: need(spot(o.at, `${name}.at`), `${name}.at`), ...(density === undefined ? {} : { density }), ...(ward ? { ward } : {}) }
+  })
   const bridges = list('bridges', MOST.bridges)?.map((o, i): Crossing => { const width = number(o, 'width', BRIDGE, `bridges[${i}].width`); return { at: need(spot(o.at, `bridges[${i}].at`), `bridges[${i}].at`), ...(width === undefined ? {} : { width }) } })
   if (v.widths !== undefined && !(Array.isArray(v.widths) && v.widths.length > 0 && v.widths.length < 3 && v.widths.every(n => typeof n === 'number' && n >= STREAM[0] && n <= STREAM[1]))) throw new BriefError('widths', `нужны одно или два числа от ${STREAM[0]} до ${STREAM[1]}: ширина реки и притока в метрах.`)
   const hand = number(v, 'hand', [-1, 1]), ground = number(v, 'ground', [50, 3000]), axis = number(v, 'axis', [-10, 10]), roomy = typeof v.roomy === 'number' ? number(v, 'roomy', [2, 6]) : flag('roomy')

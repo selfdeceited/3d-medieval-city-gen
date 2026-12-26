@@ -2,6 +2,7 @@ import type { Building, BuildingRole, City } from './city.ts'
 import { dist, lineDistance, segmentDistance, type Pt } from './geom.ts'
 import type { StyleOptions } from './options.ts'
 import { hash, Rng } from './random.ts'
+import type { Ward } from './wards.ts'
 
 export type Workshop = 'smithy' | 'carpenter' | 'pottery' | 'weaver' | 'tannery' | 'brewery' | 'mill'
 export type Shop = 'bakery' | 'butcher' | 'grocer' | 'tailor' | 'apothecary'
@@ -109,19 +110,25 @@ const WORKSHOPS: Record<Exclude<Workshop, 'mill'>, (p: Plot) => number> = {
 const SHOPS: Record<Shop, (p: Plot) => number> = { bakery: () => 1.2, butcher: () => 0.9, grocer: () => 1.2, tailor: p => 0.6 + p.h.centrality, apothecary: p => 0.35 + p.h.centrality * 0.5 }
 
 export type TradeShares = StyleOptions['trades']
+export interface DistrictTrades { workshops: number; shops: number; ward: Ward }
+
+/** Where the public buildings go when there is a choice. */
+const DRAWN: Partial<Record<CivicRule['kind'], Partial<Record<Ward, number>>>> = {
+  townhall: { merchant: 1 }, hospital: { poor: 0.4, rich: -0.5 }, school: { merchant: 0.5, rich: 0.5, poor: -0.5 }, warehouse: { port: 3, merchant: 1, rich: -2 }, bathhouse: { craft: 0.4 }, tavern: { port: 0.7, merchant: 0.4, craft: 0.2, rich: -0.8 }, stable: { rich: -1 }, mill: { rich: -2 },
+}
 
 /**
  * Gives every building its use. Raising a share only adds trades and never moves existing ones of that group.
- * `sharesOf` lets a district have shares of its own.
+ * `sharesOf` lets a district have shares of its own and tells who lives there.
  */
-export function assignKinds(city: City, seed: number, shares: TradeShares, sharesOf: (h: Building) => TradeShares = () => shares): Kind[] {
+export function assignKinds(city: City, seed: number, shares: TradeShares, sharesOf: (h: Building) => DistrictTrades = () => ({ ...shares, ward: 'plain' })): Kind[] {
   const kinds: Kind[] = city.houses.map(h => h.role), plots = plotsOf(city), n = plots.length, taken = new Set<number>()
   const gates = city.circuits.filter(c => c.role === 'city').reduce((s, c) => s + c.gates.length, 0)
   CIVIC.forEach(({ kind, count, apart, fit }, k) => {
     const base = count(n, gates), factor = kind === 'mill' ? Math.min(1, shares.workshops * 1e3) : shares.civic
     const wanted = base && factor > 0 ? Math.max(1, Math.round(base * factor)) : 0
     if (!wanted) return
-    const ranked = plots.map(p => ({ p, score: fit(p) + new Rng(seed, p.h.id, 40 + k).next() * 0.5 })).filter(r => r.score > no).sort((a, b) => b.score - a.score)
+    const ranked = plots.map(p => ({ p, score: fit(p) + (DRAWN[kind]?.[sharesOf(p.h).ward] ?? 0) + new Rng(seed, p.h.id, 40 + k).next() * 0.5 })).filter(r => r.score > no).sort((a, b) => b.score - a.score)
     const chosen: Pt[] = []
     for (const { p } of ranked) {
       if (chosen.length === wanted) break
@@ -134,15 +141,15 @@ export function assignKinds(city: City, seed: number, shares: TradeShares, share
   for (const p of plots) {
     if (taken.has(p.h.id) || p.front < 4 || p.street < 1.8) continue
     const s = sharesOf(p.h), r = new Rng(seed, p.h.id, 50), craft = r.next(), craftKind = r.next(), sell = r.next(), sellKind = r.next()
-    if (craft < s.workshops * (1.25 - 0.5 * p.h.centrality)) kinds[p.h.id] = choose(WORKSHOPS, p, craftKind, seed)
+    if (craft < s.workshops * (1.25 - 0.5 * p.h.centrality)) kinds[p.h.id] = choose(WORKSHOPS, p, craftKind, seed, s.ward === 'craft' ? 2.2 : 1)
     else if (sell < s.shops * (0.25 + 1.5 * p.h.centrality) * (p.street > 6 ? 1.4 : 1)) kinds[p.h.id] = choose(SHOPS, p, sellKind, seed)
   }
   return kinds
 }
 
-/** Weighted choice; each district favours some crafts, as real streets of weavers or butchers did. */
-function choose<K extends Trade>(from: Record<K, (p: Plot) => number>, p: Plot, t: number, seed: number): K {
-  const names = Object.keys(from) as K[], weights = names.map((k, i) => from[k](p) * (0.4 + (hash(seed, p.h.district, i, k.length) % 1000) / 600))
+/** Weighted choice; each district favours some crafts, as real streets of weavers or butchers did, the more so the stronger the `taste`. */
+function choose<K extends Trade>(from: Record<K, (p: Plot) => number>, p: Plot, t: number, seed: number, taste = 1): K {
+  const names = Object.keys(from) as K[], weights = names.map((k, i) => from[k](p) * (0.4 + (hash(seed, p.h.district, i, k.length) % 1000) / 600) ** taste)
   let left = t * weights.reduce((a, b) => a + b, 0)
   return names[weights.findIndex(w => (left -= w) < 0)] ?? names[0]!
 }

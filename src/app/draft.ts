@@ -3,6 +3,7 @@ import { BRIDGE, FABRIC, HILL, ISLE, STREAM } from '../plan/brief.ts'
 import type { Change, Edit, PlaceKind } from '../plan/edit.ts'
 import { el } from './form.ts'
 import type { Shown } from './plans.worker.ts'
+import { WARDS, WARD_TITLES, type Ward } from '../core/wards.ts'
 
 /** Icons in a box of 16, drawn with lines. */
 const ICON: Record<PlaceKind, string> = {
@@ -122,7 +123,7 @@ export function edit({ shown, picture, send, selected, focus }: Host): Editor {
     canvas.querySelectorAll<SVGElement>('[data-district]').forEach(e => e.classList.toggle('chosen', e.dataset.district === id))
     document.querySelectorAll<HTMLElement>('.districts button').forEach(e => e.setAttribute('aria-pressed', String(e.dataset.id === id)))
   }
-  /** A district has only its density to change. */
+  /** A district has its inhabitants and its density to change. */
   function quarter(id: string): void {
     const d = shown.districts.find(o => o.id === id)
     if (!d) { choose(null); return }
@@ -131,14 +132,17 @@ export function edit({ shown, picture, send, selected, focus }: Host): Editor {
     tell(d.density !== null)
     i.oninput = () => tell(true)
     i.onchange = () => void run({ do: 'set', key, to: { density: i.valueAsNumber / 100 } }, key)
-    place.replaceChildren(el('h3', {}, `Район ${id}`), el('label', { className: 'slider' }, el('span', {}, 'Плотность района'), out, i), el('p', { className: 'note' }, 'Своя плотность не меняется вместе с общей.'),
+    const who = el('select', { id: 'district-ward' }, el('option', { value: '' }, d.chosen ? 'По месту' : `По месту: ${WARD_TITLES[d.ward].toLowerCase()}`), ...WARDS.map(([k, t]) => el('option', { value: k }, t)))
+    who.value = d.chosen ? d.ward : ''
+    who.onchange = () => void run({ do: 'set', key, to: { ward: who.value ? (who.value as Ward) : null } }, key)
+    place.replaceChildren(el('h3', {}, `Район ${id}`), el('label', { className: 'field' }, el('span', {}, 'Характер'), who), el('label', { className: 'slider' }, el('span', {}, 'Плотность района'), out, i), el('p', { className: 'note' }, 'Своя плотность не меняется вместе с общей.'),
       ...(d.density === null ? [] : [el('button', { type: 'button', id: 'as-town', onclick: () => void run({ do: 'set', key, to: { density: null } }, key) }, 'Как в городе')]))
   }
 
   function panel(): void {
     if (selected?.startsWith('district:')) { quarter(selected.slice(9)); return }
     const p = places.find(o => o.key === selected)
-    if (!p) { place.replaceChildren(el('p', { className: 'note' }, 'Метки на плане можно перетаскивать. Нажмите на метку, чтобы изменить её или удалить. Щелчок по району открывает его плотность.')); return }
+    if (!p) { place.replaceChildren(el('p', { className: 'note' }, 'Метки на плане можно перетаскивать. Нажмите на метку, чтобы изменить её или удалить. Щелчок по району открывает его характер и плотность.')); return }
     const set = (to: Change) => void run({ do: 'set', key: p.key, to }, p.key), rows: HTMLElement[] = []
     const slider = (label: string, value: number, [min, max]: readonly [number, number], show: (v: number) => string, to: (v: number) => Change, log = false) => {
       const f = (v: number) => (log ? Math.log(v) : v), out = el('output', {}, show(value)), i = el('input', { type: 'range', min: String(f(min)), max: String(f(max)), step: log ? '0.01' : '1' }), read = () => { const v = log ? Math.exp(i.valueAsNumber) : i.valueAsNumber; return v < 1 ? Math.round(v * 100) / 100 : v < 5 ? Math.round(v * 10) / 10 : Math.round(v) }

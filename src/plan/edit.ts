@@ -1,4 +1,5 @@
 import { dist, type Pt } from '../core/geom.ts'
+import type { Ward } from '../core/wards.ts'
 import { describeIssue } from './anchors.ts'
 import { BriefError, hectares, MOST, NUCLEI, readBrief, type Brief, type Crossing, type Hill, type Isle, type NucleusKind, type Pin, type Pinned, type Stream, type Walls } from './brief.ts'
 import { districtAt, heartOf } from './districts.ts'
@@ -30,7 +31,7 @@ export interface Place {
   line?: Pt[]
 }
 
-export interface Change { name?: string; stage?: number; share?: number; open?: boolean; radius?: number; height?: number; width?: number; /** Of a district, `district:1-3`; null gives back the one of the town. */ density?: number | null }
+export interface Change { name?: string; stage?: number; share?: number; open?: boolean; radius?: number; height?: number; width?: number; /** Of a district, `district:1-3`; null gives back the one of the town. */ density?: number | null; /** Who lives in a district; null lets its place decide. */ ward?: Ward | null }
 export type Edit =
   | { do: 'move'; key: string; at: Pt }
   | { do: 'add'; kind: PlaceKind; at?: Pt; /** For a river. */ line?: Pt[] }
@@ -133,9 +134,11 @@ function change(p: Plan, e: Edit): unknown {
 
   if (what === 'district') {
     const d = p.districts.find(o => o.id === rest[0]) ?? lost(), to = 'to' in e && e.do === 'set' ? e.to : null
-    if (!to || to.density === undefined || Object.keys(to).length > 1) throw new EditError('У района можно менять только плотность: density.')
-    const areas = (b.areas ?? []).filter(a => districtAt(p.districts, a.at) !== d), own = to.density
-    return { ...b, areas: own === null ? areas : [...areas, { at: heartOf(d.shape).map(Math.round), density: own }] }
+    if (!to || !Object.keys(to).length || Object.keys(to).some(o => o !== 'density' && o !== 'ward')) throw new EditError('У района можно менять плотность density и характер ward.')
+    const own: { density?: number | null; ward?: Ward | null } = {}, areas = (b.areas ?? []).filter(a => districtAt(p.districts, a.at) !== d || !Object.assign(own, a))
+    Object.assign(own, to)
+    const kept = Object.fromEntries(Object.entries({ density: own.density, ward: own.ward }).filter(([, x]) => x !== null && x !== undefined))
+    return { ...b, areas: Object.keys(kept).length ? [...areas, { at: heartOf(d.shape).map(Math.round), ...kept }] : areas }
   }
   if (what === 'bridge' || (e.do === 'add' && e.kind === 'bridge')) {
     const bridges = [...crossingsOf(p)], spot = (at: Pt | undefined, but = -1): Pt => {

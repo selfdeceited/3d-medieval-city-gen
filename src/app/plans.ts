@@ -1,6 +1,8 @@
 import { BriefError, CORES, defaultBrief, FABRIC, landOf, readBrief, RELIEFS, RIVERS, SEAS, SIDES, SITES, WALLS, type Brief, type Land, type Pinned, type Side } from '../plan/brief.ts'
 import { TOWNS } from '../plan/towns.ts'
 import type { DistrictKind } from '../plan/districts.ts'
+import { WARD_COLOURS } from '../plan/draw.ts'
+import { WARD_TITLES, type Ward } from '../core/wards.ts'
 import type { Edit } from '../plan/edit.ts'
 import { edit, type Editor } from './draft.ts'
 import { el, plural } from './form.ts'
@@ -74,6 +76,7 @@ function ask(b: Brief, change?: Edit): Promise<PlanAnswer> {
 }
 
 const hectares = (v: number) => `${v < 10 ? v.toFixed(1).replace('.', ',') : Math.round(v)} га`
+const swatch = (w: Ward) => { const i = el('i', { className: 'swatch' }); i.style.background = WARD_COLOURS[w]; return i }
 const facts = ({ facts: f }: Shown) => [hectares(f.hectares), f.wall ? `стена ${(f.wall / 1000).toFixed(1).replace('.', ',')} км` : 'без стен', plural(f.districts, 'район', 'района', 'районов')].join(', ')
 let round = 0
 async function show(): Promise<void> {
@@ -127,7 +130,7 @@ async function showOne(mine: number): Promise<void> {
   picture.innerHTML = a.large
   const ages = ['Первая эпоха', 'Вторая эпоха', 'Третья эпоха'], centres = el('ul', { className: 'centres' }, ...a.nuclei.map(n => el('li', {}, el('span', {}, n.name), el('span', {}, ages[n.stage - 1]!))))
   const list = el('ul', { className: 'districts' }, ...a.districts.map(d => {
-    const b: HTMLButtonElement = el('button', { type: 'button', onclick: () => editor?.choose(b.getAttribute('aria-pressed') === 'true' ? null : `district:${d.id}`) }, el('b', {}, d.id), el('span', {}, KIND[d.kind] + (d.density === null ? '' : `, плотность ${Math.round(d.density * 100)}%`)), el('span', {}, hectares(d.hectares)))
+    const b: HTMLButtonElement = el('button', { type: 'button', onclick: () => editor?.choose(b.getAttribute('aria-pressed') === 'true' ? null : `district:${d.id}`) }, el('b', {}, d.id), el('span', {}, swatch(d.ward), WARD_TITLES[d.ward], el('small', {}, KIND[d.kind] + (d.density === null ? '' : `, плотность ${Math.round(d.density * 100)}%`))), el('span', {}, hectares(d.hectares)))
     b.dataset.id = d.id
     b.setAttribute('aria-pressed', String(pick.key === `district:${d.id}`))
     return el('li', { onmouseenter: () => mark(d.id, true), onmouseleave: () => mark(d.id, false) }, b)

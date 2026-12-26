@@ -1,7 +1,8 @@
 import type { Building, City } from './city.ts'
 import type { Gables, Openings, RoofCover, RoofType, StyleOptions } from './options.ts'
 import type { Thing } from './things.ts'
-import { assignKinds, type Kind } from './trades.ts'
+import { assignKinds, type DistrictTrades, type Kind } from './trades.ts'
+import { wardLook, type Ward, type WardLook } from './wards.ts'
 
 export type WallKind = 'plaster' | 'timber' | 'stone' | 'brick' | 'planks' | 'logs'
 
@@ -22,6 +23,8 @@ export interface HouseEdit {
 
 /** Changes to all buildings of a district. */
 export interface DistrictEdit {
+  /** Who lives here, instead of what the map says. */
+  ward?: Ward
   minFloors?: number
   maxFloors?: number
   stone?: number
@@ -57,17 +60,23 @@ export function edited<T extends object>(all: Record<string, T>, id: string, fie
   return out
 }
 
-export function districtBuildings(o: StyleOptions['buildings'], e: DistrictEdit | undefined): StyleOptions['buildings'] {
-  if (!e) return o
-  const { roof, workshops: _w, shops: _s, things: _t, fantasy: _f, ...rest } = e
-  return { ...o, ...rest, roofs: roof ? { gable: 0, hip: 0, pyramid: 0, flat: 0, [roof]: 1 } : o.roofs }
+export const wardIn = (city: Pick<City, 'districts'>, district: number, edits: Edits): Ward => edits.districts[district]?.ward ?? city.districts[district]?.ward ?? 'plain'
+
+/** How a district looks: the options of the city, shifted by who lives there, then by its own edits. */
+export function districtLook(o: Pick<StyleOptions, 'buildings' | 'trades'>, ward: Ward, e: DistrictEdit | undefined): WardLook {
+  const look = wardLook(o, ward)
+  if (!e) return look
+  const { ward: _, roof, workshops = look.workshops, shops = look.shops, things = 1, fantasy: _f, ...rest } = e
+  return { buildings: { ...look.buildings, ...rest, roofs: roof ? { gable: 0, hip: 0, pyramid: 0, flat: 0, [roof]: 1 } : look.buildings.roofs }, workshops, shops, things: look.things * things, thatch: rest.roofCover || rest.roofColours ? 0 : look.thatch }
 }
 
 export function kindsOf(city: City, o: StyleOptions, edits: Edits): Kind[] {
-  const kinds = assignKinds(city, o.seed, o.trades, (h: Building) => {
-    const e = edits.districts[h.district]
-    return e ? { ...o.trades, workshops: e.workshops ?? o.trades.workshops, shops: e.shops ?? o.trades.shops } : o.trades
-  })
+  const known = new Map<number, DistrictTrades>(), tradesOf = (h: Building): DistrictTrades => {
+    let t = known.get(h.district)
+    if (!t) { const ward = wardIn(city, h.district, edits), { workshops, shops } = districtLook(o, ward, edits.districts[h.district]); known.set(h.district, (t = { workshops, shops, ward: o.buildings.wards ? ward : 'plain' })) }
+    return t
+  }
+  const kinds = assignKinds(city, o.seed, o.trades, tradesOf)
   for (const [id, e] of Object.entries(edits.houses)) if (e.kind && Number(id) in kinds) kinds[Number(id)] = e.kind
   return kinds
 }

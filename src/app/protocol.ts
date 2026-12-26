@@ -9,6 +9,7 @@ import type { StyleOptions } from '../core/options.ts'
 import type { StreetMask } from '../core/streets.ts'
 import type { PlacedThing } from '../core/things.ts'
 import type { Goal } from '../build/things/guide.ts'
+import type { Ward } from '../core/wards.ts'
 
 /** Outline of a building for picking; `door` is the middle of its street wall and `front` points away from it. The index is the building id. */
 export interface Plot { ring: Ring; centre: Pt; door: Pt; front: Pt; district: number; role: BuildingRole }
@@ -16,7 +17,7 @@ export interface Plot { ring: Ring; centre: Pt; door: Pt; front: Pt; district: n
 export interface CityInfo {
   name: string
   buildings: number
-  districts: string[]
+  districts: { name: string; ward: Ward }[]
   extent: Box
   centre: Pt
   /** Radius around `centre` that holds the built-up area. */

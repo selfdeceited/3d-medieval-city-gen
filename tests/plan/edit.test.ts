@@ -13,14 +13,12 @@ const at = (p: Plan, key: string): Pt => placesOf(p).find(o => o.key === key)!.a
 const moved = (a: Plan, b: Plan) => placesOf(b).filter(o => { const old = placesOf(a).find(q => q.key === o.key); return old && !o.line && dist(old.at, o.at) > 0.01 }).map(o => o.key)
 
 describe('a settled draft', () => {
-  it('is the same town', () => {
-    for (const b of [{ site: 'mouth', seed: 3, epochs: 3 }, { site: 'straits', seed: 2, population: 6000 }, { site: 'loop', seed: 5, walls: 'full' }, { site: 'bowl', seed: 8, centres: 4, epochs: 3 }, { site: 'ford', seed: 4, nuclei: [{ kind: 'market' }, { kind: 'planned', apart: true, side: 'n' }] }]) {
-      const p = buildPlan(readBrief(b)), again = buildPlan(settle(p))
-      expect(drawPlan(again, { labels: true }), JSON.stringify(b)).toBe(drawPlan(p, { labels: true }))
-      expect(settle(again)).toEqual(settle(p))
-      // It survives an address.
-      expect(readBrief(JSON.parse(JSON.stringify(settle(p))))).toEqual(settle(p))
-    }
+  it.each<object>([{ site: 'mouth', seed: 3, epochs: 3 }, { site: 'straits', seed: 2, population: 6000 }, { site: 'loop', seed: 5, walls: 'full' }, { site: 'bowl', seed: 8, centres: 4, epochs: 3 }, { site: 'ford', seed: 4, nuclei: [{ kind: 'market' }, { kind: 'planned', apart: true, side: 'n' }] }])('is the same town: %j', b => {
+    const p = buildPlan(readBrief(b)), again = buildPlan(settle(p))
+    expect(drawPlan(again, { labels: true }), JSON.stringify(b)).toBe(drawPlan(p, { labels: true }))
+    expect(settle(again)).toEqual(settle(p))
+    // It survives an address.
+    expect(readBrief(JSON.parse(JSON.stringify(settle(p))))).toEqual(settle(p))
   })
 })
 

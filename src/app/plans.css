@@ -42,6 +42,8 @@ main { padding: 22px; min-width: 0; }
 .districts li { margin: 0 -6px; }
 .districts button { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; width: 100%; padding: 4px 6px; text-align: left; background: none; border-color: transparent; border-radius: 5px; }
 .districts button:hover { background: var(--ink-2); }
+.districts small { display: block; opacity: 0.75; font-size: 0.86em; }
+.swatch { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; }
 .districts button[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); }
 .picture .marked { fill: #7cc4b0; fill-opacity: 1; }
 .picture .chosen { fill: #7cc4b0; fill-opacity: 1; stroke: #1f6d5b; stroke-width: 4; }

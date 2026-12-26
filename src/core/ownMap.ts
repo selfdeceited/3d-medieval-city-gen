@@ -1,5 +1,6 @@
 import type { Bridge, BuildingRole, Given, Line, RawCity, WallCircuit } from './city.ts'
 import { signedArea, type Pt, type Ring } from './geom.ts'
+import { isWard } from './wards.ts'
 
 /** Our own maps. They hold what an MFCG export leaves to guesswork: roles, street walls, gates, heights. */
 export const MAP_FORMAT = 'city-upscale-3d-map', MAP_VERSION = 1
@@ -32,7 +33,7 @@ export function readMap(v: unknown, name: string, fail: (reason: string) => neve
   const whole = (o: Json, k: string, n: number, min: number, max: (i: number) => number): number[] => { const l = list(o, k); need(l.length === n, `в ${k} не столько же записей, сколько зданий`); return l.map((x, i) => { need(Number.isInteger(x), k); return num(x, k, min, max(i)) }) }
   const buildings = rings(v, 'buildings'), n = buildings.length
   need(n > 0, 'в ней нет зданий')
-  const districts = list(v, 'districts').map(d => (isObject(d) ? { name: String(d.name ?? '').slice(0, 80), ring: ring(d.ring, 'districts') } : fail('Карта города повреждена: districts.')))
+  const districts = list(v, 'districts').map(d => (isObject(d) ? { name: String(d.name ?? '').slice(0, 80), ring: ring(d.ring, 'districts'), ...(isWard(d.ward) ? { ward: d.ward } : {}) } : fail('Карта города повреждена: districts.')))
   const roles = list(own, 'roles').map(r => { need(ROLES.includes(r as BuildingRole), 'неизвестная роль здания'); return r as BuildingRole })
   need(roles.length === n, 'ролей не столько же, сколько зданий')
   const land = isObject(own.land) ? own.land : fail('Карта города повреждена: нет высот.'), nx = num(land.nx, 'land', 2, 4000), ny = num(land.ny, 'land', 2, 4000), heights = list(land, 'heights')

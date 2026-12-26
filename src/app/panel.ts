@@ -17,6 +17,7 @@ const GROUPS: { id?: string; title: string; open?: boolean; controls: Control[] 
   ] },
   {
     title: 'Дома', open: true, controls: [
+      share('buildings.wards', 'Различие районов'),
       factor('buildings.heightScale', 'Высота этажа'),
       { kind: 'slider', path: 'buildings.minFloors', label: 'Этажей на окраине', step: 1 },
       { kind: 'slider', path: 'buildings.maxFloors', label: 'Этажей у площади', step: 1 },

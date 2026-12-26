@@ -52,7 +52,7 @@ function load(id: number, name: string, text: string): void {
   send({
     type: 'loaded', id, grid: shape,
     info: {
-      name, buildings: city.houses.length, districts: city.districts.map(d => d.name), extent: city.extent,
+      name, buildings: city.houses.length, districts: city.districts.map(d => ({ name: d.name, ward: d.ward ?? 'plain' })), extent: city.extent,
       centre: city.centre, radius: reach[Math.floor(reach.length * 0.95)]! + 20, roadWidth: city.roadWidth, citadel: city.citadel !== null, lanes: !!city.given, sea: city.water.length > 0, wet: city.water.length > 0 || city.rivers.length > 0, flow,
       plots: city.houses.map(h => {
         const { ring, edges } = tidy(h.ring, h.edges), k = Math.max(0, doorEdge(ring, edges)), a = ring[k]!, b = ring[(k + 1) % ring.length]!
@@ -110,8 +110,8 @@ async function buildModels({ id, options, edits, paint, fresh, tiled }: Extract<
 /** Things for the current look of the city; null when they stay as they are. */
 async function layThings({ options, edits, fresh }: Extract<Request, { type: 'build' }>, mine: Current): Promise<{ list: PlacedThing[]; goals: Goal[] } | null> {
   const { city, grid, masks } = mine, { ground, kinds } = mine.last!, { seed, land, fantasy, environment: { relief, trees, flora, goods } } = options
-  const layerKey = JSON.stringify([seed, relief, land, options.roads.width]), districts = Object.entries(edits.districts).map(([k, e]) => [k, e.things ?? 1, e.fantasy]).filter(([, n, f]) => n !== 1 || f !== undefined), tales = Object.entries(edits.houses).flatMap(([k, e]) => (e.fantasy === undefined ? [] : [[k, e.fantasy]]))
-  const laid = JSON.stringify([layerKey, trees, flora, goods, fantasy, tales, options.things, edits.places, districts, kinds])
+  const layerKey = JSON.stringify([seed, relief, land, options.roads.width]), districts = Object.entries(edits.districts).map(([k, e]) => [k, e.things ?? 1, e.fantasy, e.ward]).filter(([, n, f, w]) => n !== 1 || f !== undefined || w), tales = Object.entries(edits.houses).flatMap(([k, e]) => (e.fantasy === undefined ? [] : [[k, e.fantasy]]))
+  const laid = JSON.stringify([layerKey, trees, flora, goods, fantasy, tales, options.things, options.buildings.wards, edits.places, districts, kinds])
   if (laid === mine.laid && !fresh) return null
   if (!mine.layer || mine.layerKey !== layerKey) {
     const ways = new Ways((await masks)[0], townBox(grid))

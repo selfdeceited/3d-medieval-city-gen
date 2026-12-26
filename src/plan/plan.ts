@@ -8,6 +8,7 @@ import { areaOf, cut, lengthOf, type Shape } from './poly.ts'
 import { findBridges, layRoads, type Bridge, type Ferry, type Road } from './roads.ts'
 import { makeSite, type Site } from './site.ts'
 import { buildTown, type Gate, type Wall } from './town.ts'
+import { wardsOf } from './wards.ts'
 
 export interface Harbour extends Quay { piers: (readonly [Pt, Pt])[] }
 
@@ -54,6 +55,7 @@ export function buildPlan(brief: Brief): Plan {
   const overseas = anchors.roots.slice(1)
   if (ferries.length < overseas.length) anchors.issues.push({ what: overseas.at(-1)!.kind, reason: 'туда не проложить переправу.', hard: true })
   const { stages, castle, market, squares, axis, walls, towers, gates, rings } = town
+  for (const [d, ward] of wardsOf({ site, brief, districts, market, castle, gates, harbours, nuclei: anchors.nuclei, stages })) d.ward = ward
   return {
     brief, site, anchors, axis, roads, bridges: findBridges(site, roads, brief.bridges, anchors.links.spots), ferries, nuclei: anchors.nuclei, market, squares, castle, castleGate: keep?.gate ?? null, harbours, stages, walls, towers, gates, rings, districts, issues: anchors.issues,
     facts: { population: brief.population, hectares: (areaOf(land) + town.suburbs.reduce((s, o) => s + areaOf(o), 0)) / 1e4, wall: walls.reduce((s, w) => s + lengthOf(w.line), 0), gates: gates.length, districts: districts.length },

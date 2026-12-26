@@ -1,4 +1,5 @@
 import type { Box, Pt, Ring } from './geom.ts'
+import type { Ward } from './wards.ts'
 
 export interface Line { pts: readonly Pt[]; width: number; /** A side lane too narrow for carts. */ foot?: boolean }
 
@@ -20,7 +21,8 @@ export interface RawCity {
   greens: Ring[]
   fields: Ring[]
   trees: Pt[]
-  districts: { name: string; ring: Ring }[]
+  /** An MFCG export does not tell who lives where. */
+  districts: { name: string; ring: Ring; ward?: Ward }[]
   water: Ring[]
   /** Only in our own maps; an MFCG export leaves all of this to be worked out. */
   given?: Given

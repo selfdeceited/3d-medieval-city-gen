@@ -3,6 +3,7 @@ import { CHOICES, defaultOptions, LIMITS, type StyleOptions } from './options.ts
 import { CityFormatError } from './parse.ts'
 import { isPlace, isThing, MOST_THINGS, type Thing } from './things.ts'
 import { isKind } from './trades.ts'
+import { isWard } from './wards.ts'
 
 /** A city with everything the user did to it. The map is stored inside, so building ids stay valid. */
 export interface Project {
@@ -101,7 +102,7 @@ export function cleanEdits(v: unknown): Edits {
       wallColour: colour(e.wallColour), roofColour: colour(e.roofColour),
     })) as Record<string, HouseEdit>,
     districts: clean(given.districts, (e): { [K in keyof DistrictEdit]: DistrictEdit[K] | undefined } => ({
-      minFloors: whole(e.minFloors, 6), maxFloors: whole(e.maxFloors, 8), stone: number(e.stone, 0, 1), brick: number(e.brick, 0, 1), logs: number(e.logs, 0, 1), planks: number(e.planks, 0, 1), openings: among(CHOICES.openings, e.openings), fantasy: number(e.fantasy, 0, 1), timber: number(e.timber, 0, 1), roof: among(CHOICES.roof, e.roof), roofCover: among(CHOICES.cover, e.roofCover),
+      ward: isWard(e.ward) ? e.ward : undefined, minFloors: whole(e.minFloors, 6), maxFloors: whole(e.maxFloors, 8), stone: number(e.stone, 0, 1), brick: number(e.brick, 0, 1), logs: number(e.logs, 0, 1), planks: number(e.planks, 0, 1), openings: among(CHOICES.openings, e.openings), fantasy: number(e.fantasy, 0, 1), timber: number(e.timber, 0, 1), roof: among(CHOICES.roof, e.roof), roofCover: among(CHOICES.cover, e.roofCover),
       wallColours: colours(e.wallColours), roofColours: colours(e.roofColours), workshops: number(e.workshops, 0, 0.6), shops: number(e.shops, 0, 0.6), things: number(e.things, 0, 2),
     })) as Record<string, DistrictEdit>,
     places: cleanPlaces(given.places),

@@ -26,7 +26,7 @@ export function mapOf(p: Plan, name: string, w: Fabric = weave(p)): OwnMap {
     name, version: '', roadWidth: ROAD, riverWidth: Math.max(5, ...site.rivers.map(r => r.width)), wallThickness: WALL, towerRadius: TOWER,
     roads: main.map(r => ({ pts: r.line, width: WIDTH[r.kind] })).filter(r => r.pts.length > 1),
     walls, rivers: site.rivers.map(r => ({ pts: r.line, width: r.width })), planks: piers, buildings: w.houses.map(h => h.ring), prisms: [], squares: [p.market, ...p.squares], greens: [], fields: w.fields, trees: [], water: sea,
-    districts: p.districts.map(d => ({ name: `${TITLES[d.kind]} ${d.id}`, ring: pieces(d.shape).sort((a, b) => areaOf(b) - areaOf(a))[0]![0]! })),
+    districts: p.districts.map(d => ({ name: `${TITLES[d.kind]} ${d.id}`, ward: d.ward, ring: pieces(d.shape).sort((a, b) => areaOf(b) - areaOf(a))[0]![0]! })),
     given: {
       roles: w.houses.map(h => h.role), fronts: w.houses.map(h => h.front), homes: w.houses.map(h => id.get(h.district) ?? -1),
       lanes: [...p.roads.filter(r => !isMain(r)).map(r => ({ pts: r.line, width: WIDTH[r.kind], foot: r.kind === 'lane' })), ...w.lanes.map(l => ({ pts: l.line, width: l.width, foot: true }))],

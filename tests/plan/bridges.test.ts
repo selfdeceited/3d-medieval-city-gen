@@ -47,6 +47,6 @@ describe('edits of bridges and districts', () => {
     const loose = applyEdit(q, { do: 'town', to: { density: 0.5 } })
     expect(of(weave(loose), true)).toEqual(of(b, true))
     expect(weave(applyEdit(q, { do: 'set', key: `district:${d.id}`, to: { density: null } })).houses).toEqual(a.houses)
-    expect(() => applyEdit(bay, { do: 'remove', key: `district:${d.id}` })).toThrow(/только плотность/)
+    expect(() => applyEdit(bay, { do: 'remove', key: `district:${d.id}` })).toThrow(/плотность density/)
   })
 })

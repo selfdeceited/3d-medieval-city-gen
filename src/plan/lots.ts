@@ -3,7 +3,7 @@ import { Rng } from '../core/random.ts'
 import type { Block } from './blocks.ts'
 import { middle } from './districts.ts'
 import { blunt, boxOf, keep, left, skewed, slice, span, standing } from './faces.ts'
-import { cut, join, pieces, simplify } from './poly.ts'
+import { areaOf, common, cut, join, pieces, simplify } from './poly.ts'
 
 export type HouseRole = 'house' | 'church' | 'cathedral' | 'castle'
 /** `front` is the number of the wall that faces the street, or -1. */
@@ -104,9 +104,10 @@ export function makeLots(block: Block, habits: Habits, isStreet: (at: Pt) => boo
   }
   parcel(block.ring, 0)
   // A bent block leaves tongues of land behind the cuts; they get owners too.
-  const whole = signedArea(block.ring)
+  const whole = signedArea(block.ring), first = out.length
   if (whole - out.reduce((t, l) => t + signedArea(l.ring), 0) > 40) for (const piece of pieces(cut([block.ring], join([], ...out.map(l => [l.ring]))))) if (piece.length < 2 && signedArea(piece[0]!) > 40) parcel(simplify(piece[0]!, 0.05, true), 4)
-  return out
+  // A cut through a hollow piece may fold it over its neighbours.
+  return out.filter((l, i) => i < first || !out.some((o, k) => k < i && areaOf(common([o.ring], [l.ring])) > 2))
 }
 
 /** The house on a lot: the lot itself, cut at the depth of the house, so that neighbours share a wall. Null leaves a garden. */
