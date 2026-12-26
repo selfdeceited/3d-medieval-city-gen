@@ -11,7 +11,7 @@ await Promise.all(shots.map(async s => {
   const i = s.indexOf('='), name = s.slice(0, i), page = await browser.newPage({ viewport: { width: 1600, height: 900 } })
   page.on('console', m => { if (m.type() === 'error' || (m.type() === 'warning' && !m.text().includes('GPU stall'))) console.log(`[${name}] ${m.type()}: ${m.text().slice(0, 600)}`) })
   page.on('pageerror', e => { failed = true; console.log(`[${name}] pageerror: ${e.message}`) })
-  await page.goto(`${base}?${s.slice(i + 1)}`)
+  await page.goto(`${base}?${process.env.UI ? "" : "bare&"}${s.slice(i + 1)}`)
   try {
     await page.waitForFunction('window.built', null, { timeout: 40000 })
     await page.waitForTimeout(400)

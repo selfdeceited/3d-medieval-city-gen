@@ -1,0 +1,76 @@
+import { nameFromFile } from '../core/parse.ts'
+import { checkRequest, parseLink, randomSeed, type CityRequest } from '../core/request.ts'
+import type { FetchedCity } from '../server/bridge.ts'
+
+export interface Source { name: string; text: string; seed?: number }
+
+export const SAMPLES = [
+  { file: 'blackgrove', title: 'Blackgrove, 58 зданий' },
+  { file: 'lowfair', title: 'Lowfair, 480 зданий' },
+  { file: 'ashhill', title: 'Ashhill, 3780 зданий' },
+]
+
+export async function sample(file: string): Promise<Source> {
+  const r = await fetch(`/samples/${file}.json`)
+  if (!r.ok) throw new Error('Пример не найден.')
+  return { name: nameFromFile(file), text: await r.text() }
+}
+
+export async function fromFile(file: File): Promise<Source> { return { name: nameFromFile(file.name), text: await file.text() } }
+
+/** Asks the local bridge to get a city from the MFCG page. */
+export async function fromGenerator(request: CityRequest): Promise<Source> {
+  const offline = 'Мост к генератору не отвечает. Запустите приложение командой npm start или откройте город из файла.'
+  let response: Response, body: Partial<FetchedCity> & { error?: string }
+  try {
+    response = await fetch('/api/mfcg', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request) })
+    body = await response.json() as typeof body
+  } catch { throw new Error(offline) }
+  if (!response.ok || !body.text) throw new Error(body.error ? `${body.error} Файлы и примеры доступны и без генератора.` : offline)
+  return { name: request.name ?? nameFromFile(body.file ?? ''), text: body.text, seed: request.seed }
+}
+
+/** The dialog closes only when the chosen city was really loaded; otherwise it shows the reason. */
+export function cityDialog(open: (s: Promise<Source>) => Promise<void>): HTMLDialogElement {
+  const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!
+  const dialog = $<HTMLDialogElement>('#city-dialog'), error = $('#dialog-error'), generate = $<HTMLFormElement>('#generate'), link = $<HTMLFormElement>('#by-link')
+  const file = $<HTMLInputElement>('#file')
+  let running = false
+
+  async function run(source: () => Promise<Source>, button?: HTMLButtonElement, label?: string): Promise<void> {
+    if (running) return
+    running = true
+    error.textContent = ''
+    const text = button?.textContent ?? ''
+    if (button) { button.disabled = true; if (label) button.textContent = label }
+    try { await open(source()); dialog.close() } catch (e) { error.textContent = (e as Error).message } finally {
+      running = false
+      if (button) { button.disabled = false; button.textContent = text }
+    }
+  }
+
+  generate.onsubmit = e => {
+    e.preventDefault()
+    const f = new FormData(generate), seed = String(f.get('seed')).trim()
+    void run(async () => fromGenerator(checkRequest({ seed: seed ? Number(seed) : randomSeed(), size: f.get('size'), features: f.getAll('feature'), name: f.get('name') })), generate.querySelector('button')!, 'Генератор рисует карту…')
+  }
+  link.onsubmit = e => {
+    e.preventDefault()
+    void run(async () => fromGenerator(parseLink(String(new FormData(link).get('link')))), link.querySelector('button')!, 'Открываю…')
+  }
+  file.onchange = () => {
+    const picked = file.files?.[0]
+    file.value = ''
+    if (picked) void run(() => fromFile(picked))
+  }
+  $('#samples').append(...SAMPLES.map(s => {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.textContent = s.title
+    b.onclick = () => void run(() => sample(s.file), b)
+    return b
+  }))
+  $('#close-city').onclick = () => dialog.close()
+  $('#open-city').onclick = () => { error.textContent = ''; dialog.showModal() }
+  return dialog
+}

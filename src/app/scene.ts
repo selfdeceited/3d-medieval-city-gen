@@ -34,6 +34,8 @@ export class CityScene {
   private info: CityInfo | null = null
   private hour = 15
   private dirty = true
+  /** Pixels on the right covered by the panel; the view is centred in what is left. */
+  private inset = 0
   private flight: { from: THREE.Vector3; to: THREE.Vector3; fromTarget: THREE.Vector3; toTarget: THREE.Vector3; start: number } | null = null
   onFrame: ((ms: number) => void) | null = null
 
@@ -82,6 +84,7 @@ export class CityScene {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5))
     this.renderer.setSize(w, h, false)
     this.camera.aspect = w / h
+    if (this.inset) this.camera.setViewOffset(w, h, this.inset / 2, 0, w, h); else this.camera.clearViewOffset()
     this.camera.updateProjectionMatrix()
     this.dirty = true
   }
@@ -129,7 +132,7 @@ export class CityScene {
       this.groundMaps?.all.dispose()
       this.groundMaps = { town: groundTexture(maps.town), all: groundTexture(maps.all) }
     }
-    this.land.traverse(o => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose() } })
+    this.land.traverse(o => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); const m = o.material as THREE.MeshStandardMaterial; m.normalMap?.dispose(); m.dispose() } })
     this.land.clear()
     this.land.add(...terrainMeshes(shape, heights, this.groundMaps!, options.environment.waterColour))
     this.dirty = true
@@ -149,6 +152,11 @@ export class CityScene {
     return mesh
   }
 
+  setInset(pixels: number): void {
+    this.inset = pixels
+    this.resize()
+  }
+
   setHour(hour: number): void {
     this.hour = hour
     this.dirty = true
@@ -159,7 +167,7 @@ export class CityScene {
     if (!this.info) return
     const { centre, radius } = this.info
     const target = new THREE.Vector3(centre[0], 0, -centre[1])
-    const fit = radius / Math.tan((this.camera.fov * Math.PI) / 360) / Math.min(1, this.camera.aspect)
+    const fit = radius / Math.tan((this.camera.fov * Math.PI) / 360) / Math.min(1, this.camera.aspect * (1 - this.inset / this.renderer.domElement.clientWidth))
     this.lookFrom(target.clone().add(new THREE.Vector3(-0.35, 0.72, 0.85).normalize().multiplyScalar(fit * 1.12)), target, animate)
     this.controls.maxDistance = fit * 3
   }

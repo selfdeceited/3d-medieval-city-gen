@@ -73,6 +73,7 @@ function strip(points: number[][]): THREE.BufferGeometry {
   let run = 0
   for (let i = 0; i + 1 < points.length; i++) {
     const [ax, ay, at, ab] = points[i] as [number, number, number, number], [bx, by, bt, bb] = points[i + 1] as [number, number, number, number]
+    if (at - ab < 1e-3 && bt - bb < 1e-3) continue
     const l = Math.hypot(bx - ax, by - ay), n = [(by - ay) / l, (ax - bx) / l, 0], k = positions.length / 3
     positions.push(ax, ay, ab, bx, by, bb, bx, by, bt, ax, ay, at)
     for (let s = 0; s < 4; s++) normals.push(...n)

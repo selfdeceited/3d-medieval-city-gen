@@ -4,8 +4,8 @@ interface Key { at: number; sun: string; sunI: number; sky: string; ground: stri
 
 /** Keyed by sun altitude (sine): deep night, dusk, golden hour, full day. */
 const KEYS: Key[] = [
-  { at: -0.3, sun: '#8fa8d8', sunI: 0.55, sky: '#5b7097', ground: '#23262e', skyI: 0.75, top: '#0c1424', horizon: '#22304a', below: '#131a28' },
-  { at: -0.04, sun: '#a99cc8', sunI: 0.6, sky: '#7886a8', ground: '#3a3438', skyI: 1.1, top: '#26365a', horizon: '#a87a72', below: '#4b4350' },
+  { at: -0.3, sun: '#8fa8d8', sunI: 1.5, sky: '#7d94c0', ground: '#3a3f4c', skyI: 1.7, top: '#111b30', horizon: '#33466a', below: '#1a2334' },
+  { at: -0.04, sun: '#a99cc8', sunI: 1.3, sky: '#8d9abb', ground: '#544a4c', skyI: 1.8, top: '#26365a', horizon: '#a87a72', below: '#4b4350' },
   { at: 0.16, sun: '#ffb270', sunI: 3.1, sky: '#b9c2d6', ground: '#6d5c4b', skyI: 1.8, top: '#5f86b4', horizon: '#f3c79a', below: '#b59a86' },
   { at: 0.5, sun: '#fff0d8', sunI: 3.6, sky: '#cfe0f2', ground: '#8a7d66', skyI: 2.1, top: '#6ea3d0', horizon: '#dfe6e4', below: '#c3c0b2' },
 ]
