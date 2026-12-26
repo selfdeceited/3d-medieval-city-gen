@@ -22,6 +22,21 @@ export function signedArea(r: Ring): number {
   return s / 2
 }
 
+const facing = new WeakMap<Ring, boolean>()
+/** Water with islands in it: outlines of islands run the other way round. */
+export function inWater(p: Pt, water: readonly Ring[]): boolean {
+  let wet = false
+  for (const r of water) {
+    let sea = facing.get(r)
+    if (sea === undefined) facing.set(r, (sea = signedArea(r) > 0))
+    if (sea === wet || !pointInRing(p, r)) continue
+    if (!sea) return false
+    wet = true
+  }
+  // An island may come before the sea around it.
+  return wet && !water.some(r => !facing.get(r) && pointInRing(p, r))
+}
+
 export function centroid(r: Ring): Pt {
   const o = r[0]!
   let a = 0, x = 0, y = 0

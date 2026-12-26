@@ -26,7 +26,7 @@ describe('edits of bridges and districts', () => {
     expect(applyEdit(q, { do: 'set', key: added.key, to: { width: 16 } }).bridges.some(b => b.width === 16)).toBe(true)
     expect(applyEdit(q, { do: 'remove', key: added.key }).bridges).toHaveLength(old)
     expect(() => applyEdit(q, { do: 'add', kind: 'bridge', at: added.at })).toThrow(/ближе 60 м/)
-    expect(() => applyEdit(q, { do: 'add', kind: 'bridge', at: [far[0] + 400, far[1] + 400] })).toThrow(/нет реки/)
+    expect(() => applyEdit(q, { do: 'add', kind: 'bridge', at: [far[0] + 400, far[1] + 400] })).toThrow(/нет ни реки/)
   })
   it('do not take away the only bridge to a place', () => {
     const p = make({ site: 'twin', seed: 3, population: 6000 }), keys = placesOf(p).filter(o => o.kind === 'bridge').map(o => o.key)

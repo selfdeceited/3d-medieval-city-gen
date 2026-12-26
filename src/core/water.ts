@@ -1,5 +1,5 @@
 import type { City } from './city.ts'
-import { dist, pointInRing, type Pt } from './geom.ts'
+import { dist, inWater, type Pt } from './geom.ts'
 import { WATER_LEVEL, type GroundGrid } from './ground.ts'
 import type { StyleOptions } from './options.ts'
 
@@ -20,7 +20,7 @@ export function waterLevel({ level, tide }: StyleOptions['water'], hour: number,
  */
 export function flowOf(city: Pick<City, 'rivers' | 'water'>, { x0, y0, cell, nx, ny }: Pick<GroundGrid, 'x0' | 'y0' | 'cell' | 'nx' | 'ny'>): Float32Array {
   const out = new Float32Array(nx * ny * 2), near = new Float32Array(nx * ny)
-  const toSea = (p: Pt) => (city.water.some(r => pointInRing(p, r)) ? 0 : Math.min(Infinity, ...city.water.flatMap(r => r.map(q => dist(p, q)))))
+  const toSea = (p: Pt) => (inWater(p, city.water) ? 0 : Math.min(Infinity, ...city.water.flatMap(r => r.map(q => dist(p, q)))))
   for (const { pts, width } of city.rivers) {
     if (pts.length < 2) continue
     const line = city.water.length && toSea(pts[0]!) < toSea(pts.at(-1)!) ? pts.slice().reverse() : pts, half = width / 2, reach = half + cell * 1.5
@@ -39,7 +39,7 @@ export function flowOf(city: Pick<City, 'rivers' | 'water'>, { x0, y0, cell, nx,
   }
   // Out at sea the current dies away.
   for (let k = 0; k < near.length; k++) if (near[k]! > 0) {
-    const calm = city.water.length && city.water.some(r => pointInRing([x0 + (k % nx) * cell, y0 + Math.floor(k / nx) * cell], r)) ? 0.35 : 1
+    const calm = city.water.length && inWater([x0 + (k % nx) * cell, y0 + Math.floor(k / nx) * cell], city.water) ? 0.35 : 1
     out[k * 2]! *= calm / near[k]!; out[k * 2 + 1]! *= calm / near[k]!
   }
   return out

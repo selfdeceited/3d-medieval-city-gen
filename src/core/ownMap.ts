@@ -48,7 +48,7 @@ export function readMap(v: unknown, name: string, fail: (reason: string) => neve
   const size = (k: string, d: number) => (v[k] === undefined ? d : num(v[k], k, 0.5, 1000))
   return {
     name, version: String(v.version), roadWidth: size('roadWidth', 8), riverWidth: size('riverWidth', 30), wallThickness: size('wallThickness', 8.8), towerRadius: size('towerRadius', 8),
-    roads: lines(v, 'roads'), rivers: lines(v, 'rivers'), planks: lines(v, 'planks'), buildings, prisms: rings(v, 'prisms'), squares: rings(v, 'squares'), greens: rings(v, 'greens'), fields: rings(v, 'fields'), trees: list(v, 'trees').map(p => at(p, 'trees')), districts, water: rings(v, 'water'),
+    roads: lines(v, 'roads'), rivers: lines(v, 'rivers'), planks: lines(v, 'planks'), buildings, prisms: rings(v, 'prisms'), squares: rings(v, 'squares'), greens: rings(v, 'greens'), fields: rings(v, 'fields'), trees: list(v, 'trees').map(p => at(p, 'trees')), districts, water: list(v, 'water').map(r => points(r, 'water', 3)),
     walls: list(v, 'walls').map(w => (isObject(w) ? { ring: ring(w.ring, 'walls'), width: num(w.width, 'walls', 0.5, 50) } : fail('Карта города повреждена: walls.'))),
     given: {
       roles, fronts: whole(own, 'fronts', n, -1, i => buildings[i]!.length - 1), homes: whole(own, 'homes', n, -1, () => districts.length - 1), lanes: lines(own, 'lanes'), yards: rings(own, 'yards'), closes: rings(own, 'closes'),

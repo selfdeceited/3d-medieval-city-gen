@@ -1,5 +1,5 @@
 import type { City } from '../../core/city.ts'
-import { bounds, dist, lineDistance, pointInRing, SegmentIndex, type Pt, type Ring } from '../../core/geom.ts'
+import { bounds, dist, inWater, lineDistance, pointInRing, SegmentIndex, type Pt, type Ring } from '../../core/geom.ts'
 
 const GRID = 32, WIDEST = 6
 
@@ -73,7 +73,7 @@ export class Obstacles {
   }
 
   dry(p: Pt, r: number): boolean {
-    return !this.rivers.some(v => v.index.distance(p, v.half + r) < v.half + r) && !(this.water.distance(p, r) < r) && !this.city.water.some(w => pointInRing(p, w))
+    return !this.rivers.some(v => v.index.distance(p, v.half + r) < v.half + r) && !(this.water.distance(p, r) < r) && !inWater(p, this.city.water)
   }
 }
 

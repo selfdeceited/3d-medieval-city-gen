@@ -48,11 +48,11 @@ export function buildPlan(brief: Brief): Plan {
     if (quays.length) harbours.push({ ...h, piers: quays })
     else anchors.issues.push({ what: 'harbour', reason: 'берег слишком извилист для причалов.', hard: brief.pins.some(p => p.what === 'harbour' && p.strength === 'must' && (!p.at || dist(p.at, h.at) < 130)) })
   }
-  const islands = anchors.nuclei.filter(n => n.overseas)
-  if (ferries.length < islands.length) anchors.issues.push({ what: islands.at(-1)!.kind, reason: 'туда не проложить переправу.', hard: true })
+  const overseas = anchors.roots.slice(1)
+  if (ferries.length < overseas.length) anchors.issues.push({ what: overseas.at(-1)!.kind, reason: 'туда не проложить переправу.', hard: true })
   const { stages, castle, market, squares, axis, walls, towers, gates, rings } = town
   return {
-    brief, site, anchors, axis, roads, bridges: findBridges(site, roads, brief.bridges), ferries, nuclei: anchors.nuclei, market, squares, castle, harbours, stages, walls, towers, gates, rings, districts, issues: anchors.issues,
+    brief, site, anchors, axis, roads, bridges: findBridges(site, roads, brief.bridges, anchors.links.spots), ferries, nuclei: anchors.nuclei, market, squares, castle, harbours, stages, walls, towers, gates, rings, districts, issues: anchors.issues,
     facts: { population: brief.population, hectares: (areaOf(land) + town.suburbs.reduce((s, o) => s + areaOf(o), 0)) / 1e4, wall: walls.reduce((s, w) => s + lengthOf(w.line), 0), gates: gates.length, districts: districts.length },
   }
 }

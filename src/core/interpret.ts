@@ -1,6 +1,6 @@
 import type { Bridge, Building, BuildingEdge, City, Given, Line, RawCity, WallCircuit } from './city.ts'
 import {
-  add, bounds, centroid, dist, lerp, lineDistance, outward, pointInRing, scale,
+  add, bounds, centroid, dist, inWater, lerp, lineDistance, outward, pointInRing, scale,
   SegmentIndex, signedArea, sub, unit, type Box, type Pt, type Ring,
 } from './geom.ts'
 
@@ -217,7 +217,7 @@ function runToEdge(raw: RawCity, e: Box): RawCity {
     const { pts } = line
     return { ...line, pts: [...grow(pts[0]!, pts[1]!), ...pts, ...grow(pts.at(-1)!, pts.at(-2)!)] }
   }
-  const nearSea = (p: Pt) => raw.water.some(w => pointInRing(p, w) || lineDistance(p, w, true) < 5)
+  const nearSea = (p: Pt) => inWater(p, raw.water) || raw.water.some(w => lineDistance(p, w, true) < 5)
   const atWall = (p: Pt) => raw.walls.some(w => w.ring.some(q => same(p, q)))
   return { ...raw, rivers: raw.rivers.map(r => extend(r, nearSea)), roads: raw.roads.map(r => extend(r, p => p === r.pts[0] || nearSea(p) || atWall(p))) }
 }

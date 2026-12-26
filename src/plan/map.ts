@@ -18,7 +18,7 @@ export function mapOf(p: Plan, name: string, w: Fabric = weave(p)): OwnMap {
   const castle = p.castle && citadelOf(p, p.castle), main = p.roads.filter(isMain), land = landOf(p)
   // The border of the map is no shore: the sea goes on far behind it.
   const edge = g.half - 0.01, off = (v: number) => (Math.abs(v) >= edge ? v * 6 : v)
-  const sea: Ring[] = site.land.sea === 'none' ? [] : contours(g, site.sea.map(d => -d), 0).map(r => simplify(r, 1.2, true)).filter(r => r.length > 2 && signedArea(r) > 50).map(r => r.map(([x, y]): Pt => [off(x), off(y)]))
+  const sea: Ring[] = site.land.sea === 'none' ? [] : contours(g, site.sea.map(d => -d), 0).map(r => simplify(r, 1.2, true)).filter(r => r.length > 2 && Math.abs(signedArea(r)) > 50).map(r => r.map(([x, y]): Pt => [off(x), off(y)]))
   const piers: Line[] = [...p.harbours.flatMap(h => h.piers.map(q => ({ pts: [...q], width: 4.8 }))), ...p.ferries.flatMap(f => landings(p, f.line))]
   const walls = (p.stages.at(-1) ?? []).filter(r => signedArea(r) > 0).map(ring => ({ ring, width: WALL }))
   return {

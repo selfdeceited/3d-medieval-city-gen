@@ -1,10 +1,12 @@
 import { add, dist, lineDistance, scale, unit, type Pt } from '../core/geom.ts'
 import { noise2, Rng } from '../core/random.ts'
-import { hectares, landOf, SHARE, sideAngle, type Brief, type Land, type NucleusWish, type Side } from './brief.ts'
+import { hectares, landOf, SHARE, sideAngle, type Brief, type Isle, type Land, type NucleusWish, type Side } from './brief.ts'
 import { contours, Grid, regions } from './field.ts'
-import { band, join, simplify, soften, type Shape } from './poly.ts'
+import { band, join, lengthOf, simplify, soften, walkLine, type Shape } from './poly.ts'
 
 export interface River { line: Pt[]; width: number }
+/** An island that has found its water. */
+export interface Holm extends Required<Isle> { /** Number of the course it parts, -1 in the sea. */ river: number; /** Number of the lesser arm among `rivers`. */ arm: number; /** Number of its dry land: among `shores` in the sea, among `parts` in a river. */ land: number }
 
 /** The land before the town. Heights are metres above the sea or the river. */
 export interface Site {
@@ -21,7 +23,13 @@ export interface Site {
   sea: Float32Array
   /** 0 on a beach, 1 where the shore is a cliff. */
   cliff: Float32Array
+  /** Every arm on its own: an island parts a river in two. */
   rivers: River[]
+  /** The rivers as they would be without islands. */
+  courses: River[]
+  isles: Holm[]
+  /** Islands of the brief that found no place, and why. */
+  lost: string[]
   /** Metres to the nearest bank, negative in a river; a big number when there is none. */
   bank: Float32Array
   /** The rivers with their banks, where nobody builds. */
@@ -72,7 +80,7 @@ export function extents(brief: Brief): [number, number] {
 /** Half of the map in radii of the town when some part stands apart: the farthest place of the largest one has to fit. */
 function roomFor(brief: Brief): number | undefined {
   if (brief.roomy) return brief.roomy === true ? 3 : brief.roomy
-  if (!brief.nuclei?.some(n => n.apart)) return undefined
+  if (!brief.nuclei?.some(n => n.apart)) return landOf(brief).sea === 'isle' ? 2.6 : undefined
   const [main, off] = extents(brief)
   return Math.max(3, APART[1] * (main + off) + 1.4 * off)
 }
@@ -94,9 +102,10 @@ export function makeSite(brief: Brief): Site {
     const near = shapes[0]!.map((_, k) => Math.min(...shapes.map(o => o[k]!)))
     return grid.make((x, y) => rare.read(near, [x, y]))
   }
-  const rivers = brief.rivers ? ownRivers(brief.rivers, grid.half, p => !!sea && sea.far(...own(...p)) < 0) : natural, bank = toBank(rivers), bed = brief.rivers ? toBank(natural) : bank
-  const land = brief.rivers ? { ...wanted, river: kindOf(rivers, wanted.river) } : wanted
-  const far = sea ? grid.make((x, y) => sea.far(...own(x, y))) : new Float32Array(grid.size).fill(NO_WATER), steep = sea ? grid.make((x, y) => sea.cliff(...own(x, y))) : new Float32Array(grid.size)
+  const open = (p: Pt) => (sea ? sea.far(...own(...p)) : NO_WATER), mine = makeIsles(brief, wanted, { R, facing, grid, open, courses: brief.rivers ? ownRivers(brief.rivers, grid.half, p => open(p) < 0) : natural })
+  const { courses, rivers, isles, lost } = mine, bank = toBank(rivers), changed = !!brief.rivers || rivers.length > courses.length, bed = changed ? toBank(natural) : bank
+  const land = brief.rivers ? { ...wanted, river: kindOf(courses, wanted.river) } : wanted
+  const far = sea ? grid.make((x, y) => mine.raise([x, y], sea.far(...own(x, y)))) : new Float32Array(grid.size).fill(NO_WATER), steep = sea ? grid.make((x, y) => sea.cliff(...own(x, y))) : new Float32Array(grid.size)
 
   // The hills stay where the first river left them, whatever is done to it later.
   const relief = makeRelief(wanted, new Rng(seed, 13), R, flip, tall, n, natural.length ? natural[0]!.line.map(p => own(...p)) : null), hills = brief.hills ?? []
@@ -108,13 +117,100 @@ export function makeSite(brief: Brief): Site {
     const [u, v] = own(x, y), d = Math.min(far[k]!, bank[k]!), rolling = 0.65 * n(u, v, R * 0.8 + 60, 1) + 0.25 * n(u, v, R * 0.33 + 30, 2) + 0.1 * n(u, v, 45, 3)
     // Low and even at the water, higher and rougher inland.
     const base = 1.2 * smooth(0, 6, d) + Math.min(1, d / 90) * (2.5 + rolling * (4 + (wanted.relief === 'flat' && d > 1e4 ? 4 * tall : 0))) + 10 * tall * smooth(60, R * 1.6, d)
-    const up = relief(u, v, brief.rivers ? Math.min(far[k]!, bed[k]!) : d) + hills.reduce((s, h) => s + h.height * bump(Math.hypot(x - h.at[0], y - h.at[1]), h.radius * 0.6), 0)
+    const up = relief(u, v, changed ? Math.min(far[k]!, bed[k]!) : d) + hills.reduce((s, h) => s + h.height * bump(Math.hypot(x - h.at[0], y - h.at[1]), h.radius * 0.6), 0)
     // A high bank rises slowly enough to build on it; only a rocky cape is steep.
     return Math.max(0.4, base + up * smooth(0, Math.max(70 - 45 * steep[k]!, Math.min(190, 3.6 * up) * (1 - steep[k]!)), d) + (wanted.relief !== 'flat' && plainStrait ? 0 : sea?.rise(u, v, far[k]!, steep[k]!) ?? 0) || 0)
   })
   const firm = far.map((d, k) => d - SETBACK - (CLIFF_SETBACK - SETBACK) * steep[k]!), line = (v: Float32Array) => contours(grid, v, 0).map(q => simplify(q, 1.2, true)).filter(q => q.length > 2)
   const beds = rivers.map(o => band(o.line, o.width)), wet = sea ? line(far.map(d => -d)) : []
-  return { land, grid, R: town, ground: R, hand: flip, roomy, height, shores: regions(grid, k => far[k]! > 0), parts: regions(grid, k => far[k]! > 0 && bank[k]! > 0), sea: far, cliff: steep, rivers, bank, banks: join(...rivers.map(o => band(o.line, o.width + 2 * SETBACK))), facing, water: beds.length ? join(wet, ...beds) : wet, firm: line(firm) }
+  const shores = regions(grid, k => far[k]! > 0), parts = regions(grid, k => far[k]! > 0 && bank[k]! > 0)
+  for (const o of isles) o.land = (o.river < 0 ? shores : parts)[grid.near(o.at)]!
+  return { land, grid, R: town, ground: R, hand: flip, roomy, height, shores, parts, sea: far, cliff: steep, rivers, courses, isles, lost, bank, banks: join(...rivers.map(o => band(o.line, o.width + 2 * SETBACK))), facing, water: beds.length ? join(wet, ...beds) : wet, firm: line(firm) }
+}
+
+/** Water that always stays between an island and any other shore. */
+export const CHANNEL = 30
+/** An island in a river is this much longer and narrower than its radius. */
+const AIT = [1.45, 0.7] as const
+export const castleRadius = (population: number): number => Math.max(26, Math.min(80, 22 + Math.sqrt(population) * 0.42))
+
+/** Puts the islands of the brief into the sea and into the rivers. */
+function makeIsles(brief: Brief, land: Land, { R, facing, grid, open, courses: given }: { R: number; facing: number; grid: Grid; open: (p: Pt) => number; courses: River[] }): Pick<Site, 'courses' | 'rivers' | 'isles' | 'lost'> & { raise: (p: Pt, far: number) => number } {
+  const r = new Rng(brief.seed, 21), wishes: Isle[] = brief.isles ?? [...(land.sea === 'isle' ? [{ at: [0, 0] as Pt, radius: homeIsle(R) * r.range(0.93, 1.03), turn: facing + Math.PI / 2 + r.range(-0.3, 0.3) }] : []), ...(land.river === 'isle' && given[0] ? [{ radius: Math.max(105, 0.5 * R) }] : [])]
+  const isles: Holm[] = [], lost: string[] = [], bent = (o: Holm, k: number) => Math.sin(o.turn * 7.3 + k * 2.1), sides = brief.pins.find(p => p.what === 'castle' && p.side)?.side
+  // Under an island in the sea there is no river bed.
+  const courses = wishes.length && land.sea !== 'none' ? given.map(o => ({ ...o, line: ashore(o.line, open) })) : given
+  const fresh = new Grid(grid.half, Math.max(12, R / 24)), kept: { river: number; from: number; to: number }[] = [], ways = courses.map(o => ({ pts: walkLine(o.line, 8), step: lengthOf(o.line) / Math.max(1, Math.round(lengthOf(o.line) / 8)) })), cuts: { river: number; mid: number; reach: number; off: number; half: number; isle: Holm }[] = []
+  /** Metres from an island in the sea to a point outside it, negative inside. */
+  const beyond = (o: Holm, [x, y]: Pt): number => { const u = x - o.at[0], v = y - o.at[1], a = Math.atan2(v, u) - o.turn, wide = o.radius * (1 + 0.16 * Math.cos(2 * a) + 0.06 * bent(o, 1) * Math.cos(3 * a + 5 * o.turn) + 0.05 * bent(o, 2) * Math.cos(5 * a + 3 * o.turn)), size = o.radius * 0.45
+    // Coves and points of the coast come from the same place on the map, whatever the island does.
+    return Math.hypot(u, v) - wide - (noise2(x / size + 70, y / size + 70, brief.seed + 5) - 0.5) * o.radius * 0.2 - (noise2(x / 60 + 90, y / 60 + 90, brief.seed) - 0.5) * Math.min(12, o.radius * 0.12) }
+  /** Metres to any land that is already there. */
+  const clear = (p: Pt) => Math.min(-open(p), ...isles.filter(o => o.river < 0).map(o => beyond(o, p)))
+  for (const w of wishes) {
+    const turn = w.turn ?? r.range(0, Math.PI), lonely = w.radius === undefined, need = castleRadius(brief.population) * 1.45 + 14
+    let at = w.at, radius = w.radius ?? (w.castle ? need : Math.max(60, 0.22 * R))
+    if (!at) {
+      // The nearest open water; the castle keeps to its side of the town.
+      const all = land.sea === 'none' ? [] : Array.from({ length: fresh.size }, (_, k) => fresh.at(k)).map(p => ({ p, room: clear(p) })).filter(({ p, room }) => room > radius * 0.7 + CHANNEL && Math.max(Math.abs(p[0]), Math.abs(p[1])) < grid.half - radius - 60)
+      const cost = (p: Pt) => Math.hypot(...p) + (w.castle && sides ? 0.6 * R * (1 - Math.cos(Math.atan2(p[1], p[0]) - sideAngle(sides))) : 0)
+      // In a narrow strait it makes do with less.
+      const best = [1.1, 0.9, 0.7].map(k => all.filter(o => o.room > radius * k + CHANNEL)).find(l => l.length) ?? []
+      at = best.map(o => o.p).sort((a, b) => cost(a) - cost(b))[0]
+      if (!at) at = ways.flatMap(o => o.pts).filter(p => open(p) > radius * 2).sort((a, b) => cost(a) - cost(b))[0]
+      if (!at) { lost.push('рядом нет воды.'); continue }
+    }
+    if (open(at) < 0) {
+      const room = clear(at) - CHANNEL
+      if (room < 0) { lost.push(open(at) > -CHANNEL ? 'до берега меньше 30 м.' : 'слишком близко к другому острову.'); continue }
+      if (Math.max(Math.abs(at[0]), Math.abs(at[1])) > grid.half - 60) { lost.push('место за краем карты.'); continue }
+      if (Math.min(radius, room) < 0.6 * Math.min(radius, 60)) { lost.push('здесь ему тесно.'); continue }
+      isles.push({ at, radius, turn, castle: w.castle ?? false, river: -1, arm: -1, land: -1 })
+      continue
+    }
+    const near = courses.map((o, i) => ({ i, d: lineDistance(at!, o.line) })).sort((a, b) => a.d - b.d)[0]
+    if (lonely && w.castle) radius = need / AIT[1]
+    if (!near || near.d > courses[near.i]!.width / 2 + 1.2 * radius) { lost.push('рядом нет воды.'); continue }
+    const { width } = courses[near.i]!, { pts, step } = ways[near.i]!, half = radius * AIT[1], reach = radius * AIT[0] + 0.8 * half + width / 2, mid = pts.reduce((b, p, i) => (dist(p, at!) < dist(pts[b]!, at!) ? i : b), 0), from = mid - reach / step, to = mid + reach / step
+    if (width < Math.max(15, 1.6 * grid.cell)) { lost.push('река слишком узкая.'); continue }
+    if (from < 1 || to > pts.length - 2) { lost.push('здесь кончается река.'); continue }
+    if (pts.slice(Math.floor(from), Math.ceil(to) + 1).some(p => open(p) < width)) { lost.push('слишком близко к устью.'); continue }
+    if (courses.some((o, i) => i !== near.i && lineDistance(at!, o.line) < radius * AIT[0] + o.width / 2 + 20)) { lost.push('слишком близко к другой реке.'); continue }
+    if (kept.some(o => o.river === near.i && o.from < to && o.to > from)) { lost.push('слишком близко к другому острову.'); continue }
+    const t = tangent(pts, mid), off = (at[0] - pts[mid]![0]) * -t[1] + (at[1] - pts[mid]![1]) * t[0]
+    kept.push({ river: near.i, from, to })
+    const isle: Holm = { at, radius, turn, castle: w.castle ?? false, river: near.i, arm: -1, land: -1 }
+    cuts.push({ river: near.i, mid, reach, off, half, isle })
+    isles.push(isle)
+  }
+  // The main arm goes round the nearer side, a lesser one round the other.
+  const arms: River[] = [], rivers = courses.map((o, i) => {
+    const mine = cuts.filter(c => c.river === i)
+    if (!mine.length) return o
+    const { pts, step } = ways[i]!, line = [...pts], small = Math.max(12, 1.6 * grid.cell, 0.6 * o.width)
+    for (const { mid, reach, off, half, isle } of mine) {
+      const side = off >= 0 ? -1 : 1, arm: Pt[] = [], n = Math.floor(reach / step)
+      for (let k = -n; k <= n; k++) {
+        const p = pts[mid + k]!, t = tangent(pts, mid + k), out = 1 - (Math.abs(k) / n) ** 2.6, move = (by: number): Pt => [p[0] - t[1] * by * out, p[1] + t[0] * by * out]
+        line[mid + k] = move(off + side * (half + o.width / 2))
+        arm.push(move(off - side * (half + small / 2)))
+      }
+      isle.arm = courses.length + arms.length
+      arms.push({ width: small, line: soften(simplify(arm, 1), 1) })
+    }
+    return { width: o.width, line: soften(simplify(line, 1), 1) }
+  })
+  return { courses, rivers: [...rivers, ...arms], isles, lost, raise: (p, far) => isles.reduce((f, o) => (o.river < 0 ? Math.max(f, Math.min(-beyond(o, p), -f - CHANNEL)) : f), far) }
+}
+const homeIsle = (R: number): number => 1.1 * R + 14
+/** Direction of a line of even steps, not misled by its small bends. */
+const tangent = (pts: readonly Pt[], i: number): Pt => { const a = pts[Math.max(0, i - 6)]!, b = pts[Math.min(pts.length - 1, i + 6)]!; return unit([b[0] - a[0], b[1] - a[1]]) }
+/** The longest part of a river that does not lie in the sea, with its mouth. */
+function ashore(line: Pt[], open: (p: Pt) => number): Pt[] {
+  const parts: Pt[][] = [[]]
+  for (const p of line) { parts.at(-1)!.push(p); if (open(p) < -20) parts.push([p]) }
+  const best = parts.sort((a, b) => lengthOf(b) - lengthOf(a))[0]!
+  return best.length > 1 ? best : line
 }
 
 /** A smooth curve through every point. */
@@ -134,7 +230,7 @@ function ownRivers(list: NonNullable<Brief['rivers']>, half: number, atSea: (p: 
     return { width, line: [...on(line[0]!, line[1]!), ...through(line), ...on(line.at(-1)!, line.at(-2)!)] }
   })
 }
-const kindOf = (rivers: readonly River[], was: Land['river']): Land['river'] => (!rivers.length ? 'none' : rivers.every(o => o.width <= 14) ? 'stream' : was === 'loop' || (was === 'fork' && rivers.length > 1) ? was : 'ford')
+const kindOf = (rivers: readonly River[], was: Land['river']): Land['river'] => (!rivers.length ? 'none' : rivers.every(o => o.width <= 14) ? 'stream' : was === 'loop' || was === 'isle' || (was === 'fork' && rivers.length > 1) ? was : 'ford')
 
 type Noise = (u: number, v: number, size: number, k: number) => number
 const none = () => 0
@@ -169,6 +265,14 @@ function makeSea(kind: Land['sea'], r: Rng, R: number, flip: number, tall: numbe
       mouth: [[-1.25 * R, flip * 0.75 * R], [-1.0 * R, flip * 0.95 * R], [-0.75 * R, flip * 1.2 * R]],
     }
   }
+  if (kind === 'isle') {
+    // The town lies on an island, the mainland is behind it.
+    const shore = 0.96 * homeIsle(R) + Math.max(45, Math.min(260, r.range(0.1, 0.42) * R))
+    return {
+      far: (u, v) => -u - shore - 0.12 * R * (1 - Math.cos(v / (0.9 * R))) + n(u, v, R * 0.5, 4) * R * 0.05 + n(u, v, 60, 5) * 4,
+      cliff: none, rise: none, mouth: [[-1.95 * R - 60, flip * 1.1 * R], [-1.75 * R - 50, flip * 0.95 * R], [-shore + 0.1 * R, flip * 0.85 * R]],
+    }
+  }
   const shore = r.range(0.6, 0.72) * R, wide = r.range(0.5, 0.68) * R, up = r.range(16, 26) * tall, mid = shore + wide / 2
   if (kind === 'strait') return {
     far: (u, v) => Math.abs(u - mid - n(0, v, R * 0.9, 6) * 0.14 * R) - wide / 2 + n(u, v, R * 0.4, 4) * R * 0.05 + n(u, v, 60, 5) * 4,
@@ -198,7 +302,7 @@ function makeRivers({ sea: atSea, river: kind }: Land, r: Rng, R: number, flip: 
     const away = (p: Pt): Pt[] => [[-1.35 * R, p[1] * 1.02], [-1.6 * R, p[1] * 1.35], [-1.85 * R, p[1] * 1.95], [-reach, p[1] * 3.4]]
     return [{ width, line: soften([...away(a).reverse(), ...out, ...away(b)], 2) }]
   }
-  if (kind === 'fork') {
+  if (kind === 'fork' && atSea !== 'isle') {
     const tip = atSea === 'none' ? r.range(0.72, 0.9) * R : 0.45 * R, open = r.range(0.62, 0.85), bow = r.range(0.1, 0.25) * R, arm = (k: number): Pt[] => { const out: Pt[] = []; for (let t = 1; t > 0; t -= 0.06) { const u = tip - t * (reach + tip), l = tip - u; out.push([u, flip * k * (open * Math.min(l, 1.6 * R) + 0.25 * Math.max(0, l - 1.6 * R) + bow * Math.sin(l / (0.5 * R) + phase * k) * Math.min(1, l / R))]) } return out }
     const main: Pt[] = [...arm(1), [tip, 0], ...(sea ? [] : [[tip + 0.6 * R, flip * 0.1 * R], [reach, -flip * 0.3 * R]] as Pt[])]
     if (sea) main.push(sea.mouth.at(-1)!)
@@ -207,6 +311,8 @@ function makeRivers({ sea: atSea, river: kind }: Land, r: Rng, R: number, flip: 
   // To the sea the river goes past the town; elsewhere its bend holds the town.
   if (sea) { const [a, b, m] = sea.mouth as [Pt, Pt, Pt]; return [{ width: widths[0] ?? Math.min(width, 0.3 * R), line: soften([[-reach, a[1] * 1.25 + r.range(-0.3, 0.3) * R], [Math.min(a[0] * 1.6, a[0] - 0.4 * R), a[1] * 1.1], a, b, m], 2) }] }
   if (kind === 'stream') { const off = r.range(-0.1, 0.1) * R; return [{ width, line: curve(u => off + 0.12 * R * Math.sin(u / (0.5 * R) + phase) + 0.05 * R * Math.sin(u / (0.21 * R) + phase * 2)) }] }
+  // An island stands in the middle of the town.
+  if (kind === 'isle') { const bend = r.range(0.06, 0.16) * R; return [{ width: widths[0] ?? Math.max(18, usual), line: curve(u => bend * Math.sin(u / (0.7 * R) + phase) - bend * Math.sin(phase)) }] }
   const near = (kind === 'wide' ? r.range(0.3, 0.42) : r.range(0.2, 0.32)) * R, off = -near - width / 2, bend = (kind === 'wide' ? r.range(0.04, 0.14) : r.range(0.1, 0.28)) * R
   // The river comes closest beside the market.
   return [{ width, line: curve(u => off - bend * (1 - Math.cos((u / wave) * Math.PI)) * 0.8 + 0.25 * bend * Math.sin(u / (0.45 * R) + phase)) }]

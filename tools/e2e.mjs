@@ -554,7 +554,7 @@ await Promise.all([
     await changed(async () => page.mouse.click(...await map(0.12, 0.79)))
     check('a bridge is put over the river', await bridges() === crossed + 1 && await page.locator('.place input[type=range]').count() === 1, `${crossed} → ${await bridges()}`)
     await page.click('[data-add=bridge]'); await page.mouse.click(...await map(0.4, 0.3))
-    await page.waitForFunction(() => document.querySelector('.edit-note.bad')?.textContent.includes('нет реки'))
+    await page.waitForFunction(() => document.querySelector('.edit-note.bad')?.textContent.includes('нет ни реки'))
     check('a bridge away from rivers is refused', await bridges() === crossed + 1)
     await page.locator('.districts button').first().click()
     await changed(() => page.locator('#district-density').evaluate(e => { e.value = '200'; e.dispatchEvent(new Event('input')); e.dispatchEvent(new Event('change')) }))
@@ -581,6 +581,29 @@ await Promise.all([
     page.once('dialog', d => d.accept())
     await changed(() => page.click('#drop-draft'))
     check('a draft is deleted after a question', await page.locator('.variant .picture svg').count() === 6)
+  }),
+  scenario('islands', async ({ page, built }) => {
+    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { const old = page.url(); await action(); await page.waitForFunction(o => location.href !== o && document.body.dataset.ready === 'yes', old, { timeout: 40000 }) }
+    const centre = async key => { const b = await page.locator(`.handle[data-key="${key}"]`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2] }, drag = async (key, x, y) => { await page.mouse.move(...await centre(key)); await page.mouse.down(); await page.mouse.move(x, y, { steps: 4 }); await page.mouse.up() }, draft = () => JSON.parse(new URL(page.url()).searchParams.get('draft'))
+    await page.goto(`${base}plan.html?site=bay&epochs=2&population=8000&from=6&seed=6`); await ready()
+    const b = await page.locator('#one .picture > svg').boundingBox(), [x, y] = [b.x + b.width * 0.24, b.y + b.height * 0.62]
+    await page.click('[data-add=isle]')
+    await changed(() => page.mouse.click(x, y))
+    check('an island rises from the sea', draft().isles.length === 1 && await page.locator('.place input[type=range]').count() === 1)
+    await changed(() => drag('castle', x, y))
+    const castle = () => draft().pins.find(p => p.what === 'castle').at, was = castle()
+    await changed(async () => drag('isle:0', (await centre('isle:0'))[0] - 30, (await centre('isle:0'))[1] + 20))
+    check('the castle moves with its island', Math.hypot(castle()[0] - was[0], castle()[1] - was[1]) > 20, `${was} → ${castle()}`)
+    const radius = draft().isles[0].radius
+    await page.locator('.handle[data-key="isle:0"]').focus(); await page.keyboard.press('Enter')
+    await changed(() => page.locator('.place input[type=range]').evaluate(e => { e.value = String(Math.log(Math.exp(Number(e.value)) * 1.2)); e.dispatchEvent(new Event('input')); e.dispatchEvent(new Event('change')) }))
+    check('the island grows', draft().isles[0].radius > radius * 1.1)
+    await page.click('#remove'); await page.waitForSelector('.edit-note.bad')
+    check('an island with a castle stays', (await page.textContent('.edit-note')).includes('стоит: Замок') && draft().isles.length === 1)
+    await page.screenshot({ path: `${out}/island-draft.png` })
+    await page.click('#to-3d'); await built()
+    check('the island opens in 3D', await page.evaluate(a => window.built && !document.querySelector('#notice:not([hidden])'), 0))
+    await page.screenshot({ path: `${out}/island-3d.png` })
   }),
   scenario('own city', async ({ page, name, rebuilt, built }) => {
     const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 })

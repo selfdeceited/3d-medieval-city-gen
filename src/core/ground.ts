@@ -1,5 +1,5 @@
 import type { City } from './city.ts'
-import { pointInRing, SegmentIndex, type Pt, type Ring } from './geom.ts'
+import { inWater, SegmentIndex, type Pt, type Ring } from './geom.ts'
 import { FADE, raiseLand } from './land.ts'
 import type { StyleOptions } from './options.ts'
 
@@ -43,7 +43,7 @@ export function prepareGround(city: City): GroundGrid {
       let d = FADE
       if (city.water.length) {
         const e = Math.min(FADE, lakes.distance(p, FADE))
-        d = city.water.some(r => pointInRing(p, r)) ? -e : e
+        d = inWater(p, city.water) ? -e : e
       }
       for (const r of rivers) {
         const e = r.index.distance(p, FADE + r.half) - r.half

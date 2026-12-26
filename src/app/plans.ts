@@ -24,7 +24,7 @@ function store(): void { try { localStorage.setItem(STORE, JSON.stringify(drafts
 function newDraft(b: Brief): Draft { const d = { id: 1 + Math.max(0, ...drafts.map(o => o.id)), brief: b }; drafts = [...drafts, d].slice(-KEEP); store(); return d }
 
 /** Fields of the brief that the address holds as JSON. */
-const LISTS = new Set(['pins', 'nuclei', 'widths', 'hills', 'rivers', 'areas', 'bridges'])
+const LISTS = new Set(['pins', 'nuclei', 'widths', 'hills', 'rivers', 'isles', 'areas', 'bridges'])
 let brief = defaultBrief(), chosen: number | null = null, from = 1 + Math.floor(Math.random() * 9000)
 try {
   const raw: Record<string, unknown> = {}
@@ -37,7 +37,7 @@ try {
 
 function remember(): void {
   const q = new URLSearchParams(), d = defaultBrief()
-  for (const [k, v] of Object.entries(brief)) if (k !== 'seed' && (LISTS.has(k) ? (v as unknown[]).length > 0 || k === 'rivers' || k === 'bridges' : v !== d[k as keyof Brief])) q.set(k, LISTS.has(k) ? JSON.stringify(v) : String(v))
+  for (const [k, v] of Object.entries(brief)) if (k !== 'seed' && (LISTS.has(k) ? (v as unknown[]).length > 0 || k === 'rivers' || k === 'isles' || k === 'bridges' : v !== d[k as keyof Brief])) q.set(k, LISTS.has(k) ? JSON.stringify(v) : String(v))
   q.set('from', String(from))
   if (chosen !== null) q.set('seed', String(chosen))
   if (open) q.set('draft', JSON.stringify(open.brief))

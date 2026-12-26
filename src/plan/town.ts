@@ -41,7 +41,7 @@ function spread(site: Site, nucleus: Nucleus, { market, castle, harbours, nuclei
   if (main && harbours[0] && !nuclei.some(n => n.kind === 'harbour')) quay(harbours[0])
   // Other harbours belong to the part next to them.
   for (const h of harbours.slice(1)) { const near = nuclei.reduce((a, b) => (dist(b.at, h.at) < dist(a.at, h.at) ? b : a)); if (near === nucleus && near.kind !== 'harbour') quay(h) }
-  if (main && castle && !nuclei.some(n => n.kind === 'castle') && !site.rivers.some(o => crossings([castle.at, market], o.line).length)) sources.push([g.near(castle.at), 0.5 * dist(castle.at, market)])
+  if (main && castle && !nuclei.some(n => n.kind === 'castle') && site.shores[g.near(castle.at)] === site.shores[g.near(market)] && !site.rivers.some(o => crossings([castle.at, market], o.line).length)) sources.push([g.near(castle.at), 0.5 * dist(castle.at, market)])
   // A river that closes the town in keeps it there.
   const over = site.land.river === 'loop' || site.land.river === 'fork' ? 7 : 0.8
   const steep = site.land.relief === 'ridge' ? 0.15 : 0.2
@@ -90,7 +90,7 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
     const waist = (site.land.relief === 'ridge' ? 0.05 : 0.4) * scaleBy
     shape = pieces(common(grow(grow(shape, waist), -waist), firm)).filter(p => nuclei.some(n => n.stage <= stage && inShape(n.at, [p[0]!]))).map(p => p[0]!)
     // What lies behind the town, cut off by water, belongs to it as well.
-    const behind = pieces(cut(firm, join(shape, banks))).filter(p => areaOf(p) < (site.land.river === 'loop' ? 0.2 : 0.08) * Math.PI * scaleBy ** 2 && !p.some(q => q.some(([x, y]) => Math.max(Math.abs(x), Math.abs(y)) > g.half - 3 * g.cell)))
+    const behind = pieces(cut(firm, join(shape, banks))).filter(p => !alone(p) && areaOf(p) < (site.land.river === 'loop' ? 0.2 : 0.08) * Math.PI * scaleBy ** 2 && !p.some(q => q.some(([x, y]) => Math.max(Math.abs(x), Math.abs(y)) > g.half - 3 * g.cell)))
     if (behind.length) shape = ownParts(grow(grow(join(shape, ...behind), 0.6), -0.6), stage, 0)
     if (!banks.length) return shape
     // A few houses across the river are a bridgehead, not a part of the town.
@@ -116,6 +116,9 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
     }
     return out === s ? s : ownParts(out, brief.epochs)
   }
+  /** An island where no part of the town grows. */
+  const empty = site.isles.filter(o => o.land >= 0 && !nuclei.some(n => (o.river < 0 ? site.shores : site.parts)[g.near(n.at)] === o.land))
+  const alone = (p: Shape) => empty.some(o => p[0]!.some(q => (o.river < 0 ? site.shores : site.parts)[g.near(q)] === o.land))
   const solid = (s: Shape) => areaOf(cut(s, banks))
   /** Finds how far the town reaches when it covers this many square metres. */
   const cover = (area: number, stage: number): Shape => {

@@ -3,11 +3,11 @@ import type { Pt } from '../core/geom.ts'
 /** Ready sets of dominants: what made people settle here. Any of them can be changed on its own. */
 export const SITES = [
   ['plain', 'Равнина на перекрёстке'], ['ford', 'Речная переправа'], ['bay', 'Морская бухта'], ['mouth', 'Гавань у устья реки'], ['cape', 'Мыс с утёсом'], ['straits', 'Пролив и залив'], ['hill', 'Холм'],
-  ['ridges', 'Сходящиеся гребни'], ['twin', 'Два берега широкой реки'], ['gorge', 'Источники под горой'], ['loop', 'Излучина'], ['fork', 'Стрелка двух рек'], ['bowl', 'Котловина с ручьём'],
+  ['ridges', 'Сходящиеся гребни'], ['twin', 'Два берега широкой реки'], ['gorge', 'Источники под горой'], ['loop', 'Излучина'], ['fork', 'Стрелка двух рек'], ['bowl', 'Котловина с ручьём'], ['isle', 'Остров у берега'], ['ait', 'Остров на реке'],
 ] as const
 export type SiteKind = (typeof SITES)[number][0]
-export const SEAS = [['none', 'Нет'], ['bay', 'Бухта'], ['cape', 'Мыс'], ['strait', 'Пролив'], ['horn', 'Пролив с заливом']] as const
-export const RIVERS = [['none', 'Нет'], ['ford', 'Рядом с городом'], ['wide', 'Широкая'], ['stream', 'Ручей или канал'], ['loop', 'Излучина'], ['fork', 'Слияние двух рек']] as const
+export const SEAS = [['none', 'Нет'], ['bay', 'Бухта'], ['cape', 'Мыс'], ['strait', 'Пролив'], ['horn', 'Пролив с заливом'], ['isle', 'Город на острове']] as const
+export const RIVERS = [['none', 'Нет'], ['ford', 'Рядом с городом'], ['wide', 'Широкая'], ['stream', 'Ручей или канал'], ['loop', 'Излучина'], ['fork', 'Слияние двух рек'], ['isle', 'С островом']] as const
 export const RELIEFS = [['flat', 'Равнина'], ['hill', 'Холм'], ['ridge', 'Гребни'], ['heights', 'Высоты за водой'], ['slope', 'Склон у воды'], ['bowl', 'Котловина']] as const
 export interface Land { sea: (typeof SEAS)[number][0]; river: (typeof RIVERS)[number][0]; relief: (typeof RELIEFS)[number][0]; /** Hot or healing springs. */ springs: boolean }
 const LAND: Record<SiteKind, Land> = {
@@ -15,6 +15,7 @@ const LAND: Record<SiteKind, Land> = {
   mouth: { sea: 'bay', river: 'ford', relief: 'flat', springs: false }, cape: { sea: 'cape', river: 'none', relief: 'flat', springs: false }, straits: { sea: 'horn', river: 'none', relief: 'flat', springs: false },
   hill: { sea: 'none', river: 'none', relief: 'hill', springs: false }, ridges: { sea: 'none', river: 'none', relief: 'ridge', springs: false }, twin: { sea: 'none', river: 'wide', relief: 'heights', springs: false },
   gorge: { sea: 'none', river: 'ford', relief: 'slope', springs: true }, loop: { sea: 'none', river: 'loop', relief: 'flat', springs: false }, fork: { sea: 'none', river: 'fork', relief: 'flat', springs: false }, bowl: { sea: 'none', river: 'stream', relief: 'bowl', springs: true },
+  isle: { sea: 'isle', river: 'none', relief: 'flat', springs: false }, ait: { sea: 'none', river: 'isle', relief: 'flat', springs: false },
 }
 export const SIDES = [['e', 'восток'], ['ne', 'северо-восток'], ['n', 'север'], ['nw', 'северо-запад'], ['w', 'запад'], ['sw', 'юго-запад'], ['s', 'юг'], ['se', 'юго-восток']] as const
 export type Side = (typeof SIDES)[number][0]
@@ -58,6 +59,17 @@ export interface NucleusWish {
 export interface Hill { at: Pt; /** Metres from the top to the foot. */ radius: number; height: number }
 /** A river through these points. Ends that stop on dry land go on to the edge of the map. */
 export interface Stream { line: Pt[]; width: number }
+/** Land with water all around it, in the sea or in a river. */
+export interface Isle {
+  /** The middle. Without it the island lies in the nearest water. */
+  at?: Pt
+  /** Metres; an island in a river is half as long again and narrower. Without it the size suits what stands there. */
+  radius?: number
+  /** Which way it lies, in radians. */
+  turn?: number
+  /** The castle stands on it. */
+  castle?: boolean
+}
 
 export interface Brief extends Partial<Land> {
   site: SiteKind
@@ -82,6 +94,8 @@ export interface Brief extends Partial<Land> {
   hills?: Hill[]
   /** These rivers instead of the one the land suggests. An empty list means no river. */
   rivers?: Stream[]
+  /** These islands instead of the one the land suggests. */
+  isles?: Isle[]
   /** What a settled draft remembers about its land, see `settle`: the way round it lies, its size in metres, the axis along which the town stretches, room for parts that stand apart (half of the map in radii of the town, `true` is 3). */
   hand?: 1 | -1
   ground?: number
@@ -104,7 +118,7 @@ export const CORES = [['lanes', 'Кривые улочки'], ['grid', 'Прям
 export const FABRIC = { density: [0.3, 2], houses: [0.7, 1.6], lanes: [0.7, 1.6] } as const
 
 export const POPULATION = [200, 200000] as const, EPOCHS = [1, 3] as const, ENTRIES = [1, 6] as const, CENTRES = [1, 5] as const
-export const HILL = { radius: [40, 1500], height: [3, 150] } as const, STREAM = [5, 700] as const, BRIDGE = [3, 24] as const, MOST = { nuclei: 9, hills: 8, rivers: 4, bridges: 16, areas: 80 } as const
+export const HILL = { radius: [40, 1500], height: [3, 150] } as const, STREAM = [5, 700] as const, BRIDGE = [3, 24] as const, ISLE = [35, 1500] as const, MOST = { nuclei: 9, hills: 8, rivers: 4, isles: 6, bridges: 16, areas: 80 } as const
 /** The dominants of a brief: those of its site, changed where the brief says so. */
 export const landOf = (b: Brief): Land => ({ sea: b.sea ?? LAND[b.site].sea, river: b.river ?? LAND[b.site].river, relief: b.relief ?? LAND[b.site].relief, springs: b.springs ?? LAND[b.site].springs })
 export const defaultBrief = (): Brief => ({ site: 'ford', population: 8000, epochs: 2, walls: 'land', castle: true, harbour: true, pins: [], seed: 1 })
@@ -120,7 +134,7 @@ const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null 
 /** Checks a brief from outside. Missing fields get their defaults, wrong ones stop the work with a reason. */
 export function readBrief(v: unknown): Brief {
   if (!isObject(v)) throw new BriefError('задание', 'нужен объект JSON.')
-  const d = defaultBrief(), known = new Set(['site', 'facing', 'population', 'epochs', 'walls', 'castle', 'harbour', 'entries', 'pins', 'seed', 'sea', 'river', 'relief', 'springs', 'centres', 'nuclei', 'widths', 'hills', 'rivers', 'hand', 'ground', 'axis', 'roomy', 'core', 'density', 'houses', 'lanes', 'areas', 'bridges'])
+  const d = defaultBrief(), known = new Set(['site', 'facing', 'population', 'epochs', 'walls', 'castle', 'harbour', 'entries', 'pins', 'seed', 'sea', 'river', 'relief', 'springs', 'centres', 'nuclei', 'widths', 'hills', 'rivers', 'isles', 'hand', 'ground', 'axis', 'roomy', 'core', 'density', 'houses', 'lanes', 'areas', 'bridges'])
   for (const k of Object.keys(v)) if (!known.has(k)) throw new BriefError(k, `неизвестно. Есть: ${[...known].join(', ')}.`)
   const among = <T extends string>(o: Json, k: string, items: readonly T[], name = k): T | undefined => {
     if (o[k] === undefined) return undefined
@@ -182,6 +196,11 @@ export function readBrief(v: unknown): Brief {
     if (!Array.isArray(o.line) || o.line.length < 2 || o.line.length > 80) throw new BriefError(`${name}.line`, 'нужны от 2 до 80 точек.')
     return { line: o.line.map((p, k) => need(spot(p, `${name}.line[${k}]`), `${name}.line[${k}]`)), width: need(number(o, 'width', STREAM, `${name}.width`), `${name}.width`) }
   })
+  const isles = list('isles', MOST.isles)?.map((o, i): Isle => {
+    const name = `isles[${i}]`, all = { at: spot(o.at, `${name}.at`), radius: number(o, 'radius', ISLE, `${name}.radius`), turn: number(o, 'turn', [-10, 10], `${name}.turn`), castle: flag('castle', o, `${name}.castle`) }
+    for (const k of Object.keys(o)) if (!(k in all)) throw new BriefError(`${name}.${k}`, `неизвестно. Есть: ${Object.keys(all).join(', ')}.`)
+    return Object.fromEntries(Object.entries(all).filter(([, x]) => x !== undefined))
+  })
   const areas = list('areas', MOST.areas)?.map((o, i): Area => ({ at: need(spot(o.at, `areas[${i}].at`), `areas[${i}].at`), density: need(number(o, 'density', FABRIC.density, `areas[${i}].density`), `areas[${i}].density`) }))
   const bridges = list('bridges', MOST.bridges)?.map((o, i): Crossing => { const width = number(o, 'width', BRIDGE, `bridges[${i}].width`); return { at: need(spot(o.at, `bridges[${i}].at`), `bridges[${i}].at`), ...(width === undefined ? {} : { width }) } })
   if (v.widths !== undefined && !(Array.isArray(v.widths) && v.widths.length > 0 && v.widths.length < 3 && v.widths.every(n => typeof n === 'number' && n >= STREAM[0] && n <= STREAM[1]))) throw new BriefError('widths', `нужны одно или два числа от ${STREAM[0]} до ${STREAM[1]}: ширина реки и притока в метрах.`)
@@ -195,7 +214,7 @@ export function readBrief(v: unknown): Brief {
     walls: among(v, 'walls', WALLS.map(([k]) => k)) ?? d.walls, castle: flag('castle') ?? d.castle, harbour: flag('harbour') ?? d.harbour, seed: whole('seed', [0, 2 ** 31 - 1]) ?? d.seed, pins,
     ...(facing ? { facing } : {}), ...(entries ? { entries } : {}), ...(centres ? { centres } : {}), ...(nuclei ? { nuclei } : {}),
     ...(sea ? { sea } : {}), ...(river ? { river } : {}), ...(relief ? { relief } : {}), ...(springs !== undefined ? { springs } : {}),
-    ...(v.widths ? { widths: v.widths as number[] } : {}), ...(hills ? { hills } : {}), ...(rivers ? { rivers } : {}), ...(hand ? { hand: hand as 1 | -1 } : {}), ...(ground ? { ground } : {}), ...(axis !== undefined ? { axis } : {}), ...(roomy ? { roomy } : {}),
+    ...(v.widths ? { widths: v.widths as number[] } : {}), ...(hills ? { hills } : {}), ...(rivers ? { rivers } : {}), ...(isles ? { isles } : {}), ...(hand ? { hand: hand as 1 | -1 } : {}), ...(ground ? { ground } : {}), ...(axis !== undefined ? { axis } : {}), ...(roomy ? { roomy } : {}),
     ...(core ? { core } : {}), ...(density !== undefined ? { density } : {}), ...(houses !== undefined ? { houses } : {}), ...(lanes !== undefined ? { lanes } : {}), ...(areas?.length ? { areas } : {}), ...(bridges ? { bridges } : {}),
   }
 }
