@@ -1,4 +1,4 @@
-import { BriefError, defaultBrief, landOf, readBrief, RELIEFS, RIVERS, SEAS, SIDES, SITES, WALLS, type Brief, type Land, type Pinned, type Side } from '../plan/brief.ts'
+import { BriefError, CORES, defaultBrief, FABRIC, landOf, readBrief, RELIEFS, RIVERS, SEAS, SIDES, SITES, WALLS, type Brief, type Land, type Pinned, type Side } from '../plan/brief.ts'
 import { TOWNS } from '../plan/towns.ts'
 import type { DistrictKind } from '../plan/districts.ts'
 import type { Edit } from '../plan/edit.ts'
@@ -23,10 +23,12 @@ const same = (a: Brief, b: Brief) => JSON.stringify(a) === JSON.stringify(b)
 function store(): void { try { localStorage.setItem(STORE, JSON.stringify(drafts)) } catch { fault.textContent = 'Браузер не дал сохранить черновик. Его целиком хранит адрес страницы.' } }
 function newDraft(b: Brief): Draft { const d = { id: 1 + Math.max(0, ...drafts.map(o => o.id)), brief: b }; drafts = [...drafts, d].slice(-KEEP); store(); return d }
 
+/** Fields of the brief that the address holds as JSON. */
+const LISTS = new Set(['pins', 'nuclei', 'widths', 'hills', 'rivers'])
 let brief = defaultBrief(), chosen: number | null = null, from = 1 + Math.floor(Math.random() * 9000)
 try {
   const raw: Record<string, unknown> = {}
-  for (const [k, v] of query) if (k !== 'from' && k !== 'draft') raw[k] = k === 'pins' || k === 'nuclei' ? JSON.parse(v) : v === 'true' ? true : v === 'false' ? false : /^\d+$/.test(v) ? Number(v) : v
+  for (const [k, v] of query) if (k !== 'from' && k !== 'draft') raw[k] = LISTS.has(k) ? JSON.parse(v) : v === 'true' ? true : v === 'false' ? false : /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v
   brief = readBrief(raw)
   if (query.has('seed')) chosen = brief.seed
   if (/^\d{1,8}$/.test(query.get('from') ?? '')) from = Number(query.get('from'))
@@ -35,9 +37,7 @@ try {
 
 function remember(): void {
   const q = new URLSearchParams(), d = defaultBrief()
-  for (const [k, v] of Object.entries(brief)) if (k !== 'seed' && k !== 'pins' && k !== 'nuclei' && v !== d[k as keyof Brief]) q.set(k, String(v))
-  if (brief.pins.length) q.set('pins', JSON.stringify(brief.pins))
-  if (brief.nuclei) q.set('nuclei', JSON.stringify(brief.nuclei))
+  for (const [k, v] of Object.entries(brief)) if (k !== 'seed' && (LISTS.has(k) ? (v as unknown[]).length > 0 || k === 'rivers' : v !== d[k as keyof Brief])) q.set(k, LISTS.has(k) ? JSON.stringify(v) : String(v))
   q.set('from', String(from))
   if (chosen !== null) q.set('seed', String(chosen))
   if (open) q.set('draft', JSON.stringify(open.brief))
@@ -123,7 +123,7 @@ async function showOne(mine: number): Promise<void> {
   editor?.stop()
   editor = null
   if ('error' in a) { one.replaceChildren(back, el('p', {}, a.error)); return }
-  const picture = el('div', { className: 'picture' }), f = a.facts, rows: [string, string][] = [['Население', f.population.toLocaleString('ru')], ['Площадь', hectares(f.hectares)], ['Жителей на гектар', String(Math.round(f.population / f.hectares))], ['Длина стен', f.wall ? `${Math.round(f.wall).toLocaleString('ru')} м` : 'нет'], ['Ворота', String(f.gates)]]
+  const picture = el('div', { className: 'picture' }), f = a.facts, rows: [string, string][] = [['Население', f.population.toLocaleString('ru')], ['Площадь', hectares(f.hectares)], ['Жителей на гектар', String(Math.round(f.population / f.hectares))], ['Длина стен', f.wall ? `${Math.round(f.wall).toLocaleString('ru')} м` : 'нет'], ['Ворота', String(f.gates)], ['Дома', f.houses.toLocaleString('ru')], ['Жителей на дом', f.people.toFixed(1).replace('.', ',')], ['Обычный дом', `${Math.round(f.size)} м²`], ['Под домами', `${Math.round(f.built * 100)}% земли кварталов`]]
   picture.innerHTML = a.large
   const ages = ['Первая эпоха', 'Вторая эпоха', 'Третья эпоха'], centres = el('ul', { className: 'centres' }, ...a.nuclei.map(n => el('li', {}, el('span', {}, n.name), el('span', {}, ages[n.stage - 1]!))))
   const list = el('ul', { className: 'districts' }, ...a.districts.map(d => el('li', { onmouseenter: () => mark(d.id, true), onmouseleave: () => mark(d.id, false) }, el('b', {}, d.id), el('span', {}, KIND[d.kind]), el('span', {}, hectares(d.hectares)))))
@@ -133,7 +133,9 @@ async function showOne(mine: number): Promise<void> {
     const draft = open
     steps.append(el('button', { type: 'button', id: 'undo', title: 'Ctrl+Z', disabled: !past.length, onclick: undo }, 'Отменить правку'), el('button', { type: 'button', id: 'drop-draft', onclick: () => { if (!confirm(`Удалить «${name}»? Вернуть его можно будет только по сохранённому адресу.`)) return; drafts = drafts.filter(d => d.id !== draft.id); store(); enter(null, null) } }, 'Удалить черновик'))
   }
-  const about = el('div', { className: 'about' }, steps, el('h2', {}, name))
+  // The brief goes after the hash: the address may be long, and no server has to see it.
+  const known = townOf(), go = el('a', { className: 'button primary', id: 'to-3d', href: `/#${new URLSearchParams({ plan: JSON.stringify(a.settled), name: open ? name : known ? known.name : name })}` }, 'Открыть в 3D')
+  const about = el('div', { className: 'about' }, steps, el('h2', {}, name), go)
   one.replaceChildren(picture, about)
   const hand = editor = edit({ shown: a, picture, selected: pick.key, focus: pick.focus, send: (e, keep) => alter(a, e, keep) })
   about.append(hand.note, hand.place, hand.tools,
@@ -193,7 +195,28 @@ function draftForm(draft: Draft): void {
   f.replaceChildren(el('h2', {}, `Черновик ${draft.id}`), el('p', { className: 'note' }, 'Земля черновика закреплена. Меняйте город здесь, а рынки, гавани, холмы и реки прямо на плане.'),
     el('label', { className: 'field' }, el('span', {}, 'Население'), people, count),
     choice('Возраст', 'epochs', AGES, String(b.epochs), v => void town({ epochs: Number(v) })), choice('Стены', 'walls', WALLS, b.walls, v => void town({ walls: v as Brief['walls'] })),
+    weaveFields(b, to => void town(to)),
     el('button', { type: 'button', onclick: () => enter(null, null) }, 'К вариантам'))
+}
+/** Checked briefs keep their fields in one order, so they can be compared as text. */
+const centresOf = (b: object) => JSON.stringify(readBrief(b).nuclei)
+const townOf = () => brief.nuclei && TOWNS.find(t => centresOf(t.brief) === centresOf(brief))
+type Weave = Partial<Pick<Brief, 'core' | 'density' | 'houses' | 'lanes'>>
+/** What fills the blocks. The skeleton stays the same, except for the streets of the old centre. */
+function weaveFields(b: Brief, go: (to: Weave) => void): HTMLElement {
+  const slider = (label: string, id: keyof typeof FABRIC) => {
+    const [min, max] = FABRIC[id], s = el('input', { type: 'range', id, min: String(min * 100), max: String(max * 100), step: '5' }), out = el('output')
+    s.value = String(Math.round((b[id] ?? 1) * 100))
+    const tell = () => { out.textContent = s.value === '100' ? 'обычная' : `${s.value}%` }
+    tell()
+    s.oninput = tell
+    s.onchange = () => go({ [id]: s.valueAsNumber / 100 })
+    return el('label', { className: 'field' }, el('span', {}, label), s, out)
+  }
+  const core = el('select', { id: 'core' }, ...CORES.map(([k, t]) => el('option', { value: k }, t)))
+  core.value = b.core ?? 'lanes'
+  core.onchange = () => go({ core: core.value as Brief['core'] & string })
+  return el('fieldset', {}, el('legend', {}, 'Улицы и дома'), el('label', { className: 'field' }, el('span', {}, 'Старый центр'), core), slider('Плотность застройки', 'density'), slider('Величина домов', 'houses'), slider('Ширина улочек', 'lanes'))
 }
 const AGES = [['1', 'Молодой город'], ['2', 'Старое ядро и новая часть'], ['3', 'Три эпохи роста']] as const
 function form(): void {
@@ -216,8 +239,7 @@ function form(): void {
   /** The number of centres and the list of them answer the same question; new land needs new centres. */
   const freed = (): Brief => { const b = { ...brief }; for (const k of ['nuclei', 'sea', 'river', 'relief', 'springs'] as const) delete b[k]; return b }
   const dominant = <K extends 'sea' | 'river' | 'relief'>(k: K, label: string, items: readonly (readonly [Land[K], string])[]) => field(label, Object.assign(select(items, land[k], v => { const b = { ...brief, [k]: v }; delete b.nuclei; renew(b, k) }), { id: k }))
-  // Checked briefs keep their fields in one order, so they can be compared as text.
-  const centresOf = (b: object) => JSON.stringify(readBrief(b).nuclei), town = brief.nuclei && TOWNS.find(t => centresOf(t.brief) === centresOf(brief))
+  const town = townOf()
   const f = $<HTMLFormElement>('#brief')
   f.onsubmit = e => e.preventDefault()
   f.replaceChildren(
@@ -229,6 +251,7 @@ function form(): void {
     field('Население', people, count),
     field('Возраст', select(AGES, String(brief.epochs), v => change({ epochs: Number(v) }))),
     field('Стены', select(WALLS, brief.walls, v => change({ walls: v as Brief['walls'] }))),
+    weaveFields(brief, change),
     field('Въезды', select([['', 'По размеру города'], ...[1, 2, 3, 4, 5, 6].map(n => [String(n), String(n)] as const)], String(brief.entries ?? ''), v => (v ? change({ entries: Number(v) }) : without('entries')))),
     el('div', { className: 'ticks' }, tick('Замок', brief.castle, v => change({ castle: v })), tick('Гавань', brief.harbour, v => change({ harbour: v }))),
     field('Замок с какой стороны', Object.assign(select(sides, pinned('castle'), v => pin('castle', v)), { id: 'castle-side' })),

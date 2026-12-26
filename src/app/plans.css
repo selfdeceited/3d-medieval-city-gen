@@ -5,7 +5,7 @@ aside { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow
 aside h1 { font: 400 28px/1.1 var(--display); }
 aside header { display: grid; gap: 8px; }
 aside header p { color: var(--muted); }
-aside > .button { justify-self: start; text-decoration: none; }
+a.button { justify-self: start; text-decoration: none; }
 #brief { display: grid; gap: 13px; }
 #brief .field { display: grid; grid-template-columns: 1fr auto; gap: 5px 8px; }
 #brief .field > :is(select, input) { grid-column: 1 / -1; }

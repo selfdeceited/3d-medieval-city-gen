@@ -1,0 +1,124 @@
+import { dist, lineDistance, signedArea, type Pt, type Ring } from '../core/geom.ts'
+import { Rng } from '../core/random.ts'
+import { layLanes, onStreet, reserved, roomOf, streetsOf, type Block, type Lane } from './blocks.ts'
+import { divide, middle } from './districts.ts'
+import { boxOf, halve, left, slice } from './faces.ts'
+import { makeHouse, makeLots, placeNave, type House, type Lot } from './lots.ts'
+import type { Plan } from './plan.ts'
+import { areaOf, band, common, cut, edgeDistance, grow, join, pieces, simplify, type Shape } from './poly.ts'
+
+/** What fills the skeleton of a town. */
+export interface Fabric {
+  lanes: Lane[]
+  blocks: Block[]
+  lots: Lot[]
+  houses: House[]
+  /** Yards of churches. */
+  closes: Ring[]
+  fields: Ring[]
+  facts: { houses: number; /** People in one house. */ people: number; /** Share of the land of blocks under houses. */ built: number; /** Square metres of a usual house. */ size: number }
+}
+
+export function weave(p: Plan): Fabric {
+  const { brief } = p, habits = { density: brief.density ?? 1, houses: brief.houses ?? 1, seed: brief.seed, room: roomOf(p) }, { lanes, blocks: all } = layLanes(p), { blocks, closes, naves } = parishes(p, all)
+  const roads = streetsOf(p, []), lots: Lot[] = [], houses: House[] = [...naves]
+  if (p.castle) houses.unshift({ ring: keepOf(p.castle), front: -1, role: 'castle', district: '' })
+  for (const b of blocks) {
+    // Behind the gates only the road is a street; the backs look at the fields.
+    const near = b.district.kind === 'suburb' ? roads.filter(r => lineDistance(middle(b.ring), r.line) < 120) : null
+    for (const l of makeLots(b, habits, near ? at => onStreet(at, near) : () => true)) {
+      const h = makeHouse(l, b, habits)
+      lots.push({ ...l, house: h ? houses.length : -1 })
+      if (h) houses.push({ ...h, role: 'house', district: b.district.id })
+    }
+  }
+  const plain = houses.filter(h => h.role === 'house').map(h => signedArea(h.ring)).sort((a, b) => a - b), land = blocks.reduce((s, b) => s + signedArea(b.ring), 0)
+  return { lanes, blocks, lots, houses, closes, fields: fieldsOf(p), facts: { houses: plain.length, people: brief.population / Math.max(1, plain.length), built: plain.reduce((a, b) => a + b, 0) / Math.max(1, land), size: plain[plain.length >> 1] ?? 0 } }
+}
+
+/** The palace inside the castle wall. */
+function keepOf(ring: Ring): Ring {
+  const size = Math.sqrt(signedArea(ring))
+  for (const by of [0.17, 0.13, 0.1, 0.07]) { const s = pieces(grow([ring], -Math.max(7, by * size)))[0]?.[0]; if (s && signedArea(s) > 0.22 * signedArea(ring)) return simplify(s, 1.2, true) }
+  const c = middle(ring)
+  return ring.map((q): Pt => [c[0] + (q[0] - c[0]) * 0.55, c[1] + (q[1] - c[1]) * 0.55])
+}
+
+/** The main church at the market and parish churches in the quarters, each in a yard cut from a block. */
+function parishes(p: Plan, all: readonly Block[]): { blocks: Block[]; closes: Ring[]; naves: House[] } {
+  const { population: n, seed } = p.brief, blocks = [...all], closes: Ring[] = [], naves: House[] = [], heart = p.market.length ? middle(p.market) : p.anchors.market
+  const build = (b: Block, role: 'church' | 'cathedral', long: number, wide: number): boolean => {
+    const box = boxOf(b.ring), want = (long + 11) * (wide + 13), area = signedArea(b.ring)
+    let yard = b.ring, rest: Ring | null = null
+    if (area > 1.75 * want) {
+      // One end of the block, the one nearer to the heart of the quarter.
+      const by = Math.max(wide + 11, Math.min(0.6 * box.long, want / box.wide)), side = dist(heart, [box.at[0] + box.axis[0], box.at[1] + box.axis[1]]) < dist(heart, box.at) ? 1 : -1, d: Pt = [box.axis[0] * side, box.axis[1] * side]
+      const [far, near] = slice(b.ring, [box.at[0] + d[0] * (box.long / 2 - by), box.at[1] + d[1] * (box.long / 2 - by)], left(d))
+      if (!far || !near) return false
+      yard = near; rest = far
+      if (signedArea(yard) > signedArea(b.ring) * 0.75) { yard = b.ring; rest = null }
+    }
+    const nave = placeNave(yard, long, wide)
+    if (!nave) return false
+    const k = blocks.indexOf(b)
+    if (rest) blocks[k] = { ...b, ring: rest }; else blocks.splice(k, 1)
+    closes.push(yard)
+    naves.push({ ring: nave, front: -1, role, district: b.district.id })
+    return true
+  }
+  const grand = n >= 3000 ? Math.min(1, 0.62 + n / 60000) : 0
+  if (grand) for (const b of [...blocks].filter(o => o.district.kind !== 'suburb').sort((a, b) => edgeDistance(heart, [a.ring]) - edgeDistance(heart, [b.ring])).slice(0, 14)) if (build(b, 'cathedral', 62 * grand, 25 * grand)) break
+  // One parish for about fifteen hundred people; a monastery has a church of its own.
+  let wanted = Math.max(1, Math.round(n / 1500)) - (grand ? 1 : 0)
+  const small = Math.min(1, 0.8 + n / 50000), r = new Rng(seed, 24), quarters = p.districts.filter(d => d.kind !== 'suburb').map(d => ({ d, at: middle(pieces(d.shape).sort((a, b) => areaOf(b) - areaOf(a))[0]![0]!), first: p.nuclei.some(o => o.kind === 'abbey' && edgeDistance(o.at, d.shape) < 40) ? 0 : 1, a: d.area * r.range(0.8, 1.2) })).sort((a, b) => a.first - b.first || b.a - a.a)
+  for (let turn = 0; turn < 3 && wanted > 0; turn++) for (const { d, at } of quarters) {
+    if (wanted <= 0) break
+    const free = blocks.filter(b => b.district === d && signedArea(b.ring) > 650 && naves.every(o => dist(middle(o.ring), middle(b.ring)) > 95)).sort((a, b) => dist(middle(a.ring), at) - dist(middle(b.ring), at))
+    for (const b of free.slice(0, 4)) if (build(b, 'church', r.range(25, 32) * small, r.range(11, 13.5) * small)) { wanted--; break }
+  }
+  return { blocks, closes, naves }
+}
+
+/** Strips of ploughed land around the town, on ground that is not too steep. */
+function fieldsOf(p: Plan): Ring[] {
+  const { site, brief } = p, { grid: g } = site, now = p.stages.at(-1) ?? [], out: Ring[] = [], limit = g.half - 20, wide = Math.max(150, 0.62 * site.R)
+  const town = join(now, ...p.districts.filter(d => d.kind === 'suburb').map(d => d.shape)), around: Shape = common(grow(town, wide), [[[-limit, -limit], [limit, -limit], [limit, limit], [-limit, limit]]])
+  const land = common(cut(around, join(grow(town, 34), site.banks, ...p.roads.map(r => band(r.line, 22, true)), ...(p.castle ? [grow([p.castle], 60)] : []))), site.firm), goal = 7000 + 14 * site.R
+  for (const part of pieces(land)) {
+    // A hole is opened towards the outer side, as streets do.
+    const queue: Ring[] = pieces(part.length > 1 ? cut(part, band([[-limit, 0.3], [limit, 0.3]], 0.2)) : part).map(s => s[0]!)
+    while (queue.length) {
+      const f = queue.pop()!, a = signedArea(f), c = middle(f), r = new Rng(brief.seed, 25, Math.round(c[0]), Math.round(c[1]))
+      if (a < 900) continue
+      const way = a > 1.8 * goal ? divide(f, r, 'usual', (ring, path) => halve(ring, path).map(signedArea)) : null
+      if (way) { queue.push(...halve(f, simplify(way, 1)).filter(o => o.length > 2)); continue }
+      const slope = Math.hypot(g.read(site.height, [c[0] + 15, c[1]]) - g.read(site.height, [c[0] - 15, c[1]]), g.read(site.height, [c[0], c[1] + 15]) - g.read(site.height, [c[0], c[1] - 15])) / 30, far = edgeDistance(c, town) / wide
+      if (slope > 0.16 || r.next() > 0.92 - 0.55 * far) continue
+      const s = pieces(grow([f], -3.5))[0]?.[0]
+      if (s && signedArea(s) > 700 && boxOf(s).wide > 16) out.push(simplify(s, 0.8, true))
+    }
+  }
+  return out
+}
+
+/** Everything that is wrong with the fabric, in plain words. */
+export function flaws(p: Plan, w: Fabric): string[] {
+  const out: string[] = [], name = (r: Ring) => middle(r).map(Math.round).join(), shapes = w.houses.map(h => h.ring), whole = shapes.reduce((s, r) => s + signedArea(r), 0), once = areaOf(join(...shapes.map(r => [r])))
+  if (whole - once > 0.0005 * whole + 2) out.push(`Дома накладываются: ${Math.round(whole - once)} м²`)
+  const plain = shapes.filter((_, i) => w.houses[i]!.role !== 'castle').map(r => [r]), built = join(...plain), over = (what: string, s: Shape, most = 3) => { const a = areaOf(common(built, s)); if (a > most) out.push(`Дома ${what}: ${Math.round(a)} м²`) }
+  over('на улицах', join([], ...streetsOf(p, w.lanes).map(l => band(l.line, l.width - 0.3))))
+  over('в воде', p.site.water)
+  over('на площади', join([p.market], ...p.squares.map(s => [s])))
+  over('на стене или у ворот', reserved(p), 12)
+  if (p.castle) over('в замке', [p.castle])
+  for (const h of w.houses) {
+    if (signedArea(h.ring) < 20 || h.ring.some(q => !Number.isFinite(q[0]))) out.push(`Слишком мал дом у ${name(h.ring)}`)
+    if (h.role === 'house' && h.front < 0) out.push(`Дом без выхода на улицу у ${name(h.ring)}`)
+  }
+  const { people, built: share } = w.facts, free = p.brief.density === undefined && p.brief.houses === undefined && p.brief.lanes === undefined
+  if (free && (people < 3.7 || people > 11)) out.push(`На дом ${people.toFixed(1)} жителей`)
+  if (free && (share < 0.17 || share > 0.7)) out.push(`Застроено ${(share * 100).toFixed(0)}% кварталов`)
+  if (p.brief.population >= 3000 && !w.houses.some(h => h.role === 'cathedral')) out.push('Нет собора')
+  if (!w.houses.some(h => h.role === 'church') && p.brief.population >= 3000) out.push('Нет ни одной церкви')
+  return out
+}

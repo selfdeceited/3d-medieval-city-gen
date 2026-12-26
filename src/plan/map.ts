@@ -1,0 +1,143 @@
+import type { Gate as MapGate, Line, WallCircuit } from '../core/city.ts'
+import { add, dist, lerp, lineDistance, scale, SegmentIndex, signedArea, sub, unit, type Pt, type Ring } from '../core/geom.ts'
+import type { OwnMap } from '../core/ownMap.ts'
+import type { DistrictKind } from './districts.ts'
+import { weave, type Fabric } from './fabric.ts'
+import { contours } from './field.ts'
+import type { Plan } from './plan.ts'
+import { areaOf, crossings, inShape, pieces, simplify, walkLine } from './poly.ts'
+import { isMain, WIDTH } from './roads.ts'
+
+/** Usual width of a main road, for everything that needs just one number. */
+const ROAD = 8, WALL = 8.8, TOWER = 8, PASSAGE = ROAD / 2 + 1
+const TITLES: Record<DistrictKind, string> = { old: 'Старый город', new: 'Новый город', planned: 'Город по плану', harbour: 'Гавань', suburb: 'Предместье' }
+
+/** Hands a plan over to the 3D builder: nothing is left to be guessed. */
+export function mapOf(p: Plan, name: string, w: Fabric = weave(p)): OwnMap {
+  const { site } = p, { grid: g } = site, id = new Map(p.districts.map((d, i) => [d.id, i]))
+  const castle = p.castle && citadelOf(p, p.castle), main = p.roads.filter(isMain), land = landOf(p)
+  // The border of the map is no shore: the sea goes on far behind it.
+  const edge = g.half - 0.01, off = (v: number) => (Math.abs(v) >= edge ? v * 6 : v)
+  const sea: Ring[] = site.land.sea === 'none' ? [] : contours(g, site.sea.map(d => -d), 0).map(r => simplify(r, 1.2, true)).filter(r => r.length > 2 && signedArea(r) > 50).map(r => r.map(([x, y]): Pt => [off(x), off(y)]))
+  const piers: Line[] = [...p.harbours.flatMap(h => h.piers.map(q => ({ pts: [...q], width: 4.8 }))), ...p.ferries.flatMap(f => landings(p, f.line))]
+  const walls = (p.stages.at(-1) ?? []).filter(r => signedArea(r) > 0).map(ring => ({ ring, width: WALL }))
+  return {
+    name, version: '', roadWidth: ROAD, riverWidth: Math.max(5, ...site.rivers.map(r => r.width)), wallThickness: WALL, towerRadius: TOWER,
+    roads: main.map(r => ({ pts: r.kind === 'castle' && castle?.gates[0] ? toGate(r.line, castle.gates[0], p.castle!) : r.line, width: WIDTH[r.kind] })).filter(r => r.pts.length > 1),
+    walls, rivers: site.rivers.map(r => ({ pts: r.line, width: r.width })), planks: piers, buildings: w.houses.map(h => h.ring), prisms: [], squares: [p.market, ...p.squares], greens: [], fields: w.fields, trees: [], water: sea,
+    districts: p.districts.map(d => ({ name: `${TITLES[d.kind]} ${d.id}`, ring: pieces(d.shape).sort((a, b) => areaOf(b) - areaOf(a))[0]![0]! })),
+    given: {
+      roles: w.houses.map(h => h.role), fronts: w.houses.map(h => h.front), homes: w.houses.map(h => id.get(h.district) ?? -1),
+      lanes: [...p.roads.filter(r => !isMain(r)).map(r => ({ pts: r.line, width: WIDTH[r.kind] })), ...w.lanes.map(l => ({ pts: l.line, width: l.width }))],
+      yards: w.lots.filter(l => signedArea(l.ring) - (l.house < 0 ? 0 : signedArea(w.houses[l.house]!.ring)) > 25).map(l => l.ring), closes: w.closes, fences: fencesOf(p, w),
+      circuits: [...(castle ? [castle] : []), ...circuitsOf(p)], bridges: p.bridges.map(b => ({ path: b.line, width: b.width, kind: 'road' })), piers, citadel: p.castle, centre: p.anchors.market, land,
+    },
+  }
+}
+
+/** Heights of the plan, no finer than the ground of the scene. */
+function landOf({ site: { grid: g, height } }: Plan): OwnMap['given']['land'] {
+  const every = Math.max(1, Math.floor(6 / g.cell)), n = Math.floor((g.nx - 1) / every) + 1, heights = new Float32Array(n * n)
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) heights[j * n + i] = height[j * every * g.nx + i * every]!
+  return { x0: g.x0, y0: g.y0, cell: g.cell * every, nx: n, ny: n, heights }
+}
+
+/** Short landing stages on both ends of a ferry. */
+function landings({ site }: Plan, [a, b]: readonly [Pt, Pt]): Line[] {
+  const d = unit(sub(b, a)), wet = (q: Pt) => site.grid.read(site.sea, q) < 0
+  return ([[a, d], [b, scale(d, -1)]] as const).flatMap(([from, to]) => { let t = -30; while (t < 40 && !wet(add(from, scale(to, t)))) t += 2; return t >= 40 ? [] : [{ pts: [add(from, scale(to, t - 5)), add(from, scale(to, t + 18))], width: 4.8 }] })
+}
+
+/** A line measured by its length. */
+class Run {
+  readonly line: readonly Pt[]
+  readonly at: number[] = [0]
+  constructor(line: readonly Pt[]) { this.line = line; for (let i = 1; i < line.length; i++) this.at.push(this.at[i - 1]! + dist(line[i - 1]!, line[i]!)) }
+  get length(): number { return this.at.at(-1)! }
+  point(s: number): Pt { let i = 1; while (i < this.at.length - 1 && this.at[i]! < s) i++; const a = this.at[i - 1]!, b = this.at[i]!; return lerp(this.line[i - 1]!, this.line[i]!, b > a ? Math.max(0, Math.min(1, (s - a) / (b - a))) : 0) }
+  /** Where the line comes closest to a point, and how close. */
+  near(p: Pt): { s: number; d: number } {
+    let best = { s: 0, d: Infinity }
+    for (let i = 1; i < this.line.length; i++) { const a = this.line[i - 1]!, b = this.line[i]!, l = dist(a, b), t = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / (l * l))) : 0, d = dist(p, lerp(a, b, t)); if (d < best.d) best = { s: this.at[i - 1]! + t * l, d } }
+    return best
+  }
+}
+
+/** Walls as straight pieces between towers, corners and gates. */
+function circuitsOf(p: Plan): WallCircuit[] {
+  const town = p.stages.at(-1) ?? [], used = new Set<Pt>(), city: WallCircuit = { role: 'city', width: WALL, spans: [], towers: [], gates: [] }
+  for (const { line } of p.walls) {
+    const closed = line.length > 3 && dist(line[0]!, line.at(-1)!) < 0.5
+    let pts: Pt[] = [...line]
+    if (closed && p.gates.length) {
+      // Starts far from any gate, so that no gate falls on the seam.
+      const open = pts.slice(0, -1), far = open.map(q => Math.min(...p.gates.map(o => dist(o.at, q)))), k = far.indexOf(Math.max(...far))
+      pts = [...open.slice(k), ...open.slice(0, k + 1)]
+    }
+    const run = new Run(pts), gates = p.gates.map(o => ({ o, ...run.near(o.at) })).filter(({ o, d }) => d < 1.5 && !used.has(o.at)), inside = (s: number, by: number) => gates.some(o => Math.abs(o.s - s) < by)
+    for (const { o, s } of gates) {
+      used.add(o.at)
+      const a = run.point(Math.max(0, s - PASSAGE)), b = run.point(Math.min(run.length, s + PASSAGE)), along = unit(sub(b, a)), across: Pt = [along[1], -along[0]], out = inShape(add(o.at, scale(across, 7)), town) ? scale(across, -1) : across
+      // A road that meets the wall aslant still goes straight through the gate.
+      const dir = Math.abs(o.out[0] * along[0] + o.out[1] * along[1]) > 0.75 ? out : o.out
+      city.gates.push({ pos: o.at, dir, jambs: [a, b], roadWidth: ROAD })
+    }
+    const stops: { s: number; tower: boolean }[] = [...run.at.map(s => ({ s, tower: false })), ...p.towers.map(t => run.near(t)).filter(o => o.d < 0.6).map(o => ({ s: o.s, tower: true }))].filter(o => !inside(o.s, o.tower ? 13 : PASSAGE + 1.5)), nodes: typeof stops = []
+    // A tower stands on the corner itself.
+    for (const o of stops.sort((a, b) => a.s - b.s)) { const last = nodes.at(-1); if (last && o.s - last.s < 5) { last.tower ||= o.tower } else nodes.push({ ...o }) }
+    for (const o of nodes) if (o.tower) { const q = run.point(o.s); if (!city.towers.some(t => dist(t, q) < 6)) city.towers.push(q) }
+    const cuts = [...nodes.map(o => o.s), ...gates.flatMap(o => [o.s - PASSAGE, o.s + PASSAGE]).filter(s => s > 0 && s < run.length)].sort((a, b) => a - b)
+    for (let i = 1; i < cuts.length; i++) { const a = cuts[i - 1]!, b = cuts[i]!; if (b - a > 1 && !inside((a + b) / 2, PASSAGE - 0.1)) city.spans.push([run.point(a), run.point(b)]) }
+  }
+  const old: WallCircuit = { role: 'city', width: 6, spans: p.remains.flatMap(r => r.slice(1).map((q, i) => [r[i]!, q] as const)).filter(([a, b]) => dist(a, b) > 3), towers: [], gates: [] }
+  return [...(city.spans.length ? [city] : []), ...(old.spans.length ? [old] : [])]
+}
+
+function citadelOf(p: Plan, ring: Ring): WallCircuit {
+  const road = p.roads.find(r => r.kind === 'castle')?.line, hit = road && crossings(road, ring, true).at(-1), n = ring.length
+  /** The wall that the road crosses, or the one that looks at the market. */
+  const sides = ring.map((a, i) => ({ i, l: dist(a, ring[(i + 1) % n]!), d: dist(lerp(a, ring[(i + 1) % n]!, 0.5), p.anchors.market) })), k = hit ? Math.floor(hit.b + 1) % n : sides.filter(s => s.l > 26).sort((a, b) => a.d - b.d)[0]?.i ?? sides.sort((a, b) => b.l - a.l)[0]!.i
+  const a = ring[k]!, b = ring[(k + 1) % n]!, l = dist(a, b), d = unit(sub(b, a)), want = hit ? dist(a, hit.at) : l / 2, room = Math.min(l / 2, 15), s = Math.max(room, Math.min(l - room, want)), pos = add(a, scale(d, s))
+  const gate: MapGate = { pos, dir: [d[1], -d[0]], jambs: [add(pos, scale(d, -PASSAGE)), add(pos, scale(d, PASSAGE))], roadWidth: 5.5 }, spans: [Pt, Pt][] = []
+  ring.forEach((q, i) => { const o = ring[(i + 1) % n]!; if (i !== k) spans.push([q, o]); else { if (s - PASSAGE > 1) spans.push([a, gate.jambs[0]]); if (l - s - PASSAGE > 1) spans.push([gate.jambs[1], b]) } })
+  return { role: 'citadel', width: WALL, spans, towers: [...ring], gates: [gate] }
+}
+/** The way to the castle ends in its gate. */
+function toGate(line: readonly Pt[], g: MapGate, ring: Ring): Pt[] {
+  const hits = crossings(line, ring, true), rest = hits.length ? line.slice(Math.floor(hits.at(-1)!.a) + 1) : [...line]
+  return [add(g.pos, scale(g.dir, -5)), g.pos, add(g.pos, scale(g.dir, 9)), ...rest.filter(q => dist(q, g.pos) > 14)]
+}
+
+/** Fences between the yards, and walls where a yard would lie open to the street. */
+function fencesOf(p: Plan, w: Fabric): { pts: Pt[]; stone: boolean }[] {
+  const walls = new SegmentIndex(12), out: { pts: Pt[]; stone: boolean }[] = [], done = new Set<string>(), old = new Set(p.districts.filter(d => d.kind === 'old').map(d => d.id)), key = ([x, y]: Pt, i: number, j: number) => `${Math.round(x / 0.9) + i},${Math.round(y / 0.9) + j}`
+  w.houses.forEach((h, k) => h.ring.forEach((a, i) => walls.add(a, h.ring[(i + 1) % h.ring.length]!, k)))
+  const run = (a: Pt, b: Pt, stone: boolean, skip: (q: Pt) => boolean) => {
+    const pts = walkLine([a, b], 1), mine: string[] = []
+    let now: Pt[] = []
+    const end = () => { if (now.length > 3) out.push({ pts: [now[0]!, now.at(-1)!], stone }); now = [] }
+    for (const q of pts) {
+      if (skip(q) || done.has(key(q, 0, 0)) || walls.distance(q, 0.35) < 0.35) { end(); continue }
+      now.push(q)
+      // Neighbours have the same border, cut into other pieces.
+      for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) mine.push(key(q, i, j))
+    }
+    end()
+    for (const m of mine) done.add(m)
+  }
+  for (const l of w.lots) {
+    const house = l.house < 0 ? null : w.houses[l.house]!
+    if (signedArea(l.ring) < 60) continue
+    l.ring.forEach((a, i) => {
+      const b = l.ring[(i + 1) % l.ring.length]!, street = l.street[i]!
+      if (dist(a, b) < 1.5) return
+      // A house that stands back keeps the way to its door.
+      run(a, b, street && !!house && old.has(house.district), q => street && !!house && lineDistance(q, house.ring, true) < 4.2)
+    })
+  }
+  for (const r of w.closes) {
+    const heart = r.reduce((s, q): Pt => [s[0] + q[0] / r.length, s[1] + q[1] / r.length], [0, 0] as Pt), door = r.map((q, i) => lerp(q, r[(i + 1) % r.length]!, 0.5)).sort((a, b) => dist(a, heart) - dist(b, heart))[0]!
+    r.forEach((a, i) => { const b = r[(i + 1) % r.length]!; if (dist(a, b) > 1.5) run(a, b, true, q => dist(q, door) < 2.6) })
+  }
+  return out
+}

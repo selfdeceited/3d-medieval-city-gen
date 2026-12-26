@@ -1,0 +1,60 @@
+import type { Bridge, BuildingRole, Given, Line, RawCity, WallCircuit } from './city.ts'
+import { signedArea, type Pt, type Ring } from './geom.ts'
+
+/** Our own maps. They hold what an MFCG export leaves to guesswork: roles, street walls, gates, heights. */
+export const MAP_FORMAT = 'city-upscale-3d-map', MAP_VERSION = 1
+export type OwnMap = RawCity & { given: Given }
+
+type Json = Record<string, unknown>
+const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v)
+const ROLES: readonly BuildingRole[] = ['house', 'castle', 'cathedral', 'church']
+const TOO_FAR = 1e5
+
+export const isOwnMap = (v: unknown): boolean => isObject(v) && v.format === MAP_FORMAT
+const fine = (v: number) => Math.round(v * 100) / 100
+/** Centimetres are enough, and the file is half as long. */
+export const writeMap = (m: OwnMap): string => JSON.stringify({ ...m, format: MAP_FORMAT, version: MAP_VERSION }, (_, v: unknown) => (typeof v === 'number' ? fine(v) : v instanceof Float32Array ? Array.from(v, h => Math.round(h * 10) / 10) : v))
+
+/** Reads a map file. `fail` gets the reason in plain words and has to throw. */
+export function readMap(v: unknown, name: string, fail: (reason: string) => never): OwnMap {
+  const need = (ok: boolean, what: string): void => { if (!ok) fail(`Карта города повреждена: ${what}.`) }
+  if (!isObject(v)) return fail('Карта города повреждена.')
+  if (typeof v.version !== 'number' || v.version > MAP_VERSION) fail('Карта сохранена более новой версией приложения.')
+  const own = isObject(v.given) ? v.given : fail('Карта города повреждена: нет раздела given.')
+  const list = (o: Json, k: string): unknown[] => { need(Array.isArray(o[k]), `нет списка ${k}`); return o[k] as unknown[] }
+  const num = (x: unknown, what: string, min = -TOO_FAR, max = TOO_FAR): number => { need(typeof x === 'number' && x >= min && x <= max, `неверное число в ${what}`); return x as number }
+  const at = (p: unknown, what: string): Pt => { need(Array.isArray(p) && p.length === 2, `неверная точка в ${what}`); const q = p as unknown[]; return [num(q[0], what), num(q[1], what)] }
+  const points = (l: unknown, what: string, least: number): Pt[] => { need(Array.isArray(l) && l.length >= least, `мало точек в ${what}`); return (l as unknown[]).map(p => at(p, what)) }
+  // Outlines are used as they are, or the numbers of their walls would move.
+  const ring = (l: unknown, what: string): Ring => { const r = points(l, what, 3); need(signedArea(r) > 0, `вывернутый контур в ${what}`); return r }
+  const rings = (o: Json, k: string): Ring[] => list(o, k).map(r => ring(r, k))
+  const lines = (o: Json, k: string): Line[] => list(o, k).map(l => (isObject(l) ? { pts: points(l.pts, k, 2), width: num(l.width, k, 0, 1000) } : fail(`Карта города повреждена: ${k}.`)))
+  const whole = (o: Json, k: string, n: number, min: number, max: (i: number) => number): number[] => { const l = list(o, k); need(l.length === n, `в ${k} не столько же записей, сколько зданий`); return l.map((x, i) => { need(Number.isInteger(x), k); return num(x, k, min, max(i)) }) }
+  const buildings = rings(v, 'buildings'), n = buildings.length
+  need(n > 0, 'в ней нет зданий')
+  const districts = list(v, 'districts').map(d => (isObject(d) ? { name: String(d.name ?? '').slice(0, 80), ring: ring(d.ring, 'districts') } : fail('Карта города повреждена: districts.')))
+  const roles = list(own, 'roles').map(r => { need(ROLES.includes(r as BuildingRole), 'неизвестная роль здания'); return r as BuildingRole })
+  need(roles.length === n, 'ролей не столько же, сколько зданий')
+  const land = isObject(own.land) ? own.land : fail('Карта города повреждена: нет высот.'), nx = num(land.nx, 'land', 2, 4000), ny = num(land.ny, 'land', 2, 4000), heights = list(land, 'heights')
+  need(Number.isInteger(nx) && Number.isInteger(ny) && heights.length === nx * ny, 'высот не столько, сколько узлов сетки')
+  const circuits = list(own, 'circuits').map((c): WallCircuit => {
+    if (!isObject(c)) return fail('Карта города повреждена: circuits.')
+    return {
+      role: c.role === 'citadel' ? 'citadel' : 'city', width: num(c.width, 'circuits', 0.5, 50), towers: list(c, 'towers').map(p => at(p, 'towers')), spans: list(c, 'spans').map(s => { const [a, b] = points(s, 'spans', 2); return [a!, b!] as const }),
+      gates: list(c, 'gates').map(g => { if (!isObject(g)) return fail('Карта города повреждена: gates.'); const [a, b] = points(g.jambs, 'gates', 2); return { pos: at(g.pos, 'gates'), dir: at(g.dir, 'gates'), jambs: [a!, b!] as const, roadWidth: num(g.roadWidth, 'gates', 1, 40) } }),
+    }
+  })
+  const bridges = list(own, 'bridges').map((b): Bridge => (isObject(b) ? { path: points(b.path, 'bridges', 2), width: num(b.width, 'bridges', 1, 60), kind: b.kind === 'foot' ? 'foot' : 'road' } : fail('Карта города повреждена: bridges.')))
+  const size = (k: string, d: number) => (v[k] === undefined ? d : num(v[k], k, 0.5, 1000))
+  return {
+    name, version: String(v.version), roadWidth: size('roadWidth', 8), riverWidth: size('riverWidth', 30), wallThickness: size('wallThickness', 8.8), towerRadius: size('towerRadius', 8),
+    roads: lines(v, 'roads'), rivers: lines(v, 'rivers'), planks: lines(v, 'planks'), buildings, prisms: rings(v, 'prisms'), squares: rings(v, 'squares'), greens: rings(v, 'greens'), fields: rings(v, 'fields'), trees: list(v, 'trees').map(p => at(p, 'trees')), districts, water: rings(v, 'water'),
+    walls: list(v, 'walls').map(w => (isObject(w) ? { ring: ring(w.ring, 'walls'), width: num(w.width, 'walls', 0.5, 50) } : fail('Карта города повреждена: walls.'))),
+    given: {
+      roles, fronts: whole(own, 'fronts', n, -1, i => buildings[i]!.length - 1), homes: whole(own, 'homes', n, -1, () => districts.length - 1), lanes: lines(own, 'lanes'), yards: rings(own, 'yards'), closes: rings(own, 'closes'),
+      fences: list(own, 'fences').map(f => (isObject(f) ? { pts: points(f.pts, 'fences', 2), stone: f.stone === true } : fail('Карта города повреждена: fences.'))),
+      circuits, bridges, piers: lines(own, 'piers'), citadel: own.citadel === null ? null : ring(own.citadel, 'citadel'), centre: at(own.centre, 'centre'),
+      land: { x0: num(land.x0, 'land'), y0: num(land.y0, 'land'), cell: num(land.cell, 'land', 0.5, 200), nx, ny, heights: Float32Array.from(heights, h => num(h, 'heights', -500, 5000)) },
+    },
+  }
+}

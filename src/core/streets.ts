@@ -1,4 +1,4 @@
-import type { City } from './city.ts'
+import type { City, Line } from './city.ts'
 import { dist, segmentDistance, type Pt, type Ring } from './geom.ts'
 
 /** Part of the map covered by a mask, metres. */
@@ -13,7 +13,7 @@ export interface MaskBox { x0: number; y0: number; w: number; h: number }
 export interface StreetMask { nx: number; ny: number; zones: Uint8Array; around: Uint8Array }
 
 /** The parts of a city that shape its streets. */
-export type StreetSource = Pick<City, 'roads' | 'buildings' | 'circuits' | 'walls' | 'greens' | 'squares'>
+export type StreetSource = Pick<City, 'roads' | 'buildings' | 'circuits' | 'walls' | 'greens' | 'squares'> & { /** Side streets, where the map has them; without them gaps between houses are streets. */ lanes?: readonly Line[] }
 
 export const PER_METRE = 16
 /** Gaps up to twice this wide between buildings count as streets. */
@@ -37,8 +37,8 @@ export function streetMask(city: StreetSource, { x0, y0, w, h }: MaskBox, most: 
       for (let k = 0; k + 1 < xs.length; k += 2) for (let i = Math.max(0, Math.ceil((xs[k]! - x0) / sx - 0.5)); i <= Math.min(nx - 1, Math.floor((xs[k + 1]! - x0) / sx - 0.5)); i++) a[j * nx + i] = 1
     }
   }
-  /** Distance to a line, kept where it is smaller than what is there. */
-  const stroke = (out: Float32Array, pts: readonly Pt[], reach: number) => {
+  /** Distance to a line or to the edge of a strip along it, kept where it is smaller than what is there. */
+  const stroke = (out: Float32Array, pts: readonly Pt[], reach: number, half = 0) => {
     for (let s = 0; s + 1 < pts.length; s++) {
       const a = pts[s]!, b = pts[s + 1]!, pieces = Math.max(1, Math.ceil(dist(a, b) / 40))
       for (let k = 0; k < pieces; k++) {
@@ -46,7 +46,7 @@ export function streetMask(city: StreetSource, { x0, y0, w, h }: MaskBox, most: 
         const i0 = Math.max(0, Math.floor((Math.min(p[0], q[0]) - reach - x0) / sx)), i1 = Math.min(nx - 1, Math.ceil((Math.max(p[0], q[0]) + reach - x0) / sx))
         const j0 = Math.max(0, Math.floor((Math.min(p[1], q[1]) - reach - y0) / sy)), j1 = Math.min(ny - 1, Math.ceil((Math.max(p[1], q[1]) + reach - y0) / sy))
         for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-          const d = segmentDistance([x0 + (i + 0.5) * sx, y0 + (j + 0.5) * sy], p, q), c = j * nx + i
+          const d = segmentDistance([x0 + (i + 0.5) * sx, y0 + (j + 0.5) * sy], p, q) - half, c = j * nx + i
           if (d < out[c]!) out[c] = d
         }
       }
@@ -76,10 +76,17 @@ export function streetMask(city: StreetSource, { x0, y0, w, h }: MaskBox, most: 
 
   const open = field(i => toSolid[i]! > CLOSE), greens = fill(city.greens), squares = fill(city.squares), rim = far()
   for (const s of city.squares) stroke(rim, [...s, s[0]!], 9)
+  const lane = far(), known = city.lanes
+  for (const l of known ?? []) stroke(lane, l.pts, l.width / 2 + 9, l.width / 2)
   const walled = fill(city.walls.map(k => k.ring))
   const street = new Float32Array(n), town = new Float32Array(n)
   for (let i = 0; i < n; i++) {
     // Along main roads and squares the pavement reaches the houses even where they stand back.
+    if (known) {
+      street[i] = Math.max(-8, Math.min(8, Math.max(-lane[i]!, Math.min(APRON - toHouse[i]!, 6 - lane[i]!), Math.min(9 - Math.min(road[i]!, rim[i]! + 3), 9 - toHouse[i]!))))
+      town[i] = walled[i] || toHouse[i]! < 14 ? 1 : 0
+      continue
+    }
     const beside = Math.min(12 - Math.min(road[i]!, rim[i]! + 3), 9 - toHouse[i]!)
     const across = Math.max(open[i]! - CLOSE, APRON - toHouse[i]!, beside)
     street[i] = greens[i] ? -8 : Math.max(-8, Math.min(8, Math.min(across, SQUEEZE + 0.8 - toReach[i]!)))
@@ -87,7 +94,7 @@ export function streetMask(city: StreetSource, { x0, y0, w, h }: MaskBox, most: 
   }
   // Junctions and corners at towers are wider than a street, but stay paved when streets enclose them.
   const seen = new Uint8Array(n), limit = 900 / (sx * sy), gap = (i: number) => !seen[i] && street[i]! <= 0 && toSolid[i]! > 0 && !greens[i] && !squares[i]
-  for (let s = 0; s < n; s++) {
+  if (!known) for (let s = 0; s < n; s++) {
     if (!town[s] || !reached[s] || !gap(s)) continue
     let end = 0, inside = true
     const take = (i: number) => { if (!town[i]) inside = false; else if (gap(i)) { seen[i] = 1; queue[end++] = i } }

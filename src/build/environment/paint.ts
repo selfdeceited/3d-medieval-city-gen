@@ -34,6 +34,7 @@ export function paintGround(ctx: OffscreenCanvasRenderingContext2D, city: City, 
   trace(ctx, buildings)
   soften(ctx, earth, [[24, 0.16], [17, 0.26], [11, 0.42], [6, 0.6]])
 
+  gardens(ctx, city, lush, earth, px, seen)
   greens(ctx, city, lush, earth, road)
   shores(ctx, city, options, grass, road)
 
@@ -160,6 +161,19 @@ function furrows(ctx: Ctx, ring: Ring, gap: number): void {
       ctx.lineTo(d[0] * b + n[0] * t, d[1] * b + n[1] * t)
     }
   }
+}
+
+/** Yards behind the houses: grass, trodden earth and kitchen gardens in beds. */
+function gardens(ctx: Ctx, city: City, lush: Rgb, earth: Rgb, px: number, seen: (r: Ring) => boolean): void {
+  if (!city.given) return
+  const { yards, closes } = city.given, tones: Ring[][] = [[], [], []], beds: Ring[] = []
+  for (const r of yards) if (seen(r)) { const c = centroid(r), roll = new Rng(47, c[0] * 10, c[1] * 10), k = roll.int(0, 2); tones[k]!.push(r); if (px < 1 && roll.chance(0.45)) beds.push(r) }
+  ;[0.75, 0.5, 0.25].forEach((a, k) => { trace(ctx, tones[k]!); ctx.fillStyle = css(mix(lush, earth, 0.12), a); ctx.fill() })
+  ctx.beginPath()
+  // Beds keep off the fences.
+  for (const r of beds) { const c = centroid(r); furrows(ctx, r.map((p): Pt => [c[0] + (p[0] - c[0]) * 0.72, c[1] + (p[1] - c[1]) * 0.72]), 1.5) }
+  ctx.lineWidth = 0.65; ctx.strokeStyle = css(mix(shade(earth, 0.72), [70, 88, 46], 0.3), 0.6); ctx.stroke()
+  trace(ctx, closes.filter(seen)); ctx.fillStyle = css(lush); ctx.fill()
 }
 
 function greens(ctx: Ctx, city: City, lush: Rgb, earth: Rgb, road: Rgb): void {

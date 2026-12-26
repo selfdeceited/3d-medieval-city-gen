@@ -11,7 +11,7 @@ export function tidy(ring: Ring, edges: readonly BuildingEdge[]): Outline {
     const k = (i + r.length - 1) % r.length, a = r[k]!, p = r[i]!, b = r[(i + 1) % r.length]!
     if (dist(p, b) > 0.15 && segmentDistance(p, a, b) > 0.03) { i++; continue }
     const l0 = dist(a, p), l1 = dist(p, b), t = l0 + l1 || 1
-    e[k] = { clearance: Math.min(l0 > 0.2 ? e[k]!.clearance : 12, l1 > 0.2 ? e[i]!.clearance : 12), open: (e[k]!.open * l0 + e[i]!.open * l1) / t }
+    e[k] = { clearance: Math.min(l0 > 0.2 ? e[k]!.clearance : 12, l1 > 0.2 ? e[i]!.clearance : 12), open: (e[k]!.open * l0 + e[i]!.open * l1) / t, ...(e[k]!.street || e[i]!.street ? { street: true as const } : {}) }
     r.splice(i, 1)
     e.splice(i, 1)
     i = Math.max(0, i - 1)

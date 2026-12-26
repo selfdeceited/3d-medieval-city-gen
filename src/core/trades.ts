@@ -51,7 +51,8 @@ function plotsOf(city: City): Plot[] {
   const gates = city.circuits.filter(c => c.role === 'city').flatMap(c => c.gates.map(g => g.pos))
   const plots = city.houses.filter(h => h.role === 'house').map((h): Plot => {
     let street = 0, front = 0
-    h.edges.forEach((e, i) => {
+    const known = h.edges.findIndex(e => e.street)
+    if (known >= 0) { street = h.edges[known]!.clearance; front = dist(h.ring[known]!, h.ring[(known + 1) % h.ring.length]!) } else h.edges.forEach((e, i) => {
       const l = dist(h.ring[i]!, h.ring[(i + 1) % h.ring.length]!)
       if (l > 3 && e.clearance + Math.min(l, 12) * 0.05 > street + Math.min(front, 12) * 0.05) { street = e.clearance; front = l }
     })

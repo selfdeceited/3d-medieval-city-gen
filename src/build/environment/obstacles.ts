@@ -42,6 +42,8 @@ export class Obstacles {
     this.roads = this.extra.length
     for (const c of city.circuits) for (const s of c.spans) line(s, c.width / 2)
     for (const b of [...city.bridges.map(b => ({ pts: b.path, width: b.width })), ...city.planks]) line(b.pts, b.width / 2 + 0.6)
+    for (const l of city.given?.lanes ?? []) line(l.pts, l.width / 2 - 0.4)
+    for (const f of city.given?.fences ?? []) line(f.pts, 0.2)
     for (const s of [...city.squares, ...city.prisms]) line([...s, s[0]!], 0)
     city.water.forEach((r, k) => closed(r, (a, b) => this.water.add(a, b, k)))
     this.rivers = city.rivers.map(r => { const index = new SegmentIndex(48); for (let i = 0; i + 1 < r.pts.length; i++) index.add(r.pts[i]!, r.pts[i + 1]!, 0); return { index, half: r.width / 2 } })

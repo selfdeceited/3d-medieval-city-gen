@@ -1,5 +1,6 @@
 import { add, scale, unit, type Pt } from '../core/geom.ts'
 import type { District } from './districts.ts'
+import type { Fabric } from './fabric.ts'
 import { contours } from './field.ts'
 import type { Plan } from './plan.ts'
 import { areaOf, pieces, simplify, walkLine, type Shape } from './poly.ts'
@@ -12,13 +13,13 @@ const TINT = { old: '#c9a27c', new: '#dcc3a0', planned: '#d8bd8f', harbour: '#a9
 /** The first core is the darkest. */
 const tint = ({ stage, kind }: District, stages: number) => (kind === 'old' && stages - stage > 2 ? '#b58460' : TINT[kind])
 
-export interface DrawOptions { /** Numbers of districts, scale bar and names. */ labels: boolean }
+export interface DrawOptions { /** Numbers of districts, scale bar and names. */ labels: boolean; /** Streets and houses. */ fabric?: Fabric }
 
 /** Half of the side of the picture, in metres. */
 export const viewOf = ({ site, stages }: Plan): number => Math.min(site.grid.half - 4, Math.max(site.R * 1.95 + 60, 1.12 * Math.max(...(stages.at(-1) ?? []).flat().map(q => Math.max(Math.abs(q[0]), Math.abs(q[1]))))))
 
 /** The plan as an SVG picture, north up. Knows nothing about the page, so that a server can use it too. */
-export function drawPlan(p: Plan, { labels }: DrawOptions): string {
+export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
   const { site } = p, { grid: g } = site, h = viewOf(p), out: string[] = [], thick = Math.max(3.5, site.R / 95)
   const path = (d: string, attrs: string) => { if (d) out.push(`<path d="${d}" ${attrs}/>`) }
   out.push(`<rect x="${-h}" y="${-h}" width="${2 * h}" height="${2 * h}" fill="#e4e0c4"/>`)
@@ -39,6 +40,14 @@ export function drawPlan(p: Plan, { labels }: DrawOptions): string {
   for (const s of p.stages.slice(-1)) path(fill(s), 'fill="#f3ead2" fill-opacity=".85"')
   if (site.rivers.length) path(fill(site.water), 'fill="#9dbac4"')
   for (const d of p.districts) path(fill(d.shape), `fill="${tint(d, p.stages.length)}" stroke="#7c6547" stroke-width="${f(thick * 0.16)}" fill-opacity=".78" data-district="${d.id}"`)
+  if (fabric) {
+    path(fabric.fields.map(r => move(r, true)).join(''), 'fill="#d8cf98" stroke="#a89c62" stroke-width="1.4"')
+    path(fabric.closes.map(r => move(r, true)).join(''), 'fill="#a9b77e"')
+    const ways = new Map<number, string>()
+    for (const l of fabric.lanes) { const w = Math.round(l.width * 10) / 10; ways.set(w, (ways.get(w) ?? '') + move(l.line)) }
+    for (const [w, d] of ways) path(d, `fill="none" stroke="#fbf6e6" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`)
+    if (labels) path(fabric.lots.map(l => move(l.ring, true)).join(''), 'fill="none" stroke="#7c6547" stroke-opacity=".45" stroke-width=".5"')
+  }
   for (const r of p.roads) if (isMain(r)) path(move(r.line), `fill="none" stroke="#fbf6e6" stroke-width="${WIDTH[r.kind]}" stroke-linecap="round" stroke-linejoin="round"`)
   for (const r of p.roads) if (r.kind === 'trade') path(move(r.line), `fill="none" stroke="#a08a62" stroke-width="${f(thick * 0.14)}" stroke-dasharray="${f(thick * 1.4)} ${f(thick)}"`)
   for (const b of p.bridges) path(move(b.line), `fill="none" stroke="#6b5a40" stroke-width="${b.width + 3}"`), path(move(b.line), `fill="none" stroke="#efe4c8" stroke-width="${b.width - 1}"`)
@@ -48,6 +57,10 @@ export function drawPlan(p: Plan, { labels }: DrawOptions): string {
   for (const r of p.remains) path(move(r), `fill="none" stroke="#5d5140" stroke-width="${f(thick * 0.6)}"`)
   for (const w of p.walls) path(move(w.line), `fill="none" stroke="#33302b" stroke-width="${f(thick)}" stroke-linejoin="round"`)
   if (p.castle) path(move(p.castle, true), `fill="#8a7d6b" stroke="#33302b" stroke-width="${f(thick)}" stroke-linejoin="round"`)
+  if (fabric) {
+    path(fabric.houses.filter(h => h.role === 'house').map(h => move(h.ring, true)).join(''), `fill="#7a4a35" stroke="#4f2f22" stroke-width=".4"`)
+    path(fabric.houses.filter(h => h.role !== 'house').map(h => move(h.ring, true)).join(''), `fill="#3f3a45" stroke="#26222b" stroke-width=".6"`)
+  }
   const dot = (q: Pt, r: number, c: string) => out.push(`<circle cx="${f(q[0])}" cy="${f(-q[1])}" r="${f(r)}" fill="${c}"/>`)
   for (const t of p.towers) dot(t, thick * 0.95, '#33302b')
   for (const o of p.gates) { const n: Pt = [-o.out[1], o.out[0]]; for (const s of [-1, 1]) dot(add(o.at, scale(n, s * (WIDTH.trade / 2 + thick * 0.6))), thick * 1.25, '#8c2f22') }

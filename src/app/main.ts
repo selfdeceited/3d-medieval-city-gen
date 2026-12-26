@@ -8,7 +8,7 @@ import { FREE_PLACE, houseOf, placeTitle, thing, type Thing, type ThingKind } fr
 import { isKind, KINDS, type Kind } from '../core/trades.ts'
 import { Card } from './card.ts'
 import { Compass } from './compass.ts'
-import { cityDialog, fromFile, sample, type Source } from './cities.ts'
+import { cityDialog, fromFile, fromPlan, sample, type Source } from './cities.ts'
 import { Engine } from './engine.ts'
 import { plural } from './form.ts'
 import { firstGraphics, keepGraphics } from './graphics.ts'
@@ -19,7 +19,7 @@ import { ThingList } from './thingList.ts'
 import { Walk } from './walk.ts'
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!
-// Address parameters open a given view: city, preset, hour, view=eyeX,eyeY,eyeZ,targetX,targetY,targetZ in map metres,
+// Address parameters open a given view: city, plan=brief of our own generator with name=title, preset, hour, view=eyeX,eyeY,eyeZ,targetX,targetY,targetZ in map metres,
 // graphics=simple|normal|high, weather=kind,
 // visit=kind[,number] to look at a building of that kind, walk to start on foot there.
 const query = new URLSearchParams(location.search)
@@ -78,6 +78,8 @@ async function open(next: Promise<Source>): Promise<void> {
     throw new Error('Город не открыт. Сохраните правки кнопкой «Сохранить» и попробуйте снова.')
   }
   const s = await next
+  // The address names the town it opens, so another town takes its plan away.
+  if (source && location.hash) history.replaceState(null, '', location.pathname + location.search)
   photo.leave()
   walk.stop()
   $<HTMLButtonElement>('#walk').disabled = $<HTMLButtonElement>('#photo').disabled = true
@@ -339,4 +341,7 @@ window.addEventListener('drop', e => {
 
 if (query.has('bare')) document.body.classList.add('bare')
 Object.assign(window, { scene, engine, walk, photo })
-open(sample(query.get('city') ?? 'lowfair')).catch((e: Error) => warn(e.message))
+const ofPlan = (q: URLSearchParams) => fromPlan(q.get('plan')!, q.get('name')?.slice(0, 80) || 'Город по плану'), hashed = () => new URLSearchParams(location.hash.slice(1))
+const planned = [query, hashed()].find(q => q.has('plan'))
+open(planned ? ofPlan(planned) : sample(query.get('city') ?? 'lowfair')).catch((e: Error) => warn(e.message))
+window.addEventListener('hashchange', () => { source = null; if (hashed().has('plan')) open(ofPlan(hashed())).catch((e: Error) => warn(e.message)) })

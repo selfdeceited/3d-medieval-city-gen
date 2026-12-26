@@ -33,7 +33,7 @@ export type Edit =
   | { do: 'remove'; key: string }
   | { do: 'set'; key: string; to: Change }
   /** The town itself, on the same land. */
-  | { do: 'town'; to: { population?: number; epochs?: number; walls?: Walls } }
+  | { do: 'town'; to: { population?: number; epochs?: number; walls?: Walls; core?: Brief['core']; density?: number; houses?: number; lanes?: number } }
 
 /** An edit that makes no sense or leaves something without a place. */
 export class EditError extends Error {}
@@ -43,9 +43,9 @@ const usual = (kind: NucleusKind) => NUCLEI.find(([k]) => k === kind)![1]
 
 /** Writes down everything the generator chose. The new brief gives exactly the same plan, and one place can then change without the others. */
 export function settle({ brief, site, anchors, axis, harbours }: Plan): Brief {
-  const { site: preset, facing, population, epochs, walls, seed, sea, river, relief, springs, widths, hills, rivers } = brief, { market, castle, nuclei, entries } = anchors
+  const { site: preset, facing, population, epochs, walls, seed, sea, river, relief, springs, widths, hills, rivers, core, density, houses, lanes } = brief, { market, castle, nuclei, entries } = anchors
   return readBrief({
-    site: preset, facing, population, epochs, walls, seed, sea, river, relief, springs, widths, hills, rivers, castle: !!castle, harbour: anchors.harbours.length > 0, hand: site.hand, ground: site.ground, axis, roomy: site.roomy || undefined, entries: Math.max(1, Math.min(6, entries.length)),
+    site: preset, facing, population, epochs, walls, seed, sea, river, relief, springs, widths, hills, rivers, core, density, houses, lanes, castle: !!castle, harbour: anchors.harbours.length > 0, hand: site.hand, ground: site.ground, axis, roomy: site.roomy || undefined, entries: Math.max(1, Math.min(6, entries.length)),
     nuclei: nuclei.map((n, i) => ({ kind: n.kind, id: n.id, stage: n.stage, share: n.share, ...(i ? { at: n.at } : {}), ...(n.open ? { open: true } : {}), ...(n.name === usual(n.kind) ? {} : { name: n.name }) })),
     // A harbour without landing stages still draws the town to the shore, but nobody asked for it.
     pins: [must('market', market), ...(castle ? [must('castle', castle.at)] : []), ...anchors.harbours.map((h): Pin => ({ ...must('harbour', h.at), strength: harbours.some(o => o.at === h.at) ? 'must' : 'should' })), ...entries.map(p => must('entry', p))],

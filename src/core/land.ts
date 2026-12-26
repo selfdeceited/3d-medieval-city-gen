@@ -1,4 +1,4 @@
-import type { City } from './city.ts'
+import type { City, Land } from './city.ts'
 import { bounds, centroid, dist, lineDistance, pointInRing, type Pt, type Ring } from './geom.ts'
 import type { GroundGrid } from './ground.ts'
 import type { LandShape, StyleOptions } from './options.ts'
@@ -151,6 +151,13 @@ function stretch(heights: Float32Array, { nx, ny, cell, shore }: GroundGrid, hel
   for (let pass = 0; pass < 2; pass++) for (const k of free) heights[k]! += ((heights[k - 1]! + heights[k + 1]! + heights[k - nx]! + heights[k + nx]!) / 4 - heights[k]!) * 0.4 * dry[k]!
 }
 
+/** Strength of the relief and height of the castle hill in the default options. An own map has heights of its own, so there they change nothing. */
+const USUAL = 0.45, MOUND = 8
+export function heightAt({ x0, y0, cell, nx, ny, heights: h }: Land, x: number, y: number): number {
+  const u = Math.max(0, Math.min(nx - 1.001, (x - x0) / cell)), v = Math.max(0, Math.min(ny - 1.001, (y - y0) / cell)), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * nx + i
+  return (h[k]! * (1 - a) + h[k + 1]! * a) * (1 - b) + (h[k + nx]! * (1 - a) + h[k + nx + 1]! * a) * b
+}
+
 export interface Landform {
   heights: Float32Array
   /** Height above which nothing but grass, rock and snow is found; Infinity without mountains. */
@@ -162,14 +169,17 @@ export function raiseLand(city: City, grid: GroundGrid, { land, environment }: P
   const { x0, y0, cell, nx, ny, shore } = grid, heights = new Float32Array(nx * ny), H = land.shape === 'plain' ? 0 : land.height, relief = environment.relief
   const seed = Math.round(city.houses[0]!.centre[0] * 1000), radius = townRadius(city), water = H ? waterDistance(grid) : shore
   const side = land.side === 'auto' ? (H ? bestSide(city, grid, water, radius) : SIDES.n!) : SIDES[land.side]!
-  const form = shapeOf(city, land.shape, H, side, radius, seed), bank = land.shape === 'foothill' || land.shape === 'valley' ? Math.max(80, Math.min(260, H * 1.5)) : Math.max(80, H * 4.5), castle = city.citadel && land.castle ? castleHill(city.citadel, land.castle, land.steep) : null
+  const form = shapeOf(city, land.shape, H, side, radius, seed), bank = land.shape === 'foothill' || land.shape === 'valley' ? Math.max(80, Math.min(260, H * 1.5)) : Math.max(80, H * 4.5), mound = city.given ? Math.max(0, land.castle - MOUND) : land.castle, castle = city.citadel && mound ? castleHill(city.citadel, mound, land.steep) : null
+  // Heights of an own map; the usual strength of the relief leaves them as they are.
+  const own = city.given?.land, much = relief <= USUAL ? relief / USUAL : 1 + relief - USUAL
   const castleBank = Math.max(25, land.castle * 1.6), mountains = land.shape === 'foothill' || land.shape === 'valley'
   let top = 0
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const k = j * nx + i, d = shore[k]!, x = x0 + i * cell, y = y0 + j * cell
     if (d < 1) { heights[k] = bed(d); continue }
     let z = 0
-    if (relief) z += relief * smooth((d - 1) / (FADE - 1)) * Math.max(0, noise2(x / 420, y / 420, seed) * 22 + noise2(x / 170, y / 170, seed + 1) * 6 - 6)
+    if (own) z += much * Math.max(0, heightAt(own, x, y))
+    else if (relief) z += relief * smooth((d - 1) / (FADE - 1)) * Math.max(0, noise2(x / 420, y / 420, seed) * 22 + noise2(x / 170, y / 170, seed + 1) * 6 - 6)
     if (H) z += form(x, y) * smooth((water[k]! - 1) / bank)
     if (castle) z += castle([x, y]) * smooth((d - 1) / castleBank)
     heights[k] = z

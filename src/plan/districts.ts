@@ -1,6 +1,8 @@
 import { add, dist, lerp, lineDistance, pointInRing, scale, signedArea, unit, type Pt, type Ring } from '../core/geom.ts'
 import { Rng } from '../core/random.ts'
 import { riverGap, type Anchors } from './anchors.ts'
+import type { Brief } from './brief.ts'
+import { halve } from './faces.ts'
 import { areaOf, band, common, crossings, cut, edgeDistance, grow, inShape, join, lengthOf, pieces, stretches, walkLine, type Shape } from './poly.ts'
 import { WIDTH, type Road } from './roads.ts'
 import { SETBACK, type Site } from './site.ts'
@@ -14,35 +16,43 @@ export interface District {
   stage: number
   /** Number of the nucleus it grew around. */
   nucleus: number
+  /** How streets run in it. */
+  manner: Manner
   shape: Shape
   area: number
 }
 
-const middle = (r: Ring): Pt => { let x = 0, y = 0, a = 0; r.forEach((p, i) => { const q = r[(i + 1) % r.length]!, c = p[0] * q[1] - p[1] * q[0]; a += c; x += (p[0] + q[0]) * c; y += (p[1] + q[1]) * c }); return a ? [x / (3 * a), y / (3 * a)] : r[0]! }
+export const middle = (r: Ring): Pt => { let x = 0, y = 0, a = 0; r.forEach((p, i) => { const q = r[(i + 1) % r.length]!, c = p[0] * q[1] - p[1] * q[0]; a += c; x += (p[0] + q[0]) * c; y += (p[1] + q[1]) * c }); return a ? [x / (3 * a), y / (3 * a)] : r[0]! }
 
-/** How streets run: paths that nobody planned, usual streets, or straight lines along one axis. */
-type Manner = 'crooked' | 'usual' | { axis: number }
+/** Straight streets at even distances: `across` metres between those that follow the axis, `along` between the others. */
+export interface Lattice { at: Pt; axis: number; across: number; along: number }
+/** How streets run: paths that nobody planned, usual streets, or the lines of a lattice. */
+export type Manner = 'crooked' | 'usual' | Lattice
+/** Blocks of a town laid out by a landlord, and of an ancient one. */
+const PLANNED = { across: 62, along: 96 }, ANCIENT = { across: 46, along: 104 }
 
-/** The shortest way across a region near its middle; it leaves both sides at right angles. */
-function divide(ring: Ring, r: Rng, manner: Manner): Pt[] | null {
+const halvesOf = (ring: Ring, path: readonly Pt[]): number[] => pieces(cut([ring], band(stretch(path, 8), WIDTH.street))).map(areaOf)
+/** The shortest way across a region near its middle; it leaves both sides at right angles. `halves` tells the areas on both sides of a path. */
+export function divide(ring: Ring, r: Rng, manner: Manner, halves = halvesOf): Pt[] | null {
   const c = middle(ring), area = signedArea(ring), size = Math.sqrt(area) * 3
   let best: Pt[] | null = null, top = Infinity
-  const axis = typeof manner === 'object' ? manner.axis : null, shift = manner === 'crooked' ? 0.22 : 0.12
+  if (typeof manner === 'object') { const way = latticeWay(ring, manner, r); if (way || area < 3 * manner.across * manner.along) return way }
+  const shift = manner === 'crooked' ? 0.22 : 0.12
   for (let i = 0; i < 18; i++) {
-    const a = axis === null ? ((i + r.range(-0.3, 0.3)) / 18) * Math.PI : axis + (i % 2) * (Math.PI / 2), d: Pt = [Math.cos(a), Math.sin(a)], o = add(c, scale([-d[1], d[0]], r.range(-shift, shift) * Math.sqrt(area))), line = [add(o, scale(d, -size)), add(o, scale(d, size))]
+    const a = ((i + r.range(-0.3, 0.3)) / 18) * Math.PI, d: Pt = [Math.cos(a), Math.sin(a)], o = add(c, scale([-d[1], d[0]], r.range(-shift, shift) * Math.sqrt(area))), line = [add(o, scale(d, -size)), add(o, scale(d, size))]
     const hits = crossings(line, ring, true), k = hits.findIndex(h => h.a > 0.5)
     if (k < 1) continue
     const p = hits[k - 1]!, q = hits[k]!, l = dist(p.at, q.at)
     // Inward normals of the sides where the street ends.
-    const normal = (h: number): Pt => { const j = Math.ceil(h), u = ring.at(j - 1)!, v = ring[j % ring.length]!, e = unit([v[0] - u[0], v[1] - u[1]]); return [-e[1], e[0]] }
+    const normal = (h: number): Pt => { const j = Math.floor(h) + 1, u = ring.at(j - 1)!, v = ring[j % ring.length]!, e = unit([v[0] - u[0], v[1] - u[1]]); return [-e[1], e[0]] }
     const n1 = normal(p.b), n2 = normal(q.b), lean = 2 - Math.abs(n1[0] * d[0] + n1[1] * d[1]) - Math.abs(n2[0] * d[0] + n2[1] * d[1])
     const p1 = add(p.at, scale(n1, l / 3)), p2 = add(q.at, scale(n2, l / 3)), curve = Array.from({ length: 13 }, (_, s): Pt => { const t = s / 12, u = 1 - t; return [u ** 3 * p.at[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t ** 3 * q.at[0], u ** 3 * p.at[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t ** 3 * q.at[1]] })
     if (manner === 'crooked') { const w = r.range(0.03, 0.075) * l * (r.chance(0.5) ? 1 : -1), f = r.range(1.2, 2.2), h = r.range(0, 0.6); for (let s = 1; s < 12; s++) curve[s] = add(curve[s]!, scale([-d[1], d[0]], w * Math.sin(((s / 12) * f + h) * Math.PI * 2) * Math.sin((s / 12) * Math.PI))) }
-    const path = axis === null && curve.slice(1, -1).every(s => pointInRing(s, ring)) ? curve : [p.at, lerp(p.at, q.at, 0.5), q.at]
+    const path = curve.slice(1, -1).every(s => pointInRing(s, ring)) ? curve : [p.at, lerp(p.at, q.at, 0.5), q.at]
     // Both halves should be real districts.
-    const half = pieces(cut([ring], band(stretch(path, 8), WIDTH.street))).map(areaOf).sort((x, y) => y - x)
+    const half = halves(ring, path).sort((x, y) => y - x)
     if (half.length < 2 || half[1]! < (manner === 'crooked' ? 0.2 : 0.27) * area) continue
-    const score = l * (manner === 'crooked' ? r.range(1, 1.5) : 1) * (1 + (axis === null ? 0.5 : 0) * lean) * (1 + 0.6 * (half[0]! / area - 0.5))
+    const score = l * (manner === 'crooked' ? r.range(1, 1.5) : 1) * (1 + 0.5 * lean) * (1 + 0.6 * (half[0]! / area - 0.5))
     if (score < top) { top = score; best = path }
   }
   if (best) return best
@@ -53,14 +63,32 @@ function divide(ring: Ring, r: Rng, manner: Manner): Pt[] | null {
     if (!h) continue
     const q = h.at, l = dist(p, q)
     if (l >= top) continue
-    const path = [p, lerp(p, q, 0.5), q], half = pieces(cut([ring], band(stretch(path, 8), WIDTH.street))).map(areaOf).sort((x, y) => y - x)
+    const path = [p, lerp(p, q, 0.5), q], half = halves(ring, path).sort((x, y) => y - x)
     if (half.length < 2 || half[1]! < 0.24 * area) continue
     top = l; best = path
   }
   return best
 }
+/** A stretch of a line of the lattice that parts the region well. All streets of a lattice stand on its lines, whatever region they cross. */
+function latticeWay(ring: Ring, { at, axis, across, along }: Lattice, r: Rng): Pt[] | null {
+  const area = signedArea(ring), least = Math.min(0.2 * area, 0.6 * across * along)
+  let best: Pt[] | null = null, top = Infinity
+  for (const [turn, step] of [[0, across], [Math.PI / 2, along]] as const) {
+    const d: Pt = [Math.cos(axis + turn), Math.sin(axis + turn)], n: Pt = [-d[1], d[0]], far = ring.map(p => (p[0] - at[0]) * n[0] + (p[1] - at[1]) * n[1]), long = ring.map(p => (p[0] - at[0]) * d[0] + (p[1] - at[1]) * d[1]), u0 = Math.min(...long) - 5, u1 = Math.max(...long) + 5
+    for (let k = Math.ceil(Math.min(...far) / step); k * step < Math.max(...far); k++) {
+      const o = add(at, scale(n, k * step)), hits = crossings([add(o, scale(d, u0)), add(o, scale(d, u1))], ring, true)
+      for (let i = 0; i + 1 < hits.length; i++) {
+        const p = hits[i]!.at, q = hits[i + 1]!.at, m = lerp(p, q, 0.5)
+        if (dist(p, q) < 3 || !pointInRing(m, ring)) continue
+        const half = Math.min(...halve(ring, [p, m, q]).map(signedArea)), score = (dist(p, q) / Math.sqrt(half)) * r.range(0.97, 1.03)
+        if (half >= least && score < top) { top = score; best = [p, m, q] }
+      }
+    }
+  }
+  return best
+}
 /** A way from an island in the middle, such as the castle, to the nearest outer side. */
-function open([outer, ...holes]: Shape): Pt[] | null {
+export function open([outer, ...holes]: Shape): Pt[] | null {
   let best: Pt[] | null = null, far = Infinity
   for (const h of holes) for (const p of h) for (const q of walkLine([...outer!, outer![0]!], 12)) { const d = dist(p, q); if (d < far && d > 1) { far = d; best = [p, lerp(p, q, 0.5), q] } }
   return best
@@ -69,7 +97,7 @@ function open([outer, ...holes]: Shape): Pt[] | null {
 export const stretch = (l: readonly Pt[], by: number): Pt[] => [add(l[0]!, scale(unit([l[0]![0] - l[1]![0], l[0]![1] - l[1]![1]]), by)), ...l, add(l.at(-1)!, scale(unit([l.at(-1)![0] - l.at(-2)![0], l.at(-1)![1] - l.at(-2)![1]]), by))]
 
 /** Cuts the town into districts along roads, walls and water. New streets divide what is too big; they are added to `roads`. */
-export function makeDistricts(site: Site, town: Town, roads: Road[], anchors: Anchors, seed: number): District[] {
+export function makeDistricts(site: Site, town: Town, roads: Road[], anchors: Anchors, { seed, core }: Brief): District[] {
   const now = town.stages.at(-1) ?? [], { nuclei } = anchors
   // The street goes on to the next wall or road, further than the old wall did.
   const rings = town.rings.map(line => stretches(stretch(line, 60), p => inShape(p, now) && riverGap(site, p) > SETBACK).sort((a, b) => lengthOf(b) - lengthOf(a))[0] ?? line)
@@ -85,7 +113,7 @@ export function makeDistricts(site: Site, town: Town, roads: Road[], anchors: An
   /** The older the part, the smaller its quarters and the more crooked its lanes. */
   const about = (f: Shape) => {
     const stage = stageOf(f), nucleus = nucleusOf(f), age = town.stages.length - 1 - stage, n = nuclei[nucleus]!, planned = n.kind === 'planned' && stage >= n.stage - 1
-    return { stage, nucleus, goal: Math.max(Math.min(size, 2500), size * [1, 0.34, 0.22][age]!), manner: (planned ? { axis: axes[nucleus]! } : age ? 'crooked' : 'usual') as Manner, planned }
+    return { stage, nucleus, goal: Math.max(Math.min(size, 2500), size * [1, 0.34, 0.22][age]!), manner: ((core === 'grid' && !stage && !nucleus) ? { ...ANCIENT, at: n.at, axis: axes[0]! } : planned ? { ...PLANNED, at: n.at, axis: axes[nucleus]! } : age ? 'crooked' : 'usual') as Manner, planned }
   }
   const faces: Shape[] = [], queue = pieces(cut(now, taken))
   while (queue.length) {
@@ -108,9 +136,9 @@ export function makeDistricts(site: Site, town: Town, roads: Road[], anchors: An
   }
   const round = (s: Shape) => { const c = middle(s[0]!), m = anchors.market; return (Math.atan2(c[0] - m[0], c[1] - m[1]) + 2 * Math.PI) % (2 * Math.PI) }
   const ports = new Set(anchors.harbours.map(h => groups.map(g => ({ g, d: edgeDistance(h.at, g.shape) })).sort((a, b) => a.d - b.d)[0]).filter(o => o && o.d < 140).map(o => o!.g))
-  const out = groups.sort((a, b) => a.stage - b.stage || round(a.shape) - round(b.shape)).map((g): District => ({ id: '', kind: ports.has(g) ? 'harbour' : g.planned ? 'planned' : g.stage < town.stages.length - 1 ? 'old' : 'new', stage: g.stage, nucleus: g.nucleus, shape: g.shape, area: g.area }))
+  const out = groups.sort((a, b) => a.stage - b.stage || round(a.shape) - round(b.shape)).map((g): District => ({ id: '', kind: ports.has(g) ? 'harbour' : g.planned ? 'planned' : g.stage < town.stages.length - 1 ? 'old' : 'new', stage: g.stage, nucleus: g.nucleus, manner: g.manner, shape: g.shape, area: g.area }))
   out.forEach((d, i) => { d.id = `${d.stage + 1}-${out.slice(0, i).filter(o => o.stage === d.stage).length + 1}` })
   const lanes = join([], ...roads.map(o => band(o.line, WIDTH[o.kind], true)))
-  town.suburbs.map(s => cut(s, lanes)).filter(s => areaOf(s) > 500).sort((a, b) => round(a) - round(b)).forEach((shape, i) => out.push({ id: `s-${i + 1}`, kind: 'suburb', stage: town.stages.length, nucleus: nucleusOf(shape), shape, area: areaOf(shape) }))
+  town.suburbs.map(s => cut(s, lanes)).filter(s => areaOf(s) > 500).sort((a, b) => round(a) - round(b)).forEach((shape, i) => out.push({ id: `s-${i + 1}`, kind: 'suburb', stage: town.stages.length, nucleus: nucleusOf(shape), manner: 'usual', shape, area: areaOf(shape) }))
   return out
 }

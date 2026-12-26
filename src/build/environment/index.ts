@@ -4,6 +4,7 @@ import type { MeshSink } from '../../core/mesh.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import type { TreeBatch } from '../result.ts'
 import { buildBridges } from './bridges.ts'
+import { buildFences } from './fences.ts'
 import { obstaclesOf } from './obstacles.ts'
 import { buildPiers, buildProps } from './props.ts'
 import { plantTrees } from './trees.ts'
@@ -13,6 +14,7 @@ import { buildWonders } from './wonders.ts'
 export function buildEnvironment(city: City, ground: Ground, options: StyleOptions, sink: MeshSink): TreeBatch[] {
   const obstacles = obstaclesOf(city)
   buildWalls(city, ground, options, sink)
+  buildFences(city, ground, options, sink)
   buildBridges(city, ground, options, sink)
   buildPiers(city, ground, sink)
   buildProps(city, ground, options, sink)

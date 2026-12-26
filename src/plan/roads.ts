@@ -30,17 +30,27 @@ const nearestOn = (p: Pt, line: readonly Pt[]): Pt => {
 }
 
 /** Least-cost roads over the land. A road already there is cheaper than a new one, so roads that go the same way merge. */
-export function layRoads(site: Site, { castle, harbours, nuclei, entries }: Anchors): { roads: Road[]; ferries: Ferry[] } {
+export function layRoads(site: Site, { castle, harbours, nuclei, entries }: Anchors, grid: { /** Radians between its axis and the shore. */ turn: number; reach: number } | null = null): { roads: Road[]; ferries: Ferry[] } {
   const { grid: g, height, sea, cliff, bank } = site, paved = new Uint8Array(g.size), wet = site.bank.map(d => (d < 2 ? 1 : 0)), roads: Road[] = [], ferries: Ferry[] = [], widest = Math.max(0, ...site.rivers.map(r => r.width)), ford = site.land.river === 'stream' ? 5 : 26
   const keep = castle && g.make((x, y) => (dist([x, y], castle.at) < castle.radius * 1.25 ? 1 : 0))
   const roots = nuclei.filter((n, i) => !i || n.overseas)
+  // The two main streets of an ancient grid were there first; later roads came to their ends.
+  const heart = nuclei[0]!.at, inner = grid && g.make((x, y) => (dist([x, y], heart) < grid.reach ? 1 : 0))
+  if (grid) for (let k = 0; k < 4; k++) {
+    const a = site.facing + grid.turn + (k * Math.PI) / 2, at = (t: number): Pt => add(heart, [Math.cos(a) * t, Math.sin(a) * t]), ok = (t: number) => { const p = at(t), q = at(t - 12); return g.read(sea, p) > 24 + 20 * g.read(cliff, p) && g.read(bank, p) > 20 && Math.abs(g.read(height, p) - g.read(height, q)) < 3 && !(castle && dist(p, castle.at) < castle.radius * 1.4) }
+    let t = 12
+    while (t + 12 <= grid.reach && ok(t + 12)) t += 12
+    if (t < 60) continue
+    roads.push({ kind: 'link', line: [at(t), heart] })
+    for (const p of walkLine([at(t), heart], g.cell * 0.5)) paved[g.near(p)] = 1
+  }
   for (const n of roots) paved[g.near(n.at)] = 1
   const lay = (from: Pt, kind: RoadKind, to: Pt) => {
     const goal = g.near(to)
     const price = (a: number, b: number, l: number) => {
       if (sea[b]! < 7 + 16 * cliff[b]!) return Infinity
       const base = wet[b] ? ford : climb(height[b]! - height[a]!, l) * (sea[b]! < 26 || bank[b]! < 14 ? 2.5 : 1)
-      return l * base * (paved[a] && paved[b] ? 0.42 : 1) * (keep?.[b] && kind !== 'castle' ? 30 : 1)
+      return l * base * (paved[a] && paved[b] ? 0.42 : 1) * (keep?.[b] && kind !== 'castle' ? 30 : 1) * (inner?.[b] && !paved[b] ? 5 : 1)
     }
     const start = g.near(from), t = travel(g, [[start, 0]], price, k => k === goal, k => 0.42 * dist(g.at(k), g.at(goal)))
     if (t.end < 0) return

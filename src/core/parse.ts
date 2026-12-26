@@ -1,5 +1,6 @@
 import { signedArea, type Pt, type Ring } from './geom.ts'
 import type { Line, RawCity } from './city.ts'
+import { isOwnMap, readMap } from './ownMap.ts'
 
 /** A problem with the input that is shown to the user as is. */
 export class CityFormatError extends Error {}
@@ -39,6 +40,7 @@ export function parseCityText(text: string, name: string): RawCity {
 
 export function parseCity(json: unknown, name: string): RawCity {
   const foreign = 'Это не экспорт города MFCG'
+  if (isOwnMap(json)) return readMap(json, name, reason => { throw new CityFormatError(reason) })
   if (!isObject(json) || !Array.isArray(json.features)) throw new CityFormatError(`${foreign}: нет списка features.`)
   const layers = new Map<string, Json>()
   for (const f of json.features) if (isObject(f) && typeof f.id === 'string') layers.set(f.id, f)

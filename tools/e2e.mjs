@@ -509,6 +509,11 @@ await Promise.all([
     const town = await picture()
     await page.reload(); await ready()
     check('the address keeps its centres', await picture() === town && await page.locator('#town').inputValue() === 'istanbul')
+    // Streets and houses follow their sliders, roads and walls stay.
+    const number = async title => Number((await page.textContent('#one')).split(title)[1].match(/[\d\s]+/)[0].replace(/\s/g, '')), slide = (title, v) => page.locator('label.field', { hasText: title }).locator('input').evaluate((i, x) => { i.value = String(x); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })) }, v)
+    const homes = await number('Дома'), wall = await number('Длина стен')
+    await changed(() => slide('Плотность застройки', 60))
+    check('the density slider changes houses and not walls', homes > 1000 && await number('Дома') < 0.9 * homes && await number('Длина стен') === wall && page.url().includes('density=0.6'), `${homes} → ${await number('Дома')}`)
     await changed(() => page.selectOption('#site', 'plain'))
     check('other land drops them', await page.locator('.centres li').count() >= 1 && !/Галата/.test(await page.textContent('.centres')) && await page.locator('#town').inputValue() === '')
     await changed(() => page.selectOption('#harbour-side', 'n'))
@@ -565,6 +570,31 @@ await Promise.all([
     page.once('dialog', d => d.accept())
     await changed(() => page.click('#drop-draft'))
     check('a draft is deleted after a question', await page.locator('.variant .picture svg').count() === 6)
+  }),
+  scenario('own city', async ({ page, name, rebuilt, built }) => {
+    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 })
+    await page.goto(`${base}plan.html?site=ford&population=3000&from=3&seed=3`); await ready()
+    const homes = Number((await page.textContent('#one')).split('Дома')[1].match(/[\d\s]+/)[0].replace(/\s/g, ''))
+    await page.click('#to-3d'); await built()
+    const count = async () => Number((await page.textContent('#city-facts')).match(/^[\d\s]+/)[0].replace(/\s/g, '')), shown = await count(), title = await name()
+    check('a plan opens in 3D with all its houses', shown > homes && shown < homes + 12 && title === 'Вариант 3', `${homes}, ${shown}, ${title}`)
+    await page.screenshot({ path: `${out}/own-city.png` })
+    await page.reload(); await built()
+    check('the address opens the same city', await count() === shown && await name() === title)
+    await page.click('#walk'); await page.waitForFunction(() => window.walk.active)
+    const from = await page.evaluate(() => window.walk.at); await page.keyboard.down('KeyW'); await page.waitForTimeout(1200); await page.keyboard.up('KeyW')
+    check('it can be walked', await page.evaluate(a => Math.hypot(window.walk.at[0] - a[0], window.walk.at[1] - a[1]), from) > 0.5)
+    await page.screenshot({ path: `${out}/own-walk.png` })
+    await page.evaluate(() => document.exitPointerLock())
+    await page.click('#walk')
+    const [file] = await Promise.all([page.waitForEvent('download'), page.click('#save')])
+    await file.saveAs(`${out}/own.json`)
+    await page.click('#open-city'); await rebuilt(() => page.click('#samples button:nth-child(1)'))
+    check('another city clears the address', !page.url().includes('plan='), page.url())
+    await page.click('#open-city'); await rebuilt(() => page.setInputFiles('#file', `${out}/own.json`))
+    check('a saved own city comes back', await count() === shown && await name() === title)
+    await page.goto(`${base}?plan=${encodeURIComponent('{"site":"moon"}')}`); await page.waitForSelector('#notice:not([hidden])')
+    check('a wrong plan is explained', (await page.textContent('#notice')).includes('moon'))
   }),
   scenario('atmosphere', async ({ page, rebuilt, built }) => {
     const hour = h => page.locator('#hour').evaluate((e, h) => { e.value = h; e.dispatchEvent(new Event('input')) }, String(h)), /** Frames are slow while many pages run, so count them as well. */

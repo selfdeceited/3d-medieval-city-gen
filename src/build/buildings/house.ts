@@ -299,8 +299,10 @@ function halfSpan(ring: Ring): number {
   return Math.max(1, (p - Math.sqrt(Math.max(0, p * p - 4 * area))) / 4)
 }
 
-/** The door faces the widest street; longer walls win ties. */
-export function doorEdge(ring: Ring, edges: readonly { clearance: number; open: number }[]): number {
+/** The door is where the map says, or else faces the widest street; longer walls win ties. */
+export function doorEdge(ring: Ring, edges: readonly { clearance: number; open: number; street?: true }[]): number {
+  const known = edges.findIndex(e => e.street)
+  if (known >= 0) return known
   let best = -1, top = 0
   edges.forEach((e, i) => {
     const l = dist(ring[i]!, ring[(i + 1) % ring.length]!), score = e.clearance + Math.min(l, 12) * 0.05

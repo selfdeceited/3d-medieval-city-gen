@@ -1,4 +1,5 @@
 import { dist, type Pt, type Ring } from '../core/geom.ts'
+import { Rng } from '../core/random.ts'
 import { chooseAnchors, type Anchors, type Issue, type Nucleus, type Quay } from './anchors.ts'
 import type { Brief } from './brief.ts'
 import { makeDistricts, type District } from './districts.ts'
@@ -38,8 +39,8 @@ export interface Plan {
 }
 
 export function buildPlan(brief: Brief): Plan {
-  const site = makeSite(brief), anchors = chooseAnchors(site, brief), { roads, ferries } = layRoads(site, anchors)
-  const town = buildTown(site, anchors, roads, brief), districts = makeDistricts(site, town, roads, anchors, brief.seed)
+  const site = makeSite(brief), anchors = chooseAnchors(site, brief), { roads, ferries } = layRoads(site, anchors, brief.core === 'grid' ? { turn: new Rng(brief.seed, 18).range(-0.2, 0.2), reach: site.R * (brief.epochs > 1 ? 0.5 : 0.85) } : null)
+  const town = buildTown(site, anchors, roads, brief), districts = makeDistricts(site, town, roads, anchors, brief)
   const now = town.stages.at(-1) ?? [], land = cut(now, site.banks)
   const harbours: Harbour[] = []
   for (const h of anchors.harbours) {

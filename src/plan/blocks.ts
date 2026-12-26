@@ -1,0 +1,78 @@
+import { dist, lineDistance, signedArea, type Pt, type Ring } from '../core/geom.ts'
+import { Rng } from '../core/random.ts'
+import { divide, middle, open, stretch, type District, type Manner } from './districts.ts'
+import { halve } from './faces.ts'
+import type { Plan } from './plan.ts'
+import { areaOf, band, cut, join, pieces, simplify, soften, type Shape } from './poly.ts'
+import { WIDTH } from './roads.ts'
+
+export interface Lane { line: Pt[]; width: number }
+/** Land between streets. */
+export interface Block {
+  district: District
+  ring: Ring
+  /** Stages of growth since it was built; 0 is the youngest part. */
+  age: number
+  /** 1 at a market, 0 at the edge of the town. */
+  near: number
+}
+
+/** What lies along a town wall on both sides stays free: the wall itself is up to five metres thick. */
+export const WALL_GAP = 6.5
+const disc = ([x, y]: Pt, r: number): Ring => Array.from({ length: 12 }, (_, i): Pt => [x + Math.cos((i * Math.PI) / 6) * r, y + Math.sin((i * Math.PI) / 6) * r])
+
+/** Land that belongs to something else than houses. */
+export function reserved(p: Plan): Shape {
+  return join([], ...p.walls.map(w => band(w.line, 2 * WALL_GAP, true)), ...p.towers.map(t => [disc(t, 8.5)]), ...p.gates.map(g => [disc(g.at, 14)]), ...p.remains.map(r => band(r, 6, true)), ...(p.castle ? [band([...p.castle, p.castle[0]!], 18, true)] : []),
+    ...p.harbours.flatMap(h => h.piers.map(q => band(q, 12))), ...p.bridges.map(b => band(b.line, b.width + 3)))
+}
+
+/** Where the town is busiest: at its markets, each as far as its part reaches. */
+export function nearness(p: Plan): (at: Pt) => number {
+  const all = p.nuclei.map((n, i) => ({ at: n.at, reach: Math.max(90, p.site.R * 0.95 * Math.sqrt(Math.min(1, n.share))) * (i && n.kind !== 'market' ? 0.7 : 1) }))
+  return at => Math.max(0, ...all.map(n => 1 - dist(at, n.at) / n.reach))
+}
+
+/** Small towns have fewer people on a hectare, so their lots are wider. */
+export const roomOf = (p: Plan): number => Math.max(0.97, Math.min(1.5, ((130 * p.facts.hectares) / p.brief.population) ** 0.9))
+
+const laneWidth = (m: Manner): number => (m === 'crooked' ? 3 : m === 'usual' ? 4.4 : 4.8)
+
+/** Cuts every district into blocks by side streets. */
+export function layLanes(p: Plan): { lanes: Lane[]; blocks: Block[] } {
+  const { brief } = p, busy = nearness(p), taken = reserved(p), lanes: Lane[] = [], blocks: Block[] = [], size = brief.houses ?? 1, spare = brief.lanes ?? 1
+  const roomy = roomOf(p)
+  const quick = (ring: Ring, path: readonly Pt[]): number[] => halve(ring, path).map(signedArea)
+  for (const d of p.districts) {
+    const age = d.kind === 'suburb' ? 0 : p.stages.length - 1 - d.stage, width = laneWidth(d.manner) * spare, suburb = d.kind === 'suburb'
+    const goal = (at: Pt): number => (typeof d.manner === 'object' ? 0.8 * d.manner.across * d.manner.along : (d.manner === 'crooked' ? 2700 : 5200 - 1500 * busy(at)) * (size * roomy) ** 0.8)
+    const own: Lane[] = [], whole = pieces(cut(d.shape, taken)).filter(s => areaOf(s) > 30)
+    for (const part of whole) {
+      const queue: Shape[] = [part]
+      while (queue.length) {
+        const f = queue.pop()!
+        if (f.length > 1) {
+          // Something stands in the middle: a way leads to it.
+          const way = open(f), rest = way ? pieces(cut(f, band(stretch(way, 1), 0.1))) : []
+          if (way && rest.reduce((s, r) => s + r.length, 0) < f.length + rest.length - 1) { own.push({ line: way, width }); queue.push(...rest) } else queue.push([f[0]!])
+          continue
+        }
+        const ring = f[0]!, c = middle(ring), area = signedArea(ring)
+        if (suburb || area < 1.65 * goal(c)) continue
+        const way = divide(ring, new Rng(brief.seed, 21, Math.round(c[0]), Math.round(c[1])), d.manner, quick)
+        if (!way) continue
+        const line = soften(simplify(way, 0.5), 1)
+        own.push({ line, width })
+        queue.push(...halve(ring, line).filter(r => r.length > 2 && signedArea(r) > 1).map(r => [r]))
+      }
+    }
+    lanes.push(...own)
+    const free = own.length ? cut(whole.flat(), join([], ...own.map(l => band(stretch(l.line, 1), l.width, true)))) : whole.flat()
+    for (const s of pieces(free)) if (areaOf(s) > 45) { const ring = simplify(s[0]!, 0.12, true); if (ring.length > 2) blocks.push({ district: d, ring, age, near: busy(middle(ring)) }) }
+  }
+  return { lanes, blocks }
+}
+
+/** Every street of the town with its width, main roads first. */
+export const streetsOf = (p: Plan, lanes: readonly Lane[]): Lane[] => [...p.roads.map(r => ({ line: r.line, width: WIDTH[r.kind] })), ...lanes]
+export const onStreet = (at: Pt, streets: readonly Lane[], slack = 1.2): boolean => streets.some(s => lineDistance(at, s.line) < s.width / 2 + slack)

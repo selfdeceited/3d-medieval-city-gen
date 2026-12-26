@@ -22,6 +22,29 @@ export interface RawCity {
   trees: Pt[]
   districts: { name: string; ring: Ring }[]
   water: Ring[]
+  /** Only in our own maps; an MFCG export leaves all of this to be worked out. */
+  given?: Given
+}
+
+/** Heights at the corners of a grid, metres above the water. */
+export interface Land { x0: number; y0: number; cell: number; nx: number; ny: number; heights: Float32Array }
+export interface Given {
+  /** By building: what it is, the number of its street wall or -1, its district or -1. */
+  roles: BuildingRole[]
+  fronts: number[]
+  homes: number[]
+  /** Side streets. `roads` holds the main ones. */
+  lanes: Line[]
+  /** Land of the houses with everything on it, and yards of churches. */
+  yards: Ring[]
+  closes: Ring[]
+  fences: { pts: Pt[]; stone: boolean }[]
+  circuits: WallCircuit[]
+  bridges: Bridge[]
+  piers: Line[]
+  citadel: Ring | null
+  centre: Pt
+  land: Land
 }
 
 export type BuildingRole = 'house' | 'castle' | 'cathedral' | 'church'
@@ -31,6 +54,8 @@ export interface BuildingEdge {
   clearance: number
   /** Fraction (0..1) of the edge that has more than 1 m of free space in front of it. */
   open: number
+  /** The wall with the front door, where the map tells it. */
+  street?: true
 }
 
 export interface Building {
