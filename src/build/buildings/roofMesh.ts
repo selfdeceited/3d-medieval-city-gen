@@ -1,4 +1,4 @@
-import { dist, dot, outward, type Pt, type Ring } from '../../core/geom.ts'
+import { cross, dist, dot, outward, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
 import { offsetRing, shade, type MaterialId, type Rgb, type V3 } from '../../core/mesh.ts'
 import { facade, plate, point, type Brush } from './brush.ts'
 import { safeOffset } from './plan.ts'
@@ -11,12 +11,17 @@ export interface RoofLook {
   /** Free overhang per footprint edge. Use one value or 0, so that corners meet. */
   overhang: (edge: number) => number
   ridge: boolean
+  /** How far the corners of the eaves turn up, metres. */
+  corners?: number
 }
 
 /** Roof planes, eaves with a visible edge, and ridge tiles. */
 export function drawRoof(brush: Brush, roof: Roof, eave: number, look: RoofLook): void {
   const { ring, faces } = roof, n = ring.length, m = brush.base(look.cover)
   const out = offsetRing(ring, look.overhang), edgeColour = shade(look.colour, 0.72), under = shade(look.colour, 0.5)
+  const flick = look.corners ?? 0
+  /** Only a real outer corner turns up, not a bend in a long wall. */
+  const turns = ring.map((p, i) => { const a = ring[(i + n - 1) % n]!, b = ring[(i + 1) % n]!; return flick > 0 && look.overhang(i) > 0 && look.overhang((i + n - 1) % n) > 0 && cross(unit(sub(p, a)), unit(sub(b, p))) > 0.35 })
   const lift = (p: V3, dz = 0): V3 => [p[0], p[1], p[2] + eave + dz]
   const near = (p: V3, q: Pt) => Math.abs(p[0] - q[0]) < 5e-3 && Math.abs(p[1] - q[1]) < 5e-3
   /** Continues a roof plane from a known point on it. */
@@ -52,9 +57,23 @@ export function drawRoof(brush: Brush, roof: Roof, eave: number, look: RoofLook)
       let qa = outer(a, f.pts[(i + c - 1) % c]!, t, t), qb = outer(b, f.pts[(i + 2) % c]!, t, k)
       // Side lines of a short piece may cross before the edge of the eaves: let them meet there.
       if ((qb[0] - qa[0]) * (b[0] - a[0]) + (qb[1] - qa[1]) * (b[1] - a[1]) < 0) { if (near(b, ring[k]!)) qa = qb; else qb = qa }
-      plate(m, lift(qa), lift(qb), lift(b), lift(a), look.colour, f.along)
-      plate(m, lift(qa, th), lift(qb, th), lift(qb), lift(qa), edgeColour)
-      plate(m, lift(qb, th), lift(qa, th), lift(a, th), lift(b, th), under)
+      const upA = turns[t] && near(a, ring[t]!) ? flick : 0, upB = turns[k] && near(b, ring[k]!) ? flick : 0
+      if (upA || upB) {
+        // Only the outer edge rises towards the corner; the roof plane behind it stays as it is.
+        const l = dist([a[0], a[1]], [b[0], b[1]]), s = Math.min(0.4, 2 / l), between = (p: V3, q: V3, u: number): V3 => [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u, p[2] + (q[2] - p[2]) * u]
+        // A piece too short to bend rises as a whole.
+        const stops = (l < 1.2 && upA && upB ? [[0, flick], [1, flick]] : [[0, upA], ...(upA ? [[s, 0]] : []), ...(upB ? [[1 - s, 0]] : []), [1, upB]]) as [number, number][]
+        for (let j = 0; j + 1 < stops.length; j++) {
+          const [u, h] = stops[j]!, [w, g] = stops[j + 1]!, p0 = between(qa, qb, u), p1 = between(qa, qb, w), i0 = between(a, b, u), i1 = between(a, b, w)
+          plate(m, lift(p0, h), lift(p1, g), lift(i1), lift(i0), look.colour, f.along)
+          plate(m, lift(p0, h + th), lift(p1, g + th), lift(p1, g), lift(p0, h), edgeColour)
+          plate(m, lift(p1, g + th), lift(p0, h + th), lift(i0, th), lift(i1, th), under)
+        }
+      } else {
+        plate(m, lift(qa), lift(qb), lift(b), lift(a), look.colour, f.along)
+        plate(m, lift(qa, th), lift(qb, th), lift(qb), lift(qa), edgeColour)
+        plate(m, lift(qb, th), lift(qa, th), lift(a, th), lift(b, th), under)
+      }
       // Close the strip where the next edge has none.
       if (near(a, ring[t]!) && !look.overhang((t + n - 1) % n)) plate(m, lift(a, th), lift(qa, th), lift(qa), lift(a), edgeColour)
       if (near(b, ring[k]!) && !look.overhang(k)) plate(m, lift(qb, th), lift(b, th), lift(b), lift(qb), edgeColour)

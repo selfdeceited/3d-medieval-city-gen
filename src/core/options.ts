@@ -7,14 +7,17 @@ export const PAVINGS = ['cobble', 'setts', 'flags', 'brick', 'gravel', 'earth'] 
 export type Paving = (typeof PAVINGS)[number]
 /** Heads of windows and doors. */
 export type Openings = 'square' | 'round' | 'pointed'
-export type Gables = 'plain' | 'stepped' | 'bell'
-export type Masonry = 'stone' | 'brick' | 'plaster'
-export type Temple = 'gothic' | 'domed' | 'minarets'
-export type TowerRoof = 'cone' | 'spire' | 'dome' | 'open'
-export type Flora = 'mixed' | 'palms' | 'cypress' | 'bare'
+export type Gables = 'plain' | 'stepped' | 'bell' | 'dragon'
+/** Slanting braces between the posts, or posts and rails alone. */
+export type Framing = 'braced' | 'posts'
+export type Masonry = 'stone' | 'brick' | 'plaster' | 'logs'
+export type Rampart = 'stone' | 'brick' | 'logs' | 'palisade'
+export type Temple = 'gothic' | 'domed' | 'minarets' | 'tented' | 'stave' | 'pagoda'
+export type TowerRoof = 'cone' | 'spire' | 'dome' | 'pagoda' | 'open'
+export type Flora = 'mixed' | 'palms' | 'cypress' | 'bare' | 'taiga' | 'pines' | 'blossom'
 /** Which things stand in the streets besides the usual ones. */
 export type Goods = 'common' | 'desert' | 'islands' | 'port' | 'gothic' | 'wooden' | 'fjord' | 'mountain' | 'east'
-export type RoofCover = 'tile' | 'slate' | 'thatch' | 'shingle'
+export type RoofCover = 'tile' | 'slate' | 'thatch' | 'shingle' | 'turf'
 
 /** Everything the user can change about the models. Plain JSON, so it can be sent to the worker and saved. */
 export type LandShape = 'plain' | 'hill' | 'mesa' | 'slope' | 'foothill' | 'valley'
@@ -43,7 +46,22 @@ export interface StyleOptions {
     stone: number
     /** Share of the remaining houses built of brick, 0..1. */
     brick: number
+    /** Shares of the houses left after that built of logs and of boards, 0..1. */
+    logs: number
+    planks: number
+    /** Share of the other houses of two storeys and more that stand on a stone ground floor, 0..1. */
+    base: number
     openings: Openings
+    framing: Framing
+    /** Shares of houses with carved window surrounds and gable boards, and with a balcony. */
+    carving: number
+    balconies: number
+    /** How far the roofs reach over the walls, metres. Narrow gaps between houses keep it shorter. */
+    eaves: number
+    /** How much the corners of the roofs turn up, 0..1. */
+    corners: number
+    /** Share of the shallow roofs held down with poles and stones, 0..1. */
+    roofStones: number
     /** Share of upper windows behind carved wooden lattice, 0..1. */
     lattice: number
     /** What rises above the ends of gable roofs. */
@@ -86,7 +104,7 @@ export interface StyleOptions {
     height: number
     towerHeight: number
     towerRoof: TowerRoof
-    brick: boolean
+    material: Rampart
     battlements: boolean
     stoneColour: string
     roofColour: string
@@ -175,25 +193,27 @@ export const LIMITS: Record<string, readonly [number, number]> = {
   seed: [0, 2 ** 31 - 1],
   'buildings.heightScale': [0.6, 1.8], 'buildings.minFloors': [1, 6], 'buildings.maxFloors': [1, 8], 'buildings.centreBias': [0, 1],
   'buildings.roofs.gable': [0, 1], 'buildings.roofs.hip': [0, 1], 'buildings.roofs.pyramid': [0, 1], 'buildings.roofs.flat': [0, 1], 'buildings.roofPitch': [15, 65],
-  'buildings.timber': [0, 1], 'buildings.stone': [0, 1], 'buildings.jetty': [0, 0.6], 'buildings.brick': [0, 1], 'buildings.lattice': [0, 1], 'buildings.roofCurve': [0, 1], 'buildings.domes': [0, 1], 'buildings.terraces': [0, 1], 'buildings.turrets': [0, 1], 'buildings.finials': [0, 1], 'fantasy.degree': [0, 1], 'buildings.colourVariation': [0, 1],
+  'buildings.timber': [0, 1], 'buildings.stone': [0, 1], 'buildings.jetty': [0, 0.6], 'buildings.brick': [0, 1], 'buildings.logs': [0, 1], 'buildings.planks': [0, 1], 'buildings.base': [0, 1], 'buildings.carving': [0, 1], 'buildings.balconies': [0, 1], 'buildings.eaves': [0.2, 1.4], 'buildings.corners': [0, 1], 'buildings.roofStones': [0, 1], 'buildings.lattice': [0, 1], 'buildings.roofCurve': [0, 1], 'buildings.domes': [0, 1], 'buildings.terraces': [0, 1], 'buildings.turrets': [0, 1], 'buildings.finials': [0, 1], 'fantasy.degree': [0, 1], 'buildings.colourVariation': [0, 1],
   'trades.workshops': [0, 0.6], 'trades.shops': [0, 0.6], 'trades.civic': [0, 2],
   'landmarks.heightScale': [0.6, 1.8], 'walls.height': [4, 20], 'walls.towerHeight': [6, 32], 'roads.width': [0.6, 1.6], 'roads.wear': [0, 1], 'environment.relief': [0, 1], 'land.height': [10, 500], 'land.castle': [0, 80], 'land.steep': [0, 1], 'land.snow': [0, 1], 'weather.power': [0, 1], 'weather.wind': [0, 1], 'water.flow': [0, 2], 'water.waves': [0, 2], 'water.level': [-0.9, 0.9], 'water.tide': [0, 1], 'night.lamps': [0, 2], 'night.dark': [0, 1], 'things.amount': [0, 2], ...Object.fromEntries(THING_KINDS.map(k => [`things.kinds.${k}`, [0, 2] as const])), 'environment.trees': [0, 1],
 }
 export const CHOICES = {
   roof: [['gable', 'Двускатная'], ['hip', 'Вальмовая'], ['pyramid', 'Шатровая'], ['flat', 'Плоская']],
-  cover: [['tile', 'Черепица'], ['slate', 'Сланец'], ['thatch', 'Солома'], ['shingle', 'Дранка']],
-  walls: [['plaster', 'Штукатурка'], ['timber', 'Фахверк'], ['stone', 'Камень'], ['brick', 'Кирпич'], ['planks', 'Доски']],
+  cover: [['tile', 'Черепица'], ['slate', 'Сланец'], ['thatch', 'Солома'], ['shingle', 'Дранка'], ['turf', 'Дёрн']],
+  walls: [['plaster', 'Штукатурка'], ['timber', 'Фахверк'], ['stone', 'Камень'], ['brick', 'Кирпич'], ['planks', 'Доски'], ['logs', 'Сруб']],
   paving: [['cobble', 'Булыжник'], ['setts', 'Брусчатка'], ['flags', 'Каменные плиты'], ['brick', 'Кирпич ёлочкой'], ['gravel', 'Гравий'], ['earth', 'Утоптанная земля']],
   land: [['plain', 'Равнина'], ['hill', 'Город на холме'], ['mesa', 'Город на плато'], ['slope', 'Город на склоне'], ['foothill', 'У подножия горы'], ['valley', 'В горной долине']],
   side: [['auto', 'Выбрать самому'], ['n', 'Север'], ['ne', 'Северо-восток'], ['e', 'Восток'], ['se', 'Юго-восток'], ['s', 'Юг'], ['sw', 'Юго-запад'], ['w', 'Запад'], ['nw', 'Северо-запад']],
   weather: [['clear', 'Ясно'], ['cloudy', 'Облачно'], ['rain', 'Дождь'], ['storm', 'Гроза'], ['fog', 'Туман'], ['snow', 'Снег']],
   wind: [['n', 'Север'], ['ne', 'Северо-восток'], ['e', 'Восток'], ['se', 'Юго-восток'], ['s', 'Юг'], ['sw', 'Юго-запад'], ['w', 'Запад'], ['nw', 'Северо-запад']],
-  towerRoof: [['cone', 'Шатёр'], ['spire', 'Острый шпиль'], ['dome', 'Купол'], ['open', 'Открытая площадка']],
+  towerRoof: [['cone', 'Шатёр'], ['spire', 'Острый шпиль'], ['dome', 'Купол'], ['pagoda', 'Ярусы'], ['open', 'Открытая площадка']],
   openings: [['square', 'Прямоугольные'], ['round', 'Арочные'], ['pointed', 'Стрельчатые']],
-  gables: [['plain', 'Простые'], ['stepped', 'Ступенчатые'], ['bell', 'Фигурные']],
-  masonry: [['stone', 'Камень'], ['brick', 'Кирпич'], ['plaster', 'Белёная штукатурка']],
-  temple: [['gothic', 'Готические'], ['domed', 'Купольные с колокольней'], ['minarets', 'Купольные с минаретами']],
-  flora: [['mixed', 'Обычные'], ['palms', 'Пальмы'], ['cypress', 'Кипарисы'], ['bare', 'Голые']],
+  gables: [['plain', 'Простые'], ['stepped', 'Ступенчатые'], ['bell', 'Фигурные'], ['dragon', 'Драконьи головы']],
+  framing: [['braced', 'С раскосами'], ['posts', 'Только стойки']],
+  rampart: [['stone', 'Камень'], ['brick', 'Кирпич'], ['logs', 'Сруб'], ['palisade', 'Частокол']],
+  masonry: [['stone', 'Камень'], ['brick', 'Кирпич'], ['plaster', 'Белёная штукатурка'], ['logs', 'Сруб']],
+  temple: [['gothic', 'Готические'], ['domed', 'Купольные с колокольней'], ['minarets', 'Купольные с минаретами'], ['tented', 'Шатровые'], ['stave', 'Ставкирки'], ['pagoda', 'Пагоды']],
+  flora: [['mixed', 'Обычные'], ['palms', 'Пальмы'], ['cypress', 'Кипарисы'], ['bare', 'Голые'], ['taiga', 'Берёзы и ели'], ['pines', 'Хвойные'], ['blossom', 'Вишни и бамбук']],
   goods: [['common', 'Обычные'], ['desert', 'Пустыня'], ['islands', 'Острова'], ['port', 'Порт'], ['gothic', 'Готика'], ['wooden', 'Деревянный город'], ['fjord', 'Фьорд'], ['mountain', 'Горы'], ['east', 'Дальний Восток']],
   flavour: [['elven', 'Эльфийский'], ['dwarven', 'Дварфийский'], ['arcane', 'Город магов']],
 } as const
@@ -216,6 +236,7 @@ const halfTimbered: StyleOptions = {
     heightScale: 1, minFloors: 1, maxFloors: 4, centreBias: 0.7,
     roofs: { gable: 0.78, hip: 0.2, pyramid: 0.02, flat: 0 }, roofPitch: 48, roofCover: 'tile',
     timber: 0.65, stone: 0.12, jetty: 0.28, windows: true, chimneys: true,
+    logs: 0, planks: 0, base: 0.35, framing: 'braced', carving: 0, balconies: 0, eaves: 0.35, corners: 0, roofStones: 0,
     brick: 0, openings: 'square', lattice: 0, gables: 'plain', roofCurve: 0, domes: 0, terraces: 0, turrets: 0, finials: 0,
     brickColours: ['#a4553f', '#8f4634', '#b56a4c'],
     wallColours: ['#efe3c8', '#e9d6b0', '#f3ece0', '#dcc7a0', '#e6cdb0'],
@@ -224,7 +245,7 @@ const halfTimbered: StyleOptions = {
   },
   trades: { workshops: 0.11, shops: 0.14, civic: 1 },
   landmarks: { temple: 'gothic', masonry: 'stone', heightScale: 1, stoneColour: '#cbbfa8', roofColour: '#4d5a66' },
-  walls: { height: 9, towerHeight: 14, towerRoof: 'cone', brick: false, battlements: true, stoneColour: '#b3a892', roofColour: '#8f4632' },
+  walls: { height: 9, towerHeight: 14, towerRoof: 'cone', material: 'stone', battlements: true, stoneColour: '#b3a892', roofColour: '#8f4632' },
   things: { amount: 1, kinds: Object.fromEntries(THING_KINDS.map(k => [k, 1])) as Record<ThingKind, number> },
   roads: {
     main: 'setts', street: 'cobble', square: 'flags', country: 'earth',
@@ -335,7 +356,7 @@ export const PRESETS: readonly Preset[] = [
         wallColours: ['#e8dfca', '#dfd2b4', '#d8c3a5'], brickColours: ['#9a5a47', '#86483a', '#aa6c52', '#8e5f50'], roofColours: ['#9c4c36', '#7f4031', '#5a5450', '#a35a42', '#665c55'], colourVariation: 0.4,
       },
       landmarks: { masonry: 'brick', heightScale: 1.15, stoneColour: '#9c5a47', roofColour: '#5e8f80' },
-      walls: { brick: true, height: 10, stoneColour: '#8f5342', roofColour: '#5e362b' },
+      walls: { material: 'brick', height: 10, stoneColour: '#8f5342', roofColour: '#5e362b' },
       roads: { main: 'cobble', street: 'brick', mainColour: '#9a948b', streetColour: '#99705c', squareColour: '#c2b8a4', wear: 0.3 },
       environment: { goods: 'port', grassColour: '#7f9d5f', waterColour: '#3d6f7d' },
     }),
@@ -351,6 +372,58 @@ export const PRESETS: readonly Preset[] = [
       walls: { height: 13, towerHeight: 21, towerRoof: 'spire', stoneColour: '#6c6a6e', roofColour: '#2a2d35' },
       roads: { mainColour: '#6f6e70', streetColour: '#666264', squareColour: '#7d7b7c', countryColour: '#7d7464', wear: 0.5 },
       environment: { trees: 0.5, flora: 'bare', goods: 'gothic', grassColour: '#5f6d4c', fieldColours: ['#8a8250', '#6f7446', '#7c6a48'], roadColour: '#8a7f6c', waterColour: '#2f4a55' },
+    }),
+  },
+  {
+    id: 'wooden', title: 'Деревянный город', hint: 'Срубы с резными наличниками, шатровые храмы, бревенчатые стены и берёзы',
+    options: variant({
+      buildings: {
+        maxFloors: 2, roofs: { gable: 0.8, hip: 0.18, pyramid: 0.02, flat: 0 }, roofPitch: 46, roofCover: 'shingle', timber: 0, stone: 0.03, logs: 0.86, planks: 0.5, base: 0.12, jetty: 0, carving: 0.75, eaves: 0.6,
+        wallColours: ['#b98d5c', '#a87c50', '#c69c6a', '#94704c', '#b5875a'], roofColours: ['#8a7763', '#7a6a5a', '#988571', '#6f5f50'], timberColour: '#5c4330', colourVariation: 0.5,
+      },
+      landmarks: { temple: 'tented', masonry: 'logs', heightScale: 1.1, stoneColour: '#a5794e', roofColour: '#6f6256' },
+      walls: { material: 'logs', battlements: false, height: 8, towerHeight: 14, stoneColour: '#94704c', roofColour: '#75685b' },
+      roads: { main: 'earth', street: 'earth', square: 'cobble', mainColour: '#a98d68', streetColour: '#a08361', squareColour: '#a59a89', countryColour: '#a98c63', kerb: false, wear: 0.4 },
+      environment: { trees: 0.8, flora: 'taiga', goods: 'wooden', grassColour: '#7f9a56', fieldColours: ['#c4b063', '#a3a257', '#8a9550', '#b39058'], roadColour: '#b39a74', waterColour: '#45728a' },
+    }),
+  },
+  {
+    id: 'fjord', title: 'Северный фьорд', hint: 'Дощатые дома под дёрном, драконьи головы, ставкирки, частокол и сосны',
+    options: variant({
+      buildings: {
+        maxFloors: 2, centreBias: 0.55, roofs: { gable: 0.97, hip: 0.03, pyramid: 0, flat: 0 }, roofPitch: 42, roofCover: 'turf', gables: 'dragon', timber: 0, stone: 0.08, logs: 0.35, planks: 1, base: 0.3, jetty: 0, eaves: 0.55,
+        wallColours: ['#8a3f30', '#6b4a36', '#7d5a40', '#54423a', '#a3763f', '#7a3a2e'], roofColours: ['#7c9150', '#6f8448', '#8b9a58', '#66793f'], timberColour: '#3a2b22', colourVariation: 0.4,
+      },
+      landmarks: { temple: 'stave', masonry: 'logs', stoneColour: '#5f4735', roofColour: '#40362f' },
+      walls: { material: 'palisade', battlements: false, height: 5.5, towerHeight: 10, stoneColour: '#77604a', roofColour: '#4a3f36' },
+      roads: { main: 'gravel', street: 'earth', square: 'cobble', mainColour: '#9b968c', streetColour: '#8d7d66', squareColour: '#8f9190', countryColour: '#8c7e67', kerb: false, wear: 0.5 },
+      environment: { relief: 0.8, trees: 0.85, flora: 'pines', goods: 'fjord', grassColour: '#6d8c58', fieldColours: ['#a49b5c', '#84904f', '#76834b'], roadColour: '#9c8f7a', waterColour: '#2c5a72' },
+    }),
+  },
+  {
+    id: 'mountain', title: 'Горный город', hint: 'Каменный низ, деревянный верх с балконами, пологие крыши с камнями',
+    options: variant({
+      buildings: {
+        minFloors: 2, maxFloors: 4, centreBias: 0.6, roofs: { gable: 0.95, hip: 0.05, pyramid: 0, flat: 0 }, roofPitch: 24, roofCover: 'shingle', timber: 0, stone: 0.12, logs: 0.3, planks: 0.5, base: 0.85, jetty: 0.12, carving: 0.25, balconies: 0.6, eaves: 1.15, roofStones: 0.6,
+        wallColours: ['#f0e8d8', '#c08e5a', '#e8dcc4', '#a8784c', '#f4efe4'], roofColours: ['#7d7268', '#8c8074', '#6d635a', '#94877a'], timberColour: '#5a3c28', colourVariation: 0.4,
+      },
+      landmarks: { stoneColour: '#d5cfc2', roofColour: '#5c4a40' },
+      walls: { height: 9, stoneColour: '#a9a59b', roofColour: '#5f4a3d' },
+      roads: { main: 'cobble', street: 'cobble', country: 'gravel', mainColour: '#a3a099', streetColour: '#999690', squareColour: '#bdb8ac', countryColour: '#b0a896', wear: 0.3 },
+      environment: { relief: 0.8, trees: 0.75, flora: 'pines', goods: 'mountain', grassColour: '#7da257', fieldColours: ['#a9b45c', '#8fa652', '#c1b262'], roadColour: '#b8a98d', waterColour: '#3f86a0' },
+    }),
+  },
+  {
+    id: 'east', title: 'Дальний Восток', hint: 'Широкие загнутые крыши, белые стены с красными стойками, пагоды, вишни и бамбук',
+    options: variant({
+      buildings: {
+        maxFloors: 2, roofs: { gable: 0.2, hip: 0.74, pyramid: 0.06, flat: 0 }, roofPitch: 36, roofCover: 'tile', roofCurve: 0.7, corners: 0.8, eaves: 1, timber: 0.72, framing: 'posts', stone: 0.02, planks: 0.55, base: 0, jetty: 0, lattice: 0.25, balconies: 0.15, chimneys: false,
+        wallColours: ['#f3ede0', '#ece2cf', '#f6f2ea', '#dcc9a8'], roofColours: ['#4b555c', '#56616a', '#3f484f', '#5d5f5e'], timberColour: '#7c3326', colourVariation: 0.25,
+      },
+      landmarks: { temple: 'pagoda', masonry: 'stone', stoneColour: '#e9e0cd', roofColour: '#46545a' },
+      walls: { towerRoof: 'pagoda', stoneColour: '#cfc8b8', roofColour: '#48555c' },
+      roads: { main: 'flags', street: 'gravel', square: 'flags', mainColour: '#b9b4a8', streetColour: '#c2b79f', squareColour: '#cdc7b8', countryColour: '#b9a37c', kerb: false, wear: 0.2 },
+      environment: { trees: 0.7, flora: 'blossom', goods: 'east', grassColour: '#86a55a', fieldColours: ['#9fb45a', '#86a24c', '#c2b765'], roadColour: '#c4b394', waterColour: '#3d8590' },
     }),
   },
 ]

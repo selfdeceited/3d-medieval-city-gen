@@ -25,6 +25,6 @@ export function wallColours(o: StyleOptions): WallColours {
   return {
     stone, base: mix(shade(stone, 0.84), [104, 108, 84], 0.12), trim: mix(stone, [255, 250, 238], 0.3), walk: shade(stone, 0.92),
     curve: kind === 'elven' ? grown(degree, 0.15, 0.8) : 0, stepped: kind === 'dwarven' && degree > 0.45, metal: degree > 0 ? rgb(look.metal) : null, light: degree > 0.2 ? rgb(look.light) : null,
-    roof: mix(rgb(o.walls.roofColour), rgb(look.roof), much), cover: cover === 'thatch' ? 'shingle' : cover, cloth: CLOTHS[Math.abs(Math.round(o.seed)) % CLOTHS.length]!,
+    roof: mix(rgb(o.walls.roofColour), rgb(look.roof), much), cover: cover === 'thatch' || cover === 'turf' || o.walls.material === 'logs' || o.walls.material === 'palisade' ? 'shingle' : cover, cloth: CLOTHS[Math.abs(Math.round(o.seed)) % CLOTHS.length]!,
   }
 }

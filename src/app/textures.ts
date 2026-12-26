@@ -61,6 +61,25 @@ const RECIPES: Record<MaterialId, Recipe> = {
       }
     },
   },
+  // Eight round logs, one above the other, with moss between them.
+  logs: {
+    metres: 2.4, strength: 3, contrast: 0.5, draw: (c, s, r) => {
+      const n = 8, h = s / n
+      for (let i = 0; i < n; i++) {
+        const tone = 0.66 + r.range(-0.1, 0.1), g = c.createLinearGradient(0, i * h, 0, (i + 1) * h)
+        for (const [t, v] of [[0, 0.06], [0.1, tone - 0.24], [0.42, tone + 0.18], [0.62, tone + 0.14], [0.9, tone - 0.26], [1, 0.05]] as const) g.addColorStop(t, grey(v))
+        c.fillStyle = g; c.fillRect(0, i * h, s, h)
+        for (let k = 0; k < 24; k++) { const y = i * h + r.range(0.12, 0.88) * h; c.fillStyle = `rgba(0,0,0,${r.range(0.03, 0.2)})`; c.fillRect(0, y, s, r.range(0.6, 2)) }
+      }
+      speckle(c, s, r, 1200, 4, 0.12)
+    },
+  },
+  turf: {
+    metres: 3, strength: 1.8, contrast: 0.6, draw: (c, s, r) => {
+      c.fillStyle = grey(0.5); c.fillRect(0, 0, s, s); speckle(c, s, r, 900, 46, 0.12)
+      for (let k = 0; k < 7000; k++) { const x = r.range(0, s), y = r.range(0, s), l = r.range(4, 14); c.strokeStyle = `rgba(${r.chance(0.5) ? '0,0,0' : '255,255,255'},${r.range(0.08, 0.34)})`; c.lineWidth = r.range(0.7, 2); for (const d of [0, s]) { c.beginPath(); c.moveTo(x, y - d); c.lineTo(x + r.range(-4, 4), y - d + l); c.stroke() } }
+    },
+  },
   timber: { metres: 1.5, strength: 1, contrast: 0.35, draw: (c, s, r) => { c.fillStyle = grey(0.6); c.fillRect(0, 0, s, s); for (let k = 0; k < 260; k++) { c.fillStyle = `rgba(${r.chance(0.6) ? '0,0,0' : '255,255,255'},${r.range(0.03, 0.18)})`; c.fillRect(0, r.range(0, s), s, r.range(1, 5)) } } },
   tile: { metres: 2.4, strength: 2.4, contrast: 0.5, draw: courses(8, 10, true, 0.14) },
   slate: { metres: 2.4, strength: 1.4, contrast: 0.42, draw: courses(10, 9, false, 0.16) },

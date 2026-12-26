@@ -24,7 +24,7 @@ const GRAND = new Set(['kind', 'fantasy', 'wallColour', 'roofColour'])
 const DISTRICT: Control[] = [
   { kind: 'slider', path: 'minFloors', label: 'Этажей на окраине', range: [1, 6], step: 1 }, { kind: 'slider', path: 'maxFloors', label: 'Этажей у площади', range: [1, 8], step: 1 },
   { ...share('stone', 'Каменные дома'), range: [0, 1] } as Control, { ...share('timber', 'Дома с фахверком'), range: [0, 1] } as Control,
-  { ...share('brick', 'Кирпичные дома'), range: [0, 1] } as Control, { kind: 'choice', path: 'openings', label: 'Окна и двери', items: CHOICES.openings },
+  { ...share('brick', 'Кирпичные дома'), range: [0, 1] } as Control, { ...share('logs', 'Срубы'), range: [0, 1] } as Control, { ...share('planks', 'Дощатые дома'), range: [0, 1] } as Control, { kind: 'choice', path: 'openings', label: 'Окна и двери', items: CHOICES.openings },
   { kind: 'slider', path: 'fantasy', label: 'Степень фэнтези', range: [0, 1], step: 0.05, show: degree },
   { ...share('workshops', 'Мастерские'), range: [0, 0.6] } as Control, { ...share('shops', 'Лавки'), range: [0, 0.6] } as Control,
   { ...factor('things', 'Предметы у зданий'), range: [0, 2] } as Control,

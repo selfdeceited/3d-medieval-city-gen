@@ -22,7 +22,7 @@ export function wallShape(city: City, circuit: WallCircuit, o: StyleOptions): Wa
 }
 
 export function buildWalls(city: City, ground: Ground, o: StyleOptions, all: MeshSink): void {
-  const sink = o.walls.brick ? all.swap('masonry', 'brick') : all
+  const { material } = o.walls, wood = material === 'logs' || material === 'palisade', sink = material === 'stone' ? all : all.swap('masonry', wood ? 'logs' : material), sides = towerSides(o)
   const c = wallColours(o), towers = city.circuits.flatMap(k => k.towers.map(at => ({ at, r: wallShape(city, k, o).towerRadius })))
   const gates = city.circuits.flatMap(k => k.gates.map(g => ({ g, r: wallShape(city, k, o).gateRadius })))
   for (const circuit of city.circuits) {
@@ -38,18 +38,22 @@ export function buildWalls(city: City, ground: Ground, o: StyleOptions, all: Mes
         return { p, hidden: shape.thickness * 0.72 }
       }
       const a = end(span[0]), b = end(span[1])
-      curtain(sink, ground, a.p, b.p, a.hidden, b.hidden, shape, o.walls.battlements, c)
+      if (material === 'palisade') palisade(all, ground, a.p, b.p, a.hidden, b.hidden, shape, c)
+      else curtain(sink, ground, a.p, b.p, a.hidden, b.hidden, shape, o.walls.battlements, c, material === 'logs')
     }
     for (const at of circuit.towers) {
       const r = new Rng(o.seed, 31, at[0] * 10, at[1] * 10)
       buildTower(sink, ground, {
         at, radius: shape.towerRadius * r.range(0.94, 1.06), top: ground.height(...at) + shape.towerHeight * r.range(0.95, 1.08), roof: o.walls.towerRoof,
-        battlements: o.walls.battlements, sides: 16, flare: 0.9, phase: r.next(), flag: r.chance(circuit.role === 'citadel' ? 0.8 : 0.3),
+        battlements: o.walls.battlements, sides, flare: wood ? 0.15 : 0.9, phase: r.next(), flag: r.chance(circuit.role === 'citadel' ? 0.8 : 0.3),
       }, c)
     }
     for (const g of circuit.gates) buildGate(sink, ground, g, shape, o, c)
   }
 }
+
+/** Log towers have eight walls, stone ones are round. */
+export const towerSides = (o: StyleOptions): number => (o.walls.material === 'logs' || o.walls.material === 'palisade' || o.walls.towerRoof === 'pagoda' ? 8 : 16)
 
 function gateEnd(g: Gate, r: number, side: 0 | 1): Pt {
   const { frame, flank } = gatePlan(g, r), j = sub(g.jambs[side], g.pos), other = sub(g.jambs[1 - side as 0 | 1], g.pos)
@@ -59,7 +63,7 @@ function gateEnd(g: Gate, r: number, side: 0 | 1): Pt {
 
 const STEP = 8, PIECE = 96
 
-function curtain(sink: MeshSink, ground: Ground, a: Pt, b: Pt, hiddenA: number, hiddenB: number, s: WallShape, battlements: boolean, c: WallColours): void {
+function curtain(sink: MeshSink, ground: Ground, a: Pt, b: Pt, hiddenA: number, hiddenB: number, s: WallShape, battlements: boolean, c: WallColours, roofed = false): void {
   const l = dist(a, b), n = Math.max(1, Math.ceil(l / STEP)), out = outward(a, b), d = unit(sub(b, a)), half = s.thickness / 2
   const place = (t: number, off: number): Pt => [a[0] + (b[0] - a[0]) * t + out[0] * off, a[1] + (b[1] - a[1]) * t + out[1] * off]
   const across = Array.from({ length: n + 1 }, (_, i) => [-half, 0, half + 0.8].map(o => ground.height(...place(i / n, o))))
@@ -84,6 +88,16 @@ function curtain(sink: MeshSink, ground: Ground, a: Pt, b: Pt, hiddenA: number, 
     const trim = sink.get('masonry', 'detail', lerp(a, b, Math.min(1, ((piece + 0.5) * PIECE) / l))), m = (i + 0.5) / n
     if (m * l > hiddenA + 1 && (1 - m) * l > hiddenB + 1) slit(trim, { p: place(m, half), n: out }, (high[i]! + high[i + 1]!) / 2 + s.height * 0.52, c.trim)
   }
+  if (roofed && !battlements) {
+    // Shingled roof over the walk, on posts.
+    const over = lip + 0.5, back = -half - 0.4, mid = (over + back) / 2, z = (k: number) => high[k]! + s.height + 1.25
+    for (let i = 0; i < n; i++) {
+      const m = (i + 0.5) / n, home = lerp(a, b, Math.min(1, ((Math.floor((i * l) / n / PIECE) + 0.5) * PIECE) / l)), roof = sink.get(c.cover, 'base', home), post = sink.get('timber', 'detail', home), up = 1.15
+      roof.quad(at(i, over, z(i)), at(i + 1, over, z(i + 1)), at(i + 1, mid, z(i + 1) + up), at(i, mid, z(i) + up), c.roof); roof.quad(at(i + 1, back, z(i + 1)), at(i, back, z(i)), at(i, mid, z(i) + up), at(i + 1, mid, z(i + 1) + up), c.roof)
+      roof.quad(at(i + 1, over, z(i + 1) - 0.1), at(i, over, z(i) - 0.1), at(i, mid, z(i) + up - 0.1), at(i + 1, mid, z(i + 1) + up - 0.1), shade(c.roof, 0.5)); roof.quad(at(i, back, z(i) - 0.1), at(i + 1, back, z(i + 1) - 0.1), at(i + 1, mid, z(i + 1) + up - 0.1), at(i, mid, z(i) + up - 0.1), shade(c.roof, 0.5))
+      if (m * l > hiddenA && (1 - m) * l > hiddenB) for (const [o, foot] of [[lip - 0.25, 0.1], [-half + 0.1, -1.1]] as const) for (const t of [0.25, 0.75]) { const p = place((i + t) / n, o), h = high[i]! + (high[i + 1]! - high[i]!) * t + s.height; post.box(p, d, 0.18, 0.18, h + foot, h + 1.35, shade(c.stone, 0.8), {}) }
+    }
+  }
   if (battlements) {
     const from = hiddenA + 0.2, room = l - hiddenA - hiddenB - 0.4, count = Math.floor(room / 2.7)
     const level = (x: number) => { const f = Math.min(n - 1e-6, (x / l) * n), i = Math.floor(f); return high[i]! + (high[i + 1]! - high[i]!) * (f - i) + s.height - 0.15 }
@@ -95,6 +109,26 @@ function curtain(sink: MeshSink, ground: Ground, a: Pt, b: Pt, hiddenA: number, 
     }
   }
   if (l - hiddenA - hiddenB > 34) stair(sink, ground, add(a, scale(d, hiddenA + 5)), d, out, half, s.height - 1.1, c)
+}
+
+/** Sharpened logs in a row, with a boardwalk on posts behind them. */
+function palisade(sink: MeshSink, ground: Ground, a: Pt, b: Pt, hiddenA: number, hiddenB: number, s: WallShape, c: WallColours): void {
+  const l = dist(a, b), d = unit(sub(b, a)), out = outward(a, b), gap = 0.62, r = 0.4, from = Math.max(0, hiddenA - 0.6), n = Math.max(1, Math.round((l - from - Math.max(0, hiddenB - 0.6)) / gap)), step = (l - from - Math.max(0, hiddenB - 0.6)) / n
+  const place = (x: number, off: number): Pt => [a[0] + d[0] * x + out[0] * off, a[1] + d[1] * x + out[1] * off]
+  for (let i = 0; i < n; i++) {
+    const x = from + (i + 0.5) * step, p = place(x, 0), g = ground.height(...p), t = new Rng(41, p[0] * 10, p[1] * 10), top = g + s.height + t.range(-0.3, 0.25), m = sink.get('planks', 'base', lerp(a, b, Math.min(1, ((Math.floor(x / PIECE) + 0.5) * PIECE) / l))), colour = shade(c.stone, t.range(0.86, 1.12))
+    // A square log turned on its edge: two faces look out and two look in.
+    const q = [place(x, r), place(x - r, 0), place(x, -r), place(x + r, 0)], ring = [q[0]!, q[1]!, q[2]!, q[3]!]
+    ring.forEach((u, k) => { const w = ring[(k + 1) % 4]!; m.wall(u, w, g - 0.9, top - 0.7, colour); m.polygon([[...u, top - 0.7], [...w, top - 0.7], [...p, top]], shade(colour, 1.22)) })
+  }
+  const parts = Math.max(1, Math.ceil(l / STEP)), walk = s.height - 1.75
+  for (let i = 0; i < parts; i++) {
+    const x0 = (i * l) / parts, x1 = ((i + 1) * l) / parts, p0 = place(x0, -1.05), p1 = place(x1, -1.05), z0 = ground.height(...place(x0, 0)) + walk, z1 = ground.height(...place(x1, 0)) + walk
+    if (x1 < hiddenA || x0 > l - hiddenB) continue
+    const m = sink.get('planks', 'base', lerp(a, b, Math.min(1, ((Math.floor(x0 / PIECE) + 0.5) * PIECE) / l))), wood = shade(c.walk, 1.05)
+    m.beam([...p0, z0], [...p1, z1], 1.4, 0.16, wood)
+    for (const t of [0.05, 0.55]) { const p = place(x0 + (x1 - x0) * t, -1.6), g = ground.height(...p); m.box(p, d, 0.2, 0.2, g - 0.4, z0 + (z1 - z0) * t, shade(c.stone, 0.8), {}) }
+  }
 }
 
 /** Stone steps up to the walk, along the inner face. */

@@ -11,8 +11,8 @@ export type Rgb = readonly [number, number, number]
 
 /** Every id maps to one scene material. Colour comes from the vertices; the texture only adds grain. */
 export type MaterialId =
-  | 'plaster' | 'masonry' | 'planks' | 'timber'
-  | 'tile' | 'slate' | 'thatch' | 'shingle'
+  | 'plaster' | 'masonry' | 'planks' | 'timber' | 'logs'
+  | 'tile' | 'slate' | 'thatch' | 'shingle' | 'turf'
   | 'glass' | 'metal' | 'paving' | 'soil' | 'brick'
   /** Shines in its own colour. u = phase and v = height of its slow bobbing, metres. */
   | 'glow'

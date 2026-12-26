@@ -3,7 +3,7 @@ import type { Gables, Openings, RoofCover, RoofType, StyleOptions } from './opti
 import type { Thing } from './things.ts'
 import { assignKinds, type Kind } from './trades.ts'
 
-export type WallKind = 'plaster' | 'timber' | 'stone' | 'brick' | 'planks'
+export type WallKind = 'plaster' | 'timber' | 'stone' | 'brick' | 'planks' | 'logs'
 
 /** Changes to one building. A missing field follows the district and the city. */
 export interface HouseEdit {
@@ -26,6 +26,8 @@ export interface DistrictEdit {
   maxFloors?: number
   stone?: number
   brick?: number
+  logs?: number
+  planks?: number
   timber?: number
   openings?: Openings
   fantasy?: number

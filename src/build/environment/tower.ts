@@ -58,6 +58,18 @@ export function buildTower(sink: MeshSink, ground: Ground, t: TowerSpec, c: Wall
     frustum(sink.get('metal', 'detail', at), at, 0.14, peak - 0.2, 0, peak + 1.3, 5, c.metal ?? IRON)
     return
   }
+  if (t.roof === 'pagoda') {
+    // A skirt, a low body and a second roof that sweeps up to the tip.
+    const low = rim * 1.12, z = eave + 0.14, mid = z + rim * 0.62, top = mid + 1.5
+    disc(roof, at, low, eave - 0.03, sides, shade(c.roof, 0.5), phase, 0, true)
+    frustum(roof, at, low, eave - 0.02, low, z, sides, shade(c.roof, 0.75), phase)
+    frustum(roof, at, low, z, rim * 0.82, z + rim * 0.2, sides, c.roof, phase); frustum(roof, at, rim * 0.82, z + rim * 0.2, rim * 0.6, mid, sides, c.roof, phase)
+    frustum(sink.get('plaster', 'base', at), at, rim * 0.6, mid - 0.1, rim * 0.6, top, sides, shade(c.trim, 1.05), phase)
+    disc(roof, at, rim * 0.95, top - 0.02, sides, shade(c.roof, 0.5), phase, 0, true)
+    sweep(roof, at, rim * 0.95, top - 0.02, top + rim * 1.05, sides, c.roof, 0.7, phase)
+    frustum(sink.get('metal', 'detail', at), at, 0.13, top + rim * 1.05 - 0.4, 0, top + rim * 1.05 + 1.6, 5, c.metal ?? [214, 176, 88])
+    return
+  }
   if (c.stepped) {
     for (let i = 0; i < 3; i++) { const q = rim * (1 - i * 0.27), z = eave + 0.14 + i * 1.5; frustum(roof, at, q, z, q, z + 1.2, sides, c.roof, phase); frustum(stone, at, q + 0.1, z + 1.2, q + 0.1, z + 1.5, sides, c.metal ?? c.trim, phase); disc(stone, at, q + 0.1, z + 1.5, sides, c.trim, phase) }
     return

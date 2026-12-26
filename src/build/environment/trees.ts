@@ -7,7 +7,7 @@ import type { TreeBatch, TreeKind } from '../result.ts'
 import type { Obstacles } from './obstacles.ts'
 import { yardsOf } from './yards.ts'
 
-const LIMIT = 9000, CHUNK = 960, KINDS: readonly TreeKind[] = ['broadleaf', 'conifer', 'bush', 'palm', 'cypress', 'bare', 'giant']
+const LIMIT = 9000, CHUNK = 960, KINDS: readonly TreeKind[] = ['broadleaf', 'conifer', 'bush', 'palm', 'cypress', 'bare', 'giant', 'birch', 'cherry', 'bamboo']
 
 /** Round place that something else has already taken. */
 export interface Post { at: Pt; r: number }
@@ -18,6 +18,9 @@ function local(kind: TreeKind, at: Pt, { flora }: StyleOptions['environment'], s
   const t = new Rng(seed, 81, Math.round(at[0] * 10), Math.round(at[1] * 10)).next()
   if (flora === 'palms') return t < (kind === 'conifer' ? 0.6 : 0.8) ? 'palm' : kind === 'conifer' ? 'broadleaf' : kind
   if (flora === 'cypress') return kind === 'conifer' || t < 0.5 ? 'cypress' : kind
+  if (flora === 'pines') return t < 0.8 ? 'conifer' : kind
+  if (flora === 'taiga') return kind === 'conifer' ? kind : t < 0.4 ? 'conifer' : t < 0.88 ? 'birch' : kind
+  if (flora === 'blossom') return kind === 'conifer' ? (t < 0.35 ? 'bamboo' : kind) : t < 0.38 ? 'cherry' : t < 0.6 ? 'bamboo' : t < 0.72 ? 'conifer' : kind
   return kind === 'broadleaf' && t < 0.85 ? 'bare' : kind
 }
 

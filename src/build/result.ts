@@ -1,6 +1,6 @@
 import type { MeshPart } from '../core/mesh.ts'
 
-export type TreeKind = 'broadleaf' | 'conifer' | 'bush' | 'palm' | 'cypress' | 'bare' | 'giant'
+export type TreeKind = 'broadleaf' | 'conifer' | 'bush' | 'palm' | 'cypress' | 'bare' | 'giant' | 'birch' | 'cherry' | 'bamboo'
 
 export interface TreeBatch {
   kind: TreeKind

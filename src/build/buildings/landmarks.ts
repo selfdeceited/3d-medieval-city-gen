@@ -14,13 +14,19 @@ import { runes } from './enchant.ts'
 import { crystal } from '../environment/glow.ts'
 import { vault } from '../environment/frame.ts'
 import { domedTemple } from './temples.ts'
-import { makeRoof, roofHeight, type Roof, type RoofSpec } from './roof.ts'
-import { drawGables, drawParapet, drawRoof, profileAt, TUCK } from './roofMesh.ts'
+import { pagodaTemple, staveTemple, tentedTemple } from './timberTemples.ts'
+import { drawRidge } from './timber.ts'
+import { bend, makeRoof, roofHeight, type Roof, type RoofSpec } from './roof.ts'
+import { drawGables, drawParapet, drawRoof, profileAt, TUCK, type RoofLook } from './roofMesh.ts'
 
 export interface LandmarkStyle { stone: Rgb; roof: Rgb; cover: MaterialId; scale: number; wood: Rgb; windows: boolean; seed: number; rubble: Rgb
   temple: Temple
   /** Form of all pointed roofs. */
-  tops: 'cone' | 'swept' | 'stepped' | 'dome'
+  tops: 'cone' | 'swept' | 'stepped' | 'dome' | 'pagoda'
+  /** Built of wood: roofs are shingled. */
+  wooden: boolean
+  /** The castle is a stockade. */
+  stockade: boolean
   flavour: Flavour
   metal: Rgb
   /** Light of the fairy tale, or null in an ordinary city. */
@@ -29,15 +35,15 @@ export interface LandmarkStyle { stone: Rgb; roof: Rgb; cover: MaterialId; scale
 }
 
 /** Reddish roofs are clay, the rest slate. */
-const coverFor = (roof: Rgb): MaterialId => (roof[0] > roof[2] * 1.35 ? 'tile' : 'slate')
+const coverFor = (roof: Rgb, wooden: boolean): MaterialId => (wooden ? 'shingle' : roof[0] > roof[2] * 1.35 ? 'tile' : 'slate')
 
 export function landmarkStyle(o: StyleOptions, degree = 0): LandmarkStyle {
-  const { kind } = o.fantasy, look = LOOKS[kind], much = degree * 0.8, roof = mix(rgb(o.landmarks.roofColour), rgb(look.roof), much), stone = mix(rgb(o.landmarks.stoneColour), rgb(look.stone), much)
+  const { kind } = o.fantasy, { temple } = o.landmarks, wooden = o.landmarks.masonry === 'logs' || temple === 'stave', look = LOOKS[kind], much = degree * 0.8, roof = mix(rgb(o.landmarks.roofColour), rgb(look.roof), much), stone = mix(rgb(o.landmarks.stoneColour), rgb(look.stone), much)
   return {
-    temple: o.landmarks.temple, flavour: kind, degree, light: degree > 0 ? rgb(look.light) : null, metal: degree > 0 ? rgb(look.metal) : [214, 176, 88],
-    tops: kind === 'elven' && degree > 0.25 || kind === 'arcane' && degree > 0.5 ? 'swept' : kind === 'dwarven' && degree > 0.45 ? 'stepped' : o.landmarks.temple === 'gothic' ? 'cone' : 'dome',
+    temple, wooden, stockade: o.landmarks.masonry === 'logs', flavour: kind, degree, light: degree > 0 ? rgb(look.light) : null, metal: degree > 0 ? rgb(look.metal) : [214, 176, 88],
+    tops: kind === 'elven' && degree > 0.25 || kind === 'arcane' && degree > 0.5 ? 'swept' : kind === 'dwarven' && degree > 0.45 ? 'stepped' : temple === 'pagoda' ? 'pagoda' : temple === 'domed' || temple === 'minarets' ? 'dome' : 'cone',
     stone, rubble: shade(stone, 0.88), roof, scale: o.landmarks.heightScale * (kind === 'elven' ? 1 + 0.25 * grown(degree, 0.3, 1) : 1),
-    cover: coverFor(roof), wood: [92, 62, 42], windows: o.buildings.windows, seed: o.seed,
+    cover: coverFor(roof, wooden), wood: [92, 62, 42], windows: o.buildings.windows, seed: o.seed,
   }
 }
 
@@ -45,17 +51,20 @@ export interface Site { grand: boolean; kind: Flavour; ring: Ring; clear: number
 
 export function drawLandmark(h: Building, ground: Ground, base: LandmarkStyle, brush: Brush, kind: Exclude<BuildingRole, 'house'>, edit: HouseEdit = {}): HouseFact {
   const stone = edit.wallColour ? rgb(edit.wallColour) : base.stone, roof = edit.roofColour ? rgb(edit.roofColour) : base.roof
-  const s: LandmarkStyle = { ...base, stone, roof, rubble: shade(stone, 0.88), cover: roof === base.roof ? base.cover : coverFor(roof) }
+  const s: LandmarkStyle = { ...base, stone, roof, rubble: shade(stone, 0.88), cover: roof === base.roof ? base.cover : coverFor(roof, base.wooden) }
   const { ring, edges } = tidy(h.ring, h.edges), { min, max } = ground.range(ring)
   const site: Site = { grand: kind !== 'church', kind: s.flavour, ring, clear: edges.map(e => e.clearance), floor: max + 0.5, low: min - 0.6, ground, rng: new Rng(s.seed, h.id, 20), s, brush }
   const foot = safeOffset(ring, i => (site.clear[i]! > 0.9 ? 0.25 : 0)) ?? ring
   brush.base('masonry').prism(foot, site.low, site.floor, shade(s.stone, 0.78), { top: foot !== ring })
   if (kind === 'castle') castle(site)
+  else if (s.temple === 'tented') tentedTemple(site, kind === 'cathedral')
+  else if (s.temple === 'stave') staveTemple(site, kind === 'cathedral')
+  else if (s.temple === 'pagoda') pagodaTemple(site, kind === 'cathedral')
   else if (s.temple !== 'gothic') domedTemple(site, kind === 'cathedral')
   else if (kind === 'cathedral') cathedral(site)
   else church(site)
   wonder(site)
-  return { kind, floors: 0, walls: 'stone', roof: 'gable', cover: s.cover === 'tile' ? 'tile' : 'slate', wallColour: hex(stone), roofColour: hex(roof), fantasy: s.degree }
+  return { kind, floors: 0, walls: s.wooden ? 'logs' : 'stone', roof: 'gable', cover: s.cover as HouseFact['cover'], wallColour: hex(stone), roofColour: hex(roof), fantasy: s.degree }
 }
 
 const box = (ring: Ring, i: number) => ring[(i + ring.length) % ring.length]!
@@ -63,8 +72,9 @@ const box = (ring: Ring, i: number) => ring[(i + ring.length) % ring.length]!
 /** Walls with a roof on an own rectangle or outline; returns the roof for further placement. */
 export function hall(site: Site, ring: Ring, z0: number, eave: number, spec: RoofSpec, overhang: (i: number) => number, wall = site.s.stone): { roof: Roof; profiles: [number, number][][] } {
   walls(site.brush.base('masonry'), ring, z0, eave, wall, i => (overhang(i) > 0 ? TUCK : 0))
-  const roof = makeRoof(ring, spec)
-  drawRoof(site.brush, roof, eave, { cover: site.s.cover, colour: site.s.roof, thickness: 0.25, overhang, ridge: true })
+  const eastern = site.s.temple === 'pagoda', roof = eastern ? bend(makeRoof(ring, { ...spec, type: 'hip', slope: spec.slope * 0.7 }), 0.7) : makeRoof(ring, spec), wide = eastern ? (i: number) => overhang(i) * 2.4 : overhang
+  drawRoof(site.brush, roof, eave, { cover: site.s.cover, colour: site.s.roof, thickness: 0.25, overhang: wide, ridge: true, corners: eastern ? 0.5 : 0 })
+  if (eastern) drawRidge(site.brush, roof, eave, shade(site.s.roof, 0.8))
   return { roof, profiles: drawGables(site.brush, roof, eave, 'masonry', wall, i => overhang(i) > 0) }
 }
 
@@ -93,11 +103,21 @@ export function bays(site: Site, f: Facade, z0: number, z1: number, spacing: num
 }
 
 /** Parapet with merlons along a closed outline. */
-export function battlements(brush: Brush, ring: Ring, z: number, colour: Rgb, opt: { wall: number; merlon: number; thickness: number; pitch: number }): Ring {
+export function battlements(brush: Brush, ring: Ring, z: number, colour: Rgb, opt: { wall: number; merlon: number; thickness: number; pitch: number; stakes?: boolean }): Ring {
   const inner = drawParapet(brush, ring, z, z + opt.wall, opt.thickness, 'masonry', colour), m = brush.base('masonry')
   ring.forEach((_, i) => {
     const f = facade(ring, i), n = Math.max(1, Math.round(f.len / opt.pitch)), w = f.len / n
     if (f.len < 0.8) return
+    if (opt.stakes) {
+      // Sharpened logs instead of merlons.
+      const wood = brush.base('planks'), count = Math.max(2, Math.round(f.len / 0.62)), step = f.len / count, z0 = z + opt.wall - 0.1, z1 = z + opt.wall + opt.merlon
+      for (let k = 0; k < count; k++) {
+        const a = k * step + 0.03, b = (k + 1) * step - 0.03, m2 = (a + b) / 2, c = shade(colour, 0.9 + ((k * 7) % 5) * 0.05), tip = point(f, m2, z1 + 0.5, -0.2), at = (x: number, h: number, o: number) => point(f, x, h, o)
+        block(wood, { ...f, a: planPoint(f, 0, -0.4) }, a, b, z0, z1, 0.4, c); plate(wood, at(b, z0, -0.4), at(a, z0, -0.4), at(a, z1, -0.4), at(b, z1, -0.4), c)
+        wood.polygon([at(a, z1, 0), at(b, z1, 0), tip], shade(c, 1.2)); wood.polygon([at(b, z1, -0.4), at(a, z1, -0.4), tip], shade(c, 1.2)); wood.polygon([at(b, z1, 0), at(b, z1, -0.4), tip], shade(c, 1.2)); wood.polygon([at(a, z1, -0.4), at(a, z1, 0), tip], shade(c, 1.2))
+      }
+      return
+    }
     const inside: Facade = { ...f, a: planPoint(f, 0, -opt.thickness) }
     for (let k = 0; k < n; k++) {
       // Pairs of half gaps keep the corners symmetrical.
@@ -135,6 +155,16 @@ function crownWith(site: Site, ring: Ring, c: Pt, z0: number, z1: number, flare:
   if (s.tops === 'dome') {
     m.polygon(ring.map(([x, y]): V3 => [x, y, z0]), shade(s.stone, 0.95))
     tip(site, c, vault(brush.base('plaster'), c, r * (n === 4 ? 0.72 : 0.98), z0, s.temple === 'minarets' ? 'pointed' : 'half', s.roof, 14))
+    return
+  }
+  if (s.tops === 'pagoda') {
+    // Two curved roofs with a low body between them.
+    const h = Math.min(z1 - z0, r * 1.7), low: RoofLook = { cover: s.cover, colour: s.roof, thickness: 0.2, overhang: () => Math.max(0.8, r * 0.3), ridge: false, corners: n === 4 ? Math.max(0.4, r * 0.16) : 0 }
+    const under = bend(makeRoof(ring, { type: 'pyramid', slope: h * 0.55 / r, maxRise: h }), 0.8), mid = z0 + under.rise * 0.3, upper = at(0.68), top = mid + h * 0.5, over = bend(makeRoof(upper, { type: 'pyramid', slope: (h * 0.85) / r, maxRise: h }), 0.8)
+    drawRoof(brush, under, z0, low)
+    walls(brush.base('plaster'), upper, z0, top, shade(s.stone, 1.02))
+    drawRoof(brush, over, top, low)
+    tip(site, c, top + over.rise)
     return
   }
   if (s.tops === 'stepped') {
@@ -356,7 +386,7 @@ function castle(site: Site): void {
   const p = new Plan(ring, mainAxis(ring)), deck = floor + 10.5 * k, trim = shade(s.stone, 1.05)
   // Lower ward: the whole outline, walled and paved on top.
   ring.forEach((a, i) => m.wall(a, box(ring, i + 1), floor, deck, s.stone))
-  terrace(brush, battlements(brush, ring, deck, s.stone, { wall: 1.1, merlon: 0.9, thickness: 0.7, pitch: 2.3 }), deck + 0.05, mix(s.stone, [150, 140, 120], 0.35))
+  terrace(brush, battlements(brush, ring, deck, s.stone, { wall: 1.1, merlon: 0.9, thickness: 0.7, pitch: 2.3, stakes: s.stockade }), deck + 0.05, mix(s.stone, [150, 140, 120], 0.35))
   const gate = frontEdge(site, p.dir), gx = entrance(site, gate, 3.6, 5.4)
   ring.forEach((_, i) => {
     const f = facade(ring, i), n = Math.floor(f.len / 6)

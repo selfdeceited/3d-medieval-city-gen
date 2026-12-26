@@ -6,7 +6,7 @@ import type { StyleOptions } from '../../core/options.ts'
 import { Frame } from './frame.ts'
 import { CANVAS, IRON, TIMBER, TIMBER_DARK, VOID, type WallColours } from './palette.ts'
 import { buildTower, window } from './tower.ts'
-import type { WallShape } from './walls.ts'
+import { towerSides, type WallShape } from './walls.ts'
 
 /** Centres of the flanking towers lie `flank` metres to both sides of the road axis. */
 export function gatePlan(g: Gate, radius: number): { frame: Frame; half: number; flank: number } {
@@ -22,11 +22,11 @@ export function buildGate(sink: MeshSink, ground: Ground, g: Gate, s: WallShape,
   const area = ground.range([f.pt(-front, -half), f.pt(front, -half), f.pt(front, half), f.pt(-front, half)])
   const road = Math.max(area.max, ground.height(...at)), foot = ground.range([f.pt(-front, -w), f.pt(front, -w), f.pt(front, w), f.pt(-front, w)]).min - 0.8
   const spring = road + SPRING, rise = half * 0.58, crown = spring + rise, floor = Math.max(road + s.height + 0.6, crown + 1.4)
-  const roofed = o.walls.towerRoof === 'cone' || o.walls.towerRoof === 'spire', top = roofed ? floor + 2.6 : floor
+  const sides = towerSides(o), roofed = o.walls.towerRoof !== 'dome' && o.walls.towerRoof !== 'open', top = roofed ? floor + 2.6 : floor
 
   for (const side of [-1, 1]) buildTower(sink, ground, {
     at: f.pt(1, side * flank), radius: s.gateRadius, top: Math.max(road + s.towerHeight * 0.98, floor + (roofed ? 3.2 : 2)), roof: o.walls.towerRoof,
-    battlements: o.walls.battlements, sides: 16, flare: 0.3, phase: Math.atan2(f.dir[1], f.dir[0]) + Math.PI / 16, flag: side > 0,
+    battlements: o.walls.battlements, sides, flare: 0.3, phase: Math.atan2(f.dir[1], f.dir[0]) + Math.PI / sides, flag: side > 0,
   }, c)
 
   const arch = Array.from({ length: ARCH + 1 }, (_, i): Pt => [-half * Math.cos((Math.PI * i) / ARCH), spring + rise * Math.sin((Math.PI * i) / ARCH)])
@@ -78,7 +78,7 @@ export function buildGate(sink: MeshSink, ground: Ground, g: Gate, s: WallShape,
   for (const side of [-1, 1]) {
     const y0 = side > 0 ? half - 0.2 : -half + 0.04
     f.box(wood, -front + 0.3, -front + 4.1, y0, y0 + 0.16, foot + 0.8, spring + 0.1, TIMBER)
-    const banner = f.pt(1, side * flank), r = s.gateRadius * Math.cos(Math.PI / 16) + 0.26, b = new Frame(banner, f.dir), z = floor - 0.6
+    const banner = f.pt(1, side * flank), r = s.gateRadius * Math.cos(Math.PI / sides) + 0.26, b = new Frame(banner, f.dir), z = floor - 0.6
     b.poly(sink.get('plaster', 'detail', at), [[r, -0.75, z - 4.2], [r, 0, z - 3.5], [r, 0.75, z - 4.2], [r, 0.75, z], [r, -0.75, z]], c.cloth)
     b.poly(sink.get('plaster', 'detail', at), [[r + 0.03, 0, z - 2.3], [r + 0.03, 0.45, z - 1.6], [r + 0.03, 0, z - 0.9], [r + 0.03, -0.45, z - 1.6]], CANVAS)
     b.box(sink.get('timber', 'detail', at), r - 0.3, r + 0.1, -0.95, 0.95, z - 0.02, z + 0.14, TIMBER_DARK, true)

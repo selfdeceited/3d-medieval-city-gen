@@ -25,6 +25,33 @@ export function treeGeometry(kind: TreeKind): MeshArrays {
     trunk(b, 0.04, 0.035, 0.2, 5)
     blob(b, [0, 0, 0.62], [0.15, 0.15, 0.5], 1, 21, [46, 74, 44], [86, 116, 66])
     blob(b, [0.01, 0.01, 1.1], [0.105, 0.105, 0.5], 1, 22, [50, 78, 46], [96, 126, 72])
+  } else if (kind === 'birch') {
+    const white: Rgb = [226, 222, 210], mark: Rgb = [70, 64, 60], dark: Rgb = [104, 136, 62], light: Rgb = [176, 196, 100]
+    for (const [r0, z0, r1, z1, c] of [[0.042, -0.06, 0.038, 0.22, white], [0.038, 0.22, 0.037, 0.25, mark], [0.037, 0.25, 0.033, 0.43, white], [0.033, 0.43, 0.032, 0.46, mark], [0.032, 0.46, 0.022, 0.8, white]] as const) ringed(b, r0, z0, r1, z1, c)
+    blob(b, [0, 0, 1.02], [0.24, 0.24, 0.4], 1, 61, dark, light)
+    blob(b, [0.15, 0.08, 0.74], [0.19, 0.19, 0.24], 0, 62, dark, light)
+    blob(b, [-0.15, -0.09, 0.8], [0.18, 0.18, 0.25], 0, 63, dark, light)
+  } else if (kind === 'cherry') {
+    const wood: Rgb = [84, 62, 56], dark: Rgb = [214, 138, 162], light: Rgb = [250, 218, 226]
+    b.beam([0, 0, -0.05], [0.04, 0.02, 0.32], 0.09, 0.09, wood)
+    for (const [x, y] of [[0.3, 0.1], [-0.24, 0.2], [0, -0.3]] as const) b.beam([0.04, 0.02, 0.3], [x, y, 0.56], 0.05, 0.05, wood)
+    blob(b, [0.02, 0, 0.78], [0.36, 0.36, 0.22], 1, 71, dark, light)
+    blob(b, [0.3, 0.12, 0.62], [0.25, 0.25, 0.16], 0, 72, dark, light)
+    blob(b, [-0.27, 0.2, 0.64], [0.25, 0.25, 0.16], 0, 73, dark, light)
+    blob(b, [0, -0.3, 0.62], [0.24, 0.24, 0.16], 0, 74, dark, light)
+  } else if (kind === 'bamboo') {
+    for (let i = 0; i < 9; i++) {
+      const r = new Rng(83, i), a = i * 2.4, d = 0.07 + 0.2 * Math.sqrt(i / 9), x = Math.cos(a) * d, y = Math.sin(a) * d, h = r.range(0.95, 1.45), lean = r.range(0.05, 0.16), tip: V3 = [x + Math.cos(a) * lean, y + Math.sin(a) * lean, h]
+      b.beam([x, y, -0.05], tip, 0.022, 0.022, mix([122, 146, 72], [168, 172, 92], r.next()))
+      // Tufts of narrow leaves that hang from the upper joints.
+      for (let k = 0; k < 5; k++) {
+        const t = 0.42 + k * 0.14, o: V3 = [x + (tip[0] - x) * t, y + (tip[1] - y) * t, h * t], c = mix([92, 130, 56], [172, 194, 98], r.next())
+        for (let j = 0; j < 4; j++) {
+          const q = r.range(0, 0.7) + (j * Math.PI) / 2, l = r.range(0.15, 0.24), w = 0.032, dx = Math.cos(q), dy = Math.sin(q), mid = (s: number): V3 => [o[0] + dx * l * 0.5 - dy * w * s, o[1] + dy * l * 0.5 + dx * w * s, o[2] + 0.03], end: V3 = [o[0] + dx * l, o[1] + dy * l, o[2] - 0.09]
+          b.polygon([o, mid(-1), end, mid(1)], c); b.polygon([mid(1), end, mid(-1), o], mix(c, [40, 60, 24], 0.3))
+        }
+      }
+    }
   } else if (kind === 'bare') {
     const wood: Rgb = [92, 80, 72], limb = (p: V3, dir: V3, l: number, w: number, depth: number, k: number): void => {
       const q: V3 = [p[0] + dir[0] * l, p[1] + dir[1] * l, p[2] + dir[2] * l]
@@ -51,6 +78,12 @@ export function treeGeometry(kind: TreeKind): MeshArrays {
 function trunk(b: MeshBuffer, r0: number, r1: number, h: number, sides: number): void {
   const low = circle([0, 0], r0, sides), top = circle([0, 0], r1, sides)
   low.forEach((p, i) => { const k = (i + 1) % sides; b.quad([...p, -0.06], [...low[k]!, -0.06], [...top[k]!, h], [...top[i]!, h], BARK) })
+}
+
+/** Piece of a round stem. */
+function ringed(b: MeshBuffer, r0: number, z0: number, r1: number, z1: number, c: Rgb): void {
+  const low = circle([0, 0], r0, 6), top = circle([0, 0], r1, 6)
+  low.forEach((p, i) => { const k = (i + 1) % 6; b.quad([...p, z0], [...low[k]!, z0], [...top[k]!, z1], [...top[i]!, z1], c) })
 }
 
 /** Drooping leaf of a palm, seen from both sides. */

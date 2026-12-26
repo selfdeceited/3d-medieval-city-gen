@@ -41,9 +41,36 @@ describe('city styles', () => {
     expect(brick.some(p => p.material === 'brick')).toBe(true)
     expect(build(large).some(p => p.material === 'brick')).toBe(false)
     const temple = large.city.houses.find(h => h.role === 'church' || h.role === 'cathedral')!, one = (kind: StyleOptions['landmarks']['temple']) => build(large, o => { o.landmarks.temple = kind }, id => id === temple.id)
-    const [gothic, domed, minarets] = [one('gothic'), one('domed'), one('minarets')]
+    const [gothic, domed, minarets] = [one('gothic'), one('domed'), one('minarets')], [tented, stave, pagoda] = [one('tented'), one('stave'), one('pagoda')]
     expect(print(domed)).not.toEqual(print(minarets))
-    for (const parts of [gothic, domed, minarets]) expect(heights(parts).max).toBeGreaterThan(large.ground.range(temple.ring).max + 12)
+    expect(new Set([gothic, domed, minarets, tented, stave, pagoda].map(p => triangles(p))).size).toBe(6)
+    for (const parts of [gothic, domed, minarets, tented, stave, pagoda]) expect(heights(parts).max).toBeGreaterThan(large.ground.range(temple.ring).max + 12)
+  })
+
+  it('builds log and board houses without changing their storeys', () => {
+    const facts = (change: (b: StyleOptions['buildings']) => void) => { const o = defaultOptions(); change(o.buildings); return [...buildBuildings(large.city, large.ground, o, new MeshSink()).values()].filter(f => f.kind === 'house') }
+    const plain = facts(() => {}), logs = facts(b => { b.logs = 1; b.stone = 0 }), mixed = facts(b => { b.logs = 0.5; b.planks = 1; b.stone = 0 })
+    expect(new Set(logs.map(f => f.walls))).toEqual(new Set(['logs']))
+    expect(new Set(mixed.map(f => f.walls))).toEqual(new Set(['logs', 'planks']))
+    expect(logs.map(f => f.floors)).toEqual(plain.map(f => f.floors))
+  })
+
+  it('keeps wide eaves out of the neighbour', () => {
+    const o = defaultOptions(), wide = structuredClone(o), reach = (s: StyleOptions, id: number) => { const m = new MeshSink(); buildBuildings(large.city, large.ground, s, m, { only: k => k === id }); let x0 = Infinity, x1 = -Infinity; for (const p of m.finish()) if (p.layer === 'base') for (let i = 0; i < p.positions.length; i += 3) { x0 = Math.min(x0, p.positions[i]!); x1 = Math.max(x1, p.positions[i]!) } return x1 - x0 }
+    wide.buildings.eaves = 1.4
+    const houses = large.city.houses.filter(h => h.role === 'house'), least = (h: typeof houses[number]) => Math.min(...h.edges.map(e => e.clearance).filter(c => c > 0.9)), grown = (h: typeof houses[number]) => reach(wide, h.id) - reach(o, h.id)
+    const tight = houses.find(h => least(h) < 1.2)!, open = houses.find(h => least(h) > 5 && h.edges.every(e => e.clearance > 5))!
+    expect(grown(tight)).toBeLessThan(0.4)
+    expect(grown(open)).toBeGreaterThan(0.4)
+  })
+
+  it('walls the town with what was asked', () => {
+    const parts = (material: StyleOptions['walls']['material']) => { const o = defaultOptions(); o.walls.material = material; o.walls.battlements = false; return buildCity(large.city, large.grid, o, noEdits()).parts }, has = (p: MeshPart[], m: string) => triangles(p.filter(q => q.material === m))
+    const [stone, logs, stakes] = [parts('stone'), parts('logs'), parts('palisade')]
+    expect(has(stone, 'logs')).toBe(0)
+    expect(has(logs, 'logs')).toBeGreaterThan(500)
+    expect(has(stakes, 'planks')).toBeGreaterThan(has(stone, 'planks') + 5000)
+    for (const p of [logs, stakes]) expect(broken(p) / triangles(p)).toBeLessThan(1e-4)
   })
 
   it('changes only the tree species with the flora', () => {
@@ -52,6 +79,7 @@ describe('city styles', () => {
     expect(count(palms)).toBe(count(mixed))
     expect(count(palms, 'palm')).toBeGreaterThan(count(palms, 'broadleaf'))
     expect(count(mixed, 'palm')).toBe(0)
+    for (const [flora, kind] of [['taiga', 'birch'], ['pines', 'conifer'], ['blossom', 'cherry']] as const) { const t = trees(flora); expect(count(t)).toBe(count(mixed)); expect(count(t, kind)).toBeGreaterThan(count(mixed, kind)) }
   })
 
   it('bends a roof without opening it', () => {
@@ -107,6 +135,9 @@ describe('fantasy', () => {
     const odd = cleanOptions({ ...old, fantasy: { kind: 'orcish', degree: 7 }, landmarks: { ...old.landmarks, temple: 'x' } })
     expect(odd.fantasy).toEqual({ kind: 'elven', degree: 1 })
     expect(odd.landmarks.temple).toBe('gothic')
+    const { material: _m, ...walls } = old.walls
+    expect(cleanOptions({ ...old, walls: { ...walls, brick: true } }).walls.material).toBe('brick')
+    expect(cleanOptions({ ...old, walls: { ...walls, brick: false } }).walls.material).toBe('stone')
     expect(cleanEdits({ houses: { 3: { fantasy: 0.4, openings: 'round', gables: 'odd' } } }).houses).toEqual({ 3: { fantasy: 0.4, openings: 'round' } })
   })
 
