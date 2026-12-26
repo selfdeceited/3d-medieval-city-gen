@@ -5,11 +5,12 @@ import { treeGeometry } from '../../src/build/environment/treeGeometry.ts'
 import { plantTrees } from '../../src/build/environment/trees.ts'
 import { bounds, dist, lineDistance, pointInRing, type Pt } from '../../src/core/geom.ts'
 import { Ground } from '../../src/core/ground.ts'
+import { landOf } from '../cities.ts'
 import { cities, options } from './cities.ts'
 
 describe.each(cities)('$name', ({ city, grid }) => {
   it.each([0.3, 1])('plants trees only on free land at density %s', density => {
-    const o = options(o => { o.environment.trees = density }), ground = new Ground(city, grid, o.environment.relief)
+    const o = options(o => { o.environment.trees = density }), ground = new Ground(city, grid, o)
     const all = plantTrees(city, ground, o, new Obstacles(city)).flatMap(b => Array.from({ length: b.data.length / 6 }, (_, i) => [...b.data.subarray(i * 6, i * 6 + 6)]))
     expect(all.length).toBeGreaterThan(50)
     expect(all.length).toBeLessThanOrEqual(9000)
@@ -30,7 +31,7 @@ describe.each(cities)('$name', ({ city, grid }) => {
   })
 
   it('plants nothing at density 0', () => {
-    expect(plantTrees(city, new Ground(city, grid, 0.45), options(o => { o.environment.trees = 0 }), new Obstacles(city))).toEqual([])
+    expect(plantTrees(city, new Ground(city, grid, landOf(0.45)), options(o => { o.environment.trees = 0 }), new Obstacles(city))).toEqual([])
   })
 
   it('paints without broken coordinates and restores the context', () => {
@@ -51,7 +52,7 @@ describe.each(cities)('$name', ({ city, grid }) => {
 })
 
 it('uses the trees of the export', () => {
-  const { city, grid } = cities.find(c => c.name === 'blackgrove')!, o = options(o => { o.environment.trees = 0.05 }), ground = new Ground(city, grid, 0)
+  const { city, grid } = cities.find(c => c.name === 'blackgrove')!, o = options(o => { o.environment.trees = 0.05 }), ground = new Ground(city, grid, landOf(0))
   const spots: Pt[] = []
   const free = new Obstacles(city)
   for (let x = -400; x < 400 && spots.length < 5; x += 90) for (let y = -300; y < 300 && spots.length < 5; y += 70) if (free.free([x, y], 6)) spots.push([x, y])

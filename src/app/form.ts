@@ -1,7 +1,7 @@
 import { LIMITS } from '../core/options.ts'
 
 type Path = string
-interface Slider { kind: 'slider'; path: Path; label: string; step: number; range?: readonly [number, number]; show?: (v: number) => string }
+interface Slider { kind: 'slider'; path: Path; label: string; step: number; range?: readonly [number, number] | (() => readonly [number, number]); show?: (v: number) => string }
 interface Check { kind: 'check'; path: Path; label: string }
 interface Choice { kind: 'choice'; path: Path; label: string; items: readonly (readonly [string, string])[]; groups?: readonly { title: string; items: readonly (readonly [string, string])[] }[] }
 interface Colours { kind: 'colours'; path: Path; label: string }
@@ -45,10 +45,10 @@ export class Form {
   private input(c: Control): HTMLElement {
     const { get, set } = this.values
     if (c.kind === 'slider') {
-      const [min, max] = c.range ?? LIMITS[c.path]!, input = el('input', { type: 'range', min: String(min), max: String(max), step: String(c.step) }), out = el('output')
+      const range = () => (typeof c.range === 'function' ? c.range() : c.range ?? LIMITS[c.path]!), [min, max] = range(), input = el('input', { type: 'range', min: String(min), max: String(max), step: String(c.step) }), out = el('output')
       const show = (v: number) => { out.textContent = c.show?.(v) ?? String(v) }
       input.oninput = () => { show(input.valueAsNumber); set(c.path, input.valueAsNumber) }
-      this.updates.push(() => { input.value = String(get(c.path)); show(input.valueAsNumber) })
+      this.updates.push(() => { [input.min, input.max] = range().map(String) as [string, string]; input.value = String(get(c.path)); show(input.valueAsNumber) })
       return el('label', { className: 'slider' }, el('span', {}, c.label), out, input)
     }
     if (c.kind === 'check') {

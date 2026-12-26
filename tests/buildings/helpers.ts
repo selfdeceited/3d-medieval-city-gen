@@ -18,7 +18,7 @@ export function loadCity(name: string): Loaded {
   const [d, f] = files.find(([, file]) => file === `${name}.json`)!
   const city = load(d, f)
   const grid = prepareGround(city)
-  return { name, city, grid, ground: new Ground(city, grid, defaultOptions().environment.relief) }
+  return { name, city, grid, ground: new Ground(city, grid, defaultOptions()) }
 }
 
 export function build({ city, ground }: Loaded, edit: (o: StyleOptions) => void = () => {}, only?: (id: number) => boolean): MeshPart[] {

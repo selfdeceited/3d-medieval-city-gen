@@ -14,7 +14,7 @@ export class Terrain {
   private readonly heights: Float32Array
   private readonly town: THREE.MeshStandardMaterial
   private readonly around: THREE.MeshStandardMaterial
-  private readonly water = new THREE.MeshStandardMaterial({ roughness: 0.12, metalness: 0.05, transparent: true, opacity: 0.86 })
+  private readonly water = new THREE.MeshStandardMaterial({ roughness: 0.36, metalness: 0, transparent: true, opacity: 0.86 })
 
   constructor(shape: Shape, heights: Float32Array, pavement: Pavement) {
     this.shape = shape
@@ -24,6 +24,7 @@ export class Terrain {
     const add = (g: THREE.BufferGeometry, m: THREE.Material) => {
       const mesh = new THREE.Mesh(g, m)
       mesh.receiveShadow = true
+      mesh.castShadow = m !== this.water
       this.group.add(mesh)
       return mesh
     }
@@ -56,6 +57,20 @@ export class Terrain {
     const a = h[k]!, b = h[k + 1]!, c = h[k + nx]!, d = h[k + nx + 1]!
     // The same diagonal split as in the mesh and in core/ground.ts.
     return s >= t ? a + (b - a) * s + (d - b) * t : a + (d - c) * s + (c - a) * t
+  }
+
+  /** Where the land rises as seen from a point: direction on the map, how far its highest part is above that point, and the greatest difference in height. */
+  rise(x: number, y: number): { dir: readonly [number, number]; above: number; height: number } {
+    const { x0, y0, cell, nx, ny } = this.shape, h = this.heights, base = this.height(x, y)
+    let u = 0, v = 0, top = base, low = base
+    for (let j = 0; j < ny; j += 4) for (let i = 0; i < nx; i += 4) {
+      const z = h[j * nx + i]!, a = x0 + i * cell - x, b = y0 + j * cell - y, l = Math.hypot(a, b) + 1
+      if (z > base) { u += ((z - base) ** 2 * a) / l; v += ((z - base) ** 2 * b) / l }
+      top = Math.max(top, z)
+      low = Math.min(low, Math.max(0, z))
+    }
+    const l = Math.hypot(u, v) || 1
+    return { dir: [u / l, v / l], above: top - base, height: Math.max(top - base, base - low) }
   }
 
   contains(x: number, y: number, margin: number): boolean {

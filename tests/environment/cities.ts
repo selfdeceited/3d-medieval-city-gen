@@ -18,7 +18,7 @@ export const cities: Loaded[] = ['public/samples', 'tests/fixtures'].flatMap(dir
 export const options = (change: (o: StyleOptions) => void = () => {}): StyleOptions => { const o = defaultOptions(); change(o); return o }
 
 export function build({ city, grid }: Loaded, o: StyleOptions): { ground: Ground; parts: MeshPart[]; trees: TreeBatch[] } {
-  const ground = new Ground(city, grid, o.environment.relief), sink = new MeshSink(), trees = buildEnvironment(city, ground, o, sink)
+  const ground = new Ground(city, grid, o), sink = new MeshSink(), trees = buildEnvironment(city, ground, o, sink)
   return { ground, parts: sink.finish(), trees }
 }
 

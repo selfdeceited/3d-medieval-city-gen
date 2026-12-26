@@ -71,6 +71,7 @@ async function open(next: Promise<Source>): Promise<void> {
     if (s.project.camera) { const c = s.project.camera as [number, number, number, number, number, number]; scene.lookFrom(new THREE.Vector3(c[0], c[1], c[2]), new THREE.Vector3(c[3], c[4], c[5]), false) }
   }
   panelView.edits(engine.edits)
+  panelView.city(info)
   $('#city-name').textContent = info.name
   document.title = `${info.name}, объёмный город`
   $('#city-facts').textContent = [

@@ -21,6 +21,7 @@ export interface CityInfo {
   /** Radius around `centre` that holds the built-up area. */
   radius: number
   roadWidth: number
+  citadel: boolean
   plots: Plot[]
   /** Places besides buildings that can be clicked: piers, squares, gates and parks. */
   spots: { key: string; ring: Ring }[]

@@ -7,6 +7,9 @@ export type Paving = (typeof PAVINGS)[number]
 export type RoofCover = 'tile' | 'slate' | 'thatch' | 'shingle'
 
 /** Everything the user can change about the models. Plain JSON, so it can be sent to the worker and saved. */
+export type LandShape = 'plain' | 'hill' | 'mesa' | 'slope' | 'foothill' | 'valley'
+export type LandSide = 'auto' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw'
+
 export interface StyleOptions {
   /** Changes the variety without changing the map. */
   seed: number
@@ -81,8 +84,21 @@ export interface StyleOptions {
     /** 0 = swept, 1 = half buried in dirt. */
     wear: number
   }
+  land: {
+    shape: LandShape
+    /** Metres from the lowest to the highest part of the shape. */
+    height: number
+    /** Where the mountain or the upper end of the slope is. */
+    side: LandSide
+    /** Height of the hill under the citadel, metres. */
+    castle: number
+    /** 0 = gentle, 1 = cliffs. */
+    steep: number
+    /** Part of the mountains under snow, 0..1. */
+    snow: number
+  }
   environment: {
-    /** 0 = flat map, 1 = strongest hills. */
+    /** Natural hills on any land: 0 = none, 1 = strongest. */
     relief: number
     /** 0..1 */
     trees: number
@@ -101,18 +117,27 @@ export const LIMITS: Record<string, readonly [number, number]> = {
   'buildings.roofs.gable': [0, 1], 'buildings.roofs.hip': [0, 1], 'buildings.roofs.pyramid': [0, 1], 'buildings.roofs.flat': [0, 1], 'buildings.roofPitch': [15, 65],
   'buildings.timber': [0, 1], 'buildings.stone': [0, 1], 'buildings.jetty': [0, 0.6], 'buildings.colourVariation': [0, 1],
   'trades.workshops': [0, 0.6], 'trades.shops': [0, 0.6], 'trades.civic': [0, 2],
-  'landmarks.heightScale': [0.6, 1.8], 'walls.height': [4, 20], 'walls.towerHeight': [6, 32], 'roads.width': [0.6, 1.6], 'roads.wear': [0, 1], 'environment.relief': [0, 1], 'things.amount': [0, 2], ...Object.fromEntries(THING_KINDS.map(k => [`things.kinds.${k}`, [0, 2] as const])), 'environment.trees': [0, 1],
+  'landmarks.heightScale': [0.6, 1.8], 'walls.height': [4, 20], 'walls.towerHeight': [6, 32], 'roads.width': [0.6, 1.6], 'roads.wear': [0, 1], 'environment.relief': [0, 1], 'land.height': [10, 500], 'land.castle': [0, 80], 'land.steep': [0, 1], 'land.snow': [0, 1], 'things.amount': [0, 2], ...Object.fromEntries(THING_KINDS.map(k => [`things.kinds.${k}`, [0, 2] as const])), 'environment.trees': [0, 1],
 }
 export const CHOICES = {
   roof: [['gable', 'Двускатная'], ['hip', 'Вальмовая'], ['pyramid', 'Шатровая'], ['flat', 'Плоская']],
   cover: [['tile', 'Черепица'], ['slate', 'Сланец'], ['thatch', 'Солома'], ['shingle', 'Дранка']],
   walls: [['plaster', 'Штукатурка'], ['timber', 'Фахверк'], ['stone', 'Камень'], ['planks', 'Доски']],
   paving: [['cobble', 'Булыжник'], ['setts', 'Брусчатка'], ['flags', 'Каменные плиты'], ['brick', 'Кирпич ёлочкой'], ['gravel', 'Гравий'], ['earth', 'Утоптанная земля']],
+  land: [['plain', 'Равнина'], ['hill', 'Город на холме'], ['mesa', 'Город на плато'], ['slope', 'Город на склоне'], ['foothill', 'У подножия горы'], ['valley', 'В горной долине']],
+  side: [['auto', 'Выбрать самому'], ['n', 'Север'], ['ne', 'Северо-восток'], ['e', 'Восток'], ['se', 'Юго-восток'], ['s', 'Юг'], ['sw', 'Юго-запад'], ['w', 'Запад'], ['nw', 'Северо-запад']],
   towerRoof: [['cone', 'Шатёр'], ['open', 'Открытая площадка']],
 } as const
 
 /** What each paving looks like when nobody chose a colour. */
 export const NATURAL: Record<Paving, string> = { cobble: '#a0958a', setts: '#a8a196', flags: '#c9bfa9', brick: '#b4694b', gravel: '#b3a78f', earth: '#a5835a' }
+
+/** Height that suits a shape when nobody chose one. */
+export const LAND_HEIGHT: Record<LandShape, number> = { plain: 60, hill: 60, mesa: 45, slope: 70, foothill: 190, valley: 160 }
+/** The same for a town of a given radius: mountains grow with the city below them. */
+export const landHeight = (s: LandShape, radius: number): number => Math.min(landRange(s)[1], Math.round((LAND_HEIGHT[s] * (s === 'foothill' || s === 'valley' ? Math.max(1, Math.min(2, radius / 380)) : 1)) / 5) * 5)
+/** A town cannot stand on a hill as high as a mountain. */
+export const landRange = (s: LandShape): readonly [number, number] => (s === 'foothill' || s === 'valley' ? [40, 500] : [10, 120])
 
 export interface Preset { id: string; title: string; hint: string; options: StyleOptions }
 
@@ -134,6 +159,7 @@ const halfTimbered: StyleOptions = {
     main: 'setts', street: 'cobble', square: 'flags', country: 'earth',
     mainColour: '#a8a196', streetColour: '#a0958a', squareColour: '#c9bfa9', countryColour: '#b89c70', width: 1, kerb: true, wear: 0.35,
   },
+  land: { shape: 'plain', height: 60, side: 'auto', castle: 8, steep: 0.45, snow: 0.35 },
   environment: {
     relief: 0.45, trees: 0.6, grassColour: '#86a05a', fieldColours: ['#c9b465', '#a9ad58', '#8f9a4c', '#b98f57', '#d2c078'],
     roadColour: '#c9b48f', waterColour: '#3f7f92',
@@ -151,6 +177,7 @@ const variant = (over: {
   walls: { ...halfTimbered.walls, ...over.walls },
   things: structuredClone(halfTimbered.things),
   roads: { ...halfTimbered.roads, ...over.roads },
+  land: { ...halfTimbered.land },
   environment: { ...halfTimbered.environment, ...over.environment },
 })
 

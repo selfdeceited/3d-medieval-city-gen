@@ -13,7 +13,7 @@ import type { CityMeshes } from './result.ts'
 export interface Built { ground: Ground; options: StyleOptions; edits: Edits; kinds: Kind[] }
 
 export function buildCity(city: City, grid: GroundGrid, options: StyleOptions, edits: Edits): CityMeshes & { built: Built; facts: Map<number, HouseFact> } {
-  const ground = new Ground(city, grid, options.environment.relief), houses = new MeshSink(), rest = new MeshSink(), kinds = kindsOf(city, options, edits)
+  const ground = new Ground(city, grid, options), houses = new MeshSink(), rest = new MeshSink(), kinds = kindsOf(city, options, edits)
   const facts = buildBuildings(city, ground, options, houses, { edits, kinds })
   const trees = buildEnvironment(city, ground, options, rest)
   return { houses: houses.finish(), parts: rest.finish(), trees, facts, built: { ground, options, edits, kinds } }

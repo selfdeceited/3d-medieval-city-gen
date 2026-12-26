@@ -104,7 +104,10 @@ export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Bru
   const plinthColour = shade(vary(s.stone, tint, v), 0.86)
   const body: MaterialId = stone ? 'masonry' : planked ? 'planks' : 'plaster', wall = stone ? rubble : plaster
 
-  const { min, max } = ground.range(ring), usual = floorsOf(h, s), floors = edit.floors ?? (profile.floors ? Math.max(profile.floors[0], Math.min(profile.floors[1], usual)) : usual), storey = STOREY * o.heightScale, floor0 = max + 0.32
+  const { min, max } = ground.range(ring), usual = floorsOf(h, s), floors = edit.floors ?? (profile.floors ? Math.max(profile.floors[0], Math.min(profile.floors[1], usual)) : usual), storey = STOREY * o.heightScale
+  const dr = rng(STREAM.door), entry = doorway(ring, edges, dr, profile.front === true), doorAt = entry?.edge ?? -1
+  // On a slope the floor follows the street door and the uphill wall goes into the ground.
+  const step = entry ? plan(facade(ring, doorAt), entry.x, 1) : null, floor0 = step ? Math.max(max - 1.7, Math.min(max + 0.32, ground.height(step[0], step[1]) + 1.15)) : max + 0.32
   const foot = safeOffset(ring, i => (free[i] ? 0.09 : 0)) ?? ring
   walls(brush.base('masonry'), foot, min - 0.5, floor0, plinthColour)
   ring.forEach((a, i) => {
@@ -149,13 +152,13 @@ export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Bru
     profiles = drawGables(brush, roof, eave, body, wall, i => free[i]!)
   }
 
-  const wr = rng(STREAM.windows), dr = rng(STREAM.door), fr = rng(STREAM.frame)
+  const wr = rng(STREAM.windows), fr = rng(STREAM.frame)
   const accents: Rgb[] = [[92, 60, 42], [70, 88, 78], [104, 52, 44], [76, 84, 104], [120, 96, 66]]
   const look: WindowLook = {
     frame: wr.chance(0.5) ? shade(mix(wall, [255, 250, 240], 0.5), 1) : [96, 72, 52],
     shutters: wr.chance(0.42) ? vary(wr.pick(accents), wr, 0.6) : null, width: wr.range(0.85, 1.05), height: Math.min(storey - 1.25, wr.range(1.1, 1.3) * Math.min(1.25, o.heightScale) * (profile.tall ?? 1)),
   }
-  const bay = wr.range(2.9, 3.5), sill = 0.95 * o.heightScale, entry = doorway(ring, edges, dr, profile.front === true), doorAt = entry?.edge ?? -1
+  const bay = wr.range(2.9, 3.5), sill = 0.95 * o.heightScale
   // Deep eaves would cover the heads of the top windows.
   const headroom = storey - thickness - (OVERHANG * roof.rise) / Math.max(1, half) - look.height - 0.2, topSill = flat ? sill : Math.max(0.5, Math.min(sill, headroom))
   const street = entry ? facade(ring, doorAt) : null
@@ -179,7 +182,8 @@ export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Bru
         const taken = front && (k === 0 ? x + look.width > slot![0] && x - look.width < slot![1] : profile.shaft === true && Math.abs(x - (slot![0] + slot![1]) / 2) < 1 + look.width)
         const has = wr.chance((k ? 0.86 : 0.7) * (profile.windows ?? 1)) && w > 1.75 && !blocked && !taken, lit = wr.chance(0.22), closed = !look.shutters || w > look.width * 2 + 0.45
         open.push(has || taken)
-        if (has && o.windows) drawWindow(brush, f, x, z + low, closed ? look : { ...look, shutters: null }, lit)
+        const [px, py] = plan(f, x, 0.3)
+        if (has && o.windows && z + low > ground.height(px, py) + 0.15) drawWindow(brush, f, x, z + low, closed ? look : { ...look, shutters: null }, lit)
       }
       if (frame) drawFrame(brush, f, z, storey, low, open, timber, k === 0 && i === doorAt ? door : null)
     }

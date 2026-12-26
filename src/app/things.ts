@@ -5,8 +5,6 @@ import { surface } from './textures.ts'
 
 /** Metres from the eye within which things of each size class are drawn. */
 const RANGE = [320, 620, Infinity] as const
-/** No thing stands higher than this above sea level. */
-const TOP = 120
 /** The list of drawn things is renewed after the eye moved this far. */
 const STEP = 20
 const BIN = 6
@@ -21,6 +19,8 @@ export class Things {
   private list: readonly PlacedThing[] = []
   private matrices = new Float32Array()
   private tints = new Float32Array()
+  /** Height of the highest thing. */
+  private top = 0
   private readonly batches = new Map<string, Batch>()
   private readonly places = new Map<string, number[]>()
   private readonly bins = new Map<string, Blocker[]>()
@@ -47,6 +47,7 @@ export class Things {
   show(list: readonly PlacedThing[]): void {
     this.list = list
     this.prepare(list)
+    this.top = list.reduce((m, t) => Math.max(m, t.z), 0)
     this.places.clear()
     this.bins.clear()
     const sorted = new Map<string, number[]>()
@@ -84,7 +85,7 @@ export class Things {
     for (const b of this.batches.values()) {
       if (b.range === Infinity) { if (first) this.fill(b, b.items); continue }
       const r2 = b.range * b.range, near: number[] = []
-      if (z < b.range + TOP) for (const i of b.items) { const t = this.list[i]!, u = t.x - x, v = t.y - y, w = t.z - z; if (u * u + v * v + w * w < r2) near.push(i) }
+      if (z < b.range + this.top) for (const i of b.items) { const t = this.list[i]!, u = t.x - x, v = t.y - y, w = t.z - z; if (u * u + v * v + w * w < r2) near.push(i) }
       // Mostly the same things stay in sight; then the buffers stay too.
       if (first || near.length !== b.shown.length || near.some((i, k) => i !== b.shown[k])) this.fill(b, near)
     }

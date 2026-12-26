@@ -6,10 +6,11 @@ import type { City } from '../../src/core/city.ts'
 import { dist, lerp, lineDistance, sub, unit, type Pt } from '../../src/core/geom.ts'
 import { Ground, WATER_LEVEL } from '../../src/core/ground.ts'
 import { MeshSink, normalOf, type V3 } from '../../src/core/mesh.ts'
+import { landOf } from '../cities.ts'
 import { build, cities, insideBox, options, triangles, type Triangle } from './cities.ts'
 
 const styles = [
-  options(), options(o => { o.walls.towerRoof = 'open'; o.walls.battlements = false; o.environment.relief = 0 }),
+  options(), options(o => { o.walls.towerRoof = 'open'; o.walls.battlements = false; o.environment.relief = 0; o.land.castle = 0 }),
   options(o => { o.walls.height = 5; o.walls.towerHeight = 6; o.environment.relief = 1 }), options(o => { o.walls.height = 14; o.walls.towerHeight = 22; o.environment.relief = 1 }),
 ]
 const wallsOf = (city: City, ground: Ground, o = styles[0]!) => { const s = new MeshSink(); buildWalls(city, ground, o, s); return s.finish() }
@@ -19,7 +20,7 @@ describe.each(cities)('$name', loaded => {
 
   it('keeps every gate passage open', () => {
     for (const o of styles) {
-      const ground = new Ground(city, grid, o.environment.relief), all = [...triangles(build(loaded, o).parts)]
+      const ground = new Ground(city, grid, o), all = [...triangles(build(loaded, o).parts)]
       for (const g of city.circuits.flatMap(c => c.gates)) {
         const [dx, dy] = g.dir, half = g.roadWidth / 2 - 0.5
         const local = ([x, y, z]: V3): V3 => { const a = x - g.pos[0], b = y - g.pos[1]; return [a * dx + b * dy, b * dx - a * dy, z] }
@@ -34,7 +35,7 @@ describe.each(cities)('$name', loaded => {
   })
 
   it('builds no wall on the shoreline or across a river', () => {
-    const ground = new Ground(city, grid, 0.45), all = [...triangles(wallsOf(city, ground))]
+    const ground = new Ground(city, grid, landOf(0.45)), all = [...triangles(wallsOf(city, ground))]
     for (const r of city.rivers) for (const t of all) for (const p of t) expect(lineDistance([p[0], p[1]], r.pts)).toBeGreaterThan(r.width / 2 - 6.5)
     const built = city.circuits.flatMap(c => [...c.spans.flat(), ...c.towers, ...c.gates.map(g => g.pos)])
     for (const { ring } of city.walls) ring.forEach((a, i) => {
@@ -50,7 +51,7 @@ describe.each(cities)('$name', loaded => {
   })
 
   it('closes the wall between towers and gatehouses', () => {
-    const ground = new Ground(city, grid, 0.45), points = [...triangles(wallsOf(city, ground))].flat()
+    const ground = new Ground(city, grid, landOf(0.45)), points = [...triangles(wallsOf(city, ground))].flat()
     for (const c of city.circuits) for (const [a, b] of c.spans) for (const p of [a, b]) {
       const top = Math.max(...points.filter(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 5).map(q => q[2]))
       expect(top - ground.height(...p)).toBeGreaterThan(styles[0]!.walls.height - 1.5)
@@ -58,7 +59,7 @@ describe.each(cities)('$name', loaded => {
   })
 
   it('lays bridges above the water, from ground to ground', () => {
-    const ground = new Ground(city, grid, 0.45)
+    const ground = new Ground(city, grid, landOf(0.45))
     for (const b of city.bridges.filter(b => b.path.every(p => ground.contains(...p)))) {
       const s = new MeshSink()
       buildBridges({ ...city, bridges: [b] }, ground, styles[0]!, s)
@@ -77,7 +78,7 @@ describe.each(cities)('$name', loaded => {
   })
 
   it('starts piers on land and ends them over water', () => {
-    const ground = new Ground(city, grid, 0.45)
+    const ground = new Ground(city, grid, landOf(0.45))
     for (const p of city.piers) {
       const [land, sea] = pierLine(p, ground)
       expect(ground.height(...land)).toBeGreaterThan(-0.3)
@@ -86,7 +87,7 @@ describe.each(cities)('$name', loaded => {
   })
 
   it('stands on a flat base without relief, repeats itself, and stays inside the budget', () => {
-    const o = options(o => { o.environment.relief = 0 }), a = build(loaded, o), b = build(loaded, o)
+    const o = options(o => { o.environment.relief = 0; o.land.castle = 0 }), a = build(loaded, o), b = build(loaded, o)
     expect(a.ground.heights.reduce((m, h) => Math.max(m, h), 0)).toBeCloseTo(0)
     expect(b.parts).toEqual(a.parts)
     expect(b.trees).toEqual(a.trees)

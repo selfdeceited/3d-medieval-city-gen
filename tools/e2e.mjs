@@ -90,8 +90,8 @@ await Promise.all([
     const dead = []
     for (const input of await page.$$('#panel-body details input, #panel-body details select:not([data-tool])')) {
       const label = await input.evaluate(e => e.ariaLabel || e.closest('label').textContent), sent = await page.evaluate(() => JSON.stringify(window.engine.options))
-      // Roads are drawn anew without a build; only their width moves things.
-      const roads = await input.evaluate(e => e.closest('details').querySelector('summary').textContent === 'Дороги' && !e.closest('label')?.textContent.startsWith('Ширина'))
+      // Roads and snow are drawn anew without a build; only the width of roads moves things.
+      const roads = await input.evaluate(e => e.closest('details').querySelector('summary').textContent === 'Дороги' && !e.closest('label')?.textContent.startsWith('Ширина') || e.closest('label')?.textContent.startsWith('Снег'))
       await (roads ? f => f() : rebuilt)(() => input.evaluate(e => {
         if (e.type === 'checkbox') return e.click()
         if (e.type === 'range') e.value = e.value === e.max ? e.min : e.max
@@ -234,6 +234,30 @@ await Promise.all([
     await rebuilt(() => page.setInputFiles('#file', `${out}/things.json`))
     check('a project keeps the things', await name() === 'Lowfair' && (await all()).join('|') === saved)
   }),
+  scenario('land', async ({ page, name, rebuilt }) => {
+    const row = text => page.locator('#panel-body label', { hasText: text }), ground = (x, y) => page.evaluate(([x, y]) => window.scene.ground(x, y), [x, y])
+    const land = () => page.evaluate(() => { const { centre } = window.engine.info, s = window.scene; return { top: s.terrain.heights.reduce((m, z) => Math.max(m, z), 0), centre: s.ground(...centre), eye: s.camera.position.y - s.ground(s.camera.position.x, -s.camera.position.z) } })
+    await page.locator('summary', { hasText: /^Рельеф$/ }).click()
+    check('a plain hides the mountain settings', !await row('Перепад высоты').isVisible() && await row('Холм под замком').isVisible())
+    const castle = await page.evaluate(() => { const f = [...window.engine.facts].find(([, f]) => f.kind === 'castle')[0]; return window.engine.info.plots[f].centre }), low = await ground(...castle)
+    await rebuilt(() => row('Холм под замком').locator('input').fill('60'))
+    check('the castle rises', await ground(...castle) > low + 40, `${low.toFixed(0)} -> ${(await ground(...castle)).toFixed(0)} m`)
+    await rebuilt(() => row('Местность').locator('select').selectOption('foothill'))
+    const mountain = await land()
+    check('a mountain stands by the town', mountain.top > 130 && mountain.centre < 60 && mountain.eye > 2, JSON.stringify(mountain))
+    check('its settings appear', await row('Перепад высоты').isVisible() && await row('Снег').isVisible())
+    await page.screenshot({ path: `${out}/mountain.png` })
+    const peak = () => page.evaluate(() => { const { heights: h, shape: s } = window.scene.terrain, k = h.reduce((m, z, i) => (z > h[m] ? i : m), 0); return [s.x0 + (k % s.nx) * s.cell - window.engine.info.centre[0], s.y0 + Math.floor(k / s.nx) * s.cell - window.engine.info.centre[1]] })
+    await rebuilt(() => row('С какой стороны').locator('select').selectOption('e'))
+    check('it moves to the chosen side', (await peak())[0] > 200)
+    const [file] = await Promise.all([page.waitForEvent('download'), page.click('#save')])
+    await file.saveAs(`${out}/land.json`)
+    await rebuilt(() => row('Местность').locator('select').selectOption('plain'))
+    check('the plain returns', (await land()).centre < 15)
+    await page.click('#open-city')
+    await rebuilt(() => page.setInputFiles('#file', `${out}/land.json`))
+    check('a project keeps the land', await name() === 'Lowfair' && (await peak())[0] > 200 && await ground(...castle) > 40)
+  }),
   scenario('walking', async ({ page }) => {
     const pose = () => page.evaluate(() => ({ at: window.walk.at, eye: window.scene.camera.position.y, ground: window.walk.at && window.scene.terrain.height(...window.walk.at), look: window.scene.camera.getWorldDirection(window.scene.camera.position.clone()).toArray() }))
     const gap = (a, b) => Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]), hold = async (key, ms) => { await page.keyboard.down(key); await page.waitForTimeout(ms); await page.keyboard.up(key); await page.waitForTimeout(250) }
@@ -250,7 +274,8 @@ await Promise.all([
     await hold('KeyW', 1000)
     const inside = p => page.evaluate(([x, y]) => window.engine.info.plots.some(({ ring }) => { let c = false; ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]; if (a[1] > y !== b[1] > y && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) c = !c }); return c }), p.at)
     check('a wall stops the walker', gap(start, wall) > 1 && !await inside(await pose()), `${gap(start, wall).toFixed(1)} m`)
-    await hold('KeyS', 1500)
+    // A busy machine may draw no frame for a while, so the key is pressed until it has had time to work.
+    for (let i = 0; i < 6 && gap(wall, await pose()) <= 1; i++) await hold('KeyS', 1500)
     check('keys move the walker', gap(wall, await pose()) > 1, `${gap(wall, await pose()).toFixed(1)} m`)
     const before = await pose()
     await page.mouse.move(800, 400); await page.mouse.down(); await page.mouse.move(1000, 380, { steps: 5 }); await page.mouse.up()

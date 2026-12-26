@@ -49,6 +49,10 @@ export class CityScene {
   private info: CityInfo | null = null
   private hour = 15
   private dirty = true
+  /** Nobody has moved the camera since this city was opened. */
+  private untouched = true
+  /** The terrain on screen belongs to the city before. */
+  private foreign = true
   /** Pixels on the right covered by the panel; the view is centred in what is left. */
   private inset = 0
   private flight: { from: THREE.Vector3; to: THREE.Vector3; fromTarget: THREE.Vector3; toTarget: THREE.Vector3; start: number } | null = null
@@ -93,7 +97,7 @@ export class CityScene {
     this.controls.minDistance = 12
     this.controls.maxPolarAngle = Math.PI * 0.492
     this.controls.addEventListener('change', () => { this.dirty = true })
-    this.controls.addEventListener('start', () => { this.flight = null })
+    this.controls.addEventListener('start', () => { this.flight = null; this.untouched = false })
     new ResizeObserver(() => this.resize()).observe(canvas)
     this.resize()
     let last = performance.now()
@@ -132,7 +136,9 @@ export class CityScene {
   showCity(info: CityInfo): void {
     this.info = info
     this.mark(null)
+    this.foreign = true
     this.overview(false)
+    this.untouched = true
   }
 
   /** Swaps in a rebuilt city. Buffers go to the GPU over several frames, so the page never freezes; the old city stays until then. */
@@ -176,11 +182,18 @@ export class CityScene {
     }
     this.styleRoads(options)
     if (!this.terrain?.matches(shape, heights)) {
-      const old = this.terrain
+      const old = this.terrain, { x, z } = this.controls.target, before = this.foreign ? null : old?.height(x, -z)
       this.terrain = new Terrain(shape, heights, this.pavement)
       this.root.add(this.terrain.group)
       if (old) { this.root.remove(old.group); old.dispose() }
+      // The view rises and sinks together with the land below it.
+      this.foreign = false
+      if (this.untouched) { this.overview(false); this.untouched = true } else if (before != null && !this.onFoot) {
+        const rise = this.terrain.height(x, -z) - before
+        for (const v of [this.camera.position, this.controls.target, ...(this.flight ? [this.flight.from, this.flight.to, this.flight.fromTarget, this.flight.toTarget] : [])]) v.y += rise
+      }
     }
+    this.foreign = false
     this.terrain.paint(textures!, options.environment.waterColour)
     if (maps) { this.groundMaps?.town.dispose(); this.groundMaps?.all.dispose(); this.groundMaps = textures }
     city.traverse(o => { o.frustumCulled = true })
@@ -360,13 +373,17 @@ export class CityScene {
   overview(animate = true): void {
     if (!this.info) return
     const { centre, radius } = this.info
-    const target = new THREE.Vector3(centre[0], 0, -centre[1])
+    const target = new THREE.Vector3(centre[0], this.foreign ? 0 : this.ground(...centre), -centre[1])
     const fit = radius / Math.tan((this.camera.fov * Math.PI) / 360) / Math.min(1, this.camera.aspect * (1 - this.inset / this.renderer.domElement.clientWidth))
-    this.lookFrom(target.clone().add(new THREE.Vector3(-0.35, 0.72, 0.85).normalize().multiplyScalar(fit * 1.12)), target, animate)
+    // High land is looked at from the opposite side and from lower down, so that its height shows.
+    const land = this.foreign ? null : this.terrain!.rise(...centre), high = land ? Math.min(1, Math.max(0, (land.height - 25) / 35)) : 0, from = new THREE.Vector3(-0.35, 0, 0.85)
+    if (land && land.above > 22) from.lerp(new THREE.Vector3(-land.dir[0], 0, land.dir[1]), 0.85)
+    this.lookFrom(target.clone().add(from.normalize().setY(0.78 - 0.36 * high).normalize().multiplyScalar(fit * 1.12)), target, animate)
     this.controls.maxDistance = fit * 3
   }
 
   lookFrom(position: THREE.Vector3, target: THREE.Vector3, animate: boolean): void {
+    this.untouched = false
     if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       this.flight = { from: this.camera.position.clone(), to: position, fromTarget: this.controls.target.clone(), toTarget: target, start: performance.now() }
       return
@@ -385,7 +402,12 @@ export class CityScene {
       if (t === 1) this.flight = null
       this.dirty = true
     }
-    if (!this.onFoot) this.controls.update()
+    if (!this.onFoot) {
+      this.controls.update()
+      // Never look from inside a mountain.
+      const { x, y, z } = this.camera.position, low = this.terrain?.contains(x, -z, 0) ? this.terrain.height(x, -z) + 2 : -Infinity
+      if (y < low) { this.camera.position.y = low; this.camera.lookAt(this.controls.target); this.dirty = true }
+    }
     if (!this.dirty) return
     this.dirty = false
     this.light()
@@ -410,9 +432,9 @@ export class CityScene {
     // The shadow box follows the view: sharp up close, whole city from afar.
     const e = this.info.extent, whole = Math.hypot(e.maxX - e.minX, e.maxY - e.minY) / 2
     const r = Math.min(whole, Math.max(90, this.camera.position.distanceTo(target) * 1.15)), s = this.sun.shadow.camera
-    const centre = r >= whole ? new THREE.Vector3((e.minX + e.maxX) / 2, 0, -(e.minY + e.maxY) / 2) : target.clone().setY(0)
+    const centre = r >= whole ? new THREE.Vector3((e.minX + e.maxX) / 2, 0, -(e.minY + e.maxY) / 2) : target.clone()
     const step = (r * 2) / 256
-    centre.set(Math.round(centre.x / step) * step, 0, Math.round(centre.z / step) * step)
+    centre.set(Math.round(centre.x / step) * step, Math.round(centre.y / step) * step, Math.round(centre.z / step) * step)
     this.sun.target.position.copy(centre)
     this.sun.position.copy(centre).addScaledVector(d.direction, whole + 400)
     s.left = s.bottom = -r; s.right = s.top = r; s.near = 1; s.far = (whole + 400) * 2

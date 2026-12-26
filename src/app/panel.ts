@@ -1,6 +1,6 @@
 import type { Edits } from '../core/edits.ts'
 import { countEdits } from '../core/edits.ts'
-import { CHOICES, defaultOptions, NATURAL, PRESETS, type Paving, type StyleOptions } from '../core/options.ts'
+import { CHOICES, defaultOptions, landHeight, landRange, NATURAL, PRESETS, type LandShape, type Paving, type StyleOptions } from '../core/options.ts'
 import { GROUP_TITLES, KINDS, type Kind, type KindGroup } from '../core/trades.ts'
 import { thingPanel, type ThingActions } from './thingPanel.ts'
 import type { ThingKind } from '../core/things.ts'
@@ -62,10 +62,11 @@ const GROUPS: { id?: string; title: string; open?: boolean; controls: Control[] 
       share('roads.wear', 'Износ и грязь'), { kind: 'check', path: 'roads.kerb', label: 'Бордюр' },
     ],
   },
+  { id: 'land', title: 'Рельеф', controls: [] },
   { id: 'things', title: 'Предметы', controls: [] },
   {
     title: 'Окружение', controls: [
-      share('environment.relief', 'Рельеф'), share('environment.trees', 'Деревья'),
+      share('environment.trees', 'Деревья'),
       { kind: 'colours', path: 'environment.grassColour', label: 'Трава' }, { kind: 'colours', path: 'environment.fieldColours', label: 'Поля' },
       { kind: 'colours', path: 'environment.roadColour', label: 'Голая земля' }, { kind: 'colours', path: 'environment.waterColour', label: 'Вода' },
     ],
@@ -85,6 +86,8 @@ export interface PanelActions extends ThingActions {
   dropEdits: () => void
 }
 export interface Panel {
+  /** A city without a citadel has no castle hill. */
+  city: (info: { citadel: boolean; radius: number }) => void
   /** Shows options that came from a file. */
   show: (o: StyleOptions) => void
   /** Number of buildings of each kind in the city now. */
@@ -94,17 +97,30 @@ export interface Panel {
 
 /** Builds the settings panel. Every change produces a fresh copy of the options. */
 export function settingsPanel(root: HTMLElement, initial: StyleOptions, { changed, find, dropEdits, ...act }: PanelActions): Panel {
-  const presetOf = (o: StyleOptions) => PRESETS.find(p => JSON.stringify({ ...p.options, seed: 0, things: 0 }) === JSON.stringify({ ...o, seed: 0, things: 0 }))
+  const presetOf = (o: StyleOptions) => PRESETS.find(p => JSON.stringify({ ...p.options, seed: 0, things: 0, land: 0 }) === JSON.stringify({ ...o, seed: 0, things: 0, land: 0 }))
   let options = structuredClone(initial), preset = presetOf(initial) ?? PRESETS[0]!
   const emit = () => changed(structuredClone(options))
   const form = new Form({ get: path => read(options, path), set: (path, value) => {
     write(options, path, value)
     // A new surface comes in its own colour: brick is red, earth is brown. It can be changed after that.
     if (/^roads\.(main|street|square|country)$/.test(path)) { write(options, `${path}Colour`, NATURAL[value as Paving]); form.refresh() }
+    // A mountain and a town hill need different heights.
+    if (path === 'land.shape') { options.land.height = landHeight(value as LandShape, radius); form.refresh(); showLand() }
     emit()
   } })
-  const buttons = PRESETS.map(p => el('button', { type: 'button', onclick: () => { preset = p; useOptions({ ...p.options, seed: options.seed, things: options.things }) } }, p.title)), hint = el('p', { className: 'preset-hint' })
-  const refresh = () => { hint.textContent = preset.hint; buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(PRESETS[i] === preset))); form.refresh() }
+  let citadel = true, radius = 300
+  const has = (...s: LandShape[]) => s.includes(options.land.shape), land: [HTMLElement, () => boolean][] = ([
+    [{ kind: 'choice', path: 'land.shape', label: 'Местность', items: CHOICES.land }, () => true],
+    [{ kind: 'slider', path: 'land.height', label: 'Перепад высоты', step: 5, show: metres, range: () => landRange(options.land.shape) }, () => !has('plain')],
+    [{ kind: 'choice', path: 'land.side', label: 'С какой стороны выше', items: CHOICES.side }, () => has('slope', 'foothill')],
+    [share('land.snow', 'Снег на вершинах'), () => has('foothill', 'valley')],
+    [{ kind: 'slider', path: 'land.castle', label: 'Холм под замком', step: 1, show: metres }, () => citadel],
+    [share('land.steep', 'Крутизна замкового холма'), () => citadel],
+    [share('environment.relief', 'Мелкие холмы'), () => true],
+  ] as [Control, () => boolean][]).map(([c, when]) => [form.control(c), when]), noCastle = el('p', { className: 'note' }, 'В этом городе нет цитадели, поэтому холма под замком тоже нет.')
+  const showLand = () => { for (const [row, when] of land) row.hidden = !when(); noCastle.hidden = citadel }
+  const buttons = PRESETS.map(p => el('button', { type: 'button', onclick: () => { preset = p; useOptions({ ...p.options, seed: options.seed, things: options.things, land: options.land }) } }, p.title)), hint = el('p', { className: 'preset-hint' })
+  const refresh = () => { hint.textContent = preset.hint; buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(PRESETS[i] === preset))); form.refresh(); showLand() }
   const useOptions = (o: StyleOptions) => { options = structuredClone(o); refresh(); emit() }
 
   const editText = el('span'), editLine = el('div', { className: 'edit-line', hidden: true }, editText, el('button', { type: 'button', id: 'drop-edits', onclick: dropEdits }, 'Сбросить правки'))
@@ -115,11 +131,12 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
       el('button', { type: 'button', title: 'Те же улицы, другие дома', onclick: () => { options.seed = 1 + Math.floor(Math.random() * 1e6); emit() } }, 'Перемешать'),
       el('button', { type: 'button', title: 'Вернуть значения пресета', onclick: () => useOptions({ ...preset.options, seed: defaultOptions().seed }) }, 'Сбросить')),
     editLine,
-    ...GROUPS.map(g => el('details', { open: g.open ?? false }, el('summary', {}, g.title), el('div', {}, ...g.controls.map(c => form.control(c)), ...(g.id === 'trades' ? [found] : g.id === 'things' ? things.root : [])))),
+    ...GROUPS.map(g => el('details', { open: g.open ?? false }, el('summary', {}, g.title), el('div', {}, ...g.controls.map(c => form.control(c)), ...(g.id === 'trades' ? [found] : g.id === 'things' ? things.root : g.id === 'land' ? [...land.map(([row]) => row), noCastle] : [])))),
   )
   refresh()
 
   return {
+    city: info => { ({ citadel, radius } = info); showLand() },
     show: o => { options = structuredClone(o); preset = presetOf(o) ?? preset; refresh() },
     count: (kinds, placed) => {
       things.count(placed)

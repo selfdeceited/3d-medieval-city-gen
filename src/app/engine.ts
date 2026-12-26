@@ -4,8 +4,8 @@ import { defaultOptions, type StyleOptions } from '../core/options.ts'
 import type { CityInfo, Request, Response } from './protocol.ts'
 import type { CityScene, Shape } from './scene.ts'
 
-/** The worker uses only the width of roads, to keep things off them; the scene draws the rest at once. */
-const forWorker = (o: StyleOptions): StyleOptions => ({ ...o, roads: { ...defaultOptions().roads, width: o.roads.width } })
+/** The worker uses only the width of roads, to keep things off them; the scene draws the rest and the snow at once. */
+const forWorker = (o: StyleOptions): StyleOptions => ({ ...o, roads: { ...defaultOptions().roads, width: o.roads.width }, land: { ...o.land, snow: 0 } })
 
 export interface Look { options: StyleOptions; edits: Edits }
 

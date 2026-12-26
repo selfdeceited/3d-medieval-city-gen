@@ -14,8 +14,9 @@ uniform float metres[${LAYERS.length}];
 uniform int kinds[4];
 uniform vec3 tints[4];
 uniform vec3 soil;
-uniform float halfWidth, kerb, wear;
+uniform float halfWidth, kerb, wear, snowFrom;
 varying vec3 vPlace;
+varying vec3 vFacing;
 flat varying vec3 vEast, vNorth;
 vec2 slopeHere;
 float roughHere;
@@ -47,6 +48,20 @@ vec3 colour = ground.rgb * open.b * 2.0;
 slopeHere = (open.rg * 255.0 - 128.0) / 127.0 * ${SLOPE};
 roughHere = 1.0;
 vec3 dirt = soil * earth.b * 2.0;
+
+// Steep land is bare rock, seen from its own side so that nothing stretches; mountain tops are white.
+vec3 facing = normalize(vFacing);
+float steep = 1.0 - facing.z, rocky = smoothstep(0.16, 0.29, steep + (patches - 0.5) * 0.12 + (wide - 0.5) * 0.08) * dry;
+if (rocky > 0.0) {
+  vec2 sides = facing.xy * facing.xy / max(dot(facing.xy, facing.xy), 1e-4);
+  vec4 cliff = texture(tiles, vec3(vPlace.yz / vec2(17.0, 11.0), ${EARTH}.0)) * sides.x + texture(tiles, vec3(vPlace.xz / vec2(17.0, 11.0), ${EARTH}.0)) * sides.y;
+  float crack = texture(tiles, vec3(vPlace.xy / 5.0, ${EARTH}.0)).a, beds = 0.5 + 0.5 * sin(vPlace.z * 0.62 + (wide - 0.5) * 26.0 + (patches - 0.5) * 9.0 + cliff.a * 5.0);
+  colour = mix(colour, vec3(0.25, 0.225, 0.195) * (0.5 + 0.62 * cliff.a + 0.42 * crack + 0.07 * beds), rocky);
+  slopeHere = mix(slopeHere, ((cliff.rg * 255.0 - 128.0) / 127.0) * ${SLOPE} * 1.6, rocky);
+}
+float white = smoothstep(-16.0, 16.0, vPlace.z - snowFrom + (wide - 0.5) * 70.0 + (patches - 0.5) * 24.0) * smoothstep(0.5, 0.26, steep + (patches - 0.5) * 0.15);
+colour = mix(colour, vec3(0.86, 0.9, 0.95), white);
+slopeHere *= 1.0 - white * 0.8;
 
 // Streets first, then main roads and squares over them.
 for (int pass = 0; pass < 2; pass++) {
@@ -93,7 +108,7 @@ colour *= mix(0.62, 1.0, smoothstep(0.0, 1.5, toHouse + (patches - 0.5) * 0.5));
 diffuseColor.rgb *= colour;
 `
 
-const VERTEX_HEAD = 'varying vec3 vPlace;\nflat varying vec3 vEast, vNorth;'
+const VERTEX_HEAD = 'varying vec3 vPlace, vFacing;\nflat varying vec3 vEast, vNorth;'
 
 interface MaskTextures { zones: THREE.Texture; around: THREE.Texture }
 export interface RoadTextures { tiles: THREE.DataArrayTexture | null; town: MaskTextures; whole: MaskTextures; all: THREE.Texture[] }
@@ -129,7 +144,7 @@ export class Pavement {
   private readonly shared = {
     tiles: { value: null as THREE.DataArrayTexture | null }, metres: { value: layerMetres },
     kinds: { value: [0, 0, 0, 0] }, tints: { value: [0, 1, 2, 3].map(() => new THREE.Color()) }, soil: { value: new THREE.Color() },
-    halfWidth: { value: 4 }, kerb: { value: 1 }, wear: { value: 0.4 },
+    halfWidth: { value: 4 }, kerb: { value: 1 }, wear: { value: 0.4 }, snowFrom: { value: 1e6 },
   }
   private readonly masks = { town: { zones: { value: null as THREE.Texture | null }, around: { value: null as THREE.Texture | null } }, all: { zones: { value: null as THREE.Texture | null }, around: { value: null as THREE.Texture | null } } }
 
@@ -140,13 +155,14 @@ export class Pavement {
     for (const [to, from] of [[this.masks.town, town], [this.masks.all, whole]] as const) for (const k of ['zones', 'around'] as const) { to[k].value?.dispose(); to[k].value = from[k] }
   }
 
-  style({ roads, environment }: StyleOptions, roadWidth: number): void {
+  style({ roads, environment, land }: StyleOptions, roadWidth: number): void {
     const u = this.shared
     ;(['main', 'street', 'square', 'country'] as const).forEach((z, i) => { u.kinds.value[i] = LAYERS.indexOf(roads[z]); u.tints.value[i]!.set(roads[`${z}Colour`]) })
     u.soil.value.set(environment.roadColour).lerp(new THREE.Color('#6d5639'), 0.5)
     u.halfWidth.value = (roadWidth * roads.width) / 2
     u.kerb.value = roads.kerb ? 1 : 0
     u.wear.value = roads.wear
+    u.snowFrom.value = land.snow > 0 && (land.shape === 'foothill' || land.shape === 'valley') ? land.height * (1 - 0.72 * land.snow) : 1e6
   }
 
   material(part: 'town' | 'all'): THREE.MeshStandardMaterial {
@@ -154,7 +170,7 @@ export class Pavement {
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, this.shared, this.masks[part])
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERTEX_HEAD}`)
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = position; vEast = normalMatrix * vec3(1.0, 0.0, 0.0); vNorth = normalMatrix * vec3(0.0, 1.0, 0.0);')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = position; vFacing = normal; vEast = normalMatrix * vec3(1.0, 0.0, 0.0); vNorth = normalMatrix * vec3(0.0, 1.0, 0.0);')
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${HEAD}`)
         .replace('#include <map_fragment>', COLOUR)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughHere;')

@@ -46,7 +46,7 @@ export function readProject(text: string): Project | null {
 
 /** Follows the shape of the default options, so files from older versions get the new settings too. */
 export function cleanOptions(v: unknown): StyleOptions {
-  const enums: Record<string, readonly (readonly [string, string])[]> = { 'buildings.roofCover': CHOICES.cover, 'walls.towerRoof': CHOICES.towerRoof, 'roads.main': CHOICES.paving, 'roads.street': CHOICES.paving, 'roads.square': CHOICES.paving, 'roads.country': CHOICES.paving }
+  const enums: Record<string, readonly (readonly [string, string])[]> = { 'buildings.roofCover': CHOICES.cover, 'walls.towerRoof': CHOICES.towerRoof, 'land.shape': CHOICES.land, 'land.side': CHOICES.side, 'roads.main': CHOICES.paving, 'roads.street': CHOICES.paving, 'roads.square': CHOICES.paving, 'roads.country': CHOICES.paving }
   const walk = (base: unknown, given: unknown, path: string): unknown => {
     if (typeof base === 'number') { const [a, b] = LIMITS[path] ?? [base, base]; return number(given, a, b) ?? base }
     if (typeof base === 'boolean') return typeof given === 'boolean' ? given : base
@@ -54,7 +54,10 @@ export function cleanOptions(v: unknown): StyleOptions {
     if (typeof base === 'string') return (enums[path] ? among(enums[path], given) : colour(given)) ?? base
     return Object.fromEntries(Object.entries(base as Json).map(([k, b]) => [k, walk(b, isObject(given) ? given[k] : undefined, path ? `${path}.${k}` : k)]))
   }
-  return walk(defaultOptions(), v, '') as StyleOptions
+  const o = walk(defaultOptions(), v, '') as StyleOptions
+  // Before landforms the castle hill followed the strength of the relief.
+  if (isObject(v) && isObject(v.environment) && !isObject(v.land)) o.land.castle = Math.round(18 * o.environment.relief)
+  return o
 }
 
 function cleanPlaces(v: unknown): Record<string, Thing[]> {

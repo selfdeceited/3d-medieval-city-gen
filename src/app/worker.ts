@@ -51,7 +51,7 @@ function load(id: number, name: string, text: string): void {
     type: 'loaded', id, grid: shape,
     info: {
       name, buildings: city.houses.length, districts: city.districts.map(d => d.name), extent: city.extent,
-      centre: city.centre, radius: reach[Math.floor(reach.length * 0.95)]! + 20, roadWidth: city.roadWidth,
+      centre: city.centre, radius: reach[Math.floor(reach.length * 0.95)]! + 20, roadWidth: city.roadWidth, citadel: city.citadel !== null,
       plots: city.houses.map(h => {
         const { ring, edges } = tidy(h.ring, h.edges), k = Math.max(0, doorEdge(ring, edges)), a = ring[k]!, b = ring[(k + 1) % ring.length]!
         return { ring: h.ring, centre: h.centre, door: lerp(a, b, 0.5), front: outward(a, b), district: h.district, role: h.role }
@@ -106,8 +106,8 @@ async function buildModels({ id, options, edits, paint, fresh, tiled }: Extract<
 
 /** Things for the current look of the city; null when they stay as they are. */
 async function layThings({ options, edits, fresh }: Extract<Request, { type: 'build' }>, mine: Current): Promise<PlacedThing[] | null> {
-  const { city, grid, masks } = mine, { ground, kinds } = mine.last!, { seed, environment: { relief, trees } } = options
-  const layerKey = JSON.stringify([seed, relief, options.roads.width]), districts = Object.entries(edits.districts).map(([k, e]) => [k, e.things ?? 1]).filter(([, n]) => n !== 1)
+  const { city, grid, masks } = mine, { ground, kinds } = mine.last!, { seed, land, environment: { relief, trees } } = options
+  const layerKey = JSON.stringify([seed, relief, land, options.roads.width]), districts = Object.entries(edits.districts).map(([k, e]) => [k, e.things ?? 1]).filter(([, n]) => n !== 1)
   const laid = JSON.stringify([layerKey, trees, options.things, edits.places, districts, kinds])
   if (laid === mine.laid && !fresh) return null
   if (!mine.layer || mine.layerKey !== layerKey) {

@@ -1,0 +1,180 @@
+import type { City } from './city.ts'
+import { bounds, centroid, dist, lineDistance, pointInRing, type Pt, type Ring } from './geom.ts'
+import type { GroundGrid } from './ground.ts'
+import type { LandShape, StyleOptions } from './options.ts'
+import { noise2 } from './random.ts'
+
+/** Hills fade out towards water over this distance. */
+export const FADE = 130
+const SIDES: Record<string, Pt> = Object.fromEntries(['e', 'ne', 'n', 'nw', 'w', 'sw', 's', 'se'].map((k, i) => [k, [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)] as Pt]))
+const smooth = (t: number) => { const c = Math.max(0, Math.min(1, t)); return c * c * (3 - 2 * c) }
+
+/** Distance to the nearest water in metres without an upper limit; negative in water. */
+export function waterDistance({ shore, nx, ny, cell }: GroundGrid): Float32Array {
+  const d = Float32Array.from(shore, v => (v >= FADE - 0.01 ? 1e6 : v)), s = cell, q = cell * Math.SQRT2
+  const relax = (k: number, i: number, j: number, di: number, dj: number, w: number) => { const a = i + di, b = j + dj; if (a >= 0 && a < nx && b >= 0 && b < ny) d[k] = Math.min(d[k]!, d[b * nx + a]! + w) }
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i; if (d[k]! < FADE - 0.01) continue; relax(k, i, j, -1, 0, s); relax(k, i, j, 0, -1, s); relax(k, i, j, -1, -1, q); relax(k, i, j, 1, -1, q) }
+  for (let j = ny - 1; j >= 0; j--) for (let i = nx - 1; i >= 0; i--) { const k = j * nx + i; if (d[k]! < FADE - 0.01) continue; relax(k, i, j, 1, 0, s); relax(k, i, j, 0, 1, s); relax(k, i, j, 1, 1, q); relax(k, i, j, -1, 1, q) }
+  return d
+}
+
+/** Radius around the centre that holds nearly all of the town. */
+export function townRadius(city: City): number {
+  const far = city.houses.map(h => dist(h.centre, city.centre)).sort((a, b) => a - b)
+  return far[Math.floor(far.length * 0.93)]! + 15
+}
+
+/** Metres from the centre to the edge of the map. */
+function room({ extent: e, centre: [x, y] }: City, [dx, dy]: Pt): number {
+  return Math.min(dx > 1e-6 ? (e.maxX - x) / dx : dx < -1e-6 ? (e.minX - x) / dx : Infinity, dy > 1e-6 ? (e.maxY - y) / dy : dy < -1e-6 ? (e.minY - y) / dy : Infinity)
+}
+
+/** Where a mountain fits best: far from water, houses and fields, with space up to the edge of the map. */
+export function bestSide(city: City, grid: GroundGrid, water: Float32Array, radius: number): Pt {
+  const things = [...city.fields.map(centroid), ...city.houses.map(h => h.centre).filter(c => dist(c, city.centre) > radius)]
+  let best = SIDES.n!, top = -Infinity
+  for (const d of Object.values(SIDES)) {
+    const far = room(city, d), n = 24
+    let dry = 0
+    for (let i = 0; i < n; i++) for (const side of [-0.3, 0, 0.3]) {
+      const s = radius + ((far - radius) * (i + 0.5)) / n, x = city.centre[0] + (d[0] - d[1] * side) * s, y = city.centre[1] + (d[1] + d[0] * side) * s
+      const a = Math.round((x - grid.x0) / grid.cell), b = Math.round((y - grid.y0) / grid.cell)
+      if (a >= 0 && b >= 0 && a < grid.nx && b < grid.ny) dry += Math.max(-150, Math.min(250, water[b * grid.nx + a]!)) / (n * 3)
+    }
+    const taken = things.filter(([x, y]) => { const u = x - city.centre[0], v = y - city.centre[1], l = Math.hypot(u, v); return l > radius && (u * d[0] + v * d[1]) / l > 0.75 }).length / Math.max(1, things.length)
+    const score = dry + Math.min(500, far - radius) * 0.5 - taken * 250
+    if (score > top) { top = score; best = d }
+  }
+  return best
+}
+
+/** Height that a shape adds at a map point, before it gives way to the water. */
+function shapeOf(city: City, shape: LandShape, H: number, d: Pt, radius: number, seed: number): (x: number, y: number) => number {
+  // A small village gets a broader hill, or it would hang on a cliff.
+  if (shape === 'hill' || shape === 'slope') radius = Math.max(radius, H * 4.2)
+  const [cx, cy] = city.centre, wobble = (x: number, y: number) => (noise2(x / 190, y / 190, seed + 11) - 0.5) * radius * 0.35
+  /** Sharp crests with side valleys, 0..1. */
+  const ridges = (x: number, y: number) => {
+    let sum = 0, size = 0.55
+    for (const [m, k] of [[230, 21], [105, 22], [46, 23]] as const) { const n = 1 - Math.abs(2 * noise2(x / m, y / m, seed + k) - 1); sum += n * n * size; size *= 0.5 }
+    return sum / 0.9625
+  }
+  if (shape === 'hill') return (x, y) => H * (1 - smooth((Math.hypot(x - cx, y - cy) + wobble(x, y)) / (radius * 1.45)))
+  if (shape === 'mesa') return (x, y) => H * (1 - smooth((Math.hypot(x - cx, y - cy) + wobble(x, y) - radius * 1.12) / Math.max(18, H * 0.95)))
+  if (shape === 'slope') return (x, y) => { const s = ((x - cx) * d[0] + (y - cy) * d[1] + wobble(x, y) * 0.4) / (radius * 1.25); return H * smooth((s + 1) / 2) }
+  if (shape === 'foothill') {
+    const far = room(city, d), from = radius * 0.95, peak = Math.max(from + 90, from + (far - from) * 0.68)
+    return (x, y) => {
+      const u = x - cx, v = y - cy, s = u * d[0] + v * d[1], side = Math.abs(v * d[0] - u * d[1])
+      // The town already stands on the lowest, gentle part.
+      const foot = 0.13 * smooth((s + radius) / (2 * radius))
+      const t = (s - from - side * 0.12) / (peak - from), rise = t <= 0 ? 0 : t < 1 ? smooth(t) * 0.55 + t * t * 0.45 : 1 - 0.45 * smooth((t - 1) * 1.1)
+      return H * (foot + rise * (1 - foot) * (0.62 + 0.5 * ridges(x, y)) * (1 - 0.35 * smooth(side / (far * 1.3))))
+    }
+  }
+  if (shape === 'valley') return (x, y) => {
+    const u = x - cx, v = y - cy, s = Math.hypot(u, v), far = s < 1 ? 1e6 : room(city, [u / s, v / s]), from = radius * 1.08, t = (s - from) / Math.max(90, (far - from) * 0.8)
+    return H * (0.05 * smooth(s / from) + (t <= 0 ? 0 : (smooth(t) * 0.6 + Math.min(1, t) ** 2 * 0.35) * (0.6 + 0.55 * ridges(x, y))))
+  }
+  return () => 0
+}
+
+/** The hill below the citadel; the ring itself is its level top. */
+function castleHill(ring: Ring, height: number, steep: number): (p: Pt) => number {
+  const b = bounds([ring]), wide = 8 + height * (4 - 3.4 * steep)
+  return p => {
+    if (p[0] < b.minX - wide || p[0] > b.maxX + wide || p[1] < b.minY - wide || p[1] > b.maxY + wide) return 0
+    return pointInRing(p, ring) ? height : height * (1 - smooth(lineDistance(p, ring, true) / wide))
+  }
+}
+
+/** Land made level: `hold` 1 is quite flat; outside it runs out over `skirt` metres. */
+interface Pad { ring: Ring; hold: number; skirt: number; house?: boolean }
+
+function padsOf(city: City, cell: number): Pad[] {
+  const circle = ([x, y]: Pt, r: number): Ring => Array.from({ length: 10 }, (_, i): Pt => [x + Math.cos(i * 0.6283) * r, y + Math.sin(i * 0.6283) * r])
+  return [
+    ...city.houses.map((h): Pad => (h.role === 'house' ? { ring: h.ring, hold: 0.95, skirt: Math.max(3, cell * 0.8), house: true } : { ring: h.ring, hold: 1, skirt: 6 })),
+    ...city.squares.map((ring): Pad => ({ ring, hold: 1, skirt: 9 })),
+    ...city.circuits.flatMap(c => c.gates).map((g): Pad => ({ ring: circle(g.pos, g.roadWidth / 2 + 6), hold: 1, skirt: 12 })),
+    ...(city.citadel ? [{ ring: city.citadel, hold: 1, skirt: 7 }] : []),
+  ]
+}
+
+/** Cuts terraces for buildings. Neighbours share the step between them; banks keep their shape. */
+function terrace(heights: Float32Array, grid: GroundGrid, city: City): void {
+  const { x0, y0, cell, nx, ny, shore } = grid, sum = new Float32Array(heights.length), all = new Float32Array(heights.length), most = new Float32Array(heights.length), fixed = new Uint8Array(heights.length)
+  const near = (x: number, y: number) => heights[Math.max(0, Math.min(ny - 1, Math.round((y - y0) / cell))) * nx + Math.max(0, Math.min(nx - 1, Math.round((x - x0) / cell)))]!
+  // Walls cross the cells of the grid, so the level part has to reach the corners beyond them.
+  const flat = cell * 0.62
+  for (const { ring, hold, skirt, house } of padsOf(city, cell)) {
+    const reach = flat + skirt, b = bounds([ring]), c = centroid(ring)
+    let level = near(...c), n = 1
+    ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]!; level += near(...p) + near((p[0] + q[0]) / 2, (p[1] + q[1]) / 2); n += 2 })
+    level /= n
+    const i1 = Math.min(nx - 1, Math.floor((b.maxX + reach - x0) / cell)), j1 = Math.min(ny - 1, Math.floor((b.maxY + reach - y0) / cell))
+    for (let j = Math.max(0, Math.ceil((b.minY - reach - y0) / cell)); j <= j1; j++) for (let i = Math.max(0, Math.ceil((b.minX - reach - x0) / cell)); i <= i1; i++) {
+      const p: Pt = [x0 + i * cell, y0 + j * cell], k = j * nx + i, w = pointInRing(p, ring) ? hold : hold * (1 - smooth((lineDistance(p, ring, true) - flat) / skirt))
+      if (w <= 0.001) continue
+      // High powers of the weights let the owner of the ground win over its neighbours.
+      sum[k]! += w ** 4 * level; all[k]! += w ** 4; most[k] = Math.max(most[k]!, w)
+      if (!house && w > 0.8) fixed[k] = 1
+    }
+  }
+  for (let k = 0; k < heights.length; k++) if (all[k]! > 0) { const w = most[k]! * smooth((shore[k]! - 1) / 5); heights[k]! += (sum[k]! / all[k]! - heights[k]!) * w }
+  // A main road runs smoothly past the houses; only gates and squares hold it.
+  for (const { pts, width } of city.roads) for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i]!, b = pts[i + 1]!, half = width / 2 + 0.5
+    for (let y = Math.max(0, Math.ceil((Math.min(a[1], b[1]) - half - y0) / cell)); y <= Math.min(ny - 1, (Math.max(a[1], b[1]) + half - y0) / cell); y++) for (let x = Math.max(0, Math.ceil((Math.min(a[0], b[0]) - half - x0) / cell)); x <= Math.min(nx - 1, (Math.max(a[0], b[0]) + half - x0) / cell); x++) {
+      const k = y * nx + x
+      if (most[k]! > 0 && !fixed[k] && lineDistance([x0 + x * cell, y0 + y * cell], [a, b]) < half) most[k] = 0.02
+    }
+  }
+  stretch(heights, grid, most, fixed)
+}
+
+/** Lets the streets run evenly from one terrace to the next; without this the old slope would stand between them in humps. */
+function stretch(heights: Float32Array, { nx, ny, cell, shore }: GroundGrid, held: Float32Array, fixed: Uint8Array): void {
+  let edge: number[] = []
+  const reach = new Uint8Array(held.length), free: number[] = []
+  held.forEach((w, k) => { if (w > 0) { reach[k] = 1; edge.push(k) } })
+  for (let step = Math.ceil(9 / cell); step > 0; step--) {
+    const next: number[] = []
+    for (const k of edge) for (const q of [k - 1, k + 1, k - nx, k + nx]) if (q >= 0 && q < reach.length && !reach[q]) { reach[q] = 1; next.push(q) }
+    edge = next
+  }
+  reach.forEach((on, k) => { const i = k % nx; if (on && !fixed[k] && shore[k]! > 4 && i > 0 && i < nx - 1 && k >= nx && k < (ny - 1) * nx) free.push(k) })
+  // The bed must not pull the bank down.
+  const dry = shore.map(d => smooth((d - 4) / 12))
+  for (let pass = 0; pass < 30; pass++) for (const k of free) heights[k]! += ((heights[k - 1]! + heights[k + 1]! + heights[k - nx]! + heights[k + nx]!) / 4 - heights[k]!) * (1 - held[k]! ** 3) * dry[k]!
+  // Rounds the edges of the terraces, or a corner of a house would stand on a spike.
+  for (let pass = 0; pass < 2; pass++) for (const k of free) heights[k]! += ((heights[k - 1]! + heights[k + 1]! + heights[k - nx]! + heights[k + nx]!) / 4 - heights[k]!) * 0.4 * dry[k]!
+}
+
+export interface Landform {
+  heights: Float32Array
+  /** Height above which nothing but grass, rock and snow is found; Infinity without mountains. */
+  treeline: number
+}
+
+/** Heights of the dry land; water keeps what `bed` gives it. */
+export function raiseLand(city: City, grid: GroundGrid, { land, environment }: Pick<StyleOptions, 'land' | 'environment'>, bed: (shore: number) => number): Landform {
+  const { x0, y0, cell, nx, ny, shore } = grid, heights = new Float32Array(nx * ny), H = land.shape === 'plain' ? 0 : land.height, relief = environment.relief
+  const seed = Math.round(city.houses[0]!.centre[0] * 1000), radius = townRadius(city), water = H ? waterDistance(grid) : shore
+  const side = land.side === 'auto' ? (H ? bestSide(city, grid, water, radius) : SIDES.n!) : SIDES[land.side]!
+  const form = shapeOf(city, land.shape, H, side, radius, seed), bank = land.shape === 'foothill' || land.shape === 'valley' ? Math.max(80, Math.min(260, H * 1.5)) : Math.max(80, H * 4.5), castle = city.citadel && land.castle ? castleHill(city.citadel, land.castle, land.steep) : null
+  const castleBank = Math.max(25, land.castle * 1.6), mountains = land.shape === 'foothill' || land.shape === 'valley'
+  let top = 0
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const k = j * nx + i, d = shore[k]!, x = x0 + i * cell, y = y0 + j * cell
+    if (d < 1) { heights[k] = bed(d); continue }
+    let z = 0
+    if (relief) z += relief * smooth((d - 1) / (FADE - 1)) * Math.max(0, noise2(x / 420, y / 420, seed) * 22 + noise2(x / 170, y / 170, seed + 1) * 6 - 6)
+    if (H) z += form(x, y) * smooth((water[k]! - 1) / bank)
+    if (castle) z += castle([x, y]) * smooth((d - 1) / castleBank)
+    heights[k] = z
+    top = Math.max(top, z)
+  }
+  if (top > 0) terrace(heights, grid, city)
+  return { heights, treeline: mountains && H > 60 ? H * 0.62 : Infinity }
+}

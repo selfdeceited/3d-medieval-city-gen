@@ -139,7 +139,7 @@ export class ThingLayer {
     return round(Math.min(...circlesOf(t).flatMap(({ at: [x, y], r }) => (r < 0.5 ? [[0, 0]] : [[r, 0], [-r, 0], [0, r], [0, -r]]).map(([a, b]) => this.ground.height(x + a! * 0.8, y + b! * 0.8)))))
   }
 
-  private readonly land = ({ at, r }: Circle): boolean => this.ground.contains(...at) && this.obstacles.free(at, r, { wider: this.wider })
+  private readonly land = ({ at, r }: Circle): boolean => this.ground.contains(...at) && this.ground.slope(...at) < 0.6 && this.obstacles.free(at, r, { wider: this.wider })
 
   private house(h: Building, kind: Kind): { items: Candidate[]; door: Circle | null } {
     const known = this.houses.get(h.id)

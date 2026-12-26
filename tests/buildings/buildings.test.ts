@@ -86,7 +86,7 @@ describe('buildings', () => {
     const { city, grid } = loadCity('ashhill')
     for (const { options } of PRESETS) {
       const sink = new MeshSink()
-      buildBuildings(city, new Ground(city, grid, options.environment.relief), options, sink)
+      buildBuildings(city, new Ground(city, grid, options), options, sink)
       const parts = sink.finish()
       expect(triangles(parts.filter(p => p.layer === 'base'))).toBeLessThan(600_000)
       expect(triangles(parts)).toBeLessThan(2_000_000)

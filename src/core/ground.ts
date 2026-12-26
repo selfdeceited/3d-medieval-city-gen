@@ -1,6 +1,7 @@
 import type { City } from './city.ts'
-import { bounds, centroid, lineDistance, pointInRing, SegmentIndex, type Pt, type Ring } from './geom.ts'
-import { noise2 } from './random.ts'
+import { pointInRing, SegmentIndex, type Pt, type Ring } from './geom.ts'
+import { FADE, raiseLand } from './land.ts'
+import type { StyleOptions } from './options.ts'
 
 /** Height of the water surface. Dry land never goes below 0. */
 export const WATER_LEVEL = -1.2
@@ -8,8 +9,6 @@ export const WATER_LEVEL = -1.2
 export const BED_LEVEL = -3.4
 /** The bank falls from land to bed over this distance, wide enough to stay smooth on the grid. */
 const BANK = 10
-/** Hills fade out towards water over this distance. */
-const FADE = 130
 
 /** Regular grid with the distance to water. Depends on the map only, so it is reused for every restyle. */
 export interface GroundGrid {
@@ -61,22 +60,19 @@ export class Ground {
   readonly grid: GroundGrid
   readonly heights: Float32Array
 
-  constructor(city: City, grid: GroundGrid, relief: number) {
+  readonly treeline: number
+
+  constructor(city: City, grid: GroundGrid, options: Pick<StyleOptions, 'land' | 'environment'>) {
     this.grid = grid
-    const { x0, y0, cell, nx, ny, shore } = grid
-    this.heights = new Float32Array(nx * ny)
-    const mound = city.citadel ? citadelMound(city.citadel) : () => 0
-    const seed = Math.round(city.houses[0]!.centre[0] * 1000)
-    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-      const k = j * nx + i, d = shore[k]!, x = x0 + i * cell, y = y0 + j * cell
-      if (d < 1) {
-        this.heights[k] = Math.max(BED_LEVEL, (BED_LEVEL * (1 - d)) / BANK)
-        continue
-      }
-      const t = Math.min(1, (d - 1) / (FADE - 1)), fade = t * t * (3 - 2 * t)
-      const hills = noise2(x / 420, y / 420, seed) * 22 + noise2(x / 170, y / 170, seed + 1) * 6 - 6
-      this.heights[k] = relief * fade * (Math.max(0, hills) + mound([x, y]))
-    }
+    const { heights, treeline } = raiseLand(city, grid, options, d => Math.max(BED_LEVEL, (BED_LEVEL * (1 - d)) / BANK))
+    this.heights = heights
+    this.treeline = treeline
+  }
+
+  /** Steepness: metres of rise per metre. */
+  slope(x: number, y: number): number {
+    const s = this.grid.cell
+    return Math.hypot(this.height(x + s, y) - this.height(x - s, y), this.height(x, y + s) - this.height(x, y - s)) / (2 * s)
   }
 
   height(x: number, y: number): number {
@@ -112,15 +108,5 @@ export class Ground {
   contains(x: number, y: number): boolean {
     const { x0, y0, cell, nx, ny } = this.grid
     return x >= x0 && y >= y0 && x <= x0 + (nx - 1) * cell && y <= y0 + (ny - 1) * cell
-  }
-}
-
-function citadelMound(ring: Ring): (p: Pt) => number {
-  const c = centroid(ring), b = bounds([ring]), r = Math.max(b.maxX - b.minX, b.maxY - b.minY)
-  return p => {
-    if (pointInRing(p, ring)) return 18
-    if (Math.hypot(p[0] - c[0], p[1] - c[1]) > r * 2.2) return 0
-    const t = Math.min(1, lineDistance(p, ring, true) / (r * 0.95))
-    return 18 * (1 - t * t * (3 - 2 * t))
   }
 }

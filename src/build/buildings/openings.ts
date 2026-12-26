@@ -16,7 +16,7 @@ export function drawWindow(brush: Brush, f: Facade, x: number, z: number, look: 
 }
 
 export function drawDoor(brush: Brush, f: Facade, x: number, floor: number, ground: number, width: number, wood: Rgb, frame: Rgb, stone: Rgb): void {
-  const m = brush.detail('planks'), h = 2.1, w = width / 2, steps = Math.min(7, Math.ceil((floor - ground) / 0.2))
+  const m = brush.detail('planks'), h = 2.1, w = width / 2, steps = Math.min(12, Math.ceil((floor - ground) / 0.2))
   panel(m, f, x - w - 0.14, x + w + 0.14, floor, floor + h + 0.16, 0.06, frame)
   panel(m, f, x - w, x + w, floor, floor + h, 0.08, wood)
   block(m, f, x - w - 0.35, x + w + 0.35, floor + h + 0.22, floor + h + 0.34, 0.5, shade(frame, 0.85), true)

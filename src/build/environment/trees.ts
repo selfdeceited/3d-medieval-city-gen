@@ -17,7 +17,7 @@ export function plantTrees(city: City, ground: Ground, o: StyleOptions, obstacle
   const walls = city.walls.map(w => w.ring), inside = (p: Pt) => walls.some(w => pointInRing(p, w)), parks = city.greens
   /** Shrinks the crown to the free space and gives up when it gets too small. */
   const plant = (list: Tree[], kind: TreeKind, at: Pt, size: number): boolean => {
-    if (!ground.contains(...at)) return false
+    if (!ground.contains(...at) || ground.slope(...at) > 0.95) return false
     const least = kind === 'bush' ? 1.4 : 3.4
     for (let s = size; ; s *= 0.75) {
       const k = Math.max(s, least)
@@ -63,12 +63,15 @@ export function plantTrees(city: City, ground: Ground, o: StyleOptions, obstacle
   let n = 0
   for (let x = e.minX; x < e.maxX; x += step) for (let y = e.minY; y < e.maxY; y += step) {
     const r = new Rng(o.seed, 77, n++), p: Pt = [x + r.range(0, step), y + r.range(0, step)]
+    // Mountain woods thin out towards the tree line and turn into conifers on the way.
+    const up = ground.contains(...p) ? Math.max(0, ground.height(...p) / ground.treeline) : 0
+    if (up > 0.6 && new Rng(o.seed, 80, n).next() < (up - 0.6) * 2.5) continue
     const wood = noise2(p[0] / 210, p[1] / 210, o.seed + 5) * 0.75 + noise2(p[0] / 60, p[1] / 60, o.seed + 6) * 0.25, level = 0.78 - density * 0.25
     if (wood < level ? !r.chance(0.02 * density) : !r.chance(0.35 + (wood - level) * 6)) continue
     if (inside(p) || obstacles.fields.find(p) || parks.some(g => pointInRing(p, g))) continue
     // Woods keep their distance from the houses.
     if (wood >= level && obstacles.houseEdges.distance(p, 14) < 14) continue
-    const pine = noise2(p[0] / 330, p[1] / 330, o.seed + 9), kind = wood >= level && wood < level + 0.02 && r.chance(0.5) ? 'bush' as const : leafy(r, wood < level ? 0.12 : pine > 0.55 ? 0.85 : 0.08)
+    const pine = noise2(p[0] / 330, p[1] / 330, o.seed + 9), kind = wood >= level && wood < level + 0.02 && r.chance(0.5) ? 'bush' as const : leafy(r, Math.max(up > 0.25 ? 0.6 + up * 0.4 : 0, wood < level ? 0.12 : pine > 0.55 ? 0.85 : 0.08))
     plant(country, kind, p, kind === 'bush' ? r.range(1.6, 3) : r.range(5, 9))
   }
 
