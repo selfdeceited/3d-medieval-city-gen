@@ -16,7 +16,13 @@ export interface Project {
   hour?: number
   /** Eye and target in scene coordinates. */
   camera?: number[]
+  /** Saved points of the photo mode. */
+  shots?: Shot[]
 }
+
+/** Eye and target in scene coordinates, with heights above the ground. `foot`: seen by a walker. */
+export interface Shot { view: number[]; foot: boolean }
+export const MOST_SHOTS = 12
 
 const FORMAT = 'city-upscale-3d', VERSION = 1
 
@@ -40,7 +46,10 @@ export function readProject(text: string): Project | null {
   const seed = number(j.seed, 0, Number.MAX_SAFE_INTEGER), hour = number(j.hour, 0, 24)
   if (seed !== undefined) p.seed = seed
   if (hour !== undefined) p.hour = hour
-  if (Array.isArray(j.camera) && j.camera.length === 6 && j.camera.every(v => number(v, -1e5, 1e5) === v)) p.camera = j.camera as number[]
+  const pose = (v: unknown): v is number[] => Array.isArray(v) && v.length === 6 && v.every(n => number(n, -1e5, 1e5) === n)
+  if (pose(j.camera)) p.camera = j.camera
+  const shots = Array.isArray(j.shots) ? j.shots.flatMap((s: unknown): Shot[] => (isObject(s) && pose(s.view) ? [{ view: s.view, foot: s.foot === true }] : [])).slice(0, MOST_SHOTS) : []
+  if (shots.length) p.shots = shots
   return p
 }
 

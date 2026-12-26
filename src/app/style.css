@@ -125,6 +125,20 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 3px; }
 .hint.gone { opacity: 0; }
 
 body.walking :is(.title, #panel, #card, #hint, #overview) { display: none; }
+#photo-tools { display: none; }
+body.photo #photo-tools { min-width: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+body.photo > :not(#view, .dock, #notice), body.photo .dock :is(#overview, #walk, #photo, #toggle-compass) { display: none !important; }
+body.photo .dock { left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 20px); flex-wrap: wrap; justify-content: center; gap: 8px 14px; padding: 8px; transition: opacity 0.5s; }
+/* Only the city is left in the picture. */
+body.photo.still, body.photo.still #view { cursor: none; }
+body.photo.still .dock { opacity: 0; pointer-events: none; }
+.sky { display: flex; gap: 8px; align-items: center; }
+.sky select { font: inherit; color: var(--text); background: #141b1c; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+#shots { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+#shots:empty { display: none; }
+#shots button { min-width: 34px; padding: 7px 8px; font-variant-numeric: tabular-nums; }
+#shots button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+#keep-shot:disabled { cursor: default; }
 /* A ribbon like a surveyor's tape: the notch marks the direction of sight. */
 #compass { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); width: min(920px, calc(100vw - 28px)); pointer-events: none; text-align: center; }
 #compass .strip { position: relative; height: 62px; overflow: hidden; background: rgb(27 35 36 / 0.78); border-radius: 8px; }
@@ -136,7 +150,7 @@ body.walking :is(.title, #panel, #card, #hint, #overview) { display: none; }
 #compass .goal small { display: block; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 #compass p { display: inline-block; margin-top: 6px; padding: 2px 10px; border-radius: 6px; background: rgb(27 35 36 / 0.78); }
 #compass p:empty { display: none; }
-:is(#toggle-compass, #run-time)[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+:is(#toggle-compass, #run-time, #music)[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
 #forward { position: fixed; right: 22px; bottom: 96px; width: 92px; height: 92px; border-radius: 50%; touch-action: none; user-select: none; }
 #forward[data-held] { background: var(--accent); color: var(--accent-ink); }
 
@@ -185,5 +199,6 @@ legend, .field { color: var(--muted); padding: 0; }
   .time { grid-template-columns: auto 1fr 44px; flex: 1 0 100%; }
   .hint { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .hint { transition: none; } }
+@media (min-width: 900px) and (max-width: 1180px) { .time { grid-template-columns: auto 110px 44px; } }
+@media (prefers-reduced-motion: reduce) { .hint, body.photo .dock { transition: none; } }
 body.bare > :not(canvas) { display: none !important; }

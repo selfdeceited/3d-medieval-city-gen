@@ -29,17 +29,19 @@
       <div id="panel-body"></div>
     </aside>
 
-    <div class="dock">
+    <div class="dock" id="dock">
       <button id="overview" type="button">Весь город</button>
       <button id="walk" type="button" title="Пройти по улицам на уровне глаз" disabled>Прогулка</button>
+      <button id="photo" type="button" title="Весь экран без панелей, с музыкой. Камеру можно закрепить. Клавиша P" disabled>Фоторежим</button>
       <button id="toggle-compass" type="button" aria-pressed="true" title="Стороны света и места вокруг (клавиша C)" hidden>Компас</button>
       <button id="run-time" type="button" aria-pressed="false" title="Солнце, тени и прилив меняются сами: сутки за две минуты">Время идёт</button>
       <label class="time"><span>Время</span><input id="hour" type="range" min="0" max="24" step="0.05" value="15" /><output id="hour-value" for="hour">15:00</output></label>
+      <div id="photo-tools"></div>
     </div>
     <p class="hint" id="hint">Левая кнопка двигает, правая вращает, колесо приближает. Щелчок по зданию или предмету открывает его настройки</p>
 
     <div id="compass" aria-hidden="true" hidden></div>
-    <p class="hint" id="walk-hint" hidden>WASD или стрелки: идти, Shift: бежать, мышь: смотреть, C: компас. Esc освобождает мышь, ещё раз Esc: выйти</p>
+    <p class="hint" id="walk-hint" hidden>WASD или стрелки: идти, Shift: бежать, мышь: смотреть, C: компас, P: фоторежим. Esc освобождает мышь, ещё раз Esc: выйти</p>
     <button id="forward" type="button" hidden>Вперёд</button>
 
     <div id="busy" role="status" hidden>Строю город…</div>

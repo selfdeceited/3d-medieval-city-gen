@@ -19,13 +19,16 @@ export class Walk {
   /** A button on touch screens holds this. */
   forward = false
   onChange: ((walking: boolean) => void) | null = null
+  /** In the photo mode the pointer stays free and Esc belongs to the mode. */
+  quiet = false
+  private stopped = false
 
   constructor(scene: CityScene) {
     this.scene = scene
     this.canvas = scene.renderer.domElement
     window.addEventListener('keydown', e => {
       if (!this.active || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return
-      if (e.code === 'Escape') { this.stop(); return }
+      if (e.code === 'Escape') { if (!this.quiet) this.stop(); return }
       const slider = e.target instanceof HTMLInputElement
       if (!slider && (e.code in FORWARD || e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.key === 'Shift')) { this.held.add(e.key === 'Shift' ? 'Shift' : e.code); e.preventDefault() }
     })
@@ -34,7 +37,7 @@ export class Walk {
     this.canvas.addEventListener('pointerdown', e => {
       if (!this.active || !e.isPrimary) return
       this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }
-      if (e.pointerType === 'mouse') this.capture()
+      if (e.pointerType === 'mouse' && !this.quiet) this.capture()
     })
     window.addEventListener('pointerup', e => { if (e.pointerId === this.drag?.id) this.drag = null })
     window.addEventListener('pointercancel', () => { this.drag = null })
@@ -70,7 +73,31 @@ export class Walk {
     return true
   }
 
-  stop(): void {
+  /** Nobody moves and nothing pushes the walker aside. */
+  set paused(on: boolean) {
+    this.stopped = on
+    this.held.clear()
+    const w = this.walker
+    // The street may have changed meanwhile. On a bridge or a pier the ground below does not matter.
+    if (!on && w && w.z - this.scene.ground(...w.at) < 0.6) this.settle(this.houses)
+  }
+  private houses: readonly { ring: readonly Pt[] }[] = []
+
+  /** Takes exactly this place and direction of sight. */
+  stand(eye: THREE.Vector3, target: THREE.Vector3): void {
+    const d = target.clone().sub(eye).normalize(), fresh = !this.walker
+    this.walker ??= new Walker(this.scene.world())
+    this.walker.place([eye.x, -eye.z])
+    this.walker.z = eye.y - EYE
+    this.turn = Math.atan2(-d.z, d.x)
+    this.tilt = Math.asin(Math.max(-1, Math.min(1, d.y)))
+    this.eye = eye.y
+    if (fresh) { this.scene.walking = true; this.onChange?.(true) }
+    this.show()
+  }
+
+  /** Ends the walk; the camera rises above the place unless something else will move it. */
+  stop(rise = true): void {
     const w = this.walker
     if (!w) return
     this.walker = null
@@ -80,6 +107,7 @@ export class Walk {
     if (document.pointerLockElement) document.exitPointerLock()
     this.scene.walking = false
     this.onChange?.(false)
+    if (!rise) return
     const target = new THREE.Vector3(w.at[0], w.z, -w.at[1])
     this.scene.lookFrom(target.clone().add(new THREE.Vector3(-Math.cos(this.turn) * 60, 62, Math.sin(this.turn) * 60)), target, true)
   }
@@ -87,7 +115,8 @@ export class Walk {
   /** After a rebuild the street may have changed: step aside if something stands here now. */
   settle(houses: readonly { ring: readonly Pt[] }[]): void {
     const w = this.walker
-    if (!w || w.fits(w.at)) return
+    this.houses = houses
+    if (!w || this.stopped || w.fits(w.at)) return
     const spot = freeSpot(w, w.at, houses)
     if (spot) w.place(spot); else this.stop()
   }
@@ -104,6 +133,7 @@ export class Walk {
   }
 
   private look(dx: number, dy: number): void {
+    if (this.stopped) return
     this.turn -= dx * 0.0024
     this.tilt = Math.max(-1.3, Math.min(1.35, this.tilt - dy * 0.0024))
     this.show()
@@ -111,7 +141,7 @@ export class Walk {
 
   private step(seconds: number): void {
     const w = this.walker
-    if (!w) return
+    if (!w || this.stopped) return
     let ahead = this.forward ? 1 : 0, side = 0
     for (const [k, [a, s]] of Object.entries(FORWARD)) if (this.held.has(k)) { ahead += a; side += s }
     const spin = Number(this.held.has('ArrowLeft')) - Number(this.held.has('ArrowRight')), l = Math.hypot(ahead, side), t = Math.min(0.25, seconds)

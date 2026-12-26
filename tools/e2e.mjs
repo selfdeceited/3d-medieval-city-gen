@@ -377,6 +377,112 @@ await Promise.all([
     await page.waitForFunction(() => !window.scene.flight)
     check('the end returns the overview', await page.evaluate(() => !window.walk.active && window.scene.controls.enabled && window.scene.camera.fov === 42) && await page.isVisible('#panel'))
   }),
+  scenario('photo', async ({ page, rebuilt }) => {
+    page.setDefaultTimeout(15000)
+    const pose = () => page.evaluate(() => window.scene.viewpoint), gap = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i]))), still = () => page.waitForFunction(() => !window.scene.flight), full = () => page.evaluate(() => !!document.fullscreenElement)
+    const seen = async ids => (await Promise.all(ids.map(i => page.isVisible(i)))).join()
+    const pull = async () => { await page.mouse.move(800, 300); await page.mouse.down(); await page.mouse.move(950, 360, { steps: 6 }); await page.mouse.up(); await page.mouse.move(800, 300); await page.mouse.wheel(0, -400); await page.waitForTimeout(700) }
+    await page.mouse.click(800, 450)
+    await page.click('#photo')
+    await page.waitForFunction(() => !!document.fullscreenElement)
+    const chrome = ['#panel', '#card', '#compass', '#hint', '.title', '#overview', '#walk', '#photo'], tools = ['#hour', '#run-time', '.sky select', '#fix-camera', '#keep-shot', '#music', '#leave-photo']
+    check('photo mode fills the screen and leaves only its tools', !(await seen(chrome)).includes('true') && !(await seen(tools)).includes('false'), `${await seen(chrome)} / ${await seen(tools)}`)
+    check('music plays', await page.evaluate(() => window.photo.music.playing) && await page.getAttribute('#music', 'aria-pressed') === 'true')
+    await page.screenshot({ path: `${out}/photo.png` })
+    await page.mouse.move(700, 300)
+    await page.waitForFunction(() => document.body.classList.contains('still') && getComputedStyle(document.querySelector('.dock')).opacity === '0', null, { timeout: 15000 })
+    await page.screenshot({ path: `${out}/photo-still.png` })
+    await page.mouse.move(720, 320)
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.dock')).opacity === '1')
+    check('controls leave an idle picture and come back', true)
+    const free = await pose()
+    await pull()
+    check('the free camera moves', gap(free, await pose()) > 1)
+    await page.click('#fix-camera')
+    const fixed = await pose()
+    await pull()
+    await page.locator('#hour').evaluate(e => { e.value = '20'; e.dispatchEvent(new Event('input')) })
+    await page.selectOption('.sky select', 'rain')
+    await page.waitForTimeout(300)
+    check('the fixed camera stays', gap(fixed, await pose()) < 1e-6 && await page.evaluate(() => window.engine.options.weather.kind) === 'rain')
+    await page.click('#fix-camera')
+    await pull()
+    await page.click('#keep-shot')
+    const first = await pose()
+    check('a saved point fixes the camera', await page.isDisabled('#keep-shot') && await page.textContent('#fix-camera') === 'Отпустить камеру' && await page.locator('#shots [aria-pressed=true]').count() === 1)
+    await page.click('#fix-camera')
+    await pull(); await pull()
+    const moved = gap(first, await pose())
+    await page.click('#shots button')
+    await still()
+    check('the point brings the camera back', moved > 1 && gap(first, await pose()) < 0.02, `${moved.toFixed(1)} m, then ${gap(first, await pose()).toFixed(3)}`)
+    await pull()
+    check('and it is fixed there', gap(first, await pose()) < 0.02)
+    await page.click('#music')
+    await page.keyboard.press('Escape')
+    // In a real browser Esc closes the full screen by itself; both ways end the mode.
+    await page.waitForFunction(() => !document.fullscreenElement && !window.photo.active)
+    check('Esc returns the panels and frees the camera', await page.isVisible('#panel') && await page.isVisible('#walk') && await page.evaluate(() => window.scene.controls.enabled) && await page.evaluate(() => [...document.querySelectorAll('#panel select')].some(s => s.value === 'rain')))
+    // On foot.
+    await page.click('#walk'); await still()
+    await page.waitForFunction(() => window.walk.active)
+    // The mouse belongs to the view on foot.
+    await page.keyboard.press('KeyP')
+    await page.waitForFunction(() => !!document.fullscreenElement)
+    check('music that was switched off stays off', await page.getAttribute('#music', 'aria-pressed') === 'false' && !await page.isVisible('#walk-hint') && !await page.isVisible('#compass'))
+    const look = await pose()
+    await pull()
+    const turned = await pose()
+    check('a drag looks around without taking the mouse', gap(look, turned) > 0.1 && await page.evaluate(() => !document.pointerLockElement))
+    await page.click('#keep-shot')
+    const street = await pose()
+    await pull(); await page.keyboard.down('KeyS'); await page.waitForTimeout(600); await page.keyboard.up('KeyS')
+    check('a fixed walker neither turns nor walks', gap(street, await pose()) < 1e-6)
+    await page.screenshot({ path: `${out}/photo-street.png` })
+    await page.mouse.move(790, 310)
+    await page.click('#shots button:nth-child(1)'); await still()
+    check('from the street to a point above', gap(first, await pose()) < 0.02 && await page.evaluate(() => !window.walk.active))
+    await page.click('#shots button:nth-child(2)')
+    await page.waitForTimeout(300)
+    // The point keeps the direction; the length of the sight line is not part of the view.
+    const eye = await pose(), way = v => { const d = [3, 4, 5].map(i => v[i] - v[i - 3]), l = Math.hypot(...d); return d.map(x => x / l) }
+    check('and back to the street', gap(street.slice(0, 3), eye.slice(0, 3)) < 0.02 && gap(way(street), way(eye)) < 0.01, gap(way(street), way(eye)).toFixed(4))
+    await page.click('#leave-photo')
+    await page.waitForFunction(() => !document.fullscreenElement && !window.photo.active)
+    check('a walk goes on after the photo mode', await page.evaluate(() => window.walk.active && !window.photo.active))
+    await page.click('#walk')
+    await still()
+    // The points travel in the city file.
+    const [file] = await Promise.all([page.waitForEvent('download'), page.click('#save')])
+    await file.saveAs(`${out}/points.json`)
+    await page.click('#photo')
+    await page.click('#shots button:nth-child(1)'); await page.click('#drop-shot')
+    check('a point can be deleted', await page.locator('#shots button').count() === 1 && !await page.isVisible('#drop-shot'))
+    await page.click('#leave-photo')
+    await page.waitForFunction(() => !window.photo.active && !document.fullscreenElement)
+    let asked = ''
+    page.once('dialog', d => { asked = d.message(); d.accept() })
+    await page.click('#open-city')
+    await rebuilt(() => page.setInputFiles('#file', `${out}/points.json`))
+    check('unsaved points are mentioned before another city opens', asked.includes('точки съёмки'), asked)
+    check('the file returns the points', await page.evaluate(() => window.photo.points.map(p => p.foot).join()) === 'false,true')
+    // Full screen may be refused, and the mode works without it.
+    await page.evaluate(() => { document.documentElement.requestFullscreen = () => Promise.reject(new TypeError('no')) })
+    await page.click('#photo')
+    await page.waitForTimeout(200)
+    check('works in a window', !await full() && !await page.isVisible('#panel') && await page.isVisible('#leave-photo'))
+    await page.keyboard.press('Escape')
+    check('Esc ends it there too', await page.isVisible('#panel'))
+    if (!base.includes(':5173')) return
+    const heard = await page.evaluate(async () => {
+      const { render } = await import('/src/app/music.ts'), b = await render(7, 45), l = b.getChannelData(0), r = b.getChannelData(1), part = []
+      let peak = 0, bad = 0, step = 0
+      for (let s = 0; s < 45; s += 5) { let e = 0; for (let i = s * 44100; i < (s + 5) * 44100; i++) e += l[i] ** 2 + r[i] ** 2; part.push(Math.sqrt(e / 441000)) }
+      for (let i = 1; i < l.length; i++) { peak = Math.max(peak, Math.abs(l[i]), Math.abs(r[i])); step = Math.max(step, Math.abs(l[i] - l[i - 1])); if (!Number.isFinite(l[i] + r[i])) bad++ }
+      return { peak, bad, step, part }
+    })
+    check('music sounds evenly, without clipping or clicks', heard.bad === 0 && heard.peak < 0.9 && heard.step < 0.12 && Math.min(...heard.part) > 0.01, `peak ${heard.peak.toFixed(2)}, step ${heard.step.toFixed(3)}, rms ${heard.part.map(v => v.toFixed(3)).join(' ')}`)
+  }),
   scenario('atmosphere', async ({ page, rebuilt, built }) => {
     const hour = h => page.locator('#hour').evaluate((e, h) => { e.value = h; e.dispatchEvent(new Event('input')) }, String(h)), /** Frames are slow while many pages run, so count them as well. */
       later = async () => { await page.waitForTimeout(300); await page.evaluate(async () => { for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame) }) }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { edited, kindsOf, noEdits, type Edits } from '../../src/core/edits.ts'
 import { defaultOptions, LIMITS, PRESETS, type StyleOptions } from '../../src/core/options.ts'
-import { cleanEdits, cleanOptions, readProject, writeProject } from '../../src/core/project.ts'
+import { MOST_SHOTS, cleanEdits, cleanOptions, readProject, writeProject } from '../../src/core/project.ts'
 import { KINDS, type Kind, type KindGroup } from '../../src/core/trades.ts'
 import { cellOf } from '../../src/core/mesh.ts'
 import { prepareGround } from '../../src/core/ground.ts'
@@ -76,6 +76,14 @@ describe('project file', () => {
   const map = JSON.stringify({ type: 'FeatureCollection', features: [] }), edits: Edits = { places: { h3: [{ kind: 'barrel', x: 1.5, y: -2, turn: 0.5, v: 7 }], p0: [] }, houses: { 3: { kind: 'school', roof: 'hip', wallColour: '#aabbcc' } }, districts: { '-1': { shops: 0.3, roofColours: ['#010203'] } } }
   it('returns what was saved', () => {
     for (const { options } of PRESETS) expect(readProject(writeProject({ name: 'Брод', map, options, edits, seed: 7, hour: 20.5, camera: [1, 2, 3, 4, 5, 6] }))).toEqual({ name: 'Брод', map, options, edits, seed: 7, hour: 20.5, camera: [1, 2, 3, 4, 5, 6] })
+  })
+  it('keeps points of the photo mode and drops broken ones', () => {
+    const p = { name: 'Брод', map, options: defaultOptions(), edits }, good = { view: [1, 2.5, 3, 4, 5, 6], foot: true }
+    expect(readProject(writeProject({ ...p, shots: [good] }))!.shots).toEqual([good])
+    const read = (shots: unknown) => readProject(writeProject({ ...p, shots: shots as never }))!.shots
+    expect(read([null, 7, { view: [1, 2] }, { view: [1, 2, 3, 4, 5, 'x'] }, { view: good.view, foot: 'yes' }])).toEqual([{ view: good.view, foot: false }])
+    expect(read(Array(40).fill(good))).toHaveLength(MOST_SHOTS)
+    for (const none of [undefined, [], {}, 'x']) expect(read(none)).toBeUndefined()
   })
   it('leaves other files alone and explains broken ones', () => {
     expect(readProject(map)).toBeNull()

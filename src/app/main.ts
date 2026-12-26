@@ -13,6 +13,7 @@ import { Engine } from './engine.ts'
 import { plural } from './form.ts'
 import { firstGraphics, keepGraphics } from './graphics.ts'
 import { settingsPanel } from './panel.ts'
+import { Photo } from './photo.ts'
 import { CityScene } from './scene.ts'
 import { ThingList } from './thingList.ts'
 import { Walk } from './walk.ts'
@@ -32,13 +33,13 @@ scene.graphics = graphics
 const walk = new Walk(scene), notice = $('#notice'), busy = $('#busy')
 const compass = new Compass($('#compass')), compassButton = $<HTMLButtonElement>('#toggle-compass')
 let guided = true
-const showCompass = () => { compassButton.hidden = !walk.active; compassButton.setAttribute('aria-pressed', String(guided)); compass.shown = walk.active && guided }
+const showCompass = () => { compassButton.hidden = !walk.active; compassButton.setAttribute('aria-pressed', String(guided)); compass.shown = walk.active && guided && !photo.active }
 // The mouse belongs to the view while walking, so there is a key as well.
-window.addEventListener('keydown', e => { if (e.code === 'KeyC' && walk.active && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) compassButton.click() })
+window.addEventListener('keydown', e => { if (e.code === 'KeyC' && walk.active && !photo.active && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) compassButton.click() })
 compassButton.onclick = () => { guided = !guided; showCompass(); $('#view').focus() }
 // A walker overtaken by the tide steps back to dry land.
 scene.onLevel = () => { if (engine.info) walk.settle(engine.info.plots) }
-scene.onFrame = () => { if (walk.at && guided) compass.update(walk.at, walk.facing) }
+scene.onFrame = () => { if (walk.at && guided && !photo.active) compass.update(walk.at, walk.facing) }
 const warn = (message: string) => { notice.querySelector('p')!.textContent = message; notice.hidden = false }
 notice.querySelector('button')!.onclick = () => { notice.hidden = true }
 let busyTimer = 0
@@ -55,7 +56,7 @@ engine.onBuilt = ms => {
   card.refresh()
   walk.settle(engine.info!.plots)
   compass.set(engine.info!, engine.goals)
-  $<HTMLButtonElement>('#walk').disabled = false
+  $<HTMLButtonElement>('#walk').disabled = $<HTMLButtonElement>('#photo').disabled = false
   const v = query.get('view')?.split(',').map(Number)
   if (v?.length === 6 && !('built' in window)) scene.lookFrom(new THREE.Vector3(v[0], v[2], -v[1]!), new THREE.Vector3(v[3], v[5], -v[4]!), false)
   const [kind, nth] = (query.get('visit') ?? '').split(',')
@@ -66,21 +67,24 @@ engine.onBuilt = ms => {
 
 /** The open map, kept for saving. */
 let source: Source | null = null
-/** Edits as they were when last saved or opened. */
-let saved = JSON.stringify(noEdits())
-const unsaved = () => JSON.stringify(engine.edits) !== saved
+/** Edits and points of the photo mode as they were when last saved or opened. */
+const work = () => JSON.stringify([engine.edits, photo.points])
+let saved = JSON.stringify([noEdits(), []])
+const unsaved = () => work() !== saved
 
 async function open(next: Promise<Source>): Promise<void> {
-  if (unsaved() && !confirm('Правки не сохранены и пропадут. Открыть другой город?')) {
+  if (unsaved() && !confirm('Правки или точки съёмки не сохранены и пропадут. Открыть другой город?')) {
     next.catch(() => {})
     throw new Error('Город не открыт. Сохраните правки кнопкой «Сохранить» и попробуйте снова.')
   }
   const s = await next
+  photo.leave()
   walk.stop()
-  $<HTMLButtonElement>('#walk').disabled = true
+  $<HTMLButtonElement>('#walk').disabled = $<HTMLButtonElement>('#photo').disabled = true
   const info = await engine.load(s.name, s.text, s.project && { options: s.project.options, edits: s.project.edits })
   source = s
-  saved = JSON.stringify(engine.edits)
+  photo.points = s.project?.shots ?? []
+  saved = work()
   card.close()
   stopPlacing()
   if (s.project) {
@@ -211,7 +215,7 @@ window.addEventListener('pointerup', e => {
   const p = press
   press = null
   // A drag moves the map; only a still click selects.
-  if (walk.active || !p || p.id !== e.pointerId || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 4) return
+  if (walk.active || photo.active || !p || p.id !== e.pointerId || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 4) return
   const hit = scene.pick(e.clientX, e.clientY)
   if (placing) { if (hit) putAt(hit); return }
   if (hit?.thing) { openAt(hit.thing.place, hit.thing); return }
@@ -219,7 +223,7 @@ window.addEventListener('pointerup', e => {
   if (id !== null) select(id); else if (spot) { card.openPlace(spot.key); $('#hint').classList.add('gone') } else card.close()
 })
 window.addEventListener('keydown', e => {
-  if (walk.active || document.querySelector('dialog[open]')) return
+  if (walk.active || photo.active || document.querySelector('dialog[open]')) return
   if (e.key === 'Escape') { if (placing) stopPlacing(); else card.close() }
   if (e.key === 'Delete' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)) things.remove()
 })
@@ -227,17 +231,27 @@ window.addEventListener('beforeunload', e => { if (unsaved()) e.preventDefault()
 
 $('#save').onclick = () => {
   if (!source) return
-  const text = writeProject({ name: engine.info!.name, map: source.text, options: engine.options, edits: engine.edits, hour: hour.valueAsNumber, camera: scene.viewpoint, ...(source.seed === undefined ? {} : { seed: source.seed }) })
+  const text = writeProject({ name: engine.info!.name, map: source.text, options: engine.options, edits: engine.edits, hour: hour.valueAsNumber, camera: scene.viewpoint, ...(photo.points.length ? { shots: [...photo.points] } : {}), ...(source.seed === undefined ? {} : { seed: source.seed }) })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
   a.download = `${engine.info!.name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'city'}.city3d.json`
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 10000)
-  saved = JSON.stringify(engine.edits)
+  saved = work()
 }
 const hour = $<HTMLInputElement>('#hour')
 cityDialog(open)
 $('#overview').onclick = () => scene.overview()
+
+const photo = new Photo($('#photo-tools'), {
+  scene, walk, weather: () => engine.options.weather.kind, setWeather: w => panelView.set('weather.kind', w),
+  changed: on => { if (on) { stopPlacing(); card.close() } showCompass(); inset(); if (!on) $('#photo').focus() },
+})
+$('#photo').onclick = () => photo.enter()
+window.addEventListener('keydown', e => {
+  const typing = e.target instanceof HTMLInputElement && e.target.type !== 'range' && e.target.type !== 'checkbox'
+  if (e.code === 'KeyP' && !typing && !(e.target instanceof HTMLSelectElement) && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('dialog[open]') && !$<HTMLButtonElement>('#photo').disabled) photo.enter()
+})
 
 /** On foot: in front of the selected building, or in the middle of the view. */
 function startWalk(): void {
@@ -297,7 +311,7 @@ run.onclick = () => {
 if (query.has('hour')) hour.value = query.get('hour')!
 setHour()
 
-const panel = $('#panel'), toggle = $('#toggle-panel'), inset = () => scene.setInset(walk.active || query.has('bare') || innerWidth < 900 || panel.classList.contains('closed') ? 0 : panel.offsetWidth + 16)
+const panel = $('#panel'), toggle = $('#toggle-panel'), inset = () => scene.setInset(walk.active || photo.active || query.has('bare') || innerWidth < 900 || panel.classList.contains('closed') ? 0 : panel.offsetWidth + 16)
 toggle.onclick = () => {
   const closed = panel.classList.toggle('closed')
   toggle.textContent = closed ? 'Открыть' : 'Свернуть'
@@ -324,5 +338,5 @@ window.addEventListener('drop', e => {
 })
 
 if (query.has('bare')) document.body.classList.add('bare')
-Object.assign(window, { scene, engine, walk })
+Object.assign(window, { scene, engine, walk, photo })
 open(sample(query.get('city') ?? 'lowfair')).catch((e: Error) => warn(e.message))

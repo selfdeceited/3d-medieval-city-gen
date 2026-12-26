@@ -76,6 +76,7 @@ export class CityScene {
   private trunkList: { x: number; y: number; r: number }[] = []
   private readonly solids = new WeakMap<THREE.BufferGeometry, Solid>()
   private onFoot = false
+  private nailed = false
   /** Called before every frame with the seconds since the last one. */
   onStep: ((seconds: number) => void) | null = null
   onFrame: ((ms: number) => void) | null = null
@@ -305,8 +306,26 @@ export class CityScene {
   set walking(on: boolean) {
     this.onFoot = on
     this.flight = null
-    this.controls.enabled = !on
+    this.controls.enabled = !on && !this.nailed
     this.camera.fov = on ? 65 : 42
+    this.dirty = true
+  }
+
+  get fixed(): boolean { return this.nailed }
+  /** Nails the camera to its place: neither the mouse nor what is left of its swing moves it. */
+  set fixed(on: boolean) {
+    if (on === this.nailed) return
+    this.nailed = on
+    this.controls.enabled = !on && !this.onFoot
+    if (!on || this.onFoot) return
+    this.flight = null
+    const { position } = this.camera, { target } = this.controls, eye = position.clone(), to = target.clone()
+    this.controls.enableDamping = false
+    this.controls.update()
+    this.controls.enableDamping = true
+    position.copy(eye)
+    target.copy(to)
+    this.camera.lookAt(to)
     this.dirty = true
   }
 
@@ -454,7 +473,7 @@ export class CityScene {
     this.flight = null
     this.camera.position.copy(position)
     this.controls.target.copy(target)
-    this.controls.update()
+    if (this.nailed) this.camera.lookAt(target); else this.controls.update()
     this.dirty = true
   }
 
@@ -464,10 +483,11 @@ export class CityScene {
       this.camera.position.lerpVectors(f.from, f.to, k)
       this.controls.target.lerpVectors(f.fromTarget, f.toTarget, k)
       if (t === 1) this.flight = null
+      if (this.nailed) this.camera.lookAt(this.controls.target)
       this.dirty = true
     }
     if (!this.onFoot) {
-      this.controls.update()
+      if (!this.nailed) this.controls.update()
       // Never look from inside a mountain.
       const { x, y, z } = this.camera.position, low = this.terrain?.contains(x, -z, 0) ? this.terrain.height(x, -z) + 2 : -Infinity
       if (y < low) { this.camera.position.y = low; this.camera.lookAt(this.controls.target); this.dirty = true }

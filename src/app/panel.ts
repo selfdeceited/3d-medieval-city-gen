@@ -117,6 +117,8 @@ export interface Panel {
   /** Number of buildings of each kind in the city now. */
   count: (kinds: ReadonlyMap<Kind, number>, things: ReadonlyMap<ThingKind, number>) => void
   edits: (e: Edits) => void
+  /** Sets one option from outside the panel. */
+  set: (path: string, value: unknown) => void
 }
 
 /** Builds the settings panel. Every change produces a fresh copy of the options. */
@@ -188,6 +190,7 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
 
   return {
     city: info => { ({ citadel, radius } = info); wet = { sea: info.sea, wet: info.wet, flow: !!info.flow }; showLand(); showWater() },
+    set: (path, value) => { write(options, path, value); form.refresh(); emit() },
     show: o => { options = structuredClone(o); preset = presetOf(o) ?? preset; refresh() },
     count: (kinds, placed) => {
       things.count(placed)
