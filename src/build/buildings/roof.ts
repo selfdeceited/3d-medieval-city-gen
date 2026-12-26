@@ -7,7 +7,7 @@ import { straightSkeleton } from './skeleton.ts'
 /** Roof plane. Heights are relative to the eaves; the outline is counter-clockwise seen from above. */
 export interface RoofFace {
   pts: V3[]
-  /** tags[i] is the footprint edge that pts[i] -> pts[i + 1] lies on, or -1 inside the roof. */
+  /** tags[i] is the footprint edge that pts[i] -> pts[i + 1] lies on, or below 0 inside the roof: -1 for a real edge of the form. */
   tags: number[]
   normal: V3
   /** Horizontal direction of the tile courses. */
@@ -262,7 +262,38 @@ export function ridgeOf(roof: Roof): [V3, V3] | null {
   let best: [V3, V3] | null = null, top = 0
   for (const f of roof.faces) f.tags.forEach((t, i) => {
     const p = f.pts[i]!, q = f.pts[(i + 1) % f.pts.length]!, l = Math.hypot(q[0] - p[0], q[1] - p[1]) * (p[2] + q[2])
-    if (t < 0 && l > top) { top = l; best = [p, q] }
+    if (t === -1 && l > top) { top = l; best = [p, q] }
   })
   return best
+}
+
+/** Tag of the level lines where a bent plane changes its pitch. */
+const SEAM = -2
+const KNOTS = [0, 0.3, 0.62, 1]
+
+/** Lets the roof sweep up from flat eaves. Only heights change, and by the same rule everywhere, so all planes still meet. */
+export function bend(roof: Roof, amount: number): Roof {
+  if (amount < 0.02 || roof.rise < 1) return roof
+  const k = Math.min(1, amount) * 0.62, zs = KNOTS.map(t => t * roof.rise), to = KNOTS.map(t => roof.rise * (t * (1 - k) + k * t ** 2.2)), faces: RoofFace[] = []
+  const lift = (z: number, i: number) => to[i]! + ((to[i + 1]! - to[i]!) * (z - zs[i]!)) / (zs[i + 1]! - zs[i]!)
+  for (const f of roof.faces) for (let i = 0; i + 1 < zs.length; i++) {
+    const low = i ? cut(f.pts, f.tags, zs[i]!, 1) : f, part = i + 2 < zs.length ? cut(low.pts, low.tags, zs[i + 1]!, -1) : low
+    if (part.pts.length < 3) continue
+    const pts = part.pts.map((p): V3 => [p[0], p[1], lift(p[2], i)]), normal = normalOf(pts)
+    if (normal && Math.abs(signedArea(pts.map((p): Pt => [p[0], p[1]]))) > 1e-4) faces.push({ pts, tags: part.tags, normal, along: f.along })
+  }
+  return problem(roof.ring, faces, roof.rise) ? roof : { ...roof, faces }
+}
+
+/** The part of a plane above (side 1) or below (side -1) a height. */
+function cut(pts: readonly V3[], tags: readonly number[], z: number, side: 1 | -1): { pts: V3[]; tags: number[] } {
+  const out: { pts: V3[]; tags: number[] } = { pts: [], tags: [] }, put = (p: V3, t: number) => { out.pts.push(p); out.tags.push(t) }
+  pts.forEach((p, i) => {
+    const q = pts[(i + 1) % pts.length]!, raw = (p[2] - z) * side, a = Math.abs(raw) < 1e-6 ? 0 : raw, next = (q[2] - z) * side, b = Math.abs(next) < 1e-6 ? 0 : next
+    const mid = (): V3 => { const t = a / (a - b); return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, z] }
+    if (a >= 0) put(p, a === 0 && b < 0 ? SEAM : tags[i]!)
+    if (a > 0 && b < 0) put(mid(), SEAM)
+    if (a < 0 && b > 0) put(mid(), tags[i]!)
+  })
+  return out
 }

@@ -1,5 +1,5 @@
 // Walks through the city-source and customization scenarios in real Edge: node tools/e2e.mjs [out-dir] [--live]
-// --live also asks the real MFCG page for one small city.
+// ONLY=fantasy,land runs the named scenarios. --live also asks the real MFCG page for one small city.
 import { mkdir, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 
@@ -13,6 +13,7 @@ const failures = []
 const check = (name, ok, info = '') => { console.log(ok ? 'ok  ' : 'FAIL', name, info); if (!ok) failures.push(name) }
 
 async function scenario(name, run) {
+  if (process.env.ONLY && !process.env.ONLY.split(',').includes(name)) return
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } }), errors = []
   page.on('pageerror', e => errors.push(e.message))
   page.on('console', m => { if (m.type() === 'error' && !/status of 5\d\d/.test(m.text())) errors.push(m.text().slice(0, 300)) })
@@ -82,7 +83,7 @@ await Promise.all([
   scenario('styles', async ({ page, rebuilt }) => {
     const shape = () => page.evaluate(() => { let n = 0, z = 0; window.scene.city.traverse(o => { if (o.geometry && !o.isInstancedMesh) { const p = o.geometry.attributes.position; n += p.count; o.geometry.computeBoundingBox(); z = Math.max(z, o.geometry.boundingBox.max.z) } }); return `${n}/${z.toFixed(1)}` })
     let last = await shape()
-    for (const title of ['Южный берег', 'Северная земля', 'Каменная столица']) {
+    for (const title of ['Южный берег', 'Северная земля', 'Пустынный город', 'Белые острова', 'Кирпичный порт', 'Мрачная готика', 'Каменная столица']) {
       await rebuilt(() => page.click(`.presets button:text-is("${title}")`))
       const now = await shape()
       check(`preset ${title} changes the models`, now !== last, now)
@@ -166,6 +167,44 @@ await Promise.all([
     await page.click('#open-city')
     await rebuilt(() => page.setInputFiles('#file', `${out}/project.json`))
     check('a project returns the city with its edits', await name() === 'Lowfair' && JSON.stringify(await facts()) === JSON.stringify(now))
+  }),
+  scenario('fantasy', async ({ page, name, rebuilt }) => {
+    const row = text => page.locator('#panel-body label', { hasText: text }), glow = () => page.evaluate(() => { let n = 0; window.scene.city.traverse(o => { if (o.material?.name === 'glow') n += o.geometry.index.count }); return n })
+    const state = () => page.evaluate(() => window.engine.options.fantasy), slider = row(/^Степень/).locator('input'), kind = row('Характер').locator('select')
+    check('an ordinary city has no magic', await glow() === 0 && (await state()).degree === 0)
+    await rebuilt(() => kind.selectOption('arcane'))
+    const some = await glow()
+    check('choosing a character brings some magic', (await state()).degree === 0.5 && some > 0, `${some}`)
+    await rebuilt(() => slider.fill('1'))
+    const full = await glow()
+    check('the slider brings more', full > some, `${some} -> ${full}`)
+    await page.screenshot({ path: `${out}/fantasy.png` })
+    await rebuilt(() => page.click('.presets button:text-is("Мрачная готика")'))
+    check('a style keeps the fantasy', JSON.stringify(await state()) === '{"kind":"arcane","degree":1}' && await glow() > 0)
+    check('the style button stays pressed', (await page.textContent('.presets [aria-pressed=true], .presets .on, .presets .active').catch(() => '')) === 'Мрачная готика')
+    await rebuilt(() => slider.fill('0'))
+    check('degree 0 removes it', await glow() === 0)
+    // One house, then its district.
+    await page.click('summary:text-is("Заведения")')
+    await page.click('#kinds [data-kind=hospital]')
+    await page.waitForFunction(() => !window.scene.flight)
+    const facts = () => page.evaluate(() => Object.fromEntries(window.engine.facts)), before = await facts(), own = () => page.locator('#card .page:not([hidden]) label', { hasText: 'Степень фэнтези' }).locator('input')
+    await rebuilt(() => own().fill('1'))
+    // Not every house gets a light, so ask for the degree and the colours.
+    const one = await glow(), after = await facts(), changed = Object.keys(after).filter(k => JSON.stringify(after[k]) !== JSON.stringify(before[k]))
+    check('one house can be magical, the rest stay', changed.length === 1 && after[changed[0]].fantasy === 1 && after[changed[0]].roofColour !== before[changed[0]].roofColour, changed.join())
+    await page.screenshot({ path: `${out}/fantasy-house.png` })
+    await page.click('.tabs button:nth-child(2)')
+    await rebuilt(() => own().fill('0.9'))
+    const many = await glow()
+    check('a district can be magical', many > one, `${one} -> ${many}`)
+    await rebuilt(() => slider.fill('0.4'))
+    const [file] = await Promise.all([page.waitForEvent('download'), page.click('#save')]), saved = await glow()
+    await file.saveAs(`${out}/fantasy.json`)
+    await rebuilt(() => slider.fill('0'))
+    await page.click('#open-city')
+    await rebuilt(() => page.setInputFiles('#file', `${out}/fantasy.json`))
+    check('a project keeps the fantasy', await name() === 'Lowfair' && (await state()).degree === 0.4 && await glow() === saved, `${saved}`)
   }),
   scenario('roads', async ({ page }) => {
     const group = page.locator('details', { has: page.locator('summary', { hasText: /^Дороги$/ }) })
@@ -302,6 +341,7 @@ await Promise.all([
     await page.waitForTimeout(400)
     const castle = await page.evaluate(() => { const w = window.walk, g = window.engine.goals.find(g => g.title === 'Замок').at[0]; w.turn = Math.atan2(g[1] - w.at[1], g[0] - w.at[0]); return w.facing })
     await page.waitForTimeout(300)
+    await page.evaluate(async () => { for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame) })
     const middle = await page.evaluate(() => { const m = [...document.querySelectorAll('#compass .goal')].find(e => e.textContent.startsWith('Замок') && !e.hidden)?.getBoundingClientRect(), s = document.querySelector('#compass .strip').getBoundingClientRect(); return m && Math.abs(m.x + m.width / 2 - s.x - s.width / 2) })
     check('the compass shows the castle straight ahead', middle !== undefined && middle < 3, `${castle.toFixed(2)} rad, ${middle} px`)
     await page.screenshot({ path: `${folder}/compass.png` })
@@ -336,7 +376,8 @@ await Promise.all([
     check('the end returns the overview', await page.evaluate(() => !window.walk.active && window.scene.controls.enabled && window.scene.camera.fov === 42) && await page.isVisible('#panel'))
   }),
   scenario('atmosphere', async ({ page, rebuilt, built }) => {
-    const hour = h => page.locator('#hour').evaluate((e, h) => { e.value = h; e.dispatchEvent(new Event('input')) }, String(h)), later = () => page.waitForTimeout(300)
+    const hour = h => page.locator('#hour').evaluate((e, h) => { e.value = h; e.dispatchEvent(new Event('input')) }, String(h)), /** Frames are slow while many pages run, so count them as well. */
+      later = async () => { await page.waitForTimeout(300); await page.evaluate(async () => { for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame) }) }
     const row = text => page.locator('#panel-body label', { hasText: text })
     const state = () => page.evaluate(() => { const s = window.scene, u = s.air.uniforms, boat = [...s.things.batches.values()].find(b => b.water && b.shown.length), at = s.things.list[boat.shown[0]]; return { level: s.level, wet: u.wetness.value, snow: u.snowing.value, rain: s.air.fall.visible, time: u.airTime.value, boat: boat.mesh.instanceMatrix.array[14], bed: s.ground(at.x, at.y), effects: { ...s.effects } } })
     await page.evaluate(() => { document.querySelectorAll('details').forEach(d => { d.open = true }); window.built = 0 })

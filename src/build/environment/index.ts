@@ -8,6 +8,7 @@ import { obstaclesOf } from './obstacles.ts'
 import { buildPiers, buildProps } from './props.ts'
 import { plantTrees } from './trees.ts'
 import { buildWalls } from './walls.ts'
+import { buildWonders } from './wonders.ts'
 
 export function buildEnvironment(city: City, ground: Ground, options: StyleOptions, sink: MeshSink): TreeBatch[] {
   const obstacles = obstaclesOf(city)
@@ -15,5 +16,6 @@ export function buildEnvironment(city: City, ground: Ground, options: StyleOptio
   buildBridges(city, ground, options, sink)
   buildPiers(city, ground, sink)
   buildProps(city, ground, options, sink)
-  return plantTrees(city, ground, options, obstacles)
+  const { trees, posts } = buildWonders(city, ground, options, sink, obstacles)
+  return [...plantTrees(city, ground, options, obstacles, posts), ...trees]
 }

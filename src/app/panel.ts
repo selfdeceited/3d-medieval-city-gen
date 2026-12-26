@@ -1,21 +1,27 @@
 import type { Edits } from '../core/edits.ts'
 import { countEdits } from '../core/edits.ts'
 import { CHOICES, defaultOptions, landHeight, landRange, NATURAL, PRESETS, type LandShape, type Paving, type StyleOptions } from '../core/options.ts'
+import { degreeTitle } from '../core/fantasy.ts'
 import { GROUP_TITLES, KINDS, type Kind, type KindGroup } from '../core/trades.ts'
 import { thingPanel, type ThingActions } from './thingPanel.ts'
 import type { ThingKind } from '../core/things.ts'
 import { GRADES, LEVELS, levelOf, type Graphics } from './graphics.ts'
 import { el, factor, Form, metres, percent, plural, share, type Control } from './form.ts'
 
+export const degree = (v: number): string => (v > 0 ? `${percent(v)}, ${degreeTitle(v)}` : degreeTitle(v))
 const GROUPS: { id?: string; title: string; open?: boolean; controls: Control[] }[] = [
+  { id: 'fantasy', title: 'Фэнтези', open: true, controls: [
+    { kind: 'choice', path: 'fantasy.kind', label: 'Характер', items: CHOICES.flavour },
+    { kind: 'slider', path: 'fantasy.degree', label: 'Степень', step: 0.05, show: degree },
+  ] },
   {
     title: 'Дома', open: true, controls: [
       factor('buildings.heightScale', 'Высота этажа'),
       { kind: 'slider', path: 'buildings.minFloors', label: 'Этажей на окраине', step: 1 },
       { kind: 'slider', path: 'buildings.maxFloors', label: 'Этажей у площади', step: 1 },
       share('buildings.centreBias', 'Рост к центру'),
-      share('buildings.stone', 'Каменные дома'),
-      { kind: 'colours', path: 'buildings.wallColours', label: 'Стены' },
+      share('buildings.stone', 'Каменные дома'), share('buildings.brick', 'Кирпичные дома'),
+      { kind: 'colours', path: 'buildings.wallColours', label: 'Стены' }, { kind: 'colours', path: 'buildings.brickColours', label: 'Кирпич' },
       share('buildings.colourVariation', 'Разброс цвета'),
     ],
   },
@@ -26,11 +32,15 @@ const GROUPS: { id?: string; title: string; open?: boolean; controls: Control[] 
       { kind: 'choice', path: 'buildings.roofCover', label: 'Покрытие', items: CHOICES.cover },
       share('buildings.roofs.gable', 'Двускатные'), share('buildings.roofs.hip', 'Вальмовые'),
       share('buildings.roofs.pyramid', 'Шатровые'), share('buildings.roofs.flat', 'Плоские'),
+      { kind: 'choice', path: 'buildings.gables', label: 'Фронтоны', items: CHOICES.gables },
+      share('buildings.roofCurve', 'Изгиб скатов'), share('buildings.domes', 'Купола на плоских крышах'), share('buildings.terraces', 'Навесы на плоских крышах'),
       { kind: 'colours', path: 'buildings.roofColours', label: 'Цвета' },
     ],
   },
   {
     title: 'Детали фасада', controls: [
+      { kind: 'choice', path: 'buildings.openings', label: 'Окна и двери', items: CHOICES.openings },
+      share('buildings.lattice', 'Резные решётки'), share('buildings.turrets', 'Угловые башенки'), share('buildings.finials', 'Кованые шпили'),
       share('buildings.timber', 'Дома с фахверком'),
       { kind: 'colours', path: 'buildings.timberColour', label: 'Балки' },
       { kind: 'slider', path: 'buildings.jetty', label: 'Нависание этажей', step: 0.02, show: metres },
@@ -40,6 +50,7 @@ const GROUPS: { id?: string; title: string; open?: boolean; controls: Control[] 
   },
   {
     title: 'Замок и храмы', controls: [
+      { kind: 'choice', path: 'landmarks.temple', label: 'Храмы', items: CHOICES.temple }, { kind: 'choice', path: 'landmarks.masonry', label: 'Кладка', items: CHOICES.masonry },
       factor('landmarks.heightScale', 'Высота'),
       { kind: 'colours', path: 'landmarks.stoneColour', label: 'Камень' }, { kind: 'colours', path: 'landmarks.roofColour', label: 'Крыши' },
     ],
@@ -49,7 +60,7 @@ const GROUPS: { id?: string; title: string; open?: boolean; controls: Control[] 
       { kind: 'slider', path: 'walls.height', label: 'Высота стен', step: 0.5, show: metres },
       { kind: 'slider', path: 'walls.towerHeight', label: 'Высота башен', step: 0.5, show: metres },
       { kind: 'choice', path: 'walls.towerRoof', label: 'Верх башен', items: CHOICES.towerRoof },
-      { kind: 'check', path: 'walls.battlements', label: 'Зубцы' },
+      { kind: 'check', path: 'walls.battlements', label: 'Зубцы' }, { kind: 'check', path: 'walls.brick', label: 'Стены из кирпича' },
       { kind: 'colours', path: 'walls.stoneColour', label: 'Камень' }, { kind: 'colours', path: 'walls.roofColour', label: 'Шатры' },
     ],
   },
@@ -73,7 +84,7 @@ const GROUPS: { id?: string; title: string; open?: boolean; controls: Control[] 
   { id: 'night', title: 'Ночь', controls: [factor('night.lamps', 'Свет фонарей и огня'), share('night.dark', 'Темнота')] },
   {
     title: 'Окружение', controls: [
-      share('environment.trees', 'Деревья'),
+      share('environment.trees', 'Деревья'), { kind: 'choice', path: 'environment.flora', label: 'Какие деревья', items: CHOICES.flora },
       { kind: 'colours', path: 'environment.grassColour', label: 'Трава' }, { kind: 'colours', path: 'environment.fieldColours', label: 'Поля' },
       { kind: 'colours', path: 'environment.roadColour', label: 'Голая земля' }, { kind: 'colours', path: 'environment.waterColour', label: 'Вода' },
     ],
@@ -107,13 +118,16 @@ export interface Panel {
 
 /** Builds the settings panel. Every change produces a fresh copy of the options. */
 export function settingsPanel(root: HTMLElement, initial: StyleOptions, { changed, find, dropEdits, graphics: firstGraphics, setGraphics, ...act }: PanelActions): Panel {
-  const presetOf = (o: StyleOptions) => PRESETS.find(p => JSON.stringify({ ...p.options, seed: 0, things: 0, land: 0, night: 0, weather: 0, water: 0 }) === JSON.stringify({ ...o, seed: 0, things: 0, land: 0, night: 0, weather: 0, water: 0 }))
+  /** What a preset decides; the rest belongs to the user. */
+  const styled = (o: StyleOptions) => JSON.stringify({ ...o, seed: 0, things: 0, land: 0, night: 0, weather: 0, water: 0, fantasy: 0 }), presetOf = (o: StyleOptions) => PRESETS.find(p => styled(p.options) === styled(o))
   let options = structuredClone(initial), preset = presetOf(initial) ?? PRESETS[0]!
   const emit = () => changed(structuredClone(options))
   const form = new Form({ get: path => read(options, path), set: (path, value) => {
     write(options, path, value)
     // A new surface comes in its own colour: brick is red, earth is brown. It can be changed after that.
     if (/^roads\.(main|street|square|country)$/.test(path)) { write(options, `${path}Colour`, NATURAL[value as Paving]); form.refresh() }
+    // Choosing a character while there is no fantasy asks for some.
+    if (path === 'fantasy.kind' && !options.fantasy.degree) { options.fantasy.degree = 0.5; form.refresh() }
     // A mountain and a town hill need different heights.
     if (path === 'land.shape') { options.land.height = landHeight(value as LandShape, radius); form.refresh(); showLand() }
     emit()
@@ -149,9 +163,9 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
     { kind: 'choice', path: 'grade', label: 'Цвет картинки', items: GRADES },
   ] as Control[]).map(c => look.control(c))
   const extra: Record<string, () => (Node | string)[]> = {
-    trades: () => [found], things: () => things.root, land: () => [...land.map(([row]) => row), noCastle], water: () => [...water.map(([row]) => row), waterNote],
+    fantasy: () => [el('p', { className: 'note' }, 'Накладывается на любой стиль. До 30% меняются цвета и огни, до 60% дома и башни, дальше появляются чудеса.')], trades: () => [found], things: () => things.root, land: () => [...land.map(([row]) => row), noCastle], water: () => [...water.map(([row]) => row), waterNote],
   }
-  const buttons = PRESETS.map(p => el('button', { type: 'button', onclick: () => { preset = p; useOptions({ ...p.options, seed: options.seed, things: options.things, land: options.land, night: options.night, weather: options.weather, water: options.water }) } }, p.title)), hint = el('p', { className: 'preset-hint' })
+  const buttons = PRESETS.map(p => el('button', { type: 'button', onclick: () => { preset = p; useOptions({ ...p.options, seed: options.seed, things: options.things, land: options.land, night: options.night, weather: options.weather, water: options.water, fantasy: options.fantasy }) } }, p.title)), hint = el('p', { className: 'preset-hint' })
   const refresh = () => { hint.textContent = preset.hint; buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(PRESETS[i] === preset))); form.refresh(); showLand(); showWater() }
   const useOptions = (o: StyleOptions) => { options = structuredClone(o); refresh(); emit() }
 

@@ -7,21 +7,34 @@ import type { TreeBatch, TreeKind } from '../result.ts'
 import type { Obstacles } from './obstacles.ts'
 import { yardsOf } from './yards.ts'
 
-const LIMIT = 9000, CHUNK = 960, KINDS: readonly TreeKind[] = ['broadleaf', 'conifer', 'bush']
+const LIMIT = 9000, CHUNK = 960, KINDS: readonly TreeKind[] = ['broadleaf', 'conifer', 'bush', 'palm', 'cypress', 'bare', 'giant']
+
+/** Round place that something else has already taken. */
+export interface Post { at: Pt; r: number }
+
+/** The tree that grows here instead of an ordinary one. */
+function local(kind: TreeKind, at: Pt, { flora }: StyleOptions['environment'], seed: number): TreeKind {
+  if (flora === 'mixed' || kind === 'bush') return kind
+  const t = new Rng(seed, 81, Math.round(at[0] * 10), Math.round(at[1] * 10)).next()
+  if (flora === 'palms') return t < (kind === 'conifer' ? 0.6 : 0.8) ? 'palm' : kind === 'conifer' ? 'broadleaf' : kind
+  if (flora === 'cypress') return kind === 'conifer' || t < 0.5 ? 'cypress' : kind
+  return kind === 'broadleaf' && t < 0.85 ? 'bare' : kind
+}
 
 interface Tree { kind: TreeKind; at: Pt; size: number }
 
-export function plantTrees(city: City, ground: Ground, o: StyleOptions, obstacles: Obstacles): TreeBatch[] {
+export function plantTrees(city: City, ground: Ground, o: StyleOptions, obstacles: Obstacles, taken: readonly Post[] = []): TreeBatch[] {
   const density = Math.max(0, Math.min(1, o.environment.trees)), town: Tree[] = [], country: Tree[] = []
   if (density === 0) return []
   const walls = city.walls.map(w => w.ring), inside = (p: Pt) => walls.some(w => pointInRing(p, w)), parks = city.greens
   /** Shrinks the crown to the free space and gives up when it gets too small. */
   const plant = (list: Tree[], kind: TreeKind, at: Pt, size: number): boolean => {
     if (!ground.contains(...at) || ground.slope(...at) > 0.95) return false
+    if (taken.some(p => dist(p.at, at) < p.r + 1.5)) return false
     const least = kind === 'bush' ? 1.4 : 3.4
     for (let s = size; ; s *= 0.75) {
       const k = Math.max(s, least)
-      if (obstacles.free(at, Math.max(1.6, k * 0.5))) { list.push({ kind, at, size: k }); return true }
+      if (obstacles.free(at, Math.max(1.6, k * 0.5))) { list.push({ kind: local(kind, at, o.environment, o.seed), at, size: k }); return true }
       if (k === least) return false
     }
   }

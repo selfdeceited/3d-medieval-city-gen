@@ -17,6 +17,28 @@ export function treeGeometry(kind: TreeKind): MeshArrays {
     trunk(b, 0.06, 0.05, 0.3, 5)
     const tiers = [[0.44, 0.2, 0.85], [0.36, 0.55, 1.2], [0.25, 0.92, 1.62]] as const
     tiers.forEach(([r, z0, z1], i) => skirt(b, r, z0, z1, i * 0.5, mix([46, 82, 56], [88, 124, 72], i / 2)))
+  } else if (kind === 'palm') {
+    const trunkTop: V3 = [0.12, 0.05, 1.3], path = [[0, 0, -0.05], [0.03, 0, 0.45], [0.075, 0.02, 0.9], trunkTop] as V3[]
+    for (let i = 0; i < 3; i++) b.beam(path[i]!, path[i + 1]!, 0.075 - i * 0.012, 0.075 - i * 0.012, [150, 122, 88])
+    for (let i = 0; i < 9; i++) frond(b, trunkTop, (i / 9) * Math.PI * 2 + (i % 2) * 0.2, i % 3 === 0 ? 0.26 : 0.12, mix([84, 122, 52], [142, 160, 78], (i % 4) / 3))
+  } else if (kind === 'cypress') {
+    trunk(b, 0.04, 0.035, 0.2, 5)
+    blob(b, [0, 0, 0.62], [0.15, 0.15, 0.5], 1, 21, [46, 74, 44], [86, 116, 66])
+    blob(b, [0.01, 0.01, 1.1], [0.105, 0.105, 0.5], 1, 22, [50, 78, 46], [96, 126, 72])
+  } else if (kind === 'bare') {
+    const wood: Rgb = [92, 80, 72], limb = (p: V3, dir: V3, l: number, w: number, depth: number, k: number): void => {
+      const q: V3 = [p[0] + dir[0] * l, p[1] + dir[1] * l, p[2] + dir[2] * l]
+      b.beam(p, q, w, w, wood)
+      if (!depth) return
+      for (let i = 0; i < 3; i++) { const r = new Rng(31, k, depth, i), a = r.range(0, 1.2) + (i * Math.PI * 2) / 3, s = r.range(0.55, 0.95); limb(q, normalise([dir[0] * 0.7 + Math.cos(a) * s, dir[1] * 0.7 + Math.sin(a) * s, dir[2] * 0.8 + r.range(0.1, 0.4)]), l * r.range(0.6, 0.8), w * 0.58, depth - 1, k * 3 + i + 1) }
+    }
+    limb([0, 0, -0.05], [0.05, 0.02, 1], 0.42, 0.085, 3, 1)
+  } else if (kind === 'giant') {
+    const bark: Rgb = [196, 184, 160], leaf: Rgb = [58, 92, 66], light: Rgb = [146, 172, 108]
+    for (const [r0, z0, r1, z1] of [[0.11, -0.04, 0.06, 0.1], [0.06, 0.1, 0.048, 0.45], [0.048, 0.45, 0.03, 0.8]] as const) { const low = circle([0, 0], r0, 9), up = circle([0, 0], r1, 9); low.forEach((p, i) => { const k = (i + 1) % 9; b.quad([...p, z0], [...low[k]!, z0], [...up[k]!, z1], [...up[i]!, z1], i % 2 ? bark : mix(bark, [150, 138, 120], 0.4)) }) }
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + 0.3, c = Math.cos(a), s = Math.sin(a); b.beam([c * 0.03, s * 0.03, 0.42 + (i % 3) * 0.08], [c * 0.26, s * 0.26, 0.66 + (i % 2) * 0.08], 0.03, 0.03, bark); b.beam([c * 0.05, s * 0.05, 0.06], [c * 0.17, s * 0.17, -0.03], 0.045, 0.05, bark) }
+    blob(b, [0, 0, 1.06], [0.24, 0.24, 0.17], 1, 41, leaf, light)
+    for (const [n, far, z, size] of [[7, 0.33, 0.76, 0.17], [5, 0.2, 0.93, 0.19]] as const) for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + far * 3, k = 0.85 + ((i * 3) % 5) * 0.08; blob(b, [Math.cos(a) * far * k, Math.sin(a) * far * k, z + (i % 3) * 0.045], [size * k, size * k, size * 0.62], 1, 42 + n * 10 + i, leaf, light) }
   } else {
     const dark: Rgb = [80, 108, 50], light: Rgb = [146, 168, 80]
     blob(b, [0.02, 0, 0.27], [0.4, 0.38, 0.33], 0, 11, dark, light)
@@ -29,6 +51,18 @@ export function treeGeometry(kind: TreeKind): MeshArrays {
 function trunk(b: MeshBuffer, r0: number, r1: number, h: number, sides: number): void {
   const low = circle([0, 0], r0, sides), top = circle([0, 0], r1, sides)
   low.forEach((p, i) => { const k = (i + 1) % sides; b.quad([...p, -0.06], [...low[k]!, -0.06], [...top[k]!, h], [...top[i]!, h], BARK) })
+}
+
+/** Drooping leaf of a palm, seen from both sides. */
+function frond(b: MeshBuffer, at: V3, turn: number, rise: number, c: Rgb): void {
+  const d = [Math.cos(turn), Math.sin(turn)] as const, rows = [[0, 0, 0.015], [0.2, rise, 0.075], [0.4, rise * 0.6, 0.07], [0.56, rise * 0.2 - 0.2, 0.008]] as const
+  const p = ([x, z, w]: readonly [number, number, number], s: number): V3 => [at[0] + d[0] * x - d[1] * w * s, at[1] + d[1] * x + d[0] * w * s, at[2] + z - w * 0.35]
+  const mid = ([x, z]: readonly [number, number, number]): V3 => [at[0] + d[0] * x, at[1] + d[1] * x, at[2] + z + 0.015]
+  for (let i = 0; i + 1 < rows.length; i++) for (const s of [1, -1]) {
+    const f = [mid(rows[i]!), mid(rows[i + 1]!), p(rows[i + 1]!, s), p(rows[i]!, s)], k = mix(c, [190, 190, 110], i * 0.12)
+    if (s < 0) f.reverse()
+    b.polygon(f, k); b.polygon(f.slice().reverse(), mix(k, [30, 40, 20], 0.35))
+  }
 }
 
 /** Cone with a jagged hem. */

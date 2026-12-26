@@ -1,9 +1,9 @@
 import type { Building, City } from './city.ts'
-import type { RoofCover, RoofType, StyleOptions } from './options.ts'
+import type { Gables, Openings, RoofCover, RoofType, StyleOptions } from './options.ts'
 import type { Thing } from './things.ts'
 import { assignKinds, type Kind } from './trades.ts'
 
-export type WallKind = 'plaster' | 'timber' | 'stone' | 'planks'
+export type WallKind = 'plaster' | 'timber' | 'stone' | 'brick' | 'planks'
 
 /** Changes to one building. A missing field follows the district and the city. */
 export interface HouseEdit {
@@ -12,6 +12,10 @@ export interface HouseEdit {
   walls?: WallKind
   roof?: RoofType
   cover?: RoofCover
+  openings?: Openings
+  gables?: Gables
+  /** Degree of the fairy-tale layer, 0..1. */
+  fantasy?: number
   wallColour?: string
   roofColour?: string
 }
@@ -21,7 +25,10 @@ export interface DistrictEdit {
   minFloors?: number
   maxFloors?: number
   stone?: number
+  brick?: number
   timber?: number
+  openings?: Openings
+  fantasy?: number
   roof?: RoofType
   roofCover?: RoofCover
   wallColours?: string[]
@@ -50,7 +57,7 @@ export function edited<T extends object>(all: Record<string, T>, id: string, fie
 
 export function districtBuildings(o: StyleOptions['buildings'], e: DistrictEdit | undefined): StyleOptions['buildings'] {
   if (!e) return o
-  const { roof, workshops: _w, shops: _s, things: _t, ...rest } = e
+  const { roof, workshops: _w, shops: _s, things: _t, fantasy: _f, ...rest } = e
   return { ...o, ...rest, roofs: roof ? { gable: 0, hip: 0, pyramid: 0, flat: 0, [roof]: 1 } : o.roofs }
 }
 

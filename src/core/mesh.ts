@@ -13,7 +13,9 @@ export type Rgb = readonly [number, number, number]
 export type MaterialId =
   | 'plaster' | 'masonry' | 'planks' | 'timber'
   | 'tile' | 'slate' | 'thatch' | 'shingle'
-  | 'glass' | 'metal' | 'paving' | 'soil'
+  | 'glass' | 'metal' | 'paving' | 'soil' | 'brick'
+  /** Shines in its own colour. u = phase and v = height of its slow bobbing, metres. */
+  | 'glow'
 
 /** `detail` is hidden when the camera is far: windows, beams, doors, small trim. Everything that shapes the silhouette is `base`. */
 export type Layer = 'base' | 'detail'
@@ -48,6 +50,9 @@ export class MeshBuffer {
     if (this.indexCount + 3 > this.idx.length) this.idx = grow(this.idx)
     this.idx[this.indexCount++] = a; this.idx[this.indexCount++] = b; this.idx[this.indexCount++] = c
   }
+
+  /** Gives all vertices from one on the same texture coordinates; see the material `glow`. */
+  mark(from: number, u: number, v: number): void { for (let i = from; i < this.vertexCount; i++) { this.uvs[i * 2] = u; this.uvs[i * 2 + 1] = v } }
 
   /** Planar polygon with a flat normal. `u` is the texture's horizontal direction; default: horizontal within the plane. */
   polygon(pts: readonly V3[], c: Rgb, uDir?: V3): void {
@@ -135,11 +140,16 @@ export interface MeshPart extends MeshArrays { material: MaterialId; layer: Laye
 
 /** Collects geometry of the whole city, split by material, layer and map cell for culling. */
 export class MeshSink {
-  private readonly parts = new Map<string, { material: MaterialId; layer: Layer; cell: string; buffer: MeshBuffer }>()
+  private readonly parts: Map<string, { material: MaterialId; layer: Layer; cell: string; buffer: MeshBuffer }>
+  private readonly swapped: Partial<Record<MaterialId, MaterialId>>
+  constructor(of?: MeshSink, swapped: Partial<Record<MaterialId, MaterialId>> = {}) { this.parts = of?.parts ?? new Map(); this.swapped = swapped }
+
+  /** The same collection, where one material takes the place of another. */
+  swap(from: MaterialId, to: MaterialId): MeshSink { return new MeshSink(this, { ...this.swapped, [from]: to }) }
 
   /** Buffer for an object standing at p. Use the same p for the whole object. */
-  get(material: MaterialId, layer: Layer, p: Pt): MeshBuffer {
-    const cell = cellOf(p), key = `${material}|${layer}|${cell}`
+  get(id: MaterialId, layer: Layer, p: Pt): MeshBuffer {
+    const material = this.swapped[id] ?? id, cell = cellOf(p), key = `${material}|${layer}|${cell}`
     let part = this.parts.get(key)
     if (!part) this.parts.set(key, (part = { material, layer, cell, buffer: new MeshBuffer() }))
     return part.buffer

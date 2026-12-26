@@ -4,6 +4,7 @@ import { CHOICES, type RoofType, type StyleOptions } from '../core/options.ts'
 import { GROUP_TITLES, isLandmark, KINDS, type Kind, type KindGroup } from '../core/trades.ts'
 import { el, factor, Form, plural, share, type Control } from './form.ts'
 import type { CityInfo } from './protocol.ts'
+import { degree } from './panel.ts'
 import { placeTitle } from '../core/things.ts'
 import type { ThingList } from './thingList.ts'
 
@@ -14,13 +15,17 @@ const HOUSE: Control[] = [
   { kind: 'choice', path: 'walls', label: 'Материал стен', items: CHOICES.walls },
   { kind: 'choice', path: 'roof', label: 'Форма крыши', items: CHOICES.roof },
   { kind: 'choice', path: 'cover', label: 'Покрытие крыши', items: CHOICES.cover },
+  { kind: 'choice', path: 'openings', label: 'Окна и двери', items: CHOICES.openings }, { kind: 'choice', path: 'gables', label: 'Фронтоны', items: CHOICES.gables },
+  { kind: 'slider', path: 'fantasy', label: 'Степень фэнтези', range: [0, 1], step: 0.05, show: degree },
   { kind: 'colours', path: 'wallColour', label: 'Цвет стен' }, { kind: 'colours', path: 'roofColour', label: 'Цвет крыши' },
 ]
 /** The only fields that a church, a cathedral or a castle obeys. */
-const GRAND = new Set(['kind', 'wallColour', 'roofColour'])
+const GRAND = new Set(['kind', 'fantasy', 'wallColour', 'roofColour'])
 const DISTRICT: Control[] = [
   { kind: 'slider', path: 'minFloors', label: 'Этажей на окраине', range: [1, 6], step: 1 }, { kind: 'slider', path: 'maxFloors', label: 'Этажей у площади', range: [1, 8], step: 1 },
   { ...share('stone', 'Каменные дома'), range: [0, 1] } as Control, { ...share('timber', 'Дома с фахверком'), range: [0, 1] } as Control,
+  { ...share('brick', 'Кирпичные дома'), range: [0, 1] } as Control, { kind: 'choice', path: 'openings', label: 'Окна и двери', items: CHOICES.openings },
+  { kind: 'slider', path: 'fantasy', label: 'Степень фэнтези', range: [0, 1], step: 0.05, show: degree },
   { ...share('workshops', 'Мастерские'), range: [0, 0.6] } as Control, { ...share('shops', 'Лавки'), range: [0, 0.6] } as Control,
   { ...factor('things', 'Предметы у зданий'), range: [0, 2] } as Control,
   { kind: 'choice', path: 'roof', label: 'Форма крыш', items: [['', 'Как в городе'], ...CHOICES.roof] },
@@ -58,7 +63,7 @@ export class Card {
       set: (k, v) => this.change('houses', String(this.id), k, v), changed: k => k in this.houseEdit(), clear: k => this.change('houses', String(this.id), k, undefined),
     })
     const district = new Form({
-      get: k => { const o = source.options(), e = this.districtEdit(); return k === 'roof' ? e.roof ?? '' : ({ ...districtBuildings(o.buildings, e), workshops: e.workshops ?? o.trades.workshops, shops: e.shops ?? o.trades.shops, things: e.things ?? 1 } as Record<string, unknown>)[k] },
+      get: k => { const o = source.options(), e = this.districtEdit(); return k === 'roof' ? e.roof ?? '' : ({ ...districtBuildings(o.buildings, e), workshops: e.workshops ?? o.trades.workshops, shops: e.shops ?? o.trades.shops, things: e.things ?? 1, fantasy: e.fantasy ?? o.fantasy.degree } as Record<string, unknown>)[k] },
       set: (k, v) => this.change('districts', this.district(), k, v === '' ? undefined : v), changed: k => k in this.districtEdit(), clear: k => this.change('districts', this.district(), k, undefined),
     })
     this.forms = [house, district]

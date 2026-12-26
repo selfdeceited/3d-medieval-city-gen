@@ -82,14 +82,12 @@ describe('buildings', () => {
     expect(top(find('castle').id)).toBeGreaterThan(heights(all).max)
   })
 
-  it('stays within the triangle budget on a large city', () => {
-    const { city, grid } = loadCity('ashhill')
-    for (const { options } of PRESETS) {
-      const sink = new MeshSink()
-      buildBuildings(city, new Ground(city, grid, options), options, sink)
-      const parts = sink.finish()
-      expect(triangles(parts.filter(p => p.layer === 'base'))).toBeLessThan(600_000)
-      expect(triangles(parts)).toBeLessThan(2_000_000)
-    }
+  // Details are hidden from afar, so the base is what costs frames; see the measurements in DECISIONS.md.
+  it.each(PRESETS.map(p => [p.id, p.options] as const))('stays within the triangle budget on a large city: %s', (_id, options) => {
+    const { city, grid } = loadCity('ashhill'), sink = new MeshSink()
+    buildBuildings(city, new Ground(city, grid, options), options, sink)
+    const parts = sink.finish()
+    expect(triangles(parts.filter(p => p.layer === 'base'))).toBeLessThan(600_000)
+    expect(triangles(parts)).toBeLessThan(3_000_000)
   }, 20_000)
 })

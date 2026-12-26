@@ -21,7 +21,8 @@ export function wallShape(city: City, circuit: WallCircuit, o: StyleOptions): Wa
   }
 }
 
-export function buildWalls(city: City, ground: Ground, o: StyleOptions, sink: MeshSink): void {
+export function buildWalls(city: City, ground: Ground, o: StyleOptions, all: MeshSink): void {
+  const sink = o.walls.brick ? all.swap('masonry', 'brick') : all
   const c = wallColours(o), towers = city.circuits.flatMap(k => k.towers.map(at => ({ at, r: wallShape(city, k, o).towerRadius })))
   const gates = city.circuits.flatMap(k => k.gates.map(g => ({ g, r: wallShape(city, k, o).gateRadius })))
   for (const circuit of city.circuits) {

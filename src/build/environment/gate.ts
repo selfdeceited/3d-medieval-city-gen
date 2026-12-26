@@ -22,7 +22,7 @@ export function buildGate(sink: MeshSink, ground: Ground, g: Gate, s: WallShape,
   const area = ground.range([f.pt(-front, -half), f.pt(front, -half), f.pt(front, half), f.pt(-front, half)])
   const road = Math.max(area.max, ground.height(...at)), foot = ground.range([f.pt(-front, -w), f.pt(front, -w), f.pt(front, w), f.pt(-front, w)]).min - 0.8
   const spring = road + SPRING, rise = half * 0.58, crown = spring + rise, floor = Math.max(road + s.height + 0.6, crown + 1.4)
-  const roofed = o.walls.towerRoof === 'cone', top = roofed ? floor + 2.6 : floor
+  const roofed = o.walls.towerRoof === 'cone' || o.walls.towerRoof === 'spire', top = roofed ? floor + 2.6 : floor
 
   for (const side of [-1, 1]) buildTower(sink, ground, {
     at: f.pt(1, side * flank), radius: s.gateRadius, top: Math.max(road + s.towerHeight * 0.98, floor + (roofed ? 3.2 : 2)), roof: o.walls.towerRoof,

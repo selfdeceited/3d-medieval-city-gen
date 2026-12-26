@@ -13,17 +13,18 @@ export interface BuildingsRequest { edits?: Edits; kinds?: readonly Kind[]; only
 
 /** Draws all buildings, or those picked by `only`, and tells what became of them, by building id. */
 export function buildBuildings(city: City, ground: Ground, options: StyleOptions, sink: MeshSink, { edits = noEdits(), kinds = kindsOf(city, options, edits), only }: BuildingsRequest = {}): Map<number, HouseFact> {
-  const areas = city.buildings.map(signedArea).sort((a, b) => a - b), median = areas[areas.length >> 1] ?? 1, grand = landmarkStyle(options), facts = new Map<number, HouseFact>()
-  const styles = new Map<number, HouseStyle>()
+  const areas = city.buildings.map(signedArea).sort((a, b) => a - b), median = areas[areas.length >> 1] ?? 1, facts = new Map<number, HouseFact>()
+  const styles = new Map<number, HouseStyle>(), degreeOf = (h: { id: number; district: number }) => edits.houses[h.id]?.fantasy ?? edits.districts[h.district]?.fantasy ?? options.fantasy.degree
+  const grand = options.landmarks.masonry === 'stone' ? sink : sink.swap('masonry', options.landmarks.masonry)
   const styleOf = (district: number) => {
     let s = styles.get(district)
-    if (!s) styles.set(district, (s = houseStyle({ ...options, buildings: districtBuildings(options.buildings, edits.districts[district]) }, median)))
+    if (!s) styles.set(district, (s = houseStyle({ ...options, buildings: districtBuildings(options.buildings, edits.districts[district]), fantasy: { ...options.fantasy, degree: edits.districts[district]?.fantasy ?? options.fantasy.degree } }, median)))
     return s
   }
   for (const h of city.houses) {
     if (only && !only(h.id)) continue
-    const brush = new Brush(sink, h.centre), kind = kinds[h.id] ?? h.role, edit = edits.houses[h.id]
-    facts.set(h.id, isLandmark(kind) ? drawLandmark(h, ground, grand, brush, kind, edit) : drawHouse(h, ground, styleOf(h.district), brush, kind, edit))
+    const kind = kinds[h.id] ?? h.role, brush = new Brush(isLandmark(kind) ? grand : sink, h.centre), edit = edits.houses[h.id]
+    facts.set(h.id, isLandmark(kind) ? drawLandmark(h, ground, landmarkStyle(options, degreeOf(h)), brush, kind, edit) : drawHouse(h, ground, styleOf(h.district), brush, kind, edit))
   }
   return facts
 }

@@ -44,11 +44,14 @@ export function drawRoof(brush: Brush, roof: Roof, eave: number, look: RoofLook)
     f.tags.forEach((t, i) => {
       const a = f.pts[i]!, b = f.pts[(i + 1) % c]!
       if (t < 0) {
-        if (look.ridge) ridgeTiles(f.pts, i, f.normal)
+        if (look.ridge && t === -1) ridgeTiles(f.pts, i, f.normal)
         return
       }
       if (!look.overhang(t) || dist([a[0], a[1]], [b[0], b[1]]) < 0.02) return
-      const k = (t + 1) % n, qa = outer(a, f.pts[(i + c - 1) % c]!, t, t), qb = outer(b, f.pts[(i + 2) % c]!, t, k), th = -look.thickness
+      const k = (t + 1) % n, th = -look.thickness
+      let qa = outer(a, f.pts[(i + c - 1) % c]!, t, t), qb = outer(b, f.pts[(i + 2) % c]!, t, k)
+      // Side lines of a short piece may cross before the edge of the eaves: let them meet there.
+      if ((qb[0] - qa[0]) * (b[0] - a[0]) + (qb[1] - qa[1]) * (b[1] - a[1]) < 0) { if (near(b, ring[k]!)) qa = qb; else qb = qa }
       plate(m, lift(qa), lift(qb), lift(b), lift(a), look.colour, f.along)
       plate(m, lift(qa, th), lift(qb, th), lift(qb), lift(qa), edgeColour)
       plate(m, lift(qb, th), lift(qa, th), lift(a, th), lift(b, th), under)

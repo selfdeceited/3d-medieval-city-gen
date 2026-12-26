@@ -26,7 +26,7 @@ describe.each(['lowfair', 'blackgrove', ...(process.env.ALL ? ['ashhill'] : [])]
     expect(signs.filter(t => t.place[0] === 'w').length).toBeGreaterThan(4)
     for (const s of signs) { expect(s.arms!.length).toBeGreaterThan(0); expect(s.arms!.length).toBeLessThan(5); expect(new Set(s.arms!.map(a => a.text)).size).toBe(s.arms!.length) }
     expect(signs.filter(s => s.place[0] === 'w' && s.arms!.length < 3).length).toBeLessThan(signs.length * 0.1 + 1)
-  })
+  }, 20_000) // the first test also builds the town
 
   it('lead there: following the boards gets closer until the goal is reached', () => {
     const { signs, guide, ways } = of(name)

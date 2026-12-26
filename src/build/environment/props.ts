@@ -2,16 +2,19 @@ import type { City, Line } from '../../core/city.ts'
 import { add, centroid, dist, scale, sub, unit, type Pt } from '../../core/geom.ts'
 import { WATER_LEVEL, BED_LEVEL, type Ground } from '../../core/ground.ts'
 import { circle, mix, rgb, shade, type MeshSink, type Rgb, type V3 } from '../../core/mesh.ts'
+import { grown } from '../../core/fantasy.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import { Rng } from '../../core/random.ts'
 import { disc, Frame, frustum } from './frame.ts'
 import { CANVAS, TIMBER, TIMBER_DARK, wallColours } from './palette.ts'
+import { monument } from './wonders.ts'
 
 export function buildProps(city: City, ground: Ground, o: StyleOptions, sink: MeshSink): void {
   city.prisms.forEach(ring => {
     if (ring.length < 3) return
     const at = centroid(ring), size = ring.reduce((m, p) => Math.min(m, dist(p, at)), Infinity), r = new Rng(o.seed, 57, Math.round(at[0]), Math.round(at[1]))
     const kind = r.int(0, 2), make = [fountain, well, marketCross][kind]!
+    if (new Rng(o.seed, 58, Math.round(at[0]), Math.round(at[1])).next() < grown(o.fantasy.degree, 0.05, 0.5)) return monument(at, Math.max(2.2, Math.min(4.5, size)), ground, o, sink)
     make(at, Math.max(2.2, Math.min(4.5, size)), ground, o, sink)
   })
 }

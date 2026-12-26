@@ -46,7 +46,7 @@ export function readProject(text: string): Project | null {
 
 /** Follows the shape of the default options, so files from older versions get the new settings too. */
 export function cleanOptions(v: unknown): StyleOptions {
-  const enums: Record<string, readonly (readonly [string, string])[]> = { 'buildings.roofCover': CHOICES.cover, 'walls.towerRoof': CHOICES.towerRoof, 'land.shape': CHOICES.land, 'land.side': CHOICES.side, 'weather.kind': CHOICES.weather, 'weather.from': CHOICES.wind, 'roads.main': CHOICES.paving, 'roads.street': CHOICES.paving, 'roads.square': CHOICES.paving, 'roads.country': CHOICES.paving }
+  const enums: Record<string, readonly (readonly [string, string])[]> = { 'buildings.roofCover': CHOICES.cover, 'buildings.openings': CHOICES.openings, 'buildings.gables': CHOICES.gables, 'landmarks.temple': CHOICES.temple, 'landmarks.masonry': CHOICES.masonry, 'environment.flora': CHOICES.flora, 'fantasy.kind': CHOICES.flavour, 'walls.towerRoof': CHOICES.towerRoof, 'land.shape': CHOICES.land, 'land.side': CHOICES.side, 'weather.kind': CHOICES.weather, 'weather.from': CHOICES.wind, 'roads.main': CHOICES.paving, 'roads.street': CHOICES.paving, 'roads.square': CHOICES.paving, 'roads.country': CHOICES.paving }
   const walk = (base: unknown, given: unknown, path: string): unknown => {
     if (typeof base === 'number') { const [a, b] = LIMITS[path] ?? [base, base]; return number(given, a, b) ?? base }
     if (typeof base === 'boolean') return typeof given === 'boolean' ? given : base
@@ -86,10 +86,11 @@ export function cleanEdits(v: unknown): Edits {
   return {
     houses: clean(given.houses, (e): { [K in keyof HouseEdit]: HouseEdit[K] | undefined } => ({
       kind: isKind(e.kind) ? e.kind : undefined, floors: whole(e.floors, 8), walls: among(CHOICES.walls, e.walls), roof: among(CHOICES.roof, e.roof), cover: among(CHOICES.cover, e.cover),
+      openings: among(CHOICES.openings, e.openings), gables: among(CHOICES.gables, e.gables), fantasy: number(e.fantasy, 0, 1),
       wallColour: colour(e.wallColour), roofColour: colour(e.roofColour),
     })) as Record<string, HouseEdit>,
     districts: clean(given.districts, (e): { [K in keyof DistrictEdit]: DistrictEdit[K] | undefined } => ({
-      minFloors: whole(e.minFloors, 6), maxFloors: whole(e.maxFloors, 8), stone: number(e.stone, 0, 1), timber: number(e.timber, 0, 1), roof: among(CHOICES.roof, e.roof), roofCover: among(CHOICES.cover, e.roofCover),
+      minFloors: whole(e.minFloors, 6), maxFloors: whole(e.maxFloors, 8), stone: number(e.stone, 0, 1), brick: number(e.brick, 0, 1), openings: among(CHOICES.openings, e.openings), fantasy: number(e.fantasy, 0, 1), timber: number(e.timber, 0, 1), roof: among(CHOICES.roof, e.roof), roofCover: among(CHOICES.cover, e.roofCover),
       wallColours: colours(e.wallColours), roofColours: colours(e.roofColours), workshops: number(e.workshops, 0, 0.6), shops: number(e.shops, 0, 0.6), things: number(e.things, 0, 2),
     })) as Record<string, DistrictEdit>,
     places: cleanPlaces(given.places),

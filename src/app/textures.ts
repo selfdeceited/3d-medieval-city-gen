@@ -82,6 +82,20 @@ const RECIPES: Record<MaterialId, Recipe> = {
       speckle(c, s, r, 3000, 4, 0.12)
     },
   },
+  brick: {
+    metres: 2, strength: 1.3, contrast: 0.42, draw: (c, s, r) => {
+      c.fillStyle = grey(0.86); c.fillRect(0, 0, s, s)
+      // Long and short bricks take turns in every course.
+      const rows = 24, h = s / rows, w = s / 6
+      for (let j = 0; j < rows; j++) for (let i = 0; i < 12; i++) {
+        const long = i % 2 === 0, x = Math.floor(i / 2) * w + (long ? 0 : w * 0.66) + (j % 2 ? w * 0.33 : 0)
+        c.fillStyle = grey(0.56 + r.range(-0.2, 0.16))
+        for (const d of [0, -s]) c.fillRect(x + d + 1.5, j * h + 1.5, w * (long ? 0.66 : 0.34) - 3, h - 3)
+      }
+      speckle(c, s, r, 5000, 3, 0.12)
+    },
+  },
+  glow: { metres: 1, strength: 0, contrast: 0, draw: (c, s) => { c.fillStyle = grey(0.6); c.fillRect(0, 0, s, s) } },
   soil: { metres: 9, strength: 1, contrast: 0.32, draw: (c, s, r) => { c.fillStyle = grey(0.55); c.fillRect(0, 0, s, s); speckle(c, s, r, 5000, 22, 0.09); speckle(c, s, r, 9000, 4, 0.16) } },
 }
 

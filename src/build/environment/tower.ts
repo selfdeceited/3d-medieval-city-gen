@@ -2,7 +2,9 @@ import { waving } from './flag.ts'
 import { add, scale, type Pt } from '../../core/geom.ts'
 import type { Ground } from '../../core/ground.ts'
 import { circle, shade, type MeshBuffer, type MeshSink, type Rgb } from '../../core/mesh.ts'
-import { disc, frustum } from './frame.ts'
+import type { TowerRoof } from '../../core/options.ts'
+import { disc, frustum, sweep, vault } from './frame.ts'
+import { crystal, orb } from './glow.ts'
 import { CLOTHS, IRON, VOID, type WallColours } from './palette.ts'
 
 export interface TowerSpec {
@@ -10,7 +12,7 @@ export interface TowerSpec {
   radius: number
   /** Height of the fighting platform. */
   top: number
-  roof: 'cone' | 'open'
+  roof: TowerRoof
   battlements: boolean
   sides: number
   /** Extra radius of the sloped foot. */
@@ -44,15 +46,34 @@ export function buildTower(sink: MeshSink, ground: Ground, t: TowerSpec, c: Wall
     disc(stone, at, head - THICK, top, sides, c.walk, phase)
     if (t.battlements) merlons(stone, at, head, top + PARAPET, sides, phase, c.stone)
   } else frustum(stone, at, head, top - 0.2, head, eave, sides, c.stone, phase)
+  if (t.roof === 'open' && c.light && sides > 10) {
+    // A light burns where a roof would be.
+    crystal(sink.get('glow', 'base', at), at, top + 2.2, r * 0.2, r * 1.1, c.light, phase * 6, 0.18)
+    return
+  }
   if (t.roof === 'open') { if (t.flag) flag(sink, at, top, 5.5, phase, c.cloth); return }
 
   if (t.battlements) frustum(stone, at, head - THICK - 0.35, top, head - THICK - 0.35, eave, sides, VOID, phase)
   else for (let i = 0; i < sides; i += 2) window(trim, facet(at, head, sides, phase, i), top + 0.2, 0.8, 0.9)
-  const roof = sink.get(c.cover, 'base', at), rim = head + 0.65, h = rim * 1.75
+  const roof = sink.get(c.cover, 'base', at), rim = head + 0.65, h = t.roof === 'spire' ? rim * 3.1 : rim * (1.75 + c.curve)
   disc(sink.get('timber', 'base', at), at, rim, eave - 0.02, sides, [92, 72, 54], phase, 0, true)
   frustum(roof, at, rim, eave - 0.02, rim, eave + 0.14, sides, shade(c.roof, 0.75), phase)
-  frustum(roof, at, rim, eave + 0.14, rim * 0.74, eave + h * 0.21, sides, c.roof, phase)
-  frustum(roof, at, rim * 0.74, eave + h * 0.21, 0, eave + h, sides, c.roof, phase)
+  if (t.roof === 'dome') {
+    const peak = vault(sink.get('plaster', 'base', at), at, rim * 0.92, eave + 0.14, 'pointed', c.roof, sides, phase)
+    frustum(sink.get('metal', 'detail', at), at, 0.14, peak - 0.2, 0, peak + 1.3, 5, c.metal ?? IRON)
+    return
+  }
+  if (c.stepped) {
+    for (let i = 0; i < 3; i++) { const q = rim * (1 - i * 0.27), z = eave + 0.14 + i * 1.5; frustum(roof, at, q, z, q, z + 1.2, sides, c.roof, phase); frustum(stone, at, q + 0.1, z + 1.2, q + 0.1, z + 1.5, sides, c.metal ?? c.trim, phase); disc(stone, at, q + 0.1, z + 1.5, sides, c.trim, phase) }
+    if (c.light) orb(sink.get('glow', 'base', at), at, eave + 5.4, 0.6, c.light)
+    return
+  }
+  if (c.curve > 0.02) sweep(roof, at, rim, eave + 0.14, eave + h, sides, c.roof, c.curve, phase)
+  else {
+    frustum(roof, at, rim, eave + 0.14, rim * 0.74, eave + h * 0.21, sides, c.roof, phase)
+    frustum(roof, at, rim * 0.74, eave + h * 0.21, 0, eave + h, sides, c.roof, phase)
+  }
+  if (c.light) { crystal(sink.get('glow', 'base', at), at, eave + h + 0.3, 0.32, 1.5, c.light, phase * 6, 0.12); return }
   if (t.flag) flag(sink, at, eave + h - 0.4, 3, phase, c.cloth)
   else frustum(sink.get('metal', 'detail', at), at, 0.12, eave + h - 0.4, 0, eave + h + 1.1, 5, IRON)
 }

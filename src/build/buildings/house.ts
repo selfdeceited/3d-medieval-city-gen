@@ -3,14 +3,17 @@ import { cross, dist, lerp, sub, unit, type Pt, type Ring } from '../../core/geo
 import type { Ground } from '../../core/ground.ts'
 import { mix, rgb, shade, type MaterialId, type Rgb, type V3 } from '../../core/mesh.ts'
 import type { HouseEdit, WallKind } from '../../core/edits.ts'
-import type { RoofCover, RoofType, StyleOptions } from '../../core/options.ts'
+import type { Gables, Openings, RoofCover, RoofType, StyleOptions } from '../../core/options.ts'
 import { Rng } from '../../core/random.ts'
 import type { Kind } from '../../core/trades.ts'
 import { facade, panel, plan, plate, point, strip, walls, type Brush, type Facade } from './brush.ts'
+import { apexOf, clothFor, crestLine, drawCornerTurret, drawCrest, drawCupola, drawFinials, drawHoist, drawLattice, drawTerrace, openCorner } from './details.ts'
+import { drawSpell, spellOf, ziggurat, type Magic } from './enchant.ts'
+import { innermost } from './fittings.ts'
 import { drawDoor, drawWindow, type WindowLook } from './openings.ts'
 import { PROFILES } from './profile.ts'
 import { mainAxis, Plan, safeOffset, tidy } from './plan.ts'
-import { makeRoof, ridgeOf, roofHeight, type Roof } from './roof.ts'
+import { bend, makeRoof, ridgeOf, roofHeight, wallProfiles, type Roof } from './roof.ts'
 import { drawTrade } from './trade.ts'
 import { drawGables, drawParapet, drawRoof, profileAt, TUCK } from './roofMesh.ts'
 
@@ -23,7 +26,7 @@ const EASY_RISE = 5
 const TOP_RISE = 9
 
 /** Independent random streams, so that one option never shifts another choice. */
-const STREAM = { floors: 1, kind: 2, colour: 3, roof: 4, windows: 5, frame: 6, chimney: 7, door: 8, dormer: 9 } as const
+const STREAM = { floors: 1, kind: 2, colour: 3, roof: 4, windows: 5, frame: 6, chimney: 7, door: 8, dormer: 9, brick: 12, lattice: 13, top: 14, turret: 15 } as const
 
 export interface HouseStyle {
   options: StyleOptions['buildings']
@@ -31,15 +34,17 @@ export interface HouseStyle {
   medianArea: number
   walls: Rgb[]
   roofs: Rgb[]
+  bricks: Rgb[]
   timber: Rgb
   stone: Rgb
+  magic: Magic
 }
 
 export function houseStyle(options: StyleOptions, medianArea: number): HouseStyle {
   const b = options.buildings
   return {
     options: b, seed: options.seed, medianArea, timber: rgb(b.timberColour), stone: rgb(options.walls.stoneColour),
-    walls: b.wallColours.map(rgb), roofs: b.roofColours.map(rgb),
+    magic: options.fantasy, bricks: b.brickColours.map(rgb), walls: b.wallColours.map(rgb), roofs: b.roofColours.map(rgb),
   }
 }
 
@@ -62,7 +67,7 @@ function doorway(ring: Ring, edges: readonly { clearance: number; open: number }
 export const doorOf = (h: Building, seed: number, use: Kind): Doorway | null => { const { ring, edges } = tidy(h.ring, h.edges); return doorway(ring, edges, new Rng(seed, h.id, STREAM.door), PROFILES[use]?.front === true) }
 
 /** What the interface shows about a finished building. */
-export interface HouseFact { kind: Kind; floors: number; walls: WallKind; roof: RoofType; cover: RoofCover; wallColour: string; roofColour: string; smoke?: V3 }
+export interface HouseFact { kind: Kind; floors: number; walls: WallKind; roof: RoofType; cover: RoofCover; openings?: Openings; gables?: Gables; fantasy?: number; wallColour: string; roofColour: string; smoke?: V3 }
 
 export const hex = (c: Rgb): string => '#' + c.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('')
 
@@ -94,15 +99,19 @@ export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Bru
   const free = edges.map(e => e.clearance > 0.9), airy = edges.map(e => e.clearance > AIR)
 
   const kind = rng(STREAM.kind), stoneRoll = kind.next(), timberRoll = kind.next(), baseRoll = kind.next()
-  const look0 = edit.walls ?? profile.walls, stone = look0 ? look0 === 'stone' : stoneRoll < o.stone, planked = look0 === 'planks'
+  const spell = spellOf(s.magic, edit.fantasy, s.seed, h.id), br = rng(STREAM.brick), brickRoll = br.next()
+  const look0 = edit.walls ?? (spell?.stone ? 'stone' : profile.walls === 'stone' && brickRoll < o.brick ? 'brick' : profile.walls), planked = look0 === 'planks'
+  const ashlar = look0 ? look0 === 'stone' : stoneRoll < o.stone, brick = look0 ? look0 === 'brick' : !ashlar && brickRoll < o.brick, stone = ashlar || brick
   // The city slider still removes every beam, except from a house whose owner asked for them.
-  const framed = !stone && !planked && (edit.walls ? edit.walls === 'timber' : profile.walls === 'timber' ? o.timber > 0 : profile.walls !== 'plaster' && timberRoll < o.timber)
+  const framed = !stone && !planked && (edit.walls ? edit.walls === 'timber' : spell?.plain ? false : profile.walls === 'timber' ? o.timber > 0 : profile.walls !== 'plaster' && timberRoll < o.timber)
   const tint = rng(STREAM.colour), v = o.colourVariation
   const ownPlaster = vary(tint.pick(s.walls), tint, v), ownRoof = vary(tint.pick(s.roofs), tint, v), dyed = profile.tint ? mix(ownPlaster, profile.tint, 0.5) : ownPlaster
-  const plaster = edit.wallColour ? rgb(edit.wallColour) : planked ? mix(dyed, [128, 98, 70], 0.72) : dyed, roofColour = edit.roofColour ? rgb(edit.roofColour) : ownRoof
-  const ownRubble = vary(mix(s.stone, ownPlaster, 0.35), tint, v), rubble = edit.wallColour ? plaster : profile.tint ? mix(ownRubble, profile.tint, 0.4) : ownRubble
+  const toned = planked ? mix(dyed, [128, 98, 70], 0.72) : dyed
+  const plaster = edit.wallColour ? rgb(edit.wallColour) : spell ? spell.wall(toned) : toned, roofColour = edit.roofColour ? rgb(edit.roofColour) : spell ? spell.roof(ownRoof) : ownRoof
+  const ownRubble = vary(mix(s.stone, ownPlaster, 0.35), tint, v), fired = brick ? vary(br.pick(s.bricks), br, v) : ownRubble
+  const bare = profile.tint ? mix(fired, profile.tint, brick ? 0.15 : 0.4) : fired, rubble = edit.wallColour ? plaster : spell ? spell.wall(bare) : bare
   const plinthColour = shade(vary(s.stone, tint, v), 0.86)
-  const body: MaterialId = stone ? 'masonry' : planked ? 'planks' : 'plaster', wall = stone ? rubble : plaster
+  const body: MaterialId = brick ? 'brick' : stone ? 'masonry' : planked ? 'planks' : 'plaster', wall = stone ? rubble : plaster
 
   const { min, max } = ground.range(ring), usual = floorsOf(h, s), floors = edit.floors ?? (profile.floors ? Math.max(profile.floors[0], Math.min(profile.floors[1], usual)) : usual), storey = STOREY * o.heightScale
   const dr = rng(STREAM.door), entry = doorway(ring, edges, dr, profile.front === true), doorAt = entry?.edge ?? -1
@@ -133,29 +142,41 @@ export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Bru
     from = k + 1
   }
 
-  const top = rings[floors - 1]!, rr = rng(STREAM.roof), rolled = pickRoof(o.roofs, rr.next()), type = edit.roof ?? profile.roof ?? rolled
+  const top = rings[floors - 1]!, rr = rng(STREAM.roof), rolled = pickRoof(o.roofs, rr.next()), stepped = !edit.roof && !profile.bareRoof && spell?.ziggurat === true, type = edit.roof ?? (stepped ? 'flat' : profile.roof ?? rolled)
   const pitch = Math.max(15, Math.min(65, o.roofPitch + rr.range(-4, 4))), slope = Math.tan((pitch * Math.PI) / 180), half = halfSpan(ring)
-  const roof = makeRoof(top, {
-    type, slope: slope * (easeRise(half * slope) / (half * slope)), maxRise: TOP_RISE, shared: edges.map(e => e.clearance < 0.9),
-    clip: rr.chance(0.22) && cover !== 'slate' ? rr.range(0.25, 0.45) : 0,
-  })
+  const curve = Math.max(o.roofCurve, spell?.curve ?? 0), tall = 1 + 0.3 * (spell?.curve ?? 0), gables = edit.gables ?? (spell?.gables && o.gables === 'plain' ? spell.gables : o.gables)
+  const roof = bend(makeRoof(top, {
+    type, slope: slope * tall * (easeRise(half * slope) / (half * slope)), maxRise: TOP_RISE * tall, shared: edges.map(e => e.clearance < 0.9),
+    clip: rr.chance(0.22) && cover !== 'slate' && gables === 'plain' ? rr.range(0.25, 0.45) : 0,
+  }), curve)
+  const crested = gables === 'plain' || roof.type !== 'gable' ? ring.map(() => false) : wallProfiles(roof).map((p, i) => free[i]! && apexOf(p)[1] > 1.6)
   let profiles: [number, number][][] = ring.map(() => [])
   const flat = roof.type === 'flat', thickness = cover === 'thatch' ? 0.34 : 0.17
   if (flat) {
     const rim = drawParapet(brush, top, eave - TUCK, eave + 0.55, 0.3, body, wall, shade(s.stone, 1.02))
     brush.base('paving').polygon(rim.map(([x, y]): V3 => [x, y, eave + 0.04]), mix(plaster, s.stone, 0.5))
-    if (h.area > 110 && !profile.bareRoof) roofHut(brush, top, eave, rng(STREAM.dormer), body, wall, cover, roofColour)
+    const tr = rng(STREAM.top), domed = tr.next() < o.domes, shaded = tr.next() < o.terraces, room = domed && !profile.bareRoof && !stepped ? innermost(top) : null
+    if (stepped) ziggurat(brush, top, eave, wall, roofColour, body)
+    else if (room && room.r > 1.7) drawCupola(brush, room.at, Math.min(4.2, room.r * 0.72), eave, 0.8, spell?.vault ?? 'half', { wall, body, roof: roofColour })
+    else if (shaded && !profile.bareRoof) drawTerrace(brush, top, eave, tr, tr.chance(o.openings === 'round' ? 0.3 : 0.8) ? clothFor(tr) : null)
+    else if (h.area > 110 && !profile.bareRoof) roofHut(brush, top, eave, rng(STREAM.dormer), body, wall, cover, roofColour)
   } else {
     drawRoof(brush, roof, eave, {
-      cover: cover, colour: roofColour, ridge: true, thickness, overhang: i => (free[i] ? OVERHANG : 0),
+      cover: cover, colour: roofColour, ridge: true, thickness, overhang: i => (free[i] && !crested[i] ? OVERHANG : 0),
     })
-    profiles = drawGables(brush, roof, eave, body, wall, i => free[i]!)
+    profiles = drawGables(brush, roof, eave, body, wall, i => free[i]! && !crested[i])
+    crested.forEach((yes, i) => {
+      if (!yes || gables === 'plain') return
+      const f = facade(top, i), line = crestLine(profiles[i]!, f.len, gables), [x, z] = apexOf(profiles[i]!)
+      drawCrest(brush, f, line, eave, body, wall, shade(mix(wall, s.stone, 0.55), 1.05))
+      if (o.brick > 0 && z > 3 && airy[i] && edges[i]!.clearance > 2.5 && h.id % 2 === 0) drawHoist(brush, f, x, eave + z - 0.35)
+    })
   }
 
   const wr = rng(STREAM.windows), fr = rng(STREAM.frame)
   const accents: Rgb[] = [[92, 60, 42], [70, 88, 78], [104, 52, 44], [76, 84, 104], [120, 96, 66]]
   const look: WindowLook = {
-    frame: wr.chance(0.5) ? shade(mix(wall, [255, 250, 240], 0.5), 1) : [96, 72, 52],
+    head: edit.openings ?? (spell?.openings && o.openings === 'square' ? spell.openings : o.openings), frame: wr.chance(0.5) ? shade(mix(wall, [255, 250, 240], 0.5), 1) : [96, 72, 52],
     shutters: wr.chance(0.42) ? vary(wr.pick(accents), wr, 0.6) : null, width: wr.range(0.85, 1.05), height: Math.min(storey - 1.25, wr.range(1.1, 1.3) * Math.min(1.25, o.heightScale) * (profile.tall ?? 1)),
   }
   const bay = wr.range(2.9, 3.5), sill = 0.95 * o.heightScale
@@ -166,9 +187,10 @@ export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Bru
   const slot = entry?.slot ?? null
   if (door) {
     const f = facade(ring, doorAt), p = plan(f, door.x, 1)
-    drawDoor(brush, f, door.x, floor0, Math.min(floor0, ground.height(p[0], p[1])), door.width, door.wood, look.frame, plinthColour)
+    drawDoor(brush, f, door.x, floor0, Math.min(floor0, ground.height(p[0], p[1])), door.width, door.wood, look.frame, plinthColour, look.head)
   }
 
+  const lr = rng(STREAM.lattice), carved: Rgb = vary([112, 74, 46], lr, 0.8)
   const timber: Timbering = { colour: shade(vary(s.timber, fr, v), 1), style: fr.int(0, 3), off: 0.04 }
   for (let i = 0; i < n; i++) {
     if (!airy[i]) continue
@@ -183,7 +205,9 @@ export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Bru
         const has = wr.chance((k ? 0.86 : 0.7) * (profile.windows ?? 1)) && w > 1.75 && !blocked && !taken, lit = wr.chance(0.22), closed = !look.shutters || w > look.width * 2 + 0.45
         open.push(has || taken)
         const [px, py] = plan(f, x, 0.3)
-        if (has && o.windows && z + low > ground.height(px, py) + 0.15) drawWindow(brush, f, x, z + low, closed ? look : { ...look, shutters: null }, lit)
+        const veiled = lr.next() < o.lattice && (k > 0 || floors === 1)
+        if (has && o.windows && veiled && w > look.width + 0.7) drawLattice(brush, f, x, z + low, look.width, look.height, edges[i]!.clearance > 2.6 ? 0.55 : 0.14, carved)
+        else if (has && o.windows && z + low > ground.height(px, py) + 0.15) drawWindow(brush, f, x, z + low, closed ? look : { ...look, shutters: null }, lit)
       }
       if (frame) drawFrame(brush, f, z, storey, low, open, timber, k === 0 && i === doorAt ? door : null)
     }
@@ -199,19 +223,30 @@ export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Bru
   }
 
   const fact: HouseFact = {
-    kind: use, floors, walls: stone ? 'stone' : planked ? 'planks' : framed ? 'timber' : 'plaster', roof: roof.type, cover, wallColour: hex(wall), roofColour: hex(roofColour),
+    kind: use, floors, walls: brick ? 'brick' : stone ? 'stone' : planked ? 'planks' : framed ? 'timber' : 'plaster', roof: roof.type, cover, wallColour: hex(wall), roofColour: hex(roofColour), openings: look.head!, gables, fantasy: spell?.degree ?? 0,
   }
   if (use !== 'house') drawTrade(use, {
     front: street, bay, clearance: doorAt >= 0 ? edges[doorAt]!.clearance : 0, upper: rings.map(r => (doorAt >= 0 ? facade(r, doorAt) : null)), slot, door, floor: floor0, storey, floors, eave,
     roof, top, body, wall, stone: vary(s.stone, new Rng(s.seed, h.id, 30), v), roofColour, cover, windows: o.windows, chimneys: o.chimneys, thickness, profile: doorAt >= 0 ? profiles[doorAt]! : [],
   }, brush, p => ground.height(p[0], p[1]), new Rng(s.seed, h.id, 31))
+  const metal = spell?.metal, corner = new Rng(s.seed, h.id, STREAM.turret), towered = corner.next() < Math.max(o.turrets, spell?.turrets ?? 0), spiked = corner.next() < Math.max(o.finials, spell?.finials ?? 0)
+  const at = towered && floors > 1 && use !== 'mill' ? openCorner(top, edges.map(e => e.clearance), 3) : null
+  if (at) {
+    const r = Math.min(1.7, corner.range(1.15, 1.6)), from = floor0 + Math.max(1, floors - 2) * storey + 0.4
+    drawCornerTurret(brush, at, r, from, eave + Math.max(1.2, Math.min(3.2, roof.rise * 0.45)), { wall, body, roof: roofColour, cover, curve, tip: 2.6 + (o.roofPitch / 65) * 1.4 + 1.6 * (spell?.curve ?? 0), head: look.head!, metal: metal ?? [58, 58, 62] })
+  }
+  if (spiked && !flat) drawFinials(brush, roof, eave, metal ? 2 : 1.5, metal)
+  if (spell) drawSpell(brush, spell, {
+    front: street, door, floor: floor0, storey, floors, eave, roof, top, wall, roofColour, cover, body, windows: o.windows,
+    faces: ring.flatMap((_, i) => (airy[i] ? [{ low: facade(ring, i), high: facade(top, i), door: i === doorAt }] : [])), bare: use === 'house',
+  })
   const smoking = () => { if (brush.smoke[0]) fact.smoke = brush.smoke[0] }
   smoking()
   if (flat || profile.bareRoof) return fact
   const cr = rng(STREAM.chimney)
   if (o.chimneys) drawChimneys(brush, roof, eave, cr, h.area > s.medianArea * 1.3 ? 2 : 1, stone ? shade(rubble, 0.92) : mix(plinthColour, [150, 92, 72], 0.55))
   smoking()
-  if (o.windows && roof.rise > 4 && slope > 0.7) dormers(brush, roof, edges.map(e => e.clearance > 3), eave, rng(STREAM.dormer), { ...look, shutters: null }, body, wall, cover, roofColour)
+  if (o.windows && roof.rise > 4 && slope > 0.7 && curve < 0.02) dormers(brush, roof, edges.map(e => e.clearance > 3), eave, rng(STREAM.dormer), { ...look, shutters: null }, body, wall, cover, roofColour)
   return fact
 }
 

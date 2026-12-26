@@ -3,47 +3,65 @@ import type { HouseEdit } from '../../core/edits.ts'
 import { add, cross, dist, dot, lerp, pointInRing, scale, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
 import type { Ground } from '../../core/ground.ts'
 import { circle, mix, rectangle, rgb, shade, type MaterialId, type Rgb, type V3 } from '../../core/mesh.ts'
-import type { StyleOptions } from '../../core/options.ts'
+import { grown, LOOKS, type Flavour } from '../../core/fantasy.ts'
+import type { StyleOptions, Temple } from '../../core/options.ts'
 import { Rng } from '../../core/random.ts'
 import { block, facade, panel, plan as planPoint, plate, point, walls, type Brush, type Facade } from './brush.ts'
 import { hex, type HouseFact } from './house.ts'
 import { archOutline, drawArchWindow, drawPortal, drawRose } from './openings.ts'
 import { mainAxis, Plan, safeOffset, tidy, type Slot } from './plan.ts'
+import { runes } from './enchant.ts'
+import { crystal, orb } from '../environment/glow.ts'
+import { vault } from '../environment/frame.ts'
+import { domedTemple } from './temples.ts'
 import { makeRoof, roofHeight, type Roof, type RoofSpec } from './roof.ts'
 import { drawGables, drawParapet, drawRoof, profileAt, TUCK } from './roofMesh.ts'
 
-export interface LandmarkStyle { stone: Rgb; roof: Rgb; cover: MaterialId; scale: number; wood: Rgb; windows: boolean; seed: number; rubble: Rgb }
+export interface LandmarkStyle { stone: Rgb; roof: Rgb; cover: MaterialId; scale: number; wood: Rgb; windows: boolean; seed: number; rubble: Rgb
+  temple: Temple
+  /** Form of all pointed roofs. */
+  tops: 'cone' | 'swept' | 'stepped' | 'dome'
+  flavour: Flavour
+  metal: Rgb
+  /** Light of the fairy tale, or null in an ordinary city. */
+  light: Rgb | null
+  degree: number
+}
 
 /** Reddish roofs are clay, the rest slate. */
 const coverFor = (roof: Rgb): MaterialId => (roof[0] > roof[2] * 1.35 ? 'tile' : 'slate')
 
-export function landmarkStyle(o: StyleOptions): LandmarkStyle {
-  const roof = rgb(o.landmarks.roofColour)
+export function landmarkStyle(o: StyleOptions, degree = 0): LandmarkStyle {
+  const { kind } = o.fantasy, look = LOOKS[kind], much = degree * 0.8, roof = mix(rgb(o.landmarks.roofColour), rgb(look.roof), much), stone = mix(rgb(o.landmarks.stoneColour), rgb(look.stone), much)
   return {
-    stone: rgb(o.landmarks.stoneColour), rubble: shade(rgb(o.landmarks.stoneColour), 0.88), roof, scale: o.landmarks.heightScale,
+    temple: o.landmarks.temple, flavour: kind, degree, light: degree > 0 ? rgb(look.light) : null, metal: degree > 0 ? rgb(look.metal) : [214, 176, 88],
+    tops: kind === 'elven' && degree > 0.25 || kind === 'arcane' && degree > 0.5 ? 'swept' : kind === 'dwarven' && degree > 0.45 ? 'stepped' : o.landmarks.temple === 'gothic' ? 'cone' : 'dome',
+    stone, rubble: shade(stone, 0.88), roof, scale: o.landmarks.heightScale * (kind === 'elven' ? 1 + 0.25 * grown(degree, 0.3, 1) : 1),
     cover: coverFor(roof), wood: [92, 62, 42], windows: o.buildings.windows, seed: o.seed,
   }
 }
 
-interface Site { ring: Ring; clear: number[]; floor: number; low: number; ground: Ground; rng: Rng; s: LandmarkStyle; brush: Brush }
+export interface Site { grand: boolean; kind: Flavour; ring: Ring; clear: number[]; floor: number; low: number; ground: Ground; rng: Rng; s: LandmarkStyle; brush: Brush }
 
 export function drawLandmark(h: Building, ground: Ground, base: LandmarkStyle, brush: Brush, kind: Exclude<BuildingRole, 'house'>, edit: HouseEdit = {}): HouseFact {
   const stone = edit.wallColour ? rgb(edit.wallColour) : base.stone, roof = edit.roofColour ? rgb(edit.roofColour) : base.roof
   const s: LandmarkStyle = { ...base, stone, roof, rubble: shade(stone, 0.88), cover: roof === base.roof ? base.cover : coverFor(roof) }
   const { ring, edges } = tidy(h.ring, h.edges), { min, max } = ground.range(ring)
-  const site: Site = { ring, clear: edges.map(e => e.clearance), floor: max + 0.5, low: min - 0.6, ground, rng: new Rng(s.seed, h.id, 20), s, brush }
+  const site: Site = { grand: kind !== 'church', kind: s.flavour, ring, clear: edges.map(e => e.clearance), floor: max + 0.5, low: min - 0.6, ground, rng: new Rng(s.seed, h.id, 20), s, brush }
   const foot = safeOffset(ring, i => (site.clear[i]! > 0.9 ? 0.25 : 0)) ?? ring
   brush.base('masonry').prism(foot, site.low, site.floor, shade(s.stone, 0.78), { top: foot !== ring })
   if (kind === 'castle') castle(site)
+  else if (s.temple !== 'gothic') domedTemple(site, kind === 'cathedral')
   else if (kind === 'cathedral') cathedral(site)
   else church(site)
-  return { kind, floors: 0, walls: 'stone', roof: 'gable', cover: s.cover === 'tile' ? 'tile' : 'slate', wallColour: hex(stone), roofColour: hex(roof) }
+  wonder(site)
+  return { kind, floors: 0, walls: 'stone', roof: 'gable', cover: s.cover === 'tile' ? 'tile' : 'slate', wallColour: hex(stone), roofColour: hex(roof), fantasy: s.degree }
 }
 
 const box = (ring: Ring, i: number) => ring[(i + ring.length) % ring.length]!
 
 /** Walls with a roof on an own rectangle or outline; returns the roof for further placement. */
-function hall(site: Site, ring: Ring, z0: number, eave: number, spec: RoofSpec, overhang: (i: number) => number, wall = site.s.stone): { roof: Roof; profiles: [number, number][][] } {
+export function hall(site: Site, ring: Ring, z0: number, eave: number, spec: RoofSpec, overhang: (i: number) => number, wall = site.s.stone): { roof: Roof; profiles: [number, number][][] } {
   walls(site.brush.base('masonry'), ring, z0, eave, wall, i => (overhang(i) > 0 ? TUCK : 0))
   const roof = makeRoof(ring, spec)
   drawRoof(site.brush, roof, eave, { cover: site.s.cover, colour: site.s.roof, thickness: 0.25, overhang, ridge: true })
@@ -62,7 +80,7 @@ function buttress(site: Site, f: Facade, x: number, z0: number, z1: number, widt
 }
 
 /** Buttresses and tall windows in regular bays along a wall. */
-function bays(site: Site, f: Facade, z0: number, z1: number, spacing: number, opt: { depth: number; base: number; skip?: (x: number) => boolean; pointed?: boolean; fill?: number }): void {
+export function bays(site: Site, f: Facade, z0: number, z1: number, spacing: number, opt: { depth: number; base: number; skip?: (x: number) => boolean; pointed?: boolean; fill?: number }): void {
   const n = Math.max(1, Math.round(f.len / spacing)), w = f.len / n, h = z1 - z0
   if (opt.depth) for (let i = f.len > 5 ? 0 : 1; i <= (f.len > 5 ? n : n - 1); i++) {
     const x = Math.max(0.55, Math.min(f.len - 0.55, i * w))
@@ -91,30 +109,73 @@ export function battlements(brush: Brush, ring: Ring, z: number, colour: Rgb, op
   return inner
 }
 
-function terrace(brush: Brush, ring: Ring, z: number, c: Rgb): void { brush.base('paving').polygon(ring.map(([x, y]): V3 => [x, y, z]), c) }
+export function terrace(brush: Brush, ring: Ring, z: number, c: Rgb): void { brush.base('paving').polygon(ring.map(([x, y]): V3 => [x, y, z]), c) }
 
 function cone(site: Site, ring: Ring, z0: number, z1: number, flare = 0.25): void {
   const m = site.brush.base(site.s.cover), n = ring.length, c: Pt = scale(ring.reduce((a, b) => add(a, b), [0, 0] as Pt), 1 / n)
+  if (site.s.tops !== 'cone') { crownWith(site, ring, c, z0, z1, flare); return }
   const wide = ring.map((p): Pt => add(p, scale(unit(sub(p, c)), flare)))
   wide.forEach((a, i) => {
     const b = box(wide, i + 1)
     m.polygon([[a[0], a[1], z0], [b[0], b[1], z0], [c[0], c[1], z1]], shade(site.s.roof, 1 + ((i % 2) - 0.5) * 0.04), [...unit(sub(b, a)), 0])
   })
   if (flare) m.polygon(wide.map(([x, y]): V3 => [x, y, z0]).reverse(), shade(site.s.roof, 0.5))
-  const metal = site.brush.detail('metal'), gold: Rgb = [214, 176, 88]
-  metal.box(c, [1, 0], 0.16, 0.16, z1 - 0.5, z1 + 1.5, gold)
-  metal.box(c, [1, 0], 0.5, 0.5, z1 - 0.1, z1 + 0.3, gold, { top: true, bottom: true })
+  tip(site, c, z1)
 }
 
-function band(brush: Brush, ring: Ring, z: number, h: number, out: number, c: Rgb): void {
+function tip(site: Site, c: Pt, z1: number): void {
+  const metal = site.brush.detail('metal'), { metal: gold, light, degree } = site.s
+  metal.box(c, [1, 0], 0.16, 0.16, z1 - 0.5, z1 + 1.5, gold)
+  metal.box(c, [1, 0], 0.5, 0.5, z1 - 0.1, z1 + 0.3, gold, { top: true, bottom: true })
+  if (light && degree > 0.2) orb(site.brush.detail('glow'), c, z1 + 1.8, 0.35 + 0.3 * degree, light)
+}
+
+/** Any other form of a pointed roof over the same outline. */
+function crownWith(site: Site, ring: Ring, c: Pt, z0: number, z1: number, flare: number): void {
+  const { s, brush } = site, m = brush.base(s.cover), n = ring.length, r = ring.reduce((a, p) => a + dist(p, c), 0) / n, at = (k: number): Ring => ring.map((p): Pt => add(c, scale(sub(p, c), k)))
+  if (s.tops === 'dome') {
+    m.polygon(ring.map(([x, y]): V3 => [x, y, z0]), shade(s.stone, 0.95))
+    tip(site, c, vault(brush.base('plaster'), c, r * (n === 4 ? 0.72 : 0.98), z0, s.temple === 'minarets' ? 'pointed' : 'half', s.roof, 14))
+    return
+  }
+  if (s.tops === 'stepped') {
+    const steps = 4, h = Math.min(z1 - z0, r * 3) / steps
+    for (let i = 0; i < steps; i++) { const k = 1.06 - i * 0.24, z = z0 + i * h; m.prism(at(k), z, z + h * 0.8, shade(s.roof, 1 - i * 0.03), { top: false }); brush.base('masonry').prism(at(k + 0.05), z + h * 0.8, z + h, s.metal, { top: true, bottom: true }) }
+    tip(site, c, z0 + h * steps)
+    return
+  }
+  const high = z0 + (z1 - z0) * 1.2, rows = [[0, 1 + flare / r], [0.1, 0.74], [0.28, 0.48], [0.58, 0.2], [1, 0]] as const
+  rows.slice(1).forEach(([t1, k1], j) => {
+    const [t0, k0] = rows[j]!, a = at(k0), b = at(k1), lo = z0 + (high - z0) * t0, hi = z0 + (high - z0) * t1
+    a.forEach((p, i) => {
+      const q = box(a, i + 1), u = box(b, i + 1), w = b[i]!
+      m.polygon(k1 ? [[p[0], p[1], lo], [q[0], q[1], lo], [u[0], u[1], hi], [w[0], w[1], hi]] : [[p[0], p[1], lo], [q[0], q[1], lo], [c[0], c[1], hi]], shade(s.roof, 1 + ((i % 2) - 0.5) * 0.04), [...unit(sub(q, p)), 0])
+    })
+  })
+  if (flare) m.polygon(at(1 + flare / r).map(([x, y]): V3 => [x, y, z0]).reverse(), shade(s.roof, 0.5))
+  tip(site, c, high)
+}
+
+/** Signs of the fairy tale on a big building: letters over the door and a crystal that hovers above everything. */
+function wonder(site: Site): void {
+  const { light, degree } = site.s, { kind } = site
+  if (!light || kind === 'elven') return
+  const i = frontEdge(site, mainAxis(site.ring)), f = facade(site.ring, i)
+  if (degree > 0.1) runes(site.brush, f, f.len / 2, site.floor + 7, kind === 'dwarven' ? 7 : 5, 0.75, light, site.rng, 0.5)
+  if (kind !== 'arcane' || degree < 0.35) return
+  const c = site.ring.reduce((a, p) => add(a, scale(p, 1 / site.ring.length)), [0, 0] as Pt), big = 1.4 + 2.4 * degree
+  crystal(site.brush.base('glow'), c, site.floor + (site.grand ? 62 : 38) * site.s.scale, big, big * 4, light, 1, 0.8, 0.45)
+}
+
+export function band(brush: Brush, ring: Ring, z: number, h: number, out: number, c: Rgb): void {
   const wide = safeOffset(ring, () => out)
   if (wide) brush.base('masonry').prism(wide, z, z + h, c, { top: true, bottom: true })
 }
 
-type Top = 'spire' | 'pyramid' | 'saddle' | 'battlements'
+type Top = 'spire' | 'pyramid' | 'saddle' | 'battlements' | 'cupola'
 
 /** Square bell tower standing inside the building. */
-function belltower(site: Site, at: Pt, dir: Pt, side: number, z0: number, z1: number, top: Top, spire: number): void {
+export function belltower(site: Site, at: Pt, dir: Pt, side: number, z0: number, z1: number, top: Top, spire: number, pointed = true): void {
   const { brush, s } = site, m = brush.base('masonry'), ring = rectangle(at, dir, side, side), h = z1 - z0, light = shade(s.stone, 1.06)
   const d = unit(dir), n: Pt = [-d[1], d[0]]
   walls(m, ring, z0, z1, s.stone, () => (top === 'saddle' ? TUCK : 0))
@@ -129,10 +190,10 @@ function belltower(site: Site, at: Pt, dir: Pt, side: number, z0: number, z1: nu
     // Belfry openings are dark louvres, not glass.
     for (const x of pair ? [side * 0.33, side * 0.67] : [side / 2]) {
       const w = pair ? side * 0.2 : side * 0.32
-      brush.detail('masonry').polygon(archOutline(f, x, z1 - bell - 0.1, w + 0.5, bell * 0.86, 0.05, true), light)
-      brush.detail('planks').polygon(archOutline(f, x, z1 - bell, w, bell * 0.78, 0.08, true), [52, 46, 42])
+      brush.detail('masonry').polygon(archOutline(f, x, z1 - bell - 0.1, w + 0.5, bell * 0.86, 0.05, pointed), light)
+      brush.detail('planks').polygon(archOutline(f, x, z1 - bell, w, bell * 0.78, 0.08, pointed), [52, 46, 42])
     }
-    for (let z = z1 - bell - side * 1.35; z > z0 + 2 && s.windows; z -= side * 1.5) drawArchWindow(brush, f, side / 2, z, side * 0.17, side * 0.6, s.stone, site.rng)
+    for (let z = z1 - bell - side * 1.35; z > z0 + 2 && s.windows; z -= side * 1.5) drawArchWindow(brush, f, side / 2, z, side * 0.17, side * 0.6, s.stone, site.rng, pointed)
   }
   if (top === 'battlements' || top === 'spire') {
     const inner = battlements(brush, safeOffset(ring, () => 0.45)!, z1, light, { wall: 0.6, merlon: 0.6, thickness: 0.35, pitch: 1.5 })
@@ -145,6 +206,7 @@ function belltower(site: Site, at: Pt, dir: Pt, side: number, z0: number, z1: nu
     drawGables(brush, roof, z1, 'masonry', s.stone)
     return
   }
+  if (top === 'cupola') { terrace(brush, ring, z1, light); tip(site, at, vault(brush.base('plaster'), at, side * 0.44, z1, 'half', s.roof)); return }
   if (top === 'pyramid') { cone(site, ring, z1, z1 + spire * 0.55, 0.35); return }
   for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
     const p = add(at, add(scale(d, (i * side * 0.92) / 2), scale(n, (j * side * 0.92) / 2)))
@@ -162,7 +224,7 @@ function pinnacle(site: Site, p: Pt, dir: Pt, w: number, z: number, h: number, t
 }
 
 /** The wall with the most air in front of it, preferring those that face along the axis. */
-function frontEdge(site: Site, axis: Pt): number {
+export function frontEdge(site: Site, axis: Pt): number {
   let best = 0, top = -1
   site.ring.forEach((a, i) => {
     const f = facade(site.ring, i), score = (Math.min(site.clear[i]!, 12) / 12) * Math.min(1, dist(a, box(site.ring, i + 1)) / 7) * (0.6 + Math.abs(dot(f.n, axis)))
@@ -171,9 +233,9 @@ function frontEdge(site: Site, axis: Pt): number {
   return best
 }
 
-function entrance(site: Site, i: number, width: number, height: number): number {
+export function entrance(site: Site, i: number, width: number, height: number, pointed = true): number {
   const f = facade(site.ring, i), x = f.len / 2, p = planPoint(f, x, 2)
-  drawPortal(site.brush, f, x, site.floor, Math.min(site.floor, site.ground.height(p[0], p[1])), Math.min(width, f.len * 0.4), height, site.s.stone, site.s.wood)
+  drawPortal(site.brush, f, x, site.floor, Math.min(site.floor, site.ground.height(p[0], p[1])), Math.min(width, f.len * 0.4), height, site.s.stone, site.s.wood, pointed)
   return x
 }
 
@@ -197,7 +259,7 @@ function church(site: Site): void {
 }
 
 /** A square inside the outline as far as possible towards one end, near the middle of the breadth. */
-function towerSpot(site: Site, p: Plan, side: number, end: 1 | -1): Pt | null {
+export function towerSpot(site: Site, p: Plan, side: number, end: 1 | -1): Pt | null {
   const mid = (p.v[0] + p.v[1]) / 2, w = p.v[1] - p.v[0], r = p.bestBand(side, false, 0.6, mid - w * 0.22, mid + w * 0.22)
   if (r && r.u1 - r.u0 >= side) return p.world(end > 0 ? r.u1 - side / 2 : r.u0 + side / 2, (r.v0 + r.v1) / 2)
   const c = site.ring.reduce((a, b) => add(a, scale(b, 1 / site.ring.length)), [0, 0] as Pt)

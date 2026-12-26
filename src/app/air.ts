@@ -91,6 +91,7 @@ export const AIR_VERTEX = 'vec4 airAt = vec4(transformed, 1.0);\n#ifdef USE_INST
 /** Things that move: shaders in map space, where wind.xy is the way of the wind and wind.z its strength. */
 const MOVES = {
   still: '',
+  hover: 'transformed.z += sin(airTime * 0.8 + uv.x) * uv.y;',
   tree: /* glsl */ `
 #ifdef USE_INSTANCING
 {

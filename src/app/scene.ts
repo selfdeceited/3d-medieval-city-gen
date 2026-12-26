@@ -3,6 +3,7 @@ import { MapControls } from 'three/examples/jsm/controls/MapControls.js'
 import { treeGeometry } from '../build/environment/treeGeometry.ts'
 import type { CityMeshes, TreeBatch } from '../build/result.ts'
 import { linear } from '../core/colour.ts'
+import { LOOKS } from '../core/fantasy.ts'
 import type { GroundGrid } from '../core/ground.ts'
 import type { Pt, Ring } from '../core/geom.ts'
 import { CELL, offsetRing, type MaterialId, type MeshArrays, type MeshPart } from '../core/mesh.ts'
@@ -139,8 +140,18 @@ export class CityScene {
             .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= night * smoothstep(0.02, 0.06, vColor.r - vColor.b);')
         }
       }
+      m.name = id
       this.lamps.shine(m)
-      if (id !== 'glass') this.air.touch(m, id === 'plaster' ? 'flag' : 'still')
+      if (id === 'glow') {
+        m.map = m.normalMap = null
+        m.roughness = 0.3
+        m.onBeforeCompile = s => {
+          s.uniforms.night = this.night
+          s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float night;')
+            .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor.rgb * (0.4 + night * 1.5);')
+        }
+      }
+      if (id !== 'glass') this.air.touch(m, id === 'plaster' ? 'flag' : id === 'glow' ? 'hover' : 'still')
       this.materials.set(id, m)
     }
     return m
@@ -218,7 +229,7 @@ export class CityScene {
     this.root.remove(this.city)
     release(this.city)
     this.city = city
-    this.trunkList = meshes.trees.flatMap(t => (t.kind === 'bush' ? [] : Array.from({ length: t.data.length / 6 }, (_, i) => ({ x: t.data[i * 6]!, y: t.data[i * 6 + 1]!, r: 0.05 * t.data[i * 6 + 3]! }))))
+    this.trunkList = meshes.trees.flatMap(t => (t.kind === 'bush' ? [] : Array.from({ length: t.data.length / 6 }, (_, i) => ({ x: t.data[i * 6]!, y: t.data[i * 6 + 1]!, r: (t.kind === 'giant' ? 0.08 : 0.05) * t.data[i * 6 + 3]! }))))
     this.root.add(city)
     this.details = details
     this.dirty = true
@@ -243,6 +254,13 @@ export class CityScene {
   /** Everything that needs no new models: roads, snow, weather, water and the night. */
   style(options: StyleOptions): void {
     this.options = options
+    const { kind, degree } = options.fantasy, fey = new THREE.Color(LOOKS[kind].light), bright = (c: THREE.Color) => c.r * 0.3 + c.g * 0.59 + c.b * 0.11
+    /** Another colour of the same brightness: the eye sees green and violet light as stronger. */
+    const tinted = (r: number, g: number, b: number, much: number) => { const warm = new THREE.Color(r, g, b), c = warm.clone().lerp(fey, degree * much); return c.multiplyScalar((bright(warm) / bright(c)) * (1 - 0.25 * degree)) }
+    this.lamps.tint = tinted(1, 0.6, 0.27, 0.8)
+    const fire = tinted(1, 0.68, 0.34, 0.8)
+    this.things.fire.value.set(fire.r, fire.g, fire.b)
+    this.material('glass').emissive.set('#ffb35c').lerp(fey, degree * 0.55)
     this.air.set(options.weather, this.effects.clouds)
     this.sea.style(options, this.air.rain)
     this.flood()

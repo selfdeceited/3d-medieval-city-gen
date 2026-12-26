@@ -323,4 +323,4 @@ class Room {
 }
 
 /** Trunks and bushes, which things keep away from. */
-export const trunksOf = (trees: readonly TreeBatch[]): Circle[] => trees.flatMap(({ kind, data }) => Array.from({ length: data.length / 6 }, (_, i): Circle => ({ at: [data[i * 6]!, data[i * 6 + 1]!], r: kind === 'bush' ? data[i * 6 + 3]! * 0.42 : 0.35 })))
+export const trunksOf = (trees: readonly TreeBatch[]): Circle[] => trees.flatMap(({ kind, data }) => Array.from({ length: data.length / 6 }, (_, i): Circle => ({ at: [data[i * 6]!, data[i * 6 + 1]!], r: kind === 'bush' ? data[i * 6 + 3]! * 0.42 : kind === 'giant' ? data[i * 6 + 3]! * 0.12 : 0.35 })))
