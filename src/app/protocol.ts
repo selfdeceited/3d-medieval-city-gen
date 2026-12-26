@@ -23,6 +23,8 @@ export interface CityInfo {
   radius: number
   roadWidth: number
   citadel: boolean
+  /** The map names its side streets, so steep ones can have steps. */
+  lanes: boolean
   /** Open water with tides, and any water at all. */
   sea: boolean
   wet: boolean

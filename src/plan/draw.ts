@@ -1,10 +1,11 @@
-import { add, scale, unit, type Pt } from '../core/geom.ts'
+import { add, scale, sub, unit, type Pt } from '../core/geom.ts'
+import { flightsOf, USUAL_STAIRS, type Flight } from '../core/stairs.ts'
 import { heartOf, type District } from './districts.ts'
 import type { Fabric } from './fabric.ts'
 import { contours } from './field.ts'
 import type { Plan } from './plan.ts'
 import { simplify, walkLine, type Shape } from './poly.ts'
-import { isMain, WIDTH } from './roads.ts'
+import { isMain, WIDTH, type RoadKind } from './roads.ts'
 
 const f = (v: number) => String(Math.round(v * 10) / 10)
 const move = (l: readonly Pt[], closed = false) => `M${l.map(p => `${f(p[0])} ${f(-p[1])}`).join('L')}${closed ? 'Z' : ''}`
@@ -46,6 +47,11 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
     const ways = new Map<number, string>()
     for (const l of fabric.lanes) { const w = Math.round(l.width * 10) / 10; ways.set(w, (ways.get(w) ?? '') + move(l.line)) }
     for (const [w, d] of ways) path(d, `fill="none" stroke="#fbf6e6" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`)
+    // Steep lanes will have steps.
+    const narrow = p.roads.filter(r => r.kind === 'lane'), lines = (l: readonly { kind: RoadKind; line: Pt[] }[]) => l.map(r => ({ pts: r.line, width: WIDTH[r.kind] }))
+    const flights = flightsOf([...lines(narrow), ...fabric.lanes.map(l => ({ pts: l.line, width: l.width }))], lines(p.roads.filter(r => r.kind !== 'lane')), (x, y) => g.read(site.height, [x, y]), USUAL_STAIRS)
+    const treads = ({ pts, width }: Flight) => pts.flatMap((q, i) => { if (i % 2 || !pts[i + 1]) return []; const d = unit(sub(pts[i + 1]!, q)), n: Pt = [-d[1] * width * 0.42, d[0] * width * 0.42]; return [move([add(q, n), sub(q, n)])] })
+    path(flights.flatMap(treads).join(''), 'fill="none" stroke="#7c5a3a" stroke-width=".7" class="stairs"')
     if (labels) path(fabric.lots.map(l => move(l.ring, true)).join(''), 'fill="none" stroke="#7c6547" stroke-opacity=".45" stroke-width=".5"')
   }
   for (const r of p.roads) if (isMain(r)) path(move(r.line), `fill="none" stroke="#fbf6e6" stroke-width="${WIDTH[r.kind]}" stroke-linecap="round" stroke-linejoin="round"`)

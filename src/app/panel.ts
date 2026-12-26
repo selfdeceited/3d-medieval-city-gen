@@ -1,6 +1,7 @@
 import type { Edits } from '../core/edits.ts'
 import { countEdits } from '../core/edits.ts'
 import { CHOICES, defaultOptions, landHeight, landRange, NATURAL, PRESETS, type LandShape, type Paving, type StyleOptions } from '../core/options.ts'
+import { NO_STAIRS } from '../core/stairs.ts'
 import { degreeTitle } from '../core/fantasy.ts'
 import { GROUP_TITLES, KINDS, type Kind, type KindGroup } from '../core/trades.ts'
 import { thingPanel, type ThingActions } from './thingPanel.ts'
@@ -111,7 +112,7 @@ export interface PanelActions extends ThingActions {
 }
 export interface Panel {
   /** A city without a citadel has no castle hill. */
-  city: (info: { citadel: boolean; radius: number; sea: boolean; wet: boolean; flow: unknown }) => void
+  city: (info: { citadel: boolean; lanes: boolean; radius: number; sea: boolean; wet: boolean; flow: unknown }) => void
   /** Shows options that came from a file. */
   show: (o: StyleOptions) => void
   /** Number of buildings of each kind in the city now. */
@@ -147,6 +148,7 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
     [share('land.steep', 'Крутизна замкового холма'), () => citadel],
     [share('environment.relief', 'Мелкие холмы'), () => true],
   ] as [Control, () => boolean][]).map(([c, when]) => [form.control(c), when]), noCastle = el('p', { className: 'note' }, 'В этом городе нет цитадели, поэтому холма под замком тоже нет.')
+  const stairs = form.control({ kind: 'slider', path: 'roads.stairs', label: 'Лестницы на улочках круче', step: 0.02, show: v => (v >= NO_STAIRS ? 'нет' : percent(v)) })
   const showLand = () => { for (const [row, when] of land) row.hidden = !when(); noCastle.hidden = citadel }
   const water: [HTMLElement, () => boolean][] = ([
     [factor('water.flow', 'Скорость течения'), () => wet.flow],
@@ -168,6 +170,7 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
     { kind: 'choice', path: 'grade', label: 'Цвет картинки', items: GRADES },
   ] as Control[]).map(c => look.control(c))
   const extra: Record<string, () => (Node | string)[]> = {
+    roads: () => [stairs],
     fantasy: () => [el('p', { className: 'note' }, 'Накладывается на любой стиль. До 30% меняются в основном цвета, до 60% дома и башни, дальше появляются чудеса. Сказочных предметов на улицах тоже становится больше.')], trades: () => [found], things: () => things.root, land: () => [...land.map(([row]) => row), noCastle], water: () => [...water.map(([row]) => row), waterNote],
   }
   const buttons = PRESETS.map(p => el('button', { type: 'button', onclick: () => { preset = p; useOptions({ ...p.options, seed: options.seed, things: options.things, land: options.land, night: options.night, weather: options.weather, water: options.water, fantasy: options.fantasy }) } }, p.title)), hint = el('p', { className: 'preset-hint' })
@@ -189,7 +192,7 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
   showGraphics()
 
   return {
-    city: info => { ({ citadel, radius } = info); wet = { sea: info.sea, wet: info.wet, flow: !!info.flow }; showLand(); showWater() },
+    city: info => { ({ citadel, radius } = info); wet = { sea: info.sea, wet: info.wet, flow: !!info.flow }; stairs.hidden = !info.lanes; showLand(); showWater() },
     set: (path, value) => { write(options, path, value); form.refresh(); emit() },
     show: o => { options = structuredClone(o); preset = presetOf(o) ?? preset; refresh() },
     count: (kinds, placed) => {

@@ -7,6 +7,7 @@ import { buildBridges } from './bridges.ts'
 import { buildFences } from './fences.ts'
 import { obstaclesOf } from './obstacles.ts'
 import { buildPiers, buildProps } from './props.ts'
+import { buildStairs } from './stairs.ts'
 import { plantTrees } from './trees.ts'
 import { buildWalls } from './walls.ts'
 import { buildWonders } from './wonders.ts'
@@ -17,6 +18,7 @@ export function buildEnvironment(city: City, ground: Ground, options: StyleOptio
   buildFences(city, ground, options, sink)
   buildBridges(city, ground, options, sink)
   buildPiers(city, ground, sink)
+  buildStairs(city, ground, options, sink)
   buildProps(city, ground, options, sink)
   const { trees, posts } = buildWonders(city, ground, options, sink, obstacles)
   return [...plantTrees(city, ground, options, obstacles, posts), ...trees]

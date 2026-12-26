@@ -1,6 +1,6 @@
 import type { Box, Pt, Ring } from './geom.ts'
 
-export interface Line { pts: readonly Pt[]; width: number }
+export interface Line { pts: readonly Pt[]; width: number; /** A side lane too narrow for carts. */ foot?: boolean }
 
 /** Geometry read from an MFCG export. Rings are normalised to counter-clockwise. */
 export interface RawCity {

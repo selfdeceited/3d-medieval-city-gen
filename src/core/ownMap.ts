@@ -45,13 +45,14 @@ export function readMap(v: unknown, name: string, fail: (reason: string) => neve
     }
   })
   const bridges = list(own, 'bridges').map((b): Bridge => (isObject(b) ? { path: points(b.path, 'bridges', 2), width: num(b.width, 'bridges', 1, 60), kind: b.kind === 'foot' ? 'foot' : 'road' } : fail('Карта города повреждена: bridges.')))
+  const lanes = lines(own, 'lanes')
   const size = (k: string, d: number) => (v[k] === undefined ? d : num(v[k], k, 0.5, 1000))
   return {
     name, version: String(v.version), roadWidth: size('roadWidth', 8), riverWidth: size('riverWidth', 30), wallThickness: size('wallThickness', 8.8), towerRadius: size('towerRadius', 8),
     roads: lines(v, 'roads'), rivers: lines(v, 'rivers'), planks: lines(v, 'planks'), buildings, prisms: rings(v, 'prisms'), squares: rings(v, 'squares'), greens: rings(v, 'greens'), fields: rings(v, 'fields'), trees: list(v, 'trees').map(p => at(p, 'trees')), districts, water: list(v, 'water').map(r => points(r, 'water', 3)),
     walls: list(v, 'walls').map(w => (isObject(w) ? { ring: ring(w.ring, 'walls'), width: num(w.width, 'walls', 0.5, 50) } : fail('Карта города повреждена: walls.'))),
     given: {
-      roles, fronts: whole(own, 'fronts', n, -1, i => buildings[i]!.length - 1), homes: whole(own, 'homes', n, -1, () => districts.length - 1), lanes: lines(own, 'lanes'), yards: rings(own, 'yards'), closes: rings(own, 'closes'),
+      roles, fronts: whole(own, 'fronts', n, -1, i => buildings[i]!.length - 1), homes: whole(own, 'homes', n, -1, () => districts.length - 1), lanes: list(own, 'lanes').map((l, i) => { const foot = isObject(l) ? l.foot : undefined; return { ...lanes[i]!, ...(typeof foot === 'boolean' ? { foot } : {}) } }), yards: rings(own, 'yards'), closes: rings(own, 'closes'),
       fences: list(own, 'fences').map(f => (isObject(f) ? { pts: points(f.pts, 'fences', 2), stone: f.stone === true } : fail('Карта города повреждена: fences.'))),
       circuits, bridges, piers: lines(own, 'piers'), citadel: own.citadel === null ? null : ring(own.citadel, 'citadel'), centre: at(own.centre, 'centre'),
       land: { x0: num(land.x0, 'land'), y0: num(land.y0, 'land'), cell: num(land.cell, 'land', 0.5, 200), nx, ny, heights: Float32Array.from(heights, h => num(h, 'heights', -500, 5000)) },

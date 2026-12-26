@@ -29,7 +29,7 @@ export function mapOf(p: Plan, name: string, w: Fabric = weave(p)): OwnMap {
     districts: p.districts.map(d => ({ name: `${TITLES[d.kind]} ${d.id}`, ring: pieces(d.shape).sort((a, b) => areaOf(b) - areaOf(a))[0]![0]! })),
     given: {
       roles: w.houses.map(h => h.role), fronts: w.houses.map(h => h.front), homes: w.houses.map(h => id.get(h.district) ?? -1),
-      lanes: [...p.roads.filter(r => !isMain(r)).map(r => ({ pts: r.line, width: WIDTH[r.kind] })), ...w.lanes.map(l => ({ pts: l.line, width: l.width }))],
+      lanes: [...p.roads.filter(r => !isMain(r)).map(r => ({ pts: r.line, width: WIDTH[r.kind], foot: r.kind === 'lane' })), ...w.lanes.map(l => ({ pts: l.line, width: l.width, foot: true }))],
       yards: w.lots.filter(l => signedArea(l.ring) - (l.house < 0 ? 0 : signedArea(w.houses[l.house]!.ring)) > 25).map(l => l.ring), closes: w.closes, fences: fencesOf(p, w),
       circuits: [...(castle ? [castle] : []), ...circuitsOf(p)], bridges: p.bridges.map(b => ({ path: b.line, width: b.width, kind: 'road' })), piers, citadel: p.castle, centre: p.anchors.market, land,
     },
