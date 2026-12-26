@@ -1,0 +1,56 @@
+import { dist, type Pt } from '../core/geom.ts'
+import { hectares } from './brief.ts'
+import type { Plan } from './plan.ts'
+import { areaOf, band, common, crossings, cut, edgeDistance, inShape, join, lengthOf, walkLine } from './poly.ts'
+import { WIDTH } from './roads.ts'
+import { SETBACK } from './site.ts'
+
+/** Everything that is wrong with a plan, in plain words. An empty list means a sound skeleton. */
+export function faults(p: Plan): string[] {
+  const out: string[] = [], { site, brief, roads } = p, { grid: g } = site, now = p.stages.at(-1) ?? []
+  if (!now.length) return ['Города нет']
+  const norm = hectares(brief.population), off = p.facts.hectares / norm
+  if (off < 0.75 || off > 1.25) out.push(`Площадь ${p.facts.hectares.toFixed(0)} га вместо ${norm.toFixed(0)}`)
+  const trade = roads.filter(r => r.kind === 'trade')
+  if (!trade.length) out.push('Нет въезда')
+  if (brief.entries && trade.length < brief.entries && !p.issues.some(i => i.what === 'entry')) out.push(`Въездов ${trade.length} вместо ${brief.entries}`)
+  // Every road leads to the market through the roads it joins.
+  const market = p.market, open = roads.filter(r => r.kind !== 'street' && r.kind !== 'ring'), reached = new Set(open.filter(r => inShape(r.line.at(-1)!, [market]) || edgeDistance(r.line.at(-1)!, [market]) < 1))
+  for (let more = true; more;) { more = false; for (const r of open) if (!reached.has(r) && [...reached].some(o => edgeOf(r.line.at(-1)!, o.line) < 1)) { reached.add(r); more = true } }
+  if (reached.size < open.length) out.push(`Дорог без связи с рынком: ${open.length - reached.size}`)
+  for (const r of open) for (const q of walkLine(r.line, 5)) {
+    if (g.read(site.sea, q) < 0) { out.push(`Дорога в море у ${q.map(Math.round).join()}`); break }
+    if (site.river && g.read(site.bank, q) < -1 && !p.bridges.some(b => edgeOf(q, b.line) < b.width + 6)) { out.push(`Дорога в реке без моста у ${q.map(Math.round).join()}`); break }
+  }
+  if (p.bridges.some(b => b.line.some(e => g.read(site.bank, e) < 0))) out.push('Мост кончается в воде')
+  if (brief.walls !== 'none') {
+    // Outside the walls a road may touch the town only at a gate or at an open quay.
+    for (const w of p.walls) for (const r of open) for (const h of crossings(r.line, w.line)) if (!p.gates.some(o => dist(o.at, h.at) < 46)) out.push(`Дорога идёт сквозь стену у ${h.at.map(Math.round).join()}`)
+    const ends = p.walls.flatMap(w => [w.line[0]!, w.line.at(-1)!]), near = (q: Pt) => g.read(site.sea, q) < 45 || g.read(site.bank, q) < 45 || (!!p.castle && edgeDistance(q, [p.castle]) < 6)
+    for (const q of ends) if (!near(q) && ends.filter(o => dist(o, q) < 3).length < 2) out.push(`Стена обрывается у ${q.map(Math.round).join()}`)
+    if (!p.gates.length) out.push('Нет ворот')
+    for (const [i, a] of p.gates.entries()) for (const b of p.gates.slice(i + 1)) if (dist(a.at, b.at) < 45) out.push('Ворота слишком близко')
+  }
+  if (brief.epochs > 1) {
+    if (p.stages.length < brief.epochs) out.push('Потеряна эпоха роста')
+    // In a hamlet the first wall was a fence around a few yards.
+    if (brief.walls !== 'none' && brief.population >= 1000 && !p.rings.length) out.push('Не видно прежней стены')
+  }
+  const inTown = p.districts.filter(d => d.kind !== 'suburb'), sum = inTown.reduce((s, d) => s + d.area, 0), river = site.river ? band(site.river.line, site.river.width + 2 * SETBACK) : []
+  const cover = join(...inTown.map(d => d.shape), [market], p.castle ? [p.castle] : [], river, ...roads.map(r => band(r.line, WIDTH[r.kind] + 1, true)), ...p.rings.map(r => band(r, WIDTH.ring + 1, true)))
+  const bare = areaOf(cut(now, cover)) / areaOf(now)
+  if (bare > 0.004) out.push(`Без района ${(bare * 100).toFixed(1)}% города`)
+  if (areaOf(join(...p.districts.map(d => d.shape))) < 0.999 * p.districts.reduce((s, d) => s + d.area, 0)) out.push('Районы накладываются')
+  if (sum <= 0) out.push('Нет районов')
+  if (new Set(p.districts.map(d => d.id)).size < p.districts.length) out.push('Номера районов повторяются')
+  if (p.castle) {
+    if (areaOf(common([p.castle], site.water)) > 1) out.push('Замок в воде')
+    if (areaOf(common([p.castle], [market])) > 1) out.push('Замок на рынке')
+  }
+  if (areaOf(common([market], site.water)) > 1) out.push('Рынок в воде')
+  if (brief.harbour && site.water.length && !p.harbour && !p.issues.some(i => i.what === 'harbour')) out.push('Нет гавани')
+  if (p.harbour && !p.harbour.piers.length) out.push('Гавань без причалов')
+  if (lengthOf(p.market, true) < 60) out.push('Рынок слишком мал')
+  return out
+}
+const edgeOf = (p: Pt, l: readonly Pt[]): number => { let m = Infinity; for (let i = 1; i < l.length; i++) { const a = l[i - 1]!, b = l[i]!, dx = b[0] - a[0], dy = b[1] - a[1], q = dx * dx + dy * dy, t = q ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / q)) : 0; m = Math.min(m, Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)) } return m }

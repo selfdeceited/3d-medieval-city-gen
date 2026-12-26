@@ -483,6 +483,32 @@ await Promise.all([
     })
     check('music sounds evenly, without clipping or clicks', heard.bad === 0 && heard.peak < 0.9 && heard.step < 0.12 && Math.min(...heard.part) > 0.01, `peak ${heard.peak.toFixed(2)}, step ${heard.step.toFixed(3)}, rms ${heard.part.map(v => v.toFixed(3)).join(' ')}`)
   }),
+  scenario('plans', async ({ page }) => {
+    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { await page.evaluate(() => { document.body.dataset.ready = '' }); await action(); await ready() }, cards = () => page.locator('.variant .picture svg').count()
+    await page.click('#open-city'); await page.click('a[href="/plan.html"]')
+    await ready()
+    check('the dialog leads to six plans', await cards() === 6)
+    const first = await page.locator('.variant .picture').first().innerHTML()
+    await changed(() => page.selectOption('#site', 'cape'))
+    check('another site gives other plans', await cards() === 6 && await page.locator('.variant .picture').first().innerHTML() !== first && page.url().includes('site=cape'))
+    await page.screenshot({ path: `${out}/plans.png` })
+    await changed(() => page.locator('.variant').nth(2).click())
+    const picture = () => page.locator('#one .picture').innerHTML(), shown = await picture(), text = await page.textContent('#one')
+    check('a plan opens with its numbers', /Население8.000/.test(text) && /Площадь\d+ га/.test(text) && await page.locator('.districts li').count() > 5)
+    await page.hover('.districts li:first-child')
+    check('a district is marked on the plan', await page.locator('#one .marked').count() === 1)
+    await page.mouse.move(5, 5)
+    await page.screenshot({ path: `${out}/plan.png` })
+    await page.reload(); await ready()
+    check('the address opens the same plan', await picture() === shown)
+    await changed(() => page.selectOption('#site', 'plain'))
+    await changed(() => page.selectOption('#harbour-side', 'n'))
+    check('a condition that cannot be met is named', (await page.textContent('.issues')).includes('Гавань'), await page.textContent('.issues'))
+    await changed(() => page.click('#one button'))
+    check('and on the sheet', await cards() === 6 && await page.locator('.variant .issue').count() === 6)
+    await page.goto(`${base}plan.html?site=moon`); await ready()
+    check('a wrong address is explained', (await page.textContent('#fault')).includes('moon') && await cards() === 6)
+  }),
   scenario('atmosphere', async ({ page, rebuilt, built }) => {
     const hour = h => page.locator('#hour').evaluate((e, h) => { e.value = h; e.dispatchEvent(new Event('input')) }, String(h)), /** Frames are slow while many pages run, so count them as well. */
       later = async () => { await page.waitForTimeout(300); await page.evaluate(async () => { for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame) }) }

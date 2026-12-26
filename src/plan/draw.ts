@@ -1,0 +1,74 @@
+import { add, scale, unit, type Pt } from '../core/geom.ts'
+import { contours } from './field.ts'
+import type { Plan } from './plan.ts'
+import { areaOf, pieces, simplify, walkLine, type Shape } from './poly.ts'
+import { WIDTH } from './roads.ts'
+
+const f = (v: number) => String(Math.round(v * 10) / 10)
+const move = (l: readonly Pt[], closed = false) => `M${l.map(p => `${f(p[0])} ${f(-p[1])}`).join('L')}${closed ? 'Z' : ''}`
+const fill = (s: Shape) => s.map(r => move(r, true)).join('')
+const TINT = { old: '#c9a27c', new: '#dcc3a0', harbour: '#a9b5b0', suburb: '#d5cba6' } as const
+
+export interface DrawOptions { /** Numbers of districts, scale bar and names. */ labels: boolean }
+
+/** The plan as an SVG picture, north up. Knows nothing about the page, so that a server can use it too. */
+export function drawPlan(p: Plan, { labels }: DrawOptions): string {
+  const { site } = p, { grid: g } = site, h = Math.min(g.half - 4, site.R * 1.95 + 60), out: string[] = [], thick = Math.max(3.5, site.R / 95)
+  const path = (d: string, attrs: string) => { if (d) out.push(`<path d="${d}" ${attrs}/>`) }
+  out.push(`<rect x="${-h}" y="${-h}" width="${2 * h}" height="${2 * h}" fill="#e4e0c4"/>`)
+  // Lines of equal height, closer where it is steep.
+  let low = Infinity, high = -Infinity
+  for (const v of site.height) { if (v > 0.5) low = Math.min(low, v); high = Math.max(high, v) }
+  const step = high - low > 60 ? 10 : high - low > 24 ? 5 : 2.5
+  for (let v = Math.ceil(low / step) * step; v < high; v += step) path(contours(g, site.height, v).map(r => move(simplify(r, 1.5, true), true)).join(''), `fill="#a98c55" fill-opacity="${high - low > 24 ? 0.16 : 0.07}" stroke="#7d6c43" stroke-opacity=".6" stroke-width="${f(thick * 0.18)}"`)
+  path(fill(site.water), `fill="#9dbac4" stroke="#54727d" stroke-width="${f(thick * 0.35)}"`)
+  // Cliffs get strokes down to the water.
+  const ticks: string[] = []
+  if (!site.river) for (const ring of site.water) for (const q of walkLine([...ring, ring[0]!], thick * 1.9)) {
+    if (g.read(site.cliff, q) < 0.45 || Math.max(Math.abs(q[0]), Math.abs(q[1])) > g.half - 8) continue
+    const d = unit([g.read(site.sea, [q[0] + 6, q[1]]) - g.read(site.sea, [q[0] - 6, q[1]]), g.read(site.sea, [q[0], q[1] + 6]) - g.read(site.sea, [q[0], q[1] - 6])])
+    ticks.push(move([q, add(q, scale(d, thick * (ticks.length % 2 ? 1.7 : 2.6)))]))
+  }
+  path(ticks.join(''), `fill="none" stroke="#5b5240" stroke-width="${f(thick * 0.32)}"`)
+  for (const s of p.stages.slice(-1)) path(fill(s), 'fill="#f3ead2" fill-opacity=".85"')
+  if (site.river) path(fill(site.water), 'fill="#9dbac4"')
+  for (const d of p.districts) path(fill(d.shape), `fill="${TINT[d.kind]}" stroke="#7c6547" stroke-width="${f(thick * 0.16)}" fill-opacity=".78" data-district="${d.id}"`)
+  for (const r of p.roads) if (r.kind !== 'street' && r.kind !== 'ring') path(move(r.line), `fill="none" stroke="#fbf6e6" stroke-width="${WIDTH[r.kind]}" stroke-linecap="round" stroke-linejoin="round"`)
+  for (const r of p.roads) if (r.kind === 'trade') path(move(r.line), `fill="none" stroke="#a08a62" stroke-width="${f(thick * 0.14)}" stroke-dasharray="${f(thick * 1.4)} ${f(thick)}"`)
+  for (const b of p.bridges) path(move(b.line), `fill="none" stroke="#6b5a40" stroke-width="${b.width + 3}"`), path(move(b.line), `fill="none" stroke="#efe4c8" stroke-width="${b.width - 1}"`)
+  for (const q of p.harbour?.piers ?? []) path(move(q), `fill="none" stroke="#6b5a40" stroke-width="${f(Math.max(5, thick * 0.8))}"`)
+  path(move(p.market, true), `fill="#fffaf0" stroke="#7c6547" stroke-width="${f(thick * 0.25)}"`)
+  for (const r of p.remains) path(move(r), `fill="none" stroke="#5d5140" stroke-width="${f(thick * 0.6)}"`)
+  for (const w of p.walls) path(move(w.line), `fill="none" stroke="#33302b" stroke-width="${f(thick)}" stroke-linejoin="round"`)
+  if (p.castle) path(move(p.castle, true), `fill="#8a7d6b" stroke="#33302b" stroke-width="${f(thick)}" stroke-linejoin="round"`)
+  const dot = (q: Pt, r: number, c: string) => out.push(`<circle cx="${f(q[0])}" cy="${f(-q[1])}" r="${f(r)}" fill="${c}"/>`)
+  for (const t of p.towers) dot(t, thick * 0.95, '#33302b')
+  for (const o of p.gates) { const n: Pt = [-o.out[1], o.out[0]]; for (const s of [-1, 1]) dot(add(o.at, scale(n, s * (WIDTH.trade / 2 + thick * 0.6))), thick * 1.25, '#8c2f22') }
+  if (labels) {
+    const size = f(thick * 4.2), text = (q: Pt, s: string, extra = '') => out.push(`<text x="${f(q[0])}" y="${f(-q[1])}" font-size="${size}" text-anchor="middle" dominant-baseline="central" ${extra}>${s}</text>`)
+    out.push(`<g font-family="Constantia, Georgia, serif" fill="#3a2f22" stroke="#f3ead2" stroke-width="${f(thick * 0.9)}" paint-order="stroke" stroke-linejoin="round">`)
+    for (const d of p.districts) text(inside(d.shape), d.id)
+    const c = p.castle?.reduce((s, q): Pt => [s[0] + q[0] / p.castle!.length, s[1] + q[1] / p.castle!.length], [0, 0] as Pt)
+    if (c) text(c, 'Замок')
+    text(p.market.reduce((s, q): Pt => [s[0] + q[0] / 4, s[1] + q[1] / 4], [0, 0] as Pt), 'Рынок')
+    if (p.harbour) text(add(p.harbour.at, scale(p.harbour.out, thick * 11)), 'Гавань')
+    out.push('</g>')
+    const bar = [50, 100, 200, 500, 1000].find(v => v > h * 0.28) ?? 1000, x = -h * 0.95, y = h * 0.95
+    out.push(`<g stroke="#33302b" stroke-width="${f(thick * 0.4)}"><path d="M${f(x)} ${f(y - thick)}v${f(thick)}h${bar}v${f(-thick)}" fill="none"/></g><text x="${f(x + bar / 2)}" y="${f(y - thick * 2.4)}" font-size="${size}" text-anchor="middle" fill="#33302b" font-family="Constantia, Georgia, serif">${bar} м</text>`)
+    out.push(`<g transform="translate(${f(h * 0.9)} ${f(-h * 0.88)})" fill="#33302b"><path d="M0 ${f(-thick * 5)}L${f(thick * 1.6)} ${f(thick * 2)}L0 ${f(thick * 0.6)}L${f(-thick * 1.6)} ${f(thick * 2)}Z"/><text y="${f(-thick * 7.5)}" font-size="${size}" text-anchor="middle" dominant-baseline="central" font-family="Constantia, Georgia, serif">С</text></g>`)
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${f(-h)} ${f(-h)} ${f(2 * h)} ${f(2 * h)}">${out.join('')}</svg>`
+}
+
+/** A point well inside the biggest part, for a label. */
+function inside(s: Shape): Pt {
+  const [ring] = pieces(s).sort((a, b) => areaOf(b) - areaOf(a))[0]!, r = ring!, ys = r.map(p => p[1]), lo = Math.min(...ys), hi = Math.max(...ys)
+  let best = r[0]!, wide = -1
+  for (const t of [0.35, 0.42, 0.5, 0.58, 0.65]) {
+    const y = lo + (hi - lo) * t, xs: number[] = []
+    r.forEach((p, i) => { const q = r[(i + 1) % r.length]!; if (p[1] > y !== q[1] > y) xs.push(p[0] + ((q[0] - p[0]) * (y - p[1])) / (q[1] - p[1])) })
+    xs.sort((a, b) => a - b)
+    for (let i = 0; i + 1 < xs.length; i += 2) if (xs[i + 1]! - xs[i]! > wide) { wide = xs[i + 1]! - xs[i]!; best = [(xs[i]! + xs[i + 1]!) / 2, y] }
+  }
+  return best
+}

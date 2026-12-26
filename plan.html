@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Планы городов</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <aside>
+      <header>
+        <h1>Планы городов</h1>
+        <p>Каркас: земля, дороги, стены и районы. Улиц внутри районов и домов пока нет.</p>
+      </header>
+      <form id="brief" novalidate></form>
+      <a class="button" href="/">Открыть 3D-город</a>
+    </aside>
+    <main>
+      <section id="sheet" aria-label="Варианты плана"></section>
+      <section id="one" aria-label="Выбранный план" hidden></section>
+      <p id="fault" role="alert"></p>
+    </main>
+    <script type="module" src="/src/app/plans.ts"></script>
+  </body>
+</html>
