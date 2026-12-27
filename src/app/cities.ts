@@ -7,7 +7,7 @@ import type { Job, MapAnswer } from './plans.worker.ts'
 import type { FetchedCity } from '../server/bridge.ts'
 
 /** `project` holds the saved settings when a project file was opened. */
-export interface Source { name: string; text: string; seed?: number; project?: Project; /** How a town made from sources wants to look. */ look?: TownLook }
+export interface Source { name: string; text: string; seed?: number; project?: Project; /** How a town made from sources wants to look. */ look?: TownLook; /** Buildings of its plan, see `Given`. */ halls?: { at: readonly [number, number]; turn: number; model?: string; name?: string }[] }
 
 export const SAMPLES = [
   { file: 'blackgrove', title: 'Blackgrove, 58 зданий' },
@@ -34,7 +34,7 @@ export function fromPlan(text: string, name: string): Promise<Source> {
     let brief: Brief
     try { brief = readBrief(JSON.parse(text)) } catch (e) { no(new Error(e instanceof BriefError ? `План из адреса не подходит. ${e.message}` : 'План в адресе записан с ошибкой.')); return }
     const worker = new Worker(new URL('./plans.worker.ts', import.meta.url), { type: 'module' })
-    worker.onmessage = (e: MessageEvent<MapAnswer>) => { worker.terminate(); if ('error' in e.data) no(new Error(e.data.error)); else ok({ name, text: e.data.map, seed: brief.seed }) }
+    worker.onmessage = (e: MessageEvent<MapAnswer>) => { worker.terminate(); if ('error' in e.data) no(new Error(e.data.error)); else ok({ name, text: e.data.map, seed: brief.seed, ...(e.data.halls ? { halls: e.data.halls } : {}) }) }
     worker.onerror = e => { worker.terminate(); no(new Error(`План построить не удалось: ${e.message}`)) }
     worker.postMessage({ key: '', brief, map: name } satisfies Job)
   })

@@ -119,7 +119,7 @@ describe('towns through MCP', () => {
   })
 
   it('digs canals from the conditions and on request', async () => {
-    const r = await call('make_towns', { name: 'Каналы', conditions: { ...small, canals: [{ line: [[-150, 60], [0, 65], [150, 60]], width: 10 }] } }), town = /\bt\d+\b/.exec(r.text)![0]
+    const r = await call('make_towns', { name: 'Каналы', seed: 7, conditions: { ...small, canals: [{ line: [[-150, 60], [0, 65], [150, 60]], width: 10 }] } }), town = /\bt\d+\b/.exec(r.text)![0]
     expect(r.bad).toBe(false)
     expect(frames[0]!.svg).toContain('<svg')
     const more = await call('change_town', { town, edits: [{ do: 'add', kind: 'canal', line: [[-150, -140], [0, -145], [150, -140]] }] })
@@ -129,7 +129,7 @@ describe('towns through MCP', () => {
 
   it('takes main streets and the border from a map', async () => {
     const { population: _, ...rest } = small as { population?: number }
-    const r = await call('make_towns', { name: 'По карте', conditions: { ...rest, outline: [[[-260, -200], [260, -180], [280, 190], [-240, 210]]], avenues: [{ line: [[-250, 0], [0, 10], [270, 0]], width: 10 }] } }), town = /\bt\d+\b/.exec(r.text)![0]
+    const r = await call('make_towns', { name: 'По карте', seed: 7, conditions: { ...rest, outline: [[[-260, -200], [260, -180], [280, 190], [-240, 210]]], avenues: [{ line: [[-250, 0], [0, 10], [270, 0]], width: 10 }] } }), town = /\bt\d+\b/.exec(r.text)![0]
     expect(r.bad, r.text).toBe(false)
     const seen = await call('look_at_towns', { towns: [town] })
     expect(seen.text).toMatch(/avenue:0 {2}Главная улица.*ширина 10 м.*avenue:0:0 \[/)
@@ -139,6 +139,19 @@ describe('towns through MCP', () => {
     const { brief } = await new Towns(folder).get(town)
     expect(brief.avenues!.map(a => a.width)).toEqual([10, 6])
     expect(brief.outline![0]![2]).toEqual([330, 230])
+  })
+
+  it('keeps ground for a building of the library, with the size of its model', async () => {
+    const made = await call('make_model', { name: 'town hall', title: 'Ратуша', sort: 'building', parts: [{ shape: 'box', skin: 'stone', colour: '#cccccc', size: [18, 26, 9] }, { shape: 'door', at: [9, 0, 0], size: [1.4, 2.4] }] }), model = /[a-z0-9-]+-[a-z0-9]{4}/.exec(made.text)![0]
+    const square = [[-60, -40], [60, -40], [60, 40], [-60, 40]], r = await call('make_towns', { name: 'С ратушей', seed: 7, conditions: { ...small, pins: [{ what: 'market', at: [0, 0] }], squares: [square], halls: [{ at: [-35, 0], model }] } }), town = /\bt\d+\b/.exec(r.text)![0]
+    expect(r.bad, r.text).toBe(false)
+    expect(r.text).toMatch(/square:0 {2}Площадь/)
+    expect(r.text).toMatch(new RegExp(`hall:0 {2}Ратуша.*(18|19) × 26 м, лицом на 0°, модель ${model}`))
+    const more = await call('change_town', { town, edits: [{ do: 'add', kind: 'hall', at: [120, 60], hall: { model, name: 'Вторая' } }, { do: 'set', key: 'hall:0', to: { turn: 90 } }] })
+    expect(more.bad, more.text).toBe(false)
+    expect((await new Towns(folder).get(town)).brief.halls!.map(h => [h.name, h.turn])).toEqual([['Ратуша', 90], ['Вторая', undefined]])
+    expect((await call('change_town', { town, edits: [{ do: 'add', kind: 'hall', at: [0, 100], hall: { model: 'no-such-one' } }] })).bad).toBe(true)
+    await new Models(join(folder, 'models')).remove(model)
   })
 
   it('shows a part of a town larger', async () => {

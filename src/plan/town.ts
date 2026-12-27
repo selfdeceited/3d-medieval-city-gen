@@ -9,6 +9,7 @@ import { areaOf, band, common, crossings, cut, edgeDistance, grow, inShape, join
 import { isMain, type Road } from './roads.ts'
 import { wholeIsles } from './canals.ts'
 import { drawnTown } from './outline.ts'
+import { absorb, inTown, type Hall, type Plazas } from './plazas.ts'
 import { SETBACK, shoreGap, type Site } from './site.ts'
 import { overRivers, type WaterGate } from './watergate.ts'
 
@@ -26,6 +27,7 @@ export interface Town {
   market: Ring
   /** Squares of the other markets. */
   squares: Ring[]
+  halls: Hall[]
   walls: Wall[]
   towers: Pt[]
   gates: Gate[]
@@ -61,7 +63,7 @@ function spread(site: Site, nucleus: Nucleus, { market, castle, harbours, nuclei
   }).cost
 }
 
-export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], brief: Brief, keep: Castle | null): Town {
+export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], brief: Brief, keep: Castle | null, plazas: Plazas): Town {
   const { grid: g, R, sea, firm, streams } = site, { market: heart, nuclei } = anchors
   const dry = g.make((_x, _y, k) => (sea[k]! > 0 && site.stream[k]! > 0 ? 1 : 0))
   const castle = keep?.ring ?? null, drawn = brief.outline ? drawnTown(site, brief.outline) : null, outside = !drawn && brief.walls !== 'none' && brief.population >= 1500 ? 0.09 : 0
@@ -145,7 +147,10 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
   }
   const shares = sharesOf(brief.epochs, new Rng(brief.seed, 16)), last = shares.length
   if (drawn?.length) reachAt(last)
-  const now = drawn?.length ? drawn : hold(cover(target * (1 - outside), last)), court = keep ? [forecourt(keep)] : [], facing = areaOf(common(court, now)) > 1
+  const wanted = [...plazas.squares, ...plazas.yards]
+  /** Squares and the houses around them belong to the town when they touch it. */
+  const withPlazas = (s: Shape): Shape => (wanted.length ? pieces(common(join(s, grow(wanted, 30)), firm)).map(p => p[0]!).filter(r => areaOf(common([r], s)) > 1) : s)
+  const now = drawn?.length ? drawn : withPlazas(hold(cover(target * (1 - outside), last))), court = keep ? [forecourt(keep)] : [], facing = areaOf(common(court, now)) > 1
   // A castle whose gate looks into the town belongs to it, together with the place in front of the gate.
   const whole = castle && (facing || (inShape(anchors.castle!.at, join(now, grown(castle, 30))) && areaOf(common(now, [castle])) > 0.15 * areaOf([castle]))) ? (drawn ? (s: Shape) => pieces(s).map(p => p[0]!) : (s: Shape) => ownParts(s, last))(join(now, [castle], facing ? common(grow(court, 12), firm) : [])) : now
   const settled = besideStreets(whole, roads, firm)
@@ -154,13 +159,15 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
   // The owners of the land today, not of an older stage counted later.
   const today = owner.slice(), stages: Shape[] = [withCastle]
   for (let s = last - 1; s >= 1; s--) stages.unshift(ownParts(common(cover(target * shares[s - 1]!, s), stages[0]!), s, 0.05))
-  const market = marketRing(site, heart, roads, brief.seed, marketArea(brief.population)), squares: Ring[] = []
+  const own = wanted.length ? inTown(plazas, withCastle, brief.walls !== 'none', anchors.issues) : plazas, open = [...own.squares], yards = [...own.yards], around = open.findIndex(r => inShape(heart, [r]))
+  const market = absorb(absorb(around >= 0 ? open.splice(around, 1)[0]! : marketRing(site, heart, roads, brief.seed, marketArea(brief.population)), open), yards), squares: Ring[] = open.map(r => absorb(r, yards))
   for (const n of nuclei.slice(1)) {
-    if (n.kind !== 'market') continue
+    if (n.kind !== 'market' || squares.some(r => inShape(n.at, [r]))) continue
     const ring = marketRing(site, n.at, roads, brief.seed + 31 * n.id, marketArea(brief.population) * Math.min(0.8, 0.35 + 0.5 * n.share))
     // A square has houses all around it.
-    if (areaOf(cut(grow([ring], 6), withCastle)) < 1 && !areaOf(common([ring], join([market], ...squares.map(s => [s]), castle ? [castle] : [])))) squares.push(ring)
+    if (areaOf(cut(grow([ring], 6), withCastle)) < 1 && !areaOf(common([ring], join([market], ...squares.map(s => [s]), castle ? [castle] : [])))) squares.push(absorb(ring, yards))
   }
+  squares.push(...yards)
 
   const walls: Wall[] = [], gates: Gate[] = [], towers: Pt[] = [], rings: Pt[][] = []
   const onShore = (p: Pt) => g.read(sea, p) < g.read(site.cliff, p) * 17 + SETBACK + 6 || riverGap(site, p) < SETBACK + 6, inRiver = (p: Pt) => riverGap(site, p) < 4, atCastle = (p: Pt) => !!castle && (lineDistance(p, castle, true) < 3 || inShape(p, [castle]))
@@ -199,9 +206,9 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
     for (const w of waters) for (const p of [w.a, w.b]) if (!gates.some(o => dist(o.at, p) < 18)) towers.push(p)
     for (const w of walls) for (const p of towersAlong(w.line, w.shore ? step * 1.7 : step, [...gates.map(o => o.at), ...waters.flatMap(o => [o.a, o.b])])) if (!towers.some(t => dist(t, p) < step * 0.45) && !waters.some(w => Math.min(dist(w.a, p), dist(w.b, p)) < 32) && !gates.some(o => dist(o.at, p) < 18)) towers.push(p)
     // The former wall became a street. Where it meets the new one, or the shore, there was nothing to rebuild.
-    for (const s of stages.slice(0, -1)) for (const old of s) for (const line of stretches(old, p => !onShore(p) && riverGap(site, p) > SETBACK + 3 && !atCastle(p) && edgeDistance(p, withCastle) > 45 && lineDistance(p, market, true) > 14 && !rings.some(o => lineDistance(p, o) < 40), true)) if (lengthOf(line) >= Math.min(110, 0.28 * R)) rings.push(line)
+    for (const s of stages.slice(0, -1)) for (const old of s) for (const line of stretches(old, p => !onShore(p) && riverGap(site, p) > SETBACK + 3 && !atCastle(p) && edgeDistance(p, withCastle) > 45 && lineDistance(p, market, true) > 14 && !wanted.some(r => inShape(p, [r]) || lineDistance(p, r, true) < 14) && !rings.some(o => lineDistance(p, o) < 40), true)) if (lengthOf(line) >= Math.min(110, 0.28 * R)) rings.push(line)
   }
-  return { stages, axis: along, castle, market, squares, walls, towers, gates, waters, rings, owner: today, suburbs: outside ? suburbs(site, withCastle, gates, roads, target - solid(withCastle)) : [] }
+  return { stages, axis: along, castle, market, squares, halls: own.halls, walls, towers, gates, waters, rings, owner: today, suburbs: outside ? suburbs(site, withCastle, gates, roads, target - solid(withCastle)) : [] }
 }
 
 /** A main street on the very edge of the town lies inside it: its houses and the wall stand behind it. */

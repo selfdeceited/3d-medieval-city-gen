@@ -48,6 +48,10 @@ export interface Given {
   /** Edges of canals that have banks of stone, with the water to the right. */
   quays?: Pt[][]
   citadel: Ring | null
+  /** Buildings of the plan, on free ground of their own; `turn` in degrees from east to north. */
+  halls?: { at: Pt; turn: number; model?: string; name?: string }[]
+  /** Their outlines, front between the second and the third corner. The ground below is level. */
+  stands?: Ring[]
   centre: Pt
   land: Land
 }

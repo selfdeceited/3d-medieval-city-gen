@@ -57,7 +57,7 @@ export function readMap(v: unknown, name: string, fail: (reason: string) => neve
     given: {
       roles, fronts: whole(own, 'fronts', n, -1, i => buildings[i]!.length - 1), homes: whole(own, 'homes', n, -1, () => districts.length - 1), lanes: list(own, 'lanes').map((l, i) => { const foot = isObject(l) ? l.foot : undefined; return { ...lanes[i]!, ...(typeof foot === 'boolean' ? { foot } : {}) } }), yards: rings(own, 'yards'), closes: rings(own, 'closes'),
       fences: list(own, 'fences').map(f => (isObject(f) ? { pts: points(f.pts, 'fences', 2), stone: f.stone === true } : fail('Карта города повреждена: fences.'))),
-      circuits, bridges, piers: lines(own, 'piers'), ...(own.quays === undefined ? {} : { quays: list(own, 'quays').map(l => points(l, 'quays', 2)) }), citadel: own.citadel === null ? null : ring(own.citadel, 'citadel'), centre: at(own.centre, 'centre'),
+      circuits, bridges, piers: lines(own, 'piers'), ...(own.quays === undefined ? {} : { quays: list(own, 'quays').map(l => points(l, 'quays', 2)) }), ...(own.stands === undefined ? {} : { stands: rings(own, 'stands').filter(r => r.length === 4) }), citadel: own.citadel === null ? null : ring(own.citadel, 'citadel'), centre: at(own.centre, 'centre'),
       land: { x0: num(land.x0, 'land'), y0: num(land.y0, 'land'), cell: num(land.cell, 'land', 0.5, 200), nx, ny, heights: Float32Array.from(heights, h => num(h, 'heights', -500, 5000)) },
     },
   }

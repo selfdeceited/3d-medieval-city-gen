@@ -31,7 +31,7 @@ export function mapOf(p: Plan, name: string, w: Fabric = weave(p)): OwnMap {
       roles: w.houses.map(h => h.role), fronts: w.houses.map(h => h.front), homes: w.houses.map(h => id.get(h.district) ?? -1),
       lanes: [...p.roads.filter(r => !isMain(r)).map(r => ({ pts: r.line, width: WIDTH[r.kind], foot: r.kind === 'lane' })), ...w.lanes.map(l => ({ pts: l.line, width: l.width, foot: !l.own || l.width < 5 }))],
       yards: w.yards.filter(y => signedArea(y.ring) - y.houses.reduce((s, h) => s + signedArea(w.houses[h]!.ring), 0) > 25).map(y => y.ring), closes: w.closes, fences: fencesOf(w),
-      circuits: [...(castle ? [castle] : []), ...circuitsOf(p)], bridges: p.bridges.map(b => ({ path: b.line, width: b.width, kind: 'road' })), piers, ...(p.quays.length ? { quays: p.quays } : {}), citadel: p.castle, centre: p.anchors.market, land,
+      circuits: [...(castle ? [castle] : []), ...circuitsOf(p)], bridges: p.bridges.map(b => ({ path: b.line, width: b.width, kind: 'road' })), piers, ...(p.quays.length ? { quays: p.quays } : {}), citadel: p.castle, ...(p.halls.length ? { halls: p.halls.map(({ at, turn, model, name }) => ({ at, turn, ...(model ? { model } : {}), ...(name ? { name } : {}) })), stands: p.halls.map(h => h.ring) } : {}), centre: p.anchors.market, land,
     },
   }
 }

@@ -56,6 +56,7 @@ describe('messages from the editor', () => {
     expect(briefOf('change_editor', { streets: [{ do: 'lay', line: [[0, 0], [9, 9]] }, { do: 'level', at: [1, 2] }], hour: 18 })).toBe('новая улица; убрать лестницу; 18 ч')
     expect(briefOf('change_editor', { houses: [{ house: 12, set: { floors: 3, roofColour: null } }] })).toBe('дом #12: floors = 3, roofColour = обычное')
     expect(briefOf('change_town', { town: 't1', edits: [{ do: 'add', kind: 'street' }, { do: 'set', key: 'river:0', to: { width: 20 } }] })).toBe('добавить: улица; river:0: width = 20')
+    expect(briefOf('change_town', { edits: [{ do: 'add', kind: 'square' }, { do: 'add', kind: 'hall' }] })).toBe('добавить: площадь; добавить: здание')
     expect(briefOf('change_town', { edits: Array.from({ length: 6 }, (_, i) => ({ do: 'remove', key: `hill:${i}` })) })).toBe('убрать: hill:0; убрать: hill:1; убрать: hill:2 и ещё 3')
     expect(briefOf('change_editor', { site: [{ do: 'move', house: 7, by: [5, 0] }, { do: 'land', how: 'raise', at: [0, 0], by: 4 }, { do: 'raze_tower', at: [1, 1] }] })).toBe('передвинуть дом #7; поднять землю на 4 м; убрать башню')
     expect(briefOf('look_at_screen', {})).toBe('')

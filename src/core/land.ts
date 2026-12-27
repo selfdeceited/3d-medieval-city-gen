@@ -102,20 +102,22 @@ export function castleHill(ring: Ring, height: number, steep: number, bare: numb
 }
 
 /** Land made level: `hold` 1 is quite flat; outside it runs out over `skirt` metres. `level` is its height, where a street sets it. */
-interface Pad { ring: Ring; hold: number; skirt: number; house?: boolean; level?: number }
+interface Pad { ring: Ring; hold: number; skirt: number; house?: boolean; level?: number | ((p: Pt) => number); /** Ground of its own on a square, which wins over it. */ first?: boolean }
 /** A house this near to a street stands as high as the street. */
 const BY = 9
 
 /** Where people come in: the wall with the door if the map tells it, or else all of the outline. */
 const frontOf = (h: Building): Pt[] => { const i = h.edges.findIndex(e => e.street), at = (k: number) => lerp(h.ring[k]!, h.ring[(k + 1) % h.ring.length]!, 0.5); return i >= 0 ? [at(i)] : h.ring.map((_, k) => at(k)) }
 
-function padsOf(city: City, cell: number, streets: Paved, top: number | undefined): Pad[] {
+function padsOf(city: City, cell: number, streets: Paved, leans: Paved['leans'], top: number | undefined): Pad[] {
   const circle = ([x, y]: Pt, r: number): Ring => Array.from({ length: 10 }, (_, i): Pt => [x + Math.cos(i * 0.6283) * r, y + Math.sin(i * 0.6283) * r])
   const beside = (ps: readonly Pt[], reach: number) => ps.map(p => streets.at(p, reach)).reduce((m, s) => (s && (!m || s.off < m.off) ? s : m), null)
   const set = (s: { z: number } | null): { level?: number } => (s ? { level: s.z } : {}), inside = (h: Building) => top !== undefined && pointInRing(h.centre, city.citadel!)
   return [
     ...city.houses.filter(h => !h.gone).map((h): Pad => ({ ring: h.ring, ...(h.role === 'house' ? { hold: 0.95, skirt: Math.max(3, cell * 0.8), house: true } : { hold: 1, skirt: 6 }), ...(inside(h) ? { level: top! } : set(beside(frontOf(h), BY))) })),
-    ...city.squares.map((ring): Pad => ({ ring, hold: 1, skirt: 9, ...set(beside([centroid(ring), ...ring], 2)) })),
+    ...city.squares.map((ring, i): Pad => ({ ring, hold: 1, skirt: 9, ...(leans[i] ? { level: leans[i] } : set(beside([centroid(ring), ...ring], 2))) })),
+    // Level ground below a building of the plan, as high as the square before its door.
+    ...(city.given?.stands ?? []).map((ring): Pad => { const front = lerp(ring[1]!, ring[2]!, 0.5), on = city.squares.findIndex(s => pointInRing(front, s)); return { ring, hold: 1, skirt: 6, first: true, ...(leans[on] ? { level: leans[on]!(front) } : set(beside(on >= 0 ? [front, centroid(city.squares[on]!), ...city.squares[on]!] : [front], on >= 0 ? 2 : BY * 2))) } }),
     ...city.circuits.flatMap(c => c.gates).map((g): Pad => ({ ring: circle(g.pos, g.roadWidth / 2 + 6), hold: 1, skirt: 12, ...set(streets.at(g.pos, 2)) })),
     ...(city.citadel ? [{ ring: city.citadel, hold: 1, skirt: 7, ...(top === undefined ? {} : { level: top }) }] : []),
   ]
@@ -123,22 +125,23 @@ function padsOf(city: City, cell: number, streets: Paved, top: number | undefine
 
 /** Lays the streets, and cuts terraces for the buildings beside them. Neighbours share the step between two terraces; banks keep their shape. */
 function terrace(heights: Float32Array, grid: GroundGrid, city: City, firm: (k: number) => boolean): void {
-  const { x0, y0, cell, nx, ny, shore } = grid, sum = new Float32Array(heights.length), all = new Float32Array(heights.length), most = new Float32Array(heights.length), fixed = new Uint8Array(heights.length)
+  const { x0, y0, cell, nx, ny, shore } = grid, sum = new Float32Array(heights.length), all = new Float32Array(heights.length), most = new Float32Array(heights.length), fixed = new Uint8Array(heights.length), own = new Uint8Array(heights.length)
   const cellOf = ([x, y]: Pt) => Math.max(0, Math.min(ny - 1, Math.round((y - y0) / cell))) * nx + Math.max(0, Math.min(nx - 1, Math.round((x - x0) / cell))), near = (p: Pt) => heights[cellOf(p)]!
   const mean = (ring: Ring) => { let level = near(centroid(ring)), n = 1; ring.forEach((p, i) => { level += near(p) + near(lerp(p, ring[(i + 1) % ring.length]!, 0.5)); n += 2 }); return level / n }
   const top = city.citadel ? mean(city.citadel) : undefined, bare = { x0, y0, cell, nx, ny, heights }
   const streets = gradeStreets(city, p => shore[cellOf(p)]!, p => heightAt(bare, ...p), p => firm(cellOf(p)), [...(city.citadel ? [{ ring: city.citadel, z: top! }] : []), ...city.squares.map(ring => ({ ring }))], city.circuits.flatMap(c => c.gates.map(g => g.pos)))
   // Walls cross the cells of the grid, so the level part has to reach the corners beyond them.
-  const flat = cell * 0.62
-  for (const { ring, hold, skirt, house, level = mean(ring) } of padsOf(city, cell, streets, top)) {
-    const reach = flat + skirt, b = bounds([ring])
+  const flat = cell * 0.62, leans = city.citadel ? streets.leans.slice(1) : streets.leans
+  for (const { ring, hold, skirt, house, first, level = mean(ring) } of padsOf(city, cell, streets, leans, top)) {
+    const pull = first ? 60 : 1, brink = first ? cell * 1.42 : flat, reach = brink + skirt, b = bounds([ring])
     const i1 = Math.min(nx - 1, Math.floor((b.maxX + reach - x0) / cell)), j1 = Math.min(ny - 1, Math.floor((b.maxY + reach - y0) / cell))
     for (let j = Math.max(0, Math.ceil((b.minY - reach - y0) / cell)); j <= j1; j++) for (let i = Math.max(0, Math.ceil((b.minX - reach - x0) / cell)); i <= i1; i++) {
-      const p: Pt = [x0 + i * cell, y0 + j * cell], k = j * nx + i, w = pointInRing(p, ring) ? hold : hold * (1 - smooth((lineDistance(p, ring, true) - flat) / skirt))
+      const p: Pt = [x0 + i * cell, y0 + j * cell], k = j * nx + i, w = pointInRing(p, ring) ? hold : hold * (1 - smooth((lineDistance(p, ring, true) - brink) / skirt))
       if (w <= 0.001) continue
       // High powers of the weights let the owner of the ground win over its neighbours.
-      sum[k]! += w ** 4 * level; all[k]! += w ** 4; most[k] = Math.max(most[k]!, w)
+      sum[k]! += pull * w ** 4 * (typeof level === 'number' ? level : level(p)); all[k]! += pull * w ** 4; most[k] = Math.max(most[k]!, w)
       if (!house && w > 0.8) fixed[k] = 1
+      if (first && w > 0.99) own[k] = 1
     }
   }
   const dry = (k: number) => smooth((shore[k]! - 1) / 5)
@@ -146,7 +149,7 @@ function terrace(heights: Float32Array, grid: GroundGrid, city: City, firm: (k: 
   // A street is level from side to side, so all corners of the cells below it have its height.
   const brim = cell * 0.75
   for (let k = 0; k < heights.length; k++) {
-    if (shore[k]! < 1) continue
+    if (shore[k]! < 1 || own[k]) continue
     const s = streets.at([x0 + (k % nx) * cell, y0 + Math.floor(k / nx) * cell], brim + cell * 0.5)
     if (!s) continue
     const w = 1 - smooth((s.off - brim) / (cell * 0.5))

@@ -6,6 +6,7 @@ import type { Brief } from './brief.ts'
 import { crossCanals, quaysOf } from './canals.ts'
 import { castleRing, type Castle } from './castle.ts'
 import { makeDistricts, type District } from './districts.ts'
+import { evenLand, layPlazas, through, type Hall } from './plazas.ts'
 import { areaOf, cut, lengthOf, type Shape } from './poly.ts'
 import { findBridges, layRoads, type Bridge, type Ferry, type Road } from './roads.ts'
 import { makeSite, type Site } from './site.ts'
@@ -31,6 +32,8 @@ export interface Plan {
   nuclei: Nucleus[]
   market: Ring
   squares: Ring[]
+  /** Buildings of the brief, each on ground of its own. */
+  halls: Hall[]
   castle: Ring | null
   /** The only way into the castle; its road starts there. */
   castleGate: Castle['gate'] | null
@@ -49,9 +52,10 @@ export interface Plan {
 }
 
 export function buildPlan(brief: Brief): Plan {
-  const site = makeSite(brief), anchors = chooseAnchors(site, brief), fort = anchors.castle && castleRing(site, anchors.castle, brief.seed), avenues = brief.avenues ? ownAvenues(site, brief.avenues, fort, brief.bridges) : [], { roads, ferries, issues, keep } = layRoads(site, anchors, fort, brief.core === 'grid' ? { turn: new Rng(brief.seed, 18).range(-0.2, 0.2), reach: site.R * (brief.epochs > 1 ? 0.5 : 0.85) } : null, brief.bridges, { avenues, people: brief.population })
+  const site = evenLand(makeSite(brief), brief.squares), anchors = chooseAnchors(site, brief), fort = anchors.castle && castleRing(site, anchors.castle, brief.seed), avenues = brief.avenues ? ownAvenues(site, brief.avenues, fort, brief.bridges) : [], first = layPlazas(site, brief, anchors, fort, avenues), { roads, ferries, issues, keep } = layRoads(site, anchors, fort, brief.core === 'grid' ? { turn: new Rng(brief.seed, 18).range(-0.2, 0.2), reach: site.R * (brief.epochs > 1 ? 0.5 : 0.85) } : null, brief.bridges, { avenues, halls: first.halls.map(h => h.ring), people: brief.population })
   anchors.issues.push(...issues)
-  const town = buildTown(site, anchors, roads, brief, keep)
+  const plazas = through(first.halls, roads).length ? layPlazas(site, brief, anchors, fort, avenues, roads) : first
+  const town = buildTown(site, anchors, roads, brief, keep, plazas)
   crossCanals(site, town, roads, brief)
   const districts = makeDistricts(site, town, roads, anchors, brief)
   const now = town.stages.at(-1) ?? [], land = cut(now, site.banks)
@@ -63,10 +67,10 @@ export function buildPlan(brief: Brief): Plan {
   }
   const overseas = anchors.roots.slice(1)
   if (ferries.length < overseas.length) anchors.issues.push({ what: overseas.at(-1)!.kind, reason: 'туда не проложить переправу.', hard: true })
-  const { stages, castle, market, squares, axis, walls, towers, gates, waters, rings } = town
+  const { stages, castle, market, squares, halls, axis, walls, towers, gates, waters, rings } = town
   for (const [d, ward] of wardsOf({ site, brief, districts, market, castle, gates, harbours, nuclei: anchors.nuclei, stages })) d.ward = ward
   return {
-    brief, site, anchors, axis, roads, bridges: findBridges(site, roads, brief.bridges, anchors.links.spots, brief.ways), ferries, quays: quaysOf(site, now), nuclei: anchors.nuclei, market, squares, castle, castleGate: keep?.gate ?? null, harbours, stages, walls, towers, gates, waters, rings, districts, issues: anchors.issues,
+    brief, site, anchors, axis, roads, bridges: findBridges(site, roads, brief.bridges, anchors.links.spots, brief.ways), ferries, quays: quaysOf(site, now), nuclei: anchors.nuclei, market, squares, halls, castle, castleGate: keep?.gate ?? null, harbours, stages, walls, towers, gates, waters, rings, districts, issues: anchors.issues,
     facts: { population: brief.population, hectares: (areaOf(land) + town.suburbs.reduce((s, o) => s + areaOf(o), 0)) / 1e4, wall: walls.reduce((s, w) => s + lengthOf(w.line), 0), gates: gates.length, districts: districts.length },
   }
 }

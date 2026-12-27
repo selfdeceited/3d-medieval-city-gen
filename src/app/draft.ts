@@ -1,5 +1,6 @@
 import type { Pt } from '../core/geom.ts'
-import { AVENUE, BRIDGE, CANAL, FABRIC, HILL, ISLE, STREAM, STREET } from '../plan/brief.ts'
+import { footOf, type Model } from '../core/models.ts'
+import { AVENUE, BRIDGE, CANAL, FABRIC, HALL, HILL, ISLE, STREAM, STREET } from '../plan/brief.ts'
 import type { Change, Edit, PlaceKind } from '../plan/edit.ts'
 import { el } from './form.ts'
 import type { Shown } from './plans.worker.ts'
@@ -10,11 +11,13 @@ const ICON: Record<PlaceKind, string> = {
   market: 'M2 6.5L3.5 3h9L14 6.5zM3.5 6.5V13h9V6.5M6.5 13V9.5h3V13', castle: 'M3 13V6l5-3.5L13 6v7zM6.5 13V9.5h3V13', harbour: 'M2 9h12l-2 4H4zM8 9V2.5l4 4H8', springs: 'M4 13c-2-2.5 2-3.5 0-6s1-3 1-4M8.5 13c-2-2.5 2-3.5 0-6s1-3 1-4M13 13c-2-2.5 2-3.5 0-6s1-3 1-4', colony: 'M1.5 12h13M3 12c0-6 10-6 10 0M8 7.500V12', abbey: 'M8 2v12M4.5 5.500h7', planned: 'M2.5 2.500h11v11h-11zM8 2.500v11M2.5 8h11',
   quay: 'M8 5.500V14M5 7.500h6M2.5 9.500c.5 3 2.5 4.5 5.5 4.500s5-1.5 5.5-4.500M8 5.500a1.75 1.75 0 1 0 0-3.500a1.75 1.75 0 0 0 0 3.5', keep: 'M3 14V3h2.500v2h1.500V3h2v2h1.500V3H13v11z', entry: 'M2.5 14V7a5.5 5.5 0 0 1 11 0v7M8 13V7M5.5 9.500L8 7l2.5 2.5', hill: 'M1.5 13L6.5 4l3 5 1.5-2 3.5 6z', river: 'M2 5c2-2 4 2 6 0s4 2 6 0M2 10.500c2-2 4 2 6 0s4 2 6 0', canal: 'M4 2v12M12 2v12M6 5c1.300-1.300 2.700 1.300 4 0M6 9c1.300-1.300 2.700 1.300 4 0M6 13c1.300-1.300 2.700 1.300 4 0', isle: 'M3.5 9.500c.5-3 2.5-5 4.500-5s4 2 4.500 5zM1.500 12.500c1.5-1.300 2.700 1.300 4.300 0s2.700 1.300 4.300 0 2.700 1.300 4.400 0', bridge: 'M1.5 7h13M3 7v5M13 7v5M5 12a3 3 0 0 1 6 0M1.5 4.500h13',
   street: 'M4 14L6.500 2M12 14L9.500 2M8 13v-2M8 9V7M8 5V3.500', avenue: 'M2.500 14L5.500 2M13.500 14L10.500 2M8 14V2', outline: 'M3 5l5-3 5.500 3.500L12 12l-6.500 2L2 9.500z',
+  square: 'M2.500 5.500L11 2.500l2.500 8L5 13.500zM8 6v4M6 8h4', hall: 'M2 13.500h12M3 13.500V8h10v5.500M4.500 8a3.500 3.500 0 0 1 7 0M8 4.500V2M8 13.500V10.500',
 }
 const ADD: readonly (readonly [PlaceKind, string, string])[] = [
   ['market', 'Рынок', 'Площадь, вокруг которой растёт своя часть города'], ['quay', 'Гавань', 'Причалы и дорога к ним, на берегу'], ['keep', 'Замок', 'Один на город'], ['castle', 'Посад', 'Часть города у замка'], ['harbour', 'Слобода', 'Часть города у гавани'], ['abbey', 'Монастырь', 'Малая слобода, часто на отшибе'],
   ['springs', 'Источники', 'Квартал у бань'], ['planned', 'Новый город', 'Прямые улицы по плану'], ['entry', 'Въезд', 'Дорога с этой стороны'], ['hill', 'Холм', 'Высота, которую обходят стены и дороги'], ['river', 'Река', 'Русло по нескольким точкам'], ['canal', 'Канал', 'Идёт сквозь город: набережные и мосты встанут сами'], ['isle', 'Остров', 'В море или посреди реки'], ['bridge', 'Мост', 'Поперёк реки или пролива у острова, дороги придут к нему сами'], ['street', 'Улица', 'Ещё одна улочка по нескольким точкам, концы сами примкнут к соседним улицам'],
   ['avenue', 'Главная улица', 'По нескольким точкам. Кварталы лягут по ней, через стену встанут ворота, через воду мост'], ['outline', 'Граница', 'Закрепляет нынешнюю границу города, дальше её точки можно тянуть'],
+  ['square', 'Площадь', 'Любой формы, по нескольким точкам. Если рынок внутри, это рыночная площадь'], ['hall', 'Здание', 'Дворец, ратуша или храм из своих моделей. Дома и дороги его обходят'],
 ]
 const NS = 'http://www.w3.org/2000/svg'
 const svg = (tag: string, attrs: Record<string, string | number>, ...children: Node[]): SVGElement => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v)); e.append(...children); return e }
@@ -35,7 +38,12 @@ export interface Editor { tools: HTMLElement; place: HTMLElement; note: HTMLElem
 const DRAWN: Partial<Record<PlaceKind, { of: string; what: string; to: string; course: string }>> = {
   river: { of: 'реки', what: 'реку', to: 'Реке', course: 'русло' }, canal: { of: 'канала', what: 'канал', to: 'Каналу', course: 'канал' }, street: { of: 'улицы', what: 'улицу', to: 'Улице', course: 'улицу' },
   avenue: { of: 'улицы', what: 'главную улицу', to: 'Улице', course: 'улицу' }, outline: { of: 'границы', what: 'границу', to: 'Границе', course: 'границу' },
+  square: { of: 'площади', what: 'площадь', to: 'Площади', course: 'площадь' },
 }
+/** Own models that are buildings, from the library of this computer. */
+let buildings: Promise<Model[]> | null = null
+const ownBuildings = () => (buildings ??= fetch('/api/models').then(async r => ((await r.json()) as { models: Model[] }).models.filter(m => m.sort === 'building' && !m.floats)).catch(() => { buildings = null; return [] }))
+
 /** Handles over the picture of a plan and the controls beside it. */
 export function edit({ shown, picture, send, selected, focus }: Host): Editor {
   const { places, view, settled } = shown, canvas = picture.querySelector('svg')!, layer = svg('g', { class: 'handles' }), off = new AbortController(), on = { signal: off.signal }
@@ -43,6 +51,8 @@ export function edit({ shown, picture, send, selected, focus }: Host): Editor {
   note.setAttribute('role', 'status')
   /** Kinds that are drawn point by point. */
   const drawn = (k: PlaceKind) => k in DRAWN && (k !== 'outline' || !!settled.outline)
+  /** Drawn as a ring. */
+  const ringed = (k: PlaceKind | null) => k === 'outline' || k === 'square'
   let busy = false, adding: PlaceKind | null = null, course: Pt[] = [], ghost: Pt = [0, 0], timer = 0
   canvas.append(layer)
   picture.classList.add('editing')
@@ -107,7 +117,7 @@ export function edit({ shown, picture, send, selected, focus }: Host): Editor {
     for (const p of places) {
       if (!visible(p.mark)) continue
       const own = [svg('circle', { r: 12 }), svg('path', { d: ICON[p.kind], transform: 'translate(-8 -8)' })]
-      layer.append(handle(p.key, p.mark, p.name, p.key === selected ? 'on' : '', own, () => choose(p.key), p.line ? null : p.key))
+      layer.append(handle(p.key, p.mark, p.name, p.key === selected ? 'on' : '', own, () => choose(p.key), p.line && p.kind !== 'square' ? null : p.key))
     }
     if (adding) {
       if (course.length) layer.append(svg('path', { d: `M${[...course, ghost].map(q => `${q[0]} ${-q[1]}`).join('L')}`, class: 'course', 'stroke-width': 5 * unit() }))
@@ -149,6 +159,29 @@ export function edit({ shown, picture, send, selected, focus }: Host): Editor {
       ...(d.density === null ? [] : [el('button', { type: 'button', id: 'as-town', onclick: () => void run({ do: 'set', key, to: { density: null } }, key) }, 'Как в городе')]))
   }
 
+  /** A building: its model, or a size of its own, and the way it looks. */
+  function hall(p: (typeof places)[number], rows: HTMLElement[], set: (to: Change) => void): void {
+    const name = el('input', { type: 'text', value: p.name, maxLength: 60 }), model = el('select', { id: 'hall-model' }, el('option', { value: '' }, 'Пустое место'), ...(p.model ? [el('option', { value: p.model }, p.model)] : []))
+    model.value = p.model ?? ''
+    name.onchange = () => { if (name.value.trim()) set({ name: name.value.trim() }) }
+    void ownBuildings().then(all => {
+      model.replaceChildren(el('option', { value: '' }, 'Пустое место'), ...(p.model && !all.some(m => m.id === p.model) ? [el('option', { value: p.model }, `${p.model}, нет в библиотеке`)] : []), ...all.map(m => el('option', { value: m.id }, m.title)))
+      model.value = p.model ?? ''
+      model.onchange = () => { const m = all.find(o => o.id === model.value); set(m ? { model: m.id, size: footOf(m), name: m.title } : { model: null }) }
+    })
+    const field = (label: string, value: number, [min, max]: readonly [number, number], step: number, unit: string, to: (v: number) => Change) => {
+      const out = el('output', {}, `${Math.round(value)}${unit}`), i = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(value) })
+      i.oninput = () => { out.textContent = `${i.value}${unit}` }
+      i.onchange = () => set(to(i.valueAsNumber))
+      rows.push(el('label', { className: 'slider' }, el('span', {}, label), out, i))
+    }
+    rows.push(el('label', { className: 'field' }, el('span', {}, 'Название'), name), el('label', { className: 'field' }, el('span', {}, 'Модель'), model))
+    if (!p.model) { const [deep, wide] = p.size!; field('Глубина', deep, HALL, 1, ' м', v => ({ size: [v, wide] })); field('Ширина', wide, HALL, 1, ' м', v => ({ size: [deep, v] })) }
+    field('Поворот', p.turn!, [0, 359], 1, '°', turn => ({ turn }))
+    const own = settled.halls?.[Number(p.key.split(':')[1])]?.turn !== undefined
+    rows.push(own ? el('button', { type: 'button', id: 'hall-front', onclick: () => set({ turn: null }) }, 'Повернуть само') : el('p', { className: 'note' }, 'Здание само смотрит на площадь или на ближайшую главную улицу.'))
+  }
+
   function panel(): void {
     if (selected?.startsWith('district:')) { quarter(selected.slice(9)); return }
     const p = places.find(o => o.key === selected)
@@ -170,6 +203,8 @@ export function edit({ shown, picture, send, selected, focus }: Host): Editor {
     if (p.width !== undefined) slider('Ширина', p.width, p.kind === 'street' ? STREET : p.kind === 'avenue' ? AVENUE : p.kind === 'bridge' ? BRIDGE : p.kind === 'canal' ? CANAL : [STREAM[0], Math.max(p.width, Math.min(STREAM[1], Math.round(view * 0.5)))], v => `${v} м`, width => ({ width }), true)
     if (p.line) rows.push(el('p', { className: 'note' }, `Тяните точки ${p.kind === 'river' ? 'русла' : DRAWN[p.kind]!.of}. Малые точки между ними добавляют новый изгиб.`))
     if (p.kind === 'outline') rows.push(el('p', { className: 'note' }, 'Пока граница есть, город занимает землю внутри неё, а население на площадь не влияет.'))
+    if (p.kind === 'square') rows.push(el('p', { className: 'note' }, 'За метку площадь двигается целиком, вместе со зданиями на ней и рынком.'))
+    if (p.kind === 'hall') hall(p, rows, set)
     if (p.kind === 'isle') rows.push(el('p', { className: 'note' }, 'Всё, что стоит на острове, двигается вместе с ним.'))
     if (p.kind === 'bridge') rows.push(el('p', { className: 'note' }, 'Мост встаёт на ближайшую реку или пролив у острова. После первой правки мостов дороги переходят воду только по ним.'))
     if (p.key === 'market') rows.push(el('p', { className: 'note' }, 'Главный рынок можно передвинуть, но не удалить.'))
@@ -194,7 +229,7 @@ export function edit({ shown, picture, send, selected, focus }: Host): Editor {
     ;(canvas as unknown as HTMLElement).focus({ preventScroll: true })
   }
   function cancel(): void { adding = null; course = []; finish.hidden = true; buttons.forEach(b => b.setAttribute('aria-pressed', 'false')); picture.classList.remove('adding'); canvas.removeAttribute('tabindex'); say(''); draw() }
-  const pour = () => { const line = course; if (line.length < (adding === 'outline' ? 3 : 2)) { say(`${DRAWN[adding!]!.to} нужны хотя бы ${adding === 'outline' ? 'три' : 'две'} точки.`, true); return } const kind = adding!; cancel(); void run({ do: 'add', kind, line }, 'new') }
+  const pour = () => { const line = course; if (line.length < (ringed(adding) ? 3 : 2)) { say(`${DRAWN[adding!]!.to} нужны хотя бы ${ringed(adding) ? 'три' : 'две'} точки.`, true); return } const kind = adding!; cancel(); void run({ do: 'add', kind, line }, 'new') }
   const here = (at: Pt) => { const kind = adding!; if (drawn(kind)) { course.push(at); draw(); return } cancel(); void run({ do: 'add', kind, at }, 'new') }
   canvas.addEventListener('pointermove', e => { if (adding) { ghost = point(e); draw() } }, on)
   canvas.addEventListener('click', e => { if (adding) here(point(e)); else if (!(e.target as Element).closest('.handle')) { const d = quarterAt(e); if (d || selected) choose(d && `district:${d}` !== selected ? `district:${d}` : null) } }, on)

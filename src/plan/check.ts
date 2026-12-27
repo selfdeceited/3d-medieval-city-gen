@@ -4,6 +4,7 @@ import type { Plan } from './plan.ts'
 import { areaOf, band, common, crossings, cut, edgeDistance, inShape, join, lengthOf, pieces, stretches, walkLine } from './poly.ts'
 import { isMain, WIDTH, widthOf } from './roads.ts'
 import { touch } from './avenues.ts'
+import { through } from './plazas.ts'
 import { nearestOn } from './spans.ts'
 import { lonely } from './canals.ts'
 import { hasQuay, shoreGap } from './site.ts'
@@ -68,6 +69,8 @@ export function faults(p: Plan): string[] {
   if (areaOf(common([market], site.water)) > 1) out.push('Рынок в воде')
   if (brief.harbour && hasQuay(site) && !p.harbours.length && !p.issues.some(i => i.what === 'harbour')) out.push('Нет гавани')
   if (p.harbours.some(h => !h.piers.length)) out.push('Гавань без причалов')
+  for (const h of through(p.halls, roads)) out.push(`Дорога через здание у ${h.at.map(Math.round).join()}`)
+  for (const h of p.halls) { if (areaOf(common([h.ring], site.water)) > 1) out.push('Здание в воде'); if (areaOf(cut([h.ring], join([market], ...p.squares.map(s => [s])))) > 0.03 * areaOf([h.ring]) + 1) out.push(`Здание без двора у ${h.at.map(Math.round).join()}`) }
   for (const s of p.squares) { if (areaOf(common([s], site.water)) > 1) out.push('Площадь в воде'); if (areaOf(cut([s], now)) > 1) out.push('Площадь вне города') }
   if (lengthOf(p.market, true) < 60) out.push('Рынок слишком мал')
   return out

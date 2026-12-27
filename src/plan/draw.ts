@@ -1,4 +1,4 @@
-import { add, scale, sub, unit, type Pt } from '../core/geom.ts'
+import { add, centroid, scale, sub, unit, type Pt } from '../core/geom.ts'
 import { gradeStreets } from '../core/grade.ts'
 import { flightsOf, USUAL_STAIRS, type Flight } from '../core/stairs.ts'
 import { riverGap } from './anchors.ts'
@@ -72,6 +72,7 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
   for (const o of p.ferries) path(move(o.line), `fill="none" stroke="#3d5a66" stroke-width="${f(thick * 0.45)}" stroke-dasharray="${f(thick * 0.9)} ${f(thick * 1.1)}"`)
   for (const q of p.harbours.flatMap(h => h.piers)) path(move(q), `fill="none" stroke="#6b5a40" stroke-width="${f(Math.max(5, thick * 0.8))}"`)
   for (const m of [p.market, ...p.squares]) path(move(m, true), `fill="#fffaf0" stroke="#7c6547" stroke-width="${f(thick * 0.25)}"`)
+  for (const h of p.halls) path(move(h.ring, true), `fill="#5a4a63" stroke="#26222b" stroke-width="${f(thick * 0.25)}" class="hall"`)
   for (const w of p.walls) path(move(w.line), `fill="none" stroke="#33302b" stroke-width="${f(thick)}" stroke-linejoin="round"`)
   for (const w of p.waters) if (!w.arches) path(move([w.a, w.b]), `fill="none" stroke="#33302b" stroke-width="${f(thick * 0.45)}" stroke-dasharray="${f(thick * 0.9)} ${f(thick * 0.7)}"`)
   if (p.castle) path(move(p.castle, true), `fill="#8a7d6b" stroke="#33302b" stroke-width="${f(thick)}" stroke-linejoin="round"`)
@@ -93,8 +94,9 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
     // Names stand below their places, clear of the marks a page puts there.
     const low: Pt = [0, -thick * 9]
     if (c) text(add(c, low), 'Замок')
-    text(add(p.market.reduce((s, q): Pt => [s[0] + q[0] / 4, s[1] + q[1] / 4], [0, 0] as Pt), low), 'Рынок')
+    text(add(centroid(p.market), low), 'Рынок')
     for (const n of p.nuclei.slice(1)) text(add(n.at, low), n.name)
+    for (const h of p.halls) if (h.name && !p.nuclei.some(n => n.name === h.name)) text(add(h.at, [0, -thick * 5 - Math.hypot(...h.size) / 2]), h.name)
     for (const h of p.harbours) text(add(h.at, scale(h.out, thick * 19)), 'Гавань')
     out.push('</g>')
     const bar = [50, 100, 200, 500, 1000].find(v => v > h * 0.28) ?? 1000, x = -h * 0.95, y = h * 0.95

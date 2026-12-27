@@ -6,7 +6,7 @@ import { GROUP_TITLES, KINDS } from '../core/trades.ts'
 import { WARDS } from '../core/wards.ts'
 import { WAY } from '../core/relay.ts'
 import { LIFT, PATCH } from '../core/site.ts'
-import { AVENUE, CANAL, CENTRES, CORES, ENTRIES, EPOCHS, FABRIC, HILL, ISLE, MOST, NUCLEI, PINNED, POPULATION, RELIEFS, RIVERS, SEAS, SIDES, SITES, STREAM, STRENGTHS, WALLS } from '../plan/brief.ts'
+import { AVENUE, CANAL, CENTRES, CORES, ENTRIES, EPOCHS, FABRIC, HALL, HILL, ISLE, MOST, NUCLEI, PINNED, POPULATION, RELIEFS, RIVERS, SEAS, SIDES, SITES, STREAM, STRENGTHS, WALLS } from '../plan/brief.ts'
 import { KINDS as PLACES } from '../plan/edit.ts'
 
 /** Descriptions are read by the model; the lists come from the rules themselves, so the two cannot disagree. */
@@ -21,6 +21,8 @@ export const point = z.tuple([z.number(), z.number()]).describe('Metres [east, n
 const colour = z.string().regex(/^#[0-9a-fA-F]{6}$/)
 
 /** The brief, without what a settled draft remembers about its land. */
+const hallSize = z.tuple([range(HALL), range(HALL)]).describe('Metres from front to back and from side to side; leave it out with a model'), hallTurn = range([-360, 360]).describe('Where the front looks, degrees from east to north; leave it out and it finds its front itself'), hallModel = z.string().regex(/^[a-z0-9-]{1,48}$/).describe('Number of an own building from list_models')
+const hall = z.strictObject({ at: point, model: hallModel, size: hallSize, turn: hallTurn, name: z.string().max(60) }).partial().required({ at: true })
 export const conditions = z.strictObject({
   site: told(SITES, 'Ready landscape; sea, river, relief and springs change parts of it'),
   sea: told(SEAS, 'Sea'), river: told(RIVERS, 'River'), relief: told(RELIEFS, 'Relief'), springs: z.boolean().describe('Hot or healing springs'),
@@ -43,6 +45,8 @@ export const conditions = z.strictObject({
   isles: z.array(z.strictObject({ at: point, radius: range(ISLE), turn: z.number().min(-10).max(10), castle: z.boolean().describe('The castle stands on it') }).partial()).max(MOST.isles).describe('Islands; without at it lies in the nearest water'),
   avenues: z.array(z.strictObject({ line: z.array(point).min(2).max(80), width: range(AVENUE) })).max(MOST.avenues).describe('Main streets read from a fitted map, one line each from end to end: the wide ones that part the quarters, not the lanes. All other streets are laid between them. They get bridges and gates by themselves, keep to the bank where they run along water, and are joined where they end within 26 m of each other. Widths of 8 to 10 m are usual, 14 to 18 for the one great street'),
   outline: z.array(z.array(point).min(3).max(120)).max(MOST.outline).describe('Borders of the built-up land read from a fitted map: closed rings, 20 to 60 points each, one ring for each part that stands apart. The town then covers exactly this land; leave population out, it follows from the area. Along water draw the border on the shore, and straight over canals and rivers inside the town. The market and all nuclei must lie inside'),
+  squares: z.array(z.array(point).min(3).max(40)).max(MOST.squares).describe('Large squares read from a map or a description, one closed ring each, 4 to 12 points. The one around the main market becomes the market square; pin the market inside it. Small squares come by themselves'),
+  halls: z.array(hall).max(MOST.halls).describe('Known buildings of the town: palaces, a town hall, a great temple. The plan keeps free ground for each, roads and houses go around it, and in 3D its model stands exactly there. On a square it looks at the middle of the square, elsewhere at the nearest main street with a yard around it. The castle of the town is not one of them'),
   core: told(CORES, 'Streets of the oldest part'),
   density: range(FABRIC.density).describe('Share of land under houses, 1 is usual'), houses: range(FABRIC.houses).describe('Size of houses, 1 is usual'), lanes: range(FABRIC.lanes).describe('Width of side streets, 1 is usual'),
 }).partial()
@@ -52,12 +56,12 @@ export const spotOnPlan = where
 const key = z.string().max(40)
 export const planEdit = z.discriminatedUnion('do', [
   z.strictObject({ do: z.literal('move'), key, at: where }),
-  z.strictObject({ do: z.literal('add'), kind: z.enum(PLACES), at: where.optional(), line: z.array(where).min(2).max(80).optional().describe('For a river, a canal, a street, an avenue or an outline, instead of at. A street is one more side street in the order of its points; ends within 16 m of a street are joined to it. An avenue is a main street: the quarters are laid anew along it. An outline without line fixes the border the town has now, so that its points can be moved') }),
+  z.strictObject({ do: z.literal('add'), kind: z.enum(PLACES), at: where.optional(), line: z.array(where).min(2).max(80).optional().describe('For a river, a canal, a street, an avenue, an outline or a square, instead of at. A street is one more side street in the order of its points; ends within 16 m of a street are joined to it. An avenue is a main street: the quarters are laid anew along it. An outline without line fixes the border the town has now, so that its points can be moved. A square is a closed ring of three points or more'), hall: z.strictObject({ model: hallModel, size: hallSize, turn: hallTurn, name: z.string().max(60) }).partial().optional().describe('With kind hall and at: the building that gets this place') }),
   z.strictObject({ do: z.literal('remove'), key }),
   z.strictObject({ do: z.literal('set'), key, to: z.strictObject({
     name: z.string().max(40), stage: whole(EPOCHS), share: z.number().min(0.05).max(5), open: z.boolean(), radius: z.number(), height: range(HILL.height), width: z.number(),
-    density: range(FABRIC.density).nullable(), ward: one(WARDS).nullable(),
-  }).partial() }).describe('Nuclei: name, stage, share, open. Hill: radius, height. River, canal, bridge, street, avenue: width. Isle: radius. District: density, ward; null gives the usual back'),
+    density: range(FABRIC.density).nullable(), ward: one(WARDS).nullable(), size: hallSize, turn: hallTurn.nullable(), model: hallModel.nullable(),
+  }).partial() }).describe('Nuclei: name, stage, share, open. Hill: radius, height. River, canal, bridge, street, avenue: width. Isle: radius. Hall: name, model, size, turn; turn null lets it find its front. District: density, ward; null gives the usual back'),
   z.strictObject({ do: z.literal('town'), to: z.strictObject({ population: whole(POPULATION), epochs: whole(EPOCHS), walls: one(WALLS), core: one(CORES), density: range(FABRIC.density), houses: range(FABRIC.houses), lanes: range(FABRIC.lanes) }).partial() }),
 ])
 
@@ -107,7 +111,7 @@ export const townLook = z.strictObject({
   preset: lookChange.preset, options: z.record(z.string(), z.unknown()).optional().describe('Settings by path, over the preset. For what sources say of colours and materials: buildings.wallColours and buildings.roofColours (lists of #rrggbb), buildings.stone, brick, timber, planks (shares 0..1; a stone wall keeps the colour of stone, plaster takes wallColours), buildings.roofCover (tile|slate|thatch|shingle|turf), buildings.roofPitch (15..65), buildings.minFloors, buildings.maxFloors, landmarks.stoneColour, landmarks.roofColour, walls.stoneColour, walls.roofColour, walls.height (4..20), walls.towerRoof (cone|spire|dome|pagoda|open), weather.kind. A wrong path is refused with a reason'),
   hour: hour.optional(),
   swaps: z.array(z.strictObject({ kind: z.enum(THING_KINDS as [string, ...string[]]), model: z.string() })).max(60).optional().describe('Own models instead of ordinary things everywhere'),
-  things: z.array(z.strictObject({ kind: z.string().regex(/^own:[a-z0-9-]+$/), at: point })).max(40).optional().describe('Own buildings and things on free land; each takes the nearest free place within 14 m'),
+  things: z.array(z.strictObject({ kind: z.string().regex(/^own:[a-z0-9-]+$/), at: point })).max(40).optional().describe('Own things on free land; each takes the nearest free place within 14 m. Buildings belong into halls of the conditions, where the plan keeps ground for them'),
 })
 const share100 = z.number().min(0).max(100)
 export const sourceNumber = z.int().min(1).max(9999)

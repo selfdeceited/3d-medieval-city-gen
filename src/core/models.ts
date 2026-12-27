@@ -236,6 +236,11 @@ export function measure(m: Pick<Model, 'parts'>): Measure {
     middle: [r((foot[0][0] + foot[1][0]) / 2), r((foot[0][1] + foot[1][1]) / 2)], half: [r(Math.max(0.1, (foot[1][0] - foot[0][0]) / 2)), r(Math.max(0.1, (foot[1][1] - foot[0][1]) / 2))],
   }
 }
+/** Ground that a building needs on a plan, whole metres from front to back and from side to side, around its middle. */
+export function footOf(m: Pick<Model, 'parts'>): [number, number] {
+  const { middle: [x, y], half: [a, b] } = measure(m)
+  return [Math.max(5, Math.ceil(2 * (a + Math.abs(x)))), Math.max(5, Math.ceil(2 * (b + Math.abs(y))))]
+}
 /** Numbers of parts, from 1, that touch neither the ground nor anything that does. */
 function loose(m: Model): number[] {
   const boxes = m.parts.flatMap((p, part) => boxesOf(p).map(box => ({ box, part }))), low = Math.min(...boxes.map(b => b.box[0][2]))

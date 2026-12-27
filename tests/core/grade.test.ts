@@ -35,6 +35,14 @@ describe('the height of streets', () => {
     expect(steep(low)).toBeLessThan(0.17)
     expect(at(gradeStreets(way, dry, hump(40), none, [], []), [0, 0])).toBeGreaterThan(45)
   })
+  it('leans on a long square, and is level on a small one', () => {
+    const land = (p: Pt) => 30 + p[0] * 0.06, wide = (l: number): Pt[] => [[-l, -30], [l, -30], [l, 30], [-l, 30]], way = roads(line(6, [-250, 0], [250, 0]))
+    const s = gradeStreets(way, dry, land, none, [{ ring: wide(130) }], []), lean = s.leans[0]!
+    expect(lean([130, 0]) - lean([-130, 0])).toBeCloseTo(260 * 0.06 - 3, 1)
+    expect(lean([0, 30])).toBeCloseTo(lean([0, -30]), 3)
+    expect(at(s, [100, 0])).toBeCloseTo(lean([100, 0]), 1)
+    expect(gradeStreets(way, dry, land, none, [{ ring: wide(20) }], []).leans).toEqual([null])
+  })
   it('is one where streets meet, and on squares and at gates', () => {
     const square: Pt[] = [[-20, 80], [20, 80], [20, 120], [-20, 120]], s = gradeStreets({ roads: [line(6, [0, -100], [0, 150])], own: [line(4, [3, 0], [90, 10])] } as Pick<City, 'roads' | 'own'>, dry, p => 30 + p[1] * 0.12 + p[0] * 0.2, none, [{ ring: square }], [[0, -60]])
     expect(Math.abs(at(s, [0, 0]) - at(s, [4, 0]))).toBeLessThan(0.3)

@@ -1,6 +1,6 @@
 // Walks through the city-source and customization scenarios in real Edge: node tools/e2e.mjs [out-dir] [--live]
 // ONLY=fantasy,land runs the named scenarios. --live also asks the real MFCG page for one small city.
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { chromium } from 'playwright-core'
 
@@ -673,6 +673,34 @@ await Promise.all([
     await changed(() => page.click('#remove'))
     check('the border is let go', !draft().outline?.length && draft().avenues.length === 1)
   }),
+  scenario('squares', async ({ page, built }) => {
+    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { const old = page.url(); await action(); await page.waitForFunction(o => location.href !== o && document.body.dataset.ready === 'yes', old, { timeout: 40000 }) }
+    const draft = () => JSON.parse(new URL(page.url()).searchParams.get('draft')), hold = 'e2e-hall-zz11', model = { id: hold, title: 'Дворец проверки', sort: 'building', parts: [{ shape: 'box', skin: 'plaster', colour: '#eeeeee', size: [20, 34, 12] }, { shape: 'door', at: [10, 0, 0], size: [2, 4] }] }
+    await page.route('**/api/models', r => r.fulfill({ json: { models: [model] } }))
+    await page.route('**/api/models/picture?*', r => r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }))
+    const centre = async key => { const b = await page.locator(`.handle[data-key="${key}"]`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2] }
+    await page.goto(`${base}plan.html?site=plain&epochs=2&population=8000&from=5&seed=5`); await ready()
+    const [x, y] = await centre('market')
+    await page.click('[data-add=square]')
+    for (const [u, v] of [[-60, -14], [60, -14], [60, 18], [-60, 18]]) await page.mouse.click(x + u, y + v)
+    await changed(() => page.click('#finish'))
+    check('a square is drawn around the market', draft().squares.length === 1 && draft().squares[0].length === 4)
+    await page.click('[data-add=hall]')
+    await changed(() => page.mouse.click(x - 45, y + 2))
+    check('a building gets a place', draft().halls.length === 1 && await page.locator('#one .hall').count() === 1)
+    await page.waitForSelector(`#hall-model option[value=${hold}]`, { state: 'attached' })
+    await changed(() => page.selectOption('#hall-model', hold))
+    check('the place takes the size of its model', draft().halls[0].model === hold && draft().halls[0].size.join() === '21,34', JSON.stringify(draft().halls[0]))
+    const was = draft().halls[0].at, [a, b] = await centre('square:0')
+    await changed(async () => { await page.mouse.move(a, b); await page.mouse.down(); await page.mouse.move(a + 12, b + 12, { steps: 4 }); await page.mouse.up() })
+    check('the building goes with its square', draft().halls[0].at[0] > was[0] + 10 && draft().halls[0].at[1] < was[1] - 10, `${was} → ${draft().halls[0].at}`)
+    await page.screenshot({ path: `${out}/square-draft.png` })
+    const at = draft().halls[0].at
+    await page.click('#to-3d'); await built(); await page.waitForFunction(() => window.engine.edits.places.x0?.length === 1)
+    const thing = await page.evaluate(() => window.engine.edits.places.x0[0])
+    check('the building stands there in 3D', thing.kind === `own:${hold}` && Math.hypot(thing.x - at[0], thing.y - at[1]) < 0.1 && await page.evaluate(() => !document.querySelector('#notice:not([hidden])')), JSON.stringify(thing))
+    await page.screenshot({ path: `${out}/square-3d.png` })
+  }),
   scenario('own city', async ({ page, name, rebuilt, built }) => {
     const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 })
     await page.goto(`${base}plan.html?site=ford&population=3000&from=3&seed=3`); await ready()
@@ -886,7 +914,12 @@ await Promise.all([
         for (let i = 0; i < 2; i++) await call('open_in_editor', { town: t })
         check('sources: a building of the look does not double when the town is opened again', await page.evaluate(k => window.scene.things.all.filter(o => o.kind === k).length, `own:${model}`) === 1)
       } finally { await call('remove_model', { model }) }
-    } finally { for (const town of made) await call('remove_town', { town }) }
+    } finally {
+      for (const town of made) await call('remove_town', { town })
+      // There is no command for this; the server runs in this folder.
+      const id = /подборка источников (s\d+)/.exec(asked?.about)?.[1]
+      if (id && /127\.0\.0\.1|localhost/.test(base)) await rm(`drafts/sources/${id}`, { recursive: true, force: true })
+    }
   }),
   scenario('zoom', async ({ page }) => {
     await page.goto(`${base}plan.html?site=ford&population=9000&seed=5`)

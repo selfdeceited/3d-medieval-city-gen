@@ -1,13 +1,14 @@
 import { add, dist, lerp, pointInRing, scale, sub, unit, type Pt } from '../core/geom.ts'
 import { Rng } from '../core/random.ts'
 import { NUCLEI, PINNED, SHARE, sideAngle, type Brief, type NucleusKind, type NucleusWish, type Pin, type Pinned } from './brief.ts'
+import { heartOf } from './districts.ts'
 import { travel } from './field.ts'
 import { crossings, walkLine } from './poly.ts'
 import { APART, castleRadius, extents, glacis, hasQuay, shoreGap, type Site } from './site.ts'
 import { decksOf, linkLands, type Links } from './spans.ts'
 
 /** A condition of the brief that could not be met. */
-export interface Issue { what: Pinned | NucleusKind | 'bridge' | 'isle' | 'outline' | 'avenue'; reason: string; /** False for a wish. */ hard: boolean }
+export interface Issue { what: Pinned | NucleusKind | 'bridge' | 'isle' | 'outline' | 'avenue' | 'square' | 'hall'; reason: string; /** False for a wish. */ hard: boolean }
 /** A place the town grows from. */
 export interface Nucleus {
   kind: NucleusKind
@@ -71,12 +72,12 @@ export function chooseAnchors(site: Site, brief: Brief): Anchors {
   if (land.relief === 'heights') for (let y = -1.6 * R; y <= 1.6 * R; y += R / 16) for (let x = -1.6 * R; x <= 1.6 * R; x += R / 16) if (Math.max(Math.abs(x), Math.abs(y)) > 1.1 * R) { cells.push([x, y]); jitter.push(wider.next()) }
   /** The best cell; a pinned point wins, a pinned side leaves only its sector. */
   const pick = (what: 'market' | 'castle', from: Pt, room: number, score: (p: Pt) => number): Pt | null => {
-    const pin = pinsOf(what)[0], half = g.half - room
+    const pin = pinsOf(what)[0] ?? (what === 'market' && brief.squares ? { what, at: heartOf([brief.squares[0]!]), strength: 'should' } as Pin : undefined), half = g.half - room
     if (pin?.at) {
       const p = pin.at
       if (Math.abs(p[0]) > half || Math.abs(p[1]) > half) fail(pin, 'место за краем карты.')
       else if (g.read(sea, p) < 0 || riverGap(site, p) < 0) fail(pin, 'там вода.')
-      else if (what === 'market' && roomAt(site, p) < room) fail(pin, `до воды меньше ${Math.round(room)} м, площадь не поместится.`)
+      else if (what === 'market' && roomAt(site, p) < (brief.squares?.some(r => pointInRing(p, r)) ? 12 : room)) fail(pin, `до воды меньше ${Math.round(room)} м, площадь не поместится.`)
       else if (what === 'market' && !mine(p)) fail(pin, 'место вне границы города.')
       else return p
     }
@@ -258,5 +259,5 @@ function chooseNuclei(site: Site, brief: Brief, { market, castle, harbours }: Pi
   return out
 }
 
-const NAMES: Record<string, string> = { ...PINNED, bridge: 'мост', isle: 'остров', outline: 'граница', avenue: 'главная улица', ...Object.fromEntries(NUCLEI.filter(([k]) => !(k in PINNED))) }
+const NAMES: Record<string, string> = { ...PINNED, bridge: 'мост', isle: 'остров', outline: 'граница', avenue: 'главная улица', square: 'площадь', hall: 'здание', ...Object.fromEntries(NUCLEI.filter(([k]) => !(k in PINNED))) }
 export const describeIssue = (i: Issue): string => `${NAMES[i.what]![0]!.toUpperCase()}${NAMES[i.what]!.slice(1)}: ${i.reason}`

@@ -1,5 +1,5 @@
 import type { City } from './city.ts'
-import { dist, dot, lerp, pointInRing, SegmentIndex, sub, type Pt, type Ring } from './geom.ts'
+import { bounds, centroid, dist, dot, lerp, pointInRing, SegmentIndex, sub, type Pt, type Ring } from './geom.ts'
 
 /** Metres between two points of a street where its height is worked out. */
 const STEP = 3
@@ -9,6 +9,8 @@ const EVEN = { road: 55, lane: 34, foot: 28 } as const
 const FINE = { road: 0.06, lane: 0.09, foot: 0.11 } as const
 /** Nobody digs deeper or fills up higher than this. */
 const DEEP = 4
+/** A square is level; only one longer than `LONG` loses `LEVEL` metres of the fall of its land and keeps the rest as an even slope, but never a steeper one than `LEAN`. */
+const LONG = 100, LEVEL = 3, LEAN = 0.09
 /** A level place around the middle of a gate. */
 const GATE = 5
 
@@ -16,6 +18,26 @@ interface Way { pts: readonly Pt[]; half: number; kind: keyof typeof EVEN }
 export interface Paved {
   /** Height of the street whose edge is nearest, and the distance to that edge: negative on the pavement. Null further than `reach`. */
   at: (p: Pt, reach: number) => { z: number; off: number } | null
+  /** For every place of `flat` its even slope; null where it is level. */
+  leans: (((p: Pt) => number) | null)[]
+}
+
+/** How the land leans over a place as a whole, less a fall of `off` metres that is dug away: rise per metre to the east and to the north; null if it can be level. */
+export function leanOf(ring: Ring, land: (p: Pt) => number, off = LEVEL): Pt | null {
+  const { minX, minY, maxX, maxY } = bounds([ring]), step = Math.max(4, Math.max(maxX - minX, maxY - minY) / 24), c = centroid(ring)
+  let n = 0, xx = 0, xy = 0, yy = 0, xz = 0, yz = 0
+  // Centred on the samples themselves, so that the mean height drops out.
+  const ps: Pt[] = [], zs: number[] = []
+  for (let x = minX + step / 2; x < maxX; x += step) for (let y = minY + step / 2; y < maxY; y += step) if (pointInRing([x, y], ring)) { ps.push([x - c[0], y - c[1]]); zs.push(land([x, y])); n++ }
+  if (n < 6) return null
+  const mx = ps.reduce((s, p) => s + p[0], 0) / n, my = ps.reduce((s, p) => s + p[1], 0) / n, mz = zs.reduce((s, z) => s + z, 0) / n
+  ps.forEach((p, i) => { const x = p[0] - mx, y = p[1] - my, z = zs[i]! - mz; xx += x * x; xy += x * y; yy += y * y; xz += x * z; yz += y * z })
+  const det = xx * yy - xy * xy
+  if (det < 1e-6 * xx * yy) return null
+  const gx = (xz * yy - yz * xy) / det, gy = (yz * xx - xz * xy) / det, over = ring.map(p => p[0] * gx + p[1] * gy), fall = Math.max(...over) - Math.min(...over)
+  if (fall <= off || fall < 0.01) return null
+  const k = Math.min(1 - off / fall, LEAN / Math.hypot(gx, gy))
+  return [gx * k, gy * k]
 }
 
 /** Points of a line at most `STEP` apart, with all its corners. */
@@ -84,12 +106,19 @@ export function gradeStreets(city: Pick<City, 'roads' | 'given' | 'own'>, shore:
   for (const { ring, z: level } of flat) if (level !== undefined) at.forEach((p, i) => { if (pointInRing(p, ring)) { z[i] = level; fixed[i] = 1 } })
   solve(5)
   // Squares and gates take the height that suits their streets, and then lie level.
-  const level = (ids: number[]) => { if (!ids.length) return; const mid = ids.reduce((s, i) => s + z[i]!, 0) / ids.length; for (const i of ids) { z[i] = mid; fixed[i] = 1 } }
+  const level = (ids: number[], rise: (p: Pt) => number = () => 0) => { if (!ids.length) return null; const mid = ids.reduce((s, i) => s + z[i]! - rise(at[i]!), 0) / ids.length; for (const i of ids) { z[i] = mid + rise(at[i]!); fixed[i] = 1 } return mid }
   const free = (near: (p: Pt) => boolean) => at.flatMap((p, i) => (!fixed[i] && near(p) ? [i] : []))
-  for (const f of flat) if (f.z === undefined) level(free(p => pointInRing(p, f.ring)))
+  const leans = flat.map(({ ring, z: given }) => {
+    if (given !== undefined) return null
+    const b = bounds([ring]), g = Math.max(b.maxX - b.minX, b.maxY - b.minY) > LONG ? leanOf(ring, land) : null, c = centroid(ring), ids = free(p => pointInRing(p, ring))
+    if (!g) { level(ids); return null }
+    const rise = (p: Pt) => (p[0] - c[0]) * g[0] + (p[1] - c[1]) * g[1], mid = level(ids, rise) ?? ring.reduce((s, p) => s + land(p) - rise(p), 0) / ring.length
+    return (p: Pt) => mid + rise(p)
+  })
   for (const g of gates) level(free(p => dist(p, g) < GATE))
   solve(3)
   return {
+    leans,
     at: (p, reach) => {
       let off = reach, out: { z: number; off: number } | null = null
       for (const id of index.near(p, reach + widest)) {

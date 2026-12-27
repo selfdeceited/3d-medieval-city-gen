@@ -155,12 +155,15 @@ function apart(line: readonly Pt[], roads: readonly (readonly Pt[])[]): Pt[][] {
 }
 
 /** Cuts the town into districts along roads, walls and water. New streets divide what is too big; they are added to `roads`. */
-export function makeDistricts(site: Site, town: Town, roads: Road[], anchors: Anchors, { seed, core, bridges }: Brief): District[] {
+export function makeDistricts(site: Site, town: Town, roads: Road[], anchors: Anchors, brief: Brief): District[] {
+  const { seed, core, bridges } = brief
   const now = town.stages.at(-1) ?? [], { nuclei } = anchors, main = roads.filter(isMain).map(r => r.line)
   // The street goes on to the next wall or road, further than the old wall did.
-  const rings = town.rings.map(line => stretches(stretch(line, 60), p => inShape(p, now) && riverGap(site, p) > SETBACK && !(town.castle && pointInRing(p, town.castle))).sort((a, b) => lengthOf(b) - lengthOf(a))[0] ?? line).map(line => (bridges ? between(site, line, bridges) : line)).flatMap(line => apart(line, main)).filter(l => l.length > 1)
+  const rings = town.rings.map(line => stretches(stretch(line, 60), p => inShape(p, now) && riverGap(site, p) > SETBACK && !town.halls.some(h => pointInRing(p, h.ring) || lineDistance(p, h.ring, true) < 9) && !(town.castle && pointInRing(p, town.castle))).sort((a, b) => lengthOf(b) - lengthOf(a))[0] ?? line).map(line => (bridges ? between(site, line, bridges) : line)).flatMap(line => apart(line, main)).filter(l => l.length > 1)
   for (const line of rings) roads.push({ kind: 'ring', line })
-  const taken = join([town.market], ...town.squares.map(s => [s]), town.castle ? [town.castle] : [], site.banks, ...roads.map(r => band(r.line, widthOf(r), r.kind !== 'ring')))
+  // A lake inside a drawn border is no land to build on.
+  const lakes = brief.outline ? cut(now, site.firm) : []
+  const taken = join(lakes, [town.market], ...town.squares.map(s => [s]), town.castle ? [town.castle] : [], site.banks, ...roads.map(r => band(r.line, widthOf(r), r.kind !== 'ring')))
   const toil = toilOn(site), whole = areaOf(cut(now, taken)), size = whole / (4 + Math.sqrt(whole / 1e4) * 0.85)
   /** Chance belongs to the place, so a change at one end of the town leaves the streets at the other. */
   const chance = (f: Shape) => { const c = middle(f[0]!); return new Rng(seed, 8, Math.round(c[0]), Math.round(c[1])) }
