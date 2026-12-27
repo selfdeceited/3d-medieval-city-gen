@@ -9,6 +9,12 @@ export const lerp = (a: Pt, b: Pt, t: number): Pt => [a[0] + (b[0] - a[0]) * t, 
 export const dot = (a: Pt, b: Pt): number => a[0] * b[0] + a[1] * b[1]
 export const cross = (a: Pt, b: Pt): number => a[0] * b[1] - a[1] * b[0]
 export const dist = (a: Pt, b: Pt): number => Math.hypot(a[0] - b[0], a[1] - b[1])
+/** The same as `dist(a, b) < r`, but the root is taken only when it is a close call. */
+export const closer = (a: Pt, b: Pt, r: number): boolean => {
+  if (!(r > 0)) return false
+  const x = a[0] - b[0], y = a[1] - b[1], q = x * x + y * y, m = r * r
+  return q < m * (1 - 1e-9) || (q < m * (1 + 1e-9) && Math.hypot(x, y) < r)
+}
 export const unit = (a: Pt): Pt => {
   const l = Math.hypot(a[0], a[1])
   return l > 1e-9 ? [a[0] / l, a[1] / l] : [1, 0]
@@ -18,23 +24,58 @@ export const outward = (a: Pt, b: Pt): Pt => unit([b[1] - a[1], a[0] - b[0]])
 
 export function signedArea(r: Ring): number {
   let s = 0
-  for (let i = 0; i < r.length; i++) s += cross(r[i]!, r[(i + 1) % r.length]!)
+  // Written out here and below: browsers take their time over many small calls.
+  for (let i = 0, n = r.length; i < n; i++) { const a = r[i]!, b = r[i + 1 < n ? i + 1 : 0]!; s += a[0] * b[1] - a[1] * b[0] }
   return s / 2
 }
 
-const facing = new WeakMap<Ring, boolean>()
+/** A ring that is asked about very often: which way it runs and its edges by level strips, so that a question looks at a few of them. */
+class Shore {
+  readonly sea: boolean
+  private readonly ring: Ring
+  private readonly low: number
+  private readonly high: number
+  private readonly left: number
+  private readonly right: number
+  private readonly k: number
+  private readonly strips: number[][] = []
+  constructor(r: Ring) {
+    const b = bounds([r]), n = Math.min(512, Math.ceil(r.length / 3))
+    this.ring = r
+    this.sea = signedArea(r) > 0
+    this.low = b.minY; this.high = b.maxY; this.left = b.minX; this.right = b.maxX
+    this.k = b.maxY > b.minY ? (n - 1e-6) / (b.maxY - b.minY) : 0
+    for (let i = 0; i < n; i++) this.strips.push([])
+    r.forEach((a, i) => { const y = r.at(i - 1)![1], s = Math.floor((Math.min(a[1], y) - this.low) * this.k), t = Math.floor((Math.max(a[1], y) - this.low) * this.k); for (let j = s; j <= t; j++) this.strips[j]!.push(i) })
+  }
+  /** The same answer as `pointInRing`. */
+  has(p: Pt): boolean {
+    const [x, y] = p
+    if (!(y >= this.low && y <= this.high && x <= this.right + 1e-6)) return false
+    if (x < this.left - 1e-6 && y > this.low && y < this.high) return false
+    const r = this.ring
+    let inside = false
+    for (const i of this.strips[Math.floor((y - this.low) * this.k)]!) {
+      const a = r[i]!, b = r[i ? i - 1 : r.length - 1]!
+      if (a[1] > y !== b[1] > y && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside
+    }
+    return inside
+  }
+}
+const shores = new WeakMap<Ring, Shore>()
+const shoreOf = (r: Ring): Shore => { let s = shores.get(r); if (!s) shores.set(r, (s = new Shore(r))); return s }
+
 /** Water with islands in it: outlines of islands run the other way round. */
 export function inWater(p: Pt, water: readonly Ring[]): boolean {
   let wet = false
   for (const r of water) {
-    let sea = facing.get(r)
-    if (sea === undefined) facing.set(r, (sea = signedArea(r) > 0))
-    if (sea === wet || !pointInRing(p, r)) continue
-    if (!sea) return false
+    const s = shoreOf(r)
+    if (s.sea === wet || !s.has(p)) continue
+    if (!s.sea) return false
     wet = true
   }
   // An island may come before the sea around it.
-  return wet && !water.some(r => !facing.get(r) && pointInRing(p, r))
+  return wet && !water.some(r => { const s = shoreOf(r); return !s.sea && s.has(p) })
 }
 
 export function centroid(r: Ring): Pt {
@@ -51,10 +92,14 @@ export function centroid(r: Ring): Pt {
 }
 
 export function pointInRing(p: Pt, r: Ring): boolean {
-  let inside = false
-  for (let i = 0, k = r.length - 1; i < r.length; k = i++) {
-    const a = r[i]!, b = r[k]!
-    if (a[1] > p[1] !== b[1] > p[1] && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside
+  const x = p[0], y = p[1], n = r.length
+  if (!n) return false
+  let inside = false, b = r[n - 1]!, high = b[1] > y
+  for (let i = 0; i < n; i++) {
+    const a = r[i]!, up = a[1] > y
+    if (up !== high && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside
+    b = a
+    high = up
   }
   return inside
 }
@@ -105,8 +150,10 @@ export interface Box { minX: number; minY: number; maxX: number; maxY: number }
 export function bounds(rings: Iterable<readonly Pt[]>): Box {
   const b: Box = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity }
   for (const r of rings) for (const [x, y] of r) {
-    b.minX = Math.min(b.minX, x); b.maxX = Math.max(b.maxX, x)
-    b.minY = Math.min(b.minY, y); b.maxY = Math.max(b.maxY, y)
+    if (x < b.minX) b.minX = x
+    if (x > b.maxX) b.maxX = x
+    if (y < b.minY) b.minY = y
+    if (y > b.maxY) b.maxY = y
   }
   return b
 }
@@ -141,10 +188,37 @@ export class SegmentIndex {
     return out
   }
 
+  /** Asks about the segments of `near` one by one until the test holds. */
+  some(p: Pt, r: number, test: (s: { a: Pt; b: Pt; owner: number }) => boolean): boolean {
+    const s = this.size, x1 = Math.floor((p[0] + r) / s), y0 = Math.floor((p[1] - r) / s), y1 = Math.floor((p[1] + r) / s)
+    for (let x = Math.floor((p[0] - r) / s); x <= x1; x++) for (let y = y0; y <= y1; y++) {
+      const c = this.cells.get(this.key(x, y))
+      if (c) for (const id of c) if (test(this.segments[id]!)) return true
+    }
+    return false
+  }
+
+  /** The same as `distance(p, r) < r`, but the first segment that is close enough is the answer. */
+  within(p: Pt, r: number): boolean {
+    const m = r * r, x = p[0], y = p[1]
+    return r > 0 && this.some(p, r, ({ a, b }) => {
+      const ax = a[0], ay = a[1], dx = b[0] - ax, dy = b[1] - ay, l = dx * dx + dy * dy, k = l > 0 ? ((x - ax) * dx + (y - ay) * dy) / l : 0, t = k > 0 ? (k < 1 ? k : 1) : 0, u = x - ax - t * dx, v = y - ay - t * dy, q = u * u + v * v
+      return q < m * (1 - 1e-9) || (q < m * (1 + 1e-9) && Math.hypot(u, v) < r)
+    })
+  }
+
   /** Distance to the nearest segment within r, or Infinity. */
   distance(p: Pt, r: number): number {
-    let m = Infinity
-    for (const id of this.near(p, r)) { const g = this.segments[id]!; m = Math.min(m, segmentDistance(p, g.a, g.b)) }
+    const s = this.size, px = p[0], py = p[1], x1 = Math.floor((px + r) / s), y0 = Math.floor((py - r) / s), y1 = Math.floor((py + r) / s)
+    // Squares first, as in `lineDistance`.
+    let m = Infinity, near = Infinity
+    for (let x = Math.floor((px - r) / s); x <= x1; x++) for (let y = y0; y <= y1; y++) {
+      const c = this.cells.get(this.key(x, y))
+      if (c) for (const id of c) {
+        const { a, b } = this.segments[id]!, ax = a[0], ay = a[1], dx = b[0] - ax, dy = b[1] - ay, l = dx * dx + dy * dy, k = l > 0 ? ((px - ax) * dx + (py - ay) * dy) / l : 0, t = k > 0 ? (k < 1 ? k : 1) : 0, u = px - ax - t * dx, v = py - ay - t * dy, q = u * u + v * v
+        if (q < near) { const d = Math.hypot(u, v); if (d < m) m = d; near = q * (1 + 1e-9) }
+      }
+    }
     return m <= r ? m : Infinity
   }
 

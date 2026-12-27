@@ -1,5 +1,5 @@
 import type { City } from './city.ts'
-import { inWater, SegmentIndex, type Pt, type Ring } from './geom.ts'
+import { bounds, inWater, SegmentIndex, type Pt, type Ring } from './geom.ts'
 import { FADE, raiseLand, type Pool } from './land.ts'
 import type { StyleOptions } from './options.ts'
 
@@ -36,24 +36,23 @@ export function prepareGround(city: City): GroundGrid {
   const lakes = new SegmentIndex(48), rivers = city.rivers.map(r => {
     const index = new SegmentIndex(48)
     for (let i = 0; i + 1 < r.pts.length; i++) index.add(r.pts[i]!, r.pts[i + 1]!, 0)
-    return { index, half: r.width / 2 + (r.canal ? STEEP : 0) }
+    return { index, half: r.width / 2 + (r.canal ? STEEP : 0), box: bounds([r.pts]) }
   })
   city.water.forEach((r, k) => r.forEach((p, i) => lakes.add(p, r[(i + 1) % r.length]!, k)))
-  if (city.water.length || city.rivers.length)
+  if (city.water.length)
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-      const p: Pt = [minX + i * cell, minY + j * cell]
-      let d = FADE
-      if (city.water.length) {
-        const e = Math.min(FADE, lakes.distance(p, FADE))
-        d = inWater(p, city.water) ? -e : e
-      }
-      for (const r of rivers) {
-        const e = r.index.distance(p, FADE + r.half) - r.half
-        // Union of water bodies: the smaller signed distance wins.
-        d = Math.min(d, Math.max(-FADE, Math.min(FADE, e)))
-      }
-      shore[j * nx + i] = d
+      const p: Pt = [minX + i * cell, minY + j * cell], e = Math.min(FADE, lakes.distance(p, FADE))
+      shore[j * nx + i] = inWater(p, city.water) ? -e : e
     }
+  // A town may have dozens of canals, so each one looks only at the ground beside it.
+  for (const { index, half, box } of rivers) {
+    const wide = FADE + half + cell, i1 = Math.min(nx - 1, Math.ceil((box.maxX + wide - minX) / cell)), j1 = Math.min(ny - 1, Math.ceil((box.maxY + wide - minY) / cell))
+    for (let j = Math.max(0, Math.floor((box.minY - wide - minY) / cell)); j <= j1; j++) for (let i = Math.max(0, Math.floor((box.minX - wide - minX) / cell)); i <= i1; i++) {
+      const e = index.distance([minX + i * cell, minY + j * cell], FADE + half) - half, k = j * nx + i
+      // Union of water bodies: the smaller signed distance wins.
+      shore[k] = Math.min(shore[k]!, Math.max(-FADE, Math.min(FADE, e)))
+    }
+  }
   return { x0: minX, y0: minY, cell, nx, ny, town, shore }
 }
 

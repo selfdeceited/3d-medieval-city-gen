@@ -1,5 +1,5 @@
 import { dockRing, type City } from '../../core/city.ts'
-import { bounds, dist, inWater, lineDistance, pointInRing, SegmentIndex, type Pt, type Ring } from '../../core/geom.ts'
+import { bounds, closer, inWater, pointInRing, segmentDistance, SegmentIndex, type Pt, type Ring } from '../../core/geom.ts'
 
 const GRID = 32, WIDEST = 6
 
@@ -32,7 +32,9 @@ export class Obstacles {
   private readonly extra: number[] = []
   private readonly roads: number
   private readonly water = new SegmentIndex(48)
-  private readonly rivers: { index: SegmentIndex; half: number }[]
+  private readonly rivers = new SegmentIndex(48)
+  private readonly halves: number[]
+  private readonly widest: number
   private readonly posts: { at: Pt; r: number }[]
   private readonly city: City
 
@@ -61,7 +63,9 @@ export class Obstacles {
     for (const c of city.given?.chains ?? []) line(c.line, 2)
     for (const s of [...city.squares, ...city.prisms]) line([...s, s[0]!], 0)
     city.water.forEach((r, k) => closed(r, (a, b) => this.water.add(a, b, k)))
-    this.rivers = city.rivers.map(r => { const index = new SegmentIndex(48); for (let i = 0; i + 1 < r.pts.length; i++) index.add(r.pts[i]!, r.pts[i + 1]!, 0); return { index, half: r.width / 2 } })
+    this.halves = city.rivers.map(r => r.width / 2)
+    this.widest = Math.max(0, ...this.halves)
+    city.rivers.forEach((r, k) => { for (let i = 0; i + 1 < r.pts.length; i++) this.rivers.add(r.pts[i]!, r.pts[i + 1]!, k) })
     this.posts = [
       ...city.circuits.flatMap(c => c.towers.map(at => ({ at, r: city.towerRadius + 1 }))),
       ...city.circuits.flatMap(c => c.gates.map(g => ({ at: g.pos, r: 16 }))),
@@ -72,24 +76,20 @@ export class Obstacles {
 
   /** True when no road, wall, bridge or pier comes closer than r; main roads count as `wider` on each side. */
   offLines(p: Pt, r: number, wider = 0): boolean {
-    for (const id of this.lines.near(p, r + WIDEST + wider)) {
-      const s = this.lines.segments[id]!
-      if (lineDistance(p, [s.a, s.b]) < r + this.extra[s.owner]! + (s.owner < this.roads ? wider : 0)) return false
-    }
-    return true
+    return !this.lines.some(p, r + WIDEST + wider, s => segmentDistance(p, s.a, s.b) < r + this.extra[s.owner]! + (s.owner < this.roads ? wider : 0))
   }
 
   /** True when p is on land and nothing built is closer than r. */
   free(p: Pt, r: number, allow: { squares?: boolean; wider?: number } = {}): boolean {
-    if (this.posts.some(q => dist(q.at, p) < q.r + r)) return false
-    if (this.houseEdges.distance(p, r) < r || this.houses.find(p) || this.docks.find(p)) return false
+    if (this.posts.some(q => closer(q.at, p, q.r + r))) return false
+    if (this.houseEdges.within(p, r) || this.houses.find(p) || this.docks.find(p)) return false
     if (!this.offLines(p, r, allow.wider)) return false
     if (!allow.squares && this.city.squares.some(s => pointInRing(p, s))) return false
     return this.dry(p, r + 0.5)
   }
 
   dry(p: Pt, r: number): boolean {
-    return !this.rivers.some(v => v.index.distance(p, v.half + r) < v.half + r) && !(this.water.distance(p, r) < r) && !inWater(p, this.city.water) && !this.ponds.find(p)
+    return !this.rivers.some(p, this.widest + r, s => segmentDistance(p, s.a, s.b) < this.halves[s.owner]! + r) && !this.water.within(p, r) && !inWater(p, this.city.water) && !this.ponds.find(p)
   }
 }
 

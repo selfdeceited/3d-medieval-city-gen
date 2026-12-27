@@ -48,7 +48,7 @@ export class Engine {
     this.scene = scene
     this.options = options
     // Made here, not in the worker: a nested worker would start only when its busy parent is done.
-    const ports = [0, 1].map(() => {
+    const ports = [0, 1, 2].map(() => {
       const helper = new Worker(new URL('./ground.worker.ts', import.meta.url), { type: 'module' }), { port1, port2 } = new MessageChannel()
       helper.postMessage(port1, [port1])
       return port2

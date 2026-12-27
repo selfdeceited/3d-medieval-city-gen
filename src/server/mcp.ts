@@ -18,6 +18,7 @@ import { TOWNS } from '../plan/towns.ts'
 import type { EditorAsk } from '../core/remote.ts'
 import { dressed, type TownLook } from '../core/look.ts'
 import { RestyleError, type Restyle } from '../core/restyle.ts'
+import { codeRoute } from './code.ts'
 import { chatRoute } from './chat.ts'
 import { BodyError, readJson, rejectForeign, rejectSite, reply } from './guard.ts'
 import { Models } from './models.ts'
@@ -450,6 +451,7 @@ export function assistantRoutes(desk: Desk): Record<string, Handler> {
         reply(res, 200, { ...(r.collection ? brief(r.collection) : { id: null, sources: [], findings: [] }), added: r.added, faults: r.faults })
       } catch (e) { if (e instanceof SourceError || e instanceof BodyError) reply(res, 400, { error: e.message }); else throw e }
     },
+    '/api/code': codeRoute,
     '/api/editor': desk.tabs.handle,
     '/api/claude': chatRoute(desk.claude),
   }

@@ -42,6 +42,7 @@ const graphics = firstGraphics(query.get('graphics'))
 const scene = new CityScene($<HTMLCanvasElement>('#view')), engine = new Engine(scene, options)
 
 scene.graphics = graphics
+void scene.warm()
 const walk = new Walk(scene), notice = $('#notice'), busy = $('#busy')
 const compass = new Compass($('#compass')), compassButton = $<HTMLButtonElement>('#toggle-compass')
 let guided = true
@@ -100,15 +101,18 @@ async function open(next: Promise<Source>, discard = false): Promise<Source> {
   const left: string[] = []
   if (s.look?.things?.length) await engine.idle()
   // What stood on the screen before belongs to another city, so only the edits tell what is there.
-  if (s.look) for (const c of placed(s.look)) try { const { options, edits } = restyle({ options: engine.options, edits: engine.edits }, c, { ...remote.scope(), thingsOf: p => engine.edits.places[p] ?? [] }); engine.restyle(options, edits); await engine.idle() } catch (e) { left.push((e as Error).message) }
+  let look = { options: engine.options, edits: engine.edits }
+  if (s.look) for (const c of placed(s.look)) try { look = restyle(look, c, { ...remote.scope(), thingsOf: p => look.edits.places[p] ?? [] }) } catch (e) { left.push((e as Error).message) }
   // The plan has cleared the ground for its buildings, so they stand exactly there.
   const halls = s.project ? [] : (s.halls ?? []).filter(h => h.model)
   if (halls.length) {
     await own.load()
-    const all = new Map(own.all.map(m => [m.id, m])), found = halls.filter(h => all.has(h.model!) || !left.push(`Модели здания «${h.name ?? h.model}» нет в библиотеке, его место осталось пустым.`)), { options, edits } = engine
+    const all = new Map(own.all.map(m => [m.id, m])), found = halls.filter(h => all.has(h.model!) || !left.push(`Модели здания «${h.name ?? h.model}» нет в библиотеке, его место осталось пустым.`)), { options, edits } = look
     const things = found.map(({ at: [x, y], turn, model }, i): Thing => ({ kind: ownKind(model!), x, y, turn: (turn * Math.PI) / 180, v: i }))
-    if (things.length) { engine.restyle(options, { ...edits, models: { ...edits.models, ...Object.fromEntries(found.map(h => [h.model!, all.get(h.model!)!])) }, places: { ...edits.places, [FREE_PLACE]: [...(edits.places[FREE_PLACE] ?? []), ...things] } }); await engine.idle() }
+    if (things.length) look = { options, edits: { ...edits, models: { ...edits.models, ...Object.fromEntries(found.map(h => [h.model!, all.get(h.model!)!])) }, places: { ...edits.places, [FREE_PLACE]: [...(edits.places[FREE_PLACE] ?? []), ...things] } } }
   }
+  // All of it in one go: a large city takes half a second for every change.
+  if (look.edits !== engine.edits) { engine.restyle(look.options, look.edits); await engine.idle() }
   source = s
   photo.points = s.project?.shots ?? []
   saved = work()

@@ -122,19 +122,28 @@ function graveWalls(p: Plan, ring: Ring): { pts: Pt[]; stone: boolean }[] {
 
 /** Fences between the yards, and walls where a yard would lie open to the street. */
 function fencesOf(w: Fabric): { pts: Pt[]; stone: boolean }[] {
-  const walls = new SegmentIndex(12), out: { pts: Pt[]; stone: boolean }[] = [], done = new Set<string>(), key = ([x, y]: Pt, i: number, j: number) => `${Math.round(x / 0.9) + i},${Math.round(y / 0.9) + j}`
+  const walls = new SegmentIndex(12), out: { pts: Pt[]; stone: boolean }[] = [], done = new Set<number>(), key = ([x, y]: Pt, i: number, j: number) => (Math.round(x / 0.9) + i + 1e6) * 4e6 + Math.round(y / 0.9) + j
   w.houses.forEach((h, k) => h.ring.forEach((a, i) => walls.add(a, h.ring[(i + 1) % h.ring.length]!, k)))
   // The fences by the cells of their ends: comparing each with all others takes half a minute in a large city.
-  const NEAR = 60, cells = new Map<string, Set<{ pts: Pt[]; d: Pt }>>(), cell = (p: Pt, i: number, j: number) => `${Math.floor(p[0] / NEAR) + i},${Math.floor(p[1] / NEAR) + j}`
+  const NEAR = 60, SIDE = 2.4, cells = new Map<number, Set<{ pts: Pt[]; d: Pt }>>(), cell = (p: Pt, i: number, j: number) => (Math.floor(p[0] / NEAR) + i + 1e6) * 4e6 + Math.floor(p[1] / NEAR) + j
   const put = (pts: [Pt, Pt], stone: boolean) => { out.push({ pts, stone }); const o = { pts, d: unit(sub(pts[1], pts[0])) }; for (const p of pts) { const k = cell(p, 0, 0), l = cells.get(k); if (l) l.add(o); else cells.set(k, new Set([o])) } }
-  const around = (a: Pt, b: Pt) => { const all = new Set<{ pts: Pt[]; d: Pt }>(); for (const p of [a, b]) for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) for (const o of cells.get(cell(p, i, j)) ?? []) all.add(o); return [...all] }
+  /** Fences that run almost the same way and somewhere come close enough to matter. */
+  const around = (a: Pt, b: Pt, d: Pt) => {
+    const all = new Set<{ pts: Pt[]; d: Pt }>(), x0 = Math.min(a[0], b[0]) - SIDE, x1 = Math.max(a[0], b[0]) + SIDE, y0 = Math.min(a[1], b[1]) - SIDE, y1 = Math.max(a[1], b[1]) + SIDE
+    for (const p of [a, b]) for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) for (const o of cells.get(cell(p, i, j)) ?? []) {
+      const [u, v] = o.pts as [Pt, Pt]
+      if (Math.min(u[0], v[0]) > x1 || Math.max(u[0], v[0]) < x0 || Math.min(u[1], v[1]) > y1 || Math.max(u[1], v[1]) < y0 || Math.abs(d[0] * o.d[0] + d[1] * o.d[1]) <= 0.88) continue
+      if (Math.min(dist(u, a), dist(v, a), dist(u, b), dist(v, b)) < NEAR) all.add(o)
+    }
+    return [...all]
+  }
   const run = (a: Pt, b: Pt, stone: boolean, skip: (q: Pt) => boolean) => {
-    const pts = walkLine([a, b], 1), mine: string[] = [], d = unit(sub(b, a)), beside = around(a, b).filter(o => { const [u, v] = o.pts as [Pt, Pt]; return Math.abs(d[0] * o.d[0] + d[1] * o.d[1]) > 0.88 && Math.min(dist(u, a), dist(v, a), dist(u, b), dist(v, b)) < NEAR })
+    const pts = walkLine([a, b], 1), mine: number[] = [], beside = around(a, b, unit(sub(b, a)))
     let now: Pt[] = []
     const end = () => { if (now.length > 3) put([now[0]!, now.at(-1)!], stone); now = [] }
     for (const q of pts) {
       // Two fences side by side would leave a gap that is no use to anybody.
-      if (skip(q) || done.has(key(q, 0, 0)) || walls.distance(q, 0.35) < 0.35 || beside.some(o => lineDistance(q, o.pts) < 2.4)) { end(); continue }
+      if (skip(q) || done.has(key(q, 0, 0)) || walls.distance(q, 0.35) < 0.35 || beside.some(o => lineDistance(q, o.pts) < SIDE)) { end(); continue }
       now.push(q)
       // Neighbours have the same border, cut into other pieces.
       for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) mine.push(key(q, i, j))

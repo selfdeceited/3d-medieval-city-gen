@@ -1,6 +1,6 @@
 import type { Building, City } from '../../core/city.ts'
 import { districtLook, wardIn, type Edits } from '../../core/edits.ts'
-import { add, centroid, dist, lerp, lineDistance, outward, pointInRing, scale, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
+import { add, closer, centroid, dist, lerp, lineDistance, outward, pointInRing, scale, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
 import { WATER_LEVEL, type Ground } from '../../core/ground.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import { hash, Rng } from '../../core/random.ts'
@@ -73,7 +73,7 @@ class Corner {
         const s = spot(r, kind, copy)
         if (!s) continue
         const one: Candidate = { kind, x: round(s.at[0]), y: round(s.at[1]), turn: round(s.turn), v, need }, circles = circlesOf(one)
-        if (circles.some(c => this.taken.some(k => dist(c.at, k.at) < c.r + k.r) || !free(c))) continue
+        if (circles.some(c => this.taken.some(k => closer(c.at, k.at, c.r + k.r)) || !free(c))) continue
         this.items.push(one)
         this.taken.push(...circles)
         break
@@ -434,7 +434,7 @@ class Room {
   /** True when something of another place is in the way. */
   taken(c: Circle, place: string): boolean {
     const i = Math.floor(c.at[0] / this.size), j = Math.floor(c.at[1] / this.size)
-    for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) for (const o of this.cells.get(this.key(a, b)) ?? []) if (o.place !== place && dist(o.at, c.at) < o.r + c.r) return true
+    for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) for (const o of this.cells.get(this.key(a, b)) ?? []) if (o.place !== place && closer(o.at, c.at, o.r + c.r)) return true
     return false
   }
   private key(i: number, j: number): number { return (i + 32768) * 65536 + j + 32768 }

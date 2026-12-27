@@ -2,8 +2,7 @@ import type { TownLook } from '../core/look.ts'
 import { nameFromFile } from '../core/parse.ts'
 import { readProject, type Project } from '../core/project.ts'
 import { checkRequest, parseLink, randomSeed, type CityRequest } from '../core/request.ts'
-import { BriefError, readBrief, type Brief } from '../plan/brief.ts'
-import type { Job, MapAnswer } from './plans.worker.ts'
+import { mapOfPlan } from './ready.ts'
 import type { FetchedCity } from '../server/bridge.ts'
 
 /** `project` holds the saved settings when a project file was opened. */
@@ -29,15 +28,9 @@ export async function fromFile(file: File): Promise<Source> {
 }
 
 /** A town of our own generator, built beside the page. */
-export function fromPlan(text: string, name: string): Promise<Source> {
-  return new Promise((ok, no) => {
-    let brief: Brief
-    try { brief = readBrief(JSON.parse(text)) } catch (e) { no(new Error(e instanceof BriefError ? `План из адреса не подходит. ${e.message}` : 'План в адресе записан с ошибкой.')); return }
-    const worker = new Worker(new URL('./plans.worker.ts', import.meta.url), { type: 'module' })
-    worker.onmessage = (e: MessageEvent<MapAnswer>) => { worker.terminate(); if ('error' in e.data) no(new Error(e.data.error)); else ok({ name, text: e.data.map, seed: brief.seed, ...(e.data.halls ? { halls: e.data.halls } : {}) }) }
-    worker.onerror = e => { worker.terminate(); no(new Error(`План построить не удалось: ${e.message}`)) }
-    worker.postMessage({ key: '', brief, map: name } satisfies Job)
-  })
+export async function fromPlan(text: string, name: string): Promise<Source> {
+  const { map, halls } = await mapOfPlan(text, name).map
+  return { name, text: map, seed: (JSON.parse(text) as { seed?: number }).seed ?? 1, ...(halls ? { halls } : {}) }
 }
 
 /** Asks the local bridge to get a city from the MFCG page. */

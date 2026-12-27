@@ -121,6 +121,13 @@ export class Post {
     this.renderer.render(this.scene, this.camera)
   }
 
+  /** What the scene is drawn into; programs made for another target would have to be made again. */
+  get canvas(): THREE.WebGLRenderTarget {
+    const size = this.renderer.getDrawingBufferSize(new THREE.Vector2())
+    this.fit(size.x, size.y)
+    return this.picture!
+  }
+
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, g: Graphics, { radius, fog, sun }: { radius: number; fog: number; sun: { way: THREE.Vector3; power: number } }): void {
     const { renderer: r } = this, size = r.getDrawingBufferSize(new THREE.Vector2()), clear = r.autoClear
     this.fit(size.x, size.y)

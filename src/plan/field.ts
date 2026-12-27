@@ -115,7 +115,7 @@ export function regions(g: Grid, ok: (k: number) => boolean): Int32Array {
   return out
 }
 
-const STEPS: readonly (readonly [number, number, number])[] = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1], [2, 1], [1, 2], [-1, 2], [-2, 1], [-2, -1], [-1, -2], [1, -2], [2, -1]].map(([a, b]) => [a!, b!, Math.hypot(a!, b!)] as const)
+const STEPS = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1], [2, 1], [1, 2], [-1, 2], [-2, 1], [-2, -1], [-1, -2], [1, -2], [2, -1]].map(([a, b]) => ({ dx: a!, dy: b!, l: Math.hypot(a!, b!) }))
 
 export interface Travel { cost: Float32Array; from: Int32Array; /** The cell where the search stopped, or -1. */ end: number }
 
@@ -144,7 +144,7 @@ export function travel(g: Grid, sources: readonly (readonly [number, number])[],
     closed[k] = 1
     if (done?.(k)) return { cost, from, end: k }
     const x = k % nx, y = (k - x) / nx
-    for (const [dx, dy, l] of STEPS) {
+    for (const { dx, dy, l } of STEPS) {
       const a = x + dx, b = y + dy
       if (a < 0 || b < 0 || a >= nx || b >= ny) continue
       const m = b * nx + a

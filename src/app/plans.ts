@@ -12,6 +12,7 @@ import { link, savedTown, saveTown } from './link.ts'
 import { originPanel } from './sources.ts'
 import { Lens } from './lens.ts'
 import { Marks } from './marks.ts'
+import { mapOfPlan, type Making } from './ready.ts'
 import type { EditorAnswer, EditorAsk } from '../core/remote.ts'
 import type { Job, MarksAnswer, PlanAnswer, Shown } from './plans.worker.ts'
 import './plans.css'
@@ -106,8 +107,14 @@ const lens = new Lens(() => marks.draw())
 addEventListener('scroll', () => marks.draw(), { passive: true })
 addEventListener('resize', () => marks.draw())
 new ResizeObserver(() => marks.draw()).observe(one)
+/** The map for 3D is made ahead once the plan has been left alone for a while. */
+let ahead: Making | null = null, pause = 0
+function foresee(text: string, name: string): void { pause = window.setTimeout(() => { ahead = mapOfPlan(text, name); ahead.map.catch(() => {}) }, 2500) }
 async function show(): Promise<void> {
   const mine = ++round
+  clearTimeout(pause)
+  ahead?.stop()
+  ahead = null
   // Plans nobody waits for any more give way.
   for (const j of queue.filter(o => !o.marks)) { waiting.delete(j.key); queue.splice(queue.indexOf(j), 1) }
   remember()
@@ -177,7 +184,8 @@ async function showOne(mine: number): Promise<void> {
     steps.append(el('button', { type: 'button', id: 'undo', title: 'Ctrl+Z', disabled: !past.length, onclick: undo }, 'Отменить правку'), el('button', { type: 'button', id: 'drop-draft', onclick: () => { if (!confirm(`Удалить «${name}»? Вернуть его можно будет только по сохранённому адресу.`)) return; drafts = drafts.filter(d => d.id !== draft.id); store(); enter(null, null) } }, 'Удалить черновик'))
   }
   // The brief goes after the hash: the address may be long, and no server has to see it.
-  const known = townOf(), go = el('a', { className: 'button primary', id: 'to-3d', href: `/#${new URLSearchParams(open?.town ? { town: open.town } : { plan: JSON.stringify(a.settled), name: open ? name : known ? known.name : name })}` }, 'Открыть в 3D')
+  const known = townOf(), called = open ? name : known ? known.name : name, go = el('a', { className: 'button primary', id: 'to-3d', href: `/#${new URLSearchParams(open?.town ? { town: open.town } : { plan: JSON.stringify(a.settled), name: called })}` }, 'Открыть в 3D')
+  foresee(JSON.stringify(a.settled), called)
   const about = el('div', { className: 'about' }, steps, el('h2', {}, name), go)
   const map = el('div', { className: 'map' }, picture)
   one.replaceChildren(map, about)

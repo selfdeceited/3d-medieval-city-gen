@@ -644,6 +644,9 @@ await Promise.all([
     check('an island with a castle stays', (await page.textContent('.edit-note')).includes('стоит: Замок') && draft().isles.length === 1)
     await page.screenshot({ path: `${out}/island-draft.png` })
     await page.click('#to-3d'); await built()
+    // The map waits in the browser, so the same town opens without a new plan.
+    const again = await page.evaluate(() => new Promise(ok => { const r = indexedDB.open('city-upscale-3d maps'); r.onsuccess = () => { const g = r.result.transaction('maps').objectStore('maps').getAll(); g.onsuccess = () => { r.result.close(); ok(g.result.length) } } }))
+    check('the map is kept for the next time', again > 0)
     check('the island opens in 3D', await page.evaluate(a => window.built && !document.querySelector('#notice:not([hidden])'), 0))
     await page.screenshot({ path: `${out}/island-3d.png` })
   }),

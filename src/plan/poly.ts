@@ -1,5 +1,5 @@
 import { differenceD, EndType, FillRule, inflatePathsD, intersectD, JoinType, unionD } from 'clipper2-ts'
-import { cross, dist, lerp, lineDistance, pointInRing, segmentDistance, signedArea, sub, type Pt, type Ring } from '../core/geom.ts'
+import { bounds, dist, lerp, lineDistance, pointInRing, segmentDistance, signedArea, type Pt, type Ring } from '../core/geom.ts'
 
 /** Any flat region: outer rings run counter-clockwise, holes clockwise. Coordinates are whole centimetres, so shared corners match exactly. */
 export type Shape = readonly Ring[]
@@ -8,9 +8,15 @@ type Paths = { x: number; y: number }[][]
 const toPaths = (s: readonly (readonly Pt[])[]): Paths => s.map(r => r.map(([x, y]) => ({ x, y })))
 const toShape = (p: Paths): Shape => p.map(r => r.map(({ x, y }): Pt => [x, y])).filter(r => r.length > 2)
 
+/** Boxes that do not touch need no clipper. Leaving out only the far rings would change the order of corners in the result, and with it saved towns. */
+function apart(a: Shape, b: Shape): boolean {
+  const p = bounds(a), q = bounds(b)
+  return p.minX > q.maxX + 0.1 || p.maxX < q.minX - 0.1 || p.minY > q.maxY + 0.1 || p.maxY < q.minY - 0.1
+}
+
 export const join = (...s: Shape[]): Shape => toShape(unionD(toPaths(s.flat()), FillRule.NonZero, 2))
 export const cut = (a: Shape, b: Shape): Shape => toShape(differenceD(toPaths(a), toPaths(b), FillRule.NonZero, 2))
-export const common = (a: Shape, b: Shape): Shape => toShape(intersectD(toPaths(a), toPaths(b), FillRule.NonZero, 2))
+export const common = (a: Shape, b: Shape): Shape => (apart(a, b) ? [] : toShape(intersectD(toPaths(a), toPaths(b), FillRule.NonZero, 2)))
 export const grow = (a: Shape, by: number): Shape => toShape(inflatePathsD(toPaths(a), by, JoinType.Round, EndType.Polygon, 2, 2, 0.5))
 /** A strip along a line. */
 export const band = (line: readonly Pt[], width: number, round = false): Shape => toShape(inflatePathsD(toPaths([line]), width / 2, JoinType.Round, round ? EndType.Round : EndType.Butt, 2, 2, 0.5))
@@ -82,11 +88,14 @@ export interface Hit { at: Pt; /** Index of the segment and the share of it that
 /** Where two lines cross, in the order of the first one. */
 export function crossings(a: readonly Pt[], b: readonly Pt[], closed = false): Hit[] {
   const out: Hit[] = []
-  for (let i = 1; i < a.length; i++) for (let k = closed ? 0 : 1; k < b.length; k++) {
-    const p = a[i - 1]!, r = sub(a[i]!, p), q = b.at(k - 1)!, s = sub(b[k]!, q), den = cross(r, s)
-    if (Math.abs(den) < 1e-9) continue
-    const t = cross(sub(q, p), s) / den, u = cross(sub(q, p), r) / den
-    if (t >= 0 && t < 1 && u >= 0 && u < 1) out.push({ at: lerp(p, a[i]!, t), a: i - 1 + t, b: k - 1 + u })
+  for (let i = 1; i < a.length; i++) {
+    const p = a[i - 1]!, px = p[0], py = p[1], rx = a[i]![0] - px, ry = a[i]![1] - py
+    for (let k = closed ? 0 : 1; k < b.length; k++) {
+      const q = b[k ? k - 1 : b.length - 1]!, e = b[k]!, qx = q[0], qy = q[1], sx = e[0] - qx, sy = e[1] - qy, den = rx * sy - ry * sx
+      if (Math.abs(den) < 1e-9) continue
+      const x = qx - px, y = qy - py, t = (x * sy - y * sx) / den, u = (x * ry - y * rx) / den
+      if (t >= 0 && t < 1 && u >= 0 && u < 1) out.push({ at: lerp(p, a[i]!, t), a: i - 1 + t, b: k - 1 + u })
+    }
   }
   return out.sort((x, y) => x.a - y.a)
 }

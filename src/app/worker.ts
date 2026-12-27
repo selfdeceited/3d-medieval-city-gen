@@ -5,7 +5,6 @@ import { ThingLayer, trunksOf, Ways } from '../build/things/lay.ts'
 import { Guide, type Goal } from '../build/things/guide.ts'
 import { pierHalf } from '../build/environment/props.ts'
 import { Frame } from '../build/environment/frame.ts'
-import { paintGround } from '../build/environment/paint.ts'
 import type { City } from '../core/city.ts'
 import { linear } from '../core/colour.ts'
 import { dist, lerp, outward, sub, unit } from '../core/geom.ts'
@@ -16,18 +15,15 @@ import { stairsOf } from '../core/stairs.ts'
 import { prepareGround, type GroundGrid } from '../core/ground.ts'
 import { interpret } from '../core/interpret.ts'
 import type { MeshPart } from '../core/mesh.ts'
-import type { StyleOptions } from '../core/options.ts'
 import { CityFormatError, parseCityText } from '../core/parse.ts'
 import type { MaskBox, StreetMask } from '../core/streets.ts'
 import type { PlacedThing } from '../core/things.ts'
 import type { GroundRequest, GroundResponse } from './ground.worker.ts'
 import type { CityInfo, GroundMaps, Plot, Request, Response } from './protocol.ts'
 
-const TOWN_MAP = 4096
-const WHOLE_MAP = 2048
 const TOWN_MASK = 2048
 const WHOLE_MASK = 1024
-let first: Ask, second: Ask, tiles: Promise<Uint8Array>
+let first: Ask, second: Ask, painter: Ask, tiles: Promise<Uint8Array>
 interface Current { /** The map as it was opened. */ base: City; /** The changes of its streets and houses that `city` has. */ relaid: string; city: City; plots: Plot[]; grid: GroundGrid; last: Built | null; masks: Promise<[StreetMask, StreetMask]>; trunks: ReturnType<typeof trunksOf>; layer: ThingLayer | null; guide: Guide | null; layerKey: string; laid: string }
 let current: Current | null = null
 const send = (r: Response, transfer: Transferable[] = []) => self.postMessage(r, { transfer })
@@ -35,7 +31,7 @@ const send = (r: Response, transfer: Transferable[] = []) => self.postMessage(r,
 self.onmessage = async (e: MessageEvent<Request>) => {
   const m = e.data
   try {
-    if (m.type === 'helpers') { [first, second] = m.ports.map(helper) as [Ask, Ask]; tiles = second<Uint8Array>({ type: 'tiles' }) }
+    if (m.type === 'helpers') { [first, second, painter] = m.ports.map(helper) as [Ask, Ask, Ask]; tiles = second<Uint8Array>({ type: 'tiles' }) }
     else if (m.type === 'load') load(m.id, m.name, m.text)
     else await build(m)
   } catch (error) {
@@ -113,7 +109,9 @@ async function buildModels({ id, options, edits, paint, fresh, tiled }: Extract<
     send({ type: 'patched', id, cells: patch.cells, houses: patch.houses, facts: patch.facts, ms: performance.now() - start }, transfer)
     return
   }
-  const { houses, parts, trees, facts, built } = buildCity(city, grid, options, edits), maps = paint ? paintMaps(city, grid, options) : null
+  // The ground is painted beside the building of houses.
+  const { shore: _, ...frame } = grid, painted = paint ? painter<GroundMaps>({ type: 'paint', city, grid: frame, options }) : null
+  const { houses, parts, trees, facts, built } = buildCity(city, grid, options, edits), maps = await painted
   mine.last = built
   mine.trunks = trunksOf(trees)
   // The ground stays here for later edits, so the scene gets a copy.
@@ -169,17 +167,4 @@ function masksOf(city: City, grid: GroundGrid): Promise<[StreetMask, StreetMask]
   ])
   both.catch(() => {})
   return both
-}
-
-function paintMaps(city: City, grid: GroundGrid, options: StyleOptions): GroundMaps {
-  // Boxes follow the grid, so the maps meet exactly at cell borders.
-  const { x0, y0, cell, nx, ny, town: [i0, j0, i1, j1] } = grid
-  const paint = (a: number, b: number, c: number, d: number, size: number): ImageBitmap => {
-    const w = (c - a) * cell, h = (d - b) * cell, k = size / Math.max(w, h)
-    const canvas = new OffscreenCanvas(Math.round(w * k), Math.round(h * k)), ctx = canvas.getContext('2d', { alpha: false })!
-    ctx.setTransform(k, 0, 0, -k, -(x0 + a * cell) * k, (y0 + d * cell) * k)
-    paintGround(ctx, city, options, 1 / k)
-    return canvas.transferToImageBitmap()
-  }
-  return { town: paint(i0, j0, i1, j1, TOWN_MAP), all: paint(0, 0, nx - 1, ny - 1, WHOLE_MAP) }
 }

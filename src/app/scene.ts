@@ -26,6 +26,8 @@ import { Things } from './things.ts'
 const DETAIL_RANGE = 620
 /** Geometry sent to the GPU per frame while a new city is being prepared. */
 const UPLOAD_BYTES = 14e6
+/** Materials nearly every city has. */
+const MATERIALS: readonly MaterialId[] = ['plaster', 'masonry', 'planks', 'timber', 'tile', 'slate', 'thatch', 'shingle', 'glass', 'metal', 'paving', 'soil', 'brick', 'glow']
 const ROUGHNESS: Partial<Record<MaterialId, number>> = { glass: 0.25, metal: 0.45, slate: 0.7, tile: 0.85 }
 
 export type Shape = Omit<GroundGrid, 'shore'>
@@ -45,6 +47,8 @@ export class CityScene {
   private city = new THREE.Group()
   private terrain: Terrain | null = null
   private readonly staging = new THREE.Scene()
+  /** Holds the materials whose programs were made ahead, or they would be thrown away. */
+  private readonly warmth = new THREE.Group()
   private readonly pixel = new THREE.WebGLRenderTarget(1, 1)
   private revision = 0
   private fence: THREE.Mesh | null = null
@@ -159,6 +163,30 @@ export class CityScene {
     return m
   }
 
+  /** Prepares the programs of the graphics card beside the page; the first use of one that is not ready stops everything. */
+  private async compile(what: THREE.Object3D): Promise<void> {
+    this.renderer.setRenderTarget(Post.wanted(this.effects) ? this.post.canvas : null)
+    const ready = this.renderer.compileAsync(what, this.camera, this.scene)
+    this.renderer.setRenderTarget(null)
+    await ready
+  }
+
+  /** Makes the programs of a usual city while the first one is still being worked out. */
+  async warm(): Promise<void> {
+    const none: MeshArrays = { positions: new Float32Array(9), normals: new Int8Array(9), uvs: new Float32Array(6), colours: new Uint16Array(9), indices: new Uint32Array(3) }
+    const shape: Shape = { x0: 0, y0: 0, cell: 1, nx: 3, ny: 3, town: [1, 1, 2, 2] }, blank = new THREE.Texture()
+    blank.colorSpace = THREE.SRGBColorSpace
+    // One a frame: each of them paints its texture first.
+    const add = async (...all: THREE.Object3D[]) => { this.warmth.add(...all); for (const o of all) void this.compile(o); await new Promise(requestAnimationFrame) }
+    const thing = new THREE.InstancedMesh(geometry(none), this.things.material, 1), land = new Terrain(shape, new Float32Array(9), this.pavement, this.sea.material, [])
+    thing.setColorAt(0, new THREE.Color())
+    land.materials.forEach(m => { this.lamps.shine(m); this.air.touch(m, 'still', true) })
+    land.paint({ town: blank, all: blank })
+    await add(land.group)
+    await add(thing, this.trees({ kind: 'broadleaf', data: new Float32Array(6) }))
+    for (const id of MATERIALS) if (!this.materials.has(id)) await add(new THREE.Mesh(geometry(none), this.material(id)))
+  }
+
   showCity(info: CityInfo): void {
     this.info = info
     this.mark(null)
@@ -194,6 +222,7 @@ export class CityScene {
     }
     if (!stale()) for (const t of meshes.trees) if (t.data.length) await add(this.trees(t), t.data.length * 40)
     if (batch.length) await upload()
+    if (!stale()) await this.compile(city)
     if (stale()) { release(city); maps?.town.close(); maps?.all.close(); return }
 
     let textures = this.groundMaps
