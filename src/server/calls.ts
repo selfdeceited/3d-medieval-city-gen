@@ -12,6 +12,7 @@ export const titleOf = (name: string): string => TITLES[name] ?? name
 type Json = Record<string, unknown>
 const PLACES: Record<string, string> = { ...Object.fromEntries(NUCLEI), quay: 'гавань', keep: 'замок', entry: 'въезд', hill: 'холм', river: 'река', isle: 'остров', bridge: 'мост', street: 'улица' }
 const STREETS: Record<string, string> = { lay: 'новая улица', close: 'убрать свою улицу', level: 'убрать лестницу', steps: 'вернуть лестницу' }
+const LANDS: Record<string, string> = { smooth: 'разгладить', level: 'выровнять', raise: 'поднять', lower: 'опустить' }
 // The input comes from the model and may be anything until the command has checked it.
 const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v)
 const list = (v: unknown): Json[] => (Array.isArray(v) ? v.filter(isObject) : [])
@@ -35,6 +36,7 @@ export function briefOf(name: string, input: unknown): string {
       case 'change_editor': return some([
         word(a.preset) && `стиль: ${PRESETS.find(p => p.id === a.preset)?.title ?? word(a.preset)}`, ...(isObject(a.options) ? [pairs(a.options)] : []),
         ...list(a.streets).map(s => (s.do === 'raze' ? `снести дом #${word(s.house)}` : s.do === 'rebuild' ? `вернуть дом #${word(s.house)}` : STREETS[word(s.do)] ?? '')),
+        ...list(a.site).map(s => (s.do === 'move' ? `${s.to || s.by ? 'передвинуть' : 'повернуть'} дом #${word(s.house)}` : s.do === 'unmove' ? `вернуть дом #${word(s.house)} на место` : s.do === 'land' ? `${LANDS[word(s.how)] ?? word(s.how)} землю${s.by === undefined ? '' : ` на ${word(s.by)} м`}` : s.do === 'unland' ? 'вернуть землю' : s.do === 'raze_tower' ? 'убрать башню' : s.do === 'rebuild_tower' ? 'вернуть башню' : '')),
         ...list(a.districts).map(d => `район ${word(d.district)}: ${pairs(d.set)}`), ...list(a.houses).map(h => `дом #${word(h.house)}: ${pairs(h.set)}`),
         ...list(a.things).map(t => (t.do === 'add' ? `предмет: ${word(t.kind)}` : `предметы в ${word(t.place)}`)), a.hour === undefined ? '' : `${word(a.hour)} ч`,
       ])

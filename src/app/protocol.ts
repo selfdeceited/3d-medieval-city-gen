@@ -38,8 +38,8 @@ export interface CityInfo {
   lanterns: { x: number; y: number; z: number }[]
   /** Places besides buildings that can be clicked: piers, squares, gates and parks. */
   spots: { key: string; ring: Ring }[]
-  /** Streets, walls and water of the map itself. */
-  land: Omit<Terrain, 'houses'> & { fences: readonly (readonly Pt[])[]; /** Main roads come first in `streets`. */ main: number }
+  /** Houses, streets, walls and water of the map itself, without the changes of the user. */
+  land: Terrain & { fences: readonly (readonly Pt[])[]; /** Main roads come first in `streets`. */ main: number }
 }
 
 /** Ground seen from above: the town in detail and the whole slab. */
@@ -57,7 +57,7 @@ export type Request =
 
 export type Response =
   | { type: 'loaded'; id: number; info: CityInfo; grid: Omit<GroundGrid, 'shore'> }
-  | { type: 'built'; id: number; meshes: CityMeshes; heights: Float32Array; maps: GroundMaps | null; roads: RoadData | null; facts: Map<number, HouseFact>; /** Houses that are not there any more, and stairs in the streets. */ gone: number[]; flights: Flight[]; ms: number }
+  | { type: 'built'; id: number; meshes: CityMeshes; heights: Float32Array; maps: GroundMaps | null; roads: RoadData | null; facts: Map<number, HouseFact>; /** Every house where it stands now, and stairs in the streets. */ plots: Plot[]; flights: Flight[]; ms: number }
   /** New houses for some map cells; everything else stays. */
   | { type: 'patched'; id: number; cells: string[]; houses: MeshPart[]; facts: Map<number, HouseFact>; ms: number }
   /** Ends every build; null when nothing about the things changed. */

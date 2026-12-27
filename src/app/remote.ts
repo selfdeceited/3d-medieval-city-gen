@@ -3,7 +3,8 @@ import { centroid, type Pt } from '../core/geom.ts'
 import { describeMarks, whatIsAt, type Under } from '../core/marks.ts'
 import { CHOICES, PRESETS } from '../core/options.ts'
 import type { EditorAnswer, EditorAsk, Spot } from '../core/remote.ts'
-import { optionTable, restyle, RestyleError, withPreset, type Look } from '../core/restyle.ts'
+import { optionTable, restyle, RestyleError, withPreset, type Look, type Restyle, type Scope } from '../core/restyle.ts'
+import { standing } from '../core/relay.ts'
 import { houseOf, thing, type Thing } from '../core/things.ts'
 import { KINDS, type Kind } from '../core/trades.ts'
 import { WARD_TITLES } from '../core/wards.ts'
@@ -78,11 +79,26 @@ export class Remote {
     return { text: `Открыт.\n${this.state(false)}`, ...this.picture() }
   }
 
+  /** What the open city is made of, for a change by command or by hand. */
+  scope(): Scope {
+    const { engine, scene } = this.host, info = engine.info!
+    return {
+      radius: info.radius, houses: info.plots.length, districts: info.districts.length, blocked: this.host.blocked, terrain: () => info.land, flights: () => engine.flights, height: (x, y) => scene.ground(x, y),
+      thingsOf: (p): Thing[] => scene.things.of(p).map(({ kind, x, y, turn, v, up }) => ({ kind, x, y, turn, v, ...(up === undefined ? {} : { up }) })),
+    }
+  }
+  /** A change made by the hand of the user, by the same rules. Throws when it cannot be done. */
+  byHand(c: Restyle): string[] {
+    const { options, edits } = this.host.engine, done = restyle({ options, edits }, c, this.scope())
+    this.host.look(done)
+    return done.said
+  }
+
   /** What marks can point at, as it stands now. */
   private under(): Under {
-    const { engine, scene } = this.host, { info, facts, edits, flights } = engine, { land, plots } = info!
+    const { engine, scene } = this.host, { info, facts, edits, flights } = engine, { land, plots } = info!, now = standing(land, edits.streets, edits.site)
     return {
-      streets: [...land.streets, ...(edits.streets?.ways ?? []).map(w => ({ pts: w.line, width: w.width }))], main: land.main, houses: plots, flights, height: (x, y) => scene.ground(x, y),
+      streets: now.streets, towers: now.towers ?? [], main: land.main, houses: plots, flights, height: (x, y) => scene.ground(x, y),
       name: id => { const f = facts.get(id); return `${f ? KINDS[f.kind].title.toLowerCase() : 'дом'} #${id}` }, things: scene.things.all.map(t => ({ title: thing(t.kind).title.toLowerCase(), x: t.x, y: t.y })), fences: land.fences, rivers: land.rivers, water: land.water,
     }
   }
@@ -97,7 +113,7 @@ export class Remote {
   private house(id: number): string {
     const { info, facts, edits } = this.host.engine, f = facts.get(id), p = info!.plots[id]!
     if (!f) return `#${id}  снесён`
-    return `#${id}  ${KINDS[f.kind].title.toLowerCase()} (${f.kind}), этажей ${f.floors}, стены ${word(CHOICES.walls, f.walls)}, крыша ${word(CHOICES.roof, f.roof)} ${word(CHOICES.cover, f.cover)}, район ${p.district}, ${round(p.centre)}${edits.houses[id] ? ', есть правка' : ''}`
+    return `#${id}  ${KINDS[f.kind].title.toLowerCase()} (${f.kind}), этажей ${f.floors}, стены ${word(CHOICES.walls, f.walls)}, крыша ${word(CHOICES.roof, f.roof)} ${word(CHOICES.cover, f.cover)}, район ${p.district}, ${round(p.centre)}${edits.houses[id] ? ', есть правка' : ''}${edits.site?.moved[id] ? ', передвинут' : ''}`
   }
 
   private state(options: boolean): string {
@@ -110,6 +126,7 @@ export class Remote {
       `Здания: ${[...kinds].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`,
       'Районы (номер, название, характер, зданий):', ...info.districts.map((d, i) => `  ${i}  ${d.name}, ${WARD_TITLES[edits.districts[i]?.ward ?? d.ward].toLowerCase()}, ${homes.get(i) ?? 0}${edits.districts[i] ? `, правки ${JSON.stringify(edits.districts[i])}` : ''}`),
       ...(edits.streets ? [`Свои улицы: ${edits.streets.ways.map(w => `${round(w.line[0]!)}…${round(w.line.at(-1)!)} шириной ${w.width} м`).join('; ') || 'нет'}. Снесены дома: ${edits.streets.razed.join(', ') || 'нет'}. Убрано лестниц: ${edits.streets.plain.length}.`] : []),
+      ...(edits.site ? [`Передвинуты дома: ${Object.keys(edits.site.moved).join(', ') || 'нет'}. Убраны башни: ${edits.site.towers.map(round).join(', ') || 'нет'}. Правки земли: ${edits.site.land.map(p => `${p.how}${p.by ? ` ${p.by} м` : ''} у ${round(centroid(p.ring))}`).join('; ') || 'нет'}.`] : []),
       `Правки домов: ${JSON.stringify(edits.houses).slice(0, 3000)}`, ...(places.length ? [`Предметы изменены в местах: ${places.slice(0, 60).join(', ')}`] : []),
       ...(options ? ['Настройки (путь = значение, пределы):', ...optionTable(engine.options).map(o => `  ${o.path} = ${JSON.stringify(o.value)}  ${o.allowed}`)] : []),
     ].join('\n')
@@ -122,10 +139,10 @@ export class Remote {
   }
 
   private async change({ change, hour, picture }: Extract<EditorAsk, { do: 'change' }>): Promise<EditorAnswer> {
-    const { engine, scene } = this.host, info = engine.info!, before = { options: engine.options, edits: engine.edits, hour: this.host.hour.get() }
+    const { engine } = this.host, before = { options: engine.options, edits: engine.edits, hour: this.host.hour.get() }
     let said: string[] = [], look: Look = before
     if (hour === undefined || Object.keys(change).length) {
-      const done = restyle(before, change, { radius: info.radius, houses: info.plots.length, districts: info.districts.length, thingsOf: (p): Thing[] => scene.things.of(p).map(({ kind, x, y, turn, v, up }) => ({ kind, x, y, turn, v, ...(up === undefined ? {} : { up }) })), blocked: this.host.blocked, terrain: () => ({ ...info.land, houses: info.plots.map(({ ring, role }) => ({ ring, role })) }), flights: () => engine.flights })
+      const done = restyle(before, change, this.scope())
       said = done.said
       look = { options: done.options, edits: done.edits }
     }

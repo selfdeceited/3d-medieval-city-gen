@@ -22,7 +22,7 @@ Work from conditions, not from drawings: say what the land is, why the town grew
 Usual course: make_towns with a few variants, show the user the picture and the links, then change_town for the chosen one, open_in_editor for 3D, change_editor for the look.
 Town commands work without an open page. Editor commands need the 3D page open in the browser of the user; if it is not, give the user the link from the reply.
 Replies name every condition that could not be met. Tell the user about them.
-The user can draw numbered marks over the page. When the user says "here", "this one", "1" or "as I drew", call look_at_screen: it returns what is on the screen with the marks and says in coordinates what lies under each of them. Then choose the command by the mark: a line between streets is a new street (change_editor streets lay, or change_town add street for the plan), a mark on stairs is streets level, a mark on a house is houses or streets raze, a ring is everything inside it.`
+The user can draw numbered marks over the page. When the user says "here", "this one", "1" or "as I drew", call look_at_screen: it returns what is on the screen with the marks and says in coordinates what lies under each of them. Then choose the command by the mark: a line between streets is a new street (change_editor streets lay, or change_town add street for the plan), a mark on stairs is streets level, a mark on a house is houses, site move or streets raze, a mark on a tower is site raze_tower, a ring is everything inside it, or land to put right with site land.`
 
 class Refusal extends Error {}
 const n = (v: number, digits = 0) => v.toLocaleString('ru', { maximumFractionDigits: digits })

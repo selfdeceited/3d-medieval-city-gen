@@ -3,6 +3,7 @@ import { CHOICES, defaultOptions, LIMITS, type StyleOptions } from './options.ts
 import { CityFormatError } from './parse.ts'
 import { isPlace, isThing, MOST_THINGS, type Thing } from './things.ts'
 import { isUsual, LONGEST, MOST_WAYS, WAY, type StreetEdits } from './relay.ts'
+import { LIFT, MOST_PATCHES, noSite, siteCount, type LandHow, type SiteEdits } from './site.ts'
 import { isKind } from './trades.ts'
 import { isWard } from './wards.ts'
 
@@ -86,9 +87,26 @@ function cleanPlaces(v: unknown): Record<string, Thing[]> {
   return out
 }
 
+const HOWS: readonly LandHow[] = ['smooth', 'level', 'raise', 'lower']
+const pointOf = (p: unknown): [number, number] | undefined => { const a = Array.isArray(p) ? number(p[0], -1e5, 1e5) : undefined, b = Array.isArray(p) ? number(p[1], -1e5, 1e5) : undefined; return a === undefined || b === undefined ? undefined : [a, b] }
+const pointsOf = (v: unknown, most: number): [number, number][] => (Array.isArray(v) ? v.slice(0, most).flatMap(p => { const q = pointOf(p); return q ? [q] : [] }) : [])
+function cleanSite(v: unknown): SiteEdits | undefined {
+  if (!isObject(v)) return undefined
+  const s = noSite()
+  if (isObject(v.moved)) for (const [id, m] of Object.entries(v.moved)) { const at = isObject(m) ? pointOf(m.at) : undefined; if (/^\d{1,6}$/.test(id) && at) s.moved[id] = { at, turn: number((m as Json).turn, -360, 360) ?? 0 } }
+  s.towers = pointsOf(v.towers, 500)
+  if (Array.isArray(v.land)) s.land = v.land.slice(0, MOST_PATCHES).flatMap(p => {
+    const ring = isObject(p) ? pointsOf(p.ring, 80) : [], how = isObject(p) ? HOWS.find(h => h === p.how) : undefined
+    if (ring.length < 3 || !how) return []
+    const by = number((p as Json).by, ...LIFT), to = number((p as Json).to, 0, 300)
+    return (how === 'raise' || how === 'lower') && by === undefined ? [] : [{ ring, how, ...(by === undefined ? {} : { by }), ...(to === undefined ? {} : { to }) }]
+  })
+  return siteCount(s) ? s : undefined
+}
+
 function cleanStreets(v: unknown): StreetEdits | undefined {
   if (!isObject(v)) return undefined
-  const list = (x: unknown, most: number): unknown[] => (Array.isArray(x) ? x.slice(0, most) : []), points = (x: unknown, most: number) => list(x, most).flatMap((p): [number, number][] => { const a = Array.isArray(p) ? number(p[0], -1e5, 1e5) : undefined, b = Array.isArray(p) ? number(p[1], -1e5, 1e5) : undefined; return a === undefined || b === undefined ? [] : [[a, b]] })
+  const list = (x: unknown, most: number): unknown[] => (Array.isArray(x) ? x.slice(0, most) : []), points = pointsOf
   const s: StreetEdits = {
     ways: list(v.ways, MOST_WAYS).flatMap(w => { const line = isObject(w) ? points(w.line, LONGEST * 2) : [], width = isObject(w) ? number(w.width, ...WAY) : undefined; return line.length > 1 && width !== undefined ? [{ line, width }] : [] }),
     razed: [...new Set(list(v.razed, 20000).filter((n): n is number => Number.isInteger(n) && (n as number) >= 0))], plain: points(v.plain, 2000),
@@ -107,9 +125,9 @@ export function cleanEdits(v: unknown): Edits {
     return out
   }
   const whole = (x: unknown, max: number) => { const n = number(x, 1, max); return n === undefined ? undefined : Math.round(n) }
-  const given = isObject(v) ? v : {}, streets = cleanStreets(given.streets)
+  const given = isObject(v) ? v : {}, streets = cleanStreets(given.streets), site = cleanSite(given.site)
   return {
-    ...(streets ? { streets } : {}),
+    ...(streets ? { streets } : {}), ...(site ? { site } : {}),
     houses: clean(given.houses, (e): { [K in keyof HouseEdit]: HouseEdit[K] | undefined } => ({
       kind: isKind(e.kind) ? e.kind : undefined, floors: whole(e.floors, 8), walls: among(CHOICES.walls, e.walls), roof: among(CHOICES.roof, e.roof), cover: among(CHOICES.cover, e.cover),
       openings: among(CHOICES.openings, e.openings), gables: among(CHOICES.gables, e.gables), fantasy: number(e.fantasy, 0, 1),

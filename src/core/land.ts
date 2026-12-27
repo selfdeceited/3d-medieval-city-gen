@@ -3,6 +3,7 @@ import { bounds, centroid, dist, lineDistance, pointInRing, type Pt, type Ring }
 import type { GroundGrid } from './ground.ts'
 import type { LandShape, StyleOptions } from './options.ts'
 import { noise2 } from './random.ts'
+import type { LandPatch } from './site.ts'
 
 /** Hills fade out towards water over this distance. */
 export const FADE = 130
@@ -169,6 +170,46 @@ export function heightAt({ x0, y0, cell, nx, ny, heights: h }: Land, x: number, 
   return (h[k]! * (1 - a) + h[k + 1]! * a) * (1 - b) + (h[k + nx]! * (1 - a) + h[k + nx + 1]! * a) * b
 }
 
+/** Vertices of the grid in and around an outline, with the distance to it: 0 inside. */
+function* nodes(ring: Ring, reach: number, { x0, y0, cell, nx, ny }: GroundGrid): Generator<{ k: number; d: number }> {
+  const b = bounds([ring])
+  for (let j = Math.max(0, Math.ceil((b.minY - reach - y0) / cell)); j <= Math.min(ny - 1, (b.maxY + reach - y0) / cell); j++) for (let i = Math.max(0, Math.ceil((b.minX - reach - x0) / cell)); i <= Math.min(nx - 1, (b.maxX + reach - x0) / cell); i++) {
+    const p: Pt = [x0 + i * cell, y0 + j * cell], d = pointInRing(p, ring) ? 0 : lineDistance(p, ring, true)
+    if (d <= reach) yield { k: j * nx + i, d }
+  }
+}
+/** Makes the land run evenly from one side of the outline to the other, past what is held. */
+function even(heights: Float32Array, grid: GroundGrid, ring: Ring, held: (k: number) => boolean): void {
+  const { nx, ny, cell, shore } = grid, free = [...nodes(ring, cell * 0.6, grid)].map(n => n.k).filter(k => { const i = k % nx; return shore[k]! >= 1 && i > 0 && i < nx - 1 && k >= nx && k < (ny - 1) * nx && !held(k) }), was = free.map(k => heights[k]!)
+  // Water is no neighbour, or it would pull the bank down.
+  for (let pass = 0; pass < 500; pass++) {
+    let most = 0
+    for (const k of free) {
+      let sum = 0, n = 0
+      for (const q of [k - 1, k + 1, k - nx, k + nx]) if (shore[q]! >= 1) { sum += heights[q]!; n++ }
+      if (!n) continue
+      const step = (sum / n - heights[k]!) * 1.5
+      heights[k]! += step
+      most = Math.max(most, Math.abs(step))
+    }
+    if (most < 0.002) break
+  }
+  free.forEach((k, i) => { heights[k] = Math.max(0, was[i]! + (heights[k]! - was[i]!) * smooth((shore[k]! - 1) / 6)) })
+}
+/** Applies one patch to the bare land. */
+function mend(heights: Float32Array, grid: GroundGrid, { ring, how, by = 0, to }: LandPatch): void {
+  const { cell, shore } = grid
+  if (how === 'smooth') { even(heights, grid, ring, () => false); return }
+  const inside = [...nodes(ring, cell * 0.6, grid)].map(n => heights[n.k]!).sort((a, b) => a - b)
+  if (!inside.length) return
+  const level = to ?? inside[inside.length >> 1]!, most = how === 'level' ? Math.max(level - inside[0]!, inside.at(-1)! - level) : by, skirt = Math.max(6, Math.min(80, most * 2))
+  for (const { k, d } of nodes(ring, cell * 0.6 + skirt, grid)) {
+    if (shore[k]! < 1) continue
+    const w = (1 - smooth((d - cell * 0.6) / skirt)) * smooth((shore[k]! - 1) / 6), z = heights[k]!
+    heights[k] = Math.max(0, how === 'level' ? z + (level - z) * w : z + (how === 'raise' ? by : -by) * w)
+  }
+}
+
 export interface Landform {
   heights: Float32Array
   /** Height above which nothing but grass, rock and snow is found; Infinity without mountains. */
@@ -178,6 +219,9 @@ export interface Landform {
 /** Heights of the dry land; water keeps what `bed` gives it. */
 export function raiseLand(city: City, grid: GroundGrid, { land, environment }: Pick<StyleOptions, 'land' | 'environment'>, bed: (shore: number) => number): Landform {
   const { x0, y0, cell, nx, ny, shore } = grid, heights = new Float32Array(nx * ny), H = land.shape === 'plain' ? 0 : land.height, relief = environment.relief
+  // Hills follow from the map, or moving one house would shift them all.
+  const real = city, patches = city.patches ?? []
+  if (city.houses.some(h => h.was)) city = { ...city, houses: city.houses.map(h => h.was ?? h) }
   const seed = Math.round(city.houses[0]!.centre[0] * 1000), radius = townRadius(city), water = H ? waterDistance(grid) : shore
   const side = land.side === 'auto' ? (H ? bestSide(city, grid, water, radius) : SIDES.n!) : SIDES[land.side]!
   const form = shapeOf(city, land.shape, H, side, radius, seed), bank = land.shape === 'foothill' || land.shape === 'valley' ? Math.max(80, Math.min(260, H * 1.5)) : Math.max(80, H * 4.5), mound = city.given ? Math.max(0, land.castle - MOUND) : land.castle, castle = city.citadel && mound ? castleHill(city.citadel, mound, land.steep, bareAround(city, city.citadel)) : null
@@ -196,6 +240,12 @@ export function raiseLand(city: City, grid: GroundGrid, { land, environment }: P
     heights[k] = z
     top = Math.max(top, z)
   }
-  if (top > 0) terrace(heights, grid, city)
+  for (const p of patches) mend(heights, grid, p)
+  if (top > 0 || patches.length) terrace(heights, grid, real)
+  // Terraces make steps of their own; the ground below the houses stays as it is.
+  for (const { ring, how } of patches) if (how === 'smooth') {
+    const b = bounds([ring]), pads = real.houses.filter(h => { const c = bounds([h.ring]); return !h.gone && c.minX < b.maxX + cell && c.maxX > b.minX - cell && c.minY < b.maxY + cell && c.maxY > b.minY - cell })
+    even(heights, grid, ring, k => { const p: Pt = [x0 + (k % nx) * cell, y0 + Math.floor(k / nx) * cell]; return pads.some(h => pointInRing(p, h.ring) || lineDistance(p, h.ring, true) < cell * 0.62) })
+  }
   return { heights, treeline: mountains && H > 60 ? H * 0.62 : Infinity }
 }

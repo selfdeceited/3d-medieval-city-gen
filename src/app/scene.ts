@@ -393,8 +393,17 @@ export class CityScene {
     return hit ? { at: [hit.point.x, -hit.point.z], z: hit.point.y, thing: near && near.distance < hit.distance + 0.05 ? near.thing : null, sight: [ray.ray.direction.x, -ray.ray.direction.z] } : null
   }
 
-  /** Glowing fence around a building or, lower and closer, around a thing. */
-  mark(ring: Ring | null, thing: { foot: number } | null = null): void {
+  /** Map point of the land under a screen position, past everything that stands on it. */
+  land(clientX: number, clientY: number): Pt | null {
+    const box = this.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster()
+    ray.setFromCamera(new THREE.Vector2(((clientX - box.left) / box.width) * 2 - 1, 1 - ((clientY - box.top) / box.height) * 2), this.camera)
+    const hit = this.soil(ray.ray)
+    return hit && [hit.point.x, -hit.point.z]
+  }
+
+  /** Glowing fence around a building or, lower and closer, around a thing. On the `ground` it follows the slope. */
+  mark(ring: Ring | null, how: { foot: number } | 'ground' | null = null): void {
+    const thing = how === 'ground' ? null : how
     this.fence?.geometry.dispose()
     if (this.fence) this.root.remove(this.fence)
     this.fence = null
@@ -402,8 +411,8 @@ export class CityScene {
       const wide = offsetRing(ring, () => (thing ? 0.25 : 0.7)), z = thing ? [thing.foot] : wide.map(p => this.terrain!.height(p[0], p[1])), low = Math.min(...z) - (thing ? 0.3 : 1), high = Math.max(...z) + (thing ? 1.5 : 4)
       const pos: number[] = [], alpha: number[] = []
       wide.forEach((a, i) => {
-        const b = wide[(i + 1) % wide.length]!
-        for (const [p, h, t] of [[a, low, 1], [b, low, 1], [b, high, 0], [a, low, 1], [b, high, 0], [a, high, 0]] as const) { pos.push(p[0], p[1], h); alpha.push(0.35, 1, 0.8, t * 0.95) }
+        const b = wide[(i + 1) % wide.length]!, flat = how !== 'ground', [la, ha, lb, hb] = flat ? [low, high, low, high] : [z[i]! - 0.6, z[i]! + 2.4, z[(i + 1) % z.length]! - 0.6, z[(i + 1) % z.length]! + 2.4]
+        for (const [p, h, t] of [[a, la, 1], [b, lb, 1], [b, hb, 0], [a, la, 1], [b, hb, 0], [a, ha, 0]] as const) { pos.push(p[0], p[1], h); alpha.push(0.35, 1, 0.8, t * 0.95) }
       })
       const g = new THREE.BufferGeometry()
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))

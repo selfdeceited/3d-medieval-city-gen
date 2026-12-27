@@ -1,0 +1,112 @@
+import type { City } from './city.ts'
+import { bounds, centroid, dist, inWater, lerp, lineDistance, pointInRing, type Pt, type Ring } from './geom.ts'
+import type { Terrain } from './relay.ts'
+
+/** A house in another place: its middle there, and degrees counterclockwise from how it stood on the map. */
+export interface Moved { at: Pt; turn: number }
+export type LandHow = 'smooth' | 'level' | 'raise' | 'lower'
+/** Land put right by the user. `by` metres up or down, `to` metres above the water. */
+export interface LandPatch { ring: Pt[]; how: LandHow; by?: number; to?: number }
+/** Changes to the place itself, on top of the map. Towers are known by their middle. */
+export interface SiteEdits { moved: Record<string, Moved>; towers: Pt[]; land: LandPatch[] }
+export const noSite = (): SiteEdits => ({ moved: {}, towers: [], land: [] })
+export const siteCount = (s: SiteEdits | undefined): number => (s ? Object.keys(s.moved).length + s.towers.length + s.land.length : 0)
+export const MOST_PATCHES = 60, PATCH = [4, 150] as const, LIFT = [0.5, 40] as const
+
+export interface Tower { at: Pt; r: number; of: 'city' | 'citadel' | 'gate' }
+/** Middle of the towers beside a gate, as metres along the road and to its side, and their radius. */
+export const gateTower = (city: Pick<City, 'towerRadius'>, roadWidth: number, strong: boolean) => { const r = city.towerRadius * (strong ? 0.6 : 0.5); return { r, along: 1, side: roadWidth / 2 + 0.35 + r + 0.15 } }
+/** All towers of the walls. A tower of the castle building itself is a part of that house. */
+export function towersOf(city: Pick<City, 'circuits' | 'towerRadius'>): Tower[] {
+  return city.circuits.flatMap(c => {
+    const strong = c.role === 'citadel'
+    return [
+      ...c.towers.map((at): Tower => ({ at, r: city.towerRadius * (strong ? 0.86 : 0.7), of: c.role })),
+      ...c.gates.flatMap(g => [1, -1].filter(s => !g.bare?.includes(s as 1 | -1)).map((s): Tower => { const { r, along, side } = gateTower(city, g.roadWidth, strong); return { at: [g.pos[0] + g.dir[0] * along - g.dir[1] * s * side, g.pos[1] + g.dir[1] * along + g.dir[0] * s * side], r, of: 'gate' } })),
+    ]
+  })
+}
+export const towerName = (t: Tower): string => ({ city: 'башня городской стены', citadel: 'башня замковой стены', gate: 'башня у ворот' })[t.of]
+export const nearestTower = (at: Pt, towers: readonly Tower[]): { tower: Tower; away: number } | null => towers.map(tower => ({ tower, away: Math.max(0, dist(at, tower.at) - tower.r) })).sort((a, b) => a.away - b.away || dist(at, a.tower.at) - dist(at, b.tower.at))[0] ?? null
+/** The walls without some of their towers. */
+export function without(city: City, gone: readonly Pt[]): City['circuits'] {
+  if (!gone.length) return city.circuits
+  const off = (p: Pt) => gone.some(q => dist(p, q) < 0.6), strong = (r: string) => r === 'citadel'
+  return city.circuits.map(c => ({
+    ...c, towers: c.towers.filter(t => !off(t)),
+    gates: c.gates.map(g => { const { along, side } = gateTower(city, g.roadWidth, strong(c.role)), bare = ([1, -1] as const).filter(s => off([g.pos[0] + g.dir[0] * along - g.dir[1] * s * side, g.pos[1] + g.dir[1] * along + g.dir[0] * s * side])); return bare.length ? { ...g, bare } : g }),
+  }))
+}
+
+const fine = (v: number) => Math.round(v * 1000) / 1000
+/** The outline of a house of the map after its move. */
+export function placed(ring: Ring, m: Moved | undefined): Ring {
+  if (!m) return ring
+  const [x, y] = centroid(ring), a = (m.turn * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a)
+  return ring.map(([u, v]): Pt => [fine(m.at[0] + (u - x) * c - (v - y) * s), fine(m.at[1] + (u - x) * s + (v - y) * c)])
+}
+
+const around = (r: Ring, step: number): Pt[] => r.flatMap((a, i) => { const b = r[(i + 1) % r.length]!, n = Math.max(1, Math.ceil(dist(a, b) / step)); return Array.from({ length: n }, (_, k) => lerp(a, b, k / n)) })
+/** Two outlines share land; walls that touch do not count. */
+export function overlap(a: Ring, b: Ring): boolean {
+  const p = bounds([a]), q = bounds([b])
+  if (p.minX > q.maxX || p.maxX < q.minX || p.minY > q.maxY || p.maxY < q.minY) return false
+  const into = (x: Ring, y: Ring) => [centroid(x), ...around(x, 0.5)].some(t => pointInRing(t, y) && lineDistance(t, y, true) > 0.15)
+  return into(a, b) || into(b, a)
+}
+
+type Test = (ring: Ring) => string | null
+/** Tells why an outline cannot stand somewhere within `reach` of a point, or null. */
+function tester(t: Terrain, id: number, at: Pt, reach: number): Test {
+  const near = (pts: readonly Pt[], by: number) => { const b = bounds([pts]); return b.minX - by < at[0] + reach && b.maxX + by > at[0] - reach && b.minY - by < at[1] + reach && b.maxY + by > at[1] - reach }
+  const houses = t.houses.map((h, k) => ({ ...h, k })).filter(h => h.k !== id && !h.gone && near(h.ring, 0)), pick = (l: Terrain['streets']) => l.filter(s => s.pts.length > 1 && near(s.pts, s.width))
+  const streets = pick(t.streets), walls = pick(t.walls), rivers = pick(t.rivers), bridges = pick(t.bridges), water = t.water.filter(w => near(w, 1)), towers = (t.towers ?? []).filter(o => near([o.at], o.r)), own = t.houses[id]!.ring
+  // A house of the castle stays in there, all others stay out.
+  const yard = t.citadel && near(t.citadel, 0) && !pointInRing(centroid(own), t.citadel) ? t.citadel : null
+  return ring => {
+    const edge = around(ring, 0.7), hits = (l: { pts: readonly Pt[]; width: number }, spare: number) => edge.some(p => lineDistance(p, l.pts) < l.width / 2 + spare) || l.pts.some(p => pointInRing(p, ring))
+    const other = houses.find(h => overlap(ring, h.ring))
+    if (other) return `там стоит дом #${other.k}`
+    if (rivers.some(l => hits(l, 0.5)) || (water.length && edge.some(p => inWater(p, water) || water.some(w => lineDistance(p, w, true) < 0.5)))) return 'там вода'
+    if (walls.some(l => hits(l, 0.3)) || towers.some(o => edge.some(p => dist(p, o.at) < o.r + 0.3) || pointInRing(o.at, ring))) return 'там городская стена'
+    if (bridges.some(l => hits(l, 0.5))) return 'там мост'
+    if (yard && edge.some(p => pointInRing(p, yard))) return 'там двор замка'
+    if (streets.some(l => hits(l, -0.25))) return 'там улица'
+    return t.box && edge.some(p => p[0] < t.box!.minX + 2 || p[0] > t.box!.maxX - 2 || p[1] < t.box!.minY + 2 || p[1] > t.box!.maxY - 2) ? 'там край карты' : null
+  }
+}
+
+/** Direction from the nearest street to a point, square to the street, in degrees; null far from any street. */
+function sideOf(p: Pt, streets: Terrain['streets']): number | null {
+  let best = 25, out: number | null = null
+  for (const { pts, width } of streets) for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1]!, b = pts[i]!, d = lineDistance(p, [a, b]) - width / 2
+    if (d < best && dist(a, b) > 0.05) { best = d; out = ((Math.atan2(b[1] - a[1], b[0] - a[0]) + ((b[0] - a[0]) * (p[1] - a[1]) > (b[1] - a[1]) * (p[0] - a[0]) ? 1 : -1) * (Math.PI / 2)) * 180) / Math.PI }
+  }
+  return out
+}
+const turned = (d: number) => { const t = ((d % 360) + 540) % 360 - 180; return Math.round(t * 10) / 10 + 0 }
+
+const REACH = 14
+/**
+ * Where a house stands when it is moved to a point: at the point or on the nearest free land. `t` is the town as it is now, `was` the last move of the house.
+ * Without a turn it keeps to its new street the side it kept to the old one.
+ */
+export function settle(t: Terrain, id: number, was: Moved | undefined, to: Pt, turn?: number): { move: Moved; ring: Ring; /** Metres from the point asked for. */ off: number } | { why: string } {
+  const now = t.houses[id]!.ring, from = centroid(now), old = sideOf(from, t.streets), next = sideOf(to, t.streets), more = turned(turn ?? (old === null || next === null ? 0 : next - old))
+  const shape = placed(now, { at: [0, 0], turn: more }), size = Math.max(...shape.map(p => Math.hypot(...p))), test = tester(t, id, to, REACH + size + 1), at = ([x, y]: Pt): Ring => shape.map(([u, v]): Pt => [u + x, v + y])
+  const done = (p: Pt) => { const at: Pt = [fine(p[0]), fine(p[1])], move = { at, turn: turned((was?.turn ?? 0) + more) }; return { move, ring: shape.map(([u, v]): Pt => [fine(u + at[0]), fine(v + at[1])]), off: dist(to, at) } }
+  const why = test(at(to))
+  if (!why) return done(to)
+  for (let r = 1; r <= REACH; r++) for (let k = 0; k < 16; k++) {
+    // Starts on the side the house came from.
+    const a = Math.atan2(from[1] - to[1], from[0] - to[0]) + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 8), p: Pt = [to[0] + Math.cos(a) * r, to[1] + Math.sin(a) * r]
+    // Its own place is no answer when it should go elsewhere.
+    if ((dist(p, from) < 1.5 && dist(to, from) > 2) || test(at(p))) continue
+    // Moves up to whatever is in the way.
+    let bad = 0, good = 1
+    for (let i = 0; i < 5; i++) { const m = (bad + good) / 2; if (test(at(lerp(to, p, m)))) bad = m; else good = m }
+    return done(lerp(to, p, good))
+  }
+  return { why }
+}

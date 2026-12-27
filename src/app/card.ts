@@ -36,7 +36,7 @@ const DISTRICT: Control[] = [
 ]
 const ROOFS = Object.fromEntries(CHOICES.roof) as Record<RoofType, string>
 
-export interface CardSource { info: () => CityInfo | null; facts: () => ReadonlyMap<number, HouseFact>; options: () => StyleOptions; edits: () => Edits; change: (e: Edits) => void; closed: () => void; things: ThingList }
+export interface CardSource { info: () => CityInfo | null; facts: () => ReadonlyMap<number, HouseFact>; options: () => StyleOptions; edits: () => Edits; change: (e: Edits) => void; closed: () => void; things: ThingList; /** Starts moving a house by hand, or puts it back. */ move: (id: number) => void; home: (id: number) => void }
 
 /** Card of the selected building with tabs for its district and its things, or of another place that has only things. */
 export class Card {
@@ -51,6 +51,8 @@ export class Card {
   private readonly forms: Form[]
   private readonly resets: HTMLButtonElement[]
   private readonly tabRow: HTMLElement
+  private readonly goHome: HTMLButtonElement
+  private readonly goRow: HTMLElement
   private tab = 0
   /** Selected building. */
   id: number | null = null
@@ -73,8 +75,10 @@ export class Card {
       el('button', { type: 'button', className: 'reset', onclick: () => this.drop('houses', String(this.id)) }, 'Сбросить правки здания'),
       el('button', { type: 'button', className: 'reset', onclick: () => this.drop('districts', this.district()) }, 'Сбросить правки квартала'),
     ]
+    this.goHome = el('button', { type: 'button', id: 'house-home', onclick: () => source.home(this.id!) }, 'Вернуть на место')
+    this.goRow = el('div', { className: 'tools' }, el('button', { type: 'button', id: 'house-move', onclick: () => source.move(this.id!) }, 'Передвинуть'), this.goHome)
     this.pages = [
-      el('div', { className: 'page' }, ...HOUSE.map(c => { const row = house.control(c); this.rows.set(c.path, row); return row }), this.note, this.resets[0]!),
+      el('div', { className: 'page' }, this.goRow, ...HOUSE.map(c => { const row = house.control(c); this.rows.set(c.path, row); return row }), this.note, this.resets[0]!),
       el('div', { className: 'page' }, el('p', { className: 'note' }, 'Действует на все здания квартала, кроме изменённых отдельно.'), ...DISTRICT.map(c => district.control(c)), this.resets[1]!),
       source.things.root,
     ]
@@ -117,6 +121,8 @@ export class Card {
     this.tabs.forEach((t, i) => t.setAttribute('aria-pressed', String(i === this.tab)))
     this.pages.forEach((p, i) => { p.hidden = i !== this.tab })
     this.forms.forEach(f => f.refresh())
+    this.goRow.hidden = plot.role === 'castle'
+    this.goHome.disabled = !this.source.edits().site?.moved[this.id]
     for (const [k, row] of this.rows) row.hidden = grand && !GRAND.has(k)
     this.note.textContent = !grand && asked && asked !== fact.roof && fact.kind === kind ? `${ROOFS[asked]} крыша не ложится на такой контур, построена ${ROOFS[fact.roof].toLowerCase()}.` : ''
     this.resets[0]!.disabled = !Object.keys(this.houseEdit()).length

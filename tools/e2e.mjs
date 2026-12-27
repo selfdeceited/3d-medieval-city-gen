@@ -27,7 +27,7 @@ async function scenario(name, run) {
     await c.connect(new StreamableHTTPClientTransport(new URL(`mcp?tab=${tab}`, base)))
     try { const r = await c.callTool({ name: tool, arguments: args }); return { bad: !!r.isError, text: r.content.filter(b => b.type === 'text').map(b => b.text).join('\n'), picture: r.content.find(b => b.type === 'image')?.data } } finally { await c.close() }
   }
-  if (!['assistant', 'chat', 'marks'].includes(name)) await page.route('**/api/editor**', r => r.fulfill({ status: 204 }))
+  if (!['assistant', 'chat', 'marks', 'site'].includes(name)) await page.route('**/api/editor**', r => r.fulfill({ status: 204 }))
   const name$ = () => page.textContent('#city-name')
   const built = () => page.waitForFunction('window.built', null, { timeout: 40000 })
   /** Runs an action and waits until the scene has been rebuilt. */
@@ -740,6 +740,66 @@ await Promise.all([
       await page.goto(`${base}?graphics=simple#town=${made[1]}`); await built()
       check('assistant: a short address opens the town in 3D', await name() === 'Проверка, вариант 2')
     } finally { for (const town of made) await call('remove_town', { town }) }
+  }),
+  scenario('zoom', async ({ page }) => {
+    await page.goto(`${base}plan.html?site=ford&population=9000&seed=5`)
+    const ready = () => page.waitForFunction(() => document.body.dataset.ready === 'yes' && !document.querySelector('#one .picture').hasAttribute('aria-busy'), null, { timeout: 40000 })
+    await ready()
+    // The field for words takes its place first.
+    await page.waitForTimeout(400)
+    const box = await page.locator('#one .picture').boundingBox(), wide = () => page.evaluate(() => document.querySelector('#one .picture > svg').getBoundingClientRect().width / document.querySelector('#one .picture').clientWidth)
+    const mark = () => page.evaluate(() => { const b = document.querySelector('[data-key="market"] circle:not(.reach)').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2, b.width] }), first = await mark()
+    await page.mouse.move(first[0], first[1])
+    for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -120)
+    await page.waitForTimeout(300)
+    const near = await mark()
+    check('zoom: the wheel comes closer to the pointer', await wide() > 2 && Math.hypot(near[0] - first[0], near[1] - first[1]) < 3, `${await wide()} ${first} ${near}`)
+    check('zoom: marks keep their size', Math.abs(near[2] - first[2]) < 2, `${first[2]} ${near[2]}`)
+    await page.mouse.move(first[0] + 60, first[1] + 60); await page.mouse.down(); await page.mouse.move(first[0] + 160, first[1] + 120, { steps: 5 }); await page.mouse.up()
+    await page.waitForTimeout(200)
+    const moved = await mark()
+    check('zoom: a drag moves the plan and chooses nothing', Math.abs(moved[0] - near[0] - 100) < 4 && Math.abs(moved[1] - near[1] - 60) < 4 && !await page.locator('.picture .chosen').count(), `${near} ${moved}`)
+    await page.screenshot({ path: `${out}/zoom.png` })
+    // A handle dropped under the pointer has to land there when the plan is close.
+    await page.mouse.move(moved[0], moved[1]); await page.mouse.down(); await page.mouse.move(moved[0] + 90, moved[1] + 30, { steps: 5 }); await page.mouse.up()
+    await page.waitForTimeout(300); await ready()
+    const put = await mark()
+    check('zoom: a place is moved exactly and the plan stays close', await wide() > 2 && Math.hypot(put[0] - moved[0] - 90, put[1] - moved[1] - 30) < 25, `${moved} ${put}`)
+    await page.click('#zoom-in'); const more = await wide(); await page.click('#zoom-out'); await page.click('#zoom-all')
+    check('zoom: buttons', more > 2 && await wide() === 1 && await page.locator('#zoom-out').isDisabled() && box.width > 300)
+    await page.locator('.picture').focus().catch(() => {})
+    await page.keyboard.press('+'); check('zoom: keys', await wide() > 1.5); await page.keyboard.press('0')
+  }),
+  scenario('site', async ({ page, call, rebuilt }) => {
+    const id = await page.evaluate(() => { const i = window.engine.info, c = i.centre; return i.plots.map((h, id) => ({ id, d: Math.hypot(h.centre[0] - c[0], h.centre[1] - c[1]), r: h.role })).filter(h => h.r === 'house' && h.d > 40).sort((a, b) => a.d - b.d)[0].id }), centre = () => page.evaluate(id => window.engine.info.plots[id].centre, id), start = await centre()
+    let moved = null
+    for (const by of [[6, 0], [0, 15], [25, 0], [-25, 0], [0, -30], [40, 20]]) { moved = await call('change_editor', { site: [{ do: 'move', house: id, by }] }); if (!moved.bad) break }
+    const now = await centre()
+    check('site: Claude moves a house', !moved.bad && /передвинут/.test(moved.text) && Math.hypot(now[0] - start[0], now[1] - start[1]) > 1.4, moved.text)
+    const towers = await page.evaluate(() => window.engine.info.land.towers), t = towers.find(t => t.of === 'city')
+    const razed = await call('change_editor', { site: [{ do: 'raze_tower', at: t.at }, { do: 'land', how: 'raise', at: start, radius: 20, by: 6 }], picture: false }), high = await page.evaluate(p => window.scene.ground(...p), start)
+    check('site: a tower goes and the land rises', !razed.bad && /убрана башня/.test(razed.text) && /поднят на 6 м/.test(razed.text), razed.text)
+    const wrong = await call('change_editor', { site: [{ do: 'raze_tower', at: start }] })
+    check('site: a wrong place is explained', wrong.bad && /Ближайшая/.test(wrong.text), wrong.text)
+    const state = await call('editor_state'); check('site: the state tells of it', /Передвинуты дома: \d+/.test(state.text) && /raise 6 м/.test(state.text))
+    await call('undo_in_editor'); check('site: and is taken back', await page.evaluate(p => window.scene.ground(...p), start) < high - 3)
+    // The same by hand.
+    await rebuilt(() => page.evaluate(id => { const e = window.engine; e.restyle(e.options, { districts: {}, houses: {}, places: {} }); return id }, id))
+    const view = (at, off, up) => page.evaluate(([at, off, up]) => { const s = window.scene, V = (x, y, z) => s.controls.target.clone().set(x, z, -y), g = s.ground(...at); s.lookFrom(V(at[0] + off[0], at[1] + off[1], g + up), V(at[0], at[1], g + 3), false) }, [at, off, up]).then(() => page.waitForTimeout(500)), spot = (at, up = 0) => page.evaluate(([at, up]) => window.scene.project([at[0], at[1], window.scene.ground(...at) + up]), [at, up])
+    await view(start, [10, -10], 90)
+    await page.mouse.click(...await spot(start, 6)); await page.click('#house-move')
+    const to = [start[0] + 25, start[1] + 5]
+    await page.mouse.move(...await spot(to)); await page.waitForTimeout(300)
+    await rebuilt(async () => { for (const [x, y] of [[25, 5], [-25, 5], [5, 30], [5, -30], [40, 0], [-40, 0]]) { await page.mouse.click(...await spot([start[0] + x, start[1] + y])); if (/передвинут/.test(await page.textContent('#handwork p'))) break } })
+    check('site: a house by hand', /передвинут на/.test(await page.textContent('#handwork p')), await page.textContent('#handwork p'))
+    await page.screenshot({ path: `${out}/site.png` })
+    await rebuilt(() => page.click('#handwork .ends button:nth-child(2)'))
+    check('site: undone by hand', await page.evaluate(() => !window.engine.edits.site))
+    await page.keyboard.press('Escape'); await page.keyboard.press('Escape')
+    const c = await page.evaluate(() => window.engine.info.centre), d = [t.at[0] - c[0], t.at[1] - c[1]], l = Math.hypot(...d)
+    await view(t.at, [(d[0] / l) * 50, (d[1] / l) * 50], 30); await page.mouse.click(...await spot(t.at, 6))
+    await rebuilt(() => page.click('#handwork .ends button:first-child'))
+    check('site: a tower by hand', await page.evaluate(() => window.engine.edits.site?.towers.length) === 1, await page.textContent('#handwork p'))
   }),
   scenario('marks', async ({ page, call }) => {
     /** Share of the ink of the pencil on a picture, in thousandths. */

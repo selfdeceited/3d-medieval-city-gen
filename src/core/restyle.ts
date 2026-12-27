@@ -1,7 +1,9 @@
 import { edited, type DistrictEdit, type Edits, type HouseEdit } from './edits.ts'
 import { landHeight, LIMITS, NATURAL, PRESETS, type LandShape, type Paving, type StyleOptions } from './options.ts'
 import { cleanEdits, cleanOptions, ENUMS } from './project.ts'
-import { flightAt, goneOf, isUsual, leadWay, MOST_WAYS, nearestStreet, noStreets, WAY, WayError, type Terrain } from './relay.ts'
+import { bounds, centroid, dist, lineDistance, pointInRing, signedArea, type Pt } from './geom.ts'
+import { flightAt, isUsual, leadWay, MOST_WAYS, nearestStreet, noStreets, standing, WAY, WayError, type Terrain } from './relay.ts'
+import { LIFT, MOST_PATCHES, nearestTower, noSite, overlap, PATCH, settle, siteCount, towerName, type LandHow, type LandPatch, type Moved } from './site.ts'
 import type { Flight } from './stairs.ts'
 import { FREE_PLACE, isPlace, isThing, MOST_THINGS, THING_KINDS, type Thing } from './things.ts'
 
@@ -14,6 +16,7 @@ export interface Restyle {
   houses?: { house: number; set: Record<string, unknown> | null }[]
   things?: ThingChange[]
   streets?: StreetChange[]
+  site?: SiteChange[]
 }
 type Spot = readonly [number, number]
 export type StreetChange =
@@ -26,6 +29,15 @@ export type StreetChange =
   /** Stairs become a slope, and back. */
   | { do: 'level'; at: Spot }
   | { do: 'steps'; at: Spot }
+export type SiteChange =
+  /** To a point, or by metres east and north. `turn` is counterclockwise; without it the house faces its street as before. */
+  | { do: 'move'; house: number; to?: Spot; by?: Spot; turn?: number }
+  | { do: 'unmove'; house: number }
+  /** Land inside an outline, or around a point. */
+  | { do: 'land'; how: LandHow; ring?: readonly Spot[]; at?: Spot; radius?: number; by?: number; to?: number }
+  | { do: 'unland'; at: Spot }
+  | { do: 'raze_tower'; at: Spot }
+  | { do: 'rebuild_tower'; at: Spot }
 export type ThingChange =
   | { do: 'add'; kind: string; at: readonly [number, number]; turn?: number; place?: string }
   /** Without a kind everything goes. */
@@ -34,7 +46,7 @@ export type ThingChange =
   | { do: 'reset'; place: string }
 
 /** What the open city is made of, so that a change cannot name something that is not there. */
-export interface Scope { radius: number; houses: number; districts: number; /** Things that stand at a place now. */ thingsOf: (place: string) => readonly Thing[]; /** Why a thing cannot stand here, or null. */ blocked: (kind: string, at: readonly [number, number]) => string | null; /** Streets, walls and water, to lay a street between them. */ terrain?: () => Terrain; /** Stairs that stand now. */ flights?: () => readonly Flight[] }
+export interface Scope { radius: number; houses: number; districts: number; /** Things that stand at a place now. */ thingsOf: (place: string) => readonly Thing[]; /** Why a thing cannot stand here, or null. */ blocked: (kind: string, at: readonly [number, number]) => string | null; /** The map as it was opened, with its streets, walls and water. */ terrain?: () => Terrain; /** Height of the land now. */ height?: (x: number, y: number) => number; /** Stairs that stand now. */ flights?: () => readonly Flight[] }
 
 export class RestyleError extends Error {}
 
@@ -122,8 +134,89 @@ export function restyle(now: Look, c: Restyle, city: Scope): Look & { said: stri
     said.push(`${place}: добавлен предмет ${t.kind}`)
   }
   for (const s of c.streets ?? []) edits = relay(edits, s, city, said)
+  for (const s of c.site ?? []) edits = resite(edits, s, city, said)
   if (!said.length) throw new RestyleError('Не сказано, что менять.')
   return { options, edits, said }
+}
+
+/** Houses come back only where no other house was moved to meanwhile. */
+function vacant(land: Terrain, now: Terrain, next: Edits): void {
+  const then = standing(land, next.streets, next.site).houses, moved = Object.keys(next.site?.moved ?? {}).map(Number).filter(id => then[id] && !then[id].gone)
+  then.forEach((h, id) => {
+    if (h.gone || (!now.houses[id]!.gone && now.houses[id]!.ring === h.ring)) return
+    const other = moved.find(k => k !== id && overlap(then[k]!.ring, h.ring) && !overlap(land.houses[k]!.ring, land.houses[id]!.ring))
+    if (other !== undefined) throw new RestyleError(`Место дома #${id} занял передвинутый дом #${other}. Сначала передвиньте его.`)
+  })
+}
+
+const HOW: Record<LandHow, string> = { smooth: 'разглажен', level: 'выровнен', raise: 'поднят', lower: 'опущен' }
+/** One change of the place itself: a house, a tower or the land. */
+function resite(edits: Edits, c: SiteChange, city: Scope, said: string[]): Edits {
+  const map = city.terrain?.(), was = edits.site ?? noSite()
+  if (!map) throw new RestyleError('Место этого города менять нельзя.')
+  const next = (s: Partial<typeof was>, more: Partial<Edits> = {}): Edits => { const site = { ...was, ...s }, { site: _, ...rest } = { ...edits, ...more }; return siteCount(site) ? { ...rest, site } : rest }
+  const now = standing(map, edits.streets, was)
+  /** What the user put at the house goes with it. */
+  const carry = (id: number, a: { at: Pt; turn: number }, b: { at: Pt; turn: number }): Partial<Edits> => {
+    const list = edits.places[`h${id}`], t = ((b.turn - a.turn) * Math.PI) / 180, k = Math.cos(t), s = Math.sin(t), r = (v: number) => Math.round(v * 1000) / 1000
+    return list ? { places: { ...edits.places, [`h${id}`]: list.map(o => ({ ...o, x: r(b.at[0] + (o.x - a.at[0]) * k - (o.y - a.at[1]) * s), y: r(b.at[1] + (o.x - a.at[0]) * s + (o.y - a.at[1]) * k), turn: r(o.turn + t) })) } } : {}
+  }
+  if (c.do === 'move' || c.do === 'unmove') {
+    const id = c.house, h = now.houses[id], own = map.houses[id]
+    if (!h || !own) throw new RestyleError(`Дома ${id} нет. Номера даёт find_buildings.`)
+    const old: Moved = was.moved[id] ?? { at: centroid(own.ring), turn: 0 }
+    if (c.do === 'unmove') {
+      if (!was.moved[id]) throw new RestyleError(`Дом ${id} и так стоит на своём месте.`)
+      const { [id]: _, ...moved } = was.moved, out = next({ moved }, carry(id, old, { at: centroid(own.ring), turn: 0 }))
+      vacant(map, now, out)
+      said.push(`дом #${id} вернулся на своё место`)
+      return out
+    }
+    if (h.role === 'castle') throw new RestyleError(`Здание ${id}: замок передвинуть нельзя.`)
+    if (edits.streets?.razed.includes(id)) throw new RestyleError(`Дом ${id} снесён. Сначала верните его: streets rebuild.`)
+    if (!c.to && !c.by && !c.turn) throw new RestyleError(`Дом ${id}: не сказано, куда. Нужны to, by или turn.`)
+    const from = centroid(h.ring), to: Pt = c.to ? [c.to[0], c.to[1]] : c.by ? [from[0] + c.by[0], from[1] + c.by[1]] : from
+    // A turn alone keeps the place, and a place alone finds the turn.
+    const put = settle(now, id, old, to, c.turn ?? (c.to || c.by ? undefined : 0))
+    if ('why' in put) throw new RestyleError(`Дом ${id} в точку ${place(to)} не встаёт: ${put.why}, и рядом нет свободного места.`)
+    const far = dist(from, put.move.at), turn = Math.round((((put.move.turn - old.turn) % 360) + 540) % 360 - 180)
+    said.push(`дом #${id} ${far < 0.05 ? 'остался на месте' : `передвинут на ${far.toFixed(1)} м, теперь ${place(put.move.at)}`}${turn ? `, повёрнут на ${Math.abs(turn)}° ${turn > 0 ? 'против часовой' : 'по часовой'}` : ''}${put.off > 0.5 ? `; точно в ${place(to)} не встал, это на ${put.off.toFixed(1)} м в стороне` : ''}`)
+    return next({ moved: { ...was.moved, [id]: put.move } }, carry(id, old, put.move))
+  }
+  if (c.do === 'raze_tower') {
+    const n = nearestTower(c.at, now.towers ?? [])
+    if (!n) throw new RestyleError('В этом городе нет отдельных башен: ни стен, ни ворот.')
+    if (n.away > 5) throw new RestyleError(`Рядом с ${place(c.at)} нет башни. Ближайшая: ${towerName(n.tower)} ${place(n.tower.at)}, до неё ${Math.round(n.away)} м. Башня самого замка или церкви это часть здания.`)
+    said.push(`убрана ${towerName(n.tower)} ${place(n.tower.at)}, стена осталась целой`)
+    return next({ towers: [...was.towers, [...n.tower.at]] })
+  }
+  if (c.do === 'rebuild_tower') {
+    const n = nearestTower(c.at, (map.towers ?? []).filter(t => was.towers.some(p => dist(p, t.at) < 0.6)))
+    if (!n || n.away > 12) throw new RestyleError(`Рядом с ${place(c.at)} нет убранной башни.${n ? ` Ближайшая: ${place(n.tower.at)}.` : ''}`)
+    const there = now.houses.findIndex(h => !h.gone && (pointInRing(n.tower.at, h.ring) || lineDistance(n.tower.at, h.ring, true) < n.tower.r))
+    if (there >= 0 && was.moved[there]) throw new RestyleError(`Место башни занял передвинутый дом #${there}. Сначала передвиньте его.`)
+    said.push(`${towerName(n.tower)} ${place(n.tower.at)} вернулась`)
+    return next({ towers: was.towers.filter(p => dist(p, n.tower.at) >= 0.6) })
+  }
+  if (c.do === 'unland') {
+    const i = was.land.findLastIndex(p => pointInRing(c.at, p.ring))
+    if (i < 0) throw new RestyleError(`В ${place(c.at)} земля как в городе.`)
+    said.push(`участок земли у ${place(centroid(was.land[i]!.ring))} как был`)
+    return next({ land: was.land.filter((_, k) => k !== i) })
+  }
+  if (was.land.length >= MOST_PATCHES) throw new RestyleError(`Больше ${MOST_PATCHES} правок земли в одном городе не бывает.`)
+  const lift = c.how === 'raise' || c.how === 'lower', by = c.by ?? 3
+  if (lift && (by < LIFT[0] || by > LIFT[1])) throw new RestyleError(`Поднять или опустить можно на ${LIFT[0]}–${LIFT[1]} м.`)
+  if (!c.ring && !c.at) throw new RestyleError('Не сказано, где земля: нужны ring или at с radius.')
+  const radius = c.radius ?? 12, two = (v: number) => Math.round(v * 100) / 100 + 0
+  if (!c.ring && (radius < PATCH[0] || radius > PATCH[1])) throw new RestyleError(`Радиус участка: от ${PATCH[0]} до ${PATCH[1]} м.`)
+  let ring: Pt[] = c.ring ? c.ring.map((p): Pt => [two(p[0]), two(p[1])]) : Array.from({ length: 20 }, (_, i): Pt => [two(c.at![0] + Math.cos((i * Math.PI) / 10) * radius), two(c.at![1] + Math.sin((i * Math.PI) / 10) * radius)])
+  if (signedArea(ring) < 0) ring = ring.reverse()
+  const b = bounds([ring]), wide = b.maxX - b.minX, deep = b.maxY - b.minY
+  if (ring.length < 3 || signedArea(ring) < 20 || Math.max(wide, deep) > PATCH[1] * 2) throw new RestyleError(`Участок земли: от 20 м² до ${PATCH[1] * 2} м в поперечнике.`)
+  const patch: LandPatch = { ring, how: c.how, ...(lift ? { by } : {}), ...(c.how === 'level' && c.to !== undefined ? { to: c.to } : {}) }, high = city.height ? [centroid(ring), ...ring].map(p => city.height!(...p)) : []
+  said.push(`участок земли ${Math.round(wide)} × ${Math.round(deep)} м у ${place(centroid(ring))} ${HOW[c.how]}${lift ? ` на ${by} м` : patch.to !== undefined ? ` до ${patch.to} м` : ''}${high.length ? `; высота была ${Math.min(...high).toFixed(1)}–${Math.max(...high).toFixed(1)} м над водой` : ''}`)
+  return next({ land: [...was.land, patch] })
 }
 
 const place = (p: Spot) => `[${p.map(Math.round).join(', ')}]`
@@ -131,8 +224,8 @@ const place = (p: Spot) => `[${p.map(Math.round).join(', ')}]`
 function relay(edits: Edits, c: StreetChange, city: Scope, said: string[]): Edits {
   const land = city.terrain?.(), was = edits.streets ?? noStreets()
   if (!land) throw new RestyleError('Улицы этого города менять нельзя.')
-  const gone = goneOf(land.houses, was), now: Terrain = { ...land, houses: land.houses.map((h, id) => (gone.has(id) ? { ...h, gone: true } : h)), streets: [...land.streets, ...was.ways.map(w => ({ pts: w.line, width: w.width }))] }
-  const next = (s: Partial<typeof was>): Edits => { const streets = { ...was, ...s }, { streets: _, ...rest } = edits; return isUsual(streets) ? rest : { ...rest, streets } }
+  const now = standing(land, was, edits.site), gone = new Set(now.houses.flatMap((h, id) => (h.gone ? [id] : [])))
+  const next = (s: Partial<typeof was>): Edits => { const streets = { ...was, ...s }, { streets: _, ...rest } = edits, out = isUsual(streets) ? rest : { ...rest, streets }; vacant(land, now, out); return out }
   const houseOf = (id: number) => { const h = land.houses[id]; if (!h) throw new RestyleError(`Дома ${id} нет. Номера даёт find_buildings.`); return h }
   if (c.do === 'lay') {
     const width = c.width ?? 3

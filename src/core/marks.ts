@@ -1,5 +1,6 @@
 import type { Line } from './city.ts'
 import { bounds, centroid, dist, inWater, lerp, lineDistance, pointInRing, signedArea, type Pt, type Ring } from './geom.ts'
+import { nearestTower, towerName, type Tower } from './site.ts'
 import type { Flight } from './stairs.ts'
 
 /** Map point with its height: east, north, up. */
@@ -20,6 +21,7 @@ export interface Under {
   fences: readonly (readonly Pt[])[]
   rivers: readonly Line[]
   water: readonly Ring[]
+  towers?: readonly Tower[]
 }
 
 const xy = (p: Pt) => `[${p[0].toFixed(1)}, ${p[1].toFixed(1)}]`
@@ -46,6 +48,8 @@ const flightName = (f: Flight, height: Under['height']) => { const m = f.pts[f.p
 export function whatIsAt(p: Pt, u: Under): string {
   const said: string[] = [], house = u.houses.findIndex(h => !h.gone && pointInRing(p, h.ring))
   if (house >= 0) said.push(u.name(house))
+  const tower = nearestTower(p, u.towers ?? [])
+  if (tower && tower.away < 1.5) said.push(`${towerName(tower.tower)} ${xy(tower.tower.at)}`)
   const f = u.flights.find(o => lineDistance(p, o.pts) < o.width / 2 + 0.5)
   if (f) said.push(flightName(f, u.height))
   const ways = u.streets.map((s, i) => ({ s, i, d: lineDistance(p, s.pts) })).sort((a, b) => a.d - b.d), way = ways[0]
@@ -69,11 +73,14 @@ export function describeMarks(marks: readonly Mark[], u: Under): string {
     const flat = strokes.map(s => s.map((p): Pt => [p[0], p[1]])).filter(s => s.length).sort((a, b) => long(b) - long(a)), l = flat[0]
     if (!l) return `Пометка ${n}: мимо земли.`
     const shape = shapeOf(l), all = flat.flat(), rows: string[] = []
-    if (shape === 'point') rows.push(`Пометка ${n}: точка ${xy(l[0]!)}: ${whatIsAt(l[0]!, u)}`)
+    if (shape === 'point') rows.push(`Пометка ${n}: точка ${xy(l[0]!)}, земля ${u.height(...l[0]!).toFixed(1)} м над водой: ${whatIsAt(l[0]!, u)}`)
     else if (shape === 'loop') {
       const c = centroid(signedArea(l) > 0 ? l : [...l].reverse()), inside = u.houses.map((h, id) => ({ h, id })).filter(({ h }) => !h.gone && pointInRing(centroid(h.ring), l)), b = bounds([l])
       rows.push(`Пометка ${n}: обведено место, середина ${xy(c)}, размер ${Math.round(b.maxX - b.minX)} × ${Math.round(b.maxY - b.minY)} м. В середине: ${whatIsAt(c, u)}`)
       if (inside.length) rows.push(`  дома внутри (${inside.length}): ${inside.slice(0, 12).map(o => u.name(o.id)).join('; ')}`)
+      const high = [c, ...course(l, 24)].map(p => u.height(...p)), towers = (u.towers ?? []).filter(t => pointInRing(t.at, l))
+      rows.push(`  высота земли: ${Math.min(...high).toFixed(1)}–${Math.max(...high).toFixed(1)} м над водой, в середине ${high[0]!.toFixed(1)} м; контур ${course(l, 16).slice(0, -1).map(xy).join(' ')}`)
+      if (towers.length) rows.push(`  башни внутри: ${towers.slice(0, 8).map(t => `${towerName(t)} ${xy(t.at)}`).join('; ')}`)
       const things = u.things.filter(t => pointInRing([t.x, t.y], l))
       if (things.length) rows.push(`  предметы внутри: ${things.slice(0, 12).map(t => `${t.title} ${xy([t.x, t.y])}`).join('; ')}`)
     } else {

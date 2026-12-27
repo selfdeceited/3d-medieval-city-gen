@@ -4,6 +4,7 @@ import { THING_KINDS } from '../core/things.ts'
 import { GROUP_TITLES, KINDS } from '../core/trades.ts'
 import { WARDS } from '../core/wards.ts'
 import { WAY } from '../core/relay.ts'
+import { LIFT, PATCH } from '../core/site.ts'
 import { CENTRES, CORES, ENTRIES, EPOCHS, FABRIC, HILL, ISLE, MOST, NUCLEI, PINNED, POPULATION, RELIEFS, RIVERS, SEAS, SIDES, SITES, STREAM, STRENGTHS, WALLS } from '../plan/brief.ts'
 import { KINDS as PLACES } from '../plan/edit.ts'
 
@@ -83,6 +84,13 @@ export const lookChange = {
     z.strictObject({ do: z.literal('raze'), house: z.int().min(0) }), z.strictObject({ do: z.literal('rebuild'), house: z.int().min(0) }),
     z.strictObject({ do: z.literal('level'), at: point.describe('On a flight of stairs in a street') }).describe('This one flight becomes a slope'), z.strictObject({ do: z.literal('steps'), at: point }).describe('Gives such a flight back'),
   ])).max(40).optional().describe('Single streets, houses and stairs of the open city, without building the plan anew'),
+  site: z.array(z.discriminatedUnion('do', [
+    z.strictObject({ do: z.literal('move'), house: z.int().min(0), to: point.optional().describe('New middle of the house'), by: point.optional().describe('Instead of to: metres [east, north] from where it stands'), turn: z.number().min(-360).max(360).optional().describe('Degrees counterclockwise from how it stands now. Leave it out to keep the house facing its street; alone it turns the house in place') }).describe('Moves a house with its things. It takes the nearest free place within 14 m and never stands on a street, a wall, water or another house'),
+    z.strictObject({ do: z.literal('unmove'), house: z.int().min(0) }),
+    z.strictObject({ do: z.literal('land'), how: z.enum(['smooth', 'level', 'raise', 'lower']).describe('smooth takes away a step, a bump or a pit; level makes it flat'), ring: z.array(point).min(3).max(80).optional().describe('Outline of the land, such as a ring drawn by the user'), at: point.optional().describe('Instead of ring, with radius'), radius: range(PATCH).optional().describe('Metres, 12 by default'), by: range(LIFT).optional().describe('Metres for raise and lower, 3 by default'), to: z.number().min(0).max(300).optional().describe('For level: height above the water, usual is the middle height there') }).describe('Puts a patch of land right; its edge runs out softly, houses on it follow'),
+    z.strictObject({ do: z.literal('unland'), at: point }).describe('Takes the last such patch at the point back'),
+    z.strictObject({ do: z.literal('raze_tower'), at: point.describe('On the tower or within 5 m') }).describe('Removes one tower of a wall or a gate; the wall stays whole'), z.strictObject({ do: z.literal('rebuild_tower'), at: point }),
+  ])).max(40).optional().describe('Moves houses, repairs the land and removes single towers of the open city'),
 }
 export const hour = z.number().min(0).max(24)
 export const buildingKind = keys(KINDS), buildingGroup = keys(GROUP_TITLES)

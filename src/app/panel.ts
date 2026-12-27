@@ -106,6 +106,8 @@ export interface PanelActions extends ThingActions {
   /** Go to the next building of a kind. */
   find: (kind: Kind) => void
   dropEdits: () => void
+  /** Starts repairing the land by hand. */
+  mendLand: () => void
 }
 export interface Panel {
   /** A city without a citadel has no castle hill. */
@@ -163,7 +165,7 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
   ] as Control[]).map(c => look.control(c))
   const extra: Record<string, () => (Node | string)[]> = {
     roads: () => [stairs],
-    fantasy: () => [el('p', { className: 'note' }, 'Накладывается на любой стиль. До 30% меняются в основном цвета, до 60% дома и башни, дальше появляются чудеса. Сказочных предметов на улицах тоже становится больше.')], trades: () => [found], things: () => things.root, land: () => [...land.map(([row]) => row), noCastle], water: () => [...water.map(([row]) => row), waterNote],
+    fantasy: () => [el('p', { className: 'note' }, 'Накладывается на любой стиль. До 30% меняются в основном цвета, до 60% дома и башни, дальше появляются чудеса. Сказочных предметов на улицах тоже становится больше.')], trades: () => [found], things: () => things.root, land: () => [...land.map(([row]) => row), noCastle, el('button', { type: 'button', id: 'mend-land', title: 'Разгладить, выровнять, поднять или опустить землю в одном месте', onclick: () => act.mendLand() }, 'Поправить участок')], water: () => [...water.map(([row]) => row), waterNote],
   }
   const buttons = PRESETS.map(p => el('button', { type: 'button', onclick: () => { preset = p; useOptions(withPreset(p.options, options)) } }, p.title)), hint = el('p', { className: 'preset-hint' })
   const refresh = () => { hint.textContent = preset.hint; buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(PRESETS[i] === preset))); form.refresh(); showLand(); showWater() }
@@ -196,10 +198,10 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
       if (focused) found.querySelector<HTMLElement>(`[data-kind=${focused}]`)?.focus()
     },
     edits: e => {
-      const { houses, districts, places, streets } = countEdits(e)
+      const { houses, districts, places, streets, site } = countEdits(e)
       things.edits(e)
-      editText.textContent = `Изменено: ${[houses ? plural(houses, 'здание', 'здания', 'зданий') : '', districts ? plural(districts, 'квартал', 'квартала', 'кварталов') : '', places ? `предметы в ${plural(places, 'месте', 'местах', 'местах')}` : '', streets ? `улицы: ${plural(streets, 'правка', 'правки', 'правок')}` : ''].filter(Boolean).join(', ')}`
-      editLine.hidden = !houses && !districts && !places && !streets
+      editText.textContent = `Изменено: ${[houses ? plural(houses, 'здание', 'здания', 'зданий') : '', districts ? plural(districts, 'квартал', 'квартала', 'кварталов') : '', places ? `предметы в ${plural(places, 'месте', 'местах', 'местах')}` : '', streets ? `улицы: ${plural(streets, 'правка', 'правки', 'правок')}` : '', site ? `место: ${plural(site, 'правка', 'правки', 'правок')}` : ''].filter(Boolean).join(', ')}`
+      editLine.hidden = !houses && !districts && !places && !streets && !site
     },
   }
 }

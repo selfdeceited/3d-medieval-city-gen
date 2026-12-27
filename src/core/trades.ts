@@ -48,9 +48,10 @@ const cache = new WeakMap<City, Plot[]>()
 function plotsOf(city: City): Plot[] {
   const known = cache.get(city)
   if (known) return known
-  const areas = city.buildings.length ? city.houses.map(h => h.area).sort((a, b) => a - b) : [1], median = areas[areas.length >> 1] ?? 1
+  // A house keeps its trade wherever the user puts it or its neighbours.
+  const all = city.houses.map(h => h.was ?? h), areas = city.buildings.length ? all.map(h => h.area).sort((a, b) => a - b) : [1], median = areas[areas.length >> 1] ?? 1
   const gates = city.circuits.filter(c => c.role === 'city').flatMap(c => c.gates.map(g => g.pos))
-  const plots = city.houses.filter(h => h.role === 'house').map((h): Plot => {
+  const plots = all.filter(h => h.role === 'house').map((h): Plot => {
     let street = 0, front = 0
     // Our own maps know the street walls; a house without one stands in a yard and has nothing to sell.
     const known = h.edges.findIndex(e => e.street)

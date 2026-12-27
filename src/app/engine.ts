@@ -32,7 +32,7 @@ export class Engine {
   private queued = false
   private resting: (() => void)[] = []
   private painted = ''
-  /** Changes of the streets that the models have. */
+  /** Changes of the streets and houses that the ground has. */
   private streets = ''
   /** City whose models are on screen. */
   private shown = 0
@@ -86,7 +86,7 @@ export class Engine {
     this.asked = this.wanted()
     this.onBusy?.(true)
     // Repainting the ground is the slow part and depends on few options.
-    const { trees: _t, flora: _f, goods: _g, relief: _r, waterColour: _w, ...look } = this.options.environment, streets = JSON.stringify(this.edits.streets ?? null), key = JSON.stringify(look) + this.sequence + streets
+    const { trees: _t, flora: _f, goods: _g, relief: _r, waterColour: _w, ...look } = this.options.environment, streets = JSON.stringify([this.edits.streets, this.edits.site?.moved]), key = JSON.stringify(look) + this.sequence + streets
     this.post({ type: 'build', id: this.sequence, options: forWorker(this.options), edits: this.edits, paint: key !== this.painted, fresh: this.fresh || streets !== this.streets, tiled: this.scene.tiled })
     this.painted = key
     this.streets = streets
@@ -129,7 +129,7 @@ export class Engine {
         // Things of another city must not stay on these streets.
         if (m.id !== this.shown) this.scene.showThings([])
         this.shown = m.id
-        if (m.type === 'built') { this.flights = m.flights; const gone = new Set(m.gone); this.info!.plots.forEach((p, id) => { p.gone = gone.has(id); if (p.gone) this.facts.delete(id) }) }
+        if (m.type === 'built') { this.flights = m.flights; this.info!.plots = m.plots; m.plots.forEach((p, id) => { if (p.gone) this.facts.delete(id) }) }
         if (m.type !== 'things') for (const [id, f] of m.facts) this.facts.set(id, f)
       } catch (e) { this.repeat(); this.onError?.(`Не удалось показать город: ${(e as Error).message}`) }
     }

@@ -1,6 +1,7 @@
 import type { Building, City, Line } from './city.ts'
-import { bounds, dist, inWater, lerp, lineDistance, pointInRing, segmentDistance, type Pt, type Ring } from './geom.ts'
+import { bounds, centroid, dist, inWater, lerp, lineDistance, pointInRing, segmentDistance, type Box, type Pt, type Ring } from './geom.ts'
 import { edgesOf } from './interpret.ts'
+import { placed, siteCount, without, type SiteEdits, type Tower } from './site.ts'
 import type { Flight } from './stairs.ts'
 
 /** A street laid by the user on a finished map. */
@@ -24,6 +25,9 @@ export interface Terrain {
   water: readonly Ring[]
   bridges: readonly Line[]
   citadel: Ring | null
+  towers?: readonly Tower[]
+  /** The part of the world on screen. */
+  box?: Box
 }
 export class WayError extends Error {}
 
@@ -149,26 +153,38 @@ export function goneOf(houses: Terrain['houses'], s: StreetEdits | undefined): S
   return new Set(s ? [...s.razed.filter(id => id < houses.length), ...s.ways.flatMap(w => housesOn(w, houses).filter(id => houses[id]!.role === 'house'))] : [])
 }
 
-/** Parts of a line outside of a street. */
-function beside(pts: readonly Pt[], ways: readonly OwnWay[]): Pt[][] {
+/** The map as the user has made it: moved houses, houses that are gone, own streets, no removed towers. */
+export function standing(t: Terrain, s: StreetEdits | undefined, site: SiteEdits | undefined): Terrain {
+  const moved = site ? t.houses.map((h, id) => { const m = site.moved[id]; return m ? { ...h, ring: placed(h.ring, m) } : h }) : t.houses, gone = goneOf(moved, s)
+  return {
+    ...t, houses: gone.size ? moved.map((h, id) => (gone.has(id) ? { ...h, gone: true } : h)) : moved, streets: s ? [...t.streets, ...s.ways.map(w => ({ pts: w.line, width: w.width }))] : t.streets,
+    ...(t.towers && site?.towers.length ? { towers: t.towers.filter(o => !site.towers.some(p => dist(p, o.at) < 0.6)) } : {}),
+  }
+}
+
+/** Parts of a line outside of a street and of houses that were moved there. */
+function beside(pts: readonly Pt[], ways: readonly OwnWay[], houses: readonly Ring[]): Pt[][] {
   const near = ways.filter(w => { const a = bounds([pts]), b = bounds([w.line]), m = w.width / 2 + 1; return a.minX < b.maxX + m && a.maxX > b.minX - m && a.minY < b.maxY + m && a.maxY > b.minY - m })
-  if (!near.length) return [[...pts]]
+  const c = bounds([pts]), under = houses.filter(r => { const b = bounds([r]); return c.minX < b.maxX + 1 && c.maxX > b.minX - 1 && c.minY < b.maxY + 1 && c.maxY > b.minY - 1 })
+  if (!near.length && !under.length) return [[...pts]]
   const out: Pt[][] = [[]]
-  for (const p of walk(pts, 0.3)) if (near.some(w => lineDistance(p, w.line) < w.width / 2 + 0.15)) { if (out.at(-1)!.length) out.push([]) } else out.at(-1)!.push(p)
+  for (const p of walk(pts, 0.3)) if (near.some(w => lineDistance(p, w.line) < w.width / 2 + 0.15) || under.some(r => pointInRing(p, r) || lineDistance(p, r, true) < 0.2)) { if (out.at(-1)!.length) out.push([]) } else out.at(-1)!.push(p)
   return out.filter(l => l.length > 1 && lengthOf(l) > 0.8).map(l => thin(l, 0.02))
 }
 
 /** The city with the changes of the user. Houses keep their numbers, so nothing else in town changes. */
-export function relaid(city: City, s: StreetEdits | undefined): City {
-  if (isUsual(s)) return city
-  const { ways, plain } = s!, gone = goneOf(city.houses, s), lanes = ways.map((w): Line => ({ pts: w.line, width: w.width, foot: w.width < CARTS })), standing = city.houses.filter(h => !gone.has(h.id))
-  // Neighbours of a house that is gone get windows on the side that is free now.
-  const open = [...gone].map(id => bounds([city.houses[id]!.ring])), fresh = new Set(standing.filter(h => { const b = bounds([h.ring]); return open.some(o => b.minX < o.maxX + 12 && b.maxX > o.minX - 12 && b.minY < o.maxY + 12 && b.maxY > o.minY - 12) }).map(h => h.id))
+export function relaid(city: City, s: StreetEdits | undefined, site?: SiteEdits): City {
+  if (isUsual(s) && !siteCount(site)) return city
+  const { ways, plain } = s ?? noStreets(), shifts = site?.moved ?? {}, map = city.houses.map((h): Building => { const m = shifts[h.id]; if (!m) return h; const ring = placed(h.ring, m); return { ...h, ring, centre: centroid(ring), was: h } })
+  const gone = goneOf(map, s), lanes = ways.map((w): Line => ({ pts: w.line, width: w.width, foot: w.width < CARTS })), standing = map.filter(h => !gone.has(h.id)), moved = standing.filter(h => h.was)
+  // Neighbours of a house that is gone get windows on the side that is free now, and those of a new neighbour lose them.
+  const open = [...[...gone].map(id => city.houses[id]!.ring), ...moved.flatMap(h => [h.ring, h.was!.ring])].map(r => bounds([r])), fresh = new Set(standing.filter(h => { const b = bounds([h.ring]); return open.some(o => b.minX < o.maxX + 12 && b.maxX > o.minX - 12 && b.minY < o.maxY + 12 && b.maxY > o.minY - 12) }).map(h => h.id))
   const edges = edgesOf(standing, fresh)
-  const houses = city.houses.map((h): Building => (gone.has(h.id) ? { ...h, gone: true } : edges.has(h.id) ? { ...h, edges: edges.get(h.id)!.map((e, i) => (h.edges[i]!.street ? { ...e, street: true as const } : e)) } : h))
+  const houses = map.map((h): Building => (gone.has(h.id) ? { ...h, gone: true } : edges.has(h.id) ? { ...h, was: h.was ?? h, edges: edges.get(h.id)!.map((e, i) => (h.edges[i]!.street ? { ...e, street: true as const } : e)) } : h))
+  const cut = (pts: readonly Pt[]) => beside(pts, ways, moved.map(h => h.ring))
   return {
-    ...city, houses, buildings: standing.map(h => h.ring), ...(plain.length ? { plain } : {}),
-    ...(city.given ? { given: { ...city.given, lanes: [...city.given.lanes, ...lanes], fences: city.given.fences.flatMap(f => beside(f.pts, ways).map(pts => ({ ...f, pts }))) } } : { own: lanes }),
+    ...city, houses, buildings: standing.map(h => h.ring), circuits: without(city, site?.towers ?? []), ...(plain.length ? { plain } : {}), ...(site?.land.length ? { patches: site.land } : {}),
+    ...(city.given ? { given: { ...city.given, lanes: [...city.given.lanes, ...lanes], fences: city.given.fences.flatMap(f => cut(f.pts).map(pts => ({ ...f, pts }))) } } : ways.length ? { own: lanes } : {}),
   }
 }
 

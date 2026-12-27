@@ -15,6 +15,7 @@ import { firstGraphics, keepGraphics } from './graphics.ts'
 import { settingsPanel } from './panel.ts'
 import { Photo } from './photo.ts'
 import { chat } from './chat.ts'
+import { Handwork } from './handwork.ts'
 import { Marks } from './marks.ts'
 import { savedTown, saveTown } from './link.ts'
 import { Remote } from './remote.ts'
@@ -107,6 +108,7 @@ async function open(next: Promise<Source>, discard = false): Promise<Source> {
   notice.hidden = true
   $<HTMLButtonElement>('#save').disabled = false
   remote.forget()
+  hand.forget()
   marks.toggle(false)
   marks.clear()
   return s
@@ -124,6 +126,7 @@ const panelView = settingsPanel($('#panel-body'), options, {
     changeEdits({ ...engine.edits, places: {} })
     return true
   },
+  mendLand: () => hand.land(),
   dropEdits: () => { if (confirm('Вернуть все изменённые здания, кварталы и предметы к общим настройкам?')) { changeEdits(noEdits()); card.refresh() } },
 })
 const things = new ThingList({
@@ -136,7 +139,7 @@ const things = new ThingList({
     if (fly) scene.approach({ ...t, z: foot, place: '' })
   },
 })
-const card = new Card($('#card'), { info: () => engine.info, facts: () => engine.facts, options: () => engine.options, edits: () => engine.edits, change: changeEdits, things, closed: () => { stopPlacing(); scene.mark(null); $('#view').focus() } })
+const card = new Card($('#card'), { info: () => engine.info, facts: () => engine.facts, options: () => engine.options, edits: () => engine.edits, change: changeEdits, things, move: id => hand.move(id), home: id => hand.home(id), closed: () => { stopPlacing(); scene.mark(null); $('#view').focus() } })
 
 /** Buildings of a kind, the most central first. */
 function ofKind(kind: Kind): number[] {
@@ -185,12 +188,14 @@ function findThing(kind: ThingKind): void {
 let placing: { kind: ThingKind; done: (t: Thing) => void } | null = null
 const prompt = $('#placing')
 function point(kind: ThingKind, done: (t: Thing) => void): void {
+  hand.stop()
   placing = { kind, done }
   prompt.querySelector('p')!.textContent = `${thing(kind).title}: щёлкните место в городе`
   prompt.hidden = false
   document.body.classList.add('placing')
 }
-function stopPlacing(): void { placing = null; prompt.hidden = true; document.body.classList.remove('placing') }
+function endPoint(): void { placing = null; prompt.hidden = true; document.body.classList.remove('placing') }
+function stopPlacing(): void { endPoint(); hand.stop() }
 prompt.querySelector('button')!.onclick = stopPlacing
 /** Why a thing cannot stand here. */
 function blocked(kind: ThingKind, [x, y]: Pt, z: number): string | null {
@@ -229,15 +234,19 @@ window.addEventListener('pointerup', e => {
   press = null
   // A drag moves the map; only a still click selects.
   if (walk.active || photo.active || !p || p.id !== e.pointerId || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 4) return
+  if (hand.click(e.clientX, e.clientY)) return
   const hit = scene.pick(e.clientX, e.clientY)
   if (placing) { if (hit) putAt(hit); return }
+  hand.stop()
   if (hit?.thing) { openAt(hit.thing.place, hit.thing); return }
-  const id = hit && plotAt(hit.at, hit.sight), spot = hit && engine.info?.spots.find(s => pointInRing(hit.at, s.ring))
-  if (id !== null) select(id); else if (spot) { card.openPlace(spot.key); $('#hint').classList.add('gone') } else card.close()
+  // A tower may stand close to a house or beside a gate, which has a card.
+  const tower = hit && !engine.info?.plots.some(p => !p.gone && pointInRing(hit.at, p.ring)) ? hit.at : null, id = hit && plotAt(hit.at, hit.sight), spot = hit && engine.info?.spots.find(s => pointInRing(hit.at, s.ring))
+  if (tower && !spot && hand.find(tower)) { card.close(); hand.towerAt(tower); return }
+  if (id !== null) select(id); else if (spot) { card.openPlace(spot.key); $('#hint').classList.add('gone'); hand.towerAt(hit!.at) } else card.close()
 })
 window.addEventListener('keydown', e => {
   if (walk.active || photo.active || document.querySelector('dialog[open]')) return
-  if (e.key === 'Escape') { if (placing) stopPlacing(); else card.close() }
+  if (e.key === 'Escape') { if (placing || hand.active) stopPlacing(); else card.close() }
   if (e.key === 'Delete' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)) things.remove()
 })
 window.addEventListener('beforeunload', e => { if (unsaved()) e.preventDefault() })
@@ -375,6 +384,10 @@ const remote = new Remote({
   blocked: (kind, at) => blocked(kind as ThingKind, at, scene.ground(...at)),
   // The field shows what happens there; the line is for changes from elsewhere.
   tell: text => { if (talk.busy) return; told.textContent = `Claude: ${text}`; told.hidden = false; clearTimeout(toldTimer); toldTimer = window.setTimeout(() => { told.hidden = true }, 6000) },
+})
+const hand = new Handwork($('#view'), {
+  scene, info: () => engine.info, edits: () => engine.edits, act: c => remote.byHand(c), put: e => { changeEdits(e); card.refresh() }, started: endPoint,
+  rest: () => { if (card.spot === null) scene.mark(null); else card.refresh() },
 })
 /** What Claude has to know about the page to understand "this house" and "here". */
 async function about(): Promise<string> {

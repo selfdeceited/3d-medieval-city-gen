@@ -1,4 +1,5 @@
 import type { Box, Pt, Ring } from './geom.ts'
+import type { LandPatch } from './site.ts'
 import type { Ward } from './wards.ts'
 
 export interface Line { pts: readonly Pt[]; width: number; /** A side lane too narrow for carts. */ foot?: boolean }
@@ -64,6 +65,8 @@ export interface Building {
   id: number
   /** Pulled down by the user. The number stays, so that no other house changes. */
   gone?: true
+  /** How it stands on the map, when the user moved it or something beside it. What a house is and how the land lies follow from this. */
+  was?: Building
   ring: Ring
   /** edges[i] describes ring[i] -> ring[i + 1]. */
   edges: BuildingEdge[]
@@ -83,6 +86,8 @@ export interface Gate {
   /** Ends of the wall on both sides of the passage. The passage between them is free. */
   jambs: readonly [Pt, Pt]
   roadWidth: number
+  /** Sides without a tower: 1 is to the left of `dir`. */
+  bare?: (1 | -1)[]
 }
 
 /** A wall that meets a river between two towers. */
@@ -129,4 +134,6 @@ export interface City extends RawCity {
   own?: Line[]
   /** Points on stairs that the user made a slope again. */
   plain?: Pt[]
+  /** Land put right by the user. */
+  patches?: LandPatch[]
 }

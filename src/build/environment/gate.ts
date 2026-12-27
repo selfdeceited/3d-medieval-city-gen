@@ -24,7 +24,9 @@ export function buildGate(sink: MeshSink, ground: Ground, g: Gate, s: WallShape,
   const spring = road + SPRING, rise = half * 0.58, crown = spring + rise, floor = Math.max(road + s.height + 0.6, crown + 1.4)
   const sides = towerSides(o), roofed = o.walls.towerRoof !== 'dome' && o.walls.towerRoof !== 'open', top = roofed ? floor + 2.6 : floor
 
-  for (const side of [-1, 1]) buildTower(sink, ground, {
+  // A gatehouse without its tower shows the wall that was behind it.
+  for (const side of g.bare ?? []) { const wall: V3[] = [[front, side * w, foot], [-front, side * w, foot], [-front, side * w, top], [front, side * w, top]]; f.poly(stone, side > 0 ? wall : wall.reverse(), shade(c.stone, 0.96)) }
+  for (const side of ([-1, 1] as const).filter(s => !g.bare?.includes(s))) buildTower(sink, ground, {
     at: f.pt(1, side * flank), radius: s.gateRadius, top: Math.max(road + s.towerHeight * 0.98, floor + (roofed ? 3.2 : 2)), roof: o.walls.towerRoof,
     battlements: o.walls.battlements, sides, flare: 0.3, phase: Math.atan2(f.dir[1], f.dir[0]) + Math.PI / sides, flag: side > 0,
   }, c)
@@ -75,13 +77,13 @@ export function buildGate(sink: MeshSink, ground: Ground, g: Gate, s: WallShape,
     if (up > road + 5) f.box(iron, front - 1.6, front - 1.44, y - 0.08, y + 0.08, road + 4.75, up, IRON, true)
   }
   f.box(iron, front - 1.62, front - 1.42, -half * 0.8, half * 0.8, road + 5.1, road + 5.26, IRON, true)
-  for (const side of [-1, 1]) {
+  for (const side of [-1, 1] as const) {
     const y0 = side > 0 ? half - 0.2 : -half + 0.04
     f.box(wood, -front + 0.3, -front + 4.1, y0, y0 + 0.16, foot + 0.8, spring + 0.1, TIMBER)
-    const banner = f.pt(1, side * flank), r = s.gateRadius * Math.cos(Math.PI / sides) + 0.26, b = new Frame(banner, f.dir), z = floor - 0.6
+    if (!g.bare?.includes(side)) { const banner = f.pt(1, side * flank), r = s.gateRadius * Math.cos(Math.PI / sides) + 0.26, b = new Frame(banner, f.dir), z = floor - 0.6
     b.poly(sink.get('plaster', 'detail', at), [[r, -0.75, z - 4.2], [r, 0, z - 3.5], [r, 0.75, z - 4.2], [r, 0.75, z], [r, -0.75, z]], c.cloth)
     b.poly(sink.get('plaster', 'detail', at), [[r + 0.03, 0, z - 2.3], [r + 0.03, 0.45, z - 1.6], [r + 0.03, 0, z - 0.9], [r + 0.03, -0.45, z - 1.6]], CANVAS)
-    b.box(sink.get('timber', 'detail', at), r - 0.3, r + 0.1, -0.95, 0.95, z - 0.02, z + 0.14, TIMBER_DARK, true)
+    b.box(sink.get('timber', 'detail', at), r - 0.3, r + 0.1, -0.95, 0.95, z - 0.02, z + 0.14, TIMBER_DARK, true) }
     const lamp = side * (half + 0.55), glow = sink.get('glass', 'detail', at)
     f.box(iron, front, front + 0.75, lamp - 0.05, lamp + 0.05, spring + 0.5, spring + 0.6, IRON, true)
     f.box(glow, front + 0.42, front + 0.78, lamp - 0.18, lamp + 0.18, spring - 0.05, spring + 0.5, GLASS_LIT, true)

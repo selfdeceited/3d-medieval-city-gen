@@ -1,6 +1,7 @@
 import type { Building, City } from './city.ts'
 import type { Gables, Openings, RoofCover, RoofType, StyleOptions } from './options.ts'
 import type { StreetEdits } from './relay.ts'
+import { siteCount, type SiteEdits } from './site.ts'
 import type { Thing } from './things.ts'
 import { assignKinds, type DistrictTrades, type Kind } from './trades.ts'
 import { wardLook, type Ward, type WardLook } from './wards.ts'
@@ -49,9 +50,9 @@ export interface DistrictEdit {
  * Keys are building ids and district indices; '-1' is the land outside all districts.
  * `places` holds the whole list of things of every place the user changed, so nothing there depends on the settings any more.
  */
-export interface Edits { districts: Record<string, DistrictEdit>; houses: Record<string, HouseEdit>; places: Record<string, Thing[]>; streets?: StreetEdits }
+export interface Edits { districts: Record<string, DistrictEdit>; houses: Record<string, HouseEdit>; places: Record<string, Thing[]>; streets?: StreetEdits; site?: SiteEdits }
 export const noEdits = (): Edits => ({ districts: {}, houses: {}, places: {} })
-export const countEdits = (e: Edits): { districts: number; houses: number; places: number; streets: number } => ({ streets: e.streets ? e.streets.ways.length + e.streets.razed.length + e.streets.plain.length : 0, districts: Object.keys(e.districts).length, houses: Object.keys(e.houses).length, places: Object.keys(e.places).length })
+export const countEdits = (e: Edits): { districts: number; houses: number; places: number; streets: number; site: number } => ({ site: siteCount(e.site), streets: e.streets ? e.streets.ways.length + e.streets.razed.length + e.streets.plain.length : 0, districts: Object.keys(e.districts).length, houses: Object.keys(e.houses).length, places: Object.keys(e.places).length })
 
 /** Copy with one field changed; `undefined` returns the field to the level above. */
 export function edited<T extends object>(all: Record<string, T>, id: string, field: keyof T, value: unknown): Record<string, T> {

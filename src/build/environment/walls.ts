@@ -26,15 +26,17 @@ export function buildWalls(city: City, ground: Ground, o: StyleOptions, all: Mes
   const { material } = o.walls, wood = material === 'logs' || material === 'palisade', sink = material === 'stone' ? all : all.swap('masonry', wood ? 'logs' : material), sides = towerSides(o)
   const c = wallColours(o), towers = city.circuits.flatMap(k => k.towers.map(at => ({ at, r: wallShape(city, k, o).towerRadius })))
   const gates = city.circuits.flatMap(k => k.gates.map(g => ({ g, r: wallShape(city, k, o).gateRadius })))
+  const capped: Pt[] = []
   for (const circuit of city.circuits) {
     const shape = wallShape(city, circuit, o)
     // Ends run into the middle of a tower, so no seam shows.
     const end = (p: Pt): { p: Pt; hidden: number } => {
-      for (const { g, r } of gates) for (const side of [0, 1] as const) if (dist(g.jambs[side], p) < 0.5) return { p: gateEnd(g, r, side), hidden: r }
+      for (const { g, r } of gates) for (const side of [0, 1] as const) if (dist(g.jambs[side], p) < 0.5) return gateEnd(g, r, side)
       const t = towers.find(q => dist(q.at, p) < 1)
       if (t) return { p, hidden: t.r }
-      const z = ground.height(...p) + shape.height
-      buildTower(sink, ground, { at: p, radius: shape.thickness * 0.72, top: z, roof: 'open', battlements: false, sides: 10, flare: 0.5, phase: 0, flag: false }, c)
+      const z = ground.height(...p) + shape.height, known = capped.some(q => dist(q, p) < 0.1)
+      capped.push(p)
+      if (!known) buildTower(sink, ground, { at: p, radius: shape.thickness * 0.72, top: z, roof: 'open', battlements: false, sides: 10, flare: 0.5, phase: 0, flag: false }, c)
       return { p, hidden: shape.thickness * 0.72 }
     }
     for (const w of circuit.waters ?? []) {
@@ -60,10 +62,12 @@ export function buildWalls(city: City, ground: Ground, o: StyleOptions, all: Mes
 /** Log towers have eight walls, stone ones are round. */
 export const towerSides = (o: StyleOptions): number => (o.walls.material === 'logs' || o.walls.material === 'palisade' || o.walls.towerRoof === 'pagoda' ? 8 : 16)
 
-function gateEnd(g: Gate, r: number, side: 0 | 1): Pt {
-  const { frame, flank } = gatePlan(g, r), j = sub(g.jambs[side], g.pos), other = sub(g.jambs[1 - side as 0 | 1], g.pos)
+/** Where the wall meets the gate: in the middle of its tower, or in the side of the gatehouse. */
+function gateEnd(g: Gate, r: number, side: 0 | 1): { p: Pt; hidden: number } {
+  const { frame, flank, half } = gatePlan(g, r), j = sub(g.jambs[side], g.pos), other = sub(g.jambs[1 - side as 0 | 1], g.pos)
   const left = (p: Pt) => frame.dir[0] * p[1] - frame.dir[1] * p[0]
-  return frame.pt(0, left(j) > left(other) ? flank : -flank)
+  const way = left(j) > left(other) ? 1 : -1
+  return g.bare?.includes(way) ? { p: frame.pt(0, way * (half + 1)), hidden: 1.6 } : { p: frame.pt(0, way * flank), hidden: r }
 }
 
 const STEP = 8, PIECE = 96
