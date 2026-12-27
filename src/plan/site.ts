@@ -120,7 +120,7 @@ export function makeSite(brief: Brief): Site {
   const natural = makeRivers(wanted, new Rng(seed, 12), R, flip, tall, reach, sea, brief.widths).map(o => ({ width: Math.round(o.width), line: soften(o.line, 1).map(world) }))
   // The distance to a line changes evenly, so a third of the points is enough.
   const rare = new Grid(grid.half, grid.cell * 3), toBank = (list: readonly River[]): Float32Array => {
-    const shapes = list.map(o => rare.make((x, y) => lineDistance([x, y], o.line) - o.width / 2))
+    const shapes = list.map(o => rare.make(nearestOf([o])))
     if (!shapes.length) return new Float32Array(grid.size).fill(NO_WATER)
     const near = shapes[0]!.map((_, k) => Math.min(...shapes.map(o => o[k]!)))
     return grid.make((x, y) => rare.read(near, [x, y]))
@@ -283,9 +283,9 @@ type Noise = (u: number, v: number, size: number, k: number) => number
 const none = () => 0
 /** The sea of a map. Its coast gets small coves of its own, because a drawn line is smoother than any shore. */
 function drawnSea(seas: readonly (readonly Pt[])[], hills: NonNullable<Brief['hills']>, world: (p: Pt) => Pt, n: Noise): Sea {
-  const high = hills.filter(h => h.height >= 15)
+  const high = hills.filter(h => h.height >= 15), shore = nearestOf(seas.map(line => ({ line, width: 0, closed: true })))
   return {
-    far: (u, v) => { const p = world([u, v]), d = Math.min(...seas.map(s => lineDistance(p, s, true))); return (seas.some(s => pointInRing(p, s)) ? -d : d) + n(u, v, 60, 5) * 3 },
+    far: (u, v) => { const p = world([u, v]), d = shore(...p); return (seas.some(s => pointInRing(p, s)) ? -d : d) + n(u, v, 60, 5) * 3 },
     cliff: (u, v) => { const [x, y] = world([u, v]); return Math.max(0, ...high.map(h => smooth(1.15 * h.radius, 0.7 * h.radius, Math.hypot(x - h.at[0], y - h.at[1])))) },
     rise: none, mouth: [],
   }

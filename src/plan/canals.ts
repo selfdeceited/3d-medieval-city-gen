@@ -1,4 +1,4 @@
-import { add, dist, lineDistance, pointInRing, scale, sub, unit, type Pt } from '../core/geom.ts'
+import { add, dist, lineDistance, nearestOf, pointInRing, scale, sub, unit, type Pt } from '../core/geom.ts'
 import { STREET } from './avenues.ts'
 import type { Brief } from './brief.ts'
 import { areaOf, common, crossings, cut, grow, inShape, join, pieces, simplify, walkLine, type Shape } from './poly.ts'
@@ -30,10 +30,10 @@ export function wholeIsles(site: Site, shape: Shape, own: (land: Shape) => boole
 
 /** The lines `off` metres from the water on one side of a canal, wherever the town stands behind it. */
 function along(site: Site, { line, width }: River, side: 1 | -1, off: number, built: (behind: Pt, at: Pt) => boolean): Pt[][] {
-  const pts = walkLine(line, STEP), out: Pt[][] = [[]], { grid: g } = site
+  const pts = walkLine(line, STEP), out: Pt[][] = [[]], { grid: g } = site, water = nearestOf(site.rivers)
   pts.forEach((p, i) => {
     const d = unit(sub(pts[Math.min(pts.length - 1, i + 2)]!, pts[Math.max(0, i - 2)]!)), n: Pt = [-d[1] * side, d[0] * side], q = add(p, scale(n, width / 2 + off))
-    const ok = Math.max(Math.abs(q[0]), Math.abs(q[1])) < g.half - 12 && built(add(p, scale(n, width / 2 + QUAY + 3)), q) && g.read(site.sea, q) > off && site.rivers.every(o => lineDistance(q, o.line) > o.width / 2 + off - 0.6)
+    const ok = Math.max(Math.abs(q[0]), Math.abs(q[1])) < g.half - 12 && built(add(p, scale(n, width / 2 + QUAY + 3)), q) && g.read(site.sea, q) > off && water(...q) > off - 0.6
     if (ok) out.at(-1)!.push(q); else if (out.at(-1)!.length) out.push([])
   })
   return out.filter(l => l.length > 4)
@@ -46,16 +46,17 @@ export const quaysOf = (site: Site, now: Shape): Pt[][] => canalsOf(site).flatMa
 export function crossCanals(site: Site, town: Town, roads: Road[], { bridges = [], ways = [], spans: own }: Brief): void {
   const all = canalsOf(site), now = town.stages.at(-1) ?? [], main = roads.filter(isMain).map(r => r.line), drawn = roads.filter(r => r.kind === 'avenue').map(r => r.line), { grid: g } = site
   if (!all.length) return
+  const toMain = nearestOf(main.map(line => ({ line, width: 0 }))), toDrawn = nearestOf(drawn.map(line => ({ line, width: 0 })))
   const built = (p: Pt) => inShape(p, now) && !(town.castle && (pointInRing(p, town.castle) || lineDistance(p, town.castle, true) < 7))
-  for (const c of all) for (const side of [1, -1] as const) for (const l of along(site, c, side, STREET, (p, q) => built(p) && !main.some(m => lineDistance(q, m) < 4) && !drawn.some(m => lineDistance(q, m) < 9))) roads.push({ kind: 'street', line: simplify(l, 0.4) })
+  for (const c of all) for (const side of [1, -1] as const) for (const l of along(site, c, side, STREET, (p, q) => built(p) && toMain(...q) >= 4 && toDrawn(...q) >= 9)) roads.push({ kind: 'street', line: simplify(l, 0.4) })
   const spans = all.map(c => {
-    const pts = walkLine(c.line, STEP), off = c.width / 2 + STREET, across = (k: number): Pt => { const d = unit(sub(pts[Math.min(pts.length - 1, k + 2)]!, pts[Math.max(0, k - 2)]!)); return [-d[1], d[0]] }
+    const pts = walkLine(c.line, STEP), off = c.width / 2 + STREET, across = (k: number): Pt => { const d = unit(sub(pts[Math.min(pts.length - 1, k + 2)]!, pts[Math.max(0, k - 2)]!)); return [-d[1], d[0]] }, others = site.rivers.filter(o => o !== c), apart = nearestOf(others)
     const banks = (k: number): Pt[] => [1, -1].map(s => add(pts[k]!, scale(across(k), s * (c.width / 2 + QUAY + 3))))
     /** Straight over the water from quay to quay, when both ends are in the town. */
     const over = (k: number): Pt[] | null => {
       const n = across(k), ends = [1, -1].map(s => add(pts[k]!, scale(n, s * off)))
       const sound = banks(k).every(built) && ends.every(q => g.read(site.sea, q) > 8) && crossings(ends, c.line).length === 1
-      return sound && site.rivers.every(o => o === c || (ends.every(q => lineDistance(q, o.line) > o.width / 2 + 3) && !crossings(ends, o.line).length)) ? ends : null
+      return sound && ends.every(q => apart(...q) > 3) && !others.some(o => crossings(ends, o.line).length) ? ends : null
     }
     const near = (p: Pt) => pts.reduce((b, q, k) => (dist(q, p) < dist(pts[b]!, p) ? k : b), 0), taken = [...roads.map(r => r.line), ...ways.map(w => w.line)].flatMap(l => crossings(l, c.line)).map(h => near(h.at))
     return { c, pts, banks, over, near, taken, lay: (k: number) => { const line = over(k); if (line) { roads.push({ kind: 'street', line }); taken.push(k) } } }

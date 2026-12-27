@@ -1,4 +1,4 @@
-import type { Pt, Ring } from '../core/geom.ts'
+import { bounds, type Pt, type Ring } from '../core/geom.ts'
 import type { Shape } from './poly.ts'
 
 /** Values at the corners of a square grid. */
@@ -21,11 +21,41 @@ export class Grid {
     for (let j = 0, k = 0; j < this.ny; j++) for (let i = 0; i < this.nx; i++, k++) out[k] = f(this.x0 + i * this.cell, this.y0 + j * this.cell, k)
     return out
   }
+  /** Marks the corners where the test holds; it is only asked within `margin` metres of the boxes around the rings, one ring at a time. */
+  mark(rings: readonly Ring[], margin: number, test: (p: Pt, ring: Ring) => boolean): Uint8Array {
+    const out = new Uint8Array(this.size), first = (v: number) => Math.max(0, Math.ceil((v - margin - this.x0) / this.cell - 1e-6)), last = (v: number) => Math.min(this.nx - 1, Math.floor((v + margin - this.x0) / this.cell + 1e-6))
+    for (const r of rings) {
+      const b = bounds([r]), i0 = first(b.minX), i1 = last(b.maxX), j1 = last(b.maxY)
+      for (let j = first(b.minY); j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * this.nx + i; if (!out[k] && test([this.x0 + i * this.cell, this.y0 + j * this.cell], r)) out[k] = 1 }
+    }
+    return out
+  }
   /** Value between the corners. */
   read(v: ArrayLike<number>, [x, y]: Pt): number {
     const u = Math.max(0, Math.min(this.nx - 1.001, (x - this.x0) / this.cell)), w = Math.max(0, Math.min(this.ny - 1.001, (y - this.y0) / this.cell)), i = Math.floor(u), j = Math.floor(w), a = u - i, b = w - j, k = j * this.nx + i
     return (v[k]! * (1 - a) + v[k + 1]! * a) * (1 - b) + (v[k + this.nx]! * (1 - a) + v[k + this.nx + 1]! * a) * b
   }
+}
+
+/** Corners inside a shape; its holes stay out. */
+export function insideOf(g: Grid, s: Shape): Uint8Array {
+  const { nx, ny, x0, y0, cell } = g, out = new Uint8Array(g.size), turns = new Uint8Array((nx + 1) * ny)
+  // Row by row: an edge that crosses the row turns over everything to the left of it.
+  for (const r of s) for (let i = 0, n = r.length - 1; i < r.length; n = i++) {
+    const a = r[i]!, b = r[n]!, low = Math.min(a[1], b[1]), high = Math.max(a[1], b[1])
+    for (let j = Math.max(0, Math.ceil((low - y0) / cell) - 1); j < ny; j++) {
+      const y = y0 + j * cell
+      if (y >= high) break
+      if (y < low) continue
+      const x = ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]
+      let c = Math.max(0, Math.min(nx, Math.ceil((x - x0) / cell)))
+      while (c < nx && x0 + c * cell < x) c++
+      while (c > 0 && x0 + (c - 1) * cell >= x) c--
+      turns[j * (nx + 1) + c]! ^= 1
+    }
+  }
+  for (let j = 0; j < ny; j++) for (let i = nx - 1, on = 0; i >= 0; i--) { on ^= turns[j * (nx + 1) + i + 1]!; out[j * nx + i] = on }
+  return out
 }
 
 /** Mean of the neighbours within about `radius` metres; `weight` leaves cells out. Cells with no weight around them get `empty`. */

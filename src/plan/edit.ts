@@ -167,15 +167,15 @@ function bridgesBeside(p: Plan, brief: Brief, old: Holm | null, to: Isle | null,
 
 const markOn = (p: Plan, key: string): Pt => placesOf(p).find(o => o.key === key)?.at ?? [0, 0]
 /** A line after one of its points went to `to`, a new point came at `k`.5, or, without `k`, all of it moved by its mark. */
-function bent(line: readonly Pt[], k: number | undefined, to: Pt, mark: Pt, closed: boolean): Pt[] | null {
-  if (k === undefined) return line.map((q): Pt => [q[0] + to[0] - mark[0], q[1] + to[1] - mark[1]])
+function bent(line: readonly Pt[], k: number | undefined, to: Pt, by: Pt | (() => Pt), closed: boolean): Pt[] | null {
+  if (k === undefined) { const mark = typeof by === 'function' ? by() : by; return line.map((q): Pt => [q[0] + to[0] - mark[0], q[1] + to[1] - mark[1]]) }
   if (k % 1 === 0.5 && (line[k + 0.5] || (closed && k + 0.5 === line.length))) return [...line.slice(0, k + 0.5), to, ...line.slice(k + 0.5)]
   return line[k] ? line.map((q, n) => (n === k ? to : q)) : null
 }
 
-/** Changes a settled brief. Knows nothing about the land: whether the result can stand is seen when it is built. */
-function change(p: Plan, e: Edit): unknown {
-  const b = settle(p), pins = [...b.pins], nuclei = [...b.nuclei!], hills = [...(b.hills ?? [])], rivers = handles(p).map(r => ({ ...r, line: [...r.line] }))
+/** Changes a settled brief. Knows nothing about the land: whether the result can stand is seen when it is built. `b` may already hold earlier simple edits that `p` does not show yet. */
+function change(p: Plan, e: Edit, b: Brief): unknown {
+  const pins = [...b.pins], nuclei = [...b.nuclei!], hills = [...(b.hills ?? [])], rivers = handles(p).map(r => ({ ...r, line: [...r.line] }))
   const [what, ...rest] = 'key' in e ? e.key.split(':') : [], [i = 0, k] = rest.map(Number)
   const kin = [...rivers]
   const lost = (): never => { throw new EditError(`Места «${'key' in e ? e.key : ''}» в черновике нет.`) }
@@ -239,7 +239,7 @@ function change(p: Plan, e: Edit): unknown {
     const old = avenues[i] ?? lost()
     if (e.do === 'remove') avenues.splice(i, 1)
     else if (e.do === 'set') { if (Object.keys(e.to).some(o => o !== 'width')) throw new EditError('У главной улицы можно менять только ширину: width.'); old.width = e.to.width ?? old.width }
-    else if (e.do === 'move') { old.line = bent(old.line, k, e.at, markOn(p, e.key), false) ?? lost(); sound(old.line) }
+    else if (e.do === 'move') { old.line = bent(old.line, k, e.at, () => markOn(p, e.key), false) ?? lost(); sound(old.line) }
     return { ...b, avenues }
   }
   if (what === 'wharf' || (e.do === 'add' && e.kind === 'wharf')) {
@@ -251,7 +251,7 @@ function change(p: Plan, e: Edit): unknown {
     }
     const old = wharves[i] ?? lost()
     if (e.do === 'remove') wharves.splice(i, 1)
-    else if (e.do === 'move') wharves[i] = bent(old, k, e.at, markOn(p, e.key), false) ?? lost()
+    else if (e.do === 'move') wharves[i] = bent(old, k, e.at, () => markOn(p, e.key), false) ?? lost()
     else throw new EditError('У причалов меняют только точки и место.')
     return { ...b, wharves }
   }
@@ -264,7 +264,7 @@ function change(p: Plan, e: Edit): unknown {
     }
     const old = embankments[i] ?? lost()
     if (e.do === 'remove') embankments.splice(i, 1)
-    else if (e.do === 'move') embankments[i] = bent(old, k, e.at, markOn(p, e.key), false) ?? lost()
+    else if (e.do === 'move') embankments[i] = bent(old, k, e.at, () => markOn(p, e.key), false) ?? lost()
     else throw new EditError('У набережной меняют только точки и место.')
     return { ...b, embankments }
   }
@@ -277,7 +277,7 @@ function change(p: Plan, e: Edit): unknown {
     }
     const old = chains[i] ?? lost()
     if (e.do === 'remove') chains.splice(i, 1)
-    else if (e.do === 'move') { if (k !== undefined && k % 1) throw new EditError('У цепи только два конца.'); chains[i] = bent(old, k, e.at, markOn(p, e.key), false) ?? lost() }
+    else if (e.do === 'move') { if (k !== undefined && k % 1) throw new EditError('У цепи только два конца.'); chains[i] = bent(old, k, e.at, () => markOn(p, e.key), false) ?? lost() }
     else throw new EditError('У цепи меняют только концы и место.')
     return { ...b, chains }
   }
@@ -309,7 +309,7 @@ function change(p: Plan, e: Edit): unknown {
     const old = moles[i] ?? lost()
     if (e.do === 'remove') moles.splice(i, 1)
     else if (e.do === 'set') { if (Object.keys(e.to).some(o => o !== 'width')) throw new EditError('У волнолома можно менять только ширину: width.'); old.width = e.to.width ?? old.width }
-    else if (e.do === 'move') old.line = bent(old.line, k, e.at, markOn(p, e.key), false) ?? lost()
+    else if (e.do === 'move') old.line = bent(old.line, k, e.at, () => markOn(p, e.key), false) ?? lost()
     return { ...b, moles }
   }
   if (what === 'ferry' || (e.do === 'add' && e.kind === 'ferry')) {
@@ -324,7 +324,7 @@ function change(p: Plan, e: Edit): unknown {
     if (e.do !== 'move') throw new EditError('У парома меняют только концы и место.')
     if (k !== undefined && k % 1) throw new EditError('У парома только два конца.')
     limit(i >= mine ? mine : 0, MOST.ferries, 'паромов')
-    const to = bent(old, k, e.at, markOn(p, e.key), false) ?? lost()
+    const to = bent(old, k, e.at, () => markOn(p, e.key), false) ?? lost()
     // One that the generator chose is written down with its first change.
     return { ...b, ferries: i < mine ? all.slice(0, mine).map((l, n) => (n === i ? to : l)) : [...all.slice(0, mine), to] }
   }
@@ -338,7 +338,7 @@ function change(p: Plan, e: Edit): unknown {
     }
     const old = outline[i] ?? lost()
     if (e.do === 'remove') outline.splice(i, 1)
-    else if (e.do === 'move') outline[i] = bent(old, k, e.at, markOn(p, e.key), true) ?? lost()
+    else if (e.do === 'move') outline[i] = bent(old, k, e.at, () => markOn(p, e.key), true) ?? lost()
     else throw new EditError('У границы меняют только точки и место.')
     return { ...b, outline }
   }
@@ -388,7 +388,7 @@ function change(p: Plan, e: Edit): unknown {
     }
     const old = marshes[i] ?? lost()
     if (e.do === 'remove') marshes.splice(i, 1)
-    else if (e.do === 'move') marshes[i] = bent(old, k, e.at, markOn(p, e.key), true) ?? lost()
+    else if (e.do === 'move') marshes[i] = bent(old, k, e.at, () => markOn(p, e.key), true) ?? lost()
     else throw new EditError('У болота меняют только точки и место.')
     return { ...b, marshes }
   }
@@ -508,11 +508,27 @@ function change(p: Plan, e: Edit): unknown {
   return { ...b, pins, nuclei, castle: has('castle'), harbour: has('harbour'), entries: Math.max(1, Math.min(6, pins.filter(o => o.what === 'entry').length)), ...(hills.length || b.hills ? { hills } : {}) }
 }
 
+/** Things that only a list of the brief knows about: an edit of one asks nothing of a plan built after the edits before it. */
+const LISTED: readonly string[] = ['hall', 'square', 'green', 'pond', 'marsh', 'wharf', 'embankment', 'mole', 'dock', 'fort', 'chain', 'avenue', 'outline'] satisfies PlaceKind[]
+/** Whether an edit can be written down before the ones ahead of it are built. */
+export function isSimple(e: Edit): boolean {
+  if (e.do === 'town') return false
+  if (e.do === 'add') return LISTED.includes(e.kind) && (e.kind !== 'outline' || !!e.line)
+  const [what, , k] = e.key.split(':')
+  // A whole line moves by its mark, and the mark is on the plan.
+  return LISTED.includes(what!) && (e.do !== 'move' || k !== undefined || what === 'hall' || what === 'dock' || what === 'fort')
+}
+
+/** The brief after an edit, not built yet. Checked like a brief from outside; empty fields are as good as none. */
+export function written(p: Plan, e: Edit, before: Brief = settle(p)): Brief {
+  try { return readBrief(JSON.parse(JSON.stringify(change(p, e, before)))) } catch (x) { throw x instanceof BriefError ? new EditError(x.message) : x }
+}
+
 /** Makes one edit. Either everything has its place afterwards, or an error says what does not, and the draft stays as it was. */
-export function applyEdit(p: Plan, e: Edit): Plan {
-  let brief: Brief
-  // Checked like a brief from outside; empty fields are as good as none.
-  try { brief = readBrief(JSON.parse(JSON.stringify(change(p, e)))) } catch (x) { throw x instanceof BriefError ? new EditError(x.message) : x }
+export const applyEdit = (p: Plan, e: Edit): Plan => rebuilt(p, written(p, e))
+
+/** Builds the changed brief of a plan, if everything has its place in it. */
+export function rebuilt(p: Plan, brief: Brief): Plan {
   const wide = Math.sqrt((hectares(brief.population) * 1e4) / Math.PI) / p.site.ground
   if (wide > 1.45) throw new EditError('Столько жителей на этой земле не поместится. Для большого города нужен новый вариант.')
   const before = new Set(p.issues.map(describeIssue)), next = buildPlan(brief), bad = [...new Set(next.issues.filter(i => i.hard).map(describeIssue))].filter(t => !before.has(t))

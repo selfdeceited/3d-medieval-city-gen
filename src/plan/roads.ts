@@ -3,8 +3,8 @@ import { marketArea, rootOf, type Anchors, type Issue, type Nucleus } from './an
 import { nets, touch } from './avenues.ts'
 import type { Crossing, Way } from './brief.ts'
 import { openCastle, type Castle } from './castle.ts'
-import { travel } from './field.ts'
-import { crossings, inShape, lengthOf, simplify, soften, walkLine, type Shape } from './poly.ts'
+import { insideOf, travel } from './field.ts'
+import { crossings, lengthOf, simplify, soften, walkLine, type Shape } from './poly.ts'
 import { drawnFerry } from './shore.ts'
 import { shoreGap, type River, type Site } from './site.ts'
 import { decksOf, endsOf, nearestOn, onSpot, passes, spotOn, tickOf, type Spot } from './spans.ts'
@@ -62,7 +62,8 @@ export function layRoads(site: Site, { castle, harbours, nuclei, entries, roots,
   const { grid: g, height, sea, cliff, bank } = site, paved = new Uint8Array(g.size), wet = site.bank.map(d => (d < 2 ? 1 : 0)), roads: Road[] = [], ferries: Ferry[] = [], widest = Math.max(0, ...site.rivers.map(r => r.width)), ford = site.land.river === 'stream' ? 5 : 26
   const issues: Issue[] = [], spots = wanted ? wanted.flatMap(w => { const s = spotOn(site, w.at); if (!s) issues.push({ what: 'bridge', reason: 'рядом нет ни реки, ни узкого пролива у острова.', hard: true }); return s ? [s] : [] }) : links.spots, open = site.rivers.filter(o => !shutIn(o)), shut = !open.length ? wet : wet.map((w, k) => (w && open.some(o => lineDistance(g.at(k), o.line) < o.width / 2 + 2) ? 0 : w)), gauge = wanted ? new Gauge(site, spots, shut) : null
   const straits = spots.filter(s => s.river < 0), decks = straits.length ? decksOf(site, spots) : null, aloft = (p: Pt, wide = 5) => straits.some(s => onSpot(s, p, wide, 8))
-  const keep = fort && g.make((x, y) => (pointInRing([x, y], fort) || lineDistance([x, y], fort, true) < 14 ? 1 : 0)), built = halls.length ? g.make((x, y) => (halls.some(h => pointInRing([x, y], h) || lineDistance([x, y], h, true) < 7) ? 1 : 0)) : null, green = soft.length ? g.make((x, y) => (inShape([x, y], soft) ? 1 : 0)) : null
+  const about = (off: number) => (p: Pt, r: Ring) => pointInRing(p, r) || lineDistance(p, r, true) < off
+  const keep = fort && g.mark([fort], 14, about(14)), built = halls.length ? g.mark(halls, 7, about(7)) : null, green = soft.length ? insideOf(g, soft) : null
   const storms = (l: readonly Pt[], kind: RoadKind) => (!!halls.length && walkLine(l, 3).some(q => halls.some(h => pointInRing(q, h) || lineDistance(q, h, true) < 5))) || !!fort && kind !== 'castle' && walkLine(l, 4).some(q => pointInRing(q, fort) || lineDistance(q, fort, true) < 7)
   let opened: Castle | null = null
   // The two main streets of an ancient grid were there first; later roads came to their ends.

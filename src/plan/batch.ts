@@ -1,7 +1,7 @@
 import type { Pt } from '../core/geom.ts'
-import { sideAngle, type Side } from './brief.ts'
+import { sideAngle, type Brief, type Side } from './brief.ts'
 import { heartOf } from './districts.ts'
-import { applyEdit, EditError, placesOf, type Edit } from './edit.ts'
+import { EditError, isSimple, placesOf, rebuilt, settle, written, type Edit } from './edit.ts'
 import type { Plan } from './plan.ts'
 
 /** A point in metres, or words: so many metres to a side of a place or a district. */
@@ -24,12 +24,27 @@ export function pointOf(p: Plan, w: Where): Pt {
   return [Math.round((base[0] + Math.cos(a) * l) * 10) / 10, Math.round((base[1] + Math.sin(a) * l) * 10) / 10]
 }
 
-/** All edits one after another, each on the result of the one before, or none of them. */
-export function applyAll(p: Plan, edits: readonly LooseEdit[]): Plan {
-  return edits.reduce((now, e, i) => {
-    try {
-      const { at, line, ...rest } = e as { at?: Where; line?: Where[] }
-      return applyEdit(now, { ...rest, ...(at ? { at: pointOf(now, at) } : {}), ...(line ? { line: line.map(w => pointOf(now, w)) } : {}) } as Edit)
-    } catch (x) { throw x instanceof EditError ? new BatchError(i, x.message) : x }
-  }, p)
+const worded = (e: LooseEdit): boolean => { const { at, line = [] } = e as { at?: Where; line?: Where[] }; return [at, ...line].some(w => w && 'from' in w) }
+
+/** All edits one after another, or none of them. A town takes seconds to build, so simple edits in a row are written down together and built once. */
+export function applyAll(start: Plan, edits: readonly LooseEdit[]): Plan {
+  let now = start
+  for (let from = 0; from < edits.length;) {
+    // Where the brief stands after each edit of the run.
+    const p = now, first = from, briefs: Brief[] = []
+    const fail = (k: number, x: unknown): never => { throw x instanceof EditError ? new BatchError(first + k, x.message) : x }
+    const build = (k: number): Plan | EditError => { try { return rebuilt(p, briefs[k]!) } catch (x) { if (x instanceof EditError) return x; throw x } }
+    do {
+      const { at, line, ...rest } = edits[from]! as { at?: Where; line?: Where[] }
+      try { briefs.push(written(p, { ...rest, ...(at ? { at: pointOf(p, at) } : {}), ...(line ? { line: line.map(w => pointOf(p, w)) } : {}) } as Edit, briefs.at(-1) ?? settle(p))) } catch (x) { fail(briefs.length, x) }
+      from++
+    } while (from < edits.length && isSimple(edits[from - 1]! as Edit) && isSimple(edits[from]! as Edit) && !worded(edits[from]!))
+    const last = build(briefs.length - 1)
+    if (!(last instanceof EditError)) { now = last; continue }
+    // Halving finds the first edit that spoils the town without building it after every one.
+    let good = -1, bad = briefs.length - 1, why = last
+    while (bad - good > 1) { const k = (good + bad) >> 1, r = build(k); if (r instanceof EditError) { bad = k; why = r } else good = k }
+    fail(bad, why)
+  }
+  return now
 }

@@ -1,6 +1,7 @@
 import { bounds, dist, lineDistance, pointInRing, signedArea, type Pt, type Ring } from '../core/geom.ts'
 import { noise2, Rng } from '../core/random.ts'
 import type { Brief } from './brief.ts'
+import { insideOf } from './field.ts'
 import { areaOf, band, common, cut, edgeDistance, grow, inShape, join, lengthOf, pieces, simplify, soften, stretches, type Shape } from './poly.ts'
 import { isMain, widthOf, type Bridge, type Road } from './roads.ts'
 import { castleRoom, marshNear, NEAR, QUAY, SETBACK, type Site } from './site.ts'
@@ -44,7 +45,7 @@ export function sink(site: Site, brief: Brief): Site {
   if (!marsh.length) return { ...site, marsh }
   // Metres from the dry land; the edge of the map and the water are no land to come down from.
   // The outermost cells lie right on the edge, where no shape holds them.
-  const b = bounds(marsh), rim = g.half - 1, inner = (v: number) => Math.max(-rim, Math.min(rim, v)), wet = new Uint8Array(g.size), far = g.make((x, y, k) => { const p: Pt = [inner(x), inner(y)]; if (p[0] > b.minX && p[0] < b.maxX && p[1] > b.minY && p[1] < b.maxY && inShape(p, marsh)) { wet[k] = 1; return 1e5 } return site.sea[k]! > SETBACK && site.bank[k]! > QUAY ? 0 : 1e5 }), { nx, ny, cell } = g, slant = cell * Math.SQRT2
+  const b = bounds(marsh), rim = g.half - 1, inner = (v: number) => Math.max(-rim, Math.min(rim, v)), wet = new Uint8Array(g.size), sure = insideOf(g, marsh), far = g.make((x, y, k) => { const p: Pt = [inner(x), inner(y)]; if (p[0] === x && p[1] === y ? sure[k] : p[0] > b.minX && p[0] < b.maxX && p[1] > b.minY && p[1] < b.maxY && inShape(p, marsh)) { wet[k] = 1; return 1e5 } return site.sea[k]! > SETBACK && site.bank[k]! > QUAY ? 0 : 1e5 }), { nx, ny, cell } = g, slant = cell * Math.SQRT2
   const relax = (k: number, i: number, j: number, di: number, dj: number, w: number) => { const a = i + di, c = j + dj; if (a >= 0 && a < nx && c >= 0 && c < ny) far[k] = Math.min(far[k]!, far[c * nx + a]! + w) }
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i; relax(k, i, j, -1, 0, cell); relax(k, i, j, 0, -1, cell); relax(k, i, j, -1, -1, slant); relax(k, i, j, 1, -1, slant) }
   for (let j = ny - 1; j >= 0; j--) for (let i = nx - 1; i >= 0; i--) { const k = j * nx + i; relax(k, i, j, 1, 0, cell); relax(k, i, j, 0, 1, cell); relax(k, i, j, 1, 1, slant); relax(k, i, j, -1, 1, slant) }

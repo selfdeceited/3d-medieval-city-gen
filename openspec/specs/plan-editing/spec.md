@@ -155,3 +155,14 @@ The user SHALL be able to add, move and remove embankments, shipyards, forts and
 #### Scenario: Chain across the mouth
 - **WHEN** the user marks two points on both sides of a harbour mouth
 - **THEN** the draft shows a chain between them that can be moved by its ends
+
+### Requirement: Пачка правок
+Правки одной пачки SHALL применяться все или ни одной. Простые правки подряд SHALL давать тот же план, что и те же правки по одной, а город SHALL строиться для них один раз. Ошибка SHALL называть номер правки, после которой город не строится.
+
+#### Scenario: Много правок в большом городе
+- **WHEN** чат присылает 16 правок зданий в городе на 38 тысяч жителей
+- **THEN** ответ приходит за секунды, а не за минуты
+
+#### Scenario: Плохая правка в середине
+- **WHEN** одна из правок пачки ставит верфь вдали от воды
+- **THEN** черновик остаётся прежним, а ошибка называет номер этой правки

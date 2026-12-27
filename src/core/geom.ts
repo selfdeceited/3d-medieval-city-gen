@@ -66,16 +66,21 @@ export function segmentDistance(p: Pt, a: Pt, b: Pt): number {
 }
 
 export function lineDistance(p: Pt, line: readonly Pt[], closed = false): number {
-  let m = Infinity
-  const n = closed ? line.length : line.length - 1
-  for (let i = 0; i < n; i++) m = Math.min(m, segmentDistance(p, line[i]!, line[(i + 1) % line.length]!))
+  // Asked millions of times. Squares tell which segments may be the nearest, and only those are measured properly.
+  const n = line.length, x = p[0], y = p[1]
+  let m = Infinity, near = Infinity, a = closed ? line[n - 1] : line[0]
+  for (let i = closed ? 0 : 1; i < n; i++) {
+    const b = line[i]!, ax = a![0], ay = a![1], dx = b[0] - ax, dy = b[1] - ay, l = dx * dx + dy * dy, s = l > 0 ? ((x - ax) * dx + (y - ay) * dy) / l : 0, t = s > 0 ? (s < 1 ? s : 1) : 0, u = x - ax - t * dx, v = y - ay - t * dy, q = u * u + v * v
+    if (q < near) { const d = Math.hypot(u, v); if (d < m) m = d; near = q * (1 + 1e-9) }
+    a = b
+  }
   return m
 }
 
 /** `lineDistance` less half the width to the nearest of many lines, for a question at every cell of a grid. Runs of segments lie in boxes, and a box farther than the best so far is passed over. */
-export function nearestOf(lines: readonly { line: readonly Pt[]; width: number }[]): (x: number, y: number) => number {
+export function nearestOf(lines: readonly { line: readonly Pt[]; width: number; closed?: boolean }[]): (x: number, y: number) => number {
   const RUN = 6, runs: { half: number; line: readonly Pt[]; from: number; to: number; x0: number; y0: number; x1: number; y1: number }[] = []
-  for (const { line, width } of lines) for (let from = 0; from < line.length - 1; from += RUN) {
+  for (const { line: l, width, closed } of lines) for (const line of [closed ? [...l, l[0]!] : l]) for (let from = 0; from < line.length - 1; from += RUN) {
     const to = Math.min(line.length - 1, from + RUN), part = line.slice(from, to + 1), xs = part.map(p => p[0]), ys = part.map(p => p[1])
     runs.push({ half: width / 2, line, from, to, x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) })
   }

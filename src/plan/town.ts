@@ -1,5 +1,5 @@
 import { towersAlong } from './towers.ts'
-import { add, dist, lerp, lineDistance, scale, unit, type Pt, type Ring } from '../core/geom.ts'
+import { add, dist, lerp, lineDistance, nearestOf, scale, unit, type Pt, type Ring } from '../core/geom.ts'
 import { noise2, Rng } from '../core/random.ts'
 import { marketArea, riverGap, type Anchors, type Nucleus, type Quay } from './anchors.ts'
 import { hectares, type Brief } from './brief.ts'
@@ -213,7 +213,8 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
 
 /** A main street on the very edge of the town lies inside it: its houses and the wall stand behind it. */
 function besideStreets(town: Shape, roads: readonly Road[], firm: Shape): Shape {
-  const strips = roads.filter(r => r.kind === 'avenue').flatMap(r => stretches(r.line, p => edgeDistance(p, town) < 24).filter(l => lengthOf(l) > 70)).map(l => band(l, 48, true))
+  const edge = nearestOf(town.map(line => ({ line, width: 0, closed: true })))
+  const strips = roads.filter(r => r.kind === 'avenue').flatMap(r => stretches(r.line, p => edge(...p) < 24).filter(l => lengthOf(l) > 70)).map(l => band(l, 48, true))
   if (!strips.length) return town
   return pieces(common(grow(grow(join(town, common(join(...strips), grow(town, 36))), 0.6), -0.6), firm)).map(p => p[0]!).filter(r => areaOf(common([r], town)) > 1)
 }
