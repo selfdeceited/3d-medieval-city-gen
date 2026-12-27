@@ -79,12 +79,23 @@ function shapeOf(city: City, shape: LandShape, H: number, d: Pt, radius: number,
   return () => 0
 }
 
-/** The hill below the citadel; the ring itself is its level top. */
-function castleHill(ring: Ring, height: number, steep: number): (p: Pt) => number {
-  const b = bounds([ring]), wide = 8 + height * (4 - 3.4 * steep)
+/** Bare ground between the citadel and the nearest house, in metres. */
+export function bareAround(city: City, ring: Ring): number {
+  let least = 30
+  const b = bounds([ring])
+  for (const h of city.houses) if (h.role === 'house') for (const p of h.ring) if (p[0] > b.minX - least && p[0] < b.maxX + least && p[1] > b.minY - least && p[1] < b.maxY + least && !pointInRing(p, ring)) least = Math.min(least, lineDistance(p, ring, true))
+  return Math.max(5, least)
+}
+
+/** The hill below the citadel; the ring itself is its level top. A steep foot fills the bare ground, and the rest of the height runs out so gently that the houses next to the castle stand on the hill as well. */
+export function castleHill(ring: Ring, height: number, steep: number, bare: number): (p: Pt) => number {
+  // At full steepness all of the hill stands on the bare ground, like a rock, and the town around it stays where it was.
+  const usual = Math.min(height, bare * (0.25 + 0.55 * steep)), crag = usual + (height - usual) * smooth((steep - 0.55) / 0.45), rest = height - crag, long = (1.5 * rest) / (0.1 + 0.16 * steep), wide = Math.max(bare, bare + long), b = bounds([ring])
   return p => {
     if (p[0] < b.minX - wide || p[0] > b.maxX + wide || p[1] < b.minY - wide || p[1] > b.maxY + wide) return 0
-    return pointInRing(p, ring) ? height : height * (1 - smooth(lineDistance(p, ring, true) / wide))
+    if (pointInRing(p, ring)) return height
+    const d = lineDistance(p, ring, true)
+    return crag * (1 - smooth(d / bare)) + (rest > 0 ? rest * (1 - smooth(d / (bare + long))) : 0)
   }
 }
 
@@ -169,7 +180,7 @@ export function raiseLand(city: City, grid: GroundGrid, { land, environment }: P
   const { x0, y0, cell, nx, ny, shore } = grid, heights = new Float32Array(nx * ny), H = land.shape === 'plain' ? 0 : land.height, relief = environment.relief
   const seed = Math.round(city.houses[0]!.centre[0] * 1000), radius = townRadius(city), water = H ? waterDistance(grid) : shore
   const side = land.side === 'auto' ? (H ? bestSide(city, grid, water, radius) : SIDES.n!) : SIDES[land.side]!
-  const form = shapeOf(city, land.shape, H, side, radius, seed), bank = land.shape === 'foothill' || land.shape === 'valley' ? Math.max(80, Math.min(260, H * 1.5)) : Math.max(80, H * 4.5), mound = city.given ? Math.max(0, land.castle - MOUND) : land.castle, castle = city.citadel && mound ? castleHill(city.citadel, mound, land.steep) : null
+  const form = shapeOf(city, land.shape, H, side, radius, seed), bank = land.shape === 'foothill' || land.shape === 'valley' ? Math.max(80, Math.min(260, H * 1.5)) : Math.max(80, H * 4.5), mound = city.given ? Math.max(0, land.castle - MOUND) : land.castle, castle = city.citadel && mound ? castleHill(city.citadel, mound, land.steep, bareAround(city, city.citadel)) : null
   // Heights of an own map; the usual strength of the relief leaves them as they are.
   const own = city.given?.land, much = relief <= USUAL ? relief / USUAL : 1 + relief - USUAL
   const castleBank = Math.max(25, land.castle * 1.6), mountains = land.shape === 'foothill' || land.shape === 'valley'

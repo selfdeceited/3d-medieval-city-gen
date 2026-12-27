@@ -7,12 +7,15 @@ import { makeHouse, makeLots, placeNave, type House, type Lot } from './lots.ts'
 import type { Plan } from './plan.ts'
 import { areaOf, band, common, cut, edgeDistance, grow, join, pieces, simplify, type Shape } from './poly.ts'
 import { BUILT } from './wards.ts'
+import { yardsIn, type Yard } from './yards.ts'
 
 /** What fills the skeleton of a town. */
 export interface Fabric {
   lanes: Lane[]
   blocks: Block[]
   lots: Lot[]
+  /** What the fences go around. */
+  yards: Yard[]
   houses: House[]
   /** Yards of churches. */
   closes: Ring[]
@@ -28,20 +31,23 @@ export function weave(p: Plan): Fabric {
   const roads = streetsOf(p, []), lots: Lot[] = [], houses: House[] = [...naves]
   const { grid: g, height } = p.site, tilt = (r: Ring): number => { const [x, y] = middle(r), z = (u: number, v: number) => g.read(height, [x + u, y + v]); return Math.hypot(z(6, 0) - z(-6, 0), z(0, 6) - z(0, -6)) / 12 }
   if (p.castle) houses.unshift({ ring: keepOf(p.castle), front: -1, role: 'castle', district: '' })
-  for (const b of blocks) {
+  for (const [k, b] of blocks.entries()) {
     // Behind the gates only the road is a street; the backs look at the fields.
     // A density set by hand is the last word; the kind of a district only shifts the usual one.
     const by = BUILT[b.district.ward], habits = { ...usual, density: own.get(b.district) ?? usual.density * by.density, houses: usual.houses * by.houses }, near = b.district.kind === 'suburb' ? roads.filter(r => lineDistance(middle(b.ring), r.line) < 120) : null
     for (const l of makeLots(b, habits, near ? at => onStreet(at, near) : () => true)) {
       const h = tilt(l.ring) > STEEP ? null : makeHouse(l, b, habits)
-      lots.push({ ...l, house: h ? houses.length : -1 })
+      lots.push({ ...l, house: h ? houses.length : -1, block: k })
       if (!h) continue
       houses.push({ ring: h.ring, front: h.front, role: 'house', district: b.district.id })
       if (h.back) houses.push({ ring: h.back, front: -1, role: 'house', district: b.district.id, back: true })
     }
   }
+  const mine = blocks.map((): Lot[] => [])
+  for (const l of lots) mine[l.block]!.push(l)
+  const yards = blocks.flatMap((b, k) => yardsIn(brief.seed, houses, mine[k]!, b.district.kind === 'old'))
   const plain = houses.filter(h => h.role === 'house' && !h.back).map(h => signedArea(h.ring)).sort((a, b) => a - b), rear = houses.filter(h => h.back), land = blocks.reduce((s, b) => s + signedArea(b.ring), 0)
-  return { lanes, blocks, lots, houses, closes, fields: fieldsOf(p), facts: { houses: plain.length, backs: rear.length, people: brief.population / Math.max(1, plain.length), built: (plain.reduce((a, b) => a + b, 0) + rear.reduce((a, h) => a + signedArea(h.ring), 0)) / Math.max(1, land), size: plain[plain.length >> 1] ?? 0 } }
+  return { lanes, blocks, lots, yards, houses, closes, fields: fieldsOf(p), facts: { houses: plain.length, backs: rear.length, people: brief.population / Math.max(1, plain.length), built: (plain.reduce((a, b) => a + b, 0) + rear.reduce((a, h) => a + signedArea(h.ring), 0)) / Math.max(1, land), size: plain[plain.length >> 1] ?? 0 } }
 }
 
 /** The palace inside the castle wall. */

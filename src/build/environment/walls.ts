@@ -7,6 +7,7 @@ import { Rng } from '../../core/random.ts'
 import { buildGate, gatePlan } from './gate.ts'
 import { wallColours, type WallColours } from './palette.ts'
 import { buildTower, slit } from './tower.ts'
+import { buildWaterGate } from './waterGate.ts'
 
 /** What a circuit looks like. MFCG draws every wall as thick as a house, so the 3D wall is slimmer and centred on the same line. */
 export interface WallShape { thickness: number; height: number; towerRadius: number; towerHeight: number; gateRadius: number }
@@ -27,16 +28,20 @@ export function buildWalls(city: City, ground: Ground, o: StyleOptions, all: Mes
   const gates = city.circuits.flatMap(k => k.gates.map(g => ({ g, r: wallShape(city, k, o).gateRadius })))
   for (const circuit of city.circuits) {
     const shape = wallShape(city, circuit, o)
+    // Ends run into the middle of a tower, so no seam shows.
+    const end = (p: Pt): { p: Pt; hidden: number } => {
+      for (const { g, r } of gates) for (const side of [0, 1] as const) if (dist(g.jambs[side], p) < 0.5) return { p: gateEnd(g, r, side), hidden: r }
+      const t = towers.find(q => dist(q.at, p) < 1)
+      if (t) return { p, hidden: t.r }
+      const z = ground.height(...p) + shape.height
+      buildTower(sink, ground, { at: p, radius: shape.thickness * 0.72, top: z, roof: 'open', battlements: false, sides: 10, flare: 0.5, phase: 0, flag: false }, c)
+      return { p, hidden: shape.thickness * 0.72 }
+    }
+    for (const w of circuit.waters ?? []) {
+      const a = end(w.a), b = end(w.b)
+      buildWaterGate(sink, all, ground, { ...w, a: a.p, b: b.p }, [a.hidden, b.hidden], shape, o.walls.battlements, wood, c)
+    }
     for (const span of circuit.spans) {
-      // Ends run into the middle of a tower, so no seam shows.
-      const end = (p: Pt): { p: Pt; hidden: number } => {
-        for (const { g, r } of gates) for (const side of [0, 1] as const) if (dist(g.jambs[side], p) < 0.5) return { p: gateEnd(g, r, side), hidden: r }
-        const t = towers.find(q => dist(q.at, p) < 1)
-        if (t) return { p, hidden: t.r }
-        const z = ground.height(...p) + shape.height
-        buildTower(sink, ground, { at: p, radius: shape.thickness * 0.72, top: z, roof: 'open', battlements: false, sides: 10, flare: 0.5, phase: 0, flag: false }, c)
-        return { p, hidden: shape.thickness * 0.72 }
-      }
       const a = end(span[0]), b = end(span[1])
       if (material === 'palisade') palisade(all, ground, a.p, b.p, a.hidden, b.hidden, shape, c)
       else curtain(sink, ground, a.p, b.p, a.hidden, b.hidden, shape, o.walls.battlements, c, material === 'logs')

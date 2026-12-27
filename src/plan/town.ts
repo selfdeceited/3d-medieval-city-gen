@@ -7,6 +7,7 @@ import { blur, contours, travel } from './field.ts'
 import { areaOf, band, common, crossings, cut, edgeDistance, grow, inShape, join, lengthOf, pieces, simplify, stretches, walkLine, type Shape } from './poly.ts'
 import { isMain, type Road } from './roads.ts'
 import { SETBACK, shoreGap, type Site } from './site.ts'
+import { overRivers, type WaterGate } from './watergate.ts'
 
 /** Built-up share of every stage. Real cores differ a lot: 6 to 21 per cent of the town after three stages, 15 to 40 after two. */
 const sharesOf = (epochs: number, r: Rng): number[] => (epochs === 1 ? [1] : epochs === 2 ? [r.range(0.14, 0.44), 1] : [r.range(0.05, 0.22), r.range(0.34, 0.55), 1])
@@ -25,6 +26,7 @@ export interface Town {
   walls: Wall[]
   towers: Pt[]
   gates: Gate[]
+  waters: WaterGate[]
   /** Streets on the line of former walls. */
   rings: Pt[][]
   suburbs: Shape[]
@@ -135,7 +137,8 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
   const shares = sharesOf(brief.epochs, new Rng(brief.seed, 16)), last = shares.length
   const now = hold(cover(target * (1 - outside), last)), court = keep ? [forecourt(keep)] : [], facing = areaOf(common(court, now)) > 1
   // A castle whose gate looks into the town belongs to it, together with the place in front of the gate.
-  const withCastle = castle && (facing || (inShape(anchors.castle!.at, join(now, grown(castle, 30))) && areaOf(common(now, [castle])) > 0.15 * areaOf([castle]))) ? ownParts(join(now, [castle], facing ? common(grow(court, 12), firm) : []), last) : now
+  const whole = castle && (facing || (inShape(anchors.castle!.at, join(now, grown(castle, 30))) && areaOf(common(now, [castle])) > 0.15 * areaOf([castle]))) ? ownParts(join(now, [castle], facing ? common(grow(court, 12), firm) : []), last) : now
+  const { town: withCastle, waters } = brief.walls === 'none' ? { town: whole, waters: [] } : overRivers(site, whole, roads, castle)
   // The owners of the land today, not of an older stage counted later.
   const today = owner.slice(), stages: Shape[] = [withCastle]
   for (let s = last - 1; s >= 1; s--) stages.unshift(ownParts(common(cover(target * shares[s - 1]!, s), stages[0]!), s, 0.05))
@@ -149,8 +152,13 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
 
   const walls: Wall[] = [], gates: Gate[] = [], towers: Pt[] = [], rings: Pt[][] = []
   const onShore = (p: Pt) => g.read(sea, p) < g.read(site.cliff, p) * 17 + SETBACK + 6 || riverGap(site, p) < SETBACK + 6, inRiver = (p: Pt) => riverGap(site, p) < 4, atCastle = (p: Pt) => !!castle && (lineDistance(p, castle, true) < 3 || inShape(p, [castle]))
+  const onRun = (p: Pt, a: Pt, b: Pt) => lineDistance(p, [a, b]) < 0.3
+  /** Over the river the wall goes on arches or not at all, and next to it straight to the tower on the bank. */
+  const atGate = (p: Pt): 'wall' | 'open' | null => { for (const w of waters) { if (w.arches && onRun(p, w.a, w.b)) return 'wall'; const a = onRun(p, w.from, w.a), b = onRun(p, w.b, w.to); if (a || b) return (a ? w.openA : w.openB) && brief.walls !== 'full' ? 'open' : 'wall'; if (onRun(p, w.a, w.b)) return 'open' } return null }
+  const standsAs = (p: Pt): 'land' | 'shore' | null => { const k = atGate(p); return k ? (k === 'wall' ? 'land' : null) : inRiver(p) || atCastle(p) ? null : onShore(p) ? 'shore' : 'land' }
   /** The wall goes on over the bank, so that nobody walks around its end. */
   const toWater = (p: Pt): Pt[] => {
+    if (atGate(p)) return []
     const d = 8, v = (x: number, y: number) => shoreGap(site, [p[0] + x, p[1] + y]), gap = v(0, 0)
     if (gap > 60 || atCastle(p)) return []
     const to = unit([v(-d, 0) - v(d, 0), v(0, -d) - v(0, d)])
@@ -162,12 +170,12 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
     // An open part never had a wall.
     const inside = nuclei.filter(n => inShape(n.at, [ring]))
     if (inside.length && inside.every(n => n.open)) continue
-    for (const shore of [false, true]) if (!shore || brief.walls === 'full') for (const line of stretches(ring, p => onShore(p) === shore && !inRiver(p) && !atCastle(p), true)) if (lengthOf(line) > 12) walls.push({ line: shore ? line : [...toWater(line[0]!), ...line, ...toWater(line.at(-1)!)], shore })
+    for (const shore of [false, true]) if (!shore || brief.walls === 'full') for (const line of stretches(ring, p => standsAs(p) === (shore ? 'shore' : 'land'), true)) if (lengthOf(line) > 12) walls.push({ line: shore ? line : [...toWater(line[0]!), ...line, ...toWater(line.at(-1)!)], shore })
     roads.forEach((road, i) => {
       if (!isMain(road)) return
       for (const h of crossings(road.line, ring, true)) {
         // An open quay needs no gate, a bridge does.
-        if (atCastle(h.at) || inRiver(h.at) || (road.kind === 'harbour' && onShore(h.at) && brief.walls !== 'full')) continue
+        if (atCastle(h.at) || inRiver(h.at) || atGate(h.at) === 'open' || (road.kind === 'harbour' && onShore(h.at) && brief.walls !== 'full')) continue
         const a = road.line[Math.floor(h.a)]!, b = road.line[Math.floor(h.a) + 1]!, d = unit([a[0] - b[0], a[1] - b[1]]), out = inShape(add(h.at, scale(d, 4)), withCastle) ? scale(d, -1) : d
         if (!gates.some(o => dist(o.at, h.at) < 45)) gates.push({ at: h.at, out, road: i })
       }
@@ -176,11 +184,12 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
     // The end of a wall on the bank may cross a road that runs along the water.
     roads.forEach((road, i) => { if (isMain(road)) for (const w of walls) for (const h of crossings(road.line, w.line)) if (!gates.some(o => dist(o.at, h.at) < 45)) { const a = road.line[Math.floor(h.a)]!, b = road.line[Math.floor(h.a) + 1]!, d = unit([a[0] - b[0], a[1] - b[1]]); gates.push({ at: h.at, out: inShape(add(h.at, scale(d, 12)), withCastle) ? scale(d, -1) : d, road: i }) } })
     const round = walls.reduce((s, w) => s + lengthOf(w.line), 0), step = brief.population > 25000 ? 80 : round > 3000 ? 62 : 46
-    for (const w of walls) for (let i = 1; i < w.line.length; i++) for (const p of walkLine([w.line[i - 1]!, w.line[i]!], w.shore ? step * 1.7 : step)) if (!towers.some(t => dist(t, p) < step * 0.45) && !gates.some(o => dist(o.at, p) < 18)) towers.push(p)
+    for (const w of waters) for (const p of [w.a, w.b]) if (!gates.some(o => dist(o.at, p) < 18)) towers.push(p)
+    for (const w of walls) for (let i = 1; i < w.line.length; i++) for (const p of walkLine([w.line[i - 1]!, w.line[i]!], w.shore ? step * 1.7 : step)) if (!towers.some(t => dist(t, p) < step * 0.45) && !waters.some(w => Math.min(dist(w.a, p), dist(w.b, p)) < 32) && !gates.some(o => dist(o.at, p) < 18)) towers.push(p)
     // The former wall became a street. Where it meets the new one, or the shore, there was nothing to rebuild.
     for (const s of stages.slice(0, -1)) for (const old of s) for (const line of stretches(old, p => !onShore(p) && riverGap(site, p) > SETBACK + 3 && !atCastle(p) && edgeDistance(p, withCastle) > 45 && lineDistance(p, market, true) > 14 && !rings.some(o => lineDistance(p, o) < 40), true)) if (lengthOf(line) >= Math.min(110, 0.28 * R)) rings.push(line)
   }
-  return { stages, axis: along, castle, market, squares, walls, towers, gates, rings, owner: today, suburbs: outside ? suburbs(site, withCastle, gates, roads, target - solid(withCastle)) : [] }
+  return { stages, axis: along, castle, market, squares, walls, towers, gates, waters, rings, owner: today, suburbs: outside ? suburbs(site, withCastle, gates, roads, target - solid(withCastle)) : [] }
 }
 
 const grown = (ring: Ring, by: number): Shape => [ring.map((p): Pt => { const c = ring.reduce((s, q): Pt => [s[0] + q[0] / ring.length, s[1] + q[1] / ring.length], [0, 0] as Pt); return add(p, scale(unit([p[0] - c[0], p[1] - c[1]]), by)) })]

@@ -9,7 +9,7 @@ export type HouseRole = 'house' | 'church' | 'cathedral' | 'castle'
 /** `front` is the number of the wall that faces the street, or -1. */
 export interface House { ring: Ring; front: number; role: HouseRole; district: string; /** Stands in the yard behind another house. */ back?: true }
 /** A piece of land with one owner. `street` tells which of its sides lie on a street. */
-export interface Lot { ring: Ring; street: boolean[]; house: number }
+export interface Lot { ring: Ring; street: boolean[]; house: number; /** Number of its block. */ block: number }
 
 export interface Habits { /** 1 is usual. */ density: number; houses: number; seed: number; /** Small towns are spacious, big ones crowded: how wide a lot is next to a usual one. */ room: number }
 

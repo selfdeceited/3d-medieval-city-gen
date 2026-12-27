@@ -83,6 +83,16 @@ export interface Gate {
   roadWidth: number
 }
 
+/** A wall that meets a river between two towers. */
+export interface WaterGate {
+  /** Centres of the towers, or of the ends of the wall, on both banks. */
+  a: Pt; b: Pt
+  /** Of the river. */
+  width: number
+  /** The wall goes on over the water; otherwise a chain hangs there. */
+  arches: boolean
+}
+
 export interface WallCircuit {
   role: 'city' | 'citadel'
   width: number
@@ -90,6 +100,8 @@ export interface WallCircuit {
   spans: (readonly [Pt, Pt])[]
   towers: Pt[]
   gates: Gate[]
+  /** Only own maps know them. */
+  waters?: WaterGate[]
 }
 
 export interface Bridge {

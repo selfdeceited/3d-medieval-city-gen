@@ -30,7 +30,7 @@ export function mapOf(p: Plan, name: string, w: Fabric = weave(p)): OwnMap {
     given: {
       roles: w.houses.map(h => h.role), fronts: w.houses.map(h => h.front), homes: w.houses.map(h => id.get(h.district) ?? -1),
       lanes: [...p.roads.filter(r => !isMain(r)).map(r => ({ pts: r.line, width: WIDTH[r.kind], foot: r.kind === 'lane' })), ...w.lanes.map(l => ({ pts: l.line, width: l.width, foot: true }))],
-      yards: w.lots.filter(l => signedArea(l.ring) - (l.house < 0 ? 0 : signedArea(w.houses[l.house]!.ring)) > 25).map(l => l.ring), closes: w.closes, fences: fencesOf(p, w),
+      yards: w.yards.filter(y => signedArea(y.ring) - y.houses.reduce((s, h) => s + signedArea(w.houses[h]!.ring), 0) > 25).map(y => y.ring), closes: w.closes, fences: fencesOf(w),
       circuits: [...(castle ? [castle] : []), ...circuitsOf(p)], bridges: p.bridges.map(b => ({ path: b.line, width: b.width, kind: 'road' })), piers, citadel: p.castle, centre: p.anchors.market, land,
     },
   }
@@ -66,7 +66,7 @@ class Run {
 
 /** Walls as straight pieces between towers, corners and gates. */
 function circuitsOf(p: Plan): WallCircuit[] {
-  const town = p.stages.at(-1) ?? [], used = new Set<Pt>(), city: WallCircuit = { role: 'city', width: WALL, spans: [], towers: [], gates: [] }
+  const town = p.stages.at(-1) ?? [], used = new Set<Pt>(), city: WallCircuit = { role: 'city', width: WALL, spans: [], towers: [], gates: [], waters: [] }
   for (const { line } of p.walls) {
     const closed = line.length > 3 && dist(line[0]!, line.at(-1)!) < 0.5
     let pts: Pt[] = [...line]
@@ -88,8 +88,11 @@ function circuitsOf(p: Plan): WallCircuit[] {
     for (const o of stops.sort((a, b) => a.s - b.s)) { const last = nodes.at(-1); if (last && o.s - last.s < 5) { last.tower ||= o.tower } else nodes.push({ ...o }) }
     for (const o of nodes) if (o.tower) { const q = run.point(o.s); if (!city.towers.some(t => dist(t, q) < 6)) city.towers.push(q) }
     const cuts = [...nodes.map(o => o.s), ...gates.flatMap(o => [o.s - PASSAGE, o.s + PASSAGE]).filter(s => s > 0 && s < run.length)].sort((a, b) => a - b)
-    for (let i = 1; i < cuts.length; i++) { const a = cuts[i - 1]!, b = cuts[i]!; if (b - a > 1 && !inside((a + b) / 2, PASSAGE - 0.1)) city.spans.push([run.point(a), run.point(b)]) }
+    for (let i = 1; i < cuts.length; i++) { const a = cuts[i - 1]!, b = cuts[i]!; if (b - a > 1 && !inside((a + b) / 2, PASSAGE - 0.1)) { const span = [run.point(a), run.point(b)] as const, w = p.waters.find(o => o.arches && lineDistance(lerp(o.a, o.b, 0.5), span) < 1); if (w) city.waters!.push({ a: span[0], b: span[1], width: w.width, arches: true }); else city.spans.push(span) } }
   }
+  // Over a wide river the towers may stand alone: the town behind them is open to the water.
+  for (const w of p.waters) if (!w.arches) { for (const q of [w.a, w.b]) if (!city.towers.some(t => dist(t, q) < 6) && !p.gates.some(o => dist(o.at, q) < 18)) city.towers.push(q); city.waters!.push({ a: w.a, b: w.b, width: w.width, arches: false }) }
+  if (!city.waters!.length) delete city.waters
   return city.spans.length ? [city] : []
 }
 
@@ -101,15 +104,16 @@ function citadelOf(ring: Ring, { at: pos, out, side: k }: NonNullable<Plan['cast
 }
 
 /** Fences between the yards, and walls where a yard would lie open to the street. */
-function fencesOf(p: Plan, w: Fabric): { pts: Pt[]; stone: boolean }[] {
-  const walls = new SegmentIndex(12), out: { pts: Pt[]; stone: boolean }[] = [], done = new Set<string>(), old = new Set(p.districts.filter(d => d.kind === 'old').map(d => d.id)), key = ([x, y]: Pt, i: number, j: number) => `${Math.round(x / 0.9) + i},${Math.round(y / 0.9) + j}`
+function fencesOf(w: Fabric): { pts: Pt[]; stone: boolean }[] {
+  const walls = new SegmentIndex(12), out: { pts: Pt[]; stone: boolean }[] = [], done = new Set<string>(), key = ([x, y]: Pt, i: number, j: number) => `${Math.round(x / 0.9) + i},${Math.round(y / 0.9) + j}`
   w.houses.forEach((h, k) => h.ring.forEach((a, i) => walls.add(a, h.ring[(i + 1) % h.ring.length]!, k)))
   const run = (a: Pt, b: Pt, stone: boolean, skip: (q: Pt) => boolean) => {
-    const pts = walkLine([a, b], 1), mine: string[] = []
+    const pts = walkLine([a, b], 1), mine: string[] = [], d = unit(sub(b, a)), beside = out.filter(o => { const [u, v] = o.pts as [Pt, Pt], e = unit(sub(v, u)); return Math.abs(d[0] * e[0] + d[1] * e[1]) > 0.88 && Math.min(dist(u, a), dist(v, a), dist(u, b), dist(v, b)) < 60 })
     let now: Pt[] = []
     const end = () => { if (now.length > 3) out.push({ pts: [now[0]!, now.at(-1)!], stone }); now = [] }
     for (const q of pts) {
-      if (skip(q) || done.has(key(q, 0, 0)) || walls.distance(q, 0.35) < 0.35) { end(); continue }
+      // Two fences side by side would leave a gap that is no use to anybody.
+      if (skip(q) || done.has(key(q, 0, 0)) || walls.distance(q, 0.35) < 0.35 || beside.some(o => lineDistance(q, o.pts) < 2.4)) { end(); continue }
       now.push(q)
       // Neighbours have the same border, cut into other pieces.
       for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) mine.push(key(q, i, j))
@@ -117,8 +121,8 @@ function fencesOf(p: Plan, w: Fabric): { pts: Pt[]; stone: boolean }[] {
     end()
     for (const m of mine) done.add(m)
   }
-  for (const l of w.lots) {
-    const house = l.house < 0 ? null : w.houses[l.house]!
+  for (const l of w.yards) {
+    const mine = l.houses.map(h => w.houses[h]!.ring)
     if (signedArea(l.ring) < 60) continue
     // A sharp corner between two streets stays open, or its fence would stand on the crossing.
     const tips = l.ring.filter((_, i) => l.street[i] && l.street.at(i - 1) && cornerOf(l.ring, i) < 1.15)
@@ -126,7 +130,7 @@ function fencesOf(p: Plan, w: Fabric): { pts: Pt[]; stone: boolean }[] {
       const b = l.ring[(i + 1) % l.ring.length]!, street = l.street[i]!
       if (dist(a, b) < 1.5) return
       // A house that stands back keeps the way to its door.
-      run(a, b, street && !!house && old.has(house.district), q => (street && !!house && lineDistance(q, house.ring, true) < 4.2) || tips.some(t => dist(q, t) < 8))
+      run(a, b, street && mine.length > 0 && l.old, q => (street && mine.some(h => lineDistance(q, h, true) < 4.2)) || tips.some(t => dist(q, t) < 8))
     })
   }
   for (const r of w.closes) {

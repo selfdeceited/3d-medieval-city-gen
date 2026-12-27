@@ -133,6 +133,8 @@ export const CHANNEL = 30
 /** An island in a river is this much longer and narrower than its radius. */
 const AIT = [1.45, 0.7] as const
 export const castleRadius = (population: number): number => Math.max(26, Math.min(80, 22 + Math.sqrt(population) * 0.42))
+/** Bare ground around a castle, in metres: nobody may build within a bowshot of its wall, and its hill needs a foot. */
+export const glacis = (population: number): number => Math.max(14, Math.min(30, castleRadius(population) * 0.42))
 
 /** Puts the islands of the brief into the sea and into the rivers. */
 function makeIsles(brief: Brief, land: Land, { R, facing, grid, open, courses: given }: { R: number; facing: number; grid: Grid; open: (p: Pt) => number; courses: River[] }): Pick<Site, 'courses' | 'rivers' | 'isles' | 'lost'> & { raise: (p: Pt, far: number) => number } {

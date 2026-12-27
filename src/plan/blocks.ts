@@ -6,6 +6,7 @@ import { forecourt } from './castle.ts'
 import type { Plan } from './plan.ts'
 import { areaOf, band, cut, join, pieces, simplify, soften, type Shape } from './poly.ts'
 import { WIDTH } from './roads.ts'
+import { glacis } from './site.ts'
 
 export interface Lane { line: Pt[]; width: number }
 /** Land between streets. */
@@ -24,7 +25,7 @@ const disc = ([x, y]: Pt, r: number): Ring => Array.from({ length: 12 }, (_, i):
 
 /** Land that belongs to something else than houses. */
 export function reserved(p: Plan): Shape {
-  return join([], ...p.walls.map(w => band(w.line, 2 * WALL_GAP, true)), ...p.towers.map(t => [disc(t, 8.5)]), ...p.gates.map(g => [disc(g.at, 14)]), ...(p.castle ? [band([...p.castle, p.castle[0]!], 18, true)] : []), ...(p.castle && p.castleGate ? [[forecourt({ ring: p.castle, gate: p.castleGate })]] : []),
+  return join([], ...p.walls.map(w => band(w.line, 2 * WALL_GAP, true)), ...p.towers.map(t => [disc(t, 8.5)]), ...p.gates.map(g => [disc(g.at, 14)]), ...(p.castle ? [band([...p.castle, p.castle[0]!], 2 * glacis(p.brief.population), true)] : []), ...(p.castle && p.castleGate ? [[forecourt({ ring: p.castle, gate: p.castleGate })]] : []),
     ...p.harbours.flatMap(h => h.piers.map(q => band(q, 12))), ...p.bridges.map(b => band(b.line, b.width + 3)))
 }
 

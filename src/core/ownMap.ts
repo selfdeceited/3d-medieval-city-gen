@@ -40,7 +40,9 @@ export function readMap(v: unknown, name: string, fail: (reason: string) => neve
   need(Number.isInteger(nx) && Number.isInteger(ny) && heights.length === nx * ny, 'высот не столько, сколько узлов сетки')
   const circuits = list(own, 'circuits').map((c): WallCircuit => {
     if (!isObject(c)) return fail('Карта города повреждена: circuits.')
+    const waters = c.waters === undefined ? [] : list(c, 'waters').map(w => (isObject(w) ? { a: at(w.a, 'waters'), b: at(w.b, 'waters'), width: num(w.width, 'waters', 1, 1000), arches: w.arches === true } : fail('Карта города повреждена: waters.')))
     return {
+      ...(waters.length ? { waters } : {}),
       role: c.role === 'citadel' ? 'citadel' : 'city', width: num(c.width, 'circuits', 0.5, 50), towers: list(c, 'towers').map(p => at(p, 'towers')), spans: list(c, 'spans').map(s => { const [a, b] = points(s, 'spans', 2); return [a!, b!] as const }),
       gates: list(c, 'gates').map(g => { if (!isObject(g)) return fail('Карта города повреждена: gates.'); const [a, b] = points(g.jambs, 'gates', 2); return { pos: at(g.pos, 'gates'), dir: at(g.dir, 'gates'), jambs: [a!, b!] as const, roadWidth: num(g.roadWidth, 'gates', 1, 40) } }),
     }

@@ -3,7 +3,7 @@ import { Rng } from '../core/random.ts'
 import { NUCLEI, PINNED, SHARE, sideAngle, type Brief, type NucleusKind, type NucleusWish, type Pin, type Pinned } from './brief.ts'
 import { travel } from './field.ts'
 import { crossings, walkLine } from './poly.ts'
-import { APART, castleRadius, extents, hasQuay, shoreGap, type Site } from './site.ts'
+import { APART, castleRadius, extents, glacis, hasQuay, shoreGap, type Site } from './site.ts'
 import { decksOf, linkLands, type Links } from './spans.ts'
 
 /** A condition of the brief that could not be met. */
@@ -229,7 +229,7 @@ function chooseNuclei(site: Site, brief: Brief, { market, castle, harbours }: Pi
     for (const sector of [0.7, 1.25]) if (!best) cells.forEach((p, i) => {
       const d = dist(p, market) / R, gap = shoreGap(site, p)
       if (!w.apart && d > 1.85) return
-      if (d < (w.apart ? Math.max(1.4, 0.95 * APART[0] * near) : far) || out.some(o => dist(o.at, p) < 0.34 * R) || (castle && dist(castle.at, p) < castle.radius * 1.35)) return
+      if (d < (w.apart ? Math.max(1.4, 0.95 * APART[0] * near) : far) || out.some(o => dist(o.at, p) < 0.34 * R) || (castle && dist(castle.at, p) < castle.radius * 1.2 + glacis(brief.population) + 22)) return
       if (w.side && turnBetween(angle(sub(p, market)), sideAngle(w.side)) > sector) return
       if (w.across !== undefined && w.across !== over[i]) return
       if (wetSea[i]! > 40 && !straits && !(w.across && site.isles.length)) return

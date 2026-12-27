@@ -40,7 +40,7 @@ export class Obstacles {
     const line = (pts: readonly Pt[], half: number) => { const owner = this.extra.push(half) - 1; for (let i = 0; i + 1 < pts.length; i++) this.lines.add(pts[i]!, pts[i + 1]!, owner) }
     for (const r of city.roads) line(r.pts, r.width / 2 + 0.5)
     this.roads = this.extra.length
-    for (const c of city.circuits) for (const s of c.spans) line(s, c.width / 2)
+    for (const c of city.circuits) for (const s of [...c.spans, ...(c.waters ?? []).map(w => [w.a, w.b])]) line(s, c.width / 2)
     for (const b of [...city.bridges.map(b => ({ pts: b.path, width: b.width })), ...city.planks]) line(b.pts, b.width / 2 + 0.6)
     for (const l of city.given?.lanes ?? []) line(l.pts, l.width / 2 - 0.4)
     for (const f of city.given?.fences ?? []) line(f.pts, 0.2)
