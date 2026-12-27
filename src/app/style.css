@@ -46,7 +46,7 @@ body.night .title h1, body.night .title p { color: var(--text); text-shadow: 0 1
   position: fixed; display: flex; flex-direction: column;
   background: rgb(27 35 36 / 0.94); border: 1px solid var(--line); border-radius: 10px;
 }
-#panel { right: 16px; top: 16px; width: 316px; max-height: calc(100vh - 32px); }
+#panel { right: 16px; top: 16px; width: 384px; max-height: calc(100vh - 32px); }
 #card { left: 24px; top: 168px; width: 300px; max-height: calc(100vh - 326px); }
 #card > .note { padding: 0 16px 10px; }
 #card .page { overflow: hidden auto; grid-template-columns: minmax(0, 1fr); padding: 14px 16px 16px; display: grid; gap: 12px; scrollbar-width: thin; }
@@ -60,7 +60,7 @@ body.night .title h1, body.night .title p { color: var(--text); text-shadow: 0 1
 .own { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: end; }
 .undo { padding: 3px 8px; color: var(--accent); }
 .own.changed label > span:first-child, .own.changed .choice, .own.changed .colours > span:first-child { color: var(--accent); }
-.edit-line { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
+.edit-line { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 16px; border-top: 1px solid var(--line); }
 .thing-list { display: grid; gap: 4px; }
 .thing-list > button { text-align: left; padding: 5px 10px; }
 .thing-list > button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
@@ -96,18 +96,41 @@ body.placing #view { cursor: crosshair; }
 .panel-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 10px 10px 16px; }
 .panel-head h2 { font: 400 19px/1.2 var(--display); }
 .panel-head button { padding: 4px 10px; }
-#panel-body { overflow-y: auto; padding: 0 16px 16px; scrollbar-width: thin; }
+/* A strip of icons with one page beside it, on both pages of the program. */
+.rail { display: flex; flex-direction: column; gap: 3px; padding: 6px; flex: none; }
+.rail :is(button, a) { display: grid; justify-items: center; align-content: center; gap: 3px; width: 62px; min-height: 52px; padding: 4px 0; font-size: 11.5px; line-height: 1.1; color: var(--muted); background: none; border-color: transparent; border-radius: 8px; text-decoration: none; }
+.rail :is(button, a):hover { background: var(--ink-2); color: var(--text); }
+.rail button[aria-expanded='true'] { background: var(--accent); color: var(--accent-ink); }
+.rail .icon { width: 21px; height: 21px; }
+.icon { width: 16px; height: 16px; flex: none; }
+.icon path { fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chips button { padding: 4px 11px; border-radius: 99px; background: none; color: var(--muted); }
+.chips button[aria-pressed='true'] { color: var(--text); border-color: var(--accent); background: var(--ink-2); }
+#panel { flex-direction: row; }
+#panel .rail { overflow-y: auto; scrollbar-width: none; border-left: 1px solid var(--line); }
+#panel-body { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 14px 0 0; }
+#panel .page { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+#panel .page > :is(h2, .chips) { padding: 0 16px; }
+#panel h2 { font: 400 20px/1.2 var(--display); }
+.page-body { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 16px 16px; scrollbar-width: thin; }
+.part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.part[data-part='Стиль'] { gap: 0; }
 #panel.closed { width: auto; }
 #panel.closed #panel-body { display: none; }
-#panel.closed .panel-head { gap: 14px; }
+#panel.closed .rail { border: 0; }
 
 .presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .presets button { padding: 8px 6px; }
+.tiles { grid-template-columns: repeat(3, 1fr); }
+.presets.tiles button { display: grid; justify-items: center; align-content: start; gap: 5px; padding: 8px 3px 7px; font-size: 12.5px; line-height: 1.15; }
+.tiles svg { width: 40px; height: 29px; }
+.presets.tiles button[aria-pressed='true'] { background: var(--ink-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--accent); }
 #graphics .presets { grid-template-columns: repeat(3, 1fr); }
 #graphics .presets button { padding: 8px 2px; }
 .presets button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .preset-hint { color: var(--muted); margin: 8px 0 12px; }
-.tools { display: flex; gap: 6px; margin-bottom: 14px; }
+.tools { display: flex; gap: 6px; }
 .tools button { flex: 1; }
 
 details { border-top: 1px solid var(--line); }
@@ -132,7 +155,7 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 3px; }
 .time { display: grid; grid-template-columns: auto 190px 44px; gap: 10px; align-items: center; }
 .time output { font-variant-numeric: tabular-nums; }
 /* The field for words, and the answers above it. */
-#chat { position: fixed; left: 24px; bottom: 84px; width: min(758px, calc(100vw - 372px)); display: grid; gap: 8px; pointer-events: none; z-index: 2; }
+#chat { position: fixed; left: 24px; bottom: 84px; width: min(758px, calc(100vw - 440px)); display: grid; gap: 8px; pointer-events: none; z-index: 2; }
 #chat > * { pointer-events: auto; }
 .chat-line { display: flex; gap: 8px; align-items: end; padding: 8px; background: rgb(27 35 36 / 0.94); border: 1px solid var(--line); border-radius: 10px; }
 .chat-line textarea { flex: 1; min-width: 0; resize: none; font: inherit; color: var(--text); background: #141b1c; border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; max-height: 140px; scrollbar-width: thin; }
@@ -251,15 +274,17 @@ legend, .field { color: var(--muted); padding: 0; }
 
 @media (max-width: 760px) {
   dialog[open] { grid-template-columns: 1fr; }
-  #panel { top: auto; bottom: 108px; right: 10px; left: 10px; width: auto; max-height: 46vh; }
-  #card { top: auto; bottom: 108px; left: 10px; right: 10px; width: auto; max-height: 52vh; z-index: 2; }
+  #panel { top: auto; bottom: 216px; right: 10px; left: 10px; width: auto; max-height: 46vh; }
+  #card { top: auto; bottom: 152px; left: 10px; right: 10px; width: auto; max-height: 52vh; z-index: 2; }
   .title { left: 14px; top: 12px; max-width: calc(100vw - 28px); }
   .dock { left: 10px; right: 10px; bottom: 10px; flex-wrap: wrap; gap: 8px; padding: 8px; }
   .time { grid-template-columns: auto 1fr 44px; flex: 1 0 100%; }
   .hint { display: none; }
-  #chat { left: 10px; right: 10px; bottom: 108px; width: auto; }
+  #chat { left: 10px; right: 10px; bottom: 152px; width: auto; }
   #card:not([hidden]) ~ #chat { display: none; }
-  #panel, #panel.closed { bottom: 172px; }
+  #panel, #panel.closed { bottom: 216px; flex-direction: column; }
+  #panel .rail { flex-direction: row; overflow: auto; border: 0; border-top: 1px solid var(--line); }
+  .rail button { width: auto; flex: 1 0 52px; min-height: 46px; }
 }
 @media (min-width: 900px) and (max-width: 1180px) { .time { grid-template-columns: auto 110px 44px; } }
 @media (prefers-reduced-motion: reduce) { .hint, body.photo .dock { transition: none; } }

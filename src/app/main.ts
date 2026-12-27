@@ -149,7 +149,12 @@ const own = new OwnModels({
 })
 function changeEdits(e: Edits): void { const full = own.supply(e); engine.restyle(engine.options, full); panelView.edits(full); own.refresh() }
 const putThing = (kind: ThingKind) => point(kind, t => { changeEdits(ThingList.with(engine.edits, FREE_PLACE, scene.things.of(FREE_PLACE), t)); openAt(FREE_PLACE, t) })
-const panelView = settingsPanel($('#panel-body'), options, {
+const panel = $('#panel')
+let ready = false
+/** The city stands in the middle of what the panel leaves free. A function, since the panel asks for it while it is being made. */
+function inset(): void { scene.setInset(walk.active || photo.active || query.has('bare') || innerWidth < 900 ? 0 : panel.offsetWidth + 16) }
+const panelView = settingsPanel(panel, options, {
+  resized: () => { if (ready) inset() },
   graphics, setGraphics: g => { scene.graphics = g; keepGraphics(g) },
   changed: o => engine.restyle(o), find: findNext,
   findThing, openPlace: goTo, placeName,
@@ -377,14 +382,8 @@ run.onclick = () => {
 if (query.has('hour')) hour.value = query.get('hour')!
 setHour()
 
-const panel = $('#panel'), toggle = $('#toggle-panel'), inset = () => scene.setInset(walk.active || photo.active || query.has('bare') || innerWidth < 900 || panel.classList.contains('closed') ? 0 : panel.offsetWidth + 16)
-toggle.onclick = () => {
-  const closed = panel.classList.toggle('closed')
-  toggle.textContent = closed ? 'Открыть' : 'Свернуть'
-  toggle.setAttribute('aria-expanded', String(!closed))
-  inset()
-}
 window.addEventListener('resize', inset)
+ready = true
 inset()
 scene.controls.addEventListener('end', () => $('#hint').classList.add('gone'))
 

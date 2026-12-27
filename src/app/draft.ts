@@ -3,8 +3,9 @@ import type { Pt } from '../core/geom.ts'
 import { formOf, HALL_FORMS, type HallForm } from '../core/halls.ts'
 import { footOf, type Model } from '../core/models.ts'
 import { AVENUE, BRIDGE, CANAL, FABRIC, HALL, HILL, ISLE, MOLE, STREAM, STREET } from '../plan/brief.ts'
-import type { Change, Edit, PlaceKind } from '../plan/edit.ts'
+import type { Change, Edit, HallSet, PlaceKind } from '../plan/edit.ts'
 import { el } from './form.ts'
+import { drawing, ICONS, Rail, svg } from './rail.ts'
 import type { Shown } from './plans.worker.ts'
 import { WARDS, WARD_TITLES, type Ward } from '../core/wards.ts'
 
@@ -19,19 +20,55 @@ const ICON: Record<PlaceKind, string> = {
   embankment: 'M1.500 5h13M1.500 8h13M5 5v3M9.500 5v3M3 8v3h2v2h2M1.500 13.500c1.300-1.300 2.700 1.300 4 0s2.700 1.300 4 0 2.700 1.300 4 0', dock: 'M2 9.500h12l-2 3.500H4.500zM4.500 9.500V5M7 9.500V4M9.500 9.500V4M12 9.500V5M1.500 14.500h13', fort: 'M2 13.500h12M3 13.500V8.500h1.500V10H6V8.500h4V10h1.500V8.500H13v5M6 8.500V4h1.300v1h1.400V4H10v4.500', chain: 'M1.500 13V5h3v8M11.500 13V5h3v8M4.500 7c1.500 4 5.500 4 7 0M1.500 5V3.500h3V5M11.500 5V3.500h3V5',
   marsh: 'M1.500 12.500h13M4.500 12.500V7M3 12.500L2 8.500M6 12.500l1-3.500M11 12.500V4M9.500 12.500L8.500 7M12.500 12.500l1-4.500M11 4V2.500',
 }
-const ADD: readonly (readonly [PlaceKind, string, string])[] = [
-  ['market', 'Рынок', 'Площадь, вокруг которой растёт своя часть города'], ['quay', 'Гавань', 'Причалы и дорога к ним, на берегу'], ['keep', 'Замок', 'Один на город'], ['castle', 'Посад', 'Часть города у замка'], ['harbour', 'Слобода', 'Часть города у гавани'], ['abbey', 'Монастырь', 'Малая слобода, часто на отшибе'],
-  ['springs', 'Источники', 'Квартал у бань'], ['planned', 'Новый город', 'Прямые улицы по плану'], ['entry', 'Въезд', 'Дорога с этой стороны'], ['hill', 'Холм', 'Высота, которую обходят стены и дороги'], ['river', 'Река', 'Русло по нескольким точкам'], ['canal', 'Канал', 'Идёт сквозь город: набережные и мосты встанут сами'], ['isle', 'Остров', 'В море или посреди реки'], ['bridge', 'Мост', 'Поперёк реки или пролива у острова, дороги придут к нему сами'], ['street', 'Улица', 'Ещё одна улочка по нескольким точкам, концы сами примкнут к соседним улицам'],
-  ['avenue', 'Главная улица', 'По нескольким точкам. Кварталы лягут по ней, через стену встанут ворота, через воду мост'], ['outline', 'Граница', 'Закрепляет нынешнюю границу города, дальше её точки можно тянуть'],
-  ['square', 'Площадь', 'Любой формы, по нескольким точкам. Если рынок внутри, это рыночная площадь'], ['hall', 'Здание', 'Дворец, ратуша, постоялый двор или своя модель. Дома и дороги его обходят'],
-  ['green', 'Парк', 'Парк, луг или кладбище любой формы, по нескольким точкам. Дома его обходят'], ['pond', 'Пруд', 'Вода внутри города, по нескольким точкам. Дороги её огибают'],
-  ['marsh', 'Болото', 'Топкая земля вокруг города, по нескольким точкам. Обводить можно грубо: город останется сухим, а дорога пройдёт по дамбе'],
-  ['wharf', 'Причалы', 'Проведите линию вдоль берега: малые причалы с лодками встанут по ней сами'], ['mole', 'Волнолом', 'Каменная насыпь в воде с маяком на конце. От берега по ней можно пройти'], ['ferry', 'Паром', 'Две точки на разных берегах. К обеим пристаням придут дороги'],
-  ['embankment', 'Набережная', 'Проведите линию вдоль берега: встанет каменная стенка с мощёным ходом и лестницами к воде'], ['dock', 'Верфь', 'Стапель с судном в лесах. Найдёт ближайший ровный берег, дорога придёт сама'], ['fort', 'Форт', 'Круглый форт с пушками, на берегу или в воде'], ['chain', 'Цепь', 'Две точки по сторонам входа в гавань. На концах встанут башни'],
+/** One button of the list. */
+interface Tool { key: string; kind: PlaceKind; name: string; title: string; icon?: string; /** What a building starts with. */ hall?: HallSet }
+const tool = (kind: PlaceKind, name: string, title: string): Tool => ({ key: kind, kind, name, title })
+/** What can be added, by what one thinks of when looking for it. */
+const ADD: readonly (readonly [id: string, name: string, title: string, icon: keyof typeof ICONS, tools: readonly Tool[]])[] = [
+  ['parts', 'Части', 'Части города', 'market', [
+    tool('market', 'Рынок', 'Площадь, вокруг которой растёт своя часть города'),
+    tool('castle', 'У замка', 'Часть города у замка'),
+    tool('harbour', 'У гавани', 'Часть города у гавани'),
+    tool('abbey', 'У монастыря', 'Малая слобода, часто на отшибе. Сам монастырь ставится в группе «Здания»'),
+    tool('springs', 'У источников', 'Квартал у бань'),
+    tool('planned', 'Новый город', 'Прямые улицы по плану'),
+  ]],
+  ['ways', 'Улицы', 'Улицы и границы', 'street', [
+    tool('street', 'Улица', 'Ещё одна улочка по нескольким точкам, концы сами примкнут к соседним улицам'),
+    tool('avenue', 'Главная улица', 'По нескольким точкам. Кварталы лягут по ней, через стену встанут ворота, через воду мост'),
+    tool('square', 'Площадь', 'Любой формы, по нескольким точкам. Если рынок внутри, это рыночная площадь'),
+    tool('entry', 'Въезд', 'Дорога с этой стороны'),
+    tool('outline', 'Граница', 'Закрепляет нынешнюю границу города, дальше её точки можно тянуть'),
+  ]],
+  ['halls', 'Здания', 'Здания', 'house', [
+    tool('hall', 'Здание', 'Дворец, ратуша, постоялый двор или своя модель. Дома и дороги его обходят'),
+    { key: 'monastery', kind: 'hall', name: 'Монастырь', title: 'Церковь, двор с галереей, сад и ограда. Можно и за городом, дорога к воротам придёт сама', icon: 'M1.500 13.500V7.500l3-2.500 3 2.500v1.500h7v4.500zM4.500 5V1.500M3 3h3M10 13.500v-2.250h2v2.250', hall: { form: 'abbey', name: 'Монастырь' } },
+    tool('keep', 'Замок', 'Один на город'),
+  ]],
+  ['port', 'Порт', 'Порт и берег', 'anchor', [
+    tool('quay', 'Гавань', 'Причалы и дорога к ним, на берегу'),
+    tool('wharf', 'Причалы', 'Проведите линию вдоль берега: малые причалы с лодками встанут по ней сами'),
+    tool('embankment', 'Набережная', 'Проведите линию вдоль берега: встанет каменная стенка с мощёным ходом и лестницами к воде'),
+    tool('dock', 'Верфь', 'Стапель с судном в лесах. Найдёт ближайший ровный берег, дорога придёт сама'),
+    tool('mole', 'Волнолом', 'Каменная насыпь в воде с маяком на конце. От берега по ней можно пройти'),
+    tool('ferry', 'Паром', 'Две точки на разных берегах. К обеим пристаням придут дороги'),
+    tool('fort', 'Форт', 'Круглый форт с пушками, на берегу или в воде'),
+    tool('chain', 'Цепь', 'Две точки по сторонам входа в гавань. На концах встанут башни'),
+  ]],
+  ['water', 'Вода', 'Вода и мосты', 'water', [
+    tool('river', 'Река', 'Русло по нескольким точкам'),
+    tool('canal', 'Канал', 'Идёт сквозь город: набережные и мосты встанут сами'),
+    tool('pond', 'Пруд', 'Вода внутри города, по нескольким точкам. Дороги её огибают'),
+    tool('isle', 'Остров', 'В море или посреди реки'),
+    tool('bridge', 'Мост', 'Поперёк реки или пролива у острова, дороги придут к нему сами'),
+  ]],
+  ['land', 'Природа', 'Рельеф и зелень', 'hill', [
+    tool('hill', 'Холм', 'Высота, которую обходят стены и дороги'),
+    tool('green', 'Парк', 'Парк, луг или кладбище любой формы, по нескольким точкам. Дома его обходят'),
+    tool('marsh', 'Болото', 'Топкая земля вокруг города, по нескольким точкам. Обводить можно грубо: город останется сухим, а дорога пройдёт по дамбе'),
+  ]],
 ]
-const NS = 'http://www.w3.org/2000/svg'
-const svg = (tag: string, attrs: Record<string, string | number>, ...children: Node[]): SVGElement => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v)); e.append(...children); return e }
-const icon = (kind: PlaceKind) => svg('svg', { viewBox: '0 0 16 16', class: 'icon', 'aria-hidden': 'true' }, svg('path', { d: ICON[kind] }))
+const icon = (kind: PlaceKind, own?: string) => drawing(own ?? ICON[kind])
 
 export interface Host {
   shown: Shown
@@ -42,7 +79,7 @@ export interface Host {
   selected: string | null
   focus: boolean
 }
-export interface Editor { tools: HTMLElement; place: HTMLElement; note: HTMLElement; /** Selects a place or, as `district:1-3`, a part of the town. */ choose: (key: string | null) => void; chosen: () => string | null; stop: () => void }
+export interface Editor { tools: HTMLElement; place: HTMLElement; /** What is going on, over the map. */ status: HTMLElement; /** Selects a place or, as `district:1-3`, a part of the town. */ choose: (key: string | null) => void; chosen: () => string | null; stop: () => void }
 
 /** What is drawn point by point, in the forms its messages need. */
 const DRAWN: Partial<Record<PlaceKind, { of: string; what: string; to: string; course: string }>> = {
@@ -60,7 +97,7 @@ const ownBuildings = () => (buildings ??= fetch('/api/models').then(async r => (
 /** Handles over the picture of a plan and the controls beside it. */
 export function edit({ shown, picture, send, selected, focus }: Host): Editor {
   const { places, view, settled } = shown, canvas = picture.querySelector('svg')!, layer = svg('g', { class: 'handles' }), off = new AbortController(), on = { signal: off.signal }
-  const note = el('p', { className: 'edit-note' }), place = el('section', { className: 'place' }), tools = el('div', { className: 'add' })
+  const note = el('p', { className: 'edit-note' }), place = el('section', { className: 'place' }), tools = el('div', { className: 'add' }), status = el('div', { className: 'status' })
   note.setAttribute('role', 'status')
   /** Kinds that are drawn point by point. */
   const drawn = (k: PlaceKind) => k in DRAWN && (k !== 'outline' || !!settled.outline)
@@ -68,7 +105,7 @@ export function edit({ shown, picture, send, selected, focus }: Host): Editor {
   const whole = (k: PlaceKind | null) => k === 'square' || k === 'green' || k === 'pond' || k === 'marsh'
   /** Drawn as a ring. */
   const ringed = (k: PlaceKind | null) => k === 'outline' || k === 'square' || whole(k)
-  let busy = false, adding: PlaceKind | null = null, course: Pt[] = [], ghost: Pt = [0, 0], timer = 0
+  let busy = false, adding: PlaceKind | null = null, picked: Tool | null = null, course: Pt[] = [], ghost: Pt = [0, 0], timer = 0
   canvas.append(layer)
   picture.classList.add('editing')
 
@@ -248,30 +285,42 @@ export function edit({ shown, picture, send, selected, focus }: Host): Editor {
     place.replaceChildren(el('h3', {}, p.name), ...rows, ...(p.removable ? [el('button', { type: 'button', id: 'remove', onclick: () => void run({ do: 'remove', key: p.key }, null) }, 'Удалить')] : []))
   }
 
-  const buttons = ADD.filter(([k]) => k !== 'keep' || !settled.castle).map(([kind, name, title]) => { const b = el('button', { type: 'button', title, onclick: () => (adding === kind ? cancel() : start(kind)) }, icon(kind), name); b.dataset.add = kind; b.setAttribute('aria-pressed', 'false'); return b })
-  const finish = el('button', { type: 'button', id: 'finish', className: 'primary', hidden: true, onclick: () => pour() }, 'Проложить реку')
-  tools.append(el('h3', {}, 'Добавить'), el('div', { className: 'kinds' }, ...buttons), finish, el('p', { className: 'note' }, settled.outline ? 'Город занимает землю внутри своей границы. Кнопка «Граница» добавит ещё один контур.' : 'Площадь города зависит от населения, поэтому новая часть забирает место у остальных.'))
-  function start(kind: PlaceKind): void {
+  const pages = ADD.map(([id, name, title, look, list]) => {
+    const own = list.filter(t => t.kind !== 'keep' || !settled.castle).map(t => { const b = el('button', { type: 'button', title: t.title, onclick: () => start(t) }, icon(t.kind, t.icon), t.name); b.dataset.add = t.key; return b })
+    const hint = id === 'parts' ? 'Площадь города зависит от населения, поэтому новая часть забирает место у остальных.' : id === 'ways' && settled.outline ? 'Город занимает землю внутри своей границы. Кнопка «Граница» добавит ещё один контур.' : ''
+    return { id, name, title, icon: look, page: el('section', { className: 'flyout', ariaLabel: title }, el('h3', {}, title), el('div', { className: 'kinds' }, ...own), ...(hint ? [el('p', { className: 'note' }, hint)] : [])) }
+  })
+  // The page opens beside its icon and goes away when a tool is taken, so that the map is free.
+  const rail: Rail = new Rail('Добавить', pages, null, now => { if (now) { if (adding) cancel(); now.page.style.top = `${tools.querySelector<HTMLElement>(`[data-stop=${now.id}]`)?.offsetTop ?? 0}px` } })
+  tools.append(rail.root, ...pages.map(o => o.page))
+  rail.root.prepend(el('b', {}, 'Добавить'))
+  picture.addEventListener('pointerdown', () => { if (rail.open) rail.show(null) }, on)
+  const finish = el('button', { type: 'button', id: 'finish', className: 'primary', hidden: true, onclick: () => pour() }, 'Проложить реку'), drop = el('button', { type: 'button', id: 'stop-adding', hidden: true, onclick: () => cancel() }, 'Отмена')
+  status.append(note, finish, drop)
+  function start(t: Tool): void {
     if (busy) return
+    const { kind } = t
     // The first border is the one the town already has.
     if (kind === 'outline' && !settled.outline) { cancel(); void run({ do: 'add', kind }, 'outline:0'); return }
-    adding = kind; course = []; ghost = [0, 0]
+    adding = kind; picked = t; course = []; ghost = [0, 0]
     finish.hidden = !drawn(kind)
     finish.textContent = `Проложить ${DRAWN[kind]?.what ?? ''}`
-    buttons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.add === kind)))
+    drop.hidden = false
+    rail.show(null)
     picture.classList.add('adding')
-    say(kind === 'chain' ? 'Отметьте две точки по сторонам входа в гавань. Esc отменяет.' : kind === 'ferry' ? 'Отметьте две точки на разных берегах. Esc отменяет.' : drawn(kind) ? `Отметьте ${DRAWN[kind]!.course} несколькими точками и нажмите «Проложить ${DRAWN[kind]!.what}». Esc отменяет.` : kind === 'isle' ? 'Укажите место в море или на реке: мышью или стрелками и Enter. Esc отменяет.' : 'Укажите место на плане: мышью или стрелками и Enter. Esc отменяет.')
+    const ask = kind === 'chain' ? 'Отметьте две точки по сторонам входа в гавань.' : kind === 'ferry' ? 'Отметьте две точки на разных берегах.' : drawn(kind) ? `Отметьте ${DRAWN[kind]!.course} несколькими точками и нажмите «Проложить ${DRAWN[kind]!.what}».` : kind === 'isle' ? 'Укажите место в море или на реке: мышью или стрелками и Enter.' : 'Укажите место на плане: мышью или стрелками и Enter.'
+    say(`${t.name}: ${ask[0]!.toLowerCase()}${ask.slice(1)}`)
     draw()
     canvas.setAttribute('tabindex', '0')
     ;(canvas as unknown as HTMLElement).focus({ preventScroll: true })
   }
-  function cancel(): void { adding = null; course = []; finish.hidden = true; buttons.forEach(b => b.setAttribute('aria-pressed', 'false')); picture.classList.remove('adding'); canvas.removeAttribute('tabindex'); say(''); draw() }
+  function cancel(): void { adding = null; picked = null; course = []; finish.hidden = drop.hidden = true; picture.classList.remove('adding'); canvas.removeAttribute('tabindex'); say(''); draw() }
   const pour = () => { const line = course; if (line.length < (ringed(adding) ? 3 : 2)) { say(`${DRAWN[adding!]!.to} нужны хотя бы ${ringed(adding) ? 'три' : 'две'} точки.`, true); return } const kind = adding!; cancel(); void run({ do: 'add', kind, line }, 'new') }
-  const here = (at: Pt) => { const kind = adding!; if (drawn(kind)) { course.push(at); draw(); if ((kind === 'ferry' || kind === 'chain') && course.length === 2) pour(); return } cancel(); void run({ do: 'add', kind, at }, 'new') }
+  const here = (at: Pt) => { const kind = adding!; if (drawn(kind)) { course.push(at); draw(); if ((kind === 'ferry' || kind === 'chain') && course.length === 2) pour(); return } const hall = picked?.hall; cancel(); void run({ do: 'add', kind, at, ...(hall ? { hall } : {}) }, 'new') }
   canvas.addEventListener('pointermove', e => { if (adding) { ghost = point(e); draw() } }, on)
   canvas.addEventListener('click', e => { if (adding) here(point(e)); else if (!(e.target as Element).closest('.handle')) { const d = quarterAt(e); if (d || selected) choose(d && `district:${d}` !== selected ? `district:${d}` : null) } }, on)
   document.addEventListener('keydown', e => {
-    if (!adding) return
+    if (!adding) { if (e.key === 'Escape' && rail.open) rail.show(null); return }
     const step = e.shiftKey ? 50 : 10, d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]
     if (e.key === 'Escape') { e.preventDefault(); cancel() }
     else if (e.target !== canvas) return
@@ -287,5 +336,5 @@ export function edit({ shown, picture, send, selected, focus }: Host): Editor {
   lit()
   panel()
   if (focus && selected) queueMicrotask(() => (selected?.startsWith('district:') ? place.querySelector<HTMLElement>('input') : (layer.querySelector(`[data-key="${selected}"]`) as SVGElement | null))?.focus({ preventScroll: true }))
-  return { tools, place, note, choose, chosen: () => selected, stop: () => { off.abort(); size.disconnect(); clearTimeout(timer) } }
+  return { tools, place, status, choose, chosen: () => selected, stop: () => { off.abort(); size.disconnect(); clearTimeout(timer) } }
 }

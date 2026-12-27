@@ -8,16 +8,25 @@ import { GROUP_TITLES, KINDS, type Kind, type KindGroup } from '../core/trades.t
 import { thingPanel, type ThingActions } from './thingPanel.ts'
 import type { ThingKind } from '../core/things.ts'
 import { GRADES, LEVELS, levelOf, type Graphics } from './graphics.ts'
+import { ICONS, Rail, svg } from './rail.ts'
 import { el, factor, Form, metres, percent, plural, share, type Control } from './form.ts'
 
 export const degree = (v: number): string => (v > 0 ? `${percent(v)}, ${degreeTitle(v)}` : degreeTitle(v))
-const GROUPS: { id?: string; title: string; open?: boolean; controls: Control[] }[] = [
-  { id: 'fantasy', title: 'Фэнтези', open: true, controls: [
+/** One tab of a page: its name, what is in it, and an id. */
+type Part = [title: string, nodes: (Node | string)[], id?: string]
+/** A small house in the colours and with the roof of a style. */
+function homeOf({ buildings: b }: StyleOptions): SVGElement {
+  const wall = b.brick > 0.5 ? b.brickColours[0]! : b.wallColours[0]!, roof = b.roofColours[0]!, box = (y: number) => svg('path', { d: `M7 ${y}h22V25H7z`, fill: wall }), door = svg('path', { d: 'M16 25v-6h4v6z', fill: '#3b332c' })
+  const top = b.roofs.flat > 0.5 ? [svg('path', { d: 'M6 10h24v2.500H6z', fill: wall }), ...(b.domes > 0.15 ? [svg('path', { d: 'M12 10a6 6 0 0 1 12 0z', fill: roof })] : [])] : b.corners > 0.3 ? [svg('path', { d: 'M1 13q9-1.500 13-9h8q4 7.500 13 9l-2 1.500H3z', fill: roof })] : b.gables === 'stepped' ? [svg('path', { d: 'M7 13V10h3V7h3V4h3V2h4v2h3v3h3v3h3v3z', fill: wall }), svg('path', { d: 'M27 7l6 6h-4v-3h-2z', fill: roof })] : [svg('path', { d: `M3 14L18 ${b.roofPitch > 45 ? 1 : b.roofPitch > 30 ? 4 : 7}L33 14z`, fill: roof })]
+  return svg('svg', { viewBox: '0 0 36 26', 'aria-hidden': 'true' }, box(b.roofs.flat > 0.5 ? 11 : 13), ...top, door)
+}
+const GROUPS: { id?: string; title: string; controls: Control[] }[] = [
+  { id: 'fantasy', title: 'Фэнтези', controls: [
     { kind: 'choice', path: 'fantasy.kind', label: 'Характер', items: CHOICES.flavour },
     { kind: 'slider', path: 'fantasy.degree', label: 'Степень', step: 0.05, show: degree },
   ] },
   {
-    title: 'Дома', open: true, controls: [
+    title: 'Стены', controls: [
       share('buildings.wards', 'Различие районов'),
       factor('buildings.heightScale', 'Высота этажа'),
       { kind: 'slider', path: 'buildings.minFloors', label: 'Этажей на окраине', step: 1 },
@@ -43,7 +52,7 @@ const GROUPS: { id?: string; title: string; open?: boolean; controls: Control[] 
     ],
   },
   {
-    title: 'Детали фасада', controls: [
+    title: 'Фасады', controls: [
       { kind: 'choice', path: 'buildings.openings', label: 'Окна и двери', items: CHOICES.openings },
       share('buildings.carving', 'Резные наличники'), share('buildings.balconies', 'Балконы'),
       share('buildings.lattice', 'Резные решётки'), share('buildings.turrets', 'Угловые башенки'), share('buildings.finials', 'Кованые шпили'),
@@ -89,7 +98,7 @@ const GROUPS: { id?: string; title: string; open?: boolean; controls: Control[] 
   { id: 'water', title: 'Вода', controls: [] },
   { id: 'night', title: 'Ночь', controls: [factor('night.lamps', 'Свет фонарей и огня'), share('night.dark', 'Темнота')] },
   {
-    title: 'Окружение', controls: [
+    title: 'Зелень', controls: [
       share('environment.trees', 'Деревья'), { kind: 'choice', path: 'environment.flora', label: 'Какие деревья', items: CHOICES.flora },
       { kind: 'colours', path: 'environment.grassColour', label: 'Трава' }, { kind: 'colours', path: 'environment.fieldColours', label: 'Поля' },
       { kind: 'colours', path: 'environment.roadColour', label: 'Голая земля' }, { kind: 'colours', path: 'environment.waterColour', label: 'Вода' },
@@ -110,6 +119,8 @@ export interface PanelActions extends ThingActions {
   mendLand: () => void
   /** The list of own models. */
   own: HTMLElement
+  /** The panel became wider or narrower. */
+  resized: () => void
 }
 export interface Panel {
   /** A city without a citadel has no castle hill. */
@@ -169,22 +180,34 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
     roads: () => [stairs],
     fantasy: () => [el('p', { className: 'note' }, 'Накладывается на любой стиль. До 30% меняются в основном цвета, до 60% дома и башни, дальше появляются чудеса. Сказочных предметов на улицах тоже становится больше.')], trades: () => [found], things: () => things.root, land: () => [...land.map(([row]) => row), noCastle, el('button', { type: 'button', id: 'mend-land', title: 'Разгладить, выровнять, поднять или опустить землю в одном месте', onclick: () => act.mendLand() }, 'Поправить участок')], water: () => [...water.map(([row]) => row), waterNote],
   }
-  const buttons = PRESETS.map(p => el('button', { type: 'button', onclick: () => { preset = p; useOptions(withPreset(p.options, options)) } }, p.title)), hint = el('p', { className: 'preset-hint' })
+  const buttons = PRESETS.map(p => el('button', { type: 'button', onclick: () => { preset = p; useOptions(withPreset(p.options, options)) } }, homeOf(p.options), p.title)), hint = el('p', { className: 'preset-hint' })
   const refresh = () => { hint.textContent = preset.hint; buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(PRESETS[i] === preset))); form.refresh(); showLand(); showWater() }
   const useOptions = (o: StyleOptions) => { options = structuredClone(o); refresh(); emit() }
 
   const editText = el('span'), editLine = el('div', { className: 'edit-line', hidden: true }, editText, el('button', { type: 'button', id: 'drop-edits', onclick: dropEdits }, 'Сбросить правки'))
   const found = el('div', { id: 'kinds' }), things = thingPanel(form, () => options.things, emit, act)
-  root.append(
-    el('div', { className: 'presets', role: 'group', ariaLabel: 'Пресеты' }, ...buttons), hint,
-    el('div', { className: 'tools' },
-      el('button', { type: 'button', title: 'Те же улицы, другие дома', onclick: () => { options.seed = 1 + Math.floor(Math.random() * 1e6); emit() } }, 'Перемешать'),
-      el('button', { type: 'button', title: 'Вернуть значения пресета', onclick: () => useOptions({ ...preset.options, seed: defaultOptions().seed }) }, 'Сбросить')),
-    editLine,
-    ...GROUPS.map(g => el('details', { open: g.open ?? false }, el('summary', {}, g.title), el('div', {}, ...g.controls.map(c => form.control(c)), ...(extra[g.id ?? '']?.() ?? [])))),
-  )
-  root.append(el('details', { id: 'own' }, el('summary', {}, 'Свои модели'), act.own))
-  root.append(el('details', { id: 'graphics' }, el('summary', {}, 'Графика'), el('div', {}, el('div', { className: 'presets', role: 'group', ariaLabel: 'Качество графики' }, ...levels), levelHint, ...graphicsRows, el('p', { className: 'note' }, 'Хранится на этом компьютере, а не в файле города.'))))
+  const group = (title: string): Part => { const g = GROUPS.find(o => o.title === title)!; return [title, [...g.controls.map(c => form.control(c)), ...(extra[g.id ?? '']?.() ?? [])]] }
+  const pages = ([
+    ['style', 'Стиль', 'style', [
+      ['Стиль', [el('div', { className: 'presets tiles', role: 'group', ariaLabel: 'Пресеты' }, ...buttons), hint, el('div', { className: 'tools' },
+        el('button', { type: 'button', title: 'Те же улицы, другие дома', onclick: () => { options.seed = 1 + Math.floor(Math.random() * 1e6); emit() } }, 'Перемешать'),
+        el('button', { type: 'button', title: 'Вернуть значения пресета', onclick: () => useOptions({ ...preset.options, seed: defaultOptions().seed }) }, 'Сбросить'))]],
+      group('Фэнтези')]],
+    ['houses', 'Дома', 'house', [group('Стены'), group('Крыши'), group('Фасады'), group('Заведения')]],
+    ['keep', 'Крепость', 'keep', [group('Замок и храмы'), group('Стены и башни')]],
+    ['streets', 'Улицы', 'street', [group('Дороги'), group('Предметы'), ['Свои модели', [act.own], 'own']]],
+    ['nature', 'Природа', 'tree', [group('Рельеф'), group('Вода'), group('Зелень')]],
+    ['sky', 'Небо', 'sky', [group('Погода'), group('Ночь')]],
+    ['graphics', 'Графика', 'screen', [['Графика', [el('div', { className: 'presets', role: 'group', ariaLabel: 'Качество графики' }, ...levels), levelHint, ...graphicsRows, el('p', { className: 'note' }, 'Хранится на этом компьютере, а не в файле города.')], 'graphics']]],
+  ] as [string, string, keyof typeof ICONS, Part[]][]).map(([id, name, icon, parts]) => {
+    const shown = parts.map(([title, nodes, key]) => { const e = el('div', { className: 'part' }, ...nodes); e.dataset.part = title; if (key) e.id = key; return e })
+    const chips = parts.map(([title], i) => el('button', { type: 'button', onclick: () => pick(i) }, title)), body = el('div', { className: 'page-body' }, ...shown)
+    const pick = (n: number) => { shown.forEach((e, i) => { e.hidden = i !== n }); chips.forEach((b, i) => b.setAttribute('aria-pressed', String(i === n))); body.scrollTop = 0 }
+    pick(0)
+    return { id, name, icon, page: el('section', { className: 'page' }, el('h2', {}, name), ...(parts.length > 1 ? [el('div', { className: 'chips', role: 'group', ariaLabel: name }, ...chips)] : []), body) }
+  })
+  const body = el('div', { id: 'panel-body' }, ...pages.map(o => o.page), editLine), rail = new Rail('Разделы', pages, innerWidth < 760 ? null : 'style', now => { root.classList.toggle('closed', !now); act.resized() }, 'panel')
+  root.append(body, rail.root)
   refresh()
   showGraphics()
 

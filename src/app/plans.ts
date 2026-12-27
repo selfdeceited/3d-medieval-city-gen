@@ -6,6 +6,7 @@ import { WARD_TITLES, type Ward } from '../core/wards.ts'
 import type { Edit } from '../plan/edit.ts'
 import { edit, type Editor } from './draft.ts'
 import { el, plural } from './form.ts'
+import { drawing, ICONS, Rail } from './rail.ts'
 import { chat } from './chat.ts'
 import { link, savedTown, saveTown } from './link.ts'
 import { originPanel } from './sources.ts'
@@ -178,14 +179,17 @@ async function showOne(mine: number): Promise<void> {
   // The brief goes after the hash: the address may be long, and no server has to see it.
   const known = townOf(), go = el('a', { className: 'button primary', id: 'to-3d', href: `/#${new URLSearchParams(open?.town ? { town: open.town } : { plan: JSON.stringify(a.settled), name: open ? name : known ? known.name : name })}` }, 'Открыть в 3D')
   const about = el('div', { className: 'about' }, steps, el('h2', {}, name), go)
-  one.replaceChildren(picture, about)
+  const map = el('div', { className: 'map' }, picture)
+  one.replaceChildren(map, about)
   const origin = open?.town ? origins.get(open.town) : undefined
   if (origin) { const slot = el('div'); about.append(slot); void originPanel(origin.sources, origin.idea).then(p => slot.replaceWith(p), () => slot.remove()) }
   // Close enough to see single houses and yards.
   lens.hold(picture, Math.max(4, a.view / 45))
   marks.draw()
   const hand = editor = edit({ shown: a, picture, selected: pick.key, focus: pick.focus, send: (e, keep) => alter(a, e, keep) })
-  about.append(hand.note, hand.place, hand.tools,
+  map.prepend(hand.tools)
+  map.append(hand.status)
+  about.append(hand.place,
     ...(a.issues.length ? [el('div', { className: 'issues' }, el('h3', {}, 'Не выполнено'), ...a.issues.map(i => el('p', {}, i.text)))] : []),
     el('dl', {}, ...rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)])), el('h3', {}, 'Точки роста'), centres, el('h3', {}, 'Районы'), list)
 }
@@ -225,6 +229,15 @@ function change(part: Partial<Brief>): void {
   clearTimeout(timer)
   timer = window.setTimeout(() => void show(), 180)
 }
+const side = $('body > aside')
+/** The fields by what they are about, one page at a time. The strip of icons stands beside the form. */
+function sections(all: readonly (readonly [id: string, name: string, icon: keyof typeof ICONS, fields: HTMLElement[]])[]): HTMLElement[] {
+  const pages = all.map(([id, name, icon, fields]) => ({ id, name, icon, page: el('section', { className: 'fields' }, el('h2', {}, name), ...fields) }))
+  const rail = new Rail('Условия', pages, 'town', now => side.classList.toggle('closed', !now), 'plan-form'), there = el('a', { href: '/', title: 'Открыть 3D-город' }, drawing(ICONS.cube), el('span', {}, 'В 3D'))
+  rail.root.append(there)
+  $('#plan-rail').replaceChildren(rail.root)
+  return pages.map(o => o.page)
+}
 /** A draft keeps its land, so only the town on it can be changed here. */
 function draftForm(draft: Draft): void {
   const f = $<HTMLFormElement>('#brief'), { brief: b } = draft, HIGH = Math.min(200000, Math.floor((((Math.PI * (1.4 * (b.ground ?? 300)) ** 2) / 1e4 / 0.119) ** (1 / 0.714)) / 100) * 100), LOW = Math.min(300, b.population)
@@ -240,11 +253,14 @@ function draftForm(draft: Draft): void {
   people.onchange = () => void town({ population: read() })
   const choice = (label: string, id: string, items: readonly (readonly [string, string])[], value: string, go: (v: string) => void) => { const s = el('select', { id }, ...items.map(([k, t]) => el('option', { value: k }, t))); s.value = value; s.onchange = () => go(s.value); return el('label', { className: 'field' }, el('span', {}, label), s) }
   f.onsubmit = e => e.preventDefault()
-  f.replaceChildren(el('h2', {}, titleOf(draft)), el('p', { className: 'note' }, 'Земля черновика закреплена. Меняйте город здесь, а рынки, гавани, холмы и реки прямо на плане.'),
-    el('label', { className: 'field' }, el('span', {}, 'Население'), people, count),
-    choice('Возраст', 'epochs', AGES, String(b.epochs), v => void town({ epochs: Number(v) })), choice('Стены', 'walls', WALLS, b.walls, v => void town({ walls: v as Brief['walls'] })),
-    weaveFields(b, to => void town(to)),
-    el('button', { type: 'button', onclick: () => enter(null, null) }, 'К вариантам'))
+  f.replaceChildren(el('h2', {}, titleOf(draft)), ...sections([
+    ['town', 'Город', 'town', [
+      el('label', { className: 'field' }, el('span', {}, 'Население'), people, count),
+      choice('Возраст', 'epochs', AGES, String(b.epochs), v => void town({ epochs: Number(v) })),
+      el('p', { className: 'note' }, 'Земля черновика закреплена. Рынки, гавани, холмы и реки меняются прямо на плане.')]],
+    ['streets', 'Улицы', 'street', [weaveFields(b, to => void town(to))]],
+    ['keep', 'Крепость', 'keep', [choice('Стены', 'walls', WALLS, b.walls, v => void town({ walls: v as Brief['walls'] }))]],
+  ]), el('button', { type: 'button', onclick: () => enter(null, null) }, 'К вариантам'))
 }
 /** Checked briefs keep their fields in one order, so they can be compared as text. */
 const centresOf = (b: object) => JSON.stringify(readBrief(b).nuclei)
@@ -272,7 +288,7 @@ function weaveFields(b: Brief, go: (to: Weave) => void): HTMLElement {
   const core = el('select', { id: 'core' }, ...CORES.map(([k, t]) => el('option', { value: k }, t)))
   core.value = b.core ?? 'lanes'
   core.onchange = () => go({ core: core.value as Brief['core'] & string })
-  return el('fieldset', {}, el('legend', {}, 'Улицы и дома'), el('label', { className: 'field' }, el('span', {}, 'Старый центр'), core), slider('Плотность застройки', 'density'), slider('Величина домов', 'houses'), slider('Ширина улочек', 'lanes'), ...(b.canals?.some(o => !o.given) ? [steps()] : []))
+  return el('div', { className: 'fields' }, el('label', { className: 'field' }, el('span', {}, 'Старый центр'), core), slider('Плотность застройки', 'density'), slider('Величина домов', 'houses'), slider('Ширина улочек', 'lanes'), ...(b.canals?.some(o => !o.given) ? [steps()] : []))
 }
 const AGES = [['1', 'Молодой город'], ['2', 'Старое ядро и новая часть'], ['3', 'Три эпохи роста']] as const
 function form(): void {
@@ -298,21 +314,34 @@ function form(): void {
   const town = townOf()
   const f = $<HTMLFormElement>('#brief')
   f.onsubmit = e => e.preventDefault()
-  f.replaceChildren(
-    field('По образцу', Object.assign(select([['', 'Свой город'], ...TOWNS.map(t => [t.id, `${t.name}, ${t.when}`] as const)], town?.id ?? '', v => { const t = TOWNS.find(o => o.id === v); renew(t ? { ...t.brief, seed: brief.seed, ...(brief.works ? { works: true } : {}) } : { ...freed(), pins: [] }, 'town') }), { id: 'town' }), ...(town ? [el('small', {}, town.why)] : [])),
-    field('Место', Object.assign(select(SITES, brief.site, v => renew({ ...freed(), site: v as Brief['site'] }, 'site')), { id: 'site' })),
-    el('fieldset', {}, el('legend', {}, 'Доминанты'), dominant('sea', 'Море', SEAS), dominant('river', 'Река', RIVERS), dominant('relief', 'Рельеф', RELIEFS), tick('Горячие источники', land.springs, v => { const b = { ...brief, springs: v }; delete b.nuclei; brief = b; change({}) })),
-    field('Точки роста', Object.assign(select([['', 'По месту'], ['1', 'Одна'], ...[2, 3, 4, 5].map(n => [String(n), String(n)] as const), ...(brief.nuclei ? [['own', 'Заданы поимённо'] as const] : [])], brief.nuclei ? 'own' : String(brief.centres ?? ''), v => { if (v === 'own') return; const b = { ...brief }; delete b.nuclei; delete b.centres; renew(v ? { ...b, centres: Number(v) } : b, 'centres') }), { id: 'centres' })),
-    field('Где море, куда течёт река', select(sides, brief.facing ?? '', v => (v ? change({ facing: v as Side }) : without('facing')))),
-    field('Население', people, count),
-    field('Возраст', select(AGES, String(brief.epochs), v => change({ epochs: Number(v) }))),
-    field('Стены', select(WALLS, brief.walls, v => change({ walls: v as Brief['walls'] }))),
-    weaveFields(brief, change),
-    field('Въезды', select([['', 'По размеру города'], ...[1, 2, 3, 4, 5, 6].map(n => [String(n), String(n)] as const)], String(brief.entries ?? ''), v => (v ? change({ entries: Number(v) }) : without('entries')))),
-    el('div', { className: 'ticks' }, tick('Замок', brief.castle, v => change({ castle: v })), tick('Гавань', brief.harbour, v => change({ harbour: v })), tick('Большие постройки', !!brief.works, v => { const { works: _, ...b } = brief; brief = v ? { ...b, works: true } : b; change({}) })),
-    el('small', {}, 'Монастырь появляется в городах от 5 000 жителей, а где есть монастырская слобода, от 3 000. В приморских городах с гаванью от 6 000 жителей появляется набережная, от 10 000 верфь.'),
-    field('Замок с какой стороны', Object.assign(select(sides, pinned('castle'), v => pin('castle', v)), { id: 'castle-side' })),
-    field('Гавань с какой стороны', Object.assign(select(sides, pinned('harbour'), v => pin('harbour', v)), { id: 'harbour-side' })),
+  f.replaceChildren(...sections([
+    ['town', 'Город', 'town', [
+      field('По образцу', Object.assign(select([['', 'Свой город'], ...TOWNS.map(t => [t.id, `${t.name}, ${t.when}`] as const)], town?.id ?? '', v => { const t = TOWNS.find(o => o.id === v); renew(t ? { ...t.brief, seed: brief.seed, ...(brief.works ? { works: true } : {}) } : { ...freed(), pins: [] }, 'town') }), { id: 'town' }), ...(town ? [el('small', {}, town.why)] : [])),
+      field('Население', people, count),
+      field('Возраст', select(AGES, String(brief.epochs), v => change({ epochs: Number(v) }))),
+      field('Точки роста', Object.assign(select([['', 'По месту'], ['1', 'Одна'], ...[2, 3, 4, 5].map(n => [String(n), String(n)] as const), ...(brief.nuclei ? [['own', 'Заданы поимённо'] as const] : [])], brief.nuclei ? 'own' : String(brief.centres ?? ''), v => { if (v === 'own') return; const b = { ...brief }; delete b.nuclei; delete b.centres; renew(v ? { ...b, centres: Number(v) } : b, 'centres') }), { id: 'centres' })),
+    ]],
+    ['land', 'Земля', 'hill', [
+      field('Место', Object.assign(select(SITES, brief.site, v => renew({ ...freed(), site: v as Brief['site'] }, 'site')), { id: 'site' })),
+      dominant('sea', 'Море', SEAS), dominant('river', 'Река', RIVERS), dominant('relief', 'Рельеф', RELIEFS), tick('Горячие источники', land.springs, v => { const b = { ...brief, springs: v }; delete b.nuclei; brief = b; change({}) }),
+      field('Где море, куда течёт река', select(sides, brief.facing ?? '', v => (v ? change({ facing: v as Side }) : without('facing')))),
+    ]],
+    ['streets', 'Улицы', 'street', [
+      weaveFields(brief, change),
+      field('Въезды', select([['', 'По размеру города'], ...[1, 2, 3, 4, 5, 6].map(n => [String(n), String(n)] as const)], String(brief.entries ?? ''), v => (v ? change({ entries: Number(v) }) : without('entries')))),
+    ]],
+    ['keep', 'Крепость', 'keep', [
+      field('Стены', select(WALLS, brief.walls, v => change({ walls: v as Brief['walls'] }))),
+      tick('Замок', brief.castle, v => change({ castle: v })),
+      field('Замок с какой стороны', Object.assign(select(sides, pinned('castle'), v => pin('castle', v)), { id: 'castle-side' })),
+    ]],
+    ['works', 'Постройки', 'anchor', [
+      tick('Гавань', brief.harbour, v => change({ harbour: v })),
+      field('Гавань с какой стороны', Object.assign(select(sides, pinned('harbour'), v => pin('harbour', v)), { id: 'harbour-side' })),
+      tick('Большие постройки', !!brief.works, v => { const { works: _, ...b } = brief; brief = v ? { ...b, works: true } : b; change({}) }),
+      el('small', {}, 'Монастырь появляется в городах от 5 000 жителей, а где есть монастырская слобода, от 3 000. В приморских городах с гаванью от 6 000 жителей появляется набережная, от 10 000 верфь.'),
+    ]],
+  ]),
     el('button', { type: 'button', className: 'primary', id: 'more', onclick: () => { from += VARIANTS; enter(null, null) } }, 'Другие варианты'),
   )
 }
