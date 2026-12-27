@@ -90,6 +90,8 @@ export function extents(brief: Brief): [number, number] {
 /** Half of the map in radii of the town when some part stands apart: the farthest place of the largest one has to fit. */
 function roomFor(brief: Brief): number | undefined {
   if (brief.roomy) return brief.roomy === true ? 3 : brief.roomy
+  // A town with a given border needs land around it, wherever it lies.
+  if (brief.outline) { const far = Math.max(...brief.outline.flat().map(p => Math.max(Math.abs(p[0]), Math.abs(p[1])))) / (brief.ground ?? Math.sqrt((hectares(brief.population) * 1e4) / Math.PI)); if (far > 1.6) return Math.min(6, far + 0.5) }
   if (!brief.nuclei?.some(n => n.apart)) return landOf(brief).sea === 'isle' ? 2.6 : undefined
   const [main, off] = extents(brief)
   return Math.max(3, APART[1] * (main + off) + 1.4 * off)

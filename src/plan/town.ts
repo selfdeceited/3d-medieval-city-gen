@@ -8,6 +8,7 @@ import { blur, contours, travel } from './field.ts'
 import { areaOf, band, common, crossings, cut, edgeDistance, grow, inShape, join, lengthOf, pieces, simplify, stretches, walkLine, type Shape } from './poly.ts'
 import { isMain, type Road } from './roads.ts'
 import { wholeIsles } from './canals.ts'
+import { drawnTown } from './outline.ts'
 import { SETBACK, shoreGap, type Site } from './site.ts'
 import { overRivers, type WaterGate } from './watergate.ts'
 
@@ -63,7 +64,7 @@ function spread(site: Site, nucleus: Nucleus, { market, castle, harbours, nuclei
 export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], brief: Brief, keep: Castle | null): Town {
   const { grid: g, R, sea, firm, streams } = site, { market: heart, nuclei } = anchors
   const dry = g.make((_x, _y, k) => (sea[k]! > 0 && site.stream[k]! > 0 ? 1 : 0))
-  const castle = keep?.ring ?? null, target = hectares(brief.population) * 1e4, outside = brief.walls !== 'none' && brief.population >= 1500 ? 0.09 : 0
+  const castle = keep?.ring ?? null, drawn = brief.outline ? drawnTown(site, brief.outline) : null, outside = !drawn && brief.walls !== 'none' && brief.population >= 1500 ? 0.09 : 0
   const paved = new Uint8Array(g.size)
   for (const r of roads) for (const p of walkLine(r.line, g.cell * 0.5)) paved[g.near(p)] = 1
   const ways = nuclei.map(n => spread(site, n, anchors, paved, brief.seed, brief.bridges?.length !== 0)), owner = new Uint8Array(g.size)
@@ -130,7 +131,7 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
   /** An island where no part of the town grows. */
   const empty = site.isles.filter(o => o.land >= 0 && !nuclei.some(n => (o.river < 0 ? site.shores : site.parts)[g.near(n.at)] === o.land))
   const alone = (p: Shape) => empty.some(o => p[0]!.some(q => (o.river < 0 ? site.shores : site.parts)[g.near(q)] === o.land))
-  const solid = (s: Shape) => areaOf(cut(s, site.banks))
+  const solid = (s: Shape) => areaOf(cut(s, site.banks)), target = drawn?.length ? solid(drawn) : hectares(brief.population) * 1e4
   /** Finds how far the town reaches when it covers this many square metres. */
   const cover = (area: number, stage: number): Shape => {
     const reach = reachAt(stage)
@@ -143,10 +144,13 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
     return best
   }
   const shares = sharesOf(brief.epochs, new Rng(brief.seed, 16)), last = shares.length
-  const now = hold(cover(target * (1 - outside), last)), court = keep ? [forecourt(keep)] : [], facing = areaOf(common(court, now)) > 1
+  if (drawn?.length) reachAt(last)
+  const now = drawn?.length ? drawn : hold(cover(target * (1 - outside), last)), court = keep ? [forecourt(keep)] : [], facing = areaOf(common(court, now)) > 1
   // A castle whose gate looks into the town belongs to it, together with the place in front of the gate.
-  const whole = castle && (facing || (inShape(anchors.castle!.at, join(now, grown(castle, 30))) && areaOf(common(now, [castle])) > 0.15 * areaOf([castle]))) ? ownParts(join(now, [castle], facing ? common(grow(court, 12), firm) : []), last) : now
-  const { town: withCastle, waters } = brief.walls === 'none' ? { town: whole, waters: [] } : overRivers(site, whole, roads, castle)
+  const whole = castle && (facing || (inShape(anchors.castle!.at, join(now, grown(castle, 30))) && areaOf(common(now, [castle])) > 0.15 * areaOf([castle]))) ? (drawn ? (s: Shape) => pieces(s).map(p => p[0]!) : (s: Shape) => ownParts(s, last))(join(now, [castle], facing ? common(grow(court, 12), firm) : [])) : now
+  const settled = besideStreets(whole, roads, firm)
+  trim(site, roads, settled, brief.walls !== 'none')
+  const { town: withCastle, waters } = brief.walls === 'none' ? { town: settled, waters: [] } : overRivers(site, settled, roads, castle)
   // The owners of the land today, not of an older stage counted later.
   const today = owner.slice(), stages: Shape[] = [withCastle]
   for (let s = last - 1; s >= 1; s--) stages.unshift(ownParts(common(cover(target * shares[s - 1]!, s), stages[0]!), s, 0.05))
@@ -198,6 +202,34 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
     for (const s of stages.slice(0, -1)) for (const old of s) for (const line of stretches(old, p => !onShore(p) && riverGap(site, p) > SETBACK + 3 && !atCastle(p) && edgeDistance(p, withCastle) > 45 && lineDistance(p, market, true) > 14 && !rings.some(o => lineDistance(p, o) < 40), true)) if (lengthOf(line) >= Math.min(110, 0.28 * R)) rings.push(line)
   }
   return { stages, axis: along, castle, market, squares, walls, towers, gates, waters, rings, owner: today, suburbs: outside ? suburbs(site, withCastle, gates, roads, target - solid(withCastle)) : [] }
+}
+
+/** A main street on the very edge of the town lies inside it: its houses and the wall stand behind it. */
+function besideStreets(town: Shape, roads: readonly Road[], firm: Shape): Shape {
+  const strips = roads.filter(r => r.kind === 'avenue').flatMap(r => stretches(r.line, p => edgeDistance(p, town) < 24).filter(l => lengthOf(l) > 70)).map(l => band(l, 48, true))
+  if (!strips.length) return town
+  return pieces(common(grow(grow(join(town, common(join(...strips), grow(town, 36))), 0.6), -0.6), firm)).map(p => p[0]!).filter(r => areaOf(common([r], town)) > 1)
+}
+/** Main streets end with the town or in front of its gate, unless another road goes on from there or they leave the map. */
+function trim({ grid: g, bank }: Site, roads: readonly Road[], town: Shape, walls: boolean): void {
+  const out: Pt[] = []
+  for (const r of roads) {
+    if (r.kind !== 'avenue') continue
+    for (const last of [false, true]) {
+      const line = last ? [...r.line].reverse() : r.line, pts = walkLine(line, 3), first = pts.findIndex(p => inShape(p, town))
+      if (first < 1 || Math.max(Math.abs(pts[0]![0]), Math.abs(pts[0]![1])) > g.half - 40) continue
+      // The strip of a river inside the town is no place to end either.
+      const sound = (p: Pt) => g.read(bank, p) > 4, dry = pts.findIndex((p, i) => i >= first && sound(p)), home = dry < 0 ? pts.length : dry
+      const met = pts.findIndex((p, i) => i < home && roads.some(o => o !== r && (lineDistance(p, o.line) < 1.6 || Math.min(dist(o.line[0]!, p), dist(o.line.at(-1)!, p)) < 2.5)))
+      // Streets that meet on a bridge keep the bridge.
+      let from = met < 0 ? home : Math.max(0, pts.findLastIndex((p, i) => i <= met && sound(p)))
+      // A street drawn on past a walled border leaves through a gate, with a piece of road before it.
+      if (walls && met < 0 && from === first && from >= 14 && pts.slice(from - 9, from).every(sound) && !out.some(o => dist(o, pts[from]!) < 70)) { out.push(pts[from]!); from -= 9 }
+      if (from < 1 || from > pts.length - 6) continue
+      const rest = simplify(pts.slice(from), 0.2)
+      r.line = last ? rest.reverse() : rest
+    }
+  }
 }
 
 const grown = (ring: Ring, by: number): Shape => [ring.map((p): Pt => { const c = ring.reduce((s, q): Pt => [s[0] + q[0] / ring.length, s[1] + q[1] / ring.length], [0, 0] as Pt); return add(p, scale(unit([p[0] - c[0], p[1] - c[1]]), by)) })]

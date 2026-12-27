@@ -1,6 +1,7 @@
 import { dist, type Pt, type Ring } from '../core/geom.ts'
 import { Rng } from '../core/random.ts'
 import { chooseAnchors, type Anchors, type Issue, type Nucleus, type Quay } from './anchors.ts'
+import { ownAvenues } from './avenues.ts'
 import type { Brief } from './brief.ts'
 import { crossCanals, quaysOf } from './canals.ts'
 import { castleRing, type Castle } from './castle.ts'
@@ -48,7 +49,7 @@ export interface Plan {
 }
 
 export function buildPlan(brief: Brief): Plan {
-  const site = makeSite(brief), anchors = chooseAnchors(site, brief), fort = anchors.castle && castleRing(site, anchors.castle, brief.seed), { roads, ferries, issues, keep } = layRoads(site, anchors, fort, brief.core === 'grid' ? { turn: new Rng(brief.seed, 18).range(-0.2, 0.2), reach: site.R * (brief.epochs > 1 ? 0.5 : 0.85) } : null, brief.bridges)
+  const site = makeSite(brief), anchors = chooseAnchors(site, brief), fort = anchors.castle && castleRing(site, anchors.castle, brief.seed), avenues = brief.avenues ? ownAvenues(site, brief.avenues, fort, brief.bridges) : [], { roads, ferries, issues, keep } = layRoads(site, anchors, fort, brief.core === 'grid' ? { turn: new Rng(brief.seed, 18).range(-0.2, 0.2), reach: site.R * (brief.epochs > 1 ? 0.5 : 0.85) } : null, brief.bridges, { avenues, people: brief.population })
   anchors.issues.push(...issues)
   const town = buildTown(site, anchors, roads, brief, keep)
   crossCanals(site, town, roads, brief)

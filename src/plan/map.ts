@@ -7,7 +7,7 @@ import { cornerOf } from './faces.ts'
 import { contours } from './field.ts'
 import type { Plan } from './plan.ts'
 import { areaOf, inShape, pieces, simplify, walkLine } from './poly.ts'
-import { isMain, WIDTH } from './roads.ts'
+import { isMain, WIDTH, widthOf } from './roads.ts'
 
 /** Usual width of a main road, for everything that needs just one number. */
 const ROAD = 8, WALL = 8.8, TOWER = 8, PASSAGE = ROAD / 2 + 1
@@ -24,7 +24,7 @@ export function mapOf(p: Plan, name: string, w: Fabric = weave(p)): OwnMap {
   const walls = (p.stages.at(-1) ?? []).filter(r => signedArea(r) > 0).map(ring => ({ ring, width: WALL }))
   return {
     name, version: '', roadWidth: ROAD, riverWidth: Math.max(5, ...site.rivers.map(r => r.width)), wallThickness: WALL, towerRadius: TOWER,
-    roads: main.map(r => ({ pts: r.line, width: WIDTH[r.kind] })).filter(r => r.pts.length > 1),
+    roads: main.map(r => ({ pts: r.line, width: widthOf(r) })).filter(r => r.pts.length > 1),
     walls, rivers: site.rivers.map(r => ({ pts: r.line, width: r.width, ...(r.canal ? { canal: true } : {}) })), planks: piers, buildings: w.houses.map(h => h.ring), prisms: [], squares: [p.market, ...p.squares], greens: [], fields: w.fields, trees: [], water: sea,
     districts: p.districts.map(d => ({ name: `${TITLES[d.kind]} ${d.id}`, ward: d.ward, ring: pieces(d.shape).sort((a, b) => areaOf(b) - areaOf(a))[0]![0]! })),
     given: {
@@ -107,10 +107,14 @@ function citadelOf(ring: Ring, { at: pos, out, side: k }: NonNullable<Plan['cast
 function fencesOf(w: Fabric): { pts: Pt[]; stone: boolean }[] {
   const walls = new SegmentIndex(12), out: { pts: Pt[]; stone: boolean }[] = [], done = new Set<string>(), key = ([x, y]: Pt, i: number, j: number) => `${Math.round(x / 0.9) + i},${Math.round(y / 0.9) + j}`
   w.houses.forEach((h, k) => h.ring.forEach((a, i) => walls.add(a, h.ring[(i + 1) % h.ring.length]!, k)))
+  // The fences by the cells of their ends: comparing each with all others takes half a minute in a large city.
+  const NEAR = 60, cells = new Map<string, Set<{ pts: Pt[]; d: Pt }>>(), cell = (p: Pt, i: number, j: number) => `${Math.floor(p[0] / NEAR) + i},${Math.floor(p[1] / NEAR) + j}`
+  const put = (pts: [Pt, Pt], stone: boolean) => { out.push({ pts, stone }); const o = { pts, d: unit(sub(pts[1], pts[0])) }; for (const p of pts) { const k = cell(p, 0, 0), l = cells.get(k); if (l) l.add(o); else cells.set(k, new Set([o])) } }
+  const around = (a: Pt, b: Pt) => { const all = new Set<{ pts: Pt[]; d: Pt }>(); for (const p of [a, b]) for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) for (const o of cells.get(cell(p, i, j)) ?? []) all.add(o); return [...all] }
   const run = (a: Pt, b: Pt, stone: boolean, skip: (q: Pt) => boolean) => {
-    const pts = walkLine([a, b], 1), mine: string[] = [], d = unit(sub(b, a)), beside = out.filter(o => { const [u, v] = o.pts as [Pt, Pt], e = unit(sub(v, u)); return Math.abs(d[0] * e[0] + d[1] * e[1]) > 0.88 && Math.min(dist(u, a), dist(v, a), dist(u, b), dist(v, b)) < 60 })
+    const pts = walkLine([a, b], 1), mine: string[] = [], d = unit(sub(b, a)), beside = around(a, b).filter(o => { const [u, v] = o.pts as [Pt, Pt]; return Math.abs(d[0] * o.d[0] + d[1] * o.d[1]) > 0.88 && Math.min(dist(u, a), dist(v, a), dist(u, b), dist(v, b)) < NEAR })
     let now: Pt[] = []
-    const end = () => { if (now.length > 3) out.push({ pts: [now[0]!, now.at(-1)!], stone }); now = [] }
+    const end = () => { if (now.length > 3) put([now[0]!, now.at(-1)!], stone); now = [] }
     for (const q of pts) {
       // Two fences side by side would leave a gap that is no use to anybody.
       if (skip(q) || done.has(key(q, 0, 0)) || walls.distance(q, 0.35) < 0.35 || beside.some(o => lineDistance(q, o.pts) < 2.4)) { end(); continue }

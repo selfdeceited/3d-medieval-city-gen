@@ -6,7 +6,7 @@ import { GROUP_TITLES, KINDS } from '../core/trades.ts'
 import { WARDS } from '../core/wards.ts'
 import { WAY } from '../core/relay.ts'
 import { LIFT, PATCH } from '../core/site.ts'
-import { CANAL, CENTRES, CORES, ENTRIES, EPOCHS, FABRIC, HILL, ISLE, MOST, NUCLEI, PINNED, POPULATION, RELIEFS, RIVERS, SEAS, SIDES, SITES, STREAM, STRENGTHS, WALLS } from '../plan/brief.ts'
+import { AVENUE, CANAL, CENTRES, CORES, ENTRIES, EPOCHS, FABRIC, HILL, ISLE, MOST, NUCLEI, PINNED, POPULATION, RELIEFS, RIVERS, SEAS, SIDES, SITES, STREAM, STRENGTHS, WALLS } from '../plan/brief.ts'
 import { KINDS as PLACES } from '../plan/edit.ts'
 
 /** Descriptions are read by the model; the lists come from the rules themselves, so the two cannot disagree. */
@@ -41,6 +41,8 @@ export const conditions = z.strictObject({
   canals: z.array(z.strictObject({ line: z.array(point).min(2).max(80), width: range(CANAL), given: z.boolean().describe('Only the bridges listed in bridges stand over it; leave it out') }).partial().required({ line: true, width: true })).max(MOST.canals).describe('Canals and channels between the quarters, one line each along the middle of the water. The town grows over them, streets run along them and bridges come by themselves about every 100 m, so do not list bridges for them. Everything in a town that is narrower than about 60 m and has houses on both sides is a canal, not a river. Let an end lie on the water it joins; an island needs 35 m of land between canals to have houses'),
   seas: z.array(z.array(point).min(3).max(120)).max(4).describe('Outlines of the sea read from a fitted map, instead of the usual sea: closed rings of water, 15 to 50 points along the real coast. Beyond the edge of the picture carry the coast on in its direction and close the ring over the water 4000 m from the middle, so that no false shore appears. Also give facing, the side of the sea. A hill of 15 m or more at the shore makes it a cliff; rivers then come only from rivers'),
   isles: z.array(z.strictObject({ at: point, radius: range(ISLE), turn: z.number().min(-10).max(10), castle: z.boolean().describe('The castle stands on it') }).partial()).max(MOST.isles).describe('Islands; without at it lies in the nearest water'),
+  avenues: z.array(z.strictObject({ line: z.array(point).min(2).max(80), width: range(AVENUE) })).max(MOST.avenues).describe('Main streets read from a fitted map, one line each from end to end: the wide ones that part the quarters, not the lanes. All other streets are laid between them. They get bridges and gates by themselves, keep to the bank where they run along water, and are joined where they end within 26 m of each other. Widths of 8 to 10 m are usual, 14 to 18 for the one great street'),
+  outline: z.array(z.array(point).min(3).max(120)).max(MOST.outline).describe('Borders of the built-up land read from a fitted map: closed rings, 20 to 60 points each, one ring for each part that stands apart. The town then covers exactly this land; leave population out, it follows from the area. Along water draw the border on the shore, and straight over canals and rivers inside the town. The market and all nuclei must lie inside'),
   core: told(CORES, 'Streets of the oldest part'),
   density: range(FABRIC.density).describe('Share of land under houses, 1 is usual'), houses: range(FABRIC.houses).describe('Size of houses, 1 is usual'), lanes: range(FABRIC.lanes).describe('Width of side streets, 1 is usual'),
 }).partial()
@@ -50,12 +52,12 @@ export const spotOnPlan = where
 const key = z.string().max(40)
 export const planEdit = z.discriminatedUnion('do', [
   z.strictObject({ do: z.literal('move'), key, at: where }),
-  z.strictObject({ do: z.literal('add'), kind: z.enum(PLACES), at: where.optional(), line: z.array(where).min(2).max(80).optional().describe('For a river, a canal or a street, instead of at. A street is one more side street in the order of its points; ends within 16 m of a street are joined to it') }),
+  z.strictObject({ do: z.literal('add'), kind: z.enum(PLACES), at: where.optional(), line: z.array(where).min(2).max(80).optional().describe('For a river, a canal, a street, an avenue or an outline, instead of at. A street is one more side street in the order of its points; ends within 16 m of a street are joined to it. An avenue is a main street: the quarters are laid anew along it. An outline without line fixes the border the town has now, so that its points can be moved') }),
   z.strictObject({ do: z.literal('remove'), key }),
   z.strictObject({ do: z.literal('set'), key, to: z.strictObject({
     name: z.string().max(40), stage: whole(EPOCHS), share: z.number().min(0.05).max(5), open: z.boolean(), radius: z.number(), height: range(HILL.height), width: z.number(),
     density: range(FABRIC.density).nullable(), ward: one(WARDS).nullable(),
-  }).partial() }).describe('Nuclei: name, stage, share, open. Hill: radius, height. River, canal, bridge, street: width. Isle: radius. District: density, ward; null gives the usual back'),
+  }).partial() }).describe('Nuclei: name, stage, share, open. Hill: radius, height. River, canal, bridge, street, avenue: width. Isle: radius. District: density, ward; null gives the usual back'),
   z.strictObject({ do: z.literal('town'), to: z.strictObject({ population: whole(POPULATION), epochs: whole(EPOCHS), walls: one(WALLS), core: one(CORES), density: range(FABRIC.density), houses: range(FABRIC.houses), lanes: range(FABRIC.lanes) }).partial() }),
 ])
 

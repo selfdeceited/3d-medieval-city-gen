@@ -8,7 +8,7 @@ import type { Fabric } from './fabric.ts'
 import { contours } from './field.ts'
 import type { Plan } from './plan.ts'
 import { simplify, walkLine, type Shape } from './poly.ts'
-import { isMain, WIDTH, type RoadKind } from './roads.ts'
+import { isMain, WIDTH, widthOf, type Road } from './roads.ts'
 
 const f = (v: number) => String(Math.round(v * 10) / 10)
 const move = (l: readonly Pt[], closed = false) => `M${l.map(p => `${f(p[0])} ${f(-p[1])}`).join('L')}${closed ? 'Z' : ''}`
@@ -26,7 +26,7 @@ export const viewOf = ({ site, stages }: Plan): number => Math.min(site.grid.hal
 
 /** Flights of stairs in the side streets, as the scene will have them. */
 export function flightsOn(p: Plan, fabric: Fabric): Flight[] {
-  const lines = (l: readonly { kind: RoadKind; line: Pt[] }[]) => l.map(r => ({ pts: r.line, width: WIDTH[r.kind] })), g = p.site.grid
+  const lines = (l: readonly Road[]) => l.map(r => ({ pts: r.line, width: widthOf(r) })), g = p.site.grid
   const ways = [...lines(p.roads.filter(r => r.kind === 'lane')), ...fabric.lanes.map(l => ({ pts: l.line, width: l.width }))], wide = lines(p.roads.filter(r => r.kind !== 'lane')), land = (q: Pt) => g.read(p.site.height, q)
   const main = p.roads.filter(r => isMain(r)), streets = gradeStreets({ roads: lines(main), own: [...ways.map(l => ({ ...l, foot: true })), ...lines(p.roads.filter(r => r.kind !== 'lane' && !isMain(r)))] }, q => Math.min(g.read(p.site.sea, q), riverGap(p.site, q)), land, () => false, [], [])
   return flightsOf(ways, wide, (x, y) => streets.at([x, y], 3)?.z ?? land([x, y]), USUAL_STAIRS)
@@ -66,7 +66,7 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
     path(flights.flatMap(treads).join(''), 'fill="none" stroke="#7c5a3a" stroke-width=".7" class="stairs"')
     if (labels) path(fabric.yards.map(l => move(l.ring, true)).join(''), 'fill="none" stroke="#7c6547" stroke-opacity=".45" stroke-width=".5"')
   }
-  for (const r of p.roads) if (isMain(r)) path(move(r.line), `fill="none" stroke="#fbf6e6" stroke-width="${WIDTH[r.kind]}" stroke-linecap="round" stroke-linejoin="round"`)
+  for (const r of p.roads) if (isMain(r)) path(move(r.line), `fill="none" stroke="#fbf6e6" stroke-width="${widthOf(r)}" stroke-linecap="round" stroke-linejoin="round"`)
   for (const r of p.roads) if (r.kind === 'trade') path(move(r.line), `fill="none" stroke="#a08a62" stroke-width="${f(thick * 0.14)}" stroke-dasharray="${f(thick * 1.4)} ${f(thick)}"`)
   for (const b of p.bridges) path(move(b.line), `fill="none" stroke="#6b5a40" stroke-width="${b.width + 3}"`), path(move(b.line), `fill="none" stroke="#efe4c8" stroke-width="${b.width - 1}"`)
   for (const o of p.ferries) path(move(o.line), `fill="none" stroke="#3d5a66" stroke-width="${f(thick * 0.45)}" stroke-dasharray="${f(thick * 0.9)} ${f(thick * 1.1)}"`)

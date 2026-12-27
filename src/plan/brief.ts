@@ -1,4 +1,4 @@
-import type { Pt } from '../core/geom.ts'
+import { pointInRing, signedArea, type Pt } from '../core/geom.ts'
 import { WARDS, type Ward } from '../core/wards.ts'
 
 /** Ready sets of dominants: what made people settle here. Any of them can be changed on its own. */
@@ -118,6 +118,10 @@ export interface Brief extends Partial<Land> {
   bridges?: Crossing[]
   /** Side streets drawn by hand, on top of those the generator lays. */
   ways?: Way[]
+  /** Main streets drawn by hand. They are there before all other roads, which join them, and the quarters lie between them. */
+  avenues?: Way[]
+  /** Borders of the town, closed rings. The town covers this land whatever its population. */
+  outline?: Pt[][]
 }
 export interface Canal extends Stream { /** Only the bridges of the brief stand over it. */ given?: true }
 export interface Way { line: Pt[]; width: number }
@@ -127,7 +131,7 @@ export const CORES = [['lanes', 'Кривые улочки'], ['grid', 'Прям
 export const FABRIC = { density: [0.3, 2], houses: [0.7, 1.6], lanes: [0.7, 1.6] } as const
 
 export const POPULATION = [200, 200000] as const, EPOCHS = [1, 3] as const, ENTRIES = [1, 6] as const, CENTRES = [1, 5] as const
-export const HILL = { radius: [40, 1500], height: [3, 150] } as const, STREAM = [5, 700] as const, CANAL = [5, 60] as const, BRIDGE = [3, 24] as const, ISLE = [35, 1500] as const, STREET = [1.5, 12] as const, MOST = { ways: 24, nuclei: 9, hills: 8, rivers: 4, canals: 16, isles: 6, bridges: 80, areas: 80 } as const
+export const HILL = { radius: [40, 1500], height: [3, 150] } as const, STREAM = [5, 700] as const, CANAL = [5, 60] as const, BRIDGE = [3, 24] as const, ISLE = [35, 1500] as const, STREET = [1.5, 12] as const, AVENUE = [4, 20] as const, MOST = { ways: 24, avenues: 40, outline: 6, nuclei: 9, hills: 8, rivers: 4, canals: 16, isles: 6, bridges: 80, areas: 80 } as const
 /** The dominants of a brief: those of its site, changed where the brief says so. */
 export const landOf = (b: Brief): Land => ({ sea: b.seas?.length ? 'bay' : b.sea ?? LAND[b.site].sea, river: b.seas?.length ? 'none' : b.river ?? LAND[b.site].river, relief: b.relief ?? LAND[b.site].relief, springs: b.springs ?? LAND[b.site].springs })
 export const defaultBrief = (): Brief => ({ site: 'ford', population: 8000, epochs: 2, walls: 'land', castle: true, harbour: true, pins: [], seed: 1 })
@@ -143,7 +147,7 @@ const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null 
 /** Checks a brief from outside. Missing fields get their defaults, wrong ones stop the work with a reason. */
 export function readBrief(v: unknown): Brief {
   if (!isObject(v)) throw new BriefError('задание', 'нужен объект JSON.')
-  const d = defaultBrief(), known = new Set(['site', 'facing', 'population', 'epochs', 'walls', 'castle', 'harbour', 'entries', 'pins', 'seed', 'sea', 'river', 'relief', 'springs', 'centres', 'nuclei', 'widths', 'hills', 'rivers', 'canals', 'seas', 'isles', 'hand', 'ground', 'axis', 'roomy', 'core', 'density', 'houses', 'lanes', 'areas', 'bridges', 'ways'])
+  const d = defaultBrief(), known = new Set(['site', 'facing', 'population', 'epochs', 'walls', 'castle', 'harbour', 'entries', 'pins', 'seed', 'sea', 'river', 'relief', 'springs', 'centres', 'nuclei', 'widths', 'hills', 'rivers', 'canals', 'seas', 'isles', 'hand', 'ground', 'axis', 'roomy', 'core', 'density', 'houses', 'lanes', 'areas', 'bridges', 'ways', 'avenues', 'outline'])
   for (const k of Object.keys(v)) if (!known.has(k)) throw new BriefError(k, `неизвестно. Есть: ${[...known].join(', ')}.`)
   const among = <T extends string>(o: Json, k: string, items: readonly T[], name = k): T | undefined => {
     if (o[k] === undefined) return undefined
@@ -210,12 +214,15 @@ export function readBrief(v: unknown): Brief {
     if (!Array.isArray(o.line) || o.line.length < 2 || o.line.length > 80) throw new BriefError(`${name}.line`, 'нужны от 2 до 80 точек.')
     return { line: o.line.map((p, k) => need(spot(p, `${name}.line[${k}]`), `${name}.line[${k}]`)), width: need(number(o, 'width', CANAL, `${name}.width`), `${name}.width`), ...(flag('given', o, `${name}.given`) ? { given: true as const } : {}) }
   })
-  if (v.seas !== undefined && (!Array.isArray(v.seas) || v.seas.length > 4)) throw new BriefError('seas', 'нужен список контуров, не больше 4.')
-  const seas = (v.seas as unknown[] | undefined)?.map((ring, i): Pt[] => {
-    const name = `seas[${i}]`
+  const rings = (k: 'seas' | 'outline', most: number) => {
+   if (v[k] !== undefined && (!Array.isArray(v[k]) || v[k].length > most)) throw new BriefError(k, `нужен список контуров, не больше ${most}.`)
+   return (v[k] as unknown[] | undefined)?.map((ring, i): Pt[] => {
+    const name = `${k}[${i}]`
     if (!Array.isArray(ring) || ring.length < 3 || ring.length > 120) throw new BriefError(name, 'нужны от 3 до 120 точек контура.')
     return ring.map((p, k) => need(spot(p, `${name}[${k}]`), `${name}[${k}]`))
-  })
+   })
+  }
+  const seas = rings('seas', 4), outline = rings('outline', MOST.outline)
   const isles = list('isles', MOST.isles)?.map((o, i): Isle => {
     const name = `isles[${i}]`, all = { at: spot(o.at, `${name}.at`), radius: number(o, 'radius', ISLE, `${name}.radius`), turn: number(o, 'turn', [-10, 10], `${name}.turn`), castle: flag('castle', o, `${name}.castle`) }
     for (const k of Object.keys(o)) if (!(k in all)) throw new BriefError(`${name}.${k}`, `неизвестно. Есть: ${Object.keys(all).join(', ')}.`)
@@ -227,11 +234,11 @@ export function readBrief(v: unknown): Brief {
     return { at: need(spot(o.at, `${name}.at`), `${name}.at`), ...(density === undefined ? {} : { density }), ...(ward ? { ward } : {}) }
   })
   const bridges = list('bridges', MOST.bridges)?.map((o, i): Crossing => { const width = number(o, 'width', BRIDGE, `bridges[${i}].width`); return { at: need(spot(o.at, `bridges[${i}].at`), `bridges[${i}].at`), ...(width === undefined ? {} : { width }) } })
-  const ways = list('ways', MOST.ways)?.map((o, i): Way => {
-    const name = `ways[${i}]`
+  const waysOf = (k: 'ways' | 'avenues', wide: readonly [number, number]) => list(k, MOST[k])?.map((o, i): Way => {
+    const name = `${k}[${i}]`
     if (!Array.isArray(o.line) || o.line.length < 2 || o.line.length > 80) throw new BriefError(`${name}.line`, 'нужны от 2 до 80 точек.')
-    return { line: o.line.map((p, k) => need(spot(p, `${name}.line[${k}]`), `${name}.line[${k}]`)), width: need(number(o, 'width', STREET, `${name}.width`), `${name}.width`) }
-  })
+    return { line: o.line.map((p, k) => need(spot(p, `${name}.line[${k}]`), `${name}.line[${k}]`)), width: need(number(o, 'width', wide, `${name}.width`), `${name}.width`) }
+  }), ways = waysOf('ways', STREET), avenues = waysOf('avenues', AVENUE)
   if (v.widths !== undefined && !(Array.isArray(v.widths) && v.widths.length > 0 && v.widths.length < 3 && v.widths.every(n => typeof n === 'number' && n >= STREAM[0] && n <= STREAM[1]))) throw new BriefError('widths', `нужны одно или два числа от ${STREAM[0]} до ${STREAM[1]}: ширина реки и притока в метрах.`)
   const hand = number(v, 'hand', [-1, 1]), ground = number(v, 'ground', [50, 3000]), axis = number(v, 'axis', [-10, 10]), roomy = typeof v.roomy === 'number' ? number(v, 'roomy', [2, 6]) : flag('roomy')
   if (hand !== undefined && Math.abs(hand) !== 1) throw new BriefError('hand', 'нужно 1 или -1.')
@@ -239,14 +246,20 @@ export function readBrief(v: unknown): Brief {
   const facing = among(v, 'facing', sides), entries = whole('entries', ENTRIES), centres = whole('centres', CENTRES), springs = flag('springs')
   const sea = among(v, 'sea', SEAS.map(([k]) => k)), river = among(v, 'river', RIVERS.map(([k]) => k)), relief = among(v, 'relief', RELIEFS.map(([k]) => k))
   return {
-    site: among(v, 'site', SITES.map(([k]) => k)) ?? d.site, population: whole('population', POPULATION) ?? d.population, epochs: whole('epochs', EPOCHS) ?? d.epochs,
+    site: among(v, 'site', SITES.map(([k]) => k)) ?? d.site, population: whole('population', POPULATION) ?? (outline?.length ? peopleOn(outline, canals) : d.population), epochs: whole('epochs', EPOCHS) ?? d.epochs,
     walls: among(v, 'walls', WALLS.map(([k]) => k)) ?? d.walls, castle: flag('castle') ?? d.castle, harbour: flag('harbour') ?? d.harbour, seed: whole('seed', [0, 2 ** 31 - 1]) ?? d.seed, pins,
     ...(facing ? { facing } : {}), ...(entries ? { entries } : {}), ...(centres ? { centres } : {}), ...(nuclei ? { nuclei } : {}),
     ...(sea ? { sea } : {}), ...(river ? { river } : {}), ...(relief ? { relief } : {}), ...(springs !== undefined ? { springs } : {}),
     ...(v.widths ? { widths: v.widths as number[] } : {}), ...(hills ? { hills } : {}), ...(rivers ? { rivers } : {}), ...(canals?.length ? { canals } : {}), ...(seas?.length ? { seas } : {}), ...(isles ? { isles } : {}), ...(hand ? { hand: hand as 1 | -1 } : {}), ...(ground ? { ground } : {}), ...(axis !== undefined ? { axis } : {}), ...(roomy ? { roomy } : {}),
-    ...(core ? { core } : {}), ...(density !== undefined ? { density } : {}), ...(houses !== undefined ? { houses } : {}), ...(lanes !== undefined ? { lanes } : {}), ...(areas?.length ? { areas } : {}), ...(bridges ? { bridges } : {}), ...(ways?.length ? { ways } : {}),
+    ...(core ? { core } : {}), ...(density !== undefined ? { density } : {}), ...(houses !== undefined ? { houses } : {}), ...(lanes !== undefined ? { lanes } : {}), ...(areas?.length ? { areas } : {}), ...(bridges ? { bridges } : {}), ...(ways?.length ? { ways } : {}), ...(avenues?.length ? { avenues } : {}), ...(outline?.length ? { outline } : {}),
   }
 }
 
 /** Settled hectares of a town: a fit over 173 European towns around 1300 (PLOS ONE, PMC5051806). */
 export const hectares = (population: number): number => 0.119 * population ** 0.714
+/** People who usually live inside these borders, canals and their quays left out. */
+function peopleOn(outline: readonly (readonly Pt[])[], canals: readonly Canal[] = []): number {
+  const area = outline.reduce((s, r) => s + Math.abs(signedArea(r)), 0), wet = canals.reduce((s, o) => s + o.line.slice(1).reduce((l, p, i) => l + (outline.some(r => pointInRing(p, r)) ? Math.hypot(p[0] - o.line[i]![0], p[1] - o.line[i]![1]) : 0), 0) * (o.width + 14), 0)
+  const n = (Math.max(0.3 * area, area - wet) / 1e4 / 0.119) ** (1 / 0.714), step = 10 ** Math.max(1, Math.floor(Math.log10(n)) - 1)
+  return Math.max(POPULATION[0], Math.min(POPULATION[1], Math.round(n / step) * step))
+}

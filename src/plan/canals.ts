@@ -1,12 +1,11 @@
 import { add, dist, lineDistance, pointInRing, scale, sub, unit, type Pt } from '../core/geom.ts'
+import { STREET } from './avenues.ts'
 import type { Brief } from './brief.ts'
 import { areaOf, common, crossings, cut, grow, inShape, join, pieces, simplify, walkLine, type Shape } from './poly.ts'
 import { isMain, type Road } from './roads.ts'
 import { QUAY, type River, type Site } from './site.ts'
 import type { Town } from './town.ts'
 
-/** The middle of the street along a canal, metres from the water. */
-const STREET = 4.4
 /** Metres along a canal between bridges, about as in Amsterdam. */
 const EVERY = 100
 const STEP = 4
@@ -14,12 +13,13 @@ const STEP = 4
 const canalsOf = (s: Site): River[] => s.rivers.filter(o => o.canal)
 
 /** An island between canals is taken whole or not at all: a strip of houses on its edge would be neither town nor field. */
-export function wholeIsles(site: Site, shape: Shape, own: (land: Shape) => boolean): Shape {
+export function wholeIsles(site: Site, shape: Shape, own: (land: Shape) => boolean, /** The border is given: it may part an island. */ given = false): Shape {
   const canals = canalsOf(site), kept: Shape[] = []
   if (!canals.length || !shape.length) return shape
   for (const land of pieces(cut(shape, site.banks))) {
     const isle = site.plots.find(o => areaOf(common(o, land)) > 1)
     if (!isle) kept.push(land)
+    else if (given) { const share = areaOf(land) / areaOf(isle); if (share > 0.85) kept.push(isle); else if (share > 0.08 && areaOf(land) > 1200) kept.push(land) }
     else if (own(land) || areaOf(land) > 0.25 * areaOf(isle)) kept.push(isle)
   }
   if (!kept.length) return shape
@@ -44,10 +44,10 @@ export const quaysOf = (site: Site, now: Shape): Pt[][] => canalsOf(site).flatMa
 
 /** Lays streets along the canals and bridges over them, so that no island is cut off. They are added to `roads`. */
 export function crossCanals(site: Site, town: Town, roads: Road[], { bridges = [], ways = [] }: Brief): void {
-  const all = canalsOf(site), now = town.stages.at(-1) ?? [], main = roads.filter(isMain).map(r => r.line), { grid: g } = site
+  const all = canalsOf(site), now = town.stages.at(-1) ?? [], main = roads.filter(isMain).map(r => r.line), drawn = roads.filter(r => r.kind === 'avenue').map(r => r.line), { grid: g } = site
   if (!all.length) return
   const built = (p: Pt) => inShape(p, now) && !(town.castle && (pointInRing(p, town.castle) || lineDistance(p, town.castle, true) < 7))
-  for (const c of all) for (const side of [1, -1] as const) for (const l of along(site, c, side, STREET, (p, q) => built(p) && !main.some(m => lineDistance(q, m) < 4))) roads.push({ kind: 'street', line: simplify(l, 0.4) })
+  for (const c of all) for (const side of [1, -1] as const) for (const l of along(site, c, side, STREET, (p, q) => built(p) && !main.some(m => lineDistance(q, m) < 4) && !drawn.some(m => lineDistance(q, m) < 9))) roads.push({ kind: 'street', line: simplify(l, 0.4) })
   for (const c of all) {
     const pts = walkLine(c.line, STEP), off = c.width / 2 + STREET
     /** Straight over the water from quay to quay, when both ends are in the town. */

@@ -643,6 +643,36 @@ await Promise.all([
     check('the town with a canal opens in 3D', await page.evaluate(() => window.built && !document.querySelector('#notice:not([hidden])')))
     await page.screenshot({ path: `${out}/canal-3d.png` })
   }),
+  scenario('border', async ({ page, built }) => {
+    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { const old = page.url(); await action(); await page.waitForFunction(o => location.href !== o && document.body.dataset.ready === 'yes', old, { timeout: 40000 }) }
+    const draft = () => JSON.parse(new URL(page.url()).searchParams.get('draft')), picture = () => page.locator('#one .picture > svg > :not(.handles)').evaluateAll(l => l.map(e => e.outerHTML).join(''))
+    const centre = async key => { const b = await page.locator(`.handle[data-key="${key}"]`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2] }
+    await page.goto(`${base}plan.html?site=plain&epochs=2&population=8000&from=5&seed=5`); await ready()
+    const b = await page.locator('#one .picture > svg').boundingBox()
+    await page.click('[data-add=avenue]')
+    for (const [u, v] of [[0.3, 0.42], [0.5, 0.43], [0.7, 0.42]]) await page.mouse.click(b.x + b.width * u, b.y + b.height * v)
+    await changed(() => page.click('#finish'))
+    check('a main street is laid', draft().avenues.length === 1 && await page.locator('.handle[data-key="avenue:0"]').count() === 1)
+    await changed(() => page.locator('.place input[type=range]').evaluate(e => { e.value = e.max; e.dispatchEvent(new Event('input')); e.dispatchEvent(new Event('change')) }))
+    check('the street gets wider', draft().avenues[0].width === 20, String(draft().avenues[0].width))
+    await changed(() => page.click('[data-add=outline]'))
+    const ring = draft().outline[0], east = ring.reduce((a, q, i) => (q[0] > ring[a][0] ? i : a), 0)
+    check('the present border is fixed', draft().outline.length >= 1 && ring.length > 8 && await page.locator('.place input[type=range]').count() === 0, `${ring.length}`)
+    const [x, y] = await centre(`outline:0:${east}`)
+    await changed(async () => { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 25, y, { steps: 4 }); await page.mouse.up() })
+    check('a point of the border moves', draft().outline[0][east][0] > ring[east][0] + 20, `${ring[east]} → ${draft().outline[0][east]}`)
+    const drawn = await picture()
+    await page.reload(); await ready()
+    check('the address keeps the street and the border', await picture() === drawn)
+    await page.screenshot({ path: `${out}/border-draft.png` })
+    await page.click('#to-3d'); await built()
+    check('the town with a drawn border opens in 3D', await page.evaluate(() => window.built && !document.querySelector('#notice:not([hidden])')))
+    await page.screenshot({ path: `${out}/border-3d.png` })
+    await page.goBack(); await ready()
+    await page.locator('.handle[data-key="outline:0"]').focus(); await page.keyboard.press('Enter')
+    await changed(() => page.click('#remove'))
+    check('the border is let go', !draft().outline?.length && draft().avenues.length === 1)
+  }),
   scenario('own city', async ({ page, name, rebuilt, built }) => {
     const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 })
     await page.goto(`${base}plan.html?site=ford&population=3000&from=3&seed=3`); await ready()

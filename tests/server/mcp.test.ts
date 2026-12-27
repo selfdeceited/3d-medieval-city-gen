@@ -127,6 +127,20 @@ describe('towns through MCP', () => {
     expect((await new Towns(folder).get(town)).brief.canals).toHaveLength(2)
   })
 
+  it('takes main streets and the border from a map', async () => {
+    const { population: _, ...rest } = small as { population?: number }
+    const r = await call('make_towns', { name: 'По карте', conditions: { ...rest, outline: [[[-260, -200], [260, -180], [280, 190], [-240, 210]]], avenues: [{ line: [[-250, 0], [0, 10], [270, 0]], width: 10 }] } }), town = /\bt\d+\b/.exec(r.text)![0]
+    expect(r.bad, r.text).toBe(false)
+    const seen = await call('look_at_towns', { towns: [town] })
+    expect(seen.text).toMatch(/avenue:0 {2}Главная улица.*ширина 10 м.*avenue:0:0 \[/)
+    expect(seen.text).toMatch(/outline:0 {2}Граница.*outline:0:3 \[/)
+    const more = await call('change_town', { town, edits: [{ do: 'add', kind: 'avenue', line: [[20, -170], [30, 10]] }, { do: 'set', key: 'avenue:1', to: { width: 6 } }, { do: 'move', key: 'outline:0:2', at: [330, 230] }] })
+    expect(more.bad, more.text).toBe(false)
+    const { brief } = await new Towns(folder).get(town)
+    expect(brief.avenues!.map(a => a.width)).toEqual([10, 6])
+    expect(brief.outline![0]![2]).toEqual([330, 230])
+  })
+
   it('shows a part of a town larger', async () => {
     await call('look_at_towns', { towns: ['t1'], part: { at: { from: 'market' }, radius: 80 } })
     expect(frames[0]!.svg).toMatch(/viewBox="[-\d.]+ [-\d.]+ 160 160"/)

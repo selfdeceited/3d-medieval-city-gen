@@ -5,7 +5,7 @@ import { halve } from './faces.ts'
 import { forecourt } from './castle.ts'
 import type { Plan } from './plan.ts'
 import { areaOf, band, cut, join, pieces, simplify, soften, type Shape } from './poly.ts'
-import { WIDTH } from './roads.ts'
+import { widthOf } from './roads.ts'
 import { ownWays } from './ways.ts'
 import { glacis } from './site.ts'
 
@@ -84,5 +84,5 @@ export function layLanes(p: Plan): { lanes: Lane[]; blocks: Block[] } {
 }
 
 /** Every street of the town with its width, main roads first. */
-export const streetsOf = (p: Plan, lanes: readonly Lane[]): Lane[] => [...p.roads.map(r => ({ line: r.line, width: WIDTH[r.kind] })), ...lanes]
+export const streetsOf = (p: Plan, lanes: readonly Lane[]): Lane[] => [...p.roads.map(r => ({ line: r.line, width: widthOf(r) })), ...lanes]
 export const onStreet = (at: Pt, streets: readonly Lane[], slack = 1.2): boolean => streets.some(s => lineDistance(at, s.line) < s.width / 2 + slack)

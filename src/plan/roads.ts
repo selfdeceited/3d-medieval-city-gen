@@ -1,5 +1,6 @@
 import { add, cross, dist, dot, lerp, lineDistance, pointInRing, scale, segmentDistance, sub, type Pt, type Ring } from '../core/geom.ts'
-import { rootOf, type Anchors, type Issue } from './anchors.ts'
+import { marketArea, rootOf, type Anchors, type Issue } from './anchors.ts'
+import { nets, touch } from './avenues.ts'
 import type { Crossing, Way } from './brief.ts'
 import { openCastle, type Castle } from './castle.ts'
 import { travel } from './field.ts'
@@ -7,12 +8,13 @@ import { crossings, lengthOf, simplify, soften, walkLine } from './poly.ts'
 import { shoreGap, type River, type Site } from './site.ts'
 import { decksOf, endsOf, nearestOn, onSpot, passes, spotOn, tickOf, type Spot } from './spans.ts'
 
-export type RoadKind = 'trade' | 'link' | 'castle' | 'harbour' | 'ring' | 'street' | 'lane'
-export const WIDTH: Record<RoadKind, number> = { trade: 9, link: 8, harbour: 7, castle: 6, ring: 7, street: 5.5, lane: 3.5 }
+export type RoadKind = 'avenue' | 'trade' | 'link' | 'castle' | 'harbour' | 'ring' | 'street' | 'lane'
+export const WIDTH: Record<RoadKind, number> = { avenue: 8, trade: 9, link: 8, harbour: 7, castle: 6, ring: 7, street: 5.5, lane: 3.5 }
 /** Roads that were there before the houses, or grew together with them; the others only divide the town. */
 export const isMain = (r: Road): boolean => r.kind !== 'street' && r.kind !== 'ring' && r.kind !== 'lane'
 /** Runs from its far end to the market or to the road it joins. */
-export interface Road { kind: RoadKind; line: Pt[] }
+export interface Road { kind: RoadKind; line: Pt[]; /** Of a main street drawn by hand. */ width?: number }
+export const widthOf = (r: Road): number => r.width ?? WIDTH[r.kind]
 /** A boat between two landings where no bridge could stand. */
 export interface Ferry { line: readonly [Pt, Pt] }
 export interface Bridge { line: readonly [Pt, Pt]; width: number }
@@ -55,7 +57,7 @@ class Gauge {
 }
 
 /** Least-cost roads over the land. A road already there is cheaper than a new one, so roads that go the same way merge. */
-export function layRoads(site: Site, { castle, harbours, nuclei, entries, roots, links }: Anchors, fort: Ring | null, grid: { /** Radians between its axis and the shore. */ turn: number; reach: number } | null = null, wanted?: readonly Crossing[]): { roads: Road[]; ferries: Ferry[]; issues: Issue[]; keep: Castle | null } {
+export function layRoads(site: Site, { castle, harbours, nuclei, entries, roots, links }: Anchors, fort: Ring | null, grid: { /** Radians between its axis and the shore. */ turn: number; reach: number } | null = null, wanted?: readonly Crossing[], { avenues, people }: { avenues: readonly Way[]; people: number } = { avenues: [], people: 0 }): { roads: Road[]; ferries: Ferry[]; issues: Issue[]; keep: Castle | null } {
   const { grid: g, height, sea, cliff, bank } = site, paved = new Uint8Array(g.size), wet = site.bank.map(d => (d < 2 ? 1 : 0)), roads: Road[] = [], ferries: Ferry[] = [], widest = Math.max(0, ...site.rivers.map(r => r.width)), ford = site.land.river === 'stream' ? 5 : 26
   const issues: Issue[] = [], spots = wanted ? wanted.flatMap(w => { const s = spotOn(site, w.at); if (!s) issues.push({ what: 'bridge', reason: 'рядом нет ни реки, ни узкого пролива у острова.', hard: true }); return s ? [s] : [] }) : links.spots, open = site.rivers.filter(o => !shutIn(o)), shut = !open.length ? wet : wet.map((w, k) => (w && open.some(o => lineDistance(g.at(k), o.line) < o.width / 2 + 2) ? 0 : w)), gauge = wanted ? new Gauge(site, spots, shut) : null
   const straits = spots.filter(s => s.river < 0), decks = straits.length ? decksOf(site, spots) : null, aloft = (p: Pt, wide = 5) => straits.some(s => onSpot(s, p, wide, 8))
@@ -119,6 +121,18 @@ export function layRoads(site: Site, { castle, harbours, nuclei, entries, roots,
   const main = nuclei[0]!.at
   /** On an island the way to the boats goes through the wall, right to the water. */
   const quay = (dry: Pt, out: Pt) => { const l = roads.at(-1)?.line; if (site.isles.length && l && dist(l[0]!, dry) < 0.1) l.unshift(add(dry, scale(out, 9))) }
+  // Main streets drawn by hand come first. Every net of them gets one way to the market, or to a net that has one.
+  const plaza = 0.35 * Math.sqrt(marketArea(people))
+  for (const net of nets(avenues).map(n => ({ n, d: Math.min(...n.map(w => lineDistance(main, w.line))) })).sort((a, b) => a.d - b.d)) {
+    const joined = net.d < plaza || roads.some(r => r.kind === 'avenue' && net.n.some(w => touch(w.line, r.line)))
+    if (!joined) {
+      const goals = [main, ...roads.flatMap(r => walkLine(r.line, 12))], from = net.n.flatMap(w => walkLine(w.line, 12)).filter(p => g.read(bank, p) > 6).map(p => ({ p, d: Math.min(...goals.map(q => dist(p, q))) })).sort((a, b) => a.d - b.d).map(o => o.p)
+      // From the nearest point, or, where that one lies on a cliff, from another.
+      const way = [0, 0.25, 0.5, 0.75, 0.999].some(t => { const p = from[Math.floor(t * from.length)]; return !!p && lay(p, 'link', (rootOf(site, links, roots, p) ?? nuclei[0]!).at) })
+      if (!way) { issues.push({ what: 'avenue', reason: 'одну из них не связать с рынком, она пропущена.', hard: false }); continue }
+    }
+    for (const w of net.n) { roads.push({ kind: 'avenue', line: w.line, width: w.width }); for (const p of walkLine(w.line, g.cell * 0.5)) paved[g.near(p)] = 1 }
+  }
   // The oldest road joins the parts of the town; the others turn into it.
   for (const n of nuclei) if (!roots.includes(n)) cutOff(lay(n.at, 'link', main), n.kind)
   for (const e of entries) cutOff(lay(e, 'trade', (rootOf(site, links, roots, e) ?? nuclei[0]!).at), 'entry')
@@ -207,9 +221,9 @@ export function between(site: Site, line: Pt[], wanted: readonly Crossing[]): Pt
 /** Every place where a road passes over the river. */
 export function findBridges(site: Site, roads: readonly Road[], wanted: readonly Crossing[] = [], spots: readonly Spot[] = [], ways: readonly Way[] = []): Bridge[] {
   const out: Bridge[] = [], widths = wanted.flatMap(w => { const s = w.width === undefined ? null : spotOn(site, w.at); return s ? [{ at: s.at, width: w.width! }] : [] })
-  for (const s of spots) { const r = s.river < 0 && roads.find(o => passes(o.line, s)); if (r) out.push({ line: endsOf(s), width: widths.find(w => dist(w.at, s.at) < 25)?.width ?? WIDTH[r.kind] }) }
+  for (const s of spots) { const r = s.river < 0 && roads.find(o => passes(o.line, s)); if (r) out.push({ line: endsOf(s), width: widths.find(w => dist(w.at, s.at) < 25)?.width ?? widthOf(r) }) }
     // A street drawn by hand gets its bridges over canals; over a river it needs one of the brief.
-  for (const { line, width, canal, given } of site.rivers) for (const r of [...roads.map(o => ({ line: o.line, wide: WIDTH[o.kind] })), ...(canal && !given ? ways.map(o => ({ line: o.line, wide: o.width })) : [])]) for (const h of crossings(r.line, line)) {
+  for (const { line, width, canal, given } of site.rivers) for (const r of [...roads.map(o => ({ line: o.line, wide: widthOf(o) })), ...(canal && !given ? ways.map(o => ({ line: o.line, wide: o.width })) : [])]) for (const h of crossings(r.line, line)) {
     // Out at sea the river is only a line on the map.
     if (site.grid.read(site.sea, h.at) < 0) continue
     const at = (dir: 1 | -1): Pt => {

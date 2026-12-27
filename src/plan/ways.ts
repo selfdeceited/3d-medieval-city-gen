@@ -2,7 +2,7 @@ import { bounds, dist, lerp, lineDistance, pointInRing, type Pt } from '../core/
 import type { Lane } from './blocks.ts'
 import type { Plan } from './plan.ts'
 import { crossings, lengthOf, simplify, soften, stretches } from './poly.ts'
-import { WIDTH } from './roads.ts'
+import { widthOf } from './roads.ts'
 
 /** An end that comes so near to a street is joined to it. */
 export const SNAP = 16
@@ -33,7 +33,7 @@ export function wayFault(p: Plan, line: readonly Pt[]): string | null {
 
 /** Streets drawn by hand, joined to what is there. Where a later wall or river lies across one, its longest dry piece stays. */
 export function ownWays(p: Plan, lanes: readonly Lane[]): Lane[] {
-  const all: Lane[] = [...p.roads.map(r => ({ line: r.line, width: WIDTH[r.kind] })), ...lanes], out: Lane[] = [], water = wet(p), wall = walled(p)
+  const all: Lane[] = [...p.roads.map(r => ({ line: r.line, width: widthOf(r) })), ...lanes], out: Lane[] = [], water = wet(p), wall = walled(p)
   for (const { line: drawn, width } of p.brief.ways ?? []) {
     let line = soften(simplify(drawn, 0.8), 1)
     const [a, b] = [line[0]!, line.at(-1)!].map(q => { const n = nearest(q, all); return n && n.away <= SNAP ? n.at : null })

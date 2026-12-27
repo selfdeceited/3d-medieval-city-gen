@@ -2,7 +2,9 @@ import { dist, type Pt } from '../core/geom.ts'
 import { hectares } from './brief.ts'
 import type { Plan } from './plan.ts'
 import { areaOf, band, common, crossings, cut, edgeDistance, inShape, join, lengthOf, pieces, stretches, walkLine } from './poly.ts'
-import { isMain, WIDTH } from './roads.ts'
+import { isMain, WIDTH, widthOf } from './roads.ts'
+import { touch } from './avenues.ts'
+import { nearestOn } from './spans.ts'
 import { lonely } from './canals.ts'
 import { hasQuay, shoreGap } from './site.ts'
 
@@ -11,17 +13,17 @@ export function faults(p: Plan): string[] {
   const out: string[] = [], { site, brief, roads } = p, { grid: g } = site, now = p.stages.at(-1) ?? []
   if (!now.length) return ['Города нет']
   const norm = hectares(brief.population), off = p.facts.hectares / norm
-  if (off < 0.75 || off > 1.25) out.push(`Площадь ${p.facts.hectares.toFixed(0)} га вместо ${norm.toFixed(0)}`)
+  if (!brief.outline && (off < 0.75 || off > 1.25)) out.push(`Площадь ${p.facts.hectares.toFixed(0)} га вместо ${norm.toFixed(0)}`)
   const trade = roads.filter(r => r.kind === 'trade')
   if (!trade.length) out.push('Нет въезда')
   if (brief.entries && trade.length < brief.entries && !p.issues.some(i => i.what === 'entry')) out.push(`Въездов ${trade.length} вместо ${brief.entries}`)
   // Every road leads to the market, or to a part over the sea, through the roads it joins.
-  const market = p.market, open = roads.filter(isMain), roots = p.anchors.roots.slice(1), reached = new Set(open.filter(r => inShape(r.line.at(-1)!, [market]) || edgeDistance(r.line.at(-1)!, [market]) < 1 || roots.some(n => dist(n.at, r.line.at(-1)!) < 1)))
-  for (let more = true; more;) { more = false; for (const r of open) if (!reached.has(r) && [...reached].some(o => edgeOf(r.line.at(-1)!, o.line) < 1)) { reached.add(r); more = true } }
+  const market = p.market, open = roads.filter(isMain), roots = p.anchors.roots.slice(1), reached = new Set(open.filter(r => inShape(r.line.at(-1)!, [market]) || edgeDistance(r.line.at(-1)!, [market]) < 1 || roots.some(n => dist(n.at, r.line.at(-1)!) < 1) || (r.kind === 'avenue' && (crossings(r.line, market, true).length > 0 || edgeDistance(nearestOn(p.anchors.market, r.line), [market]) < 12))))
+  for (let more = true; more;) { more = false; for (const r of open) if (!reached.has(r) && [...reached].some(o => edgeOf(r.line.at(-1)!, o.line) < 1 || (r.kind === 'avenue' && touch(r.line, o.line)))) { reached.add(r); more = true } }
   if (reached.size < open.length) out.push(`Дорог без связи с рынком: ${open.length - reached.size}`)
   if (p.ferries.length < roots.length) out.push('Часть города за водой без переправы')
   for (const n of p.nuclei) if (!inShape(n.at, now)) out.push(`Точка роста вне города: ${n.kind}`)
-  for (const s of pieces(now)) if (!p.nuclei.some(n => inShape(n.at, [s[0]!]))) out.push('Часть города без точки роста')
+  if (!brief.outline) for (const s of pieces(now)) if (!p.nuclei.some(n => inShape(n.at, [s[0]!]))) out.push('Часть города без точки роста')
   for (const f of p.ferries) if (walkLine(f.line, 10).slice(2, -2).some(q => g.read(site.sea, q) > 4)) out.push('Переправа по суше')
   for (const r of open) for (const q of walkLine(r.line, 5)) {
     if (g.read(site.sea, q) < 0 && !p.bridges.some(b => edgeOf(q, b.line) < b.width + 6)) { out.push(`Дорога в море у ${q.map(Math.round).join()}`); break }
@@ -43,10 +45,10 @@ export function faults(p: Plan): string[] {
     if (p.stages.length < brief.epochs) out.push('Потеряна эпоха роста')
     // In a hamlet, or around several small parts, the first wall was a fence around a few yards.
     const old = Math.max(0, ...p.stages.slice(0, -1).flat().map(r => (site.isles.length ? stretches(r, q => shoreGap(site, q) > 25, true).reduce((s, l) => s + lengthOf(l), 0) : lengthOf(r, true))))
-    if (brief.walls !== 'none' && brief.population >= 1000 && old > 6 * Math.min(110, 0.28 * site.R) && !p.rings.length) out.push('Не видно прежней стены')
+    if (!brief.outline && brief.walls !== 'none' && brief.population >= 1000 && old > 6 * Math.min(110, 0.28 * site.R) && !p.rings.length) out.push('Не видно прежней стены')
   }
   const inTown = p.districts.filter(d => d.kind !== 'suburb'), sum = inTown.reduce((s, d) => s + d.area, 0), river = site.banks
-  const cover = join(...inTown.map(d => d.shape), [market], ...p.squares.map(s => [s]), p.castle ? [p.castle] : [], river, ...roads.map(r => band(r.line, WIDTH[r.kind] + 1, true)), ...p.rings.map(r => band(r, WIDTH.ring + 1, true)))
+  const cover = join(...inTown.map(d => d.shape), [market], ...p.squares.map(s => [s]), p.castle ? [p.castle] : [], river, ...roads.map(r => band(r.line, widthOf(r) + 1, true)), ...p.rings.map(r => band(r, WIDTH.ring + 1, true)))
   const bare = areaOf(cut(now, cover)) / areaOf(now)
   if (bare > 0.004) out.push(`Без района ${(bare * 100).toFixed(1)}% города`)
   if (areaOf(join(...p.districts.map(d => d.shape))) < 0.999 * p.districts.reduce((s, d) => s + d.area, 0)) out.push('Районы накладываются')
