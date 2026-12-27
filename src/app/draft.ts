@@ -43,7 +43,7 @@ export function edit({ shown, picture, send, selected, focus }: Host): Editor {
 
   const say = (text: string, bad = false) => { note.textContent = text; note.classList.toggle('bad', bad) }
   /** Metres in a pixel of the screen. */
-  const unit = () => (2 * view) / (picture.clientWidth || 700)
+  const unit = () => (2 * view) / (canvas.getBoundingClientRect().width || 700)
   const inside = (v: number) => Math.max(-view, Math.min(view, v))
   const point = (e: PointerEvent | MouseEvent): Pt => { const b = canvas.getBoundingClientRect(); return [Math.round(inside(((e.clientX - b.left) / b.width) * 2 * view - view)), Math.round(inside(view - ((e.clientY - b.top) / b.height) * 2 * view))] }
   const visible = (p: Pt) => Math.max(Math.abs(p[0]), Math.abs(p[1])) < view * 0.985
@@ -200,7 +200,8 @@ export function edit({ shown, picture, send, selected, focus }: Host): Editor {
   /** Houses and lanes lie over the districts, so everything under the pointer counts. */
   function quarterAt(e: MouseEvent): string | null { for (const o of document.elementsFromPoint(e.clientX, e.clientY)) { const id = (o as SVGElement).dataset?.district; if (id) return id } return null }
   const size = new ResizeObserver(() => { if (!busy) draw() })
-  size.observe(picture)
+  // It grows when the user looks closer, and the handles keep their size.
+  size.observe(canvas)
   draw()
   lit()
   panel()

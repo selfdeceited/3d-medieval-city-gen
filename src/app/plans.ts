@@ -8,6 +8,7 @@ import { edit, type Editor } from './draft.ts'
 import { el, plural } from './form.ts'
 import { chat } from './chat.ts'
 import { link, savedTown, saveTown } from './link.ts'
+import { Lens } from './lens.ts'
 import { Marks } from './marks.ts'
 import type { EditorAnswer, EditorAsk } from '../core/remote.ts'
 import type { Job, MarksAnswer, PlanAnswer, Shown } from './plans.worker.ts'
@@ -96,6 +97,7 @@ const marks = new Marks({
   place: ([x, y]) => { const b = paper(); return b && shown ? [b.left + ((x + shown.view) / (2 * shown.view)) * b.width, b.top + ((shown.view - y) / (2 * shown.view)) * b.height] : null },
   changed: on => document.body.classList.toggle('marking', on),
 })
+const lens = new Lens(() => marks.draw())
 addEventListener('scroll', () => marks.draw(), { passive: true })
 addEventListener('resize', () => marks.draw())
 new ResizeObserver(() => marks.draw()).observe(one)
@@ -137,6 +139,7 @@ async function showSheet(mine: number): Promise<void> {
 function enter(draft: Draft | null, seed: number | null): void {
   marks.toggle(false)
   marks.clear()
+  lens.reset()
   open = draft; chosen = seed; past = []; pick = { key: null, focus: false }
   form()
   void show()
@@ -172,6 +175,8 @@ async function showOne(mine: number): Promise<void> {
   const known = townOf(), go = el('a', { className: 'button primary', id: 'to-3d', href: `/#${new URLSearchParams(open?.town ? { town: open.town } : { plan: JSON.stringify(a.settled), name: open ? name : known ? known.name : name })}` }, 'Открыть в 3D')
   const about = el('div', { className: 'about' }, steps, el('h2', {}, name), go)
   one.replaceChildren(picture, about)
+  // Close enough to see single houses and yards.
+  lens.hold(picture, Math.max(4, a.view / 45))
   marks.draw()
   const hand = editor = edit({ shown: a, picture, selected: pick.key, focus: pick.focus, send: (e, keep) => alter(a, e, keep) })
   about.append(hand.note, hand.place, hand.tools,
@@ -338,15 +343,18 @@ async function marked(): Promise<string> {
 async function look(): Promise<EditorAnswer> {
   if (!shown) return { text: `${await about()}\nНа экране лист вариантов, пометок нет. Чтобы рисовать, нужно открыть один план.` }
   const { large, view } = shown, side = 1280, svg = new DOMParser().parseFromString(large, 'image/svg+xml').documentElement, canvas = el('canvas', { width: side, height: side }), ctx = canvas.getContext('2d')!, img = new Image()
+  const box = svg.getAttribute('viewBox')!.split(/[ ,]+/).map(Number) as [number, number, number, number], seen = lens.part
+  svg.setAttribute('viewBox', [box[0] + box[2] * seen.x, box[1] + box[3] * seen.y, box[2] * seen.size, box[3] * seen.size].join(' '))
   svg.setAttribute('width', String(side)); svg.setAttribute('height', String(side))
   img.src = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }))
   try { await img.decode() } finally { URL.revokeObjectURL(img.src) }
+  const x0 = view * (2 * seen.x - 1), y1 = view * (1 - 2 * seen.y), wide = 2 * view * seen.size
   ctx.fillStyle = '#e4e0c4'
   ctx.fillRect(0, 0, side, side)
   ctx.drawImage(img, 0, 0, side, side)
-  marks.paint(ctx, ([x, y]) => [((x + view) / (2 * view)) * side, ((view - y) / (2 * view)) * side], 1.2)
+  marks.paint(ctx, ([x, y]) => [((x - x0) / wide) * side, ((y1 - y) / wide) * side], 1.2)
   const text = await about()
-  return { text: `${text}\nКартинка: квадрат от [${-Math.round(view)}, ${-Math.round(view)}] до [${Math.round(view)}, ${Math.round(view)}] м.${marks.list.length ? '' : ' Пометок на экране нет.'}`, image: canvas.toDataURL('image/jpeg', 0.86).split(',')[1]! }
+  return { text: `${text}\nКартинка: ${lens.zoom > 1 ? 'часть плана, которую приблизил пользователь, ' : ''}квадрат от [${Math.round(x0)}, ${Math.round(y1 - wide)}] до [${Math.round(x0 + wide)}, ${Math.round(y1)}] м.${marks.list.length ? '' : ' Пометок на экране нет.'}`, image: canvas.toDataURL('image/jpeg', 0.86).split(',')[1]! }
 }
 // The plan gives way to the answers, so that they never hide what has just changed.
 new ResizeObserver(([e]) => document.body.style.setProperty('--chat', `${Math.ceil(e!.contentRect.height)}px`)).observe($('#chat'))

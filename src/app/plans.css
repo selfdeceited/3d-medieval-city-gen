@@ -68,7 +68,14 @@ main { padding: 22px; min-width: 0; }
 .kinds button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .icon { width: 16px; height: 16px; flex: none; }
 .icon path { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
-.picture.editing { user-select: none; }
+.picture.editing { user-select: none; position: relative; }
+.picture.editing > svg { position: absolute; max-width: none; }
+.picture.near { cursor: grab; }
+.picture.dragged, .picture.dragged * { cursor: grabbing !important; }
+.zoom { position: absolute; right: 12px; top: 12px; display: grid; grid-template-columns: 38px 38px; gap: 6px; }
+.zoom button { padding: 0; height: 38px; font-size: 20px; line-height: 1; }
+.zoom #zoom-all { grid-column: 1 / -1; font-size: 12px; height: 30px; }
+.zoom button:disabled { opacity: .5; }
 .picture.adding svg { cursor: crosshair; }
 .picture[aria-busy] svg { opacity: .75; cursor: progress; }
 .handle { cursor: grab; outline: none; touch-action: none; }
