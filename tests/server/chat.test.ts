@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ChatEvent, ChatMessage } from '../../src/core/remote.ts'
+import { briefOf } from '../../src/server/calls.ts'
 import { chatRoute, findClaude } from '../../src/server/chat.ts'
 
 /** Stands for Claude Code: writes down how it was called and answers by the first word of the message. */
@@ -23,6 +24,7 @@ ev({ type: 'content_block_start', content_block: { type: 'text' } })
 words('Строю. ')
 if (what === 'wait') await new Promise(ok => setTimeout(ok, 20000))
 ev({ type: 'content_block_start', content_block: { type: 'tool_use', id: 'a', name: 'mcp__city__make_towns' } })
+say({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'a', name: 'mcp__city__make_towns', input: { name: 'Порт', variants: 2 } }] } })
 say({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'a', content: [{ type: 'text', text: 't1' }, { type: 'image', source: { data: 'QUJD' } }] }] } })
 ev({ type: 'content_block_start', content_block: { type: 'text' } })
 words('Готово.')
@@ -46,8 +48,19 @@ const events = async (r: Response) => (await r.text()).trim().split('\n').map(l 
 const calls = async () => (await readFile(join(folder, 'calls'), 'utf8')).trim().split('\n').filter(Boolean).map(l => JSON.parse(l) as { args: string[]; text: string; cwd: string; ours: string | null })
 
 describe('messages from the editor', () => {
-  it('streams words, steps and pictures', async () => {
-    expect(await events(await post({ text: 'строй' }))).toEqual([{ text: 'Строю. ' }, { step: 'Строю варианты' }, { picture: 'QUJD' }, { text: '\n\n' }, { text: 'Готово.' }, { done: true }])
+  it('streams words, commands and pictures', async () => {
+    expect(await events(await post({ text: 'строй' }))).toEqual([{ text: 'Строю. ' }, { call: { id: 'a', name: 'make_towns', title: 'Строю варианты' } }, { input: { id: 'a', brief: '«Порт»; вариантов: 2', args: '{\n "name": "Порт",\n "variants": 2\n}' } }, { result: { id: 'a', ok: true, text: 't1' } }, { picture: 'QUJD' }, { text: '\n\n' }, { text: 'Готово.' }, { done: true }])
+  })
+
+  it('says what exactly a command was asked for', () => {
+    expect(briefOf('change_editor', { streets: [{ do: 'lay', line: [[0, 0], [9, 9]] }, { do: 'level', at: [1, 2] }], hour: 18 })).toBe('новая улица; убрать лестницу; 18 ч')
+    expect(briefOf('change_editor', { houses: [{ house: 12, set: { floors: 3, roofColour: null } }] })).toBe('дом #12: floors = 3, roofColour = обычное')
+    expect(briefOf('change_town', { town: 't1', edits: [{ do: 'add', kind: 'street' }, { do: 'set', key: 'river:0', to: { width: 20 } }] })).toBe('добавить: улица; river:0: width = 20')
+    expect(briefOf('change_town', { edits: Array.from({ length: 6 }, (_, i) => ({ do: 'remove', key: `hill:${i}` })) })).toBe('убрать: hill:0; убрать: hill:1; убрать: hill:2 и ещё 3')
+    expect(briefOf('look_at_screen', {})).toBe('')
+    // The model may send anything.
+    for (const odd of [null, 5, 'x', [], { edits: 7 }, { edits: [null, { to: 3 }] }, { houses: [{}], things: [1], options: [] }]) for (const n of ['change_town', 'change_editor', 'show_in_editor', 'find_buildings', 'make_towns']) expect(typeof briefOf(n, odd)).toBe('string')
+    expect(briefOf('open_in_editor', { town: 'x'.repeat(900) }).length).toBeLessThanOrEqual(160)
   })
 
   it('gives the town commands and nothing else', async () => {

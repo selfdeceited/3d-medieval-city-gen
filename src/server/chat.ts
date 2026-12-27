@@ -4,6 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { homedir, tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import type { ChatEvent, ChatMessage } from '../core/remote.ts'
+import { briefOf, titleOf } from './calls.ts'
 import { BodyError, readJson, rejectForeign, reply } from './guard.ts'
 
 const MOST = 4000, PATIENCE = 15 * 60_000, AT_ONCE = 3
@@ -17,11 +18,6 @@ a line from street to street, "connect", "a road like this" is a new street alon
 Stairs in a street that are not wanted: streets level at a point of that flight. Steps at the door of a house belong to the house. A house in the way: streets raze. A ring means what is inside it.
 Do all marks in one call where you can. Afterwards look at the returned picture; if the result misses the drawing, correct it once. Answer mark by mark, with the numbers of the user.
 Look before you change only when you need numbers you do not have. Ask only when guesses would differ a lot. You cannot delete towns, read files or go online; say so when asked.`
-/** What the user sees while a command runs. */
-const STEPS: Record<string, string> = {
-  make_towns: 'Строю варианты', look_at_towns: 'Смотрю план', change_town: 'Меняю план', undo_town: 'Отменяю правку плана', list_towns: 'Смотрю список городов', open_in_editor: 'Открываю город в 3D',
-  look_at_screen: 'Смотрю на экран и пометки', editor_state: 'Смотрю, что открыто', find_buildings: 'Ищу здания', change_editor: 'Меняю вид города', show_in_editor: 'Навожу камеру', undo_in_editor: 'Отменяю изменение вида',
-}
 /** Marks of a Claude Code session that this server may itself run in. */
 const OURS = /^(CLAUDECODE|CLAUDE_PID|CLAUDE_EFFORT|CLAUDE_AGENT_SDK_VERSION|CLAUDE_CODE_(CHILD_.*|SESSION_.*|MESSAGING_.*|ENTRYPOINT|EXECPATH|EMIT_.*|ARTIFACT|STARTER_.*))$/
 
@@ -42,8 +38,9 @@ const FAULTS: [RegExp, string][] = [
 ]
 const explained = (t: string) => FAULTS.find(([k]) => k.test(t))?.[1] ?? `Claude остановился с ошибкой. ${t.trim().slice(0, 300)}`
 
-interface Block { type: string; id?: string; name?: string; tool_use_id?: string; content?: unknown; source?: { data?: string } }
+interface Block { type: string; id?: string; name?: string; tool_use_id?: string; input?: unknown; is_error?: boolean; content?: unknown; text?: string; source?: { data?: string } }
 interface Line { type: string; is_error?: boolean; result?: string; errors?: string[]; event?: { type: string; content_block?: Block; delta?: { type: string; text?: string } }; message?: { content?: Block[] | string } }
+const plain = (name: string) => name.replace(/^mcp__city__/, ''), cut = (t: string, most: number) => (t.length > most ? `${t.slice(0, most - 1)}…` : t)
 /** Turns the lines of the program into what the page shows. */
 export function reader(say: (e: ChatEvent) => void): (l: Line) => string | null {
   const calls = new Map<string, string>()
@@ -53,12 +50,16 @@ export function reader(say: (e: ChatEvent) => void): (l: Line) => string | null 
     if (l.type === 'stream_event') {
       const { type, content_block: b, delta } = l.event!
       if (type === 'content_block_start' && b?.type === 'tool_use') {
-        const name = b.name!.replace(/^mcp__city__/, '')
+        const name = plain(b.name!)
         calls.set(b.id!, name)
-        say({ step: STEPS[name] ?? name })
+        say({ call: { id: b.id!, name, title: titleOf(name) } })
       } else if (type === 'content_block_start' && b?.type === 'text' && spoke) say({ text: '\n\n' })
       else if (type === 'content_block_delta' && delta?.type === 'text_delta' && delta.text) { spoke = true; say({ text: delta.text }) }
+    } else if (l.type === 'assistant') {
+      // The input is whole only here; before it comes in pieces.
+      for (const b of blocks) if (b.type === 'tool_use' && calls.has(b.id!)) say({ input: { id: b.id!, brief: briefOf(calls.get(b.id!)!, b.input), args: cut(JSON.stringify(b.input ?? {}, null, 1), 2000) } })
     } else if (l.type === 'user') {
+      for (const b of blocks) if (b.type === 'tool_result' && calls.has(b.tool_use_id ?? '')) say({ result: { id: b.tool_use_id!, ok: !b.is_error, text: cut(typeof b.content === 'string' ? b.content : Array.isArray(b.content) ? (b.content as Block[]).map(p => p.text ?? '').filter(Boolean).join('\n') : '', 1200) } })
       // The user does not see new towns otherwise; all else changes on the page itself.
       for (const b of blocks) if (calls.get(b.tool_use_id ?? '') === 'make_towns' && Array.isArray(b.content)) for (const p of b.content as Block[]) if (p.type === 'image' && p.source?.data) say({ picture: p.source.data })
     } else if (l.type === 'result' && l.is_error) return l.result || l.errors?.join(' ') || 'Причина неизвестна.'

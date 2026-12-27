@@ -813,10 +813,14 @@ await Promise.all([
       await page.evaluate(() => document.querySelectorAll('details').forEach(d => { d.open = true }))
       await page.click('#kinds [data-kind=tavern]')
       await page.waitForFunction(() => !window.scene.flight)
-      play = async m => { const id = Number(/здание #(\d+)/.exec(m.about)[1]); return [{ step: 'Меняю вид города' }, { text: `**Готово**, ${await call(m.tab, 'change_editor', { houses: [{ house: id, set: { roofColour: '#2244cc' } }] })}` }, { text: '\n\n[чужая](https://example.com/) [план](/plan.html) <img src=x>' }, { done: true }] }
+      play = async m => { const id = Number(/здание #(\d+)/.exec(m.about)[1]); return [{ call: { id: 'c1', name: 'change_editor', title: 'Меняю вид города' } }, { input: { id: 'c1', brief: 'дом #1: <b>крыша</b>', args: '{"houses": []}' } }, { result: { id: 'c1', ok: true, text: 'Сделано' } }, { call: { id: 'c2', name: 'look_at_screen', title: 'Смотрю на экран' } }, { result: { id: 'c2', ok: false, text: 'Нет страницы' } }, { text: `**Готово**, ${await call(m.tab, 'change_editor', { houses: [{ house: id, set: { roofColour: '#2244cc' } }] })}` }, { text: '\n\n[чужая](https://example.com/) [план](/plan.html) <img src=x>' }, { done: true }] }
       await write('Этому дому синюю крышу'); await free()
       check('chat: a selected house is changed by words', sent[0].fresh && /таверна/.test(sent[0].about) && await page.evaluate(() => Object.values(window.engine.edits.houses).map(h => h.roofColour).join()) === '#2244cc', sent[0].about.replaceAll('\n', ' '))
       check('chat: the answer is text with own links only', await page.evaluate(() => { const e = [...document.querySelectorAll('.said')].at(-1); return !!e.querySelector('b') && !e.querySelector('img') && [...e.querySelectorAll('a')].map(a => new URL(a.href).pathname).join() === '/plan.html' && e.textContent.includes('чужая') && e.textContent.includes('<img src=x>') }))
+      const calls = () => page.evaluate(() => [...document.querySelectorAll('.call')].map(e => `${e.dataset.state} ${e.querySelector('code').textContent} ${e.querySelector('.what').textContent}`).join('|'))
+      check('chat: every command has its line', await calls() === 'ok change_editor Меняю вид города: дом #1: <b>крыша</b>|bad look_at_screen Смотрю на экран', await calls())
+      await page.locator('.call summary').first().click()
+      check('chat: a line opens to the request and the answer', await page.locator('.call pre').first().isVisible() && /houses/.test(await page.locator('.call .more').first().textContent()) && /Сделано/.test(await page.locator('.call .more').first().textContent()))
       await page.screenshot({ path: `${out}/chat.png` })
       await page.fill('#chat textarea', ''); await page.focus('#chat textarea'); await page.keyboard.type('pc')
       check('chat: letters do not start the photo mode', !await page.evaluate(() => document.body.classList.contains('photo')) && await page.inputValue('#chat textarea') === 'pc')
@@ -832,7 +836,7 @@ await Promise.all([
       page.once('dialog', d => d.accept())
       await page.goto(`${base}plan.html?site=mouth&population=1500&from=5&seed=6`)
       await page.waitForFunction(() => document.body.dataset.ready === 'yes', null, { timeout: 40000 })
-      check('chat: the talk goes over to the other page', await page.locator('.said').count() >= 5)
+      check('chat: the talk goes over to the other page', await page.locator('.said').count() >= 5 && await page.locator('.call').count() === 2)
       const facts = () => page.evaluate(() => document.querySelector('.about dl').textContent), was = await facts()
       play = async m => { const town = /город (t\d+)/.exec(m.about)[1]; made.push(town); return [{ text: await call(m.tab, 'change_town', { town, edits: [{ do: 'town', to: { density: 1.6 } }] }) }, { done: true }] }
       await write('Сделай плотнее'); await free()

@@ -17,5 +17,7 @@ export type EditorAnswer = { text: string; image?: string } | { error: string }
 
 /** A message from a page to Claude. `chat` is the number of the conversation, `about` tells what is open on the page. */
 export interface ChatMessage { chat: string; tab: string; text: string; about: string; /** The first one of its conversation. */ fresh: boolean }
+/** A command of Claude: begins, gets its input, ends. All three have the same `id`. */
+export type CallEvent = { call: { id: string; name: string; title: string } } | { input: { id: string; brief: string; args: string } } | { result: { id: string; ok: boolean; text: string } }
 /** One line of the answer. `picture` is a JPEG in base64. */
-export type ChatEvent = { text: string } | { step: string } | { picture: string } | { done: true } | { error: string }
+export type ChatEvent = { text: string } | CallEvent | { picture: string } | { done: true } | { error: string }
