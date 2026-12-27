@@ -29,7 +29,7 @@ export function mapOf(p: Plan, name: string, w: Fabric = weave(p)): OwnMap {
     districts: p.districts.map(d => ({ name: `${TITLES[d.kind]} ${d.id}`, ward: d.ward, ring: pieces(d.shape).sort((a, b) => areaOf(b) - areaOf(a))[0]![0]! })),
     given: {
       roles: w.houses.map(h => h.role), fronts: w.houses.map(h => h.front), homes: w.houses.map(h => id.get(h.district) ?? -1),
-      lanes: [...p.roads.filter(r => !isMain(r)).map(r => ({ pts: r.line, width: WIDTH[r.kind], foot: r.kind === 'lane' })), ...w.lanes.map(l => ({ pts: l.line, width: l.width, foot: true }))],
+      lanes: [...p.roads.filter(r => !isMain(r)).map(r => ({ pts: r.line, width: WIDTH[r.kind], foot: r.kind === 'lane' })), ...w.lanes.map(l => ({ pts: l.line, width: l.width, foot: !l.own || l.width < 5 }))],
       yards: w.yards.filter(y => signedArea(y.ring) - y.houses.reduce((s, h) => s + signedArea(w.houses[h]!.ring), 0) > 25).map(y => y.ring), closes: w.closes, fences: fencesOf(w),
       circuits: [...(castle ? [castle] : []), ...circuitsOf(p)], bridges: p.bridges.map(b => ({ path: b.line, width: b.width, kind: 'road' })), piers, citadel: p.castle, centre: p.anchors.market, land,
     },

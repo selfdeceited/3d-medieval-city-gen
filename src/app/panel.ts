@@ -196,10 +196,10 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
       if (focused) found.querySelector<HTMLElement>(`[data-kind=${focused}]`)?.focus()
     },
     edits: e => {
-      const { houses, districts, places } = countEdits(e)
+      const { houses, districts, places, streets } = countEdits(e)
       things.edits(e)
-      editText.textContent = `Изменено: ${[houses ? plural(houses, 'здание', 'здания', 'зданий') : '', districts ? plural(districts, 'квартал', 'квартала', 'кварталов') : '', places ? `предметы в ${plural(places, 'месте', 'местах', 'местах')}` : ''].filter(Boolean).join(', ')}`
-      editLine.hidden = !houses && !districts && !places
+      editText.textContent = `Изменено: ${[houses ? plural(houses, 'здание', 'здания', 'зданий') : '', districts ? plural(districts, 'квартал', 'квартала', 'кварталов') : '', places ? `предметы в ${plural(places, 'месте', 'местах', 'местах')}` : '', streets ? `улицы: ${plural(streets, 'правка', 'правки', 'правок')}` : ''].filter(Boolean).join(', ')}`
+      editLine.hidden = !houses && !districts && !places && !streets
     },
   }
 }

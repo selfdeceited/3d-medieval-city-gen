@@ -105,7 +105,7 @@ interface Pad { ring: Ring; hold: number; skirt: number; house?: boolean }
 function padsOf(city: City, cell: number): Pad[] {
   const circle = ([x, y]: Pt, r: number): Ring => Array.from({ length: 10 }, (_, i): Pt => [x + Math.cos(i * 0.6283) * r, y + Math.sin(i * 0.6283) * r])
   return [
-    ...city.houses.map((h): Pad => (h.role === 'house' ? { ring: h.ring, hold: 0.95, skirt: Math.max(3, cell * 0.8), house: true } : { ring: h.ring, hold: 1, skirt: 6 })),
+    ...city.houses.filter(h => !h.gone).map((h): Pad => (h.role === 'house' ? { ring: h.ring, hold: 0.95, skirt: Math.max(3, cell * 0.8), house: true } : { ring: h.ring, hold: 1, skirt: 6 })),
     ...city.squares.map((ring): Pad => ({ ring, hold: 1, skirt: 9 })),
     ...city.circuits.flatMap(c => c.gates).map((g): Pad => ({ ring: circle(g.pos, g.roadWidth / 2 + 6), hold: 1, skirt: 12 })),
     ...(city.citadel ? [{ ring: city.citadel, hold: 1, skirt: 7 }] : []),

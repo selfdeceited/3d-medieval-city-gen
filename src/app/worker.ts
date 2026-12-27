@@ -10,6 +10,8 @@ import type { City } from '../core/city.ts'
 import { linear } from '../core/colour.ts'
 import { dist, lerp, outward, sub, unit } from '../core/geom.ts'
 import { flowOf } from '../core/water.ts'
+import { relaid } from '../core/relay.ts'
+import { stairsOf } from '../core/stairs.ts'
 import { prepareGround, type GroundGrid } from '../core/ground.ts'
 import { interpret } from '../core/interpret.ts'
 import type { MeshPart } from '../core/mesh.ts'
@@ -25,7 +27,7 @@ const WHOLE_MAP = 2048
 const TOWN_MASK = 2048
 const WHOLE_MASK = 1024
 let first: Ask, second: Ask, tiles: Promise<Uint8Array>
-interface Current { city: City; grid: GroundGrid; last: Built | null; masks: Promise<[StreetMask, StreetMask]>; trunks: ReturnType<typeof trunksOf>; layer: ThingLayer | null; guide: Guide | null; layerKey: string; laid: string }
+interface Current { /** The map as it was opened. */ base: City; /** The changes of its streets that `city` has. */ relaid: string; city: City; grid: GroundGrid; last: Built | null; masks: Promise<[StreetMask, StreetMask]>; trunks: ReturnType<typeof trunksOf>; layer: ThingLayer | null; guide: Guide | null; layerKey: string; laid: string }
 let current: Current | null = null
 const send = (r: Response, transfer: Transferable[] = []) => self.postMessage(r, { transfer })
 
@@ -46,7 +48,7 @@ function load(id: number, name: string, text: string): void {
   // The grid is rounded up to whole cells; paint and plant right up to its edge.
   city.extent = { minX: grid.x0, minY: grid.y0, maxX: grid.x0 + (grid.nx - 1) * grid.cell, maxY: grid.y0 + (grid.ny - 1) * grid.cell }
   // Assigned only after everything succeeded, so a bad file leaves the previous city usable.
-  current = { city, grid, last: null, masks: masksOf(city, grid), trunks: [], layer: null, guide: null, layerKey: '', laid: '' }
+  current = { base: city, relaid: '', city, grid, last: null, masks: masksOf(city, grid), trunks: [], layer: null, guide: null, layerKey: '', laid: '' }
   const reach = city.houses.map(h => dist(h.centre, city.centre)).sort((a, b) => a - b)
   const { shore: _, ...shape } = grid, flow = city.rivers.length ? flowOf(city, grid) : null
   send({
@@ -59,6 +61,10 @@ function load(id: number, name: string, text: string): void {
         return { ring: h.ring, centre: h.centre, door: lerp(a, b, 0.5), front: outward(a, b), district: h.district, role: h.role }
       }),
       spots: spotsOf(city),
+      land: {
+        streets: [...city.roads, ...(city.given?.lanes ?? [])], main: city.roads.length, rivers: city.rivers, water: city.water, bridges: city.bridges.map(b => ({ pts: b.path, width: b.width })), citadel: city.citadel,
+        walls: city.circuits.flatMap(c => c.spans.map(s => ({ pts: s, width: c.width }))), fences: (city.given?.fences ?? []).map(f => f.pts),
+      },
       lanterns: city.circuits.flatMap(c => c.gates).flatMap(g => { const f = new Frame(g.pos, g.dir), y = g.roadWidth / 2 + 0.9; return [y, -y].map(s => { const [a, b] = f.pt(4.6, s); return { x: a, y: b, z: 3.9 } }) }),
     },
   })
@@ -88,7 +94,14 @@ async function build(m: Extract<Request, { type: 'build' }>): Promise<void> {
 }
 
 async function buildModels({ id, options, edits, paint, fresh, tiled }: Extract<Request, { type: 'build' }>, mine: Current): Promise<void> {
-  const start = performance.now(), { city, grid, last, masks } = mine
+  const start = performance.now(), streets = edits.streets ? JSON.stringify(edits.streets) : ''
+  if (streets !== mine.relaid) {
+    const { ways } = mine.city.given?.lanes ? { ways: mine.city.given.lanes } : { ways: mine.city.own }, built = mine.city.buildings, city = relaid(mine.base, edits.streets)
+    Object.assign(mine, { city, relaid: streets, last: null, layer: null, guide: null, layerKey: '', laid: '' })
+    // Stairs alone change nothing in the masks.
+    if (JSON.stringify(ways) !== JSON.stringify(city.given?.lanes ?? city.own) || built.length !== city.buildings.length) mine.masks = masksOf(city, mine.grid)
+  }
+  const { city, grid, last, masks } = mine
   const patch = last && !paint && !fresh ? patchCity(city, last, options, edits) : null
   if (patch) {
     mine.last = patch.built
@@ -104,7 +117,8 @@ async function buildModels({ id, options, edits, paint, fresh, tiled }: Extract<
   if (maps) transfer.push(maps.town, maps.all)
   const pair = fresh ? await masks : null
   const roads = pair && { tiles: tiled ? null : await tiles, town: pair[0], all: pair[1] }
-  send({ type: 'built', id, meshes: { houses, parts, trees }, heights, maps, roads, facts, ms: performance.now() - start }, transfer)
+  const gone = city.houses.filter(h => h.gone).map(h => h.id), flights = stairsOf(city, (x, y) => built.ground.height(x, y), options.roads.stairs)
+  send({ type: 'built', id, meshes: { houses, parts, trees }, heights, maps, roads, facts, gone, flights, ms: performance.now() - start }, transfer)
 }
 
 /** Things for the current look of the city; null when they stay as they are. */
@@ -144,7 +158,7 @@ function helper(port: MessagePort): Ask {
 const townBox = ({ x0, y0, cell, town: [i0, j0, i1, j1] }: GroundGrid): MaskBox => ({ x0: x0 + i0 * cell, y0: y0 + j0 * cell, w: (i1 - i0) * cell, h: (j1 - j0) * cell })
 
 function masksOf(city: City, grid: GroundGrid): Promise<[StreetMask, StreetMask]> {
-  const { x0, y0, cell, nx, ny } = grid, { roads, buildings, circuits, walls, greens, squares } = city, source = { roads, buildings, circuits, walls, greens, squares, ...(city.given ? { lanes: city.given.lanes } : {}) }
+  const { x0, y0, cell, nx, ny } = grid, { roads, buildings, circuits, walls, greens, squares } = city, source = { roads, buildings, circuits, walls, greens, squares, ...(city.given ? { lanes: city.given.lanes } : {}), ...(city.own ? { own: city.own } : {}) }
   const both = Promise.all([
     first<StreetMask>({ type: 'mask', city: source, box: townBox(grid), most: TOWN_MASK }),
     second<StreetMask>({ type: 'mask', city: source, box: { x0, y0, w: (nx - 1) * cell, h: (ny - 1) * cell }, most: WHOLE_MASK }),

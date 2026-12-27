@@ -12,11 +12,15 @@ The first lines of a message, in <page>, come from the page: what is open and wh
 The plan of a town (streets, walls, squares, bridges, districts) is changed with change_town, new towns are made with make_towns. The look in 3D (style, colours, materials, weather, hour, houses, things) is changed with change_editor. District numbers of the two differ: look_at_towns has those of the plan, editor_state those of 3D; coordinates are the same in both.
 On the 3D page a changed plan is seen only after open_in_editor. If it refuses because of unsaved edits, tell the user and ask; use discard only after a clear yes.
 On the plan page do not use editor commands. A changed town is redrawn there by itself; new towns are shown to the user as a picture, so give a link to each: [вариант 1](/plan.html?town=t1). A link to 3D is [в 3D](/#town=t1).
+The user can draw numbered marks over the page; <page> then tells what lies under each. If it lists marks that belong to the message, call look_at_screen first, look at the drawing, and do what each number asks:
+a line from street to street, "connect", "a road like this" is a new street along the points of the mark: on the 3D page change_editor with streets lay, on the plan page change_town with add, kind street. A dead end is cured by laying a street from it.
+Stairs in a street that are not wanted: streets level at a point of that flight. Steps at the door of a house belong to the house. A house in the way: streets raze. A ring means what is inside it.
+Do all marks in one call where you can. Afterwards look at the returned picture; if the result misses the drawing, correct it once. Answer mark by mark, with the numbers of the user.
 Look before you change only when you need numbers you do not have. Ask only when guesses would differ a lot. You cannot delete towns, read files or go online; say so when asked.`
 /** What the user sees while a command runs. */
 const STEPS: Record<string, string> = {
   make_towns: 'Строю варианты', look_at_towns: 'Смотрю план', change_town: 'Меняю план', undo_town: 'Отменяю правку плана', list_towns: 'Смотрю список городов', open_in_editor: 'Открываю город в 3D',
-  editor_state: 'Смотрю, что открыто', find_buildings: 'Ищу здания', change_editor: 'Меняю вид города', show_in_editor: 'Навожу камеру', undo_in_editor: 'Отменяю изменение вида',
+  look_at_screen: 'Смотрю на экран и пометки', editor_state: 'Смотрю, что открыто', find_buildings: 'Ищу здания', change_editor: 'Меняю вид города', show_in_editor: 'Навожу камеру', undo_in_editor: 'Отменяю изменение вида',
 }
 /** Marks of a Claude Code session that this server may itself run in. */
 const OURS = /^(CLAUDECODE|CLAUDE_PID|CLAUDE_EFFORT|CLAUDE_AGENT_SDK_VERSION|CLAUDE_CODE_(CHILD_.*|SESSION_.*|MESSAGING_.*|ENTRYPOINT|EXECPATH|EMIT_.*|ARTIFACT|STARTER_.*))$/
@@ -110,7 +114,7 @@ export function chatRoute(find: () => string[] | null = findClaude, folder = joi
       const args = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--restricted', '--strict-mcp-config', '--mcp-config', JSON.stringify({ mcpServers: { city } }),
         '--tools', '', '--allowedTools', 'mcp__city', '--disallowedTools', 'mcp__city__remove_town', '--permission-mode', 'dontAsk', '--disable-slash-commands', '--no-chrome', '--effort', 'medium', '--system-prompt', PROMPT]
       // In a prompt "@name" would ask for a file.
-      const whole = `<page>\n${about.slice(0, 6000)}\n</page>\n\n${text}`.replaceAll('@', '@\u200b')
+      const whole = `<page>\n${about.slice(0, 14_000)}\n</page>\n\n${text}`.replaceAll('@', '@\u200b')
       const start = (known: boolean) => run(command, [...args, known ? '--resume' : '--session-id', chat], whole, folder, stop.signal, say)
       let fault = await start(!fresh)
       // The page and the program may disagree on whether the conversation has begun.

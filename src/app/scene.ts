@@ -1,3 +1,4 @@
+import type { Pt3 } from '../core/marks.ts'
 import * as THREE from 'three'
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js'
 import { treeGeometry } from '../build/environment/treeGeometry.ts'
@@ -367,12 +368,28 @@ export class CityScene {
     }
   }
 
+  /** Where a ray meets the bare ground. Much faster than asking every triangle of it. */
+  private soil({ origin: o, direction: d }: THREE.Ray): { point: THREE.Vector3; distance: number } | null {
+    const land = this.terrain, above = (t: number) => { const x = o.x + d.x * t, y = -(o.z + d.z * t); return land!.contains(x, y, 0) ? o.y + d.y * t - land!.height(x, y) : NaN }
+    if (!land) return null
+    let from = 0
+    for (let t = 0; t < 12_000;) {
+      const gap = above(t)
+      if (gap <= 0) { let a = from, b = t; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (above(m) <= 0) b = m; else a = m } return { point: new THREE.Vector3().copy(d).multiplyScalar(b).add(o), distance: b } }
+      from = t
+      // Outside the map the ray may still come in; nothing on it is steeper than 60 degrees.
+      t += Number.isNaN(gap) ? 4 : Math.max(0.3, gap * 0.5)
+      if (d.y > 0 && gap > 400) return null
+    }
+    return null
+  }
+
   /** Map point under a screen position with its height, the direction of sight over the map and the thing in front of it; null over the sky. */
   pick(clientX: number, clientY: number): { at: Pt; z: number; sight: Pt; thing: PlacedThing | null } | null {
     this.root.updateMatrixWorld()
     const box = this.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster()
     ray.setFromCamera(new THREE.Vector2(((clientX - box.left) / box.width) * 2 - 1, 1 - ((clientY - box.top) / box.height) * 2), this.camera)
-    const hit = ray.intersectObjects([...this.city.children.filter(o => o.userData.solid), ...(this.terrain ? [this.terrain.group] : [])], true)[0], near = this.things.hit(ray)
+    const wall = ray.intersectObjects(this.city.children.filter(o => o.userData.solid), true)[0], soil = this.soil(ray.ray), hit = soil && (!wall || soil.distance < wall.distance) ? soil : wall, near = this.things.hit(ray)
     return hit ? { at: [hit.point.x, -hit.point.z], z: hit.point.y, thing: near && near.distance < hit.distance + 0.05 ? near.thing : null, sight: [ray.ray.direction.x, -ray.ray.direction.z] } : null
   }
 
@@ -451,8 +468,17 @@ export class CityScene {
     this.dirty = true
   }
 
+  /** Place of a map point on the canvas, in pixels of the page; null behind the eye. */
+  project([x, y, z]: Pt3): Pt | null {
+    const { clientWidth: w, clientHeight: h } = this.renderer.domElement, v = new THREE.Vector3(x, z, -y)
+    this.camera.updateMatrixWorld()
+    if (v.clone().applyMatrix4(this.camera.matrixWorldInverse).z > -0.1) return null
+    v.project(this.camera)
+    return [((v.x + 1) / 2) * w, ((1 - v.y) / 2) * h]
+  }
+
   /** What the camera sees, without the panels, as JPEG in base64. Works in a tab nobody looks at as well. */
-  snapshot(width = 1280): string {
+  snapshot(width = 1280, over?: (ctx: CanvasRenderingContext2D, place: (p: Pt3) => Pt | null, scale: number) => void): string {
     const { inset } = this, canvas = document.createElement('canvas'), from = this.renderer.domElement
     this.flight = null
     this.setInset(0)
@@ -461,7 +487,9 @@ export class CityScene {
     // Read in the same task: later the drawing may be gone.
     canvas.width = Math.min(width, from.width)
     canvas.height = Math.round((canvas.width * from.height) / from.width)
-    canvas.getContext('2d')!.drawImage(from, 0, 0, canvas.width, canvas.height)
+    const ctx = canvas.getContext('2d')!, k = canvas.width / from.clientWidth
+    ctx.drawImage(from, 0, 0, canvas.width, canvas.height)
+    over?.(ctx, p => { const q = this.project(p); return q && [q[0] * k, q[1] * k] }, Math.max(1, k))
     this.setInset(inset)
     this.dirty = true
     return canvas.toDataURL('image/jpeg', 0.86).split(',')[1]!

@@ -47,7 +47,7 @@ export function buildWonders(city: City, ground: Ground, o: StyleOptions, sink: 
   }
 
   if (kind === 'arcane' && degree > 0.5) {
-    const most = 7, count = Math.ceil(most * grown(degree, 0.5, 1)), tall = city.houses.filter(h => h.role !== 'house')
+    const most = 7, count = Math.ceil(most * grown(degree, 0.5, 1)), tall = city.houses.filter(h => h.role !== 'house' && !h.gone)
     const reach = city.houses.map(h => dist(h.centre, city.centre)).sort((a, b) => a - b)[Math.floor(city.houses.length * 0.8)] ?? 120
     for (let i = 0; i < count; i++) {
       const r = new Rng(o.seed, 93, i), a = i * 2.4 + r.range(0, 0.7), size = r.range(9, 17)

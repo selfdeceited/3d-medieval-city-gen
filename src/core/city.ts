@@ -62,6 +62,8 @@ export interface BuildingEdge {
 
 export interface Building {
   id: number
+  /** Pulled down by the user. The number stays, so that no other house changes. */
+  gone?: true
   ring: Ring
   /** edges[i] describes ring[i] -> ring[i + 1]. */
   edges: BuildingEdge[]
@@ -123,4 +125,8 @@ export interface City extends RawCity {
   citadel: Ring | null
   bridges: Bridge[]
   piers: Line[]
+  /** Streets laid by the user on a map that does not name its side streets. */
+  own?: Line[]
+  /** Points on stairs that the user made a slope again. */
+  plain?: Pt[]
 }

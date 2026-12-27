@@ -144,7 +144,10 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 3px; }
 .hint { position: fixed; left: 24px; bottom: 148px; padding: 4px 10px; border-radius: 6px; background: rgb(27 35 36 / 0.8); transition: opacity 0.6s; pointer-events: none; }
 .hint.gone { opacity: 0; }
 
-body.walking :is(.title, #panel, #card, #hint, #overview, #chat) { display: none; }
+body.walking :is(.title, #panel, #card, #hint, #overview) { display: none; }
+body.walking:not(.marking) #chat:not([data-busy]), body:not(.walking) #mark { display: none; }
+body:has(.marks-bar:not([hidden])) #hint { display: none; }
+body.marking #view { cursor: crosshair; touch-action: none; }
 #photo-tools { display: none; }
 body.photo #photo-tools { min-width: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
 body.photo > :not(#view, .dock, #notice), body.photo .dock :is(#overview, #walk, #photo, #toggle-compass) { display: none !important; }
@@ -226,3 +229,19 @@ legend, .field { color: var(--muted); padding: 0; }
 @media (min-width: 900px) and (max-width: 1180px) { .time { grid-template-columns: auto 110px 44px; } }
 @media (prefers-reduced-motion: reduce) { .hint, body.photo .dock { transition: none; } }
 body.bare > :not(canvas) { display: none !important; }
+
+/* Marks over the city and over a plan. */
+.marks { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; overflow: hidden; }
+.marks path { fill: none; stroke: #ff3b30; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.marks path.halo { stroke: rgb(255 255 255 / 0.85); stroke-width: 7; }
+.marks circle { fill: #ff3b30; stroke: #fff; stroke-width: 2; }
+.marks text { fill: #fff; font: 700 13px system-ui, sans-serif; text-anchor: middle; }
+.marks.sent { opacity: 0.45; }
+.pencil { flex: none; padding: 6px 9px; line-height: 0; align-self: stretch; }
+.pencil svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.pencil[aria-pressed='true'] { background: #ff3b30; border-color: #ff3b30; color: #fff; }
+.marks-bar { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; padding: 6px 8px 6px 14px; background: rgb(27 35 36 / 0.94); border: 1px solid var(--line); border-radius: 10px; }
+.marks-bar[hidden] { display: none; }
+.marks-bar span { flex: 1; min-width: 200px; color: var(--muted); }
+.marks-bar button { padding: 3px 9px; }
+body.photo .marks { display: none; }

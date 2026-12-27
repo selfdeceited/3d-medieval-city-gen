@@ -15,16 +15,16 @@ export class Tabs {
   private sequence = 0
   private clock = 0
 
-  /** The 3D page used last. */
-  private get scene(): [string, Client] | undefined { return [...this.clients].filter(([, c]) => c.page === 'scene').sort(([, a], [, b]) => b.at - a.at)[0] }
-  get open(): boolean { return !!this.scene }
+  /** The 3D page used last, or any page. */
+  private latest(any = false): [string, Client] | undefined { return [...this.clients].filter(([, c]) => any || c.page === 'scene').sort(([, a], [, b]) => b.at - a.at)[0] }
+  get open(): boolean { return !!this.latest() }
 
   private send(c: Client, event: string, data: unknown): void { c.res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`) }
 
   /** `tab` is the page that wants it for itself; without it the page used last is asked. */
   ask(ask: EditorAsk, tab?: string | null): Promise<EditorAnswer> {
-    const own = tab ? this.clients.get(tab) : undefined, to: [string, Client] | undefined = own?.page === 'scene' ? [tab!, own] : this.scene
-    if (!to) return Promise.reject(new NoTabError('Страница 3D не открыта.'))
+    const own = tab ? this.clients.get(tab) : undefined, any = ask.do === 'look', to: [string, Client] | undefined = own && (any || own.page === 'scene') ? [tab!, own] : this.latest(any)
+    if (!to) return Promise.reject(new NoTabError(any ? 'Ни одна страница редактора не открыта.' : 'Страница 3D не открыта.'))
     const id = ++this.sequence
     return new Promise(ok => {
       const late = setTimeout(() => this.settle(id, { error: 'Страница 3D не ответила за две минуты.' }), PATIENCE)

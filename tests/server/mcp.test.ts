@@ -33,8 +33,8 @@ const send = (path: string, headers: Record<string, string>, body?: string) => n
   q.end(body)
 })
 /** A page of the editor that answers with `reply`. */
-async function page(tab: string, reply: (ask: { do: string }) => unknown): Promise<{ asked: string[]; close: () => void }> {
-  const stop = new AbortController(), r = await fetch(`${base}/api/editor?tab=${tab}&page=scene`, { signal: stop.signal }), asked: string[] = []
+async function page(tab: string, reply: (ask: { do: string }) => unknown, kind = 'scene'): Promise<{ asked: string[]; close: () => void }> {
+  const stop = new AbortController(), r = await fetch(`${base}/api/editor?tab=${tab}&page=${kind}`, { signal: stop.signal }), asked: string[] = []
   void (async () => {
     let rest = ''
     for await (const part of r.body!.pipeThrough(new TextDecoderStream())) {
@@ -51,7 +51,7 @@ const small = { site: 'mouth', population: 1200, facing: 'w' }
 describe('towns through MCP', () => {
   it('names its commands and tells how to use them', async () => {
     const { tools } = await client.listTools()
-    expect(tools.map(t => t.name)).toEqual(expect.arrayContaining(['make_towns', 'look_at_towns', 'change_town', 'undo_town', 'open_in_editor', 'change_editor', 'show_in_editor']))
+    expect(tools.map(t => t.name)).toEqual(expect.arrayContaining(['make_towns', 'look_at_towns', 'change_town', 'undo_town', 'open_in_editor', 'change_editor', 'show_in_editor', 'look_at_screen']))
     expect(tools.every(t => t.description && t.annotations)).toBe(true)
     expect(client.getInstructions()).toContain('make_towns')
   })
@@ -162,6 +162,14 @@ describe('the open 3D page', () => {
     await own.close()
     // An answer from a page that was not asked is not taken.
     a.close(); b.close()
+  })
+
+  it('looks at the plan page too, but gives it no other command', async () => {
+    const p = await page('page-pppp', () => ({ text: 'план', image: 'AAAA' }), 'plan')
+    expect(await call('look_at_screen')).toMatchObject({ text: 'план', pictures: 1 })
+    await call('editor_state')
+    expect(p.asked).toEqual(['look'])
+    p.close()
   })
 
   it('does not leave a command waiting when it closes', async () => {

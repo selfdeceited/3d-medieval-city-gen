@@ -1,19 +1,22 @@
 import * as THREE from 'three'
 import { centroid, type Pt } from '../core/geom.ts'
+import { describeMarks, whatIsAt, type Under } from '../core/marks.ts'
 import { CHOICES, PRESETS } from '../core/options.ts'
 import type { EditorAnswer, EditorAsk, Spot } from '../core/remote.ts'
 import { optionTable, restyle, RestyleError, withPreset, type Look } from '../core/restyle.ts'
-import { houseOf, type Thing } from '../core/things.ts'
+import { houseOf, thing, type Thing } from '../core/things.ts'
 import { KINDS, type Kind } from '../core/trades.ts'
 import { WARD_TITLES } from '../core/wards.ts'
 import type { Source } from './cities.ts'
 import type { Engine } from './engine.ts'
 import { link } from './link.ts'
+import type { Marks } from './marks.ts'
 import type { CityScene } from './scene.ts'
 
 export interface RemoteHost {
   engine: Engine
   scene: CityScene
+  marks: Marks
   open: (ask: Extract<EditorAsk, { do: 'open' }>) => Promise<Source>
   unsaved: () => boolean
   hour: { get: () => number; set: (h: number) => void }
@@ -55,6 +58,7 @@ export class Remote {
       if (ask.do === 'find') return { text: this.find(ask) }
       if (ask.do === 'change') return await this.change(ask)
       if (ask.do === 'undo') return await this.undo()
+      if (ask.do === 'look') return this.look()
       return this.show(ask)
     } catch (e) {
       if (!(e instanceof Refusal || e instanceof RestyleError)) console.error(e)
@@ -74,20 +78,38 @@ export class Remote {
     return { text: `Открыт.\n${this.state(false)}`, ...this.picture() }
   }
 
+  /** What marks can point at, as it stands now. */
+  private under(): Under {
+    const { engine, scene } = this.host, { info, facts, edits, flights } = engine, { land, plots } = info!
+    return {
+      streets: [...land.streets, ...(edits.streets?.ways ?? []).map(w => ({ pts: w.line, width: w.width }))], main: land.main, houses: plots, flights, height: (x, y) => scene.ground(x, y),
+      name: id => { const f = facts.get(id); return `${f ? KINDS[f.kind].title.toLowerCase() : 'дом'} #${id}` }, things: scene.things.all.map(t => ({ title: thing(t.kind).title.toLowerCase(), x: t.x, y: t.y })), fences: land.fences, rivers: land.rivers, water: land.water,
+    }
+  }
+  /** The marks on the screen in words, or nothing. */
+  marked(): string { const { list, sent } = this.host.marks; return list.length ? `${sent ? 'Пометки из прошлого сообщения, ещё на экране' : 'Пользователь нарисовал поверх города пометки'}:\n${describeMarks(list, this.under())}` : '' }
+  private look(): EditorAnswer {
+    const { scene, marks, hour, engine } = this.host, { x, y, z } = scene.camera.position, t = scene.controls.target, eye: Pt = [x, -z], at: Pt = [t.x, -t.z], up = y - scene.ground(...eye)
+    const image = scene.snapshot(1280, (ctx, place, k) => marks.paint(ctx, place, k))
+    return { text: `Страница 3D, «${engine.info!.name}», ${hour.get()} ч. Глаз ${round(eye)}, ${Math.round(up)} м над землёй, смотрит на ${round(at)}: ${whatIsAt(at, this.under())}.\n${this.marked() || 'Пометок на экране нет.'}`, image }
+  }
+
   private house(id: number): string {
-    const { info, facts, edits } = this.host.engine, f = facts.get(id)!, p = info!.plots[id]!
+    const { info, facts, edits } = this.host.engine, f = facts.get(id), p = info!.plots[id]!
+    if (!f) return `#${id}  снесён`
     return `#${id}  ${KINDS[f.kind].title.toLowerCase()} (${f.kind}), этажей ${f.floors}, стены ${word(CHOICES.walls, f.walls)}, крыша ${word(CHOICES.roof, f.roof)} ${word(CHOICES.cover, f.cover)}, район ${p.district}, ${round(p.centre)}${edits.houses[id] ? ', есть правка' : ''}`
   }
 
   private state(options: boolean): string {
     const { engine, hour, unsaved } = this.host, info = engine.info!, { edits } = engine, now = JSON.stringify(engine.options), kinds = new Map<Kind, number>(), homes = new Map<number, number>()
     for (const f of engine.facts.values()) kinds.set(f.kind, (kinds.get(f.kind) ?? 0) + 1)
-    for (const p of info.plots) homes.set(p.district, (homes.get(p.district) ?? 0) + 1)
+    for (const p of info.plots) if (!p.gone) homes.set(p.district, (homes.get(p.district) ?? 0) + 1)
     const style = PRESETS.find(p => JSON.stringify(withPreset(p.options, engine.options)) === now), places = Object.keys(edits.places)
     return [
-      `«${info.name}», зданий ${info.buildings}, время ${hour.get()} ч, погода ${word(CHOICES.weather, engine.options.weather.kind)}, стиль ${style ? `${style.id} (${style.title})` : 'свой'}. Несохранённые правки: ${unsaved() ? 'есть' : 'нет'}.`,
+      `«${info.name}», зданий ${engine.facts.size}, время ${hour.get()} ч, погода ${word(CHOICES.weather, engine.options.weather.kind)}, стиль ${style ? `${style.id} (${style.title})` : 'свой'}. Несохранённые правки: ${unsaved() ? 'есть' : 'нет'}.`,
       `Здания: ${[...kinds].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`,
       'Районы (номер, название, характер, зданий):', ...info.districts.map((d, i) => `  ${i}  ${d.name}, ${WARD_TITLES[edits.districts[i]?.ward ?? d.ward].toLowerCase()}, ${homes.get(i) ?? 0}${edits.districts[i] ? `, правки ${JSON.stringify(edits.districts[i])}` : ''}`),
+      ...(edits.streets ? [`Свои улицы: ${edits.streets.ways.map(w => `${round(w.line[0]!)}…${round(w.line.at(-1)!)} шириной ${w.width} м`).join('; ') || 'нет'}. Снесены дома: ${edits.streets.razed.join(', ') || 'нет'}. Убрано лестниц: ${edits.streets.plain.length}.`] : []),
       `Правки домов: ${JSON.stringify(edits.houses).slice(0, 3000)}`, ...(places.length ? [`Предметы изменены в местах: ${places.slice(0, 60).join(', ')}`] : []),
       ...(options ? ['Настройки (путь = значение, пределы):', ...optionTable(engine.options).map(o => `  ${o.path} = ${JSON.stringify(o.value)}  ${o.allowed}`)] : []),
     ].join('\n')
@@ -103,7 +125,7 @@ export class Remote {
     const { engine, scene } = this.host, info = engine.info!, before = { options: engine.options, edits: engine.edits, hour: this.host.hour.get() }
     let said: string[] = [], look: Look = before
     if (hour === undefined || Object.keys(change).length) {
-      const done = restyle(before, change, { radius: info.radius, houses: info.plots.length, districts: info.districts.length, thingsOf: (p): Thing[] => scene.things.of(p).map(({ kind, x, y, turn, v, up }) => ({ kind, x, y, turn, v, ...(up === undefined ? {} : { up }) })), blocked: this.host.blocked })
+      const done = restyle(before, change, { radius: info.radius, houses: info.plots.length, districts: info.districts.length, thingsOf: (p): Thing[] => scene.things.of(p).map(({ kind, x, y, turn, v, up }) => ({ kind, x, y, turn, v, ...(up === undefined ? {} : { up }) })), blocked: this.host.blocked, terrain: () => ({ ...info.land, houses: info.plots.map(({ ring, role }) => ({ ring, role })) }), flights: () => engine.flights })
       said = done.said
       look = { options: done.options, edits: done.edits }
     }
@@ -128,7 +150,7 @@ export class Remote {
   /** Middle of a spot and how far to stand from it. */
   private middle(s: Spot): { at: Pt; far: number; house?: number } {
     const { engine, scene } = this.host, info = engine.info!
-    const house = (id: number) => { const p = info.plots[id]; if (!p) throw new Refusal(`Здания ${id} нет.`); return { at: p.centre, far: 34, house: id } }
+    const house = (id: number) => { const p = info.plots[id]; if (!p || p.gone) throw new Refusal(`Здания ${id} нет.`); return { at: p.centre, far: 34, house: id } }
     if ('at' in s) return { at: s.at, far: 70 }
     if ('building' in s) return house(s.building)
     if ('district' in s) {

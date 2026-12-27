@@ -15,6 +15,7 @@ import { firstGraphics, keepGraphics } from './graphics.ts'
 import { settingsPanel } from './panel.ts'
 import { Photo } from './photo.ts'
 import { chat } from './chat.ts'
+import { Marks } from './marks.ts'
 import { savedTown, saveTown } from './link.ts'
 import { Remote } from './remote.ts'
 import { CityScene } from './scene.ts'
@@ -42,7 +43,6 @@ window.addEventListener('keydown', e => { if (e.code === 'KeyC' && walk.active &
 compassButton.onclick = () => { guided = !guided; showCompass(); $('#view').focus() }
 // A walker overtaken by the tide steps back to dry land.
 scene.onLevel = () => { if (engine.info) walk.settle(engine.info.plots) }
-scene.onFrame = () => { if (walk.at && guided && !photo.active) compass.update(walk.at, walk.facing) }
 const warn = (message: string) => { notice.querySelector('p')!.textContent = message; notice.hidden = false }
 notice.querySelector('button')!.onclick = () => { notice.hidden = true }
 let busyTimer = 0
@@ -107,6 +107,8 @@ async function open(next: Promise<Source>, discard = false): Promise<Source> {
   notice.hidden = true
   $<HTMLButtonElement>('#save').disabled = false
   remote.forget()
+  marks.toggle(false)
+  marks.clear()
   return s
 }
 
@@ -193,7 +195,7 @@ prompt.querySelector('button')!.onclick = stopPlacing
 /** Why a thing cannot stand here. */
 function blocked(kind: ThingKind, [x, y]: Pt, z: number): string | null {
   const ground = scene.ground(x, y), afloat = thing(kind).water ?? false
-  if (engine.info!.plots.some(p => pointInRing([x, y], p.ring))) return 'Здесь стоит здание. Щёлкните свободное место'
+  if (engine.info!.plots.some(p => !p.gone && pointInRing([x, y], p.ring))) return 'Здесь стоит здание. Щёлкните свободное место'
   if (afloat && ground >= WATER_LEVEL - 0.1) return 'Лодку можно поставить только на воду'
   return !afloat && ground < scene.level - 0.1 && z < scene.level + 0.15 ? 'Здесь вода. Щёлкните берег, причал или мост' : null
 }
@@ -212,12 +214,12 @@ function select(id: number): void {
 }
 /** Building under a point on its wall or roof; eaves and signs reach a little past the outline. */
 function plotAt(p: Pt, sight: Pt): number | null {
-  const plots = engine.info?.plots ?? [], within = (q: Pt) => plots.findIndex(o => pointInRing(q, o.ring)), direct = within(p)
+  const plots = engine.info?.plots ?? [], within = (q: Pt) => plots.findIndex(o => !o.gone && pointInRing(q, o.ring)), direct = within(p)
   if (direct >= 0) return direct
   const behind = within([p[0] + sight[0] * 0.8, p[1] + sight[1] * 0.8])
   if (behind >= 0) return behind
   let best: number | null = null, reach = 1.6
-  plots.forEach((o, id) => { if (Math.abs(o.centre[0] - p[0]) + Math.abs(o.centre[1] - p[1]) > 120) return; const d = lineDistance(p, o.ring, true); if (d < reach) { reach = d; best = id } })
+  plots.forEach((o, id) => { if (o.gone || Math.abs(o.centre[0] - p[0]) + Math.abs(o.centre[1] - p[1]) > 120) return; const d = lineDistance(p, o.ring, true); if (d < reach) { reach = d; best = id } })
   return best
 }
 let press: { x: number; y: number; id: number } | null = null
@@ -351,8 +353,21 @@ window.addEventListener('drop', e => {
 if (query.has('bare')) document.body.classList.add('bare')
 const told = $('#told')
 let toldTimer = 0
+/** Pencil over the city. On foot the walk stands still meanwhile. */
+const marks = new Marks({
+  hint: 'Рисуйте левой кнопкой. Вид двигают правая кнопка и колесо', surface: $('#view'), place: p => scene.project(p), pick: (x, y) => { const h = scene.pick(x, y); return h && [...h.at, h.z] },
+  changed: on => {
+    document.body.classList.toggle('marking', on)
+    if (on) { stopPlacing(); if (document.pointerLockElement) document.exitPointerLock() }
+    if (walk.active) walk.paused = on
+  },
+})
+const pencil = $<HTMLButtonElement>('#mark')
+pencil.onclick = () => marks.toggle()
+scene.onFrame = () => { if (walk.at && guided && !photo.active) compass.update(walk.at, walk.facing); if (marks.list.length) marks.draw() }
+window.addEventListener('keydown', e => { if (e.code === 'KeyM' && walk.active && !photo.active && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('dialog[open]')) marks.toggle() })
 const remote = new Remote({
-  engine, scene, unsaved,
+  engine, scene, marks, unsaved,
   open: async ({ town, name, brief }) => { const s = await open(fromPlan(JSON.stringify(brief), name), true); history.replaceState(null, '', `${location.pathname}${location.search}#town=${town}`); return s },
   hour: { get: () => hour.valueAsNumber, set: h => { hour.value = String(h); setHour() } },
   look: l => { panelView.show(l.options); engine.restyle(l.options, l.edits); panelView.edits(l.edits); card.refresh() },
@@ -371,9 +386,10 @@ async function about(): Promise<string> {
   const f = card.id === null ? undefined : facts.get(card.id)
   return [`Страница 3D. Открыт город «${info.name}»${town ? `, его план: ${town}` : '. Плана у него нет (город из файла или другого генератора): улицы и районы менять нельзя, можно менять вид'}.`,
     f ? `Выбрано здание #${card.id}: ${KINDS[f.kind].title.toLowerCase()}, район ${info.plots[card.id!]!.district}.` : card.spot ? `Выбрано место ${card.spot}: ${placeTitle(card.spot)}.` : 'Ничего не выбрано.',
+    ...(remote.marked() ? [remote.marked()] : []),
     `Середина вида: [${Math.round(t.x)}, ${Math.round(-t.z)}]. Несохранённые правки: ${unsaved() ? 'есть' : 'нет'}.`].join('\n')
 }
-const talk = chat($('#chat'), { about, placeholder: 'Что изменить? Например: «порт сделай кирпичным»' })
+const talk = chat($('#chat'), { about, placeholder: 'Что изменить? Например: «порт сделай кирпичным»', pencil: { button: marks.button, bar: marks.bar, fresh: () => (marks.sent ? 0 : marks.list.length), sent: () => { marks.toggle(false); marks.sent = true; marks.draw() } } })
 Object.assign(window, { scene, engine, walk, photo })
 const ofPlan = (q: URLSearchParams) => fromPlan(q.get('plan')!, q.get('name')?.slice(0, 80) || 'Город по плану'), hashed = () => new URLSearchParams(location.hash.slice(1))
 const ofTown = async (id: string) => { const t = await savedTown(id); return fromPlan(JSON.stringify(t.brief), t.name) }

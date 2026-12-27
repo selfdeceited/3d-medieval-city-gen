@@ -3,6 +3,7 @@ import { CHOICES, PRESETS } from '../core/options.ts'
 import { THING_KINDS } from '../core/things.ts'
 import { GROUP_TITLES, KINDS } from '../core/trades.ts'
 import { WARDS } from '../core/wards.ts'
+import { WAY } from '../core/relay.ts'
 import { CENTRES, CORES, ENTRIES, EPOCHS, FABRIC, HILL, ISLE, MOST, NUCLEI, PINNED, POPULATION, RELIEFS, RIVERS, SEAS, SIDES, SITES, STREAM, STRENGTHS, WALLS } from '../plan/brief.ts'
 import { KINDS as PLACES } from '../plan/edit.ts'
 
@@ -45,12 +46,12 @@ export const spotOnPlan = where
 const key = z.string().max(40)
 export const planEdit = z.discriminatedUnion('do', [
   z.strictObject({ do: z.literal('move'), key, at: where }),
-  z.strictObject({ do: z.literal('add'), kind: z.enum(PLACES), at: where.optional(), line: z.array(where).min(2).max(80).optional().describe('For a river, instead of at') }),
+  z.strictObject({ do: z.literal('add'), kind: z.enum(PLACES), at: where.optional(), line: z.array(where).min(2).max(80).optional().describe('For a river or a street, instead of at. A street is one more side street in the order of its points; ends within 16 m of a street are joined to it') }),
   z.strictObject({ do: z.literal('remove'), key }),
   z.strictObject({ do: z.literal('set'), key, to: z.strictObject({
     name: z.string().max(40), stage: whole(EPOCHS), share: z.number().min(0.05).max(5), open: z.boolean(), radius: z.number(), height: range(HILL.height), width: z.number(),
     density: range(FABRIC.density).nullable(), ward: one(WARDS).nullable(),
-  }).partial() }).describe('Nuclei: name, stage, share, open. Hill: radius, height. River, bridge: width. Isle: radius. District: density, ward; null gives the usual back'),
+  }).partial() }).describe('Nuclei: name, stage, share, open. Hill: radius, height. River, bridge, street: width. Isle: radius. District: density, ward; null gives the usual back'),
   z.strictObject({ do: z.literal('town'), to: z.strictObject({ population: whole(POPULATION), epochs: whole(EPOCHS), walls: one(WALLS), core: one(CORES), density: range(FABRIC.density), houses: range(FABRIC.houses), lanes: range(FABRIC.lanes) }).partial() }),
 ])
 
@@ -76,6 +77,12 @@ export const lookChange = {
     z.strictObject({ do: z.literal('clear'), place: z.string(), kind: z.enum(THING_KINDS as [string, ...string[]]).optional() }),
     z.strictObject({ do: z.literal('reset'), place: z.string() }),
   ])).max(100).optional().describe('Barrels, carts, stalls and the like'),
+  streets: z.array(z.discriminatedUnion('do', [
+    z.strictObject({ do: z.literal('lay'), line: z.array(point).min(2).max(80).describe('Course of the street in order. Ends within 16 m of a street are joined to it; the course goes around houses where a detour of a few metres does it'), width: range(WAY).optional().describe('Metres, 3 for a lane (default), 5 for a street with carts') }),
+    z.strictObject({ do: z.literal('close'), at: point.describe('On a street laid with lay') }).describe('Takes such a street back, with the houses it had cost'),
+    z.strictObject({ do: z.literal('raze'), house: z.int().min(0) }), z.strictObject({ do: z.literal('rebuild'), house: z.int().min(0) }),
+    z.strictObject({ do: z.literal('level'), at: point.describe('On a flight of stairs in a street') }).describe('This one flight becomes a slope'), z.strictObject({ do: z.literal('steps'), at: point }).describe('Gives such a flight back'),
+  ])).max(40).optional().describe('Single streets, houses and stairs of the open city, without building the plan anew'),
 }
 export const hour = z.number().min(0).max(24)
 export const buildingKind = keys(KINDS), buildingGroup = keys(GROUP_TITLES)

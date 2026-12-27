@@ -13,7 +13,7 @@ export interface MaskBox { x0: number; y0: number; w: number; h: number }
 export interface StreetMask { nx: number; ny: number; zones: Uint8Array; around: Uint8Array }
 
 /** The parts of a city that shape its streets. */
-export type StreetSource = Pick<City, 'roads' | 'buildings' | 'circuits' | 'walls' | 'greens' | 'squares'> & { /** Side streets, where the map has them; without them gaps between houses are streets. */ lanes?: readonly Line[] }
+export type StreetSource = Pick<City, 'roads' | 'buildings' | 'circuits' | 'walls' | 'greens' | 'squares'> & { /** Side streets, where the map has them; without them gaps between houses are streets. */ lanes?: readonly Line[]; /** Streets laid by the user where the map does not name any. */ own?: readonly Line[] }
 
 export const PER_METRE = 16
 /** Gaps up to twice this wide between buildings count as streets. */
@@ -77,7 +77,7 @@ export function streetMask(city: StreetSource, { x0, y0, w, h }: MaskBox, most: 
   const open = field(i => toSolid[i]! > CLOSE), greens = fill(city.greens), squares = fill(city.squares), rim = far()
   for (const s of city.squares) stroke(rim, [...s, s[0]!], 9)
   const lane = far(), known = city.lanes
-  for (const l of known ?? []) stroke(lane, l.pts, l.width / 2 + 9, l.width / 2)
+  for (const l of known ?? city.own ?? []) stroke(lane, l.pts, l.width / 2 + 9, l.width / 2)
   const walled = fill(city.walls.map(k => k.ring))
   const street = new Float32Array(n), town = new Float32Array(n)
   for (let i = 0; i < n; i++) {
@@ -89,7 +89,7 @@ export function streetMask(city: StreetSource, { x0, y0, w, h }: MaskBox, most: 
     }
     const beside = Math.min(12 - Math.min(road[i]!, rim[i]! + 3), 9 - toHouse[i]!)
     const across = Math.max(open[i]! - CLOSE, APRON - toHouse[i]!, beside)
-    street[i] = greens[i] ? -8 : Math.max(-8, Math.min(8, Math.min(across, SQUEEZE + 0.8 - toReach[i]!)))
+    street[i] = greens[i] && lane[i]! > 0 ? -8 : Math.max(-8, Math.min(8, Math.max(-lane[i]!, Math.min(across, SQUEEZE + 0.8 - toReach[i]!))))
     town[i] = walled[i] || toHouse[i]! < 14 ? 1 : 0
   }
   // Junctions and corners at towers are wider than a street, but stay paved when streets enclose them.

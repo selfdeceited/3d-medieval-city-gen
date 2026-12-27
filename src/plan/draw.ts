@@ -22,6 +22,12 @@ export interface DrawOptions { /** Numbers of districts, scale bar and names. */
 /** Half of the side of the picture, in metres. */
 export const viewOf = ({ site, stages }: Plan): number => Math.min(site.grid.half - 4, Math.max(site.R * 1.95 + 60, 1.12 * Math.max(...(stages.at(-1) ?? []).flat().map(q => Math.max(Math.abs(q[0]), Math.abs(q[1]))))))
 
+/** Flights of stairs in the side streets, as the scene will have them. */
+export function flightsOn(p: Plan, fabric: Fabric): Flight[] {
+  const lines = (l: readonly { kind: RoadKind; line: Pt[] }[]) => l.map(r => ({ pts: r.line, width: WIDTH[r.kind] })), g = p.site.grid
+  return flightsOf([...lines(p.roads.filter(r => r.kind === 'lane')), ...fabric.lanes.map(l => ({ pts: l.line, width: l.width }))], lines(p.roads.filter(r => r.kind !== 'lane')), (x, y) => g.read(p.site.height, [x, y]), USUAL_STAIRS)
+}
+
 /** The plan as an SVG picture, north up. Knows nothing about the page, so that a server can use it too. */
 export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
   const { site } = p, { grid: g } = site, h = viewOf(p), out: string[] = [], thick = Math.max(3.5, site.R / 95)
@@ -51,8 +57,7 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
     for (const l of fabric.lanes) { const w = Math.round(l.width * 10) / 10; ways.set(w, (ways.get(w) ?? '') + move(l.line)) }
     for (const [w, d] of ways) path(d, `fill="none" stroke="#fbf6e6" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`)
     // Steep lanes will have steps.
-    const narrow = p.roads.filter(r => r.kind === 'lane'), lines = (l: readonly { kind: RoadKind; line: Pt[] }[]) => l.map(r => ({ pts: r.line, width: WIDTH[r.kind] }))
-    const flights = flightsOf([...lines(narrow), ...fabric.lanes.map(l => ({ pts: l.line, width: l.width }))], lines(p.roads.filter(r => r.kind !== 'lane')), (x, y) => g.read(site.height, [x, y]), USUAL_STAIRS)
+    const flights = flightsOn(p, fabric)
     const treads = ({ pts, width }: Flight) => pts.flatMap((q, i) => { if (i % 2 || !pts[i + 1]) return []; const d = unit(sub(pts[i + 1]!, q)), n: Pt = [-d[1] * width * 0.42, d[0] * width * 0.42]; return [move([add(q, n), sub(q, n)])] })
     path(flights.flatMap(treads).join(''), 'fill="none" stroke="#7c5a3a" stroke-width=".7" class="stairs"')
     if (labels) path(fabric.yards.map(l => move(l.ring, true)).join(''), 'fill="none" stroke="#7c6547" stroke-opacity=".45" stroke-width=".5"')

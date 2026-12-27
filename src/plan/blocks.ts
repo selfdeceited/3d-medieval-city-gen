@@ -6,9 +6,10 @@ import { forecourt } from './castle.ts'
 import type { Plan } from './plan.ts'
 import { areaOf, band, cut, join, pieces, simplify, soften, type Shape } from './poly.ts'
 import { WIDTH } from './roads.ts'
+import { ownWays } from './ways.ts'
 import { glacis } from './site.ts'
 
-export interface Lane { line: Pt[]; width: number }
+export interface Lane { line: Pt[]; width: number; /** Drawn by hand. */ own?: true }
 /** Land between streets. */
 export interface Block {
   district: District
@@ -72,7 +73,14 @@ export function layLanes(p: Plan): { lanes: Lane[]; blocks: Block[] } {
     const free = own.length ? cut(whole.flat(), join([], ...own.map(l => band(stretch(l.line, 1), l.width, true)))) : whole.flat()
     for (const s of pieces(free)) if (areaOf(s) > 45) { const ring = simplify(s[0]!, 0.12, true); if (ring.length > 2) blocks.push({ district: d, ring, age, near: busy(middle(ring)) }) }
   }
-  return { lanes, blocks }
+  const ways = ownWays(p, lanes)
+  if (!ways.length) return { lanes, blocks }
+  const bed = join([], ...ways.map(l => band(stretch(l.line, 1), l.width, true)))
+  return { lanes: [...lanes, ...ways], blocks: blocks.flatMap(b => {
+    const rest = cut([b.ring], bed)
+    if (Math.abs(areaOf(rest) - areaOf([b.ring])) < 0.5) return [b]
+    return pieces(rest).filter(s => areaOf(s) > 45).map(s => simplify(s[0]!, 0.12, true)).filter(r => r.length > 2).map(ring => ({ ...b, ring, near: busy(middle(ring)) }))
+  }) }
 }
 
 /** Every street of the town with its width, main roads first. */

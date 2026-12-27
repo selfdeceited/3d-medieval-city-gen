@@ -28,7 +28,7 @@ const STEEP = 0.45
 
 export function weave(p: Plan): Fabric {
   const { brief } = p, usual = { density: brief.density ?? 1, houses: brief.houses ?? 1, seed: brief.seed, room: roomOf(p) }, own = densities(p), { lanes, blocks: all } = layLanes(p), { blocks, closes, naves } = parishes(p, all)
-  const roads = streetsOf(p, []), lots: Lot[] = [], houses: House[] = [...naves]
+  const roads = streetsOf(p, lanes.filter(l => l.own)), lots: Lot[] = [], houses: House[] = [...naves]
   const { grid: g, height } = p.site, tilt = (r: Ring): number => { const [x, y] = middle(r), z = (u: number, v: number) => g.read(height, [x + u, y + v]); return Math.hypot(z(6, 0) - z(-6, 0), z(0, 6) - z(0, -6)) / 12 }
   if (p.castle) houses.unshift({ ring: keepOf(p.castle), front: -1, role: 'castle', district: '' })
   for (const [k, b] of blocks.entries()) {

@@ -8,7 +8,8 @@ import { PER_METRE, type MaskBox, type StreetMask } from '../../core/streets.ts'
 import { circlesOf, thing, type PlacedThing, type Thing, type ThingKind } from '../../core/things.ts'
 import { isLandmark, type Kind } from '../../core/trades.ts'
 import type { Ward } from '../../core/wards.ts'
-import { doorOf } from '../buildings/house.ts'
+import { doorOf, entrance } from '../buildings/house.ts'
+import { roomBefore } from '../buildings/stoop.ts'
 import { tidy } from '../buildings/plan.ts'
 import { Frame } from '../environment/frame.ts'
 import { obstaclesOf, type Obstacles } from '../environment/obstacles.ts'
@@ -114,11 +115,12 @@ export class ThingLayer {
   lay(kinds: readonly Kind[], options: StyleOptions, edits: Edits, trees: readonly Circle[]): PlacedThing[] {
     const { amount, kinds: of } = options.things, { goods } = options.environment, { kind: tale, degree: city } = options.fantasy, out: PlacedThing[] = [], room = new Room(), light = new Room()
     const put = (place: string, t: Thing) => { out.push({ kind: t.kind, x: t.x, y: t.y, turn: t.turn, v: t.v, ...(t.up === undefined ? {} : { up: t.up }), place, z: this.level(t) }) }
-    for (const [place, list] of Object.entries(edits.places)) for (const t of list) { put(place, t); for (const c of circlesOf(t)) room.take(c, place) }
+    const razed = new Set(this.city.houses.filter(h => h.gone).map(h => `h${h.id}`))
+    for (const [place, list] of Object.entries(edits.places)) if (!razed.has(place)) for (const t of list) { put(place, t); for (const c of circlesOf(t)) room.take(c, place) }
     for (const t of trees) room.take(t, 'tree')
     const wards = new Map<number, Ward>(), wardOf = (d: number): Ward => { let w = wards.get(d); if (!w) wards.set(d, (w = options.buildings.wards ? wardIn(this.city, d, edits) : 'plain')); return w }
     const thingsIn = (d: number): number => districtLook(options, wardOf(d), edits.districts[d]).things
-    const houses = this.city.houses.map(h => ({ h, ...this.house(h, kinds[h.id] ?? h.role, wardOf(h.district)) }))
+    const houses = this.city.houses.filter(h => !h.gone).map(h => ({ h, ...this.house(h, kinds[h.id] ?? h.role, wardOf(h.district)) }))
     for (const { door } of houses) if (door) room.take(door, 'door')
     const fill = (place: string, items: readonly Candidate[], factor: number, degree = city) => {
       if (place in edits.places) return
@@ -166,7 +168,9 @@ export class ThingLayer {
     const yards = sides.filter(s => s.yard), walls = sides.filter(s => s.i !== front), door = sides.find(s => s.i === front)
     // Without a yard its things go to a side wall, and as a last resort to the street.
     const zones: Record<Zone, typeof sides> = { front: door ? [door] : walls, yard: yards.length ? yards : walls.length ? walls : door ? [door] : [], wall: walls.length ? walls : door ? [door] : [] }
-    const corner = new Corner(this.land, this.seed, h.id, 200)
+    const corner = new Corner(this.land, this.seed, h.id, 200), stoop = door && entry ? entrance(ring, entry, this.ground, roomBefore(this.city)([door.a[0] + door.d[0] * entry.x, door.a[1] + door.d[1] * entry.x], edges[front]!.clearance)).stoop : null
+    /** Part of the wall behind the steps of the door. */
+    const steps = stoop?.way === 'along' ? [Math.min(...stoop.steps.map(s => s.x0)), Math.max(...stoop.steps.map(s => s.x1))] as const : null
     const list = [...AT_BUILDING[kind], ...(h.district < 0 && ['house', 'mill', 'stable'].includes(kind) ? RURAL : []), ...(kind === 'house' ? AT_HOME[ward] ?? [] : [])]
     for (const { zone, kinds, mean } of list) corner.add(kinds, mean, (r, k) => {
       const from = zones[zone], s = from.length ? choose(from, r) : null, [deep, long] = thing(k).half
@@ -176,6 +180,7 @@ export class ThingLayer {
       const x = r.range(long + 0.1, s.len - long - 0.1), off = near + spare * r.next() ** (kind === 'castle' ? 1 : 2)
       if (s.i === front && entry) {
         if (Math.abs(x - entry.x) < long + entry.width / 2 + 0.4) return null
+        if (steps && x + long > steps[0] && x - long < steps[1]) return null
         if (GATED.has(kind) && entry.slot && Math.abs(x - (entry.slot[0] + entry.slot[1]) / 2) < long + 1.6) return null
       }
       return { at: [s.a[0] + s.d[0] * x + s.n[0] * off, s.a[1] + s.d[1] * x + s.n[1] * off], turn: angle(s.n) + r.range(-0.06, 0.06) }

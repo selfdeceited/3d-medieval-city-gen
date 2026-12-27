@@ -1,19 +1,20 @@
 import type { City } from '../../core/city.ts'
 import { districtLook, kindsOf, noEdits, wardIn, type Edits } from '../../core/edits.ts'
-import { signedArea } from '../../core/geom.ts'
 import type { Ground } from '../../core/ground.ts'
 import type { MeshSink } from '../../core/mesh.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import { isLandmark, type Kind } from '../../core/trades.ts'
 import { Brush } from './brush.ts'
 import { drawHouse, houseStyle, type HouseFact, type HouseStyle } from './house.ts'
+import { roomBefore } from './stoop.ts'
 import { drawLandmark, landmarkStyle } from './landmarks.ts'
 
 export interface BuildingsRequest { edits?: Edits; kinds?: readonly Kind[]; only?: (id: number) => boolean }
 
 /** Draws all buildings, or those picked by `only`, and tells what became of them, by building id. */
 export function buildBuildings(city: City, ground: Ground, options: StyleOptions, sink: MeshSink, { edits = noEdits(), kinds = kindsOf(city, options, edits), only }: BuildingsRequest = {}): Map<number, HouseFact> {
-  const areas = city.buildings.map(signedArea).sort((a, b) => a - b), median = areas[areas.length >> 1] ?? 1, facts = new Map<number, HouseFact>()
+  // Houses that are gone still count, so that the others keep their height.
+  const areas = city.houses.map(h => h.area).sort((a, b) => a - b), median = areas[areas.length >> 1] ?? 1, facts = new Map<number, HouseFact>()
   const styles = new Map<number, HouseStyle>(), degreeOf = (h: { id: number; district: number }) => edits.houses[h.id]?.fantasy ?? edits.districts[h.district]?.fantasy ?? options.fantasy.degree
   const grand = options.landmarks.masonry === 'stone' ? sink : sink.swap('masonry', options.landmarks.masonry)
   const styleOf = (district: number) => {
@@ -21,10 +22,11 @@ export function buildBuildings(city: City, ground: Ground, options: StyleOptions
     if (!s) { const look = districtLook(options, wardIn(city, district, edits), edits.districts[district]); styles.set(district, (s = houseStyle({ ...options, buildings: look.buildings, fantasy: { ...options.fantasy, degree: edits.districts[district]?.fantasy ?? options.fantasy.degree } }, median, look.thatch))) }
     return s
   }
+  const room = roomBefore(city)
   for (const h of city.houses) {
-    if (only && !only(h.id)) continue
+    if (h.gone || (only && !only(h.id))) continue
     const kind = kinds[h.id] ?? h.role, brush = new Brush(isLandmark(kind) ? grand : sink, h.centre), edit = edits.houses[h.id]
-    facts.set(h.id, isLandmark(kind) ? drawLandmark(h, ground, landmarkStyle(options, degreeOf(h)), brush, kind, edit) : drawHouse(h, ground, styleOf(h.district), brush, kind, edit))
+    facts.set(h.id, isLandmark(kind) ? drawLandmark(h, ground, landmarkStyle(options, degreeOf(h)), brush, kind, edit) : drawHouse(h, ground, styleOf(h.district), brush, kind, edit, room))
   }
   return facts
 }

@@ -10,6 +10,8 @@ export interface ChatHost {
   /** What is open and selected, in words for Claude. */
   about: () => string | Promise<string>
   placeholder: string
+  /** Marks over the page: their buttons, how many Claude has not seen yet, and what to do when it has. */
+  pencil?: { button: HTMLElement; bar: HTMLElement; fresh: () => number; sent: () => void }
 }
 export interface Chat { readonly busy: boolean }
 
@@ -46,9 +48,9 @@ export function chat(root: HTMLElement, host: ChatHost): Chat {
   const log = el('div', { className: 'chat-log' }), field = el('textarea', { rows: 1, maxLength: 4000, placeholder: host.placeholder, ariaLabel: 'Что изменить в городе' })
   const send = el('button', { type: 'submit', className: 'primary' }, 'Изменить')
   const fold = el('button', { type: 'button' }, 'Скрыть'), renew = el('button', { type: 'button' }, 'Новый разговор')
-  const head = el('div', { className: 'chat-head' }, el('span', {}, 'Claude, по вашей подписке'), renew, fold), box = el('div', { className: 'chat-box', hidden: true }, head, log), form = el('form', { className: 'chat-line' }, field, send)
+  const head = el('div', { className: 'chat-head' }, el('span', {}, 'Claude, по вашей подписке'), renew, fold), box = el('div', { className: 'chat-box', hidden: true }, head, log), form = el('form', { className: 'chat-line' }, ...(host.pencil ? [host.pencil.button] : []), field, send)
   log.setAttribute('aria-live', 'polite')
-  root.append(box, form)
+  root.append(box, ...(host.pencil ? [host.pencil.bar] : []), form)
 
   const keep = () => { now.said = now.said.slice(-KEEP); try { sessionStorage.setItem(STORE, JSON.stringify(now)) } catch { /* the talk lives until the page is closed */ } }
   const low = () => { log.scrollTop = log.scrollHeight }
@@ -58,11 +60,11 @@ export function chat(root: HTMLElement, host: ChatHost): Chat {
   const state = () => { send.textContent = work ? 'Стоп' : 'Изменить'; send.classList.toggle('primary', !work); root.toggleAttribute('data-busy', !!work); renew.disabled = !!work }
 
   async function ask(text: string): Promise<void> {
-    const mine = (work = new AbortController()), fresh = !now.said.length
+    const mine = (work = new AbortController()), fresh = !now.said.length, marks = host.pencil?.fresh() ?? 0, said = marks ? `${text}\n(пометок на экране: ${marks})` : text
     state()
-    now.said.push({ who: 'me', text })
+    now.said.push({ who: 'me', text: said })
     keep()
-    entry('me', text)
+    entry('me', said)
     const answer = el('div', { className: 'said claude' }), step = el('p', { className: 'step' }, 'Думаю…')
     log.append(answer, step)
     open(true)
@@ -70,6 +72,7 @@ export function chat(root: HTMLElement, host: ChatHost): Chat {
     let told = '', fault = '', ended = false
     try {
       const body: ChatMessage = { chat: now.chat, tab: TAB, text, about: await host.about(), fresh }
+      host.pencil?.sent()
       const r = await fetch('/api/claude', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: mine.signal })
       if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? 'Сервер приложения не принял сообщение.')
       let rest = ''

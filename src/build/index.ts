@@ -31,4 +31,4 @@ export function patchCity(city: City, last: Built, options: StyleOptions, edits:
 }
 
 /** Options that shape the models. Things are laid out separately and roads are drawn on the ground. */
-function models({ things: _t, roads: _r, ...rest }: StyleOptions): string { return JSON.stringify(rest) }
+function models({ things: _t, roads: { stairs }, ...rest }: StyleOptions): string { return JSON.stringify([rest, stairs]) }

@@ -45,7 +45,7 @@ function aimsOf(city: City, kinds: readonly Kind[]): Aim[] {
   for (const g of gateNames(city)) add(g.title, 1.3, g.at, [g.at])
   for (const p of city.piers) add('Причалы', 1.6, p.pts[0]!, [...p.pts])
   for (const g of city.greens) add('Парк', 0.9, centroid(g), g)
-  for (const h of city.houses) { const n = NAMED[kinds[h.id] ?? h.role]; if (n) add(n[0], n[1], h.centre, h.ring) }
+  for (const h of city.houses) if (!h.gone) { const n = NAMED[kinds[h.id] ?? h.role]; if (n) add(n[0], n[1], h.centre, h.ring) }
   return [...out.values()]
 }
 

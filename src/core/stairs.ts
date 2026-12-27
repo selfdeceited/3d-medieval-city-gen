@@ -1,5 +1,5 @@
 import type { Line } from './city.ts'
-import { lerp, segmentDistance, SegmentIndex, dist, type Pt } from './geom.ts'
+import { lerp, lineDistance, segmentDistance, SegmentIndex, dist, type Pt } from './geom.ts'
 
 export type Height = (x: number, y: number) => number
 /** Steps in a lane; the line runs uphill. `width` is that of the lane. */
@@ -9,6 +9,10 @@ export const NO_STAIRS = 0.4, USUAL_STAIRS = 0.14
 /** A lane of an older map that nobody marked: too narrow for two carts. */
 const NARROW = 5
 const LEAST = { length: 6, rise: 1 } as const
+/** Steps end so far before the pavement of another street, so that nobody trips over them at a corner. */
+const CORNER = 1.6
+/** A point this near names a flight. */
+const ON = 1.5
 
 /** Side streets that only people and donkeys use. */
 export const footways = (lanes: readonly Line[]): Line[] => (lanes.some(l => l.foot !== undefined) ? lanes.filter(l => l.foot) : lanes.filter(l => l.width <= NARROW))
@@ -16,10 +20,10 @@ export const footways = (lanes: readonly Line[]): Line[] => (lanes.some(l => l.f
 /** Parts of the footways that are steeper than `limit`, one flight for every climb in one direction. */
 export function flightsOf(ways: readonly Line[], others: readonly Line[], height: Height, limit: number): Flight[] {
   if (limit >= NO_STAIRS) return []
-  const out: Flight[] = [], index = new SegmentIndex(24), all = [...ways, ...others], widest = Math.max(0, ...all.map(l => l.width)) / 2 + 0.5
+  const out: Flight[] = [], index = new SegmentIndex(24), all = [...ways, ...others], widest = Math.max(0, ...all.map(l => l.width)) / 2 + CORNER + 0.1
   all.forEach((l, k) => { for (let i = 1; i < l.pts.length; i++) index.add(l.pts[i - 1]!, l.pts[i]!, k) })
   /** On the pavement of another street. */
-  const crossed = (p: Pt, own: number) => index.near(p, widest).some(id => { const s = index.segments[id]!; return s.owner !== own && segmentDistance(p, s.a, s.b) < all[s.owner]!.width / 2 + 0.4 })
+  const crossed = (p: Pt, own: number) => index.near(p, widest).some(id => { const s = index.segments[id]!; return s.owner !== own && segmentDistance(p, s.a, s.b) < all[s.owner]!.width / 2 + CORNER })
   ways.forEach((way, k) => {
     const pts = metres(way.pts), z = pts.map(p => height(...p)), n = pts.length
     if (n < LEAST.length) return
@@ -45,9 +49,10 @@ function metres(line: readonly Pt[]): Pt[] {
   return [...out, line.at(-1)!]
 }
 
-/** All stairs of a map with side streets of its own. */
-export function stairsOf({ roads, given }: { roads: readonly Line[]; given?: { lanes: readonly Line[] } | undefined }, height: Height, limit: number): Flight[] {
-  if (!given) return []
-  const ways = footways(given.lanes)
-  return flightsOf(ways, [...roads, ...given.lanes.filter(l => !ways.includes(l))], height, limit)
+/** All stairs of a map that knows its side streets, without those that the user made a slope. */
+export function stairsOf({ roads, given, own, plain = [] }: { roads: readonly Line[]; given?: { lanes: readonly Line[] } | undefined; own?: readonly Line[]; plain?: readonly Pt[] }, height: Height, limit: number): Flight[] {
+  const lanes = given?.lanes ?? own
+  if (!lanes) return []
+  const ways = footways(lanes), all = flightsOf(ways, [...roads, ...lanes.filter(l => !ways.includes(l))], height, limit)
+  return plain.length ? all.filter(f => !plain.some(p => lineDistance(p, f.pts) < ON)) : all
 }

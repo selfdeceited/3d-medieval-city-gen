@@ -2,6 +2,7 @@ import { GLASS_DARK, GLASS_LIT, shade, type Rgb, type V3 } from '../../core/mesh
 import type { Openings } from '../../core/options.ts'
 import type { Rng } from '../../core/random.ts'
 import { block, panel, point, strip, type Brush, type Facade } from './brush.ts'
+import type { Stoop } from './stoop.ts'
 
 export interface WindowLook { frame: Rgb; shutters: Rgb | null; width: number; height: number; head?: Openings }
 
@@ -23,18 +24,25 @@ export function drawWindow(brush: Brush, f: Facade, x: number, z: number, look: 
   panel(wood, f, x + w + 0.1, x + w * 2 + 0.1, z - 0.04, z + h + 0.04, 0.085, look.shutters)
 }
 
-export function drawDoor(brush: Brush, f: Facade, x: number, floor: number, ground: number, width: number, wood: Rgb, frame: Rgb, stone: Rgb, head: Openings = 'square'): void {
-  const m = brush.detail('planks'), h = 2.1, w = width / 2, steps = Math.min(12, Math.ceil((floor - ground) / 0.2))
+/** `low` is the ground under the steps. */
+export function drawDoor(brush: Brush, f: Facade, x: number, high: number, stoop: Stoop, low: number, width: number, wood: Rgb, frame: Rgb, stone: Rgb, head: Openings = 'square'): void {
+  const m = brush.detail('planks'), h = 2.1, w = width / 2, floor = stoop.way === 'low' ? stoop.floor : high
+  // The foot of the wall stands out a little.
+  const off = stoop.way === 'low' ? 0.1 : 0
   if (head === 'square') {
-    panel(m, f, x - w - 0.14, x + w + 0.14, floor, floor + h + 0.16, 0.06, frame)
-    panel(m, f, x - w, x + w, floor, floor + h, 0.08, wood)
+    panel(m, f, x - w - 0.14, x + w + 0.14, floor, floor + h + 0.16, 0.06 + off, frame)
+    panel(m, f, x - w, x + w, floor, floor + h, 0.08 + off, wood)
     block(m, f, x - w - 0.35, x + w + 0.35, floor + h + 0.22, floor + h + 0.34, 0.5, shade(frame, 0.85), true)
   } else {
-    brush.detail('masonry').polygon(archOutline(f, x, floor, width + 0.5, h + 0.4, 0.05, head === 'pointed'), shade(stone, 1.12))
-    m.polygon(archOutline(f, x, floor, width, h + 0.12, 0.08, head === 'pointed'), wood)
-    strip(m, f, x, floor, x, floor + h, 0.06, 0.09, shade(wood, 0.6))
+    brush.detail('masonry').polygon(archOutline(f, x, floor, width + 0.5, h + 0.4, 0.05 + off, head === 'pointed'), shade(stone, 1.12))
+    m.polygon(archOutline(f, x, floor, width, h + 0.12, 0.08 + off, head === 'pointed'), wood)
+    strip(m, f, x, floor, x, floor + h, 0.06, 0.09 + off, shade(wood, 0.6))
   }
-  for (let k = 0; k < steps; k++) block(brush.detail('masonry'), f, x - w - 0.3, x + w + 0.3, ground - 0.3, floor - k * 0.2, 0.55 + k * 0.32, shade(stone, 1 - k * 0.02))
+  const steps = brush.detail('masonry')
+  if (stoop.way === 'out') for (let k = 0; k < stoop.steps; k++) block(steps, f, x - w - 0.3, x + w + 0.3, low - 0.3, floor - k * 0.2, 0.55 + k * 0.32, shade(stone, 1 - k * 0.02))
+  if (stoop.way !== 'along') return
+  block(steps, f, x - w - 0.3, x + w + 0.3, low - 0.3, floor, stoop.deep, stone)
+  stoop.steps.forEach(({ x0, x1, top }, k) => block(steps, f, x0, x1, low - 0.3, top, stoop.deep, shade(stone, 1 - (k % 2) * 0.05)))
 }
 
 /** Outline of an opening with a pointed or round head, bottom left first. */

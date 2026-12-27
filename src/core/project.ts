@@ -2,6 +2,7 @@ import type { DistrictEdit, Edits, HouseEdit } from './edits.ts'
 import { CHOICES, defaultOptions, LIMITS, type StyleOptions } from './options.ts'
 import { CityFormatError } from './parse.ts'
 import { isPlace, isThing, MOST_THINGS, type Thing } from './things.ts'
+import { isUsual, LONGEST, MOST_WAYS, WAY, type StreetEdits } from './relay.ts'
 import { isKind } from './trades.ts'
 import { isWard } from './wards.ts'
 
@@ -85,6 +86,16 @@ function cleanPlaces(v: unknown): Record<string, Thing[]> {
   return out
 }
 
+function cleanStreets(v: unknown): StreetEdits | undefined {
+  if (!isObject(v)) return undefined
+  const list = (x: unknown, most: number): unknown[] => (Array.isArray(x) ? x.slice(0, most) : []), points = (x: unknown, most: number) => list(x, most).flatMap((p): [number, number][] => { const a = Array.isArray(p) ? number(p[0], -1e5, 1e5) : undefined, b = Array.isArray(p) ? number(p[1], -1e5, 1e5) : undefined; return a === undefined || b === undefined ? [] : [[a, b]] })
+  const s: StreetEdits = {
+    ways: list(v.ways, MOST_WAYS).flatMap(w => { const line = isObject(w) ? points(w.line, LONGEST * 2) : [], width = isObject(w) ? number(w.width, ...WAY) : undefined; return line.length > 1 && width !== undefined ? [{ line, width }] : [] }),
+    razed: [...new Set(list(v.razed, 20000).filter((n): n is number => Number.isInteger(n) && (n as number) >= 0))], plain: points(v.plain, 2000),
+  }
+  return isUsual(s) ? undefined : s
+}
+
 export function cleanEdits(v: unknown): Edits {
   const clean = <T extends object>(all: unknown, one: (e: Json) => T): Record<string, T> => {
     const out: Record<string, T> = {}
@@ -96,8 +107,9 @@ export function cleanEdits(v: unknown): Edits {
     return out
   }
   const whole = (x: unknown, max: number) => { const n = number(x, 1, max); return n === undefined ? undefined : Math.round(n) }
-  const given = isObject(v) ? v : {}
+  const given = isObject(v) ? v : {}, streets = cleanStreets(given.streets)
   return {
+    ...(streets ? { streets } : {}),
     houses: clean(given.houses, (e): { [K in keyof HouseEdit]: HouseEdit[K] | undefined } => ({
       kind: isKind(e.kind) ? e.kind : undefined, floors: whole(e.floors, 8), walls: among(CHOICES.walls, e.walls), roof: among(CHOICES.roof, e.roof), cover: among(CHOICES.cover, e.cover),
       openings: among(CHOICES.openings, e.openings), gables: among(CHOICES.gables, e.gables), fantasy: number(e.fantasy, 0, 1),

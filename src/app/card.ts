@@ -100,6 +100,7 @@ export class Card {
 
   refresh(): void {
     if (this.spot === null) return
+    if (this.id !== null && this.source.info()?.plots[this.id]?.gone) { this.close(); return }
     this.source.things.show(this.spot)
     this.tabRow.hidden = this.id === null
     if (this.id === null) {

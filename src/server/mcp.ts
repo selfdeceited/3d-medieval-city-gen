@@ -21,7 +21,8 @@ const GUIDE = `Medieval towns from conditions, and the 3D editor that shows them
 Work from conditions, not from drawings: say what the land is, why the town grew and who lives where; the generator places streets, walls and houses. Coordinates are metres [east, north] from the middle of the map.
 Usual course: make_towns with a few variants, show the user the picture and the links, then change_town for the chosen one, open_in_editor for 3D, change_editor for the look.
 Town commands work without an open page. Editor commands need the 3D page open in the browser of the user; if it is not, give the user the link from the reply.
-Replies name every condition that could not be met. Tell the user about them.`
+Replies name every condition that could not be met. Tell the user about them.
+The user can draw numbered marks over the page. When the user says "here", "this one", "1" or "as I drew", call look_at_screen: it returns what is on the screen with the marks and says in coordinates what lies under each of them. Then choose the command by the mark: a line between streets is a new street (change_editor streets lay, or change_town add street for the plan), a mark on stairs is streets level, a mark on a house is houses or streets raze, a ring is everything inside it.`
 
 class Refusal extends Error {}
 const n = (v: number, digits = 0) => v.toLocaleString('ru', { maximumFractionDigits: digits })
@@ -41,7 +42,7 @@ function bearing(from: readonly [number, number], to: readonly [number, number])
 }
 function details(r: Report): string {
   const market = r.places[0]!.at, xy = (p: readonly [number, number]) => `[${p.map(Math.round).join(', ')}]`
-  const own = (o: Report['places'][number]) => [o.stage && `эпоха ${o.stage}`, o.share !== undefined && `вес ${n(o.share, 2)}`, o.open && 'без своей стены', o.radius && `радиус ${n(o.radius)} м`, o.height && `высота ${n(o.height)} м`, o.width && `ширина ${n(o.width)} м`, o.line && `русло ${o.line.map((q, i) => ({ q, i })).filter(({ q }) => Math.max(Math.abs(q[0]), Math.abs(q[1])) < r.view).map(({ q, i }) => `${o.key}:${i} ${xy(q)}`).join(' ')}`].filter(Boolean).join(', ')
+  const own = (o: Report['places'][number]) => [o.stage && `эпоха ${o.stage}`, o.share !== undefined && `вес ${n(o.share, 2)}`, o.open && 'без своей стены', o.radius && `радиус ${n(o.radius)} м`, o.height && `высота ${n(o.height)} м`, o.width && `ширина ${n(o.width)} м`, o.line && `${o.kind === 'river' ? 'русло' : 'точки'} ${o.line.map((q, i) => ({ q, i })).filter(({ q }) => Math.max(Math.abs(q[0]), Math.abs(q[1])) < r.view).map(({ q, i }) => `${o.key}:${i} ${xy(q)}`).join(' ')}`].filter(Boolean).join(', ')
   return [
     'Места (ключ, название, где, свойства):', ...r.places.map(o => `  ${o.key}  ${o.name}  ${xy(o.at)} ${bearing(market, o.at)}${own(o) ? `; ${own(o)}` : ''}`),
     'Районы (ключ, характер, площадь, где):', ...r.districts.map(d => `  district:${d.id}  ${WARD_TITLES[d.ward].toLowerCase()} (${d.ward})${d.chosen ? ', задан' : ''}, ${n(d.hectares, 1)} га, ${xy(d.at)} ${bearing(market, d.at)}${d.density === null ? '' : `, плотность ${n(d.density, 2)}`}`),
@@ -161,7 +162,7 @@ export function assistantServer({ towns, tabs, picture: draw }: Desk, base: stri
 
   const editor = async (ask: EditorAsk): Promise<CallToolResult> => {
     let a
-    try { a = await tabs.ask(ask, tab) } catch (e) { if (e instanceof NoTabError) throw new Refusal(`Страница 3D не открыта. Попросите пользователя открыть в браузере ${base}/${ask.do === 'open' ? `#town=${ask.town}` : ''} и повторите.`); throw e }
+    try { a = await tabs.ask(ask, tab) } catch (e) { if (e instanceof NoTabError) throw new Refusal(`${e.message} Попросите пользователя открыть в браузере ${base}/${ask.do === 'open' ? `#town=${ask.town}` : ''} и повторите.`); throw e }
     if ('error' in a) throw new Refusal(a.error)
     return { content: [{ type: 'text', text: a.text }, ...(a.image ? [image(a.image)] : [])] }
   }
@@ -183,7 +184,7 @@ export function assistantServer({ towns, tabs, picture: draw }: Desk, base: stri
   }, guarded(a => editor({ do: 'find', ...a })))
 
   server.registerTool('change_editor', {
-    title: 'Изменить вид в 3D', annotations: writing, description: 'Changes how the open city looks: the style, any setting, districts, single houses, things in the streets, the hour. All of it happens or nothing. The user sees it at once and can save it.',
+    title: 'Изменить вид в 3D', annotations: writing, description: 'Changes how the open city looks: the style, any setting, districts, single houses, things in the streets, single streets and flights of stairs, the hour. All of it happens or nothing. The user sees it at once and can save it.',
     inputSchema: z.strictObject({ ...lookChange, hour: hour.optional(), picture: pictureToo }),
   }, guarded(({ hour: at, picture: shot, ...change }) => editor({ do: 'change', change: change as Extract<EditorAsk, { do: 'change' }>['change'], ...(at === undefined ? {} : { hour: at }), picture: shot })))
 
@@ -195,6 +196,11 @@ export function assistantServer({ towns, tabs, picture: draw }: Desk, base: stri
       hour: hour.optional(), picture: pictureToo,
     }),
   }, guarded(({ spot, ...a }) => editor({ do: 'show', ...(spot ? { spot: spot as Extract<EditorAsk, { do: 'show' }>['spot'] & object } : {}), ...a })))
+
+  server.registerTool('look_at_screen', {
+    title: 'Посмотреть на экран', annotations: reading, description: 'What the user sees now, 3D or plan, as a picture with the marks drawn over it, and for each mark its course in map metres and what lies under it: streets, dead ends, stairs, houses with numbers, fences, things.',
+    inputSchema: z.strictObject({}),
+  }, guarded(() => editor({ do: 'look' })))
 
   server.registerTool('undo_in_editor', { title: 'Отменить в 3D', annotations: writing, description: 'Takes back the last change_editor.', inputSchema: z.strictObject({}) }, guarded(() => editor({ do: 'undo' })))
   return server

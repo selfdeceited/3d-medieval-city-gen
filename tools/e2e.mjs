@@ -18,8 +18,16 @@ async function scenario(name, run) {
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } }), errors = []
   page.on('pageerror', e => errors.push(e.message))
   page.on('console', m => { if (m.type() === 'error' && !/status of 5\d\d/.test(m.text())) errors.push(m.text().slice(0, 300)) })
-  // The assistant talks to the page used last, so the other pages of this run stay away from its line.
-  if (name !== 'assistant' && name !== 'chat') await page.route('**/api/editor**', r => r.fulfill({ status: 204 }))
+  // Three scenarios talk to the server, each to its own page.
+  let tab = ''
+  page.on('request', q => { tab = /\/api\/editor\?tab=([\w-]+)/.exec(q.url())?.[1] ?? tab })
+  /** A command of the assistant for this page. */
+  const call = async (tool, args = {}) => {
+    const c = new Client({ name: 'e2e', version: '1' })
+    await c.connect(new StreamableHTTPClientTransport(new URL(`mcp?tab=${tab}`, base)))
+    try { const r = await c.callTool({ name: tool, arguments: args }); return { bad: !!r.isError, text: r.content.filter(b => b.type === 'text').map(b => b.text).join('\n'), picture: r.content.find(b => b.type === 'image')?.data } } finally { await c.close() }
+  }
+  if (!['assistant', 'chat', 'marks'].includes(name)) await page.route('**/api/editor**', r => r.fulfill({ status: 204 }))
   const name$ = () => page.textContent('#city-name')
   const built = () => page.waitForFunction('window.built', null, { timeout: 40000 })
   /** Runs an action and waits until the scene has been rebuilt. */
@@ -27,7 +35,7 @@ async function scenario(name, run) {
   try {
     // The simple picture keeps many pages at once fast; the look has a scenario of its own.
     await page.goto(`${base}?graphics=simple`); await built()
-    await run({ page, name: name$, rebuilt, built })
+    await run({ page, name: name$, rebuilt, built, call })
   } catch (e) { check(name, false, e.message.split('\n')[0]) }
   check(`${name}: no page errors`, errors.length === 0, errors.join(' | '))
   await page.close()
@@ -696,10 +704,8 @@ await Promise.all([
     await page.goto(base); await built()
     check('less motion is respected', !(await state()).effects.motion && (await state()).effects.clouds)
   }),
-  scenario('assistant', async ({ page, name, built }) => {
-    const client = new Client({ name: 'e2e', version: '1' }), made = []
-    await client.connect(new StreamableHTTPClientTransport(new URL('mcp', base)))
-    const call = async (tool, args = {}) => { const r = await client.callTool({ name: tool, arguments: args }); return { bad: !!r.isError, text: r.content.filter(b => b.type === 'text').map(b => b.text).join('\n'), picture: r.content.find(b => b.type === 'image')?.data } }
+  scenario('assistant', async ({ page, name, built, call }) => {
+    const made = []
     /** Mean difference of two pictures, 0..255. */
     const differ = (a, b) => page.evaluate(async two => { const [p, q] = await Promise.all(two.map(async d => { const i = await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${d}`)).blob()), c = new OffscreenCanvas(160, 100).getContext('2d'); c.drawImage(i, 0, 0, 160, 100); return c.getImageData(0, 0, 160, 100).data })); return p.reduce((s, v, i) => s + Math.abs(v - q[i]), 0) / p.length }, [a, b])
     try {
@@ -733,7 +739,68 @@ await Promise.all([
       check('assistant: sees edits by hand', /правка мышью/.test((await call('look_at_towns', { towns: [made[0]] })).text))
       await page.goto(`${base}?graphics=simple#town=${made[1]}`); await built()
       check('assistant: a short address opens the town in 3D', await name() === 'Проверка, вариант 2')
-    } finally { for (const town of made) await call('remove_town', { town }); await client.close() }
+    } finally { for (const town of made) await call('remove_town', { town }) }
+  }),
+  scenario('marks', async ({ page, call }) => {
+    /** Share of the ink of the pencil on a picture, in thousandths. */
+    const ink = d => page.evaluate(async d => { const i = await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${d}`)).blob()), c = new OffscreenCanvas(i.width, i.height).getContext('2d'); c.drawImage(i, 0, 0); const p = c.getImageData(0, 0, i.width, i.height).data; let n = 0; for (let k = 0; k < p.length; k += 4) if (p[k] > 225 && p[k + 1] < 95 && p[k + 2] < 85) n++; return (4000 * n) / p.length }, d)
+    const stroke = async (...pts) => { await page.mouse.move(...pts[0]); await page.mouse.down(); for (const q of pts.slice(1)) await page.mouse.move(...q, { steps: 6 }); await page.mouse.up() }
+    let made = null
+    try {
+      made = /^(t\d+) «/m.exec((await call('make_towns', { name: 'Пометки', conditions: { site: 'ford', population: 1500 }, seed: 5 })).text)[1]
+      const opened = await call('open_in_editor', { town: made })
+      if (opened.bad) throw new Error(opened.text)
+      const plain = await call('look_at_screen')
+      if (!plain.picture) throw new Error(plain.text)
+      check('marks: the screen without marks', !plain.bad && /Пометок на экране нет/.test(plain.text) && await ink(plain.picture) < 0.2, String(await ink(plain.picture)))
+      // From a street over a yard to the next street, where a new one can go.
+      await page.evaluate(() => { const s = window.scene, c = window.engine.info.centre, V = (x, y, z) => s.controls.target.clone().set(x, z, -y), g = s.ground(...c); s.lookFrom(V(c[0], c[1] - 60, g + 170), V(c[0], c[1], g), false) })
+      await page.waitForTimeout(600)
+      const eye = await page.evaluate(() => window.scene.camera.position.toArray().map(Math.round).join())
+      await page.click('.pencil')
+      await stroke([620, 330], [700, 360], [780, 400])
+      await page.waitForTimeout(1000)
+      await stroke([560, 250], [560, 251])
+      check('marks: two strokes get two numbers and the view stands still', await page.locator('.marks g').count() === 2 && eye === await page.evaluate(() => window.scene.camera.position.toArray().map(Math.round).join()))
+      const seen = await call('look_at_screen')
+      check('marks: Claude sees them with their places', /Пометка 1: линия \d+ м, точки \[/.test(seen.text) && /Пометка 2: точка \[/.test(seen.text) && await ink(seen.picture) > 0.3, `${await ink(seen.picture)} ${seen.text.slice(0, 200)}`)
+      await page.keyboard.press('Escape')
+      const ways = await page.evaluate(() => {
+        const { land, plots } = window.engine.info, near = p => { let b = null; for (const s of land.streets) for (const q of s.pts) { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d > 18 && d < 45 && (!b || d < b.d)) b = { q, d } } return b?.q }
+        const [x, y] = window.engine.info.centre, all = land.streets.flatMap(s => s.pts).sort((a, b) => Math.hypot(a[0] - x, a[1] - y) - Math.hypot(b[0] - x, b[1] - y))
+        return all.slice(0, 40).map(p => [p, near(p)]).filter(l => l[1] && plots.length)
+      })
+      let laid = null
+      for (const line of ways) { laid = await call('change_editor', { streets: [{ do: 'lay', line, width: 3 }] }); if (!laid.bad) break }
+      check('marks: a street goes along a line', laid && !laid.bad && /новая улица/.test(laid.text) && await page.evaluate(() => window.engine.edits.streets.ways.length) === 1, laid?.text.slice(0, 200))
+      const back = await call('undo_in_editor')
+      check('marks: and is taken back', !back.bad && await page.evaluate(() => !window.engine.edits.streets))
+      await page.click('.marks-bar button:nth-of-type(2)')
+      check('marks: wiped away', await page.locator('.marks g').count() === 0 && await page.locator('.marks-bar').isHidden())
+
+      await page.goto(`${base}plan.html?town=${made}`)
+      await page.waitForFunction(() => document.body.dataset.ready === 'yes', null, { timeout: 40000 })
+      const view = await page.evaluate(() => { const b = document.querySelector('#one .picture svg').getBoundingClientRect(); return [b.x, b.y, b.width] }), at = (u, v) => [view[0] + u * view[2], view[1] + v * view[2]]
+      await page.click('.pencil')
+      await stroke(at(0.45, 0.45), at(0.5, 0.42), at(0.56, 0.44))
+      const plan = await call('look_at_screen')
+      check('marks: Claude sees the plan with a mark', !plan.bad && /Страница планов/.test(plan.text) && /Пометка 1: линия/.test(plan.text) && /рядом \w+/.test(plan.text) && await ink(plan.picture) > 0.3, `${await ink(plan.picture)} ${plan.text.slice(0, 300)}`)
+      await page.keyboard.press('Escape')
+      // The same by hand: a street point by point.
+      const lanes = () => page.evaluate(() => new URLSearchParams(document.querySelector('#to-3d').hash.slice(1)).get('town')), half = await page.evaluate(() => document.querySelector('#one .picture svg').viewBox.baseVal.width / 2)
+      let drawn = false
+      for (const l of ways) {
+        await page.click('[data-add="street"]')
+        for (const [x, y] of l) await page.mouse.click(...at((x + half) / (2 * half), (half - y) / (2 * half)))
+        await page.click('#finish')
+        await page.waitForFunction(() => document.body.dataset.ready === 'yes' && !document.querySelector('#one .picture').hasAttribute('aria-busy'), null, { timeout: 40000 })
+        if (await page.locator('[data-key="street:0"]').count()) { drawn = true; break }
+      }
+      check('marks: a street by hand on the plan', drawn && await lanes() === made, await page.locator('.edit-note').textContent())
+      await page.waitForTimeout(500)
+      const gone = await call('change_town', { town: made, edits: [{ do: 'remove', key: 'street:0' }] })
+      check('marks: Claude can remove it', !gone.bad && !/street:0 /.test(gone.text), gone.text.slice(0, 200))
+    } finally { if (made) await call('remove_town', { town: made }) }
   }),
   scenario('chat', async ({ page, name, built }) => {
     // Claude is played by the test: it answers the page and gives the commands over MCP to the tab that asked.

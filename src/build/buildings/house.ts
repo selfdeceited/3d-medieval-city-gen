@@ -12,6 +12,7 @@ import { apexOf, clothFor, crestLine, drawCornerTurret, drawCrest, drawCupola, d
 import { drawSpell, spellOf, ziggurat, type Magic } from './enchant.ts'
 import { innermost } from './fittings.ts'
 import { drawDoor, drawWindow, type WindowLook } from './openings.ts'
+import { stoopOf, type Stoop } from './stoop.ts'
 import { PROFILES } from './profile.ts'
 import { mainAxis, Plan, safeOffset, tidy } from './plan.ts'
 import { bend, makeRoof, ridgeOf, roofHeight, wallProfiles, type Roof } from './roof.ts'
@@ -71,6 +72,17 @@ function doorway(ring: Ring, edges: readonly { clearance: number; open: number }
 /** The same door for those who only need its place. */
 export const doorOf = (h: Building, seed: number, use: Kind): Doorway | null => { const { ring, edges } = tidy(h.ring, h.edges); return doorway(ring, edges, new Rng(seed, h.id, STREAM.door), PROFILES[use]?.front === true) }
 
+/** The floor of a house and the way up to its door. On a slope the floor follows the door and the uphill wall goes into the ground. */
+export function entrance(ring: Ring, entry: Doorway | null, ground: Ground, room: number): { floor: number; stoop: Stoop | null; /** Lowest ground under the steps. */ low: number } {
+  const { max } = ground.range(ring)
+  if (!entry) return { floor: max + 0.32, stoop: null, low: max }
+  const f = facade(ring, entry.edge), level = (x: number, off: number) => ground.height(...plan(f, x, off)), at = level(entry.x, 1), usual = Math.max(max - 1.7, Math.min(max + 0.32, at + 1.15))
+  // On a very steep plot the house is dug in deeper, or its door would hang high over the street.
+  const floor = usual - at > 1.9 ? Math.max(max - 2.9, at + 1.15) : usual, stoop = stoopOf(f, entry, floor, level, room)
+  const under = stoop.way === 'along' ? [at, ...stoop.steps.flatMap(s => [level(s.x0, stoop.deep), level(s.x1, stoop.deep)])] : [at]
+  return { floor, stoop, low: Math.min(floor, ...under) }
+}
+
 /** What the interface shows about a finished building. */
 export interface HouseFact { kind: Kind; floors: number; walls: WallKind; roof: RoofType; cover: RoofCover; openings?: Openings; gables?: Gables; fantasy?: number; wallColour: string; roofColour: string; smoke?: V3 }
 
@@ -98,7 +110,7 @@ function pickRoof(weights: Record<RoofType, number>, t: number): RoofType {
 
 export function easeRise(run: number): number { return run <= EASY_RISE ? run : Math.min(TOP_RISE, EASY_RISE + (run - EASY_RISE) * 0.45) }
 
-export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Brush, use: Kind = 'house', edit: HouseEdit = {}): HouseFact {
+export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Brush, use: Kind = 'house', edit: HouseEdit = {}, roomAt: (at: Pt, clearance: number) => number = () => Infinity): HouseFact {
   const o = s.options, profile = PROFILES[use] ?? {}, rng = (k: number) => new Rng(s.seed, h.id, k), straw = !edit.cover && rng(STREAM.straw).next() < s.thatch, cover = edit.cover ?? (straw ? 'thatch' : o.roofCover)
   const { ring, edges } = tidy(h.ring, h.edges), n = ring.length
   const free = edges.map(e => e.clearance > 0.9), airy = edges.map(e => e.clearance > AIR)
@@ -120,10 +132,9 @@ export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Bru
   const plinthColour = shade(vary(s.stone, tint, v), 0.86)
   const body: MaterialId = brick ? 'brick' : stone ? 'masonry' : logs ? 'logs' : planked ? 'planks' : 'plaster', wall = stone ? rubble : plaster
 
-  const { min, max } = ground.range(ring), usual = floorsOf(h, s), floors = edit.floors ?? (profile.floors ? Math.max(profile.floors[0], Math.min(profile.floors[1], usual)) : usual), storey = STOREY * o.heightScale
+  const { min } = ground.range(ring), usual = floorsOf(h, s), floors = edit.floors ?? (profile.floors ? Math.max(profile.floors[0], Math.min(profile.floors[1], usual)) : usual), storey = STOREY * o.heightScale
   const dr = rng(STREAM.door), entry = doorway(ring, edges, dr, profile.front === true), doorAt = entry?.edge ?? -1
-  // On a slope the floor follows the street door and the uphill wall goes into the ground.
-  const step = entry ? plan(facade(ring, doorAt), entry.x, 1) : null, floor0 = step ? Math.max(max - 1.7, Math.min(max + 0.32, ground.height(step[0], step[1]) + 1.15)) : max + 0.32
+  const { floor: floor0, stoop, low } = entrance(ring, entry, ground, entry ? roomAt(plan(facade(ring, doorAt), entry.x), edges[doorAt]!.clearance) : 0)
   const foot = safeOffset(ring, i => (free[i] ? 0.09 : 0)) ?? ring
   walls(brush.base('masonry'), foot, min - 0.5, floor0, plinthColour)
   ring.forEach((a, i) => {
@@ -196,11 +207,9 @@ export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Bru
   const headroom = storey - thickness - (eaves * roof.rise) / Math.max(1, half) - look.height - 0.2, topSill = flat ? sill : Math.max(0.5, Math.min(sill, headroom))
   const street = entry ? facade(ring, doorAt) : null
   const door = entry ? { x: entry.x, width: entry.width, wood: vary(dr.pick(accents), dr, 0.5) } : null
-  const slot = entry?.slot ?? null
-  if (door) {
-    const f = facade(ring, doorAt), p = plan(f, door.x, 1)
-    drawDoor(brush, f, door.x, floor0, Math.min(floor0, ground.height(p[0], p[1])), door.width, door.wood, look.frame, plinthColour, look.head)
-  }
+  // Nobody buys at a window high above the street.
+  const slot = stoop?.way === 'low' ? null : entry?.slot ?? null
+  if (door) drawDoor(brush, facade(ring, doorAt), door.x, floor0, stoop!, low, door.width, door.wood, look.frame, plinthColour, look.head)
 
   // A balcony takes the street side of the top floor. Shops keep the first floor free for their signs.
   const bl = rng(STREAM.balcony), balcony = bl.next() < o.balconies && doorAt >= 0 && floors > (use === 'house' ? 1 : 2) && !profile.shaft && edges[doorAt]!.clearance > 3.2

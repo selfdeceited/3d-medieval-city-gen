@@ -8,7 +8,9 @@ import { edit, type Editor } from './draft.ts'
 import { el, plural } from './form.ts'
 import { chat } from './chat.ts'
 import { link, savedTown, saveTown } from './link.ts'
-import type { Job, PlanAnswer, Shown } from './plans.worker.ts'
+import { Marks } from './marks.ts'
+import type { EditorAnswer, EditorAsk } from '../core/remote.ts'
+import type { Job, MarksAnswer, PlanAnswer, Shown } from './plans.worker.ts'
 import './plans.css'
 
 const VARIANTS = 6
@@ -29,7 +31,7 @@ const titleOf = (d: Draft) => d.name ?? `Черновик ${d.id}`
 function newDraft(b: Brief, town: { town?: string; name?: string } = {}): Draft { const d = { id: 1 + Math.max(0, ...drafts.map(o => o.id)), brief: b, ...town }; drafts = [...drafts, d].slice(-KEEP); store(); return d }
 
 /** Fields of the brief that the address holds as JSON. */
-const LISTS = new Set(['pins', 'nuclei', 'widths', 'hills', 'rivers', 'isles', 'areas', 'bridges'])
+const LISTS = new Set(['pins', 'nuclei', 'widths', 'hills', 'rivers', 'isles', 'areas', 'bridges', 'ways'])
 let brief = defaultBrief(), chosen: number | null = null, from = 1 + Math.floor(Math.random() * 9000)
 try {
   const raw: Record<string, unknown> = {}
@@ -55,16 +57,19 @@ const done = new Map<string, PlanAnswer>(), waiting = new Map<string, ((a: PlanA
 const crew = Array.from({ length: Math.max(1, Math.min(3, navigator.hardwareConcurrency - 2)) }, () => ({ worker: new Worker(new URL('./plans.worker.ts', import.meta.url), { type: 'module' }), busy: false }))
 function next(): void {
   // The first worker remembers the plan being edited, so edits go to it.
-  crew.forEach((c, i) => { if (c.busy) return; const k = queue.findIndex(j => !j.edit || !i); if (k < 0) return; c.busy = true; c.worker.postMessage(queue.splice(k, 1)[0]) })
+  crew.forEach((c, i) => { if (c.busy) return; const k = queue.findIndex(j => !(j.edit || j.marks) || !i); if (k < 0) return; c.busy = true; c.worker.postMessage(queue.splice(k, 1)[0]) })
 }
-for (const c of crew) c.worker.onmessage = (e: MessageEvent<PlanAnswer>) => {
+let read: ((text: string) => void) | null = null
+for (const c of crew) c.worker.onmessage = (e: MessageEvent<PlanAnswer | MarksAnswer>) => {
+  const got = e.data
   c.busy = false
+  if ('marks' in got) { read?.(got.marks); read = null; next(); return }
   if (done.size > 80) done.delete(done.keys().next().value!)
-  done.set(e.data.key, e.data)
+  done.set(got.key, got)
   // An edited plan is the plan of its new brief.
-  if (!('error' in e.data)) done.set(JSON.stringify(e.data.settled), e.data)
-  waiting.get(e.data.key)?.forEach(f => f(e.data))
-  waiting.delete(e.data.key)
+  if (!('error' in got)) done.set(JSON.stringify(got.settled), got)
+  waiting.get(got.key)?.forEach(f => f(got))
+  waiting.delete(got.key)
   next()
 }
 function ask(b: Brief, change?: Edit): Promise<PlanAnswer> {
@@ -82,11 +87,22 @@ function ask(b: Brief, change?: Edit): Promise<PlanAnswer> {
 const hectares = (v: number) => `${v < 10 ? v.toFixed(1).replace('.', ',') : Math.round(v)} га`
 const swatch = (w: Ward) => { const i = el('i', { className: 'swatch' }); i.style.background = WARD_COLOURS[w]; return i }
 const facts = ({ facts: f }: Shown) => [hectares(f.hectares), f.wall ? `стена ${(f.wall / 1000).toFixed(1).replace('.', ',')} км` : 'без стен', plural(f.districts, 'район', 'района', 'районов')].join(', ')
-let round = 0
+let round = 0, shown: Shown | null = null
+const paper = () => one.querySelector<SVGElement>('.picture > svg')?.getBoundingClientRect()
+/** Pencil over the plan. */
+const marks = new Marks({
+  surface: one, over: e => !!(e.target as Element).closest('.picture'), hint: 'Рисуйте по плану левой кнопкой. Esc заканчивает',
+  pick: (x, y) => { const b = paper(); if (!b || !shown) return null; const u = (x - b.left) / b.width, v = (y - b.top) / b.height; return u < 0 || v < 0 || u > 1 || v > 1 ? null : [(2 * u - 1) * shown.view, (1 - 2 * v) * shown.view, 0] },
+  place: ([x, y]) => { const b = paper(); return b && shown ? [b.left + ((x + shown.view) / (2 * shown.view)) * b.width, b.top + ((shown.view - y) / (2 * shown.view)) * b.height] : null },
+  changed: on => document.body.classList.toggle('marking', on),
+})
+addEventListener('scroll', () => marks.draw(), { passive: true })
+addEventListener('resize', () => marks.draw())
+new ResizeObserver(() => marks.draw()).observe(one)
 async function show(): Promise<void> {
   const mine = ++round
   // Plans nobody waits for any more give way.
-  for (const j of queue.splice(0)) waiting.delete(j.key)
+  for (const j of queue.filter(o => !o.marks)) { waiting.delete(j.key); queue.splice(queue.indexOf(j), 1) }
   remember()
   const alone = open !== null || chosen !== null
   sheet.hidden = alone
@@ -96,6 +112,9 @@ async function show(): Promise<void> {
   if (mine === round) document.body.dataset.ready = 'yes'
 }
 async function showSheet(mine: number): Promise<void> {
+  shown = null
+  marks.toggle(false)
+  marks.button.hidden = true
   editor?.stop()
   editor = null
   one.replaceChildren()
@@ -116,6 +135,8 @@ async function showSheet(mine: number): Promise<void> {
 }
 /** Opens a draft or a variant. */
 function enter(draft: Draft | null, seed: number | null): void {
+  marks.toggle(false)
+  marks.clear()
   open = draft; chosen = seed; past = []; pick = { key: null, focus: false }
   form()
   void show()
@@ -132,6 +153,8 @@ async function showOne(mine: number): Promise<void> {
   if ('error' in a) { one.replaceChildren(back, el('p', {}, a.error)); return }
   const picture = el('div', { className: 'picture' }), f = a.facts, rows: [string, string][] = [['Население', f.population.toLocaleString('ru')], ['Площадь', hectares(f.hectares)], ['Жителей на гектар', String(Math.round(f.population / f.hectares))], ['Длина стен', f.wall ? `${Math.round(f.wall).toLocaleString('ru')} м` : 'нет'], ['Ворота', String(f.gates)], ['Дома', f.houses.toLocaleString('ru')], ...(f.backs ? [['Вторые дома во дворах', f.backs.toLocaleString('ru')] as [string, string]] : []), ['Жителей на дом', f.people.toFixed(1).replace('.', ',')], ['Обычный дом', `${Math.round(f.size)} м²`], ['Под домами', `${Math.round(f.built * 100)}% земли кварталов`]]
   picture.innerHTML = a.large
+  shown = a
+  marks.button.hidden = false
   const ages = ['Первая эпоха', 'Вторая эпоха', 'Третья эпоха'], centres = el('ul', { className: 'centres' }, ...a.nuclei.map(n => el('li', {}, el('span', {}, n.name), el('span', {}, ages[n.stage - 1]!))))
   const list = el('ul', { className: 'districts' }, ...a.districts.map(d => {
     const b: HTMLButtonElement = el('button', { type: 'button', onclick: () => editor?.choose(b.getAttribute('aria-pressed') === 'true' ? null : `district:${d.id}`) }, el('b', {}, d.id), el('span', {}, swatch(d.ward), WARD_TITLES[d.ward], el('small', {}, KIND[d.kind] + (d.density === null ? '' : `, плотность ${Math.round(d.density * 100)}%`))), el('span', {}, hectares(d.hectares)))
@@ -149,6 +172,7 @@ async function showOne(mine: number): Promise<void> {
   const known = townOf(), go = el('a', { className: 'button primary', id: 'to-3d', href: `/#${new URLSearchParams(open?.town ? { town: open.town } : { plan: JSON.stringify(a.settled), name: open ? name : known ? known.name : name })}` }, 'Открыть в 3D')
   const about = el('div', { className: 'about' }, steps, el('h2', {}, name), go)
   one.replaceChildren(picture, about)
+  marks.draw()
   const hand = editor = edit({ shown: a, picture, selected: pick.key, focus: pick.focus, send: (e, keep) => alter(a, e, keep) })
   about.append(hand.note, hand.place, hand.tools,
     ...(a.issues.length ? [el('div', { className: 'issues' }, el('h3', {}, 'Не выполнено'), ...a.issues.map(i => el('p', {}, i.text)))] : []),
@@ -303,12 +327,31 @@ async function about(): Promise<string> {
   if (!d.town) { d.town = await saveTown(titleOf(d), d.brief); d.name = titleOf(d); store(); if (open === d) await show() }
   await sharing
   const key = editor?.chosen()
-  return `Страница планов. Открыт город ${d.town} «${titleOf(d)}». ${key ? `Выбрано: ${key}.` : 'Ничего не выбрано.'}`
+  return [`Страница планов. Открыт город ${d.town} «${titleOf(d)}». ${key ? `Выбрано: ${key}.` : 'Ничего не выбрано.'}`, ...(marks.list.length ? [await marked()] : [])].join('\n')
+}
+async function marked(): Promise<string> {
+  if (!marks.list.length || !shown) return 'Пометок на экране нет.'
+  const { settled: b } = shown, said = await new Promise<string>(ok => { read?.('Пометки изменились.'); read = ok; for (const j of queue.filter(o => o.marks)) queue.splice(queue.indexOf(j), 1); queue.push({ key: 'marks', brief: b, marks: marks.list }); next() })
+  return `${marks.sent ? 'Пометки из прошлого сообщения, ещё на экране' : 'Пользователь нарисовал поверх плана пометки'}:\n${said}`
+}
+/** The plan as it is on the screen, with the marks, for Claude. */
+async function look(): Promise<EditorAnswer> {
+  if (!shown) return { text: `${await about()}\nНа экране лист вариантов, пометок нет. Чтобы рисовать, нужно открыть один план.` }
+  const { large, view } = shown, side = 1280, svg = new DOMParser().parseFromString(large, 'image/svg+xml').documentElement, canvas = el('canvas', { width: side, height: side }), ctx = canvas.getContext('2d')!, img = new Image()
+  svg.setAttribute('width', String(side)); svg.setAttribute('height', String(side))
+  img.src = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }))
+  try { await img.decode() } finally { URL.revokeObjectURL(img.src) }
+  ctx.fillStyle = '#e4e0c4'
+  ctx.fillRect(0, 0, side, side)
+  ctx.drawImage(img, 0, 0, side, side)
+  marks.paint(ctx, ([x, y]) => [((x + view) / (2 * view)) * side, ((view - y) / (2 * view)) * side], 1.2)
+  const text = await about()
+  return { text: `${text}\nКартинка: квадрат от [${-Math.round(view)}, ${-Math.round(view)}] до [${Math.round(view)}, ${Math.round(view)}] м.${marks.list.length ? '' : ' Пометок на экране нет.'}`, image: canvas.toDataURL('image/jpeg', 0.86).split(',')[1]! }
 }
 // The plan gives way to the answers, so that they never hide what has just changed.
 new ResizeObserver(([e]) => document.body.style.setProperty('--chat', `${Math.ceil(e!.contentRect.height)}px`)).observe($('#chat'))
-chat($('#chat'), { about, placeholder: 'Что изменить? Например: «добавь второй рынок за рекой»' })
-link('plan', { town: ({ id }: { id: string }) => { if (open?.town === id) void follow(id).then(() => { form(); return show() }) } })
+chat($('#chat'), { about, placeholder: 'Что изменить? Например: «добавь второй рынок за рекой»', pencil: { button: marks.button, bar: marks.bar, fresh: () => (marks.sent ? 0 : marks.list.length), sent: () => { marks.toggle(false); marks.sent = true; marks.draw() } } })
+const say = link('plan', { ask: ({ id, ask: a }: { id: number; ask: EditorAsk }) => { void (a.do === 'look' ? look() : Promise.resolve({ error: 'Это делает страница 3D, а открыт план.' })).catch((e: Error): EditorAnswer => ({ error: e.message })).then(answer => say({ id, answer })) }, town: ({ id }: { id: string }) => { if (open?.town === id) void follow(id).then(() => { form(); return show() }) } })
 if (query.has('town')) await follow(query.get('town')!)
 form()
 void show()

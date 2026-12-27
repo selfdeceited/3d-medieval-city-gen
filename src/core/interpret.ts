@@ -57,16 +57,26 @@ function medianPoint(houses: Building[]): Pt {
   return [median(houses.map(h => h.centre[0])), median(houses.map(h => h.centre[1]))]
 }
 
+/** Free space in front of every wall of a house. */
+function freeSides(ring: Ring, id: number, index: SegmentIndex): BuildingEdge[] {
+  return ring.map((a, i) => {
+    const b = at(ring, i + 1), n = outward(a, b), free = [0.08, 0.3, 0.5, 0.7, 0.92].map(t => index.ray(lerp(a, b, t), n, CLEARANCE_CAP, id))
+    return { clearance: Math.min(...free), open: free.filter(f => f > 1).length / free.length }
+  })
+}
+/** The same for some houses among all that stand. */
+export function edgesOf(standing: readonly Pick<Building, 'id' | 'ring'>[], which: ReadonlySet<number>): Map<number, BuildingEdge[]> {
+  const index = new SegmentIndex(16)
+  if (which.size) for (const { id, ring } of standing) ring.forEach((p, i) => index.add(p, at(ring, i + 1), id))
+  return new Map(standing.filter(h => which.has(h.id)).map(h => [h.id, freeSides(h.ring, h.id, index)]))
+}
+
 function describeBuildings(raw: RawCity): Building[] {
   const index = new SegmentIndex(16)
   raw.buildings.forEach((r, id) => r.forEach((p, i) => index.add(p, at(r, i + 1), id)))
   return raw.buildings.map((ring, id) => {
     const centre = centroid(ring)
-    const edges = ring.map((a, i): BuildingEdge => {
-      const b = at(ring, i + 1), n = outward(a, b)
-      const free = [0.08, 0.3, 0.5, 0.7, 0.92].map(t => index.ray(lerp(a, b, t), n, CLEARANCE_CAP, id))
-      return { clearance: Math.min(...free), open: free.filter(f => f > 1).length / free.length }
-    })
+    const edges = freeSides(ring, id, index)
     return {
       id, ring, edges, centre, area: signedArea(ring), role: 'house', centrality: 0,
       district: raw.districts.findIndex(d => pointInRing(centre, d.ring)),

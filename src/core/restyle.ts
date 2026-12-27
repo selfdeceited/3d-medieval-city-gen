@@ -1,6 +1,8 @@
 import { edited, type DistrictEdit, type Edits, type HouseEdit } from './edits.ts'
 import { landHeight, LIMITS, NATURAL, PRESETS, type LandShape, type Paving, type StyleOptions } from './options.ts'
 import { cleanEdits, cleanOptions, ENUMS } from './project.ts'
+import { flightAt, goneOf, isUsual, leadWay, MOST_WAYS, nearestStreet, noStreets, WAY, WayError, type Terrain } from './relay.ts'
+import type { Flight } from './stairs.ts'
 import { FREE_PLACE, isPlace, isThing, MOST_THINGS, THING_KINDS, type Thing } from './things.ts'
 
 export interface Look { options: StyleOptions; edits: Edits }
@@ -11,7 +13,19 @@ export interface Restyle {
   districts?: { district: number; set: Record<string, unknown> | null }[]
   houses?: { house: number; set: Record<string, unknown> | null }[]
   things?: ThingChange[]
+  streets?: StreetChange[]
 }
+type Spot = readonly [number, number]
+export type StreetChange =
+  /** A new street along a line drawn by hand. */
+  | { do: 'lay'; line: readonly Spot[]; width?: number }
+  /** Takes back a street that was laid so. */
+  | { do: 'close'; at: Spot }
+  | { do: 'raze'; house: number }
+  | { do: 'rebuild'; house: number }
+  /** Stairs become a slope, and back. */
+  | { do: 'level'; at: Spot }
+  | { do: 'steps'; at: Spot }
 export type ThingChange =
   | { do: 'add'; kind: string; at: readonly [number, number]; turn?: number; place?: string }
   /** Without a kind everything goes. */
@@ -20,7 +34,7 @@ export type ThingChange =
   | { do: 'reset'; place: string }
 
 /** What the open city is made of, so that a change cannot name something that is not there. */
-export interface Scope { radius: number; houses: number; districts: number; /** Things that stand at a place now. */ thingsOf: (place: string) => readonly Thing[]; /** Why a thing cannot stand here, or null. */ blocked: (kind: string, at: readonly [number, number]) => string | null }
+export interface Scope { radius: number; houses: number; districts: number; /** Things that stand at a place now. */ thingsOf: (place: string) => readonly Thing[]; /** Why a thing cannot stand here, or null. */ blocked: (kind: string, at: readonly [number, number]) => string | null; /** Streets, walls and water, to lay a street between them. */ terrain?: () => Terrain; /** Stairs that stand now. */ flights?: () => readonly Flight[] }
 
 export class RestyleError extends Error {}
 
@@ -107,6 +121,56 @@ export function restyle(now: Look, c: Restyle, city: Scope): Look & { said: stri
     edits = { ...edits, places: { ...edits.places, [place]: [...list, one] } }
     said.push(`${place}: добавлен предмет ${t.kind}`)
   }
+  for (const s of c.streets ?? []) edits = relay(edits, s, city, said)
   if (!said.length) throw new RestyleError('Не сказано, что менять.')
   return { options, edits, said }
+}
+
+const place = (p: Spot) => `[${p.map(Math.round).join(', ')}]`
+/** One change of the streets of a finished map. */
+function relay(edits: Edits, c: StreetChange, city: Scope, said: string[]): Edits {
+  const land = city.terrain?.(), was = edits.streets ?? noStreets()
+  if (!land) throw new RestyleError('Улицы этого города менять нельзя.')
+  const gone = goneOf(land.houses, was), now: Terrain = { ...land, houses: land.houses.map((h, id) => (gone.has(id) ? { ...h, gone: true } : h)), streets: [...land.streets, ...was.ways.map(w => ({ pts: w.line, width: w.width }))] }
+  const next = (s: Partial<typeof was>): Edits => { const streets = { ...was, ...s }, { streets: _, ...rest } = edits; return isUsual(streets) ? rest : { ...rest, streets } }
+  const houseOf = (id: number) => { const h = land.houses[id]; if (!h) throw new RestyleError(`Дома ${id} нет. Номера даёт find_buildings.`); return h }
+  if (c.do === 'lay') {
+    const width = c.width ?? 3
+    if (width < WAY[0] || width > WAY[1]) throw new RestyleError(`Ширина улицы: от ${WAY[0]} до ${WAY[1]} м.`)
+    if (was.ways.length >= MOST_WAYS) throw new RestyleError(`Больше ${MOST_WAYS} своих улиц в одном городе не бывает.`)
+    let w: ReturnType<typeof leadWay>
+    try { w = leadWay(now, c.line, width) } catch (e) { throw e instanceof WayError ? new RestyleError(e.message) : e }
+    const away = w.loose.map(i => { const p = w.line.at(i ? -1 : 0)!, n = nearestStreet(p, now.streets); return `${i ? 'конец' : 'начало'} ${place(p)} не дошло до улицы${n ? `, до ближайшей ${Math.round(n.away)} м` : ''}` })
+    said.push(`новая улица шириной ${width} м, длиной ${Math.round(w.line.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - w.line[i - 1]![0], p[1] - w.line[i - 1]![1]) : 0), 0))} м, от ${place(w.line[0]!)} до ${place(w.line.at(-1)!)}; ${w.razed.length ? `снесены дома ${w.razed.map(id => `#${id}`).join(', ')}` : 'дома не тронуты'}${away.length ? `; ${away.join('; ')}` : '; оба конца выходят на улицы'}`)
+    return next({ ways: [...was.ways, { line: w.line, width }] })
+  }
+  if (c.do === 'close') {
+    const n = nearestStreet(c.at, was.ways.map(w => ({ pts: w.line, width: w.width })))
+    if (!n || n.away > 12) throw new RestyleError(`Рядом с ${place(c.at)} нет улицы, проложенной вручную. Улицы самого города здесь убрать нельзя, это делается в плане.`)
+    said.push(`убрана своя улица у ${place(n.at)}, снесённые под неё дома вернулись`)
+    return next({ ways: was.ways.filter(w => w.line !== n.street.pts) })
+  }
+  if (c.do === 'raze') {
+    if (houseOf(c.house).role !== 'house') throw new RestyleError(`Здание ${c.house}: замок и церкви снести нельзя.`)
+    if (gone.has(c.house)) throw new RestyleError(`Дом ${c.house} уже снесён.`)
+    said.push(`снесён дом #${c.house}`)
+    return next({ razed: [...was.razed, c.house] })
+  }
+  if (c.do === 'rebuild') {
+    houseOf(c.house)
+    if (!was.razed.includes(c.house)) throw new RestyleError(gone.has(c.house) ? `На месте дома ${c.house} идёт своя улица. Сначала уберите её: close.` : `Дом ${c.house} стоит на месте.`)
+    said.push(`дом #${c.house} вернулся`)
+    return next({ razed: was.razed.filter(id => id !== c.house) })
+  }
+  if (c.do === 'level') {
+    const all = city.flights?.() ?? [], i = flightAt(c.at, all)
+    if (i === null) throw new RestyleError(`Рядом с ${place(c.at)} нет уличной лестницы. Ступени у двери дома убираются вместе с домом. Где лестницы, говорит look_at_screen.`)
+    const pts = all[i]!.pts
+    said.push(`лестница у ${place(pts[pts.length >> 1]!)} стала ровным подъёмом`)
+    return next({ plain: [...was.plain, pts[pts.length >> 1]!.map(v => Math.round(v * 100) / 100) as unknown as readonly [number, number]] })
+  }
+  const back = was.plain.map(p => ({ p, d: Math.hypot(p[0] - c.at[0], p[1] - c.at[1]) })).sort((a, b) => a.d - b.d)[0]
+  if (!back || back.d > 20) throw new RestyleError(`Рядом с ${place(c.at)} нет убранной лестницы.`)
+  said.push(`лестница у ${place(back.p)} вернулась`)
+  return next({ plain: was.plain.filter(p => p !== back.p) })
 }

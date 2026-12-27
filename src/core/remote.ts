@@ -10,6 +10,8 @@ export type EditorAsk =
   | { do: 'find'; kind?: string; group?: string; district?: number; near?: readonly [number, number]; limit: number }
   | { do: 'show'; spot?: Spot; /** The whole town. */ overview?: boolean; /** Where the eye is, seen from the spot, in degrees from east to north. */ from?: number; distance?: number; height?: number; hour?: number; picture: boolean }
   | { do: 'undo' }
+  /** What the user sees now, with the marks drawn over it. The plan page answers this one too. */
+  | { do: 'look' }
 /** `image` is a JPEG in base64. */
 export type EditorAnswer = { text: string; image?: string } | { error: string }
 
