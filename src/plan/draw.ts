@@ -1,3 +1,5 @@
+import { abbeyOf, type Box } from '../core/abbey.ts'
+import { hallSeed, isPrecinct } from '../core/halls.ts'
 import { spotOn } from './spans.ts'
 import type { GreenKind } from '../core/city.ts'
 import { add, bounds, centroid, lineDistance, nearestOf, pointInRing, scale, sub, unit, type Pt } from '../core/geom.ts'
@@ -118,7 +120,12 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
   for (const o of p.forts) path(move(discOf(o.at, o.radius), true), `fill="#8a7d6b" stroke="#33302b" stroke-width="${f(thick * 0.6)}" class="fort"`), path(move(discOf(o.at, o.radius * 0.42), true), `fill="#6f6350" stroke="#33302b" stroke-width="${f(thick * 0.3)}"`)
   for (const q of p.harbours.flatMap(h => h.piers)) path(move(q), `fill="none" stroke="#6b5a40" stroke-width="${f(Math.max(5, thick * 0.8))}"`)
   for (const m of [p.market, ...p.squares]) path(move(m, true), `fill="#fffaf0" stroke="#7c6547" stroke-width="${f(thick * 0.25)}"`)
-  for (const h of p.halls) path(move(h.ring, true), `fill="#5a4a63" stroke="#26222b" stroke-width="${f(thick * 0.25)}" class="hall"`)
+  for (const h of p.halls) if (isPrecinct(h)) {
+    const a = abbeyOf(h.ring, hallSeed(p.brief.seed, h.wish)), rings = (all: readonly Box[]) => all.map(b => move(a.lot.box(...b), true)).join('')
+    path(move(h.ring, true), `fill="#b9c98a" stroke="#26222b" stroke-width="${f(thick * 0.35)}" class="hall abbey"`)
+    path(rings(a.beds), 'fill="#8f9f5c"')
+    path(rings([a.church, ...a.ranges, a.gate, a.barn, ...(a.infirmary ? [a.infirmary] : [])]), 'fill="#5a4a63" stroke="#26222b" stroke-width="1"')
+  } else path(move(h.ring, true), `fill="#5a4a63" stroke="#26222b" stroke-width="${f(thick * 0.25)}" class="hall"`)
   for (const w of p.walls) path(move(w.line), `fill="none" stroke="#33302b" stroke-width="${f(thick)}" stroke-linejoin="round"`)
   for (const w of p.waters) if (!w.arches) path(move([w.a, w.b]), `fill="none" stroke="#33302b" stroke-width="${f(thick * 0.45)}" stroke-dasharray="${f(thick * 0.9)} ${f(thick * 0.7)}"`)
   if (p.castle) path(move(p.castle, true), `fill="#8a7d6b" stroke="#33302b" stroke-width="${f(thick)}" stroke-linejoin="round"`)

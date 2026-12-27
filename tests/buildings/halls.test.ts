@@ -23,14 +23,14 @@ const draw = (h: HallShape) => { const sink = new MeshSink(); buildHalls({ ...ci
 describe('ready looks of the buildings of a plan', () => {
   it('are told from the name, and from the size without one', () => {
     const say = (name: string, size: [number, number] = [50, 60], n = 0) => formOf({ name, size }, n)
-    expect([say('Королевский дворец'), say('Королевский дворец', [50, 60], 1), say('Большой зал Совета'), say('Крепость'), say('Усадьба в парке'), say('Подворье у канала'), say('Трактир «Барсучья нора»'), say('Ратуша'), say('Собор')]).toEqual(['palace', 'court', 'great', 'keep', 'manor', 'inn', 'inn', 'townhall', 'temple'])
+    expect([say('Королевский дворец'), say('Королевский дворец', [50, 60], 1), say('Большой зал Совета'), say('Крепость'), say('Усадьба в парке'), say('Подворье у канала'), say('Трактир «Барсучья нора»'), say('Ратуша'), say('Собор'), say('Монастырь у реки'), say('Монастырь', [30, 40])]).toEqual(['palace', 'court', 'great', 'keep', 'manor', 'inn', 'inn', 'townhall', 'temple', 'abbey', 'temple'])
     expect([formOf({ size: [60, 60] }, 0), formOf({ size: [28, 30] }, 0), formOf({ size: [20, 24] }, 0), formOf({ name: 'Серебряный дельфин', size: [14, 18] }, 0)]).toEqual(['palace', 'townhall', 'manor', 'inn'])
     expect(formOf({ name: 'Ратуша', size: [30, 30], form: 'great' }, 0)).toBe('great')
   })
   it('stay on their ground in every size, whole and not too heavy', () => {
     const wrong: string[] = []
     for (const [form] of HALL_FORMS) if (form !== 'none') for (const [deep, wide] of [[6, 7], [14, 18], [26, 30], [46, 50], [90, 120], [16, 70], [70, 18]] as const) for (const seed of [0, 1, 2, 3, 4, 5]) {
-      const parts = draw({ ring: rect(deep, wide), form, seed }), what = `${form} ${deep}×${wide} ${seed}`, { max } = heights(parts), c = Math.cos(0.4), s = Math.sin(0.4)
+      const parts = draw({ ring: rect(deep, wide), form: formOf({ size: [deep, wide], form }, seed) as HallShape['form'], seed }), what = `${form} ${deep}×${wide} ${seed}`, { max } = heights(parts), c = Math.cos(0.4), s = Math.sin(0.4)
       let out = 0
       for (const p of parts) for (let i = 0; i < p.positions.length; i += 3) { const x = p.positions[i]!, y = p.positions[i + 1]!; if (!Number.isFinite(x + y + p.positions[i + 2]!)) throw new Error(what); out = Math.max(out, Math.abs(x * c + y * s) - deep / 2, Math.abs(y * c - x * s) - wide / 2) }
       const high = max - ground.height(0, 0), n = triangles(parts)

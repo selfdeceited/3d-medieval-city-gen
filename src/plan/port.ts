@@ -1,8 +1,9 @@
 import { DOCK, dockRing } from '../core/city.ts'
+import { isPrecinct } from '../core/halls.ts'
 import { add, dist, lineDistance, pointInRing, scale, sub, unit, type Pt, type Ring } from '../core/geom.ts'
 import type { Anchors, Issue } from './anchors.ts'
 import { WORKS, type Brief, type FortWish } from './brief.ts'
-import type { Plazas } from './plazas.ts'
+import type { Hall, Plazas } from './plazas.ts'
 import type { Open } from './greens.ts'
 import { areaOf, band, common, grow, inShape, join, lengthOf, simplify, soften, stretches, walkLine, type Shape } from './poly.ts'
 import { edgeAt, landingShore, nearest, outOf, REACH, type Mole } from './shore.ts'
@@ -23,12 +24,14 @@ const OUT = 2.6
 const ASIDE = 90
 export const discOf = ([x, y]: Pt, r: number, n = 20): Ring => Array.from({ length: n }, (_, i): Pt => { const a = (i / n) * Math.PI * 2; return [x + Math.cos(a) * r, y + Math.sin(a) * r] })
 const place = (at: Pt, out: Pt, x: number, y: number): Pt => [at[0] + out[0] * x - out[1] * y, at[1] + out[1] * x + out[0] * y]
-/** Everything of the works that stands on land or beside it, as rings no road or house may enter. */
-export const roomsOf = ({ docks, forts }: { docks: readonly Dock[]; forts: readonly Fort[] }): Ring[] => [...docks.map(d => d.ring), ...forts.map(f => discOf(f.at, f.radius + FORT_ROOM))]
+/** Everything of the works that stands on land or beside it, and monasteries, as rings no road or house may enter. */
+export const roomsOf = ({ docks, forts, halls = [] }: { docks: readonly Dock[]; forts: readonly Fort[]; halls?: readonly Hall[] }): Ring[] => [...halls.filter(isPrecinct).map(h => h.ring), ...docks.map(d => d.ring), ...forts.map(f => discOf(f.at, f.radius + FORT_ROOM))]
 
 /** Shipyards and forts, before the roads: those go around them and lead to them. With `pick` a shipyard finds its place beside the harbour, and `picked` is that place for the brief. */
 export function layWorks(site: Site, brief: Brief, issues: Issue[], castle: Ring | null, { squares, halls, yards }: Plazas, { greens, ponds }: Open, { market, harbours, nuclei, entries }: Anchors, avenues: readonly { line: readonly Pt[]; width: number }[], pick = false): Works & { picked?: Pt } {
   const docks: Dock[] = [], forts: Fort[] = [], calls: Pt[] = []
+  // A road leads to the gate of every monastery, wherever it stands.
+  for (const h of halls) if (isPrecinct(h)) { const a = (h.turn * Math.PI) / 180, l = h.size[0] / 2 + 8; calls.push([h.at[0] + Math.cos(a) * l, h.at[1] + Math.sin(a) * l]) }
   if (!brief.docks && !brief.forts && !pick) return { docks, forts, calls }
   const built: Shape = join(castle ? grow([castle], 14) : [], ...[...squares, ...yards].map(r => [r]), ...halls.map(h => grow([h.ring], 5)), ...ponds.map(o => grow([o.ring], 4)), ...greens.map(g => g.shape), ...avenues.map(w => band(w.line, w.width + 4, true)), [discOf(market, 30)], ...nuclei.map(n => [discOf(n.at, 22)]), ...entries.map(p => [discOf(p, 22)]), ...harbours.map(h => band([add(h.at, scale(h.out, -30)), h.at], 24, true))), g = site.grid, inside = (p: Pt) => Math.max(Math.abs(p[0]), Math.abs(p[1])) < g.half - 30
   const free = (r: Ring) => areaOf(common([r], built)) < 1 && !roomsOf({ docks, forts }).some(o => areaOf(common([o], [r])) > 1)

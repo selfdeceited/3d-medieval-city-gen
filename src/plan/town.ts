@@ -1,3 +1,4 @@
+import { isPrecinct } from '../core/halls.ts'
 import { towersAlong } from './towers.ts'
 import { add, dist, lerp, lineDistance, nearestOf, scale, unit, type Pt, type Ring } from '../core/geom.ts'
 import { noise2, Rng } from '../core/random.ts'
@@ -153,7 +154,7 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
   const now = drawn?.length ? drawn : withPlazas(hold(cover(target * (1 - outside), last))), court = keep ? [forecourt(keep)] : [], facing = areaOf(common(court, now)) > 1
   // A castle whose gate looks into the town belongs to it, together with the place in front of the gate.
   const whole = castle && (facing || (inShape(anchors.castle!.at, join(now, grown(castle, 30))) && areaOf(common(now, [castle])) > 0.15 * areaOf([castle]))) ? (drawn ? (s: Shape) => pieces(s).map(p => p[0]!) : (s: Shape) => ownParts(s, last))(join(now, [castle], facing ? common(grow(court, 12), firm) : [])) : now
-  const settled = besideStreets(whole, roads, firm)
+  const settled = aroundPrecincts(besideStreets(whole, roads, firm), plazas.halls.filter(isPrecinct).map(h => h.ring), firm)
   trim(site, roads, settled, brief.walls !== 'none')
   const { town: withCastle, waters } = brief.walls === 'none' ? { town: settled, waters: [] } : overRivers(site, settled, roads, castle)
   // The owners of the land today, not of an older stage counted later.
@@ -211,6 +212,13 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
     for (const s of stages.slice(0, -1)) for (const old of s) for (const line of stretches(old, p => !onShore(p) && riverGap(site, p) > SETBACK + 3 && !atCastle(p) && edgeDistance(p, withCastle) > 45 && lineDistance(p, market, true) > 14 && !wanted.some(r => inShape(p, [r]) || lineDistance(p, r, true) < 14) && !rings.some(o => lineDistance(p, o) < 40), true)) if (lengthOf(line) >= Math.min(110, 0.28 * R)) rings.push(line)
   }
   return { stages, axis: along, castle, market, squares, halls: own.halls, walls, towers, gates, waters, rings, owner: today, suburbs: outside ? suburbs(site, withCastle, gates, roads, target - solid(withCastle)) : [] }
+}
+
+/** A monastery is either wholly inside the town, with a street along its wall, or wholly outside. */
+function aroundPrecincts(town: Shape, rings: readonly Ring[], firm: Shape): Shape {
+  let out = town
+  for (const r of rings) { const share = areaOf(common([r], out)) / areaOf([r]); if (share > 0.5) out = pieces(join(out, common(grow([r], 16), firm))).map(p => p[0]!); else if (areaOf(common(grow([r], 14), out)) > 1) out = pieces(cut(out, grow([r], 14))).sort((a, b) => areaOf(b) - areaOf(a)).filter((p, i) => !i || areaOf(p) > 2500).map(p => p[0]!) }
+  return out
 }
 
 /** A main street on the very edge of the town lies inside it: its houses and the wall stand behind it. */

@@ -3,6 +3,7 @@ import { bounds, centroid, dist, dot, lineDistance, pointInRing, sub, unit, type
 import { mix, rgb, shade, type Rgb } from '../../core/mesh.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import { hash, noise2, Rng } from '../../core/random.ts'
+import { abbeyOf } from '../../core/abbey.ts'
 import { AISLE, greenKind, rowsOf } from './graveyard.ts'
 import { obstaclesOf } from './obstacles.ts'
 import { yardsOf } from './yards.ts'
@@ -38,6 +39,7 @@ export function paintGround(ctx: OffscreenCanvasRenderingContext2D, city: City, 
 
   gardens(ctx, city, lush, earth, px, seen)
   greens(ctx, city, lush, earth, road)
+  abbeys(ctx, city, lush, earth, road)
   shores(ctx, city, options, grass, road)
 
   ctx.lineCap = 'butt'
@@ -203,6 +205,20 @@ function gardens(ctx: Ctx, city: City, lush: Rgb, earth: Rgb, px: number, seen: 
   for (const r of beds) { const c = centroid(r); furrows(ctx, r.map((p): Pt => [c[0] + (p[0] - c[0]) * 0.72, c[1] + (p[1] - c[1]) * 0.72]), 1.5) }
   ctx.lineWidth = 0.65; ctx.strokeStyle = css(mix(shade(earth, 0.72), [70, 88, 46], 0.3), 0.6); ctx.stroke()
   trace(ctx, closes.filter(seen)); ctx.fillStyle = css(lush); ctx.fill()
+}
+
+/** Grass inside the walls of a monastery, with its trodden ways. */
+function abbeys(ctx: Ctx, city: City, lush: Rgb, earth: Rgb, road: Rgb): void {
+  for (const h of city.given?.built ?? []) {
+    if (h.form !== 'abbey') continue
+    const { lot, paths, garth, beds } = abbeyOf(h.ring, h.seed), worn = mix(road, earth, 0.35)
+    trace(ctx, [h.ring]); ctx.fillStyle = css(mix(lush, earth, 0.12)); ctx.fill()
+    for (const { line, width } of paths) { trace(ctx, [line.map(q => lot.p(...q))], false); soften(ctx, worn, [[width + 1.6, 0.3], [width, 0.8]]) }
+    trace(ctx, beds.map(b => lot.box(b[0] - 0.5, b[1] + 0.5, b[2] - 0.5, b[3] + 0.5))); ctx.fillStyle = css(worn, 0.7); ctx.fill()
+    const [u0, u1, v0, v1] = garth, c = [(u0 + u1) / 2, (v0 + v1) / 2] as const
+    trace(ctx, [lot.box(...garth)]); ctx.fillStyle = css(shade(lush, 1.06)); ctx.fill()
+    trace(ctx, [[lot.p(u0, c[1]), lot.p(u1, c[1])], [lot.p(c[0], v0), lot.p(c[0], v1)]], false); soften(ctx, worn, [[2.2, 0.35], [1.4, 0.85]])
+  }
 }
 
 function greens(ctx: Ctx, city: City, lush: Rgb, earth: Rgb, road: Rgb): void {

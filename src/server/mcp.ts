@@ -11,6 +11,7 @@ import { doubts, footOf, measure, ModelError, type Model } from '../core/models.
 import { modelOf } from '../core/things.ts'
 import { WARD_TITLES } from '../core/wards.ts'
 import type { LooseEdit, Where } from '../plan/batch.ts'
+import { ABBEY } from '../core/halls.ts'
 import { BriefError, readBrief, SIDES, type Brief } from '../plan/brief.ts'
 import type { Report } from '../plan/report.ts'
 import { TOWNS } from '../plan/towns.ts'
@@ -146,7 +147,7 @@ export function assistantServer({ towns, tabs, models, sources, picture: draw }:
     }),
   }, guarded(async ({ name, conditions: given, variants, like, without, seed, sources: from, idea, look }) => {
     if (from) await sources.read(from)
-    if (given.halls) given = { ...given, halls: await Promise.all(given.halls.map(async h => ({ size: [24, 32] as [number, number], ...await fitted(h) }))) }
+    if (given.halls) given = { ...given, halls: await Promise.all(given.halls.map(async h => ({ size: (h.form === 'abbey' ? [...ABBEY.size] : [24, 32]) as [number, number], ...await fitted(h) }))) }
     const origin = { ...(from ? { sources: from } : {}), ...(idea ? { idea } : {}), ...(look ? { look: await fullLook(look as TownLook) } : {}) }
     let start: Partial<Brief> = {}
     if (like) {

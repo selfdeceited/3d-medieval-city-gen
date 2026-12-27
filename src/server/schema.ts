@@ -23,7 +23,7 @@ export const point = z.tuple([z.number(), z.number()]).describe('Metres [east, n
 const colour = z.string().regex(/^#[0-9a-fA-F]{6}$/)
 
 /** The brief, without what a settled draft remembers about its land. */
-const hallSize = z.tuple([range(HALL), range(HALL)]).describe('Metres from front to back and from side to side; leave it out with a model'), hallTurn = range([-360, 360]).describe('Where the front looks, degrees from east to north; leave it out and it finds its front itself'), hallModel = z.string().regex(/^[a-z0-9-]{1,48}$/).describe('Number of an own building from list_models'), hallForm = told(HALL_FORMS, 'Ready look for a building without a model; left out, its name and size decide. Palaces look best from 50 × 60 to 90 × 110 m, great halls and town halls from 30 to 50 m, inns and manors from 16 to 30 m')
+const hallSize = z.tuple([range(HALL), range(HALL)]).describe('Metres from front to back and from side to side; leave it out with a model'), hallTurn = range([-360, 360]).describe('Where the front looks, degrees from east to north; leave it out and it finds its front itself'), hallModel = z.string().regex(/^[a-z0-9-]{1,48}$/).describe('Number of an own building from list_models'), hallForm = told(HALL_FORMS, 'Ready look for a building without a model; left out, its name and size decide. Palaces look best from 50 × 60 to 90 × 110 m, great halls and town halls from 30 to 50 m, inns and manors from 16 to 30 m. An abbey is a whole monastery with church, cloister, garden and wall: 60 × 55 to 100 × 90 m, at least 46 m each way (smaller is only its church), and it may stand outside the town')
 const hall = z.strictObject({ at: point, model: hallModel, form: hallForm, size: hallSize, turn: hallTurn, name: z.string().max(60) }).partial().required({ at: true })
 export const conditions = z.strictObject({
   site: told(SITES, 'Ready landscape; sea, river, relief and springs change parts of it'),
@@ -32,7 +32,7 @@ export const conditions = z.strictObject({
   population: whole(POPULATION).describe('8000 is a usual large medieval town, 1000 a small one'),
   epochs: whole(EPOCHS).describe('Stages of growth, each with its own wall'),
   walls: told(WALLS, 'Town walls'), castle: z.boolean(), harbour: z.boolean(),
-  works: z.boolean().describe('A seaside town with a harbour gets an embankment (from 6000 people) and a shipyard (from 10000) by itself. On for new towns, off for towns from sources, from a drawn sea or like an earlier town; false turns it off'),
+  works: z.boolean().describe('A town gets large works by itself: a monastery (from 5000 people, from 3000 where a quarter grew around one), a second one from 15000, and with a harbour at the sea an embankment (from 6000) and a shipyard (from 10000). On for new towns, off for towns from sources, from a drawn sea or like an earlier town; false turns it off'),
   entries: whole(ENTRIES).describe('Roads from outside'),
   centres: whole(CENTRES).describe('How many places the town grows from, when they need no names'),
   nuclei: z.array(z.strictObject({

@@ -813,8 +813,9 @@ await Promise.all([
     check('a new sheet equips its ports', new URL(page.url()).searchParams.get('works') === 'true')
     await page.goto(`${base}plan.html?site=bay&population=10000&works=true&epochs=1&seed=1006`); await ready()
     check('a large port gets an embankment and a shipyard by itself', await page.locator('#one .embankment').count() > 0 && await page.locator('#one .dock').count() === 1)
+    check('and a monastery', await page.locator('#one .abbey').count() > 0)
     await page.goto(`${base}plan.html?site=bay&population=10000&epochs=1&seed=1006`); await ready()
-    check('an address from before keeps its town', await page.locator('#one .embankment').count() + await page.locator('#one .dock').count() === 0)
+    check('an address from before keeps its town', await page.locator('#one .embankment').count() + await page.locator('#one .dock').count() + await page.locator('#one .abbey').count() === 0)
   }),
   scenario('own city', async ({ page, name, rebuilt, built }) => {
     const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 })

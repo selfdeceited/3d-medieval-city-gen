@@ -1,6 +1,6 @@
 import { GREENS, type GreenKind } from '../core/city.ts'
 import { centroid, dist, pointInRing, type Pt } from '../core/geom.ts'
-import type { HallForm } from '../core/halls.ts'
+import { ABBEY, type HallForm } from '../core/halls.ts'
 import type { Ward } from '../core/wards.ts'
 import { describeIssue } from './anchors.ts'
 import { ownAvenues } from './avenues.ts'
@@ -369,7 +369,7 @@ function change(p: Plan, e: Edit, b: Brief): unknown {
   }
   if (what === 'hall' || (e.do === 'add' && e.kind === 'hall')) {
     const halls = (b.halls ?? []).map(h => ({ ...h })), only = (to: object) => { const odd = Object.keys(to).find(o => !['size', 'turn', 'model', 'form', 'name'].includes(o)); if (odd) throw new EditError(`У здания нет свойства ${odd}. Есть: size, turn, model, form, name.`) }
-    const dressed = (h: HallWish, to: HallSet): HallWish => { only(to); const { turn, model, form, ...rest } = { ...h, ...to }; return { ...rest, ...(form ? { form } : {}), ...(turn === null || turn === undefined ? {} : { turn }), ...(model ? { model } : {}) } }
+    const dressed = (h: HallWish, to: HallSet): HallWish => { only(to); const { turn, model, form, ...rest } = { ...h, ...to }; if (form === 'abbey' && !to.size && !model && Math.min(...rest.size) < ABBEY.least) rest.size = ABBEY.size; return { ...rest, ...(form ? { form } : {}), ...(turn === null || turn === undefined ? {} : { turn }), ...(model ? { model } : {}) } }
     if (e.do === 'add') {
       if (!e.at) throw new EditError('Нужно место: at.')
       limit(halls.length, MOST.halls, 'зданий')

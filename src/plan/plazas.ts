@@ -1,4 +1,5 @@
 import { add, bounds, centroid, dist, lineDistance, pointInRing, scale, signedArea, sub, unit, type Pt, type Ring } from '../core/geom.ts'
+import { isPrecinct } from '../core/halls.ts'
 import { leanOf } from '../core/grade.ts'
 import type { Anchors, Issue } from './anchors.ts'
 import type { Brief, HallWish, Way } from './brief.ts'
@@ -13,7 +14,9 @@ export interface Hall extends HallWish { /** Its number in the brief. */ wish: n
 export interface Plazas { /** Drawn squares, with the halls that stand on their edges. */ squares: Ring[]; halls: Hall[]; /** Paved ground around halls that stand on no square. */ yards: Ring[] }
 
 /** A hall goes aside this far when its place is taken. */
-const ASIDE = 40, YARD = 9
+const ASIDE = 40, YARD = 9, FRONT = 13
+/** Ground in front of a building, as wide as it is. */
+const strip = ([, b, c]: Ring, deep: number): Ring => { const d = unit(sub(c!, b!)), out: Pt = [d[1] * deep, -d[0] * deep]; return [b!, add(b!, out), add(c!, out), c!] }
 export const MIN_SQUARE = 250
 
 export function rectOf(at: Pt, turn: number, [deep, wide]: readonly [number, number], more = 0): Ring {
@@ -67,15 +70,15 @@ export function layPlazas(site: Site, brief: Brief, anchors: Anchors, castle: Ri
   }
   const streets = [...avenues.map(w => band(w.line, w.width + 2, true)), ...roads.filter(r => r.kind !== 'avenue').map(r => band(r.line, widthOf(r), true))]
   for (const [i, h] of (brief.halls ?? []).entries()) {
-    const name = h.name ? `«${h.name}»` : `здание ${i + 1}`, turn = h.turn ?? looks(h.at, squares, avenues, anchors.market), far = ASIDE + Math.hypot(...h.size)
-    const around: Ring = rectOf(h.at, 0, [2 * far, 2 * far]), shut = common(join(taken, ...streets, ...halls.map(o => grow([o.ring], 4))), [around]), free = (at: Pt) => { const r = rectOf(at, turn, h.size, 1.5); return r.every(p => site.grid.read(site.sea, p) > 5 && shoreGap(site, p) > 3) && areaOf(common([r], shut)) < 0.5 }
+    const name = h.name ? `«${h.name}»` : `здание ${i + 1}`, turn = h.turn ?? looks(h.at, squares, avenues, anchors.market), far = ASIDE + Math.hypot(...h.size), own = isPrecinct(h)
+    const around: Ring = rectOf(h.at, 0, [2 * far, 2 * far]), shut = common(join(taken, ...streets, ...halls.map(o => grow([o.ring], 4)), ...(own ? squares.map(s => grow([s], 6)) : [])), [around]), free = (at: Pt) => { const r = rectOf(at, turn, h.size, 1.5); return r.every(p => site.grid.read(site.sea, p) > 5 && shoreGap(site, p) > 3) && areaOf(common([r], shut)) < 0.5 }
     let at: Pt | null = free(h.at) ? h.at : null
     for (let l = 3; !at && l <= ASIDE; l += 3) for (let k = 0, n = Math.max(8, Math.round(l * 1.6)); !at && k < n; k++) { const a = (2 * Math.PI * k) / n, p: Pt = [Math.round((h.at[0] + Math.cos(a) * l) * 10) / 10, Math.round((h.at[1] + Math.sin(a) * l) * 10) / 10]; if (free(p)) at = p }
     if (!at) { tell('hall', `${name}: на этом месте вода, улица, замок или другое здание, и рядом нет свободной земли.`); continue }
     const hall: Hall = { ...h, wish: i, at, turn, ring: rectOf(at, turn, h.size) }, k = squares.findIndex(s => areaOf(common([s], [hall.ring])) > 1)
     halls.push(hall)
-    // On the edge of a square the ground reaches around the building.
-    if (k >= 0) squares[k] = largest(join([squares[k]!], common(dry([rectOf(at, turn, h.size, 5)]), site.firm))) ?? squares[k]!
+    // On the edge of a square the ground reaches around the building. A monastery has grass inside its wall and a small square before its gate.
+    if (own) { const f = largest(dry([strip(hall.ring, FRONT)])); if (f && signedArea(f) > 0.6 * h.size[1] * FRONT) yards.push(f) } else if (k >= 0) squares[k] = largest(join([squares[k]!], common(dry([rectOf(at, turn, h.size, 5)]), site.firm))) ?? squares[k]!
     else { const yard = largest(dry([rectOf(at, turn, h.size, YARD)])); if (yard) yards.push(yard) }
     // Roads lead to the middle of a part of the town, so that is in front of the door.
     for (const n of anchors.nuclei) if (pointInRing(n.at, rectOf(at, turn, h.size, 5))) {
@@ -93,7 +96,7 @@ export function inTown({ squares, halls, yards }: Plazas, town: Shape, walls: bo
   for (const r of own) if (!r) issues.push({ what: 'square', reason: 'это место вне города.', hard: true })
   return {
     squares: own.filter(r => !!r), yards: courts.filter(r => !!r),
-    halls: halls.filter(h => { const ok = all.some(r => areaOf(common([h.ring], [r])) > 0.98 * signedArea(h.ring)); if (!ok) issues.push({ what: 'hall', reason: `${h.name ? `«${h.name}»` : `здание ${h.wish + 1}`}: это место вне города.`, hard: true }); return ok }),
+    halls: halls.filter(h => { const ok = isPrecinct(h) || all.some(r => areaOf(common([h.ring], [r])) > 0.98 * signedArea(h.ring)); if (!ok) issues.push({ what: 'hall', reason: `${h.name ? `«${h.name}»` : `здание ${h.wish + 1}`}: это место вне города.`, hard: true }); return ok }),
   }
 }
 

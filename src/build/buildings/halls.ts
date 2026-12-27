@@ -1,11 +1,13 @@
 import type { Building, City } from '../../core/city.ts'
 import { add, centroid, dist, lerp, pointInRing, scale, signedArea, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
 import type { Ground } from '../../core/ground.ts'
-import type { HallShape } from '../../core/halls.ts'
+import { Lot, type HallShape } from '../../core/halls.ts'
 import { mix, rgb, shade, type MeshSink, type Rgb, type V3 } from '../../core/mesh.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import { Rng } from '../../core/random.ts'
 import { disc, frustum } from '../environment/frame.ts'
+import { abbeyOf } from '../../core/abbey.ts'
+import { drawAbbey } from './abbey.ts'
 import { block, Brush, facade, panel, plan as spot, type Facade } from './brush.ts'
 import { drawCornerTurret, drawCupola } from './details.ts'
 import { arcade } from './fittings.ts'
@@ -24,21 +26,6 @@ export function buildHalls(city: City, ground: Ground, o: StyleOptions, sink: Me
   for (const h of city.given?.built ?? []) if (h.ring.every(p => ground.contains(...p))) drawHall(h, ground, o, sink)
 }
 
-/** A place on the ground of a building: u to the front, v to the left, from its middle. */
-class Lot {
-  readonly at: Pt
-  readonly d: Pt
-  readonly n: Pt
-  /** Half of the depth and of the width. */
-  readonly D: number
-  readonly W: number
-  constructor([a, b, c]: Ring) { this.d = unit(sub(b!, a!)); this.n = [-this.d[1], this.d[0]]; this.D = dist(a!, b!) / 2; this.W = dist(b!, c!) / 2; this.at = lerp(a!, c!, 0.5) }
-  p(u: number, v: number): Pt { return add(this.at, add(scale(this.d, u), scale(this.n, v))) }
-  /** Its walls look right, to the front, left and back, in this order. */
-  box(u0: number, u1: number, v0: number, v1: number): Ring { return [this.p(u0, v0), this.p(u1, v0), this.p(u1, v1), this.p(u0, v1)] }
-  ring(...uv: readonly (readonly [number, number])[]): Ring { return uv.map(([u, v]) => this.p(u, v)) }
-}
-
 function drawHall({ ring, form, seed }: HallShape, ground: Ground, o: StyleOptions, sink: MeshSink): void {
   const lot = new Lot(ring), grand = o.landmarks.masonry === 'stone' ? sink : sink.swap('masonry', o.landmarks.masonry)
   // On a small plot everything is a house.
@@ -52,15 +39,16 @@ function drawHall({ ring, form, seed }: HallShape, ground: Ground, o: StyleOptio
   const rng = new Rng(o.seed, IDS + seed, 20), plain = o.landmarks.masonry !== 'stone' || base.degree > 0.3, face = plain ? null : FACES[seed % FACES.length]!, top = plain ? null : ROOFS[(seed >> 1) % ROOFS.length]!
   const stone = face ? mix(base.stone, face, 0.6) : base.stone, roof = top ? mix(base.roof, top, 0.7) : base.roof
   const s: LandmarkStyle = { ...base, stone, roof, rubble: shade(stone, 0.88), cover: top ? coverFor(roof, base.wooden) : base.cover }, { min, max } = ground.range(ring)
-  const site: Site = { grand: true, kind: s.flavour, ring, clear: ring.map(() => 12), floor: max + 0.7, low: min - 0.6, ground, rng, s, brush }
+  const site: Site = { grand: true, kind: s.flavour, ring, clear: ring.map(() => 12), floor: max + (form === 'abbey' ? 0.35 : 0.7), low: min - 0.6, ground, rng, s, brush }
   const house = new Mansion(site, lot, seed)
+  if (form === 'abbey') { drawAbbey(site, house, abbeyOf(ring, seed), o, (r, id, front, kind, floors) => { drawHouse(building(seed + 5000 * id, r, front), ground, houseStyle(o, 90), new Brush(sink, lot.at), kind, { floors }) }); return }
   if (form === 'great') house.great()
   else if (form === 'townhall') house.townhall()
   else house.palace(form === 'court')
   wonder(site)
 }
 
-const building = (seed: number, ring: Ring, front = 1, shared: readonly number[] = []): Building => ({ id: IDS + seed, ring, edges: ring.map((_, i) => ({ clearance: shared.includes(i) ? 0 : 12, open: shared.includes(i) ? 0 : 1, ...(i === front ? { street: true as const } : {}) })), area: signedArea(ring), centre: centroid(ring), role: 'house', district: 0, centrality: 0.8 })
+export const building = (seed: number, ring: Ring, front = 1, shared: readonly number[] = []): Building => ({ id: IDS + seed, ring, edges: ring.map((_, i) => ({ clearance: shared.includes(i) ? 0 : 12, open: shared.includes(i) ? 0 : 1, ...(i === front ? { street: true as const } : {}) })), area: signedArea(ring), centre: centroid(ring), role: 'house', district: 0, centrality: 0.8 })
 
 /** Inns and manors are big houses of the town, around a yard when there is room for one. */
 function household(l: Lot, form: 'inn' | 'manor', seed: number, ground: Ground, o: StyleOptions, brush: Brush): void {
@@ -84,7 +72,7 @@ function household(l: Lot, form: 'inn' | 'manor', seed: number, ground: Ground, 
 
 interface Solid { ring: Ring; top: number }
 /** One storey: how high it is and what its windows are like. */
-type Storey = readonly [number, 'low' | 'tall' | 'small']
+export type Storey = readonly [number, 'low' | 'tall' | 'small']
 
 type Skip = (x: number, storey: number) => boolean
 const none: Skip = () => false, low: Skip = (_, j) => j === 0
@@ -92,7 +80,7 @@ const none: Skip = () => false, low: Skip = (_, j) => j === 0
 const centre = (half: number, room: number): Skip => (x, j) => j === 0 || (j === 1 && Math.abs(x - half) < room)
 
 /** Big stone buildings, made of wings, pavilions and towers. */
-class Mansion {
+export class Mansion {
   private readonly solids: Solid[] = []
   private readonly site: Site
   private readonly l: Lot
@@ -123,7 +111,7 @@ class Mansion {
     }
   }
   /** A part with walls, bands between the storeys and a roof. */
-  private wing(ring: Ring, storeys: readonly Storey[], slope: number, opt: { type?: 'hip' | 'gable' | 'pyramid'; rise?: number; pilasters?: boolean; skip?: (edge: number) => (x: number, storey: number) => boolean } = {}): number {
+  wing(ring: Ring, storeys: readonly Storey[], slope: number, opt: { type?: 'hip' | 'gable' | 'pyramid'; rise?: number; pilasters?: boolean; skip?: (edge: number) => (x: number, storey: number) => boolean } = {}): number {
     const { site } = this, { floor, brush, s } = site, eave = floor + storeys.reduce((t, [h]) => t + h, 0), light = shade(s.stone, 1.07)
     brush.base('masonry').prism(ring, site.low, floor, shade(s.stone, 0.8), { top: true })
     hall(site, ring, floor, eave, { type: opt.type ?? 'hip', slope, maxRise: opt.rise ?? 12 }, () => 0.5)

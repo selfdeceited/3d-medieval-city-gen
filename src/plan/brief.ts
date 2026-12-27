@@ -150,7 +150,7 @@ export interface Brief extends Partial<Land> {
   forts?: FortWish[]
   /** Chains across the mouth of a harbour, two points each. */
   chains?: Pt[][]
-  /** A large seaside town gets an embankment and a shipyard by itself. The plan writes down where they stand, and its brief no longer has this field. */
+  /** A large town gets monasteries by itself, and at the sea an embankment and a shipyard. The plan writes down where they stand, and its brief no longer has this field. */
   works?: boolean
 }
 export interface GreenWish { line: Pt[]; kind: GreenKind; name?: string }
@@ -318,8 +318,8 @@ export function readBrief(v: unknown): Brief {
   }
 }
 
-/** People from which a seaside town with a harbour gets these by itself, see `works`. */
-export const WORKS = { embankment: 6000, dock: 10000 } as const
+/** People from which a town gets these by itself, see `works`; the first two at the sea. */
+export const WORKS = { embankment: 6000, dock: 10000, /** Where a part grew around a monastery, and anywhere. */ abbey: 3000, quiet: 5000 } as const
 
 /** Settled hectares of a town: a fit over 173 European towns around 1300 (PLOS ONE, PMC5051806). */
 export const hectares = (population: number): number => 0.119 * population ** 0.714

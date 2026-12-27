@@ -4,6 +4,7 @@ import type { Ground } from '../../core/ground.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import { noise2, Rng } from '../../core/random.ts'
 import type { TreeBatch, TreeKind } from '../result.ts'
+import { abbeyOf } from '../../core/abbey.ts'
 import { greenKind } from './graveyard.ts'
 import type { Obstacles } from './obstacles.ts'
 import { yardsOf } from './yards.ts'
@@ -47,6 +48,9 @@ export function plantTrees(city: City, ground: Ground, o: StyleOptions, obstacle
   const leafy = (r: Rng, conifers: number): TreeKind => (r.chance(conifers) ? 'conifer' : 'broadleaf')
 
   city.trees.forEach((at, i) => { const r = new Rng(o.seed, 71, i); plant(town, leafy(r, 0.15), at, r.range(4.5, 8)) })
+
+  // Fruit trees of the monasteries: a number of their own, on places that nothing else takes.
+  for (const h of city.given?.built ?? []) if (h.form === 'abbey') { const a = abbeyOf(h.ring, h.seed), r = new Rng(o.seed, 86, h.seed); for (const t of a.trees) { const at = a.lot.p(...t), size = r.range(3.6, 5); if (ground.contains(...at)) town.push({ kind: local('broadleaf', at, o.environment, o.seed), at, size }) } }
 
   parks.forEach((ring, i) => {
     const r = new Rng(o.seed, 72, i), what = greenKind(city, i), b = bounds([ring]), step = 8.5 / Math.sqrt(density)

@@ -1,3 +1,4 @@
+import { isPrecinct } from '../core/halls.ts'
 import { dist, type Pt } from '../core/geom.ts'
 import { hectares } from './brief.ts'
 import { portFaults, roomsOf } from './port.ts'
@@ -43,7 +44,7 @@ export function faults(p: Plan): string[] {
   if (brief.walls !== 'none') {
     // Outside the walls a road may touch the town only at a gate or at an open quay.
     for (const w of p.walls) for (const r of open) for (const h of crossings(r.line, w.line)) if (!p.gates.some(o => dist(o.at, h.at) < 46)) out.push(`Дорога идёт сквозь стену у ${h.at.map(Math.round).join()}`)
-    const ends = p.walls.flatMap(w => [w.line[0]!, w.line.at(-1)!]), near = (q: Pt) => g.read(site.sea, q) < 45 || g.read(site.bank, q) < 45 || (!!p.castle && edgeDistance(q, [p.castle]) < 6)
+    const ends = p.walls.flatMap(w => [w.line[0]!, w.line.at(-1)!]), near = (q: Pt) => g.read(site.sea, q) < 45 || g.read(site.bank, q) < 45 || (!!p.castle && edgeDistance(q, [p.castle]) < 6) || p.docks.some(d => edgeDistance(q, [d.ring]) < 14)
     for (const q of ends) if (!near(q) && ends.filter(o => dist(o, q) < 3).length < 2) out.push(`Стена обрывается у ${q.map(Math.round).join()}`)
     // An island may need no wall at all.
     if (!p.gates.length && !site.isles.length) out.push('Нет ворот')
@@ -81,7 +82,7 @@ export function faults(p: Plan): string[] {
   for (const o of p.ponds) if (roads.some(r => walkLine(r.line, 4).some(q => inShape(q, [o.ring])))) out.push(`Дорога через пруд у ${o.ring[0]!.map(Math.round).join()}`)
   for (const o of p.marsh.pools) if (roads.some(r => walkLine(r.line, 4).some(q => inShape(q, [o])))) out.push(`Дорога через озерцо у ${o[0]!.map(Math.round).join()}`)
   if (p.marsh.land.length && areaOf(common(p.marsh.land, join(now, ...p.districts.map(d => d.shape)))) > 5) out.push('Город в болоте')
-  for (const h of p.halls) { if (areaOf(common([h.ring], site.water)) > 1) out.push('Здание в воде'); if (areaOf(cut([h.ring], join([market], ...p.squares.map(s => [s])))) > 0.03 * areaOf([h.ring]) + 1) out.push(`Здание без двора у ${h.at.map(Math.round).join()}`) }
+  for (const h of p.halls) { if (areaOf(common([h.ring], site.water)) > 1) out.push('Здание в воде'); if (!isPrecinct(h) && areaOf(cut([h.ring], join([market], ...p.squares.map(s => [s])))) > 0.03 * areaOf([h.ring]) + 1) out.push(`Здание без двора у ${h.at.map(Math.round).join()}`) }
   for (const s of p.squares) { if (areaOf(common([s], site.water)) > 1) out.push('Площадь в воде'); if (areaOf(cut([s], now)) > 1) out.push('Площадь вне города') }
   if (lengthOf(p.market, true) < 60) out.push('Рынок слишком мал')
   return out
