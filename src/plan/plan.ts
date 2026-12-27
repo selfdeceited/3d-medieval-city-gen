@@ -11,6 +11,7 @@ import { layMarsh, LEAST_MARSH, sink, widen, type Marsh } from './marsh.ts'
 import { evenLand, layPlazas, through, type Hall } from './plazas.ts'
 import { areaOf, common, cut, join, lengthOf, type Shape } from './poly.ts'
 import { findBridges, layRoads, type Bridge, type Ferry, type Road } from './roads.ts'
+import { clearOf, layBanks, layChain, layWorks, roomsOf, type Chain, type Dock, type Fort } from './port.ts'
 import { layMole, layWharves, type Mole, type Pier } from './shore.ts'
 import { makeSite, type Site } from './site.ts'
 import { buildTown, type Gate, type Wall } from './town.ts'
@@ -32,6 +33,11 @@ export interface Plan {
   /** Jetties along each drawn shore. */
   wharves: Pier[][]
   moles: Mole[]
+  /** Walls of stone along each drawn shore, with the water to the right. */
+  banks: Pt[][][]
+  docks: Dock[]
+  forts: Fort[]
+  chains: Chain[]
   /** Edges of the canals in the town, with the water to the right. */
   quays: Pt[][]
   /** Places the town grew from; the first one is the main market. */
@@ -62,14 +68,15 @@ export interface Plan {
 }
 
 export function buildPlan(brief: Brief): Plan {
-  const site = evenLand(sink(makeSite(brief), brief), brief), anchors = chooseAnchors(site, brief), fort = anchors.castle && castleRing(site, anchors.castle, brief.seed), avenues = brief.avenues ? ownAvenues(site, brief.avenues, fort, brief.bridges) : [], first = layPlazas(site, brief, anchors, fort, avenues), wild = layOpen(site, brief, anchors.issues, fort, first, avenues), { roads, ferries, cut: apart, issues, keep } = layRoads(site, anchors, fort, brief.core === 'grid' ? { turn: new Rng(brief.seed, 18).range(-0.2, 0.2), reach: site.R * (brief.epochs > 1 ? 0.5 : 0.85) } : null, brief.bridges, { avenues, halls: [...first.halls.map(h => h.ring), ...wild.ponds.map(o => o.ring)], soft: wild.greens.flatMap(g => g.shape), people: brief.population, crossed: brief.ferries })
+  const site = evenLand(sink(makeSite(brief), brief), brief), anchors = chooseAnchors(site, brief), fort = anchors.castle && castleRing(site, anchors.castle, brief.seed), avenues = brief.avenues ? ownAvenues(site, brief.avenues, fort, brief.bridges) : [], first = layPlazas(site, brief, anchors, fort, avenues), wild = layOpen(site, brief, anchors.issues, fort, first, avenues), planned = layWorks(site, brief, anchors.issues, fort, first, wild, anchors, avenues), { roads, ferries, cut: apart, issues, keep } = layRoads(site, anchors, fort, brief.core === 'grid' ? { turn: new Rng(brief.seed, 18).range(-0.2, 0.2), reach: site.R * (brief.epochs > 1 ? 0.5 : 0.85) } : null, brief.bridges, { avenues, halls: [...first.halls.map(h => h.ring), ...wild.ponds.map(o => o.ring), ...roomsOf(planned)], calls: planned.calls, soft: wild.greens.flatMap(g => g.shape), people: brief.population, crossed: brief.ferries })
   anchors.issues.push(...issues)
+  const works = clearOf(planned, roads, anchors.issues), rooms = roomsOf(works)
   widen(site, roads)
   brief.marshes?.forEach(r => { if (areaOf(common(join([signedArea(r) > 0 ? r : [...r].reverse()]), site.marsh)) < LEAST_MARSH) anchors.issues.push({ what: 'marsh', reason: 'на этом месте вода, город или парк.', hard: true }) })
   const plazas = through(first.halls, roads).length ? layPlazas(site, brief, anchors, fort, avenues, roads) : first
-  const town = buildTown(site, anchors, roads, brief, keep, plazas, openLand(wild))
+  const town = buildTown(site, anchors, roads, brief, keep, plazas, rooms.length ? join(openLand(wild), rooms) : openLand(wild))
   crossCanals(site, town, roads, brief)
-  const { greens, ponds } = leaveOpen(wild, brief, town, roads, anchors.issues), unbuilt = openLand({ greens, ponds })
+  const { greens, ponds } = leaveOpen(wild, brief, town, roads, anchors.issues), open = openLand({ greens, ponds }), unbuilt = rooms.length ? join(open, rooms) : open
   const districts = makeDistricts(site, town, roads, anchors, brief, unbuilt)
   const now = town.stages.at(-1) ?? [], land = cut(now, unbuilt.length ? join(site.banks, unbuilt) : site.banks)
   const harbours: Harbour[] = []
@@ -86,7 +93,12 @@ export function buildPlan(brief: Brief): Plan {
   const moles = (brief.moles ?? []).flatMap(o => { const m = layMole(site, o); if (!m) anchors.issues.push({ what: 'mole', reason: 'эта линия идёт по суше или короче 15 м.', hard: true }); return m ? [m] : [] })
   const wharves = layWharves(site, brief, { piers: harbours.flatMap(h => h.piers), ferries, bridges, moles })
   if (wharves.some(w => !w.length)) anchors.issues.push({ what: 'wharf', reason: 'рядом с линией нет берега, где они поместятся.', hard: true })
+  const lines = (brief.embankments ?? brief.chains) && [...walls.map(w => ({ line: w.line, room: 7 })), ...works.forts.map(f => ({ line: [f.at, f.at], room: f.radius + 3 })), ...moles.map(m => ({ line: m.line, room: m.width / 2 + 2 }))]
+  const banks = lines ? layBanks(site, brief, lines, works.docks) : []
+  if (banks.some(b => !b.length)) anchors.issues.push({ what: 'embankment', reason: 'рядом с линией нет пологого берега длиннее 20 м.', hard: true })
+  const chains = (brief.chains ?? []).flatMap(l => { const c = layChain(site, l, moles, works.forts); if (!c) anchors.issues.push({ what: 'chain', reason: 'между этими точками нет открытой воды от 20 до 420 м.', hard: true }); return c ? [c] : [] })
   return {
+    banks, chains, docks: works.docks, forts: works.forts,
     brief, site, anchors, axis, roads, bridges, ferries, wharves, moles, quays: quaysOf(site, now), nuclei: anchors.nuclei, market, squares, halls, greens, ponds, marsh, castle, castleGate: keep?.gate ?? null, harbours, stages, walls, towers, gates, waters, rings, districts, issues: anchors.issues,
     facts: { population: brief.population, hectares: (areaOf(land) + town.suburbs.reduce((s, o) => s + areaOf(o), 0)) / 1e4, wall: walls.reduce((s, w) => s + lengthOf(w.line), 0), gates: gates.length, districts: districts.length, ...(marsh.dykes.length ? { causeway: marsh.dykes.reduce((s, d) => s + lengthOf(d.line), 0) } : {}), ...(wharves.length ? { jetties: wharves.flat().length + harbours.reduce((s, h) => s + h.piers.length, 0) } : {}) },
   }

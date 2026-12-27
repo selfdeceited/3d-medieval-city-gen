@@ -1,4 +1,4 @@
-import type { City } from '../../core/city.ts'
+import type { City, Line } from '../../core/city.ts'
 import { add, dist, lineDistance, scale, sub, unit, type Pt } from '../../core/geom.ts'
 import { BED_LEVEL, WATER_LEVEL, type Ground } from '../../core/ground.ts'
 import { shade, type MeshBuffer, type MeshSink, type Rgb, type V3 } from '../../core/mesh.ts'
@@ -11,14 +11,27 @@ const POSTS = 13, STEPS = 64
 
 /** Stone banks of the canals in the town, with steps down to the boats and posts to moor them. */
 export function buildQuays(city: City, ground: Ground, o: StyleOptions, sink: MeshSink): void {
-  const c = wallColours(o), foot = BED_LEVEL - 0.5, crossed = (p: Pt) => city.bridges.some(b => lineDistance(p, b.path) < b.width / 2 + 5)
-  for (const line of city.given?.quays ?? []) {
-    const pts: Pt[] = [line[0]!]
-    for (let i = 1; i < line.length; i++) { const a = line[i - 1]!, b = line[i]!, n = Math.max(1, Math.round(dist(a, b) / 4)); for (let k = 1; k <= n; k++) pts.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]) }
-    if (!pts.every(p => ground.contains(...p))) continue
-    // The water is to the right, so land is to the left.
-    const inland = pts.map((_, i): Pt => { const d = unit(sub(pts[Math.min(pts.length - 1, i + 1)]!, pts[Math.max(0, i - 1)]!)); return [-d[1], d[0]] }), at = (i: number, off: number): Pt => add(pts[i]!, scale(inland[i]!, off))
-    const bare = pts.map((_, i) => Math.max(0.1, ground.height(...at(i, WIDE)), ground.height(...at(i, WIDE - 1.5))) + 0.06), top = bare.map((_, i) => Math.max(bare[i]!, ((bare[i - 1] ?? bare[i]!) + bare[i]! + (bare[i + 1] ?? bare[i]!)) / 3))
+  const docked = (p: Pt) => city.piers.some(q => lineDistance(p, q.pts) < q.width / 2 + 3.5)
+  for (const line of city.given?.quays ?? []) wall(line, WIDE, city, ground, o, sink)
+  for (const b of city.given?.banks ?? []) wall(b.pts, b.width, city, ground, o, sink, docked)
+}
+
+/** The top of a wall of stone along the water: its points, the way inland at each and the height of the paving. */
+export function topOf(line: readonly Pt[], wide: number, ground: Ground): { pts: Pt[]; inland: Pt[]; top: number[] } | null {
+  const pts: Pt[] = [line[0]!]
+  for (let i = 1; i < line.length; i++) { const a = line[i - 1]!, b = line[i]!, n = Math.max(1, Math.round(dist(a, b) / 4)); for (let k = 1; k <= n; k++) pts.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]) }
+  if (!pts.every(p => ground.contains(...p))) return null
+  // The water is to the right, so land is to the left.
+  const inland = pts.map((_, i): Pt => { const d = unit(sub(pts[Math.min(pts.length - 1, i + 1)]!, pts[Math.max(0, i - 1)]!)); return [-d[1], d[0]] }), at = (i: number, off: number): Pt => add(pts[i]!, scale(inland[i]!, off))
+  const bare = pts.map((_, i) => Math.max(0.1, ground.height(...at(i, wide)), ground.height(...at(i, wide - 1.5)), ground.height(...at(i, wide / 2))) + 0.06), top = bare.map((_, i) => Math.max(bare[i]!, ((bare[i - 1] ?? bare[i]!) + bare[i]! + (bare[i + 1] ?? bare[i]!)) / 3))
+  return { pts, inland, top }
+}
+
+function wall(line: Line['pts'], WIDE: number, city: City, ground: Ground, o: StyleOptions, sink: MeshSink, blocked: (p: Pt) => boolean = () => false): void {
+  const c = wallColours(o), foot = BED_LEVEL - 0.5, crossed = (p: Pt) => city.bridges.some(b => lineDistance(p, b.path) < b.width / 2 + 5) || blocked(p)
+    const made = topOf(line, WIDE, ground)
+    if (!made) return
+    const { pts, inland, top } = made, at = (i: number, off: number): Pt => add(pts[i]!, scale(inland[i]!, off))
     const strip = (b: MeshBuffer, i: number, k: number, la: number, za: (i: number) => number, lb: number, zb: (i: number) => number, colour: Rgb) => { const v = (j: number, off: number, z: number): V3 => [...at(j, off), z]; b.quad(v(i, la, za(i)), v(k, la, za(k)), v(k, lb, zb(k)), v(i, lb, zb(i)), colour) }
     const z = (i: number) => top[i]!, lip = (i: number) => top[i]! + 0.1, under = (i: number) => top[i]! - 0.28, low = () => foot, deep = (i: number) => top[i]! - 1.2
     for (let i = 0; i + 1 < pts.length; i++) {
@@ -48,5 +61,4 @@ export function buildQuays(city: City, ground: Ground, o: StyleOptions, sink: Me
         sink.get('timber', 'detail', pts[i]!).box(at(i, -0.75), d, 0.3, 0.3, foot, lip(i) + 0.75, TIMBER_DARK, { top: true })
       }
     }
-  }
 }

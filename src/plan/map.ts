@@ -17,6 +17,8 @@ const TITLES: Record<DistrictKind, string> = { old: 'Старый город', n
 
 /** Widths of a jetty at an open shore and of the stage where a ferry lands; the 3D builder knows them apart by these. */
 const JETTY = 2.6, LANDING = 7
+/** Paving of an embankment. */
+const PROMENADE = 7
 
 /** Half of the way into a graveyard. */
 const GAP = 1.8
@@ -40,7 +42,7 @@ export function mapOf(p: Plan, name: string, w: Fabric = weave(p)): OwnMap {
       roles: w.houses.map(h => h.role), fronts: w.houses.map(h => h.front), homes: w.houses.map(h => id.get(h.district) ?? -1),
       lanes: [...p.roads.filter(r => !isMain(r)).map(r => ({ pts: r.line, width: WIDTH[r.kind], foot: r.kind === 'lane' })), ...w.lanes.map(l => ({ pts: l.line, width: l.width, foot: !l.own || l.width < 5 }))],
       yards: w.yards.filter(y => signedArea(y.ring) - y.houses.reduce((s, h) => s + signedArea(w.houses[h]!.ring), 0) > 25).map(y => y.ring), closes: w.closes, fences: [...fencesOf(w), ...greens.filter(o => o.kind === 'cemetery').flatMap(o => graveWalls(p, o.ring))],
-      circuits: [...(castle ? [castle] : []), ...circuitsOf(p)], bridges: p.bridges.map(b => ({ path: b.line, width: b.width, kind: 'road' })), piers, ...(p.quays.length ? { quays: p.quays } : {}), citadel: p.castle, ...(p.halls.length ? { halls: p.halls.map(({ at, turn, model, name }) => ({ at, turn, ...(model ? { model } : {}), ...(name ? { name } : {}) })), stands: p.halls.map(h => h.ring) } : {}), ...(greens.length ? { greens: greens.map(({ kind, name }) => ({ kind, name })) } : {}), ...(p.ponds.length || p.marsh.pools.length ? { ponds: [...p.ponds.map(o => o.ring), ...p.marsh.pools] } : {}), ...(p.marsh.land.length ? { marshes: ringsOf(p.marsh.land).map(r => simplify(r, 0.6, true)), dykes: p.marsh.dykes.map(d => ({ pts: d.line, width: d.width })) } : {}), ...(p.moles.length ? { moles: p.moles.map(m => ({ pts: m.line, width: m.width })) } : {}), centre: p.anchors.market, land,
+      circuits: [...(castle ? [castle] : []), ...circuitsOf(p)], bridges: p.bridges.map(b => ({ path: b.line, width: b.width, kind: 'road' })), piers, ...(p.quays.length ? { quays: p.quays } : {}), citadel: p.castle, ...(p.halls.length ? { halls: p.halls.map(({ at, turn, model, name }) => ({ at, turn, ...(model ? { model } : {}), ...(name ? { name } : {}) })), stands: p.halls.map(h => h.ring) } : {}), ...(greens.length ? { greens: greens.map(({ kind, name }) => ({ kind, name })) } : {}), ...(p.ponds.length || p.marsh.pools.length ? { ponds: [...p.ponds.map(o => o.ring), ...p.marsh.pools] } : {}), ...(p.marsh.land.length ? { marshes: ringsOf(p.marsh.land).map(r => simplify(r, 0.6, true)), dykes: p.marsh.dykes.map(d => ({ pts: d.line, width: d.width })) } : {}), ...(p.moles.length ? { moles: p.moles.map(m => ({ pts: m.line, width: m.width })) } : {}), ...(p.banks.flat().length ? { banks: p.banks.flat().map(pts => ({ pts, width: PROMENADE })) } : {}), ...(p.docks.length ? { docks: p.docks.map(({ at, out }) => ({ at, out })) } : {}), ...(p.forts.length ? { forts: p.forts.map(({ at, out, radius }) => ({ at, out, radius })) } : {}), ...(p.chains.length ? { chains: p.chains.map(c => ({ line: [...c.line], towers: [...c.towers] })) } : {}), centre: p.anchors.market, land,
     },
   }
 }

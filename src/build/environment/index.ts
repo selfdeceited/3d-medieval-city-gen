@@ -8,6 +8,7 @@ import { buildCauseways } from './causeways.ts'
 import { buildFences } from './fences.ts'
 import { buildMoles } from './moles.ts'
 import { obstaclesOf } from './obstacles.ts'
+import { buildPort } from './port.ts'
 import { buildPiers, buildProps } from './props.ts'
 import { buildQuays } from './quays.ts'
 import { buildStairs } from './stairs.ts'
@@ -23,6 +24,7 @@ export function buildEnvironment(city: City, ground: Ground, options: StyleOptio
   buildCauseways(city, ground, options, sink)
   buildQuays(city, ground, options, sink)
   buildMoles(city, ground, options, sink)
+  buildPort(city, ground, options, sink)
   buildPiers(city, ground, options, sink)
   buildStairs(city, ground, options, sink)
   buildProps(city, ground, options, sink)

@@ -1,4 +1,4 @@
-import type { City } from '../../core/city.ts'
+import { dockRing, type City } from '../../core/city.ts'
 import { bounds, dist, inWater, lineDistance, pointInRing, SegmentIndex, type Pt, type Ring } from '../../core/geom.ts'
 
 const GRID = 32, WIDEST = 6
@@ -25,6 +25,8 @@ export class Obstacles {
   readonly fields: RingIndex
   readonly ponds: RingIndex
   readonly marsh: RingIndex
+  /** Shipyards. */
+  private readonly docks: RingIndex
   /** Segments with half of their width as extra clearance, looked up by owner. */
   private readonly lines = new SegmentIndex(24)
   private readonly extra: number[] = []
@@ -40,6 +42,7 @@ export class Obstacles {
     this.fields = new RingIndex(city.fields)
     this.ponds = new RingIndex(city.given?.ponds ?? [])
     this.marsh = new RingIndex(city.given?.marshes ?? [])
+    this.docks = new RingIndex((city.given?.docks ?? []).map(dockRing))
     city.given?.ponds?.forEach((r, k) => closed(r, (a, b) => this.water.add(a, b, city.water.length + k)))
     city.buildings.forEach((r, k) => closed(r, (a, b) => this.houseEdges.add(a, b, k)))
     const line = (pts: readonly Pt[], half: number) => { const owner = this.extra.push(half) - 1; for (let i = 0; i + 1 < pts.length; i++) this.lines.add(pts[i]!, pts[i + 1]!, owner) }
@@ -52,6 +55,10 @@ export class Obstacles {
     // The foot of a causeway is wider than its road.
     for (const d of city.given?.dykes ?? []) line(d.pts, d.width / 2 + 1.6)
     for (const m of city.given?.moles ?? []) line(m.pts, m.width / 2 + 3)
+    // An embankment has things of its own, laid by its line.
+    for (const b of city.given?.banks ?? []) line(b.pts, b.width + 0.5)
+    for (const d of city.given?.docks ?? []) { const r = dockRing(d); line([...r, r[0]!], 0.5) }
+    for (const c of city.given?.chains ?? []) line(c.line, 2)
     for (const s of [...city.squares, ...city.prisms]) line([...s, s[0]!], 0)
     city.water.forEach((r, k) => closed(r, (a, b) => this.water.add(a, b, k)))
     this.rivers = city.rivers.map(r => { const index = new SegmentIndex(48); for (let i = 0; i + 1 < r.pts.length; i++) index.add(r.pts[i]!, r.pts[i + 1]!, 0); return { index, half: r.width / 2 } })
@@ -59,6 +66,7 @@ export class Obstacles {
       ...city.circuits.flatMap(c => c.towers.map(at => ({ at, r: city.towerRadius + 1 }))),
       ...city.circuits.flatMap(c => c.gates.map(g => ({ at: g.pos, r: 16 }))),
       ...city.prisms.map(p => ({ at: p[0]!, r: 7 })),
+      ...(city.given?.forts ?? []).map(f => ({ at: f.at, r: f.radius + 2 })), ...(city.given?.chains ?? []).flatMap(c => c.line.filter((_, i) => c.towers[i]).map(at => ({ at, r: 6 }))),
     ]
   }
 
@@ -74,7 +82,7 @@ export class Obstacles {
   /** True when p is on land and nothing built is closer than r. */
   free(p: Pt, r: number, allow: { squares?: boolean; wider?: number } = {}): boolean {
     if (this.posts.some(q => dist(q.at, p) < q.r + r)) return false
-    if (this.houseEdges.distance(p, r) < r || this.houses.find(p)) return false
+    if (this.houseEdges.distance(p, r) < r || this.houses.find(p) || this.docks.find(p)) return false
     if (!this.offLines(p, r, allow.wider)) return false
     if (!allow.squares && this.city.squares.some(s => pointInRing(p, s))) return false
     return this.dry(p, r + 0.5)

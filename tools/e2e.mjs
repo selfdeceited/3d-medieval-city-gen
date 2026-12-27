@@ -785,6 +785,29 @@ await Promise.all([
     check('one walks out along the breakwater', end.at[1] > 165 && end.z - end.bed > 1, JSON.stringify(end))
     await page.screenshot({ path: `${out}/shore-3d.png` })
   }),
+  scenario('port', async ({ page, built }) => {
+    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { const old = page.url(); await action(); await page.waitForFunction(o => location.href !== o && document.body.dataset.ready === 'yes', old, { timeout: 40000 }) }
+    const draft = () => JSON.parse(new URL(page.url()).searchParams.get('draft')), start = { site: 'plain', relief: 'flat', epochs: 2, population: 3000, walls: 'none', castle: false, harbour: false, seed: 5, facing: 'n', seas: [[[-4000, 150], [4000, 150], [4000, 310], [-4000, 310]]], pins: [{ what: 'market', at: [0, 0] }] }
+    await page.goto(`${base}plan.html?draft=${encodeURIComponent(JSON.stringify(start))}`); await ready()
+    const click = async (x, y) => { const p = await page.evaluate(([x, y]) => { const s = document.querySelector('#one .picture svg'), b = s.getBoundingClientRect(), v = s.viewBox.baseVal; return [b.left + ((x - v.x) / v.width) * b.width, b.top + ((-y - v.y) / v.height) * b.height] }, [x, y]); await page.mouse.click(...p) }
+    await page.click('[data-add=embankment]'); await click(-100, 145); await click(60, 145)
+    await changed(() => page.click('#finish'))
+    check('an embankment lies along the shore', draft().embankments?.length === 1 && await page.locator('#one .embankment').count() === 1)
+    await page.click('[data-add=dock]'); await changed(() => click(-190, 140))
+    check('a shipyard stands at the water', draft().docks?.length === 1 && await page.locator('#one .dock').count() === 1)
+    await page.click('[data-add=fort]'); await changed(() => click(190, 230))
+    check('a fort stands in the water', draft().forts?.length === 1 && await page.locator('#one .fort').count() === 1)
+    await page.click('[data-add=chain]'); await click(110, 145); await changed(() => click(110, 315))
+    check('a chain is laid by its second point', draft().chains?.length === 1 && await page.locator('#one .chain').count() === 1)
+    await page.screenshot({ path: `${out}/port-draft.png` })
+    await page.click('#to-3d'); await built()
+    await page.evaluate(() => window.walk.start([-60, 150], [20, 150], []))
+    await page.waitForFunction(() => window.walk.active)
+    await page.keyboard.down('KeyW'); await page.waitForTimeout(3000); await page.keyboard.up('KeyW')
+    const end = await page.evaluate(() => ({ at: window.walk.at, over: window.walk.walker.z - window.scene.ground(...window.walk.at) }))
+    check('one walks along the embankment', end.at[0] > -57 && end.over > 0.1, JSON.stringify(end))
+    await page.screenshot({ path: `${out}/port-3d.png` })
+  }),
   scenario('own city', async ({ page, name, rebuilt, built }) => {
     const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 })
     await page.goto(`${base}plan.html?site=ford&population=3000&from=3&seed=3`); await ready()

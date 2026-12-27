@@ -27,7 +27,7 @@ export const LOCAL: Record<Goods, Swaps> = {
   wooden: swaps('handcart: sledge .6; table: samovar .7; milestone: idol .6; shrine: idol .5; laundry: mushrooms .35; baskets: birch .8'),
   fjord: swaps('ship: drakkar .9; weapons: shields .8; fishrack: stockfish .9; hides: furs .6; laundry: furs .35; milestone: runestone .8; shrine: runestone .6'),
   mountain: swaps('handcart: orecart .6; milestone: cairn .9; shrine: cairn .4; coop: goat .6; weapons: picks .4; produce: cheese .6'),
-  east: swaps('lamp: paperlamp .75; tub: bonsai .8; table: teatable .8; shrine: lion .8; handcart: rickshaw .6; bales: ricebales .9; ship: junk .85; board: gong .3; barrel: jar .5'),
+  east: swaps('lamp: paperlamp .75; tub: bonsai .8; table: teatable .8; shrine: lion .8; handcart: rickshaw .6; bales: ricebales .9; ship: junk .85; cog: junk .95; carrack: junk .95; galley: junk .95; board: gong .3; barrel: jar .5'),
 }
 export const FABLE: Record<Flavour, Swaps> = {
   elven: swaps('shrine: elfstatue .9; boat: swanboat .5; laundry: leafarch .35; bench: harp .12; trough: deer .5; handcart: deer .4'),

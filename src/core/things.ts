@@ -27,7 +27,7 @@ const spec = (group: ThingGroup, title: string, deep: number, long: number, far:
 
 export const THINGS = {
   crane: spec('harbour', 'Портовый кран', 2.3, 2.3, 2), derrick: spec('harbour', 'Подъёмная стрела', 0.7, 0.7, 2),
-  ship: spec('harbour', 'Парусная лодка', 1.4, 4.2, 2, { water: true, variants: 4 }), boat: spec('harbour', 'Лодка', 0.95, 2.8, 1, { water: true, variants: 4 }), ferry: spec('harbour', 'Паромная баржа', 1.7, 4.8, 2, { water: true }),
+  ship: spec('harbour', 'Парусная лодка', 1.4, 4.2, 2, { water: true, variants: 4 }), cog: spec('harbour', 'Когг', 3.5, 11.5, 2, { water: true, variants: 4 }), carrack: spec('harbour', 'Каракка', 4.6, 18.5, 2, { water: true, variants: 4 }), galley: spec('harbour', 'Галера', 5.2, 18, 2, { water: true, variants: 4 }), boat: spec('harbour', 'Лодка', 0.95, 2.8, 1, { water: true, variants: 4 }), ferry: spec('harbour', 'Паромная баржа', 1.7, 4.8, 2, { water: true }),
   nets: spec('harbour', 'Сети на сушке', 0.4, 1.7), fishrack: spec('harbour', 'Вяленая рыба', 0.45, 1.5), creels: spec('harbour', 'Плетёные ловушки', 0.5, 0.8), ropes: spec('harbour', 'Бухты каната', 0.45, 0.65, 0, { flat: true }), anchor: spec('harbour', 'Якорь', 0.45, 0.85),
 
   crate: spec('cargo', 'Ящик', 0.42, 0.5), crates: spec('cargo', 'Штабель ящиков', 0.95, 1.15, 1), barrel: spec('cargo', 'Бочка', 0.4, 0.4), barrels: spec('cargo', 'Бочки группой', 0.85, 1, 1), kegs: spec('cargo', 'Бочки на козлах', 0.55, 1.35),
@@ -118,7 +118,7 @@ export function outlineOf({ kind, x, y, turn }: Pick<Thing, 'kind' | 'x' | 'y' |
 /** Place keys: a letter for the sort of place and its number on the map. */
 const PLACES = { h: 'Здание', p: 'Причал', s: 'Площадь', g: 'Ворота', r: 'Дорога', b: 'Берег реки', c: 'Берег моря', f: 'Поле', k: 'Парк', w: 'Перекрёсток', x: 'Отдельные предметы' } as const
 export const FREE_PLACE = 'x0'
-export const isPlace = (key: string): boolean => /^[hpsgrbcfkwx]\d{1,6}(-\d{1,6})?$/.test(key)
+export const isPlace = (key: string): boolean => /^[hpsgrbcfkwxe]\d{1,6}(-\d{1,6})?$/.test(key)
 export const houseOf = (key: string): number | null => (/^h\d+$/.test(key) ? Number(key.slice(1)) : null)
 export function placeTitle(key: string): string {
   const title = PLACES[key[0] as keyof typeof PLACES] ?? '', n = Number(key.slice(1))

@@ -15,6 +15,7 @@ const ICON: Record<PlaceKind, string> = {
   square: 'M2.500 5.500L11 2.500l2.500 8L5 13.500zM8 6v4M6 8h4', hall: 'M2 13.500h12M3 13.500V8h10v5.500M4.500 8a3.500 3.500 0 0 1 7 0M8 4.500V2M8 13.500V10.500',
   green: 'M8 14V9M8 10.500a4.250 4.250 0 1 1 0-8.500a4.250 4.250 0 0 1 0 8.500M3.500 14h9', pond: 'M1.500 8.500c0-3 3-5 6.500-5s6.500 2 6.500 4.500-3 4.500-6.500 4.500-6.500-1-6.500-4M5 8c1-1 2 1 3 0s2 1 3 0',
   wharf: 'M1.500 4h13M4 4v8M8 4v8M12 4v8M2.750 12h2.500M6.750 12h2.500M10.750 12h2.500', mole: 'M1.500 13.500h9l3-2.500M11 10.500V5h3v5.500M10.500 5h4L12.500 2.500zM1.500 11c1.300-1.300 2.700 1.300 4 0s2 .5 3 0', ferry: 'M1.500 8.500h13l-2 3.500h-9zM4.500 8.500V5h7v3.500M2 14.500h12M8 5V2.500',
+  embankment: 'M1.500 5h13M1.500 8h13M5 5v3M9.500 5v3M3 8v3h2v2h2M1.500 13.500c1.300-1.300 2.700 1.300 4 0s2.700 1.300 4 0 2.700 1.300 4 0', dock: 'M2 9.500h12l-2 3.500H4.500zM4.500 9.500V5M7 9.500V4M9.500 9.500V4M12 9.500V5M1.500 14.500h13', fort: 'M2 13.500h12M3 13.500V8.500h1.500V10H6V8.500h4V10h1.500V8.500H13v5M6 8.500V4h1.300v1h1.400V4H10v4.500', chain: 'M1.500 13V5h3v8M11.500 13V5h3v8M4.500 7c1.500 4 5.500 4 7 0M1.500 5V3.500h3V5M11.500 5V3.500h3V5',
   marsh: 'M1.500 12.500h13M4.500 12.500V7M3 12.500L2 8.500M6 12.500l1-3.500M11 12.500V4M9.500 12.500L8.500 7M12.500 12.500l1-4.500M11 4V2.500',
 }
 const ADD: readonly (readonly [PlaceKind, string, string])[] = [
@@ -25,6 +26,7 @@ const ADD: readonly (readonly [PlaceKind, string, string])[] = [
   ['green', 'Парк', 'Парк, луг или кладбище любой формы, по нескольким точкам. Дома его обходят'], ['pond', 'Пруд', 'Вода внутри города, по нескольким точкам. Дороги её огибают'],
   ['marsh', 'Болото', 'Топкая земля вокруг города, по нескольким точкам. Обводить можно грубо: город останется сухим, а дорога пройдёт по дамбе'],
   ['wharf', 'Причалы', 'Проведите линию вдоль берега: малые причалы с лодками встанут по ней сами'], ['mole', 'Волнолом', 'Каменная насыпь в воде с маяком на конце. От берега по ней можно пройти'], ['ferry', 'Паром', 'Две точки на разных берегах. К обеим пристаням придут дороги'],
+  ['embankment', 'Набережная', 'Проведите линию вдоль берега: встанет каменная стенка с мощёным ходом и лестницами к воде'], ['dock', 'Верфь', 'Стапель с судном в лесах. Найдёт ближайший ровный берег, дорога придёт сама'], ['fort', 'Форт', 'Круглый форт с пушками, на берегу или в воде'], ['chain', 'Цепь', 'Две точки по сторонам входа в гавань. На концах встанут башни'],
 ]
 const NS = 'http://www.w3.org/2000/svg'
 const svg = (tag: string, attrs: Record<string, string | number>, ...children: Node[]): SVGElement => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v)); e.append(...children); return e }
@@ -48,6 +50,7 @@ const DRAWN: Partial<Record<PlaceKind, { of: string; what: string; to: string; c
   square: { of: 'площади', what: 'площадь', to: 'Площади', course: 'площадь' },
   green: { of: 'парка', what: 'парк', to: 'Парку', course: 'парк' }, pond: { of: 'пруда', what: 'пруд', to: 'Пруду', course: 'пруд' }, marsh: { of: 'болота', what: 'болото', to: 'Болоту', course: 'болото' },
   wharf: { of: 'берега', what: 'причалы', to: 'Причалам', course: 'берег' }, mole: { of: 'волнолома', what: 'волнолом', to: 'Волнолому', course: 'волнолом' }, ferry: { of: 'парома', what: 'паром', to: 'Парому', course: 'путь парома' },
+  embankment: { of: 'берега', what: 'набережную', to: 'Набережной', course: 'берег' }, chain: { of: 'цепи', what: 'цепь', to: 'Цепи', course: 'путь цепи' },
 }
 /** Own models that are buildings, from the library of this computer. */
 let buildings: Promise<Model[]> | null = null
@@ -122,8 +125,8 @@ export function edit({ shown, picture, send, selected, focus }: Host): Editor {
     if (one?.line) {
       const { of, what } = DRAWN[one.kind]!
       const mid = [...one.line.slice(1), ...(one.closed ? [one.line[0]!] : [])].map((q, i): Pt => [(q[0] + one.line![i]![0]) / 2, (q[1] + one.line![i]![1]) / 2])
-      // A ferry has two ends and nothing between them.
-      if (one.kind !== 'ferry') mid.forEach((q, i) => { if (visible(q)) layer.append(handle(`${one.key}:${i}.5`, q, `Новая точка ${of}`, 'half', [svg('circle', { r: 4 })], () => say(`Потяните точку, чтобы изогнуть ${what}.`), `${one.key}:${i}.5`)) })
+      // A ferry or a chain has two ends and nothing between them.
+      if (one.kind !== 'ferry' && one.kind !== 'chain') mid.forEach((q, i) => { if (visible(q)) layer.append(handle(`${one.key}:${i}.5`, q, `Новая точка ${of}`, 'half', [svg('circle', { r: 4 })], () => say(`Потяните точку, чтобы изогнуть ${what}.`), `${one.key}:${i}.5`)) })
       one.line.forEach((q, i) => { if (visible(q)) layer.append(handle(`${one.key}:${i}`, q, `Точка ${of} ${i + 1}`, 'bend', [svg('circle', { r: 6.5 })], () => say(`Потяните точку, чтобы передвинуть ${what}.`), `${one.key}:${i}`)) })
     }
     for (const p of places) {
@@ -228,6 +231,9 @@ export function edit({ shown, picture, send, selected, focus }: Host): Editor {
     if (p.kind === 'pond') rows.push(el('p', { className: 'note' }, 'За метку пруд двигается целиком.'))
     if (p.kind === 'marsh') rows.push(el('p', { className: 'note' }, 'За метку болото двигается целиком. Город, площади и парки остаются сухими, главные дороги идут через болото по дамбе.'))
     if (p.kind === 'wharf') rows.push(el('p', { className: 'note' }, 'Причалы стоят вдоль берега, где есть место. Гавань, мосты и пристани парома они обходят.'))
+    if (p.kind === 'embankment') rows.push(el('p', { className: 'note' }, 'Стенка идёт по самому берегу. Она прерывается у городской стены, верфи и волнолома.'))
+    if (p.kind === 'dock') rows.push(el('p', { className: 'note' }, 'Нужен ровный берег 46 на 40 м и открытая вода перед ним.'))
+    if (p.kind === 'chain') rows.push(el('p', { className: 'note' }, 'Конец у форта или у головы волнолома держится за них, в других местах встаёт башня.'))
     if (p.kind === 'mole') rows.push(el('p', { className: 'note' }, 'Маяк стоит на конце, который дальше от берега.'))
     if (p.kind === 'hall') hall(p, rows, set)
     if (p.kind === 'isle') rows.push(el('p', { className: 'note' }, 'Всё, что стоит на острове, двигается вместе с ним.'))
@@ -253,14 +259,14 @@ export function edit({ shown, picture, send, selected, focus }: Host): Editor {
     finish.textContent = `Проложить ${DRAWN[kind]?.what ?? ''}`
     buttons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.add === kind)))
     picture.classList.add('adding')
-    say(kind === 'ferry' ? 'Отметьте две точки на разных берегах. Esc отменяет.' : drawn(kind) ? `Отметьте ${DRAWN[kind]!.course} несколькими точками и нажмите «Проложить ${DRAWN[kind]!.what}». Esc отменяет.` : kind === 'isle' ? 'Укажите место в море или на реке: мышью или стрелками и Enter. Esc отменяет.' : 'Укажите место на плане: мышью или стрелками и Enter. Esc отменяет.')
+    say(kind === 'chain' ? 'Отметьте две точки по сторонам входа в гавань. Esc отменяет.' : kind === 'ferry' ? 'Отметьте две точки на разных берегах. Esc отменяет.' : drawn(kind) ? `Отметьте ${DRAWN[kind]!.course} несколькими точками и нажмите «Проложить ${DRAWN[kind]!.what}». Esc отменяет.` : kind === 'isle' ? 'Укажите место в море или на реке: мышью или стрелками и Enter. Esc отменяет.' : 'Укажите место на плане: мышью или стрелками и Enter. Esc отменяет.')
     draw()
     canvas.setAttribute('tabindex', '0')
     ;(canvas as unknown as HTMLElement).focus({ preventScroll: true })
   }
   function cancel(): void { adding = null; course = []; finish.hidden = true; buttons.forEach(b => b.setAttribute('aria-pressed', 'false')); picture.classList.remove('adding'); canvas.removeAttribute('tabindex'); say(''); draw() }
   const pour = () => { const line = course; if (line.length < (ringed(adding) ? 3 : 2)) { say(`${DRAWN[adding!]!.to} нужны хотя бы ${ringed(adding) ? 'три' : 'две'} точки.`, true); return } const kind = adding!; cancel(); void run({ do: 'add', kind, line }, 'new') }
-  const here = (at: Pt) => { const kind = adding!; if (drawn(kind)) { course.push(at); draw(); if (kind === 'ferry' && course.length === 2) pour(); return } cancel(); void run({ do: 'add', kind, at }, 'new') }
+  const here = (at: Pt) => { const kind = adding!; if (drawn(kind)) { course.push(at); draw(); if ((kind === 'ferry' || kind === 'chain') && course.length === 2) pour(); return } cancel(); void run({ do: 'add', kind, at }, 'new') }
   canvas.addEventListener('pointermove', e => { if (adding) { ghost = point(e); draw() } }, on)
   canvas.addEventListener('click', e => { if (adding) here(point(e)); else if (!(e.target as Element).closest('.handle')) { const d = quarterAt(e); if (d || selected) choose(d && `district:${d}` !== selected ? `district:${d}` : null) } }, on)
   document.addEventListener('keydown', e => {

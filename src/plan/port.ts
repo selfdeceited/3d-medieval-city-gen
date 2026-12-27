@@ -1,0 +1,117 @@
+import { DOCK, dockRing } from '../core/city.ts'
+import { add, dist, lineDistance, pointInRing, scale, sub, unit, type Pt, type Ring } from '../core/geom.ts'
+import type { Anchors, Issue } from './anchors.ts'
+import type { Brief, FortWish } from './brief.ts'
+import type { Plazas } from './plazas.ts'
+import type { Open } from './greens.ts'
+import { areaOf, band, common, grow, join, lengthOf, simplify, soften, stretches, walkLine, type Shape } from './poly.ts'
+import { edgeAt, landingShore, nearest, outOf, REACH, type Mole } from './shore.ts'
+import { shoreGap, type Site } from './site.ts'
+
+/** A shipyard: `at` is the edge of the water in the middle of its front, `out` leads into the water. */
+export interface Dock { /** Its number in the brief. */ wish: number; at: Pt; out: Pt; ring: Ring }
+/** A low fort with guns; `out` leads to its door. */
+export interface Fort extends FortWish { wish: number; out: Pt; /** Stands in the water. */ wet: boolean }
+/** A chain across the mouth of a harbour, with a tower at an end that has nothing else to hold it. */
+export interface Chain { line: readonly [Pt, Pt]; towers: readonly [boolean, boolean] }
+export interface Works { docks: Dock[]; forts: Fort[]; /** Ends of roads that lead to them, on dry ground. */ calls: Pt[] }
+
+/** Free ground around a fort, and the room a chain tower takes. */
+export const FORT_ROOM = 6, CHAIN_ROOM = 9
+/** The wall of an embankment stands this far out from the shore, where the bed is deep enough. */
+const OUT = 2.6
+const ASIDE = 90
+export const discOf = ([x, y]: Pt, r: number, n = 20): Ring => Array.from({ length: n }, (_, i): Pt => { const a = (i / n) * Math.PI * 2; return [x + Math.cos(a) * r, y + Math.sin(a) * r] })
+const place = (at: Pt, out: Pt, x: number, y: number): Pt => [at[0] + out[0] * x - out[1] * y, at[1] + out[1] * x + out[0] * y]
+/** Everything of the works that stands on land or beside it, as rings no road or house may enter. */
+export const roomsOf = ({ docks, forts }: { docks: readonly Dock[]; forts: readonly Fort[] }): Ring[] => [...docks.map(d => d.ring), ...forts.map(f => discOf(f.at, f.radius + FORT_ROOM))]
+
+/** Shipyards and forts, before the roads: those go around them and lead to them. */
+export function layWorks(site: Site, brief: Brief, issues: Issue[], castle: Ring | null, { squares, halls, yards }: Plazas, { greens, ponds }: Open, { market, harbours, nuclei, entries }: Anchors, avenues: readonly { line: readonly Pt[]; width: number }[]): Works {
+  const docks: Dock[] = [], forts: Fort[] = [], calls: Pt[] = []
+  if (!brief.docks && !brief.forts) return { docks, forts, calls }
+  const built: Shape = join(castle ? grow([castle], 14) : [], ...[...squares, ...yards].map(r => [r]), ...halls.map(h => grow([h.ring], 5)), ...ponds.map(o => grow([o.ring], 4)), ...greens.map(g => g.shape), ...avenues.map(w => band(w.line, w.width + 4, true)), [discOf(market, 30)], ...nuclei.map(n => [discOf(n.at, 22)]), ...entries.map(p => [discOf(p, 22)]), ...harbours.map(h => band([add(h.at, scale(h.out, -30)), h.at], 24, true))), g = site.grid, inside = (p: Pt) => Math.max(Math.abs(p[0]), Math.abs(p[1])) < g.half - 30
+  const free = (r: Ring) => areaOf(common([r], built)) < 1 && !roomsOf({ docks, forts }).some(o => areaOf(common([o], [r])) > 1)
+  brief.docks?.forEach((want, wish) => {
+    const shore = landingShore(site, 4).filter(p => dist(p, want) < ASIDE + REACH).sort((a, b) => dist(a, want) - dist(b, want)), reach = shore[0] ? dist(shore[0], want) + ASIDE : 0
+    for (const p of shore) {
+      if (dist(p, want) > reach) break
+      const out = outOf(site, p), t = edgeAt(site, p, out)
+      if (t === null) continue
+      const at = add(p, scale(out, t)), half = DOCK.wide / 2, spot = (x: number, y: number) => place(at, out, x, y), ring = dockRing({ at, out })
+      const land = [-DOCK.deep, -30, -20, -12].flatMap(x => [-half, -half / 2, 0, half / 2, half].map(y => spot(x, y))), high = land.map(q => g.read(site.height, q))
+      if (!land.every(q => inside(q) && shoreGap(site, q) > 3) || Math.max(...high) - Math.min(...high) > 5) continue
+      // Ships are launched here, so there is open water in front of both slips.
+      if ([-half / 2, 0, half / 2].some(y => [8, 16, 24, 32].some(x => shoreGap(site, spot(x, y)) > -2)) || !free(ring)) continue
+      docks.push({ wish, at, out, ring })
+      calls.push(spot(-DOCK.deep - 10, 0))
+      return
+    }
+    issues.push({ what: 'dock', reason: 'рядом нет ровного свободного берега 46 на 40 м с открытой водой.', hard: true })
+  })
+  brief.forts?.forEach((f, wish) => {
+    const room = discOf(f.at, f.radius + FORT_ROOM), gap = shoreGap(site, f.at), wet = gap < 0, fail = (reason: string) => issues.push({ what: 'fort', reason, hard: true })
+    if (!room.every(inside)) return fail('место у самого края карты.')
+    if (!free(room)) return fail('на этом месте замок, гавань, площадь, улица, верфь или другое здание.')
+    const high = room.filter(q => shoreGap(site, q) > 0).map(q => g.read(site.height, q))
+    if (high.length && Math.max(...high) - Math.min(...high) > 0.6 * f.radius) return fail('слишком крутой склон.')
+    const back = scale(outOf(site, f.at), -1), to = unit(sub(market, f.at)), way = Math.abs(gap) < f.radius + 40 ? back : to, door = add(f.at, scale(way, f.radius + FORT_ROOM + 9))
+    forts.push({ ...f, wish, out: way, wet })
+    if (shoreGap(site, door) > 12) calls.push(door)
+  })
+  return { docks, forts, calls }
+}
+
+/** Without those that a road had to run through, because there was no other way. */
+export function clearOf(works: Works, roads: readonly { line: readonly Pt[] }[], issues: Issue[]): Works {
+  const crossed = (r: Ring) => roads.some(o => walkLine(o.line, 3).some(q => pointInRing(q, r))), kept = <T extends Dock | Fort>(all: T[], what: 'dock' | 'fort', ring: (o: T) => Ring): T[] => all.filter(o => { const bad = crossed(ring(o)); if (bad) issues.push({ what, reason: 'через это место идёт единственная дорога.', hard: true }); return !bad })
+  return { ...works, docks: kept(works.docks, 'dock', o => o.ring), forts: kept(works.forts, 'fort', o => discOf(o.at, o.radius + FORT_ROOM)) }
+}
+
+/** Embankments along the drawn shores, the water always to the right. They end where the town wall stands at the water. */
+export function layBanks(site: Site, brief: Brief, taken: readonly { line: readonly Pt[]; room: number }[], docks: readonly Dock[]): Pt[][][] {
+  if (!brief.embankments) return []
+  const shore = landingShore(site, 3)
+  return brief.embankments.map(line => {
+    const hits = walkLine(line, 3).flatMap(q => { const p = nearest(shore, q, REACH); return p ? [p] : [] })
+    if (!hits.length) return []
+    const near = (p: Pt) => hits.some(h => Math.abs(h[0] - p[0]) < 9 && dist(h, p) < 9)
+    const ok = (p: Pt) => near(p) && site.grid.read(site.cliff, p) < 0.4 && site.grid.read(site.canal, p) > 14 && Math.max(Math.abs(p[0]), Math.abs(p[1])) < site.grid.half - 25 && !taken.some(o => lineDistance(p, o.line) < o.room) && !docks.some(d => pointInRing(p, d.ring) || lineDistance(p, d.ring, true) < 3)
+    return site.water.flatMap(ring => stretches(ring, ok, true)).flatMap(raw => {
+      if (lengthOf(raw) < 20) return []
+      let l = walkLine(soften(simplify(raw, 1.5), 2), 6)
+      const m = l.length >> 1, d = unit(sub(l[Math.min(l.length - 1, m + 1)]!, l[m - 1]!))
+      if (shoreGap(site, add(l[m]!, [d[1] * 5, -d[0] * 5])) > shoreGap(site, add(l[m]!, [-d[1] * 5, d[0] * 5]))) l = l.reverse()
+      const wall = l.map((p, i): Pt => { const e = unit(sub(l[Math.min(l.length - 1, i + 1)]!, l[Math.max(0, i - 1)]!)); return add(p, [e[1] * OUT, -e[0] * OUT]) })
+      // A brook is too narrow for it.
+      const wet = (o: number) => wall.filter((p, i) => { const e = unit(sub(l[Math.min(l.length - 1, i + 1)]!, l[Math.max(0, i - 1)]!)); return shoreGap(site, add(p, [e[1] * o, -e[0] * o])) < 0 }).length > 0.85 * wall.length
+      return wet(0) && wet(8) ? [simplify(wall, 0.25)] : []
+    })
+  })
+}
+
+/** A chain from bank to bank. An end at the head of a breakwater or at a fort is held by it. */
+export function layChain(site: Site, [from, to]: readonly Pt[], moles: readonly Mole[], forts: readonly Fort[]): Chain | null {
+  const shore = landingShore(site, 4)
+  const end = (p: Pt, other: Pt): { at: Pt; tower: boolean } => {
+    const fort = forts.find(f => dist(f.at, p) < f.radius + 20)
+    if (fort) return { at: add(fort.at, scale(unit(sub(other, fort.at)), fort.radius)), tower: false }
+    const head = moles.flatMap(m => [m.line[0]!, m.line.at(-1)!]).filter(q => shoreGap(site, q) < 0).find(q => dist(q, p) < 25)
+    if (head) return { at: head, tower: false }
+    const q = nearest(shore, p, REACH)
+    return { at: q ? add(q, scale(outOf(site, q), -3)) : p, tower: true }
+  }
+  const a = end(from!, to!), b = end(to!, from!), long = dist(a.at, b.at), way = walkLine([a.at, b.at], 4)
+  if (long < 20 || long > 420 || way.filter(p => shoreGap(site, p) < 0).length < 0.7 * way.length || way.slice(3, -3).some(p => shoreGap(site, p) > 3)) return null
+  return { line: [a.at, b.at], towers: [a.tower, b.tower] }
+}
+
+/** Everything wrong with the works, in plain words. */
+export function portFaults(site: Site, { docks, forts, banks, chains }: { docks: readonly Dock[]; forts: readonly Fort[]; banks: readonly (readonly Pt[][])[]; chains: readonly Chain[] }, roads: readonly (readonly Pt[])[], town: readonly Ring[]): string[] {
+  const out: string[] = []
+  for (const d of docks) if (shoreGap(site, place(d.at, d.out, -20, 0)) < 3 || shoreGap(site, place(d.at, d.out, 10, 0)) > 0) out.push('Верфь не у воды')
+  for (const r of roomsOf({ docks, forts })) { if (roads.some(l => walkLine(l, 4).some(q => pointInRing(q, r)))) out.push('Дорога через верфь или форт'); if (town.some(h => h.some(q => pointInRing(q, r) && lineDistance(q, r, true) > 1))) out.push('Дом на верфи или в форте') }
+  for (const l of banks.flat()) if (walkLine(l, 5).some(p => shoreGap(site, p) > 2.5)) out.push('Набережная на суше')
+  for (const c of chains) if (walkLine(c.line, 5).slice(3, -3).some(p => shoreGap(site, p) > 4)) out.push('Цепь по суше')
+  return out
+}

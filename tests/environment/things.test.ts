@@ -168,7 +168,8 @@ describe('local things', () => {
 it('draws every model within its footprint and budget', () => {
   for (const k of THING_KINDS) for (let v = 0; v < (thing(k).variants ?? 1); v++) {
     const m = thingModel(k, v), [deep, long] = thing(k).half
-    expect(m.indices.length / 3, k).toBeLessThan(1400)
+    // A ship as long as a street has more parts, and there are few of them.
+    expect(m.indices.length / 3, k).toBeLessThan(long > 10 ? 6000 : 1400)
     let top = 0
     for (let i = 0; i < m.positions.length; i += 3) {
       const [x, y, z] = [m.positions[i]!, m.positions[i + 1]!, m.positions[i + 2]!]

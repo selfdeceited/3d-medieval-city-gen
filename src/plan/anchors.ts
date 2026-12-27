@@ -9,7 +9,7 @@ import { APART, castleRadius, castleRoom, extents, glacis, hasQuay, marshNear, N
 import { decksOf, linkLands, type Links } from './spans.ts'
 
 /** A condition of the brief that could not be met. */
-export interface Issue { what: Pinned | NucleusKind | 'bridge' | 'isle' | 'outline' | 'avenue' | 'square' | 'hall' | 'green' | 'pond' | 'marsh' | 'wharf' | 'mole' | 'ferry'; reason: string; /** False for a wish. */ hard: boolean }
+export interface Issue { what: Pinned | NucleusKind | 'bridge' | 'isle' | 'outline' | 'avenue' | 'square' | 'hall' | 'green' | 'pond' | 'marsh' | 'wharf' | 'mole' | 'ferry' | 'embankment' | 'dock' | 'fort' | 'chain'; reason: string; /** False for a wish. */ hard: boolean }
 /** A place the town grows from. */
 export interface Nucleus {
   kind: NucleusKind
@@ -269,5 +269,5 @@ function chooseNuclei(site: Site, brief: Brief, { market, castle, harbours }: Pi
   return out
 }
 
-const NAMES: Record<string, string> = { ...PINNED, bridge: 'мост', isle: 'остров', outline: 'граница', avenue: 'главная улица', square: 'площадь', hall: 'здание', green: 'зелень', pond: 'пруд', marsh: 'болото', wharf: 'причалы', mole: 'волнолом', ferry: 'паром', ...Object.fromEntries(NUCLEI.filter(([k]) => !(k in PINNED))) }
+const NAMES: Record<string, string> = { ...PINNED, bridge: 'мост', isle: 'остров', outline: 'граница', avenue: 'главная улица', square: 'площадь', hall: 'здание', green: 'зелень', pond: 'пруд', marsh: 'болото', wharf: 'причалы', mole: 'волнолом', ferry: 'паром', embankment: 'набережная', dock: 'верфь', fort: 'форт', chain: 'цепь', ...Object.fromEntries(NUCLEI.filter(([k]) => !(k in PINNED))) }
 export const describeIssue = (i: Issue): string => `${NAMES[i.what]![0]!.toUpperCase()}${NAMES[i.what]!.slice(1)}: ${i.reason}`

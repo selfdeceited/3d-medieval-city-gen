@@ -14,6 +14,7 @@ import { tidy } from '../buildings/plan.ts'
 import { Frame } from '../environment/frame.ts'
 import { AISLE, greenKind, rowsOf } from '../environment/graveyard.ts'
 import { obstaclesOf, type Obstacles } from '../environment/obstacles.ts'
+import { topOf } from '../environment/quays.ts'
 import { DECK, isLanding, pierHalf, pierLine, SHELTER } from '../environment/props.ts'
 import type { TreeBatch } from '../result.ts'
 import { localKind } from './local.ts'
@@ -61,6 +62,8 @@ class Corner {
   private readonly seed: readonly number[]
   private count = 0
   constructor(free: (c: Circle) => boolean, ...seed: number[]) { this.free = free; this.seed = seed }
+  /** Puts in what already stands there. */
+  keep(items: readonly Candidate[]): this { this.items.push(...items); this.taken.push(...items.flatMap(circlesOf)); return this }
 
   add(kinds: UsualKind | readonly UsualKind[], mean: number, spot: (r: Rng, kind: UsualKind, copy: number) => Spot | null, free = this.free, tries = TRIES): void {
     const rule = this.count++
@@ -78,6 +81,7 @@ class Corner {
     }
   }
 }
+const nearestOf = (pts: readonly Pt[], p: Pt): { i: number } => { let i = 0; pts.forEach((q, n) => { if (dist(q, p) < dist(pts[i]!, p)) i = n }); return { i } }
 const round = (v: number) => Math.round(v * 1000) / 1000
 
 interface Deck { f: Frame; length: number; half: number; z0: number }
@@ -107,6 +111,7 @@ export class ThingLayer {
       ...city.squares.map((s, i): [string, Candidate[]] => [`s${i}`, this.square(s, i)]),
       ...city.circuits.filter(c => c.role === 'city').flatMap(c => c.gates).map((g, i): [string, Candidate[]] => [`g${i}`, this.gate(g.pos, g.dir, g.roadWidth, i)]),
       ...this.crossings(),
+      ...this.promenades(),
       ...this.shores(),
       ...city.roads.flatMap((_, i) => this.road(i)),
       ...city.greens.map((g, i): [string, Candidate[]] => [`k${i}`, this.park(g, i)]),
@@ -145,7 +150,7 @@ export class ThingLayer {
         put(place, t)
       }
     }
-    const [near, rest] = [this.open.filter(([p]) => 'psgw'.includes(p[0]!)), this.open.filter(([p]) => !'psgw'.includes(p[0]!))]
+    const [near, rest] = [this.open.filter(([p]) => 'psgwe'.includes(p[0]!)), this.open.filter(([p]) => !'psgwe'.includes(p[0]!))]
     for (const [place, items] of near) fill(place, items, amount)
     for (const { h, items } of houses) fill(`h${h.id}`, items, amount * thingsIn(h.district), edits.houses[h.id]?.fantasy ?? edits.districts[h.district]?.fantasy ?? city)
     for (const [place, items] of rest) fill(place, items, amount)
@@ -204,8 +209,8 @@ export class ThingLayer {
   }
 
   private pier(d: Deck, id: number): Candidate[] {
-    const { f, length: L, half } = d, corner = new Corner(this.land, this.seed, id, 201), sea = angle(f.dir)
-    const deep = (p: Pt) => this.ground.contains(...p) && this.ground.height(...p) < WATER_LEVEL - 0.6 && !this.city.given?.moles?.some(m => lineDistance(p, m.pts) < m.width / 2 + 6)
+    const { f, length: L, half } = d, corner = new Corner(this.land, this.seed, id, 201).keep(half < 1.6 || isLanding(half) ? [] : this.fleet(d, id)), sea = angle(f.dir)
+    const deep = (p: Pt) => this.ground.contains(...p) && !this.city.given?.banks?.some(b => lineDistance(p, b.pts) < 2) && this.ground.height(...p) < WATER_LEVEL - 0.6 && !this.city.given?.moles?.some(m => lineDistance(p, m.pts) < m.width / 2 + 6)
     /** On the planks, with a way left along the pier. */
     const onDeck = ({ at, r }: Circle) => { const a = at[0] - f.at[0], b = at[1] - f.at[1], x = a * f.dir[0] + b * f.dir[1], y = b * f.dir[0] - a * f.dir[1]; return x > 4.2 && x + r < L && Math.abs(y) + r < half + 0.02 }
     if (isLanding(half)) return this.landing(d, id, corner, deep)
@@ -220,6 +225,49 @@ export class ThingLayer {
     const shore = (r: Rng): Spot => ({ at: f.pt(-r.range(1.5, 13), r.range(-13, 13)), turn: sea + r.range(-0.4, 0.4) + (r.chance(0.3) ? Math.PI / 2 : 0) })
     for (const [k, n] of [['crates', 3.4], ['bales', 2], ['barrels', 2.2], ['nets', 1], ['fishrack', 0.8], ['anchor', 0.5], ['ropes', 0.5], ['cart', 0.5], ['handcart', 0.6], ['sacks', 1], ['crate', 1.5], ['creels', 0.6], ['lamp', 0.5]] as const) corner.add(k, n, shore, this.land, 12)
     return corner.items
+  }
+
+  /** Water deep enough below all of a big hull, clear of piers, banks and chains. */
+  private readonly afloat = ({ at: [x, y], r }: Circle): boolean => {
+    const { ground, city } = this, g = city.given, p: Pt = [x, y], off = (l: readonly Pt[], room: number) => lineDistance(p, l) > r + room
+    return [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => ground.contains(x + a!, y + b!) && ground.height(x + a!, y + b!) < WATER_LEVEL - 1.1) && this.decks.every(d => off([d.f.at, d.f.pt(d.length, 0)], d.half - 0.1)) && city.bridges.every(b => off(b.path, b.width / 2 + 3)) && (g?.moles ?? []).every(m => off(m.pts, m.width / 2 + 4)) && (g?.chains ?? []).every(c => off(c.line, 5)) && (g?.forts ?? []).every(o => dist(o.at, p) > o.radius + 6 + r)
+      && (g?.docks ?? []).every(o => { const a = x - o.at[0], b = y - o.at[1], u = a * o.out[0] + b * o.out[1], w = b * o.out[0] - a * o.out[1]; return u > 45 + r || Math.abs(w) > 23 + r })
+  }
+
+  /** Big ships of a harbour: at the pier, and at anchor in front of every second one. */
+  private fleet({ f, length: L, half }: Deck, id: number): Candidate[] {
+    const corner = new Corner(this.afloat, this.seed, id, 209), sea = angle(f.dir)
+    corner.add(L > 34 ? ['cog', 'carrack', 'galley', 'cog'] : ['cog'], L > 34 ? 0.65 : 0.3, (r, kind) => { const s = r.chance(0.5) ? 1 : -1, [w, l] = thing(kind).half; return { at: f.pt(Math.max(L - l * r.range(0.4, 1), l * 0.4), s * (half + 0.5 + w)), turn: sea + Math.PI / 2 + (r.chance(0.5) ? Math.PI : 0) } }, this.afloat, 14)
+    if (id % 2 === 0) corner.add(['carrack', 'cog', 'galley'], 0.7, r => ({ at: f.pt(L + r.range(26, 80), r.range(-45, 45)), turn: sea + r.range(-0.6, 0.6) }), this.afloat, 14)
+    return corner.items
+  }
+
+  /** What stands on an embankment and lies beside it, piece by piece. */
+  private promenades(): [string, Candidate[]][] {
+    const out: [string, Candidate[]][] = [], PIECE = 36
+    this.city.given?.banks?.forEach((b, n) => {
+      const made = topOf(b.pts, b.width, this.ground)
+      if (!made) return
+      const { pts, inland, top } = made, run = [0]
+      for (let i = 1; i < pts.length; i++) run.push(run[i - 1]! + dist(pts[i - 1]!, pts[i]!))
+      const total = run.at(-1)!, count = Math.max(1, Math.round(total / PIECE)), long = total / count
+      const spot = (s: number, off: number): { at: Pt; i: number } => { let i = 0; while (i + 2 < pts.length && run[i + 1]! < s) i++; const t = Math.max(0, Math.min(1, (s - run[i]!) / Math.max(0.01, run[i + 1]! - run[i]!))); return { at: add(lerp(pts[i]!, pts[i + 1]!, t), scale(inland[i]!, off)), i: t > 0.5 ? i + 1 : i } }
+      const clear = ({ at, r }: Circle) => this.ground.contains(...at) && this.decks.every(d => lineDistance(at, [d.f.at, d.f.pt(d.length, 0)]) > r + d.half + 0.6) && this.city.bridges.every(o => lineDistance(at, o.path) > r + o.width / 2 + 2)
+      for (let k = 0; k < count; k++) {
+        const corner = new Corner(clear, this.seed, n, k, 210), from = k * long
+        const beside = (kind: UsualKind, r: Rng): Spot => { const { at, i } = spot(from + r.range(0, long), -0.75 - thing(kind).half[0]); return { at, turn: angle(inland[i]!) } }
+        corner.add(['cog', 'cog', 'galley', 'carrack'], 0.34, (r, kind) => beside(kind, r), this.afloat, 10)
+        corner.add(['boat', 'ship', 'boat'], 0.9, (r, kind) => beside(kind, r), c => this.ground.contains(...c.at) && this.ground.height(...c.at) < WATER_LEVEL - 0.5 && clear(c))
+        const put = (kinds: UsualKind | readonly UsualKind[], mean: number, off: (r: Rng, half: number) => number, face: 1 | -1) => corner.add(kinds, mean, (r, kind) => { const { at, i } = spot(from + r.range(0, long), off(r, thing(kind).half[0])); return { at, turn: angle(inland[i]!) + (face < 0 ? Math.PI : 0) } })
+        put('lamp', 1.6, () => 1, -1)
+        put('bench', 0.8, (_, h) => b.width - 0.5 - h, -1)
+        put(['crate', 'barrel', 'ropes', 'crates', 'barrels', 'bales', 'sacks', 'creels', 'anchor'], 1.6, (r, h) => 1 + h + r.range(0, 1.2), 1)
+        put('derrick', 0.22, (_, h) => 0.9 + h, -1)
+        for (const c of corner.items) if (!thing(c.kind).water) { const { i } = nearestOf(pts, [c.x, c.y]); c.up = round(top[i]! - this.ground.height(c.x, c.y)) }
+        if (corner.items.length) out.push([`e${n}-${k}`, corner.items])
+      }
+    })
+    return out
   }
 
   /** A small jetty of fishermen: a boat or two, nets and creels, no cranes. */

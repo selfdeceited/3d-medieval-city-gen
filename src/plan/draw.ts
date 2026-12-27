@@ -10,6 +10,7 @@ import { heartOf, type District } from './districts.ts'
 import type { Fabric } from './fabric.ts'
 import { contours } from './field.ts'
 import type { Plan } from './plan.ts'
+import { discOf } from './port.ts'
 import { areaOf, cut, edgeDistance, grow, inShape, simplify, walkLine, type Shape } from './poly.ts'
 import { isMain, WIDTH, widthOf, type Road } from './roads.ts'
 
@@ -107,6 +108,14 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
   for (const o of p.ferries) path(move(o.line), `fill="none" stroke="#3d5a66" stroke-width="${f(thick * 0.45)}" stroke-dasharray="${f(thick * 0.9)} ${f(thick * 1.1)}" class="ferry"`)
   for (const m of p.moles) path(move(m.line), `fill="none" stroke="#6f6350" stroke-width="${f(m.width + thick * 0.3)}" stroke-linejoin="round" class="mole"`), path(move(m.line), `fill="none" stroke="#cfc3a8" stroke-width="${f(m.width - thick * 0.1)}" stroke-linejoin="round"`)
   path(p.wharves.flat().map(q => move(q)).join(''), `fill="none" stroke="#6b5a40" stroke-width="${f(Math.max(2.6, thick * 0.5))}" class="wharf"`)
+  path(p.banks.flat().map(q => move(q)).join(''), `fill="none" stroke="#5f584c" stroke-width="${f(Math.max(4, thick * 0.8))}" stroke-linejoin="round" class="embankment"`)
+  for (const d of p.docks) {
+    const spot = (x: number, y: number): Pt => [d.at[0] + d.out[0] * x - d.out[1] * y, d.at[1] + d.out[1] * x + d.out[0] * y]
+    path(move(d.ring, true), `fill="#d9c49a" stroke="#6b5a40" stroke-width="${f(thick * 0.3)}" class="dock"`)
+    path([-11, 11].map(y => move([spot(-32, y), spot(9, y)])).join(''), 'fill="none" stroke="#6b5a40" stroke-width="7"')
+  }
+  for (const c of p.chains) { path(move(c.line), `fill="none" stroke="#33302b" stroke-width="${f(thick * 0.5)}" stroke-dasharray="${f(thick * 0.5)} ${f(thick * 0.5)}" class="chain"`); c.line.forEach((q, i) => { if (c.towers[i]) path(move(discOf(q, 5.5), true), 'fill="#8a7d6b" stroke="#33302b" stroke-width="2"') }) }
+  for (const o of p.forts) path(move(discOf(o.at, o.radius), true), `fill="#8a7d6b" stroke="#33302b" stroke-width="${f(thick * 0.6)}" class="fort"`), path(move(discOf(o.at, o.radius * 0.42), true), `fill="#6f6350" stroke="#33302b" stroke-width="${f(thick * 0.3)}"`)
   for (const q of p.harbours.flatMap(h => h.piers)) path(move(q), `fill="none" stroke="#6b5a40" stroke-width="${f(Math.max(5, thick * 0.8))}"`)
   for (const m of [p.market, ...p.squares]) path(move(m, true), `fill="#fffaf0" stroke="#7c6547" stroke-width="${f(thick * 0.25)}"`)
   for (const h of p.halls) path(move(h.ring, true), `fill="#5a4a63" stroke="#26222b" stroke-width="${f(thick * 0.25)}" class="hall"`)

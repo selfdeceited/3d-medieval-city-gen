@@ -18,16 +18,16 @@ const EVERY = [22, 32] as const, LONG = [12, 30] as const, LEAST = 9
 const ROOM = 11
 
 /** Points of the shore where a boat can land: no cliff, no canal, not the edge of the map. */
-function landingShore(site: Site, step: number): Pt[] {
+export function landingShore(site: Site, step: number): Pt[] {
   const { grid: g } = site
   return site.water.flatMap(r => walkLine([...r, r[0]!], step)).filter(p => Math.max(Math.abs(p[0]), Math.abs(p[1])) < g.half - 25 && g.read(site.canal, p) > 14 && g.read(site.cliff, p) < 0.4)
 }
-const nearest = (all: readonly Pt[], p: Pt, reach: number): Pt | null => { let best: Pt | null = null, d = reach; for (const q of all) { const l = dist(p, q); if (l < d) { d = l; best = q } } return best }
+export const nearest = (all: readonly Pt[], p: Pt, reach: number): Pt | null => { let best: Pt | null = null, d = reach; for (const q of all) { const l = dist(p, q); if (l < d) { d = l; best = q } } return best }
 /** From the land to open water. */
-const outOf = (site: Site, [x, y]: Pt): Pt => { const d = 14, gap = (a: number, b: number) => shoreGap(site, [x + a, y + b]), v: Pt = [gap(-d, 0) - gap(d, 0), gap(0, -d) - gap(0, d)]; return Math.hypot(...v) < 1e-6 ? [1, 0] : unit(v) }
+export const outOf = (site: Site, [x, y]: Pt): Pt => { const d = 14, gap = (a: number, b: number) => shoreGap(site, [x + a, y + b]), v: Pt = [gap(-d, 0) - gap(d, 0), gap(0, -d) - gap(0, d)]; return Math.hypot(...v) < 1e-6 ? [1, 0] : unit(v) }
 
 /** The edge of the water straight in front of a point of the shore, `out` metres from it. */
-function edgeAt(site: Site, p: Pt, out: Pt): number | null {
+export function edgeAt(site: Site, p: Pt, out: Pt): number | null {
   const wet = (t: number) => site.grid.read(site.height, add(p, scale(out, t))) < 0
   let t = -18
   if (wet(t)) return null
