@@ -154,6 +154,17 @@ describe('towns through MCP', () => {
     await new Models(join(folder, 'models')).remove(model)
   })
 
+  it('lays marshes and tells of the causeway', async () => {
+    const r = await call('make_towns', { name: 'В топях', seed: 7, conditions: { ...small, pins: [{ what: 'market', at: [0, 0] }], marshes: [[[-4000, 160], [4000, 160], [4000, 4000], [-4000, 4000]]] } }), town = /\bt\d+\b/.exec(r.text)![0]
+    expect(r.bad, r.text).toBe(false)
+    const more = await call('change_town', { town, edits: [{ do: 'add', kind: 'marsh', line: [[-4000, -4000], [4000, -4000], [4000, -170], [-4000, -170]] }] })
+    expect(more.bad, more.text).toBe(false)
+    expect(more.text).toMatch(/дамбы через болото [\d,]+ км/)
+    expect((await call('look_at_towns', { towns: [town] })).text).toMatch(/marsh:1 {2}Болото 2/)
+    expect((await call('change_town', { town, edits: [{ do: 'set', key: 'marsh:0', to: { width: 5 } }] })).bad).toBe(true)
+    expect((await call('change_town', { town, edits: [{ do: 'remove', key: 'marsh:0' }, { do: 'remove', key: 'marsh:0' }] })).text).not.toMatch(/Стало:.*дамбы/)
+  })
+
   it('lays parks and ponds of a description and changes them', async () => {
     const box = (x: number, y: number, a: number, b: number) => [[x - a, y - b], [x + a, y - b], [x + a, y + b], [x - a, y + b]]
     const r = await call('make_towns', { name: 'С садом', seed: 7, conditions: { ...small, pins: [{ what: 'market', at: [0, 0] }], greens: [{ kind: 'park', name: 'Сад', line: box(90, 40, 35, 30) }], ponds: [box(90, 40, 12, 9)] } }), town = /\bt\d+\b/.exec(r.text)![0]

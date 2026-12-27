@@ -109,7 +109,7 @@ function fieldsOf(p: Plan): Ring[] {
       const slope = Math.hypot(g.read(site.height, [c[0] + 15, c[1]]) - g.read(site.height, [c[0] - 15, c[1]]), g.read(site.height, [c[0], c[1] + 15]) - g.read(site.height, [c[0], c[1] - 15])) / 30, far = edgeDistance(c, town) / wide
       if (slope > 0.16 || r.next() > 0.92 - 0.55 * far) continue
       const s = pieces(grow([f], -3.5))[0]?.[0]
-      if (s && signedArea(s) > 700 && boxOf(s).wide > 16) out.push(simplify(s, 0.8, true))
+      if (s && signedArea(s) > 700 && !(site.marsh.length && areaOf(common([s], site.marsh)) > 1) && boxOf(s).wide > 16) out.push(simplify(s, 0.8, true))
     }
   }
   return out
@@ -125,6 +125,7 @@ export function flaws(p: Plan, w: Fabric): string[] {
   over('на площади', join([p.market], ...p.squares.map(s => [s])))
   if (p.greens.length) over('на зелени', join(...p.greens.map(g => grow(g.shape, -0.3))))
   if (p.ponds.length) over('в пруду', join(...p.ponds.map(o => [o.ring])))
+  if (p.marsh.land.length) { over('в болоте', p.marsh.land); if (areaOf(common(join([], ...w.fields.map(r => [r])), p.marsh.land)) > 5) out.push('Поля в болоте') }
   over('на стене или у ворот', reserved(p), 12)
   if (p.castle) over('в замке', [p.castle])
   for (const h of w.houses) {

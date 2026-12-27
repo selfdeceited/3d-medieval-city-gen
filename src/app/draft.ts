@@ -14,6 +14,7 @@ const ICON: Record<PlaceKind, string> = {
   street: 'M4 14L6.500 2M12 14L9.500 2M8 13v-2M8 9V7M8 5V3.500', avenue: 'M2.500 14L5.500 2M13.500 14L10.500 2M8 14V2', outline: 'M3 5l5-3 5.500 3.500L12 12l-6.500 2L2 9.500z',
   square: 'M2.500 5.500L11 2.500l2.500 8L5 13.500zM8 6v4M6 8h4', hall: 'M2 13.500h12M3 13.500V8h10v5.500M4.500 8a3.500 3.500 0 0 1 7 0M8 4.500V2M8 13.500V10.500',
   green: 'M8 14V9M8 10.500a4.250 4.250 0 1 1 0-8.500a4.250 4.250 0 0 1 0 8.500M3.500 14h9', pond: 'M1.500 8.500c0-3 3-5 6.500-5s6.500 2 6.500 4.500-3 4.500-6.500 4.500-6.500-1-6.500-4M5 8c1-1 2 1 3 0s2 1 3 0',
+  marsh: 'M1.500 12.500h13M4.500 12.500V7M3 12.500L2 8.500M6 12.500l1-3.500M11 12.500V4M9.500 12.500L8.500 7M12.500 12.500l1-4.500M11 4V2.500',
 }
 const ADD: readonly (readonly [PlaceKind, string, string])[] = [
   ['market', 'Рынок', 'Площадь, вокруг которой растёт своя часть города'], ['quay', 'Гавань', 'Причалы и дорога к ним, на берегу'], ['keep', 'Замок', 'Один на город'], ['castle', 'Посад', 'Часть города у замка'], ['harbour', 'Слобода', 'Часть города у гавани'], ['abbey', 'Монастырь', 'Малая слобода, часто на отшибе'],
@@ -21,6 +22,7 @@ const ADD: readonly (readonly [PlaceKind, string, string])[] = [
   ['avenue', 'Главная улица', 'По нескольким точкам. Кварталы лягут по ней, через стену встанут ворота, через воду мост'], ['outline', 'Граница', 'Закрепляет нынешнюю границу города, дальше её точки можно тянуть'],
   ['square', 'Площадь', 'Любой формы, по нескольким точкам. Если рынок внутри, это рыночная площадь'], ['hall', 'Здание', 'Дворец, ратуша или храм из своих моделей. Дома и дороги его обходят'],
   ['green', 'Парк', 'Парк, луг или кладбище любой формы, по нескольким точкам. Дома его обходят'], ['pond', 'Пруд', 'Вода внутри города, по нескольким точкам. Дороги её огибают'],
+  ['marsh', 'Болото', 'Топкая земля вокруг города, по нескольким точкам. Обводить можно грубо: город останется сухим, а дорога пройдёт по дамбе'],
 ]
 const NS = 'http://www.w3.org/2000/svg'
 const svg = (tag: string, attrs: Record<string, string | number>, ...children: Node[]): SVGElement => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v)); e.append(...children); return e }
@@ -42,7 +44,7 @@ const DRAWN: Partial<Record<PlaceKind, { of: string; what: string; to: string; c
   river: { of: 'реки', what: 'реку', to: 'Реке', course: 'русло' }, canal: { of: 'канала', what: 'канал', to: 'Каналу', course: 'канал' }, street: { of: 'улицы', what: 'улицу', to: 'Улице', course: 'улицу' },
   avenue: { of: 'улицы', what: 'главную улицу', to: 'Улице', course: 'улицу' }, outline: { of: 'границы', what: 'границу', to: 'Границе', course: 'границу' },
   square: { of: 'площади', what: 'площадь', to: 'Площади', course: 'площадь' },
-  green: { of: 'парка', what: 'парк', to: 'Парку', course: 'парк' }, pond: { of: 'пруда', what: 'пруд', to: 'Пруду', course: 'пруд' },
+  green: { of: 'парка', what: 'парк', to: 'Парку', course: 'парк' }, pond: { of: 'пруда', what: 'пруд', to: 'Пруду', course: 'пруд' }, marsh: { of: 'болота', what: 'болото', to: 'Болоту', course: 'болото' },
 }
 /** Own models that are buildings, from the library of this computer. */
 let buildings: Promise<Model[]> | null = null
@@ -56,7 +58,7 @@ export function edit({ shown, picture, send, selected, focus }: Host): Editor {
   /** Kinds that are drawn point by point. */
   const drawn = (k: PlaceKind) => k in DRAWN && (k !== 'outline' || !!settled.outline)
   /** Rings that their mark moves as one. */
-  const whole = (k: PlaceKind | null) => k === 'square' || k === 'green' || k === 'pond'
+  const whole = (k: PlaceKind | null) => k === 'square' || k === 'green' || k === 'pond' || k === 'marsh'
   /** Drawn as a ring. */
   const ringed = (k: PlaceKind | null) => k === 'outline' || k === 'square' || whole(k)
   let busy = false, adding: PlaceKind | null = null, course: Pt[] = [], ghost: Pt = [0, 0], timer = 0
@@ -219,6 +221,7 @@ export function edit({ shown, picture, send, selected, focus }: Host): Editor {
       rows.push(el('p', { className: 'note' }, 'За метку двигается целиком, вместе с прудами и зданиями внутри.'))
     }
     if (p.kind === 'pond') rows.push(el('p', { className: 'note' }, 'За метку пруд двигается целиком.'))
+    if (p.kind === 'marsh') rows.push(el('p', { className: 'note' }, 'За метку болото двигается целиком. Город, площади и парки остаются сухими, главные дороги идут через болото по дамбе.'))
     if (p.kind === 'hall') hall(p, rows, set)
     if (p.kind === 'isle') rows.push(el('p', { className: 'note' }, 'Всё, что стоит на острове, двигается вместе с ним.'))
     if (p.kind === 'bridge') rows.push(el('p', { className: 'note' }, 'Мост встаёт на ближайшую реку или пролив у острова. После первой правки мостов дороги переходят воду только по ним.'))

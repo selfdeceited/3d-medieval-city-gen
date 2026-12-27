@@ -59,6 +59,10 @@ export interface Given {
   greens?: { kind: GreenKind; name: string }[]
   /** Still water at a height of its own, not the sea's. */
   ponds?: Ring[]
+  /** Wet land with reeds. */
+  marshes?: Ring[]
+  /** Roads that cross it on a bank of stone. */
+  dykes?: Line[]
   centre: Pt
   land: Land
 }

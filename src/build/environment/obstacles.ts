@@ -24,6 +24,7 @@ export class Obstacles {
   readonly houseEdges = new SegmentIndex(16)
   readonly fields: RingIndex
   readonly ponds: RingIndex
+  readonly marsh: RingIndex
   /** Segments with half of their width as extra clearance, looked up by owner. */
   private readonly lines = new SegmentIndex(24)
   private readonly extra: number[] = []
@@ -38,6 +39,7 @@ export class Obstacles {
     this.houses = new RingIndex(city.buildings)
     this.fields = new RingIndex(city.fields)
     this.ponds = new RingIndex(city.given?.ponds ?? [])
+    this.marsh = new RingIndex(city.given?.marshes ?? [])
     city.given?.ponds?.forEach((r, k) => closed(r, (a, b) => this.water.add(a, b, city.water.length + k)))
     city.buildings.forEach((r, k) => closed(r, (a, b) => this.houseEdges.add(a, b, k)))
     const line = (pts: readonly Pt[], half: number) => { const owner = this.extra.push(half) - 1; for (let i = 0; i + 1 < pts.length; i++) this.lines.add(pts[i]!, pts[i + 1]!, owner) }
@@ -47,6 +49,8 @@ export class Obstacles {
     for (const b of [...city.bridges.map(b => ({ pts: b.path, width: b.width })), ...city.planks]) line(b.pts, b.width / 2 + 0.6)
     for (const l of city.given?.lanes ?? city.own ?? []) line(l.pts, l.width / 2 - 0.4)
     for (const f of city.given?.fences ?? []) line(f.pts, 0.2)
+    // The foot of a causeway is wider than its road.
+    for (const d of city.given?.dykes ?? []) line(d.pts, d.width / 2 + 1.6)
     for (const s of [...city.squares, ...city.prisms]) line([...s, s[0]!], 0)
     city.water.forEach((r, k) => closed(r, (a, b) => this.water.add(a, b, k)))
     this.rivers = city.rivers.map(r => { const index = new SegmentIndex(48); for (let i = 0; i + 1 < r.pts.length; i++) index.add(r.pts[i]!, r.pts[i + 1]!, 0); return { index, half: r.width / 2 } })

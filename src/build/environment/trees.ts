@@ -8,14 +8,16 @@ import { greenKind } from './graveyard.ts'
 import type { Obstacles } from './obstacles.ts'
 import { yardsOf } from './yards.ts'
 
-const LIMIT = 9000, CHUNK = 960, KINDS: readonly TreeKind[] = ['broadleaf', 'conifer', 'bush', 'palm', 'cypress', 'bare', 'giant', 'birch', 'cherry', 'bamboo']
+const LIMIT = 9000, CHUNK = 960, KINDS: readonly TreeKind[] = ['broadleaf', 'conifer', 'bush', 'palm', 'cypress', 'bare', 'giant', 'birch', 'cherry', 'bamboo', 'reed']
+/** Patches of reed. They have a number of their own, so that a marsh does not take the trees from the parks. */
+const REEDS = 6000
 
 /** Round place that something else has already taken. */
 export interface Post { at: Pt; r: number }
 
 /** The tree that grows here instead of an ordinary one. */
 function local(kind: TreeKind, at: Pt, { flora }: StyleOptions['environment'], seed: number): TreeKind {
-  if (flora === 'mixed' || kind === 'bush') return kind
+  if (flora === 'mixed' || kind === 'bush' || kind === 'reed') return kind
   const t = new Rng(seed, 81, Math.round(at[0] * 10), Math.round(at[1] * 10)).next()
   if (flora === 'palms') return t < (kind === 'conifer' ? 0.6 : 0.8) ? 'palm' : kind === 'conifer' ? 'broadleaf' : kind
   if (flora === 'cypress') return kind === 'conifer' || t < 0.5 ? 'cypress' : kind
@@ -66,7 +68,7 @@ export function plantTrees(city: City, ground: Ground, o: StyleOptions, obstacle
       const a = pts[i]!, b = pts[i + 1]!, l = dist(a, b), d = unit(sub(b, a))
       for (let s = seed.range(0, step); s < l; s += step) for (const side of [-1, 1]) {
         const q = lerp(a, b, (s + seed.range(-step, step) * 0.25) / l), off = side * offset(), p: Pt = [q[0] - d[1] * off, q[1] + d[0] * off], k = kind(), size = seed.range(4.5, 8), yes = seed.chance(chance)
-        if (yes && ground.contains(...p) && !inside(p) && !obstacles.fields.find(p)) plant(country, k, p, k === 'bush' ? size * 0.35 : size)
+        if (yes && ground.contains(...p) && !inside(p) && !obstacles.fields.find(p) && !obstacles.marsh.find(p)) plant(country, k, p, k === 'bush' ? size * 0.35 : size)
       }
     }
   }
@@ -87,19 +89,40 @@ export function plantTrees(city: City, ground: Ground, o: StyleOptions, obstacle
     const wood = noise2(p[0] / 210, p[1] / 210, o.seed + 5) * 0.75 + noise2(p[0] / 60, p[1] / 60, o.seed + 6) * 0.25, level = 0.78 - density * 0.25
     if (wood < level ? !r.chance(0.02 * density) : !r.chance(0.35 + (wood - level) * 6)) continue
     if (inside(p) || obstacles.fields.find(p) || parks.some(g => pointInRing(p, g))) continue
+    if (obstacles.marsh.find(p)) { const m = new Rng(o.seed, 82, n), t = m.next(); if (t < 0.1 * density) plant(country, t < 0.045 * density ? 'bush' : t < 0.08 * density ? 'bare' : 'birch', p, t < 0.045 * density ? m.range(1.4, 2.4) : m.range(3.6, 5.6)); continue }
     // Woods keep their distance from the houses.
     if (wood >= level && obstacles.houseEdges.distance(p, 14) < 14) continue
     const pine = noise2(p[0] / 330, p[1] / 330, o.seed + 9), kind = wood >= level && wood < level + 0.02 && r.chance(0.5) ? 'bush' as const : leafy(r, Math.max(up > 0.25 ? 0.6 + up * 0.4 : 0, wood < level ? 0.12 : pine > 0.55 ? 0.85 : 0.08))
     plant(country, kind, p, kind === 'bush' ? r.range(1.6, 3) : r.range(5, 9))
   }
 
+  const reeds = reedsOf(city, ground, obstacles, o.seed, density)
   const pick = new Rng(o.seed, 78), room = LIMIT - town.length, thin = country.length > room ? country.filter(() => pick.next() < (room / country.length) * 0.98).slice(0, Math.max(0, room)) : country
   const batches = new Map<string, { kind: TreeKind; data: number[] }>(), look = new Rng(o.seed, 79)
-  for (const { kind, at, size } of [...town, ...thin].slice(0, LIMIT)) {
+  for (const { kind, at, size } of [...[...town, ...thin].slice(0, LIMIT), ...reeds]) {
     const key = `${KINDS.indexOf(kind)}|${Math.floor(at[0] / CHUNK)}|${Math.floor(at[1] / CHUNK)}`
     let b = batches.get(key)
     if (!b) batches.set(key, (b = { kind, data: [] }))
     b.data.push(at[0], at[1], ground.height(...at) - 0.05, size, look.range(0, Math.PI * 2), look.next())
   }
   return [...batches.values()].map(b => ({ kind: b.kind, data: Float32Array.from(b.data) }))
+}
+
+/** Reeds stand around the pools and along the causeways, where people see them, and in patches near the town. */
+function reedsOf(city: City, ground: Ground, obstacles: Obstacles, seed: number, density: number): Tree[] {
+  const { marshes = [], ponds = [], dykes = [] } = city.given ?? {}, out: Tree[] = [], most = Math.round(REEDS * Math.min(1, 0.4 + density))
+  if (!marshes.length) return out
+  const put = (at: Pt, size: number, from: number) => { if (out.length < most * from && ground.contains(...at) && obstacles.marsh.find(at) && obstacles.free(at, 0.9)) out.push({ kind: 'reed', at, size }) }
+  ponds.forEach((ring, i) => {
+    if (!obstacles.marsh.find(ring[0]!)) return
+    const r = new Rng(seed, 83, i), c: Pt = [ring.reduce((s, p) => s + p[0], 0) / ring.length, ring.reduce((s, p) => s + p[1], 0) / ring.length]
+    ring.forEach((a, k) => { const b = ring[(k + 1) % ring.length]!, l = dist(a, b); for (let s = r.range(0, 5); s < l; s += 5) { const q = lerp(a, b, s / l), d = unit(sub(q, c)), off = 1.7 + r.next() ** 2 * 7, size = r.range(3.4, 5.6); if (r.chance(0.8)) put([q[0] + d[0] * off, q[1] + d[1] * off], size, 0.45) } })
+  })
+  dykes.forEach(({ pts, width }, i) => {
+    const r = new Rng(seed, 84, i)
+    for (let k = 1; k < pts.length; k++) { const a = pts[k - 1]!, b = pts[k]!, l = dist(a, b), d = unit(sub(b, a)); for (let s = r.range(0, 4); s < l; s += 2.6) for (const side of [-1, 1]) { const q = lerp(a, b, s / l), off = side * (width / 2 + 3.2 + r.next() ** 2 * 40), p: Pt = [q[0] - d[1] * off, q[1] + d[0] * off], size = r.range(3.4, 6); if (noise2(p[0] / 22, p[1] / 22, seed + 12) > 0.42) put(p, size, 0.9) } }
+  })
+  const { town: t } = city, r = new Rng(seed, 85), wide = Math.min(420, 0.4 * Math.max(t.maxX - t.minX, t.maxY - t.minY))
+  for (let i = 0; i < most * 3 && out.length < most; i++) { const p: Pt = [r.range(t.minX - wide, t.maxX + wide), r.range(t.minY - wide, t.maxY + wide)], size = r.range(3, 5.4); if (noise2(p[0] / 48, p[1] / 48, seed + 13) > 0.56) put(p, size, 1) }
+  return out
 }

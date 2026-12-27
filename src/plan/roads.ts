@@ -82,7 +82,7 @@ export function layRoads(site: Site, { castle, harbours, nuclei, entries, roots,
       const deck = !!decks && sea[b]! < 7 + 16 * cliff[b]! && decks[b]! >= 0 && decks[b] !== gauge?.shut
       if ((!deck && sea[b]! < 7 + 16 * cliff[b]!) || (gauge && !gauge.open(a, b))) return Infinity
       const base = deck ? 3 : wet[b] ? (site.canal[b]! < site.stream[b]! ? 6 : ford) : climb(height[b]! - height[a]!, l) * (sea[b]! < 26 || bank[b]! < (site.canal[b]! < site.stream[b]! ? 9 : 14) ? 2.5 : 1)
-      return l * base * (paved[a] && paved[b] ? 0.42 : 1) * (keep?.[b] && kind !== 'castle' ? 60 : 1) * (built?.[b] ? 60 : 1) * (green?.[b] && !paved[b] ? 3 : 1) * (inner?.[b] && !paved[b] ? 5 : 1)
+      return l * base * (paved[a] && paved[b] ? 0.42 : 1) * (keep?.[b] && kind !== 'castle' ? 60 : 1) * (built?.[b] ? 60 : 1) * (green?.[b] && !paved[b] ? 3 : 1) * (site.bog?.[b] && !paved[b] ? 3 : 1) * (inner?.[b] && !paved[b] ? 5 : 1)
     }
     const start = g.near(from), t = travel(g, [[start, 0]], price, goal === null ? out : k => k === goal, goal === null ? undefined : k => 0.42 * dist(g.at(k), g.at(goal)))
     if (t.end < 0) return false

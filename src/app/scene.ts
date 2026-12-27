@@ -231,7 +231,7 @@ export class CityScene {
     this.root.remove(this.city)
     release(this.city)
     this.city = city
-    this.trunkList = meshes.trees.flatMap(t => (t.kind === 'bush' ? [] : Array.from({ length: t.data.length / 6 }, (_, i) => ({ x: t.data[i * 6]!, y: t.data[i * 6 + 1]!, r: (t.kind === 'giant' ? 0.08 : 0.05) * t.data[i * 6 + 3]! }))))
+    this.trunkList = meshes.trees.flatMap(t => (t.kind === 'bush' || t.kind === 'reed' ? [] : Array.from({ length: t.data.length / 6 }, (_, i) => ({ x: t.data[i * 6]!, y: t.data[i * 6 + 1]!, r: (t.kind === 'giant' ? 0.08 : 0.05) * t.data[i * 6 + 3]! }))))
     this.root.add(city)
     this.details = details
     this.dirty = true

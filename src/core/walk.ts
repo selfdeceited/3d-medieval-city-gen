@@ -97,13 +97,20 @@ export class Walker {
   private readonly world: World
   constructor(world: World) { this.world = world }
 
-  place(at: Pt): void { this.at = at; this.z = this.floor(at, this.world.level(...at) + STEP_UP) }
+  place(at: Pt): void { this.at = at; this.z = this.stands(at) }
+
+  /** Height of the feet at a place one comes to from nowhere: on top of what has no room for a person below it. */
+  private stands(at: Pt): number {
+    let z = this.floor(at, this.world.level(...at) + STEP_UP)
+    for (let k = 0; k < 4; k++) { const above = this.floor(at, z + EYE + 0.4); if (above <= z) break; z = above }
+    return z
+  }
 
   /** True when a person can stand there without being pushed aside. */
   fits(at: Pt): boolean {
     const w = this.world
     if (!w.inside(...at) || w.level(...at) < w.shore) return false
-    const p = this.settle(at, this.floor(at, w.level(...at) + STEP_UP))
+    const p = this.settle(at, this.stands(at))
     return Math.hypot(p[0] - at[0], p[1] - at[1]) < 1e-3
   }
 

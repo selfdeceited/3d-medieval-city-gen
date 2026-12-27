@@ -24,6 +24,7 @@ export function paintGround(ctx: OffscreenCanvasRenderingContext2D, city: City, 
   ctx.fillRect(minX, minY, maxX - minX, maxY - minY)
   meadows(ctx, city, grass, options.seed)
   fields(ctx, city, options, grass, px, seen)
+  marsh(ctx, city, grass, options.seed)
 
   // Roads, streets and squares are not here: the scene draws them from core/streets.ts.
   // Trodden earth: the town inside the walls, and a worn halo around every house.
@@ -116,6 +117,33 @@ function grain(ctx: Ctx, city: City, px: number): void {
   pattern.setTransform({ a: 0.55, b: 0, c: 0, d: 0.55, e: 0, f: 0 })
   ctx.fillStyle = pattern
   ctx.fillRect(city.extent.minX, city.extent.minY, city.extent.maxX - city.extent.minX, city.extent.maxY - city.extent.minY)
+}
+
+let lastMarsh: { city: City; key: string; image: OffscreenCanvas | null } | null = null
+/** Wet land: sour grass with dark peat and pale sedge in patches. */
+function marsh(ctx: Ctx, city: City, grass: Rgb, seed: number): void {
+  const rings = city.given?.marshes
+  if (!rings?.length) return
+  const { minX, minY, maxX, maxY } = city.extent, w = maxX - minX, h = maxY - minY, cell = Math.max(3, Math.max(w, h) / 900), key = `${seed},${grass.join()}`
+  const sour = mix(shade(grass, 0.86), [112, 108, 64], 0.55), peat = mix(shade(grass, 0.42), [52, 48, 38], 0.7), sedge = mix(shade(grass, 1.05), [196, 180, 112], 0.7), pool = mix(peat, [58, 78, 72], 0.55)
+  trace(ctx, rings)
+  soften(ctx, sour, [[34, 0.14], [22, 0.22], [10, 0.4]])
+  ctx.fillStyle = css(sour)
+  ctx.fill()
+  // Hummocks of pale sedge, dark peat between them, and water standing in the lowest places.
+  if (lastMarsh?.city !== city || lastMarsh.key !== key) lastMarsh = { city, key, image: picture(Math.ceil(w / cell), Math.ceil(h / cell), (i, j) => {
+    const x = i * cell, y = j * cell, v = noise2(x / 80, y / 80, seed + 31) * 0.34 + noise2(x / 27, y / 27, seed + 32) * 0.4 + noise2(x / 11, y / 11, seed + 33) * 0.26
+    return v < 0.36 ? [pool, Math.min(0.85, 0.5 + (0.36 - v) * 5)] : v < 0.48 ? [peat, Math.min(0.5, (0.48 - v) * 4.2)] : [sedge, Math.min(0.55, (v - 0.48) * 3)]
+  }) }
+  const { image } = lastMarsh
+  if (!image) return
+  ctx.save()
+  trace(ctx, rings)
+  ctx.clip()
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(image, minX, minY, w, h)
+  ctx.restore()
 }
 
 function fields(ctx: Ctx, city: City, o: StyleOptions, grass: Rgb, px: number, seen: (r: Ring) => boolean): void {

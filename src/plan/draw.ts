@@ -34,6 +34,20 @@ export function flightsOn(p: Plan, fabric: Fabric): Flight[] {
   return flightsOf(ways, wide, (x, y) => streets.at([x, y], 3)?.z ?? land([x, y]), USUAL_STAIRS)
 }
 
+/** Wet land with tufts of reed and pools, as on old maps. */
+function drawMarsh({ marsh, brief }: Plan, path: (d: string, attrs: string) => void, thick: number): void {
+  if (!marsh.land.length) return
+  const b = bounds(marsh.land), step = Math.max(26, thick * 3.4), size = step * 0.2, tufts: string[] = []
+  path(fill(marsh.land), `fill="#bfc9a4" stroke="#8b9a78" stroke-width="${f(thick * 0.14)}" stroke-dasharray="${f(thick * 0.8)} ${f(thick * 0.6)}" class="marsh"`)
+  path(marsh.pools.map(r => move(r, true)).join(''), `fill="#9dbac4" stroke="#6d8d92" stroke-width="${f(thick * 0.14)}" class="pool"`)
+  for (let y = b.minY + step / 2, row = 0; y < b.maxY; y += step, row++) for (let x = b.minX + (row % 2 ? step : step / 2); x < b.maxX; x += step) {
+    const r = new Rng(brief.seed, 29, Math.round(x), Math.round(y)), q: Pt = [x + r.range(-0.25, 0.25) * step, y + r.range(-0.25, 0.25) * step]
+    if (r.chance(0.25) || !inShape(q, marsh.land) || edgeDistance(q, marsh.land) < size * 1.4 || marsh.pools.some(o => pointInRing(q, o) || lineDistance(q, o, true) < size * 1.5) || marsh.dykes.some(d => lineDistance(q, d.line) < d.width / 2 + size * 1.8)) continue
+    tufts.push(`M${f(q[0] - size)} ${f(-q[1])}h${f(2 * size)}M${f(q[0])} ${f(-q[1])}v${f(-size)}M${f(q[0] - size * 0.35)} ${f(-q[1])}l${f(-size * 0.35)} ${f(-size * 0.75)}M${f(q[0] + size * 0.35)} ${f(-q[1])}l${f(size * 0.35)} ${f(-size * 0.75)}`)
+  }
+  path(tufts.join(''), `fill="none" stroke="#6d7d58" stroke-width="${f(Math.max(0.7, thick * 0.12))}"`)
+}
+
 /** The plan as an SVG picture, north up. Knows nothing about the page, so that a server can use it too. */
 export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
   const { site } = p, { grid: g } = site, h = viewOf(p), out: string[] = [], thick = Math.max(3.5, site.R / 95)
@@ -53,6 +67,7 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
     ticks.push(move([q, add(q, scale(d, thick * (ticks.length % 2 ? 1.7 : 2.6)))]))
   }
   path(ticks.join(''), `fill="none" stroke="#5b5240" stroke-width="${f(thick * 0.32)}"`)
+  drawMarsh(p, path, thick)
   for (const s of p.stages.slice(-1)) path(fill(s), 'fill="#f3ead2" fill-opacity=".85"')
   if (site.rivers.length) path(fill(site.water), 'fill="#9dbac4"')
   for (const d of p.districts) path(fill(d.shape), `fill="${tint(d, p.stages.length)}" stroke="#7c6547" stroke-width="${f(thick * 0.16)}" fill-opacity=".78" data-district="${d.id}"`)
@@ -84,6 +99,7 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
   path(crowns.join(''), 'fill="#6f9150" stroke="#4f6b39" stroke-width=".5"')
   path(crosses.join(''), 'fill="none" stroke="#5a5a4a" stroke-width=".9"')
   path(p.ponds.map(o => move(o.ring, true)).join(''), `fill="#9dbac4" stroke="#54727d" stroke-width="${f(thick * 0.2)}" class="pond"`)
+  for (const d of p.marsh.dykes) path(move(d.line), `fill="none" stroke="#6f6350" stroke-width="${f(d.width + Math.max(5, thick * 0.55))}" class="dyke"`)
   for (const r of p.roads) if (isMain(r)) path(move(r.line), `fill="none" stroke="#fbf6e6" stroke-width="${widthOf(r)}" stroke-linecap="round" stroke-linejoin="round"`)
   for (const r of p.roads) if (r.kind === 'trade') path(move(r.line), `fill="none" stroke="#a08a62" stroke-width="${f(thick * 0.14)}" stroke-dasharray="${f(thick * 1.4)} ${f(thick)}"`)
   for (const b of p.bridges) path(move(b.line), `fill="none" stroke="#6b5a40" stroke-width="${b.width + 3}"`), path(move(b.line), `fill="none" stroke="#efe4c8" stroke-width="${b.width - 1}"`)

@@ -2,7 +2,7 @@ import { add, dist, lineDistance, nearestOf, pointInRing, scale, unit, type Pt }
 import { noise2, Rng } from '../core/random.ts'
 import { hectares, landOf, SHARE, sideAngle, type Brief, type Isle, type Land, type NucleusWish, type Side } from './brief.ts'
 import { contours, Grid, regions } from './field.ts'
-import { areaOf, band, cut, join, lengthOf, pieces, simplify, soften, walkLine, type Shape } from './poly.ts'
+import { areaOf, band, cut, inShape, join, lengthOf, pieces, simplify, soften, walkLine, type Shape } from './poly.ts'
 
 export interface River { line: Pt[]; width: number; /** Dug through the town, which grows over it. */ canal?: true; /** A canal with no other bridges than those of the brief. */ given?: true }
 /** An island that has found its water. */
@@ -48,9 +48,20 @@ export interface Site {
   /** Number of the dry land a cell belongs to, -1 in water: `shores` end at the sea, `parts` at rivers as well. */
   shores: Int32Array
   parts: Int32Array
-  /** Land where one can build: away from the shore and from the edge of a cliff. */
+  /** Land where one can build: away from the shore and from the edge of a cliff, and not in a marsh. */
   firm: Shape
+  /** Wet land, away from everything that has to stand dry. */
+  marsh: Shape
+  /** 1 in the cells of the marsh, null without one. */
+  bog: Uint8Array | null
 }
+
+/** How near a marsh may come to a place of the town, in metres. The castle has its own measure. */
+export const NEAR = { market: 45, nucleus: 40, harbour: 30 }
+/** Whether a marsh comes nearer to a point than this. */
+export const marshNear = (marsh: Shape, p: Pt, room: number): boolean => marsh.length > 0 && (inShape(p, marsh) || marsh.some(r => lineDistance(p, r, true) < room))
+/** Dry ground a castle needs around its middle. */
+export const castleRoom = (population: number): number => castleRadius(population) * 1.3 + glacis(population) + 14
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 /** The smaller of two distances without a sharp corner. */
@@ -139,7 +150,7 @@ export function makeSite(brief: Brief): Site {
   for (const o of isles) o.land = (o.river < 0 ? shores : parts)[grid.near(o.at)]!
   const strips = (l: readonly River[]): Shape => join(...l.map(o => band(o.canal ? longer(o.line, QUAY) : o.line, o.width + 2 * (o.canal ? QUAY : SETBACK)))), streams = strips(mine.rivers), canals = strips(dug), dry = line(firm), rim = grid.half - 3 * grid.cell
   const plots = dug.length ? pieces(cut(dry, join(streams, canals))).filter(p => areaOf(p) > 400 && !p[0]!.some(q => Math.max(Math.abs(q[0]), Math.abs(q[1])) > rim)) : []
-  return { land, grid, R: town, ground: R, hand: flip, roomy, height, shores, parts, sea: far, cliff: steep, rivers, courses, isles, lost, bank, stream, canal, banks: dug.length ? join(streams, canals) : streams, streams, canals, plots, facing, water: beds.length ? join(wet, ...beds) : wet, firm: dry }
+  return { land, grid, R: town, ground: R, hand: flip, roomy, height, shores, parts, sea: far, cliff: steep, rivers, courses, isles, lost, bank, stream, canal, banks: dug.length ? join(streams, canals) : streams, streams, canals, plots, facing, water: beds.length ? join(wet, ...beds) : wet, firm: dry, marsh: [], bog: null }
 }
 
 /** Water that always stays between an island and any other shore. */

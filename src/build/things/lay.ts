@@ -166,7 +166,7 @@ export class ThingLayer {
     return round(Math.min(...circlesOf(t).flatMap(({ at: [x, y], r }) => (r < 0.5 ? [[0, 0]] : [[r, 0], [-r, 0], [0, r], [0, -r]]).map(([a, b]) => this.ground.height(x + a! * 0.8, y + b! * 0.8)))))
   }
 
-  private readonly land = ({ at, r }: Circle): boolean => this.ground.contains(...at) && this.ground.slope(...at) < 0.6 && this.obstacles.free(at, r, { wider: this.wider })
+  private readonly land = ({ at, r }: Circle): boolean => this.ground.contains(...at) && this.ground.slope(...at) < 0.6 && !this.obstacles.marsh.find(at) && this.obstacles.free(at, r, { wider: this.wider })
 
   private house(h: Building, kind: Kind, ward: Ward): { items: Candidate[]; door: Circle | null } {
     const known = this.houses.get(h.id)
@@ -368,4 +368,4 @@ class Room {
 }
 
 /** Trunks and bushes, which things keep away from. */
-export const trunksOf = (trees: readonly TreeBatch[]): Circle[] => trees.flatMap(({ kind, data }) => Array.from({ length: data.length / 6 }, (_, i): Circle => ({ at: [data[i * 6]!, data[i * 6 + 1]!], r: kind === 'bush' ? data[i * 6 + 3]! * 0.42 : kind === 'giant' ? data[i * 6 + 3]! * 0.12 : 0.35 })))
+export const trunksOf = (trees: readonly TreeBatch[]): Circle[] => trees.flatMap(({ kind, data }) => Array.from({ length: data.length / 6 }, (_, i): Circle => ({ at: [data[i * 6]!, data[i * 6 + 1]!], r: kind === 'bush' || kind === 'reed' ? data[i * 6 + 3]! * 0.42 : kind === 'giant' ? data[i * 6 + 3]! * 0.12 : 0.35 })))

@@ -730,6 +730,31 @@ await Promise.all([
     check('nobody walks into a pond', !end.wet && end.at[0] < water.c[0], JSON.stringify(end))
     await page.screenshot({ path: `${out}/parks-3d.png` })
   }),
+  scenario('marsh', async ({ page, built }) => {
+    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { const old = page.url(); await action(); await page.waitForFunction(o => location.href !== o && document.body.dataset.ready === 'yes', old, { timeout: 40000 }) }
+    const draft = () => JSON.parse(new URL(page.url()).searchParams.get('draft')), centre = async key => { const b = await page.locator(`.handle[data-key="${key}"]`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2] }
+    await page.goto(`${base}plan.html?site=plain&epochs=2&population=3000&from=5&seed=5`); await ready()
+    // Around the straight road in the west, from the edge of the town outwards.
+    await page.click('[data-add=marsh]')
+    const [mx, my] = await centre('market'), [ex, ey] = (await Promise.all([0, 1, 2].map(i => centre(`entry:${i}`)))).sort((a, b) => a[0] - b[0])[0], l = Math.hypot(ex - mx, ey - my), u = [(ex - mx) / l, (ey - my) / l], at = (far, side) => [mx + u[0] * far * l - u[1] * side * l, my + u[1] * far * l + u[0] * side * l]
+    for (const [far, side] of [[0.5, -0.3], [0.86, -0.3], [0.86, 0.3], [0.5, 0.3]]) await page.mouse.click(...at(far, side))
+    await changed(() => page.click('#finish'))
+    check('a marsh is drawn with a causeway', draft().marshes?.length === 1 && await page.locator('#one .marsh').count() === 1 && await page.locator('#one .dyke').count() >= 1, JSON.stringify(draft().marshes))
+    check('the length of the causeway is told', /Дамбы через болото\s*[\d\s]+м/.test(await page.textContent('#one')))
+    const was = draft().marshes[0][0], [a, b] = await centre('marsh:0')
+    await changed(async () => { await page.mouse.move(a, b); await page.mouse.down(); await page.mouse.move(a + 6, b + 6, { steps: 4 }); await page.mouse.up() })
+    check('the marsh can be moved', draft().marshes[0][0][0] > was[0] + 5, `${was} → ${draft().marshes[0][0]}`)
+    await page.screenshot({ path: `${out}/marsh-draft.png` })
+    const way = await page.locator('#one .dyke').first().evaluate(e => { const l = e.getTotalLength(), at = s => { const p = e.getPointAtLength(s); return [p.x, -p.y] }; return { at: at(l / 2), to: at(l / 2 + 10) } })
+    await page.click('#to-3d'); await built()
+    await page.evaluate(({ at, to }) => window.walk.start(at, to, []), way)
+    await page.waitForFunction(() => window.walk.active)
+    const high = () => page.evaluate(() => ({ at: window.walk.at, over: window.walk.walker.z - window.scene.ground(...window.walk.at) })), first = await high()
+    await page.keyboard.down('KeyW'); await page.waitForTimeout(3000); await page.keyboard.up('KeyW')
+    const end = await high()
+    check('one walks on the causeway, above the marsh', first.over > 1 && end.over > 0.5 && Math.hypot(end.at[0] - first.at[0], end.at[1] - first.at[1]) > 0.5, JSON.stringify([first, end]))
+    await page.screenshot({ path: `${out}/marsh-3d.png` })
+  }),
   scenario('own city', async ({ page, name, rebuilt, built }) => {
     const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 })
     await page.goto(`${base}plan.html?site=ford&population=3000&from=3&seed=3`); await ready()

@@ -1,4 +1,4 @@
-import { MeshBuffer, circle, mix, normalise, normalOf, type MeshArrays, type Rgb, type V3 } from '../../core/mesh.ts'
+import { MeshBuffer, circle, mix, normalise, normalOf, shade, type MeshArrays, type Rgb, type V3 } from '../../core/mesh.ts'
 import { Rng } from '../../core/random.ts'
 import type { TreeKind } from '../result.ts'
 
@@ -51,6 +51,14 @@ export function treeGeometry(kind: TreeKind): MeshArrays {
           b.polygon([o, mid(-1), end, mid(1)], c); b.polygon([mid(1), end, mid(-1), o], mix(c, [40, 60, 24], 0.3))
         }
       }
+    }
+  } else if (kind === 'reed') {
+    // A patch of blades, some with a brown head; it is seen from both sides.
+    for (let i = 0; i < 44; i++) {
+      const r = new Rng(91, i), a = i * 2.4, d = 0.5 * Math.sqrt((i + 0.5) / 44), x = Math.cos(a) * d, y = Math.sin(a) * d, h = r.range(0.28, 0.56) * (1.15 - d), q = r.range(0, Math.PI), w = 0.026, lean = r.range(0.03, 0.12), tip: V3 = [x + Math.cos(a) * lean, y + Math.sin(a) * lean, h], dx = Math.cos(q) * w, dy = Math.sin(q) * w, c = mix([134, 146, 74], [226, 208, 136], r.next())
+      const l: V3 = [x - dx, y - dy, -0.03], m: V3 = [x + dx, y + dy, -0.03]
+      b.polygon([l, m, tip], c); b.polygon([m, l, tip], shade(c, 0.86))
+      if (i % 7 === 1) b.beam([tip[0], tip[1], h - 0.07], [tip[0], tip[1], h + 0.02], 0.016, 0.016, [104, 72, 44])
     }
   } else if (kind === 'bare') {
     const wood: Rgb = [92, 80, 72], limb = (p: V3, dir: V3, l: number, w: number, depth: number, k: number): void => {
