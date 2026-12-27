@@ -25,6 +25,8 @@ const circle = ([x, y]: Pt, r: number): Pt[] => Array.from({ length: 28 }, (_, i
 const button = (text: string, run: () => void, title = '') => el('button', { type: 'button', title, onclick: run }, text)
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
+/** The battlements stand out this far from a tower. */
+const CROWN = 1.4
 /** Tools of the hand for the place itself: moves a house, repairs the land, takes a tower away. */
 export class Handwork {
   private readonly host: HandHost
@@ -74,7 +76,7 @@ export class Handwork {
     const map = this.host.info()?.land, { streets, site } = this.host.edits()
     if (!map?.towers) return null
     const now = nearestTower(at, standing(map, streets, site).towers ?? []), was = nearestTower(at, map.towers.filter(t => site?.towers.some(p => dist(p, t.at) < 0.6)))
-    return now && now.away < 0.6 ? { tower: now.tower, gone: false } : was && was.away < 0.6 ? { tower: was.tower, gone: true } : null
+    return now && now.away < CROWN ? { tower: now.tower, gone: false } : was && was.away < CROWN ? { tower: was.tower, gone: true } : null
   }
   towerAt(at: Pt): void {
     const hit = this.find(at)
