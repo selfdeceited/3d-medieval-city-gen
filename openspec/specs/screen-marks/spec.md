@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change add-screen-marks. Update Purpose after archive.
+Описывает, как пользователь рисует пометки поверх города и как Claude видит экран вместе с ними.
 
 ## Requirements
 
