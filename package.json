@@ -2,6 +2,7 @@
   "name": "city-upscale-3d",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Turns Medieval Fantasy City Generator maps into interactive 3D cities",
   "engines": {
