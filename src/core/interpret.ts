@@ -1,4 +1,5 @@
 import type { Bridge, Building, BuildingEdge, City, Given, Line, RawCity, WallCircuit } from './city.ts'
+import { ordered } from './ramparts.ts'
 import {
   add, bounds, centroid, dist, inWater, lerp, lineDistance, outward, pointInRing, scale,
   SegmentIndex, signedArea, sub, unit, type Box, type Pt, type Ring,
@@ -29,7 +30,7 @@ export function interpret(source: RawCity): City {
   const onShore = (p: Pt) => raw.water.some(w => lineDistance(p, w, true) < 1.5)
   return {
     ...raw, houses, citadel, centre,
-    circuits: buildCircuits(raw, citadelIndex),
+    circuits: ordered(buildCircuits(raw, citadelIndex), raw.towerRadius, houses.find(h => h.role === 'castle')?.ring),
     bridges: findBridges(raw, onShore),
     piers: raw.planks.filter(p => onShore(p.pts[0]!) || onShore(p.pts.at(-1)!)),
     ...extent,
@@ -50,7 +51,7 @@ function adopt(raw: RawCity, { roles, fronts, homes, circuits, bridges, piers, c
   // The map ends where its heights end.
   const within = (b: Box, by: number): Box => ({ minX: Math.max(b.minX, land.x0 + by), minY: Math.max(b.minY, land.y0 + by), maxX: Math.min(b.maxX, x1 - by), maxY: Math.min(b.maxY, y1 - by) }), slab = within(extent, 10)
   const inside = (r: Ring) => { const b = bounds([r]); return b.minX > slab.minX && b.minY > slab.minY && b.maxX < slab.maxX && b.maxY < slab.maxY }
-  return { ...raw, fields: raw.fields.filter(inside), houses, citadel, centre, circuits, bridges, piers, town: within(town, 10), extent: slab }
+  return { ...raw, fields: raw.fields.filter(inside), houses, citadel, centre, circuits: ordered(circuits, raw.towerRadius, houses.find(h => h.role === 'castle')?.ring), bridges, piers, town: within(town, 10), extent: slab }
 }
 
 function medianPoint(houses: Building[]): Pt {

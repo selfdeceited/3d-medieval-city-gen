@@ -106,6 +106,8 @@ export interface WallCircuit {
   /** Straight wall pieces that must be built. Shoreline, gates and river gaps are already cut out. */
   spans: (readonly [Pt, Pt])[]
   towers: Pt[]
+  /** Radius of the towers where the usual one does not fit. */
+  slim?: number
   gates: Gate[]
   /** Only own maps know them. */
   waters?: WaterGate[]

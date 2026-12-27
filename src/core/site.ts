@@ -1,4 +1,4 @@
-import type { City } from './city.ts'
+import type { City, WallCircuit } from './city.ts'
 import { bounds, centroid, dist, inWater, lerp, lineDistance, pointInRing, type Pt, type Ring } from './geom.ts'
 import type { Terrain } from './relay.ts'
 
@@ -16,12 +16,13 @@ export const MOST_PATCHES = 60, PATCH = [4, 150] as const, LIFT = [0.5, 40] as c
 export interface Tower { at: Pt; r: number; of: 'city' | 'citadel' | 'gate' }
 /** Middle of the towers beside a gate, as metres along the road and to its side, and their radius. */
 export const gateTower = (city: Pick<City, 'towerRadius'>, roadWidth: number, strong: boolean) => { const r = city.towerRadius * (strong ? 0.6 : 0.5); return { r, along: 1, side: roadWidth / 2 + 0.35 + r + 0.15 } }
+export const towerSize = (city: Pick<City, 'towerRadius'>, c: Pick<WallCircuit, 'role' | 'slim'>): number => c.slim ?? city.towerRadius * (c.role === 'citadel' ? 0.86 : 0.7)
 /** All towers of the walls. A tower of the castle building itself is a part of that house. */
 export function towersOf(city: Pick<City, 'circuits' | 'towerRadius'>): Tower[] {
   return city.circuits.flatMap(c => {
     const strong = c.role === 'citadel'
     return [
-      ...c.towers.map((at): Tower => ({ at, r: city.towerRadius * (strong ? 0.86 : 0.7), of: c.role })),
+      ...c.towers.map((at): Tower => ({ at, r: towerSize(city, c), of: c.role })),
       ...c.gates.flatMap(g => [1, -1].filter(s => !g.bare?.includes(s as 1 | -1)).map((s): Tower => { const { r, along, side } = gateTower(city, g.roadWidth, strong); return { at: [g.pos[0] + g.dir[0] * along - g.dir[1] * s * side, g.pos[1] + g.dir[1] * along + g.dir[0] * s * side], r, of: 'gate' } })),
     ]
   })

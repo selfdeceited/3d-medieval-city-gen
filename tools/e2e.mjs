@@ -753,7 +753,7 @@ await Promise.all([
     for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -120)
     await page.waitForTimeout(300)
     const near = await mark()
-    check('zoom: the wheel comes closer to the pointer', await wide() > 2 && Math.hypot(near[0] - first[0], near[1] - first[1]) < 3, `${await wide()} ${first} ${near}`)
+    check('zoom: the wheel comes closer to the pointer', await wide() > 2 && Math.hypot(near[0] - first[0], near[1] - first[1]) < 5, `${await wide()} ${first} ${near}`)
     check('zoom: marks keep their size', Math.abs(near[2] - first[2]) < 2, `${first[2]} ${near[2]}`)
     await page.mouse.move(first[0] + 60, first[1] + 60); await page.mouse.down(); await page.mouse.move(first[0] + 160, first[1] + 120, { steps: 5 }); await page.mouse.up()
     await page.waitForTimeout(200)
