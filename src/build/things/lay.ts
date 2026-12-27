@@ -1,6 +1,6 @@
 import type { Building, City } from '../../core/city.ts'
 import { districtLook, wardIn, type Edits } from '../../core/edits.ts'
-import { add, centroid, dist, lerp, outward, pointInRing, scale, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
+import { add, centroid, dist, lerp, lineDistance, outward, pointInRing, scale, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
 import { WATER_LEVEL, type Ground } from '../../core/ground.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import { hash, Rng } from '../../core/random.ts'
@@ -12,6 +12,7 @@ import { doorOf, entrance } from '../buildings/house.ts'
 import { roomBefore } from '../buildings/stoop.ts'
 import { tidy } from '../buildings/plan.ts'
 import { Frame } from '../environment/frame.ts'
+import { AISLE, greenKind, rowsOf } from '../environment/graveyard.ts'
 import { obstaclesOf, type Obstacles } from '../environment/obstacles.ts'
 import { DECK, pierHalf, pierLine } from '../environment/props.ts'
 import type { TreeBatch } from '../result.ts'
@@ -25,6 +26,8 @@ type Circle = { at: Pt; r: number }
 
 /** Copies prepared for one usual thing: enough for the highest settings. */
 const SPARE = 2.5
+/** So many groups of graves are enough for any graveyard. */
+const GRAVES = 260
 const TRIES = 7
 /** Least distance between two lamps. */
 const LIGHT = 9
@@ -307,7 +310,29 @@ export class ThingLayer {
     return out
   }
 
+  /** Rows of graves on both sides of a cross of paths. */
+  private graveyard(ring: Ring, id: number): Candidate[] {
+    const { d, at, box: [u0, u1, v0, v1] } = rowsOf(ring), corner = new Corner(o => pointInRing(o.at, ring) && lineDistance(o.at, ring, true) > o.r + 0.6 && this.land(o), this.seed, id, 206), spots: Pt[] = []
+    // A large one has wider rows, not thousands of stones.
+    const wide = Math.max(1, Math.sqrt(((u1 - u0) * (v1 - v0)) / (GRAVES * 14)))
+    for (let v = AISLE + 1.5; v < Math.max(v1, -v0); v += 4 * wide) for (let u = AISLE + 1.8; u < Math.max(u1, -u0); u += 3.5 * wide) for (const [a, b] of [[u, v], [-u, v], [u, -v], [-u, -v]] as const) { const p = at(a, b); if (pointInRing(p, ring)) spots.push(p) }
+    const order = spots.map(p => ({ p, by: new Rng(this.seed, 208, Math.round(p[0] * 10), Math.round(p[1] * 10)).next() })).sort((a, b) => a.by - b.by).slice(0, Math.round(spots.length * 0.86)), turn = Math.atan2(d[1], d[0])
+    if (order.length) corner.add('graves', order.length, (r, _, copy) => (order[copy] ? { at: order[copy].p, turn: turn + r.range(-0.05, 0.05) } : null), undefined, 1)
+    const any = (r: Rng): Spot => ({ at: at(r.range(u0, u1) * 0.8, (r.chance(0.5) ? 1 : -1) * (AISLE + 0.4)), turn: Math.atan2(d[0], -d[1]) })
+    corner.add('shrine', 1, () => ({ at: at(0, 0), turn }), undefined, 1); corner.add('bench', 1.5, any); corner.add('lamp', 1, any)
+    return corner.items
+  }
+
+  private meadow(ring: Ring, id: number): Candidate[] {
+    const c = centroid(ring), corner = new Corner(o => pointInRing(o.at, ring) && this.land(o), this.seed, id, 206), size = Math.min(6, ring.reduce((s, p) => s + dist(p, c), 0) / ring.length / 16)
+    const any = (r: Rng): Spot => ({ at: lerp(c, r.pick(ring), r.range(0, 0.85)), turn: r.range(0, 6.28) })
+    for (const [k, n] of [['haystack', 1.2], ['sheaves', 0.5], ['hives', 0.3], ['cart', 0.2], ['trough', 0.2], ['logs', 0.15]] as const) corner.add(k, n * size, any)
+    return corner.items
+  }
+
   private park(ring: Ring, id: number): Candidate[] {
+    const kind = greenKind(this.city, id)
+    if (kind !== 'park') return kind === 'meadow' ? this.meadow(ring, id) : this.graveyard(ring, id)
     const c = centroid(ring), corner = new Corner(o => pointInRing(o.at, ring) && this.land(o), this.seed, id, 206), size = Math.min(4, ring.reduce((s, p) => s + dist(p, c), 0) / ring.length / 14)
     const any = (r: Rng): Spot => { const k = r.int(0, ring.length - 1), at = lerp(c, lerp(ring[k]!, ring[(k + 1) % ring.length]!, r.next()), r.range(0.2, 0.9)); return { at, turn: angle(sub(c, at)) } }
     for (const [k, n] of [['bench', 2], ['tub', 1], ['lamp', 1], ['hives', 0.4], ['target', 0.3], ['board', 0.2]] as const) corner.add(k, n * size, any)

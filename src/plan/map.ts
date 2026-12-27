@@ -4,18 +4,22 @@ import type { OwnMap } from '../core/ownMap.ts'
 import type { DistrictKind } from './districts.ts'
 import { weave, type Fabric } from './fabric.ts'
 import { cornerOf } from './faces.ts'
+import { RIM, ringsOf } from './greens.ts'
 import { contours } from './field.ts'
 import type { Plan } from './plan.ts'
-import { areaOf, inShape, pieces, simplify, walkLine } from './poly.ts'
+import { areaOf, grow, inShape, pieces, simplify, walkLine } from './poly.ts'
 import { isMain, WIDTH, widthOf } from './roads.ts'
 
 /** Usual width of a main road, for everything that needs just one number. */
 const ROAD = 8, WALL = 8.8, TOWER = 8, PASSAGE = ROAD / 2 + 1
 const TITLES: Record<DistrictKind, string> = { old: 'Старый город', new: 'Новый город', planned: 'Город по плану', harbour: 'Гавань', suburb: 'Предместье' }
 
+/** Half of the way into a graveyard. */
+const GAP = 1.8
+
 /** Hands a plan over to the 3D builder: nothing is left to be guessed. */
 export function mapOf(p: Plan, name: string, w: Fabric = weave(p)): OwnMap {
-  const { site } = p, { grid: g } = site, id = new Map(p.districts.map((d, i) => [d.id, i]))
+  const { site } = p, { grid: g } = site, id = new Map(p.districts.map((d, i) => [d.id, i])), greens = p.greens.flatMap(o => ringsOf(grow(o.shape, -RIM)).filter(r => signedArea(r) > 60).map(r => ({ kind: o.kind, name: o.name ?? '', ring: simplify(r, 0.15, true) })))
   const castle = p.castle && p.castleGate && citadelOf(p.castle, p.castleGate), main = p.roads.filter(isMain), land = landOf(p)
   // The border of the map is no shore: the sea goes on far behind it.
   const edge = g.half - 0.01, off = (v: number) => (Math.abs(v) >= edge ? v * 6 : v)
@@ -25,13 +29,13 @@ export function mapOf(p: Plan, name: string, w: Fabric = weave(p)): OwnMap {
   return {
     name, version: '', roadWidth: ROAD, riverWidth: Math.max(5, ...site.rivers.map(r => r.width)), wallThickness: WALL, towerRadius: TOWER,
     roads: main.map(r => ({ pts: r.line, width: widthOf(r) })).filter(r => r.pts.length > 1),
-    walls, rivers: site.rivers.map(r => ({ pts: r.line, width: r.width, ...(r.canal ? { canal: true } : {}) })), planks: piers, buildings: w.houses.map(h => h.ring), prisms: [], squares: [p.market, ...p.squares], greens: [], fields: w.fields, trees: [], water: sea,
+    walls, rivers: site.rivers.map(r => ({ pts: r.line, width: r.width, ...(r.canal ? { canal: true } : {}) })), planks: piers, buildings: w.houses.map(h => h.ring), prisms: [], squares: [p.market, ...p.squares], greens: greens.map(o => o.ring), fields: w.fields, trees: [], water: sea,
     districts: p.districts.map(d => ({ name: `${TITLES[d.kind]} ${d.id}`, ward: d.ward, ring: pieces(d.shape).sort((a, b) => areaOf(b) - areaOf(a))[0]![0]! })),
     given: {
       roles: w.houses.map(h => h.role), fronts: w.houses.map(h => h.front), homes: w.houses.map(h => id.get(h.district) ?? -1),
       lanes: [...p.roads.filter(r => !isMain(r)).map(r => ({ pts: r.line, width: WIDTH[r.kind], foot: r.kind === 'lane' })), ...w.lanes.map(l => ({ pts: l.line, width: l.width, foot: !l.own || l.width < 5 }))],
-      yards: w.yards.filter(y => signedArea(y.ring) - y.houses.reduce((s, h) => s + signedArea(w.houses[h]!.ring), 0) > 25).map(y => y.ring), closes: w.closes, fences: fencesOf(w),
-      circuits: [...(castle ? [castle] : []), ...circuitsOf(p)], bridges: p.bridges.map(b => ({ path: b.line, width: b.width, kind: 'road' })), piers, ...(p.quays.length ? { quays: p.quays } : {}), citadel: p.castle, ...(p.halls.length ? { halls: p.halls.map(({ at, turn, model, name }) => ({ at, turn, ...(model ? { model } : {}), ...(name ? { name } : {}) })), stands: p.halls.map(h => h.ring) } : {}), centre: p.anchors.market, land,
+      yards: w.yards.filter(y => signedArea(y.ring) - y.houses.reduce((s, h) => s + signedArea(w.houses[h]!.ring), 0) > 25).map(y => y.ring), closes: w.closes, fences: [...fencesOf(w), ...greens.filter(o => o.kind === 'cemetery').flatMap(o => graveWalls(p, o.ring))],
+      circuits: [...(castle ? [castle] : []), ...circuitsOf(p)], bridges: p.bridges.map(b => ({ path: b.line, width: b.width, kind: 'road' })), piers, ...(p.quays.length ? { quays: p.quays } : {}), citadel: p.castle, ...(p.halls.length ? { halls: p.halls.map(({ at, turn, model, name }) => ({ at, turn, ...(model ? { model } : {}), ...(name ? { name } : {}) })), stands: p.halls.map(h => h.ring) } : {}), ...(greens.length ? { greens: greens.map(({ kind, name }) => ({ kind, name })) } : {}), ...(p.ponds.length ? { ponds: p.ponds.map(o => o.ring) } : {}), centre: p.anchors.market, land,
     },
   }
 }
@@ -101,6 +105,17 @@ function citadelOf(ring: Ring, { at: pos, out, side: k }: NonNullable<Plan['cast
   const gate: MapGate = { pos, dir: out, jambs: [add(pos, scale(d, -PASSAGE)), add(pos, scale(d, PASSAGE))], roadWidth: 5.5 }, spans: [Pt, Pt][] = []
   ring.forEach((q, i) => { const o = ring[(i + 1) % n]!; if (i !== k) spans.push([q, o]); else { if (s - PASSAGE > 1) spans.push([a, gate.jambs[0]]); if (l - s - PASSAGE > 1) spans.push([gate.jambs[1], b]) } })
   return { role: 'citadel', width: WALL, spans, towers: [...ring], gates: [gate] }
+}
+
+/** A low wall around a graveyard, open where the nearest street passes. */
+function graveWalls(p: Plan, ring: Ring): { pts: Pt[]; stone: boolean }[] {
+  const steps = walkLine([...ring, ring[0]!], 1), off = (q: Pt) => p.roads.reduce((m, r) => Math.min(m, lineDistance(q, r.line) - widthOf(r) / 2), Infinity), gate = steps.reduce((m, q) => { const d = off(q); return d < m.d ? { q, d } : m }, { q: steps[0]!, d: Infinity }).q
+  return ring.flatMap((a, i) => {
+    const b = ring[(i + 1) % ring.length]!, l = dist(a, b), t = Math.max(0, Math.min(l, ((gate[0] - a[0]) * (b[0] - a[0]) + (gate[1] - a[1]) * (b[1] - a[1])) / l)), near = dist(gate, lerp(a, b, t / l))
+    if (near >= GAP) return [{ pts: [a, b], stone: true }]
+    const h = Math.sqrt(GAP * GAP - near * near), at = (s: number) => lerp(a, b, s / l)
+    return [...(t - h > 0.6 ? [{ pts: [a, at(t - h)], stone: true }] : []), ...(t + h < l - 0.6 ? [{ pts: [at(t + h), b], stone: true }] : [])]
+  })
 }
 
 /** Fences between the yards, and walls where a yard would lie open to the street. */

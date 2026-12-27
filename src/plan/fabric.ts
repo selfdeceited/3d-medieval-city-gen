@@ -97,7 +97,7 @@ function parishes(p: Plan, all: readonly Block[]): { blocks: Block[]; closes: Ri
 function fieldsOf(p: Plan): Ring[] {
   const { site, brief } = p, { grid: g } = site, now = p.stages.at(-1) ?? [], out: Ring[] = [], limit = g.half - 20, wide = Math.max(150, 0.62 * site.R)
   const town = join(now, ...p.districts.filter(d => d.kind === 'suburb').map(d => d.shape)), around: Shape = common(grow(town, wide), [[[-limit, -limit], [limit, -limit], [limit, limit], [-limit, limit]]])
-  const land = common(cut(around, join(grow(town, 34), site.banks, ...p.roads.map(r => band(r.line, 22, true)), ...(p.castle ? [grow([p.castle], 60)] : []))), site.firm), goal = 7000 + 14 * site.R
+  const land = common(cut(around, join(grow(town, 34), site.banks, ...p.roads.map(r => band(r.line, 22, true)), ...(p.castle ? [grow([p.castle], 60)] : []), ...p.greens.map(g => grow(g.shape, 4)), ...p.ponds.map(o => grow([o.ring], 9)))), site.firm), goal = 7000 + 14 * site.R
   for (const part of pieces(land)) {
     // A hole is opened towards the outer side, as streets do.
     const queue: Ring[] = pieces(part.length > 1 ? cut(part, band([[-limit, 0.3], [limit, 0.3]], 0.2)) : part).map(s => s[0]!)
@@ -123,6 +123,8 @@ export function flaws(p: Plan, w: Fabric): string[] {
   over('на улицах', join([], ...streetsOf(p, w.lanes).map(l => band(l.line, l.width - 0.3))))
   over('в воде', p.site.water)
   over('на площади', join([p.market], ...p.squares.map(s => [s])))
+  if (p.greens.length) over('на зелени', join(...p.greens.map(g => grow(g.shape, -0.3))))
+  if (p.ponds.length) over('в пруду', join(...p.ponds.map(o => [o.ring])))
   over('на стене или у ворот', reserved(p), 12)
   if (p.castle) over('в замке', [p.castle])
   for (const h of w.houses) {

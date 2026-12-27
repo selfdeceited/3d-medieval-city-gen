@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { Pool } from '../core/land.ts'
 import type { StyleOptions } from '../core/options.ts'
 import { AIR_VERTEX, SKY, type Air } from './air.ts'
 import { after, hook } from './hook.ts'
@@ -12,6 +13,7 @@ uniform vec4 flowBox;
 uniform vec3 wind;
 uniform float waterAt, waves, current, mirrorOn, downpour;
 varying vec3 vAirAt;
+varying float vStill;
 // Slope of the ripples; long waves go with the wind, short ones cross them.
 vec2 ripple(vec2 p) {
   vec2 go = wind.xy * airTime;
@@ -22,12 +24,14 @@ float foamy;
 const NORMAL = /* glsl */ `
 vec2 seaAt = vec2(vAirAt.x, -vAirAt.z);
 vec4 land = texture2D(flowMap, (seaAt - flowBox.xy) * flowBox.zw);
-float deep = max(0.0, waterAt - land.a), level = step(0.5, inverseTransformDirection(nonPerturbedNormal, viewMatrix).y);
+// The sea does not run below a pond.
+if (land.b > 0.01 && vStill < 0.5) discard;
+float deep = max(0.0, mix(waterAt, vAirAt.y, vStill) - land.a), level = step(0.5, inverseTransformDirection(nonPerturbedNormal, viewMatrix).y);
 vec2 run = land.rg * current * 2.4;
 float t0 = fract(airTime / 5.0), t1 = fract(airTime / 5.0 + 0.5), blend = abs(t0 * 2.0 - 1.0), speed = length(run);
 // The pattern is carried along and swapped before it is torn apart.
 vec2 slopes = mix(ripple(seaAt - run * t0 * 5.0), ripple(seaAt - run * t1 * 5.0 + 17.0), blend);
-float rough = waves * (0.1 + 0.6 * wind.z) * smoothstep(0.0, 1.2, deep) + speed * 0.13;
+float rough = waves * mix(1.0, 0.4, vStill) * (0.1 + 0.6 * wind.z) * smoothstep(0.0, 1.2, deep) + speed * 0.13;
 vec2 lean = slopes * rough + (texture2D(airNoise, seaAt / 1.9 + vec2(airTime * 0.9, -airTime * 1.1)).gb - 0.502) * downpour * 0.35;
 vec3 seaN = normalize(vec3(-lean.x, 1.0, lean.y));
 if (level > 0.5) normal = normalize((viewMatrix * vec4(seaN, 0.0)).xyz);
@@ -36,14 +40,14 @@ if (level > 0.5) normal = normalize((viewMatrix * vec4(seaN, 0.0)).xyz);
 float body = smoothstep(0.0, 1.9, deep), torn = mix(texture2D(airNoise, (seaAt - run * t0 * 5.0) / 6.0).r, texture2D(airNoise, (seaAt - run * t1 * 5.0) / 6.0 + 0.3).r, blend);
 float fine = texture2D(airNoise, seaAt / 2.3 + slopes * 0.12).r;
 float lap = 0.16 + 0.1 * sin(airTime * 0.9 + torn * 6.0 + (seaAt.x + seaAt.y) * 0.05), crest = smoothstep(0.75, 1.3, length(slopes) * rough * 3.2) * smoothstep(0.35, 0.9, wind.z);
-foamy = level * clamp(smoothstep(lap + 0.16, lap - 0.06, deep) * smoothstep(0.38, 0.72, torn * 0.45 + fine * 0.55) * min(1.0, 0.35 + waves * 0.5) + smoothstep(0.8, 0.98, torn) * smoothstep(0.9, 2.2, speed) * 0.5 + crest * 0.6, 0.0, 1.0);
+foamy = level * clamp(smoothstep(lap + 0.16, lap - 0.06, deep) * smoothstep(0.38, 0.72, torn * 0.45 + fine * 0.55) * min(1.0, 0.35 + waves * 0.5) + smoothstep(0.8, 0.98, torn) * smoothstep(0.9, 2.2, speed) * 0.5 + crest * 0.6, 0.0, 1.0) * (1.0 - 0.85 * vStill);
 diffuseColor.rgb = mix(mix(diffuseColor.rgb * 1.35 + vec3(0.02, 0.05, 0.04), diffuseColor.rgb * 0.62, body), vec3(0.82, 0.87, 0.88), foamy * 0.85);
 
 vec3 toEye = normalize(cameraPosition - vAirAt), bounce = reflect(-toEye, seaN);
 bounce.y = abs(bounce.y);
 float facing = clamp(dot(toEye, seaN), 0.0, 1.0), sheen = (0.02 + 0.98 * pow(1.0 - facing, 5.0)) * level * (1.0 - foamy);
 vec3 seen = skyAt(normalize(bounce), vAirAt);
-if (mirrorOn > 0.5) {
+if (mirrorOn > 0.5 && vStill < 0.5) {
   vec4 spot = mirrorAt * vec4(vAirAt, 1.0);
   vec4 there = texture2D(mirror, spot.xy / spot.w + lean * vec2(0.09, 0.16));
   seen = mix(seen, there.rgb / max(there.a, 0.001), there.a);
@@ -66,7 +70,7 @@ export class Sea {
   constructor(air: Air) {
     hook(this.material, 'sea', s => {
       Object.assign(s.uniforms, air.uniforms, this.own)
-      s.vertexShader = after(after(s.vertexShader, 'common', 'varying vec3 vAirAt;'), 'project_vertex', AIR_VERTEX)
+      s.vertexShader = after(after(s.vertexShader, 'common', '// Ponds have it, the sea does not.\nattribute float still;\nvarying float vStill;\nvarying vec3 vAirAt;'), 'project_vertex', `${AIR_VERTEX}\nvStill = still;`)
       s.fragmentShader = after(after(after(s.fragmentShader, 'common', HEAD), 'normal_fragment_maps', NORMAL), 'emissivemap_fragment', 'totalEmissiveRadiance += seen * sheen;\nroughnessFactor = mix(roughnessFactor, 0.9, foamy);')
     })
   }
@@ -81,10 +85,11 @@ export class Sea {
   set level(z: number) { this.own.waterAt.value = z }
   get level(): number { return this.own.waterAt.value }
 
-  /** Depth and current for every point of the ground. */
-  land({ x0, y0, cell, nx, ny }: Shape, heights: Float32Array, flow: Float32Array | null): void {
+  /** Depth, current and ponds for every point of the ground. */
+  land({ x0, y0, cell, nx, ny }: Shape, heights: Float32Array, flow: Float32Array | null, pools: readonly Pool[]): void {
     const data = new Uint16Array(nx * ny * 4), half = THREE.DataUtils.toHalfFloat
     for (let k = 0; k < heights.length; k++) { data[k * 4] = half(flow?.[k * 2] ?? 0); data[k * 4 + 1] = half(flow?.[k * 2 + 1] ?? 0); data[k * 4 + 3] = half(heights[k]!) }
+    for (const o of pools) for (const k of o.cells) for (const q of [k, k + 1, k + nx, k + nx + 1]) if (heights[q]! < o.z) data[q * 4 + 2] = half(1)
     const t = new THREE.DataTexture(data, nx, ny, THREE.RGBAFormat, THREE.HalfFloatType)
     t.magFilter = t.minFilter = THREE.LinearFilter
     t.needsUpdate = true

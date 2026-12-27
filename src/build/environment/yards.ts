@@ -14,6 +14,8 @@ function findYards(city: City, obstacles: Obstacles): Yard[] {
     const at: Pt = [x + r.range(0, STEP), y + r.range(0, STEP)], d = obstacles.houseEdges.distance(at, 14)
     if (d < 4.6 || d === Infinity || !rings.some(w => pointInRing(at, w)) || obstacles.houses.find(at) || !obstacles.free(at, 3)) continue
     if (city.citadel && pointInRing(at, city.citadel)) continue
+    // Drawn greens grow by rules of their own.
+    if (city.given?.greens && city.greens.some(g => pointInRing(at, g))) continue
     out.push({ at, radius: Math.min(d, 10) })
   }
   return out

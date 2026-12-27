@@ -5,6 +5,7 @@ import { halve } from './faces.ts'
 import { forecourt } from './castle.ts'
 import type { Plan } from './plan.ts'
 import { areaOf, band, cut, join, pieces, simplify, soften, type Shape } from './poly.ts'
+import { rims } from './greens.ts'
 import { widthOf } from './roads.ts'
 import { ownWays } from './ways.ts'
 import { glacis } from './site.ts'
@@ -73,6 +74,8 @@ export function layLanes(p: Plan): { lanes: Lane[]; blocks: Block[] } {
     const free = own.length ? cut(whole.flat(), join([], ...own.map(l => band(stretch(l.line, 1), l.width, true)))) : whole.flat()
     for (const s of pieces(free)) if (areaOf(s) > 45) { const ring = simplify(s[0]!, 0.12, true); if (ring.length > 2) blocks.push({ district: d, ring, age, near: busy(middle(ring)) }) }
   }
+  // The paths lie on the greens, so they take nothing from the blocks.
+  lanes.push(...rims(p))
   const ways = ownWays(p, lanes)
   if (!ways.length) return { lanes, blocks }
   const bed = join([], ...ways.map(l => band(stretch(l.line, 1), l.width, true)))

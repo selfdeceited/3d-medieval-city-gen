@@ -23,6 +23,7 @@ export class Obstacles {
   readonly houses: RingIndex
   readonly houseEdges = new SegmentIndex(16)
   readonly fields: RingIndex
+  readonly ponds: RingIndex
   /** Segments with half of their width as extra clearance, looked up by owner. */
   private readonly lines = new SegmentIndex(24)
   private readonly extra: number[] = []
@@ -36,6 +37,8 @@ export class Obstacles {
     this.city = city
     this.houses = new RingIndex(city.buildings)
     this.fields = new RingIndex(city.fields)
+    this.ponds = new RingIndex(city.given?.ponds ?? [])
+    city.given?.ponds?.forEach((r, k) => closed(r, (a, b) => this.water.add(a, b, city.water.length + k)))
     city.buildings.forEach((r, k) => closed(r, (a, b) => this.houseEdges.add(a, b, k)))
     const line = (pts: readonly Pt[], half: number) => { const owner = this.extra.push(half) - 1; for (let i = 0; i + 1 < pts.length; i++) this.lines.add(pts[i]!, pts[i + 1]!, owner) }
     for (const r of city.roads) line(r.pts, r.width / 2 + 0.5)
@@ -73,7 +76,7 @@ export class Obstacles {
   }
 
   dry(p: Pt, r: number): boolean {
-    return !this.rivers.some(v => v.index.distance(p, v.half + r) < v.half + r) && !(this.water.distance(p, r) < r) && !inWater(p, this.city.water)
+    return !this.rivers.some(v => v.index.distance(p, v.half + r) < v.half + r) && !(this.water.distance(p, r) < r) && !inWater(p, this.city.water) && !this.ponds.find(p)
   }
 }
 

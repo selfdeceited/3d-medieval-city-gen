@@ -20,12 +20,12 @@ export function rectOf(at: Pt, turn: number, [deep, wide]: readonly [number, num
   const a = (turn * Math.PI) / 180, d: Pt = [Math.cos(a), Math.sin(a)], n: Pt = [-d[1], d[0]], u = deep / 2 + more, v = wide / 2 + more
   return ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([x, y]): Pt => add(at, add(scale(d, x * u), scale(n, y * v))))
 }
-/** Makes the land below the drawn squares even, with a slope one can trade on. The dug and the filled ground runs out around them, so that the town beside a square stands on it as well. */
-export function evenLand(site: Site, squares: Brief['squares']): Site {
-  if (!squares?.length) return site
+/** Makes the land below the drawn squares even, with a slope one can trade on, and quite level below the ponds. The dug and the filled ground runs out around them, so that the town beside a square stands on it as well. */
+export function evenLand(site: Site, { squares = [], ponds = [] }: Pick<Brief, 'squares' | 'ponds'>): Site {
+  if (!squares.length && !ponds.length) return site
   const { grid: g } = site, height = site.height.slice(), smooth = (t: number) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x) }
-  for (const line of squares) {
-    const ring = facing(line), land = (p: Pt) => g.read(height, p), [gx, gy] = leanOf(ring, land, 0) ?? [0, 0], c = centroid(ring), b = bounds([ring]), inside: number[] = []
+  for (const line of [...squares, ...ponds]) {
+    const ring = facing(line), land = (p: Pt) => g.read(height, p), [gx, gy] = (ponds.includes(line) ? null : leanOf(ring, land, 0)) ?? [0, 0], c = centroid(ring), b = bounds([ring]), inside: number[] = []
     const gap = (k: number) => { const p = g.at(k); return pointInRing(p, ring) ? 0 : lineDistance(p, ring, true) }, plane = ([x, y]: Pt) => (x - c[0]) * gx + (y - c[1]) * gy, dry = (k: number) => height[k]! > 0 && Math.min(site.sea[k]!, site.bank[k]!) > 3
     const around = (r: number) => { const out: number[] = []; for (let j = Math.max(0, Math.ceil((b.minY - r - g.y0) / g.cell)); j <= Math.min(g.ny - 1, (b.maxY + r - g.y0) / g.cell); j++) for (let i = Math.max(0, Math.ceil((b.minX - r - g.x0) / g.cell)); i <= Math.min(g.nx - 1, (b.maxX + r - g.x0) / g.cell); i++) out.push(j * g.nx + i); return out }
     inside.push(...around(0).filter(k => dry(k) && gap(k) === 0))

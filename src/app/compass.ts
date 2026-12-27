@@ -67,7 +67,7 @@ export class Compass {
     }
     for (const [k, m] of this.marks) m.root.hidden = !shown.has(k)
     const house = this.info.plots.reduce<{ d: number; district: number }>((m, p) => { const d = dist(p.centre, at); return d < m.d ? { d, district: p.district } : m }, { d: 80, district: -1 })
-    this.where.textContent = house.district >= 0 ? `Квартал ${this.info.districts[house.district]}` : ''
+    this.where.textContent = house.district >= 0 ? `Квартал: ${this.info.districts[house.district]!.name}` : ''
   }
 
   set shown(on: boolean) { this.root.hidden = !on; this.seen = '' }

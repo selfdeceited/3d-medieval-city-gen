@@ -12,7 +12,7 @@ const TITLES: Record<string, string> = {
 export const titleOf = (name: string): string => TITLES[name] ?? name
 
 type Json = Record<string, unknown>
-const PLACES: Record<string, string> = { ...Object.fromEntries(NUCLEI), quay: 'гавань', keep: 'замок', entry: 'въезд', hill: 'холм', river: 'река', canal: 'канал', isle: 'остров', bridge: 'мост', street: 'улица', avenue: 'главная улица', outline: 'граница', square: 'площадь', hall: 'здание' }
+const PLACES: Record<string, string> = { ...Object.fromEntries(NUCLEI), quay: 'гавань', keep: 'замок', entry: 'въезд', hill: 'холм', river: 'река', canal: 'канал', isle: 'остров', bridge: 'мост', street: 'улица', avenue: 'главная улица', outline: 'граница', square: 'площадь', hall: 'здание', green: 'зелень', pond: 'пруд' }
 const STREETS: Record<string, string> = { lay: 'новая улица', close: 'убрать свою улицу', level: 'убрать лестницу', steps: 'вернуть лестницу' }
 const LANDS: Record<string, string> = { smooth: 'разгладить', level: 'выровнять', raise: 'поднять', lower: 'опустить' }
 // The input comes from the model and may be anything until the command has checked it.

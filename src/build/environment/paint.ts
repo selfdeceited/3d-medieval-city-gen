@@ -1,8 +1,9 @@
 import type { City } from '../../core/city.ts'
-import { bounds, centroid, dist, dot, lineDistance, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
+import { bounds, centroid, dist, dot, lineDistance, pointInRing, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
 import { mix, rgb, shade, type Rgb } from '../../core/mesh.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import { hash, noise2, Rng } from '../../core/random.ts'
+import { AISLE, greenKind, rowsOf } from './graveyard.ts'
 import { obstaclesOf } from './obstacles.ts'
 import { yardsOf } from './yards.ts'
 
@@ -184,12 +185,26 @@ function greens(ctx: Ctx, city: City, lush: Rgb, earth: Rgb, road: Rgb): void {
   ctx.fillStyle = css(lush)
   ctx.fill()
   soften(ctx, mix(lush, earth, 0.5), [[5, 0.35], [2.4, 0.5]])
-  for (const g of city.greens) {
+  const { ponds } = obstaclesOf(city)
+  for (const [i, g] of city.greens.entries()) {
+    const kind = greenKind(city, i)
+    if (kind === 'cemetery') {
+      const { at, box: [u0, u1, v0, v1] } = rowsOf(g)
+      ctx.save()
+      trace(ctx, [g]); ctx.clip()
+      trace(ctx, [[at(u0, 0), at(u1, 0)], [at(0, v0), at(0, v1)]], false)
+      soften(ctx, mix(road, earth, 0.3), [[AISLE * 2 + 1.4, 0.35], [AISLE * 2, 0.85]])
+      ctx.restore()
+    }
+    if (kind !== 'park') continue
     const c = centroid(g), r = new Rng(43, c[0], c[1]), radius = Math.min(14, lineDistance(c, g, true) * 0.45)
+    if (city.given?.greens && (ponds.find(c) || !pointInRing(c, g))) continue
     ctx.beginPath()
     // Winding footpaths meet at a small round place.
     for (let i = 0, k = r.int(0, g.length - 1); i < 4; i++) {
       const p = g[(k + Math.round((i * g.length) / 4)) % g.length]!, bend: Pt = [(p[0] + c[0]) / 2 + (p[1] - c[1]) * 0.16, (p[1] + c[1]) / 2 - (p[0] - c[0]) * 0.16]
+      // A path does not lead into a pond.
+      if (city.given?.ponds && Array.from({ length: 12 }, (_, s) => bow(p, bend, c, s / 12)).some(q => ponds.find(q))) continue
       ctx.moveTo(p[0], p[1]); ctx.quadraticCurveTo(bend[0], bend[1], c[0], c[1])
     }
     soften(ctx, mix(road, earth, 0.3), [[4.4, 0.35], [2.8, 0.85]])
@@ -199,6 +214,9 @@ function greens(ctx: Ctx, city: City, lush: Rgb, earth: Rgb, road: Rgb): void {
   }
 }
 
+/** A point of the bent path from a to c. */
+const bow = (a: Pt, b: Pt, c: Pt, t: number): Pt => [0, 1].map(k => (1 - t) ** 2 * a[k]! + 2 * t * (1 - t) * b[k]! + t * t * c[k]!) as unknown as Pt
+
 function shores(ctx: Ctx, city: City, o: StyleOptions, grass: Rgb, road: Rgb): void {
   const sand = mix(road, [226, 208, 164], 0.55), mud = mix(shade(road, 0.86), grass, 0.22), bed = mix(shade(rgb(o.environment.waterColour), 0.8), [120, 110, 80], 0.3)
   const seas = () => trace(ctx, city.water), river = (add: number, c: Rgb, a: number) => {
@@ -207,6 +225,7 @@ function shores(ctx: Ctx, city: City, o: StyleOptions, grass: Rgb, road: Rgb): v
       if (r.canal && add > 0) continue
       trace(ctx, [r.pts], false); ctx.lineWidth = Math.max(1, r.width + add); ctx.strokeStyle = css(c, a); ctx.stroke() }
   }
+  if (city.given?.ponds) { trace(ctx, city.given.ponds); soften(ctx, mud, [[7, 0.3], [5, 0.45], [2.4, 0.9]]); ctx.fillStyle = css(mix(mud, bed, 0.75)); ctx.fill() }
   if (city.rivers.length) { river(9, mud, 0.3); river(6, mud, 0.45) }
   if (city.water.length) { seas(); soften(ctx, sand, [[20, 0.25], [14, 0.4], [9, 0.7]]) }
   if (city.rivers.length) { river(3, mud, 0.9); river(-6, bed, 0.35); river(-12, bed, 0.5); river(-18, bed, 0.7) }

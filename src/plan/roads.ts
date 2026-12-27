@@ -4,7 +4,7 @@ import { nets, touch } from './avenues.ts'
 import type { Crossing, Way } from './brief.ts'
 import { openCastle, type Castle } from './castle.ts'
 import { travel } from './field.ts'
-import { crossings, lengthOf, simplify, soften, walkLine } from './poly.ts'
+import { crossings, inShape, lengthOf, simplify, soften, walkLine, type Shape } from './poly.ts'
 import { shoreGap, type River, type Site } from './site.ts'
 import { decksOf, endsOf, nearestOn, onSpot, passes, spotOn, tickOf, type Spot } from './spans.ts'
 
@@ -57,11 +57,11 @@ class Gauge {
 }
 
 /** Least-cost roads over the land. A road already there is cheaper than a new one, so roads that go the same way merge. */
-export function layRoads(site: Site, { castle, harbours, nuclei, entries, roots, links }: Anchors, fort: Ring | null, grid: { /** Radians between its axis and the shore. */ turn: number; reach: number } | null = null, wanted?: readonly Crossing[], { avenues, people, halls = [] }: { avenues: readonly Way[]; people: number; /** Buildings that roads go around. */ halls?: readonly Ring[] } = { avenues: [], people: 0 }): { roads: Road[]; ferries: Ferry[]; issues: Issue[]; keep: Castle | null } {
+export function layRoads(site: Site, { castle, harbours, nuclei, entries, roots, links }: Anchors, fort: Ring | null, grid: { /** Radians between its axis and the shore. */ turn: number; reach: number } | null = null, wanted?: readonly Crossing[], { avenues, people, halls = [], soft = [] }: { avenues: readonly Way[]; people: number; /** Buildings and ponds that roads go around. */ halls?: readonly Ring[]; /** Greens, which roads cross only to save a long way. */ soft?: Shape } = { avenues: [], people: 0 }): { roads: Road[]; ferries: Ferry[]; issues: Issue[]; keep: Castle | null } {
   const { grid: g, height, sea, cliff, bank } = site, paved = new Uint8Array(g.size), wet = site.bank.map(d => (d < 2 ? 1 : 0)), roads: Road[] = [], ferries: Ferry[] = [], widest = Math.max(0, ...site.rivers.map(r => r.width)), ford = site.land.river === 'stream' ? 5 : 26
   const issues: Issue[] = [], spots = wanted ? wanted.flatMap(w => { const s = spotOn(site, w.at); if (!s) issues.push({ what: 'bridge', reason: 'рядом нет ни реки, ни узкого пролива у острова.', hard: true }); return s ? [s] : [] }) : links.spots, open = site.rivers.filter(o => !shutIn(o)), shut = !open.length ? wet : wet.map((w, k) => (w && open.some(o => lineDistance(g.at(k), o.line) < o.width / 2 + 2) ? 0 : w)), gauge = wanted ? new Gauge(site, spots, shut) : null
   const straits = spots.filter(s => s.river < 0), decks = straits.length ? decksOf(site, spots) : null, aloft = (p: Pt, wide = 5) => straits.some(s => onSpot(s, p, wide, 8))
-  const keep = fort && g.make((x, y) => (pointInRing([x, y], fort) || lineDistance([x, y], fort, true) < 14 ? 1 : 0)), built = halls.length ? g.make((x, y) => (halls.some(h => pointInRing([x, y], h) || lineDistance([x, y], h, true) < 7) ? 1 : 0)) : null
+  const keep = fort && g.make((x, y) => (pointInRing([x, y], fort) || lineDistance([x, y], fort, true) < 14 ? 1 : 0)), built = halls.length ? g.make((x, y) => (halls.some(h => pointInRing([x, y], h) || lineDistance([x, y], h, true) < 7) ? 1 : 0)) : null, green = soft.length ? g.make((x, y) => (inShape([x, y], soft) ? 1 : 0)) : null
   const storms = (l: readonly Pt[], kind: RoadKind) => (!!halls.length && walkLine(l, 3).some(q => halls.some(h => pointInRing(q, h) || lineDistance(q, h, true) < 5))) || !!fort && kind !== 'castle' && walkLine(l, 4).some(q => pointInRing(q, fort) || lineDistance(q, fort, true) < 7)
   let opened: Castle | null = null
   // The two main streets of an ancient grid were there first; later roads came to their ends.
@@ -82,7 +82,7 @@ export function layRoads(site: Site, { castle, harbours, nuclei, entries, roots,
       const deck = !!decks && sea[b]! < 7 + 16 * cliff[b]! && decks[b]! >= 0 && decks[b] !== gauge?.shut
       if ((!deck && sea[b]! < 7 + 16 * cliff[b]!) || (gauge && !gauge.open(a, b))) return Infinity
       const base = deck ? 3 : wet[b] ? (site.canal[b]! < site.stream[b]! ? 6 : ford) : climb(height[b]! - height[a]!, l) * (sea[b]! < 26 || bank[b]! < (site.canal[b]! < site.stream[b]! ? 9 : 14) ? 2.5 : 1)
-      return l * base * (paved[a] && paved[b] ? 0.42 : 1) * (keep?.[b] && kind !== 'castle' ? 60 : 1) * (built?.[b] ? 60 : 1) * (inner?.[b] && !paved[b] ? 5 : 1)
+      return l * base * (paved[a] && paved[b] ? 0.42 : 1) * (keep?.[b] && kind !== 'castle' ? 60 : 1) * (built?.[b] ? 60 : 1) * (green?.[b] && !paved[b] ? 3 : 1) * (inner?.[b] && !paved[b] ? 5 : 1)
     }
     const start = g.near(from), t = travel(g, [[start, 0]], price, goal === null ? out : k => k === goal, goal === null ? undefined : k => 0.42 * dist(g.at(k), g.at(goal)))
     if (t.end < 0) return false

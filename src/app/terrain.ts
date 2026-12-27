@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import { BED_LEVEL } from '../core/ground.ts'
+import { pointInRing } from '../core/geom.ts'
+import type { Pool } from '../core/land.ts'
 import type { Pavement } from './pavement.ts'
 import type { Shape } from './scene.ts'
 import { surface } from './textures.ts'
@@ -16,10 +18,12 @@ export class Terrain {
   private readonly around: THREE.MeshStandardMaterial
   private readonly water: THREE.Mesh[]
   private readonly edge: [number, number, number][] = []
+  private readonly pools: readonly Pool[]
   private level = NaN
 
-  constructor(shape: Shape, heights: Float32Array, pavement: Pavement, water: THREE.Material) {
+  constructor(shape: Shape, heights: Float32Array, pavement: Pavement, water: THREE.Material, pools: readonly Pool[]) {
     this.shape = shape
+    this.pools = pools
     this.heights = heights
     grain ??= surface('soil')
     const { x0, y0, cell, nx, ny, town: t } = shape, normals = surfaceNormals(heights, nx, ny, cell)
@@ -44,7 +48,7 @@ export class Terrain {
     const w = (nx - 1) * cell, h = (ny - 1) * cell
     const sheet = add(new THREE.PlaneGeometry(w, h), water)
     sheet.position.set(x0 + w / 2, y0 + h / 2, 0)
-    this.water = [sheet, add(new THREE.BufferGeometry(), water)]
+    this.water = [sheet, add(new THREE.BufferGeometry(), water), ...(pools.length ? [add(ponds(shape, pools), water)] : [])]
   }
 
   /** Raises or lowers the water. */
@@ -64,6 +68,9 @@ export class Terrain {
   matches(shape: Shape, heights: Float32Array): boolean {
     return shape === this.shape && heights.length === this.heights.length && heights.every((h, i) => h === this.heights[i])
   }
+
+  /** True in the water of a pond. */
+  pond(x: number, y: number): boolean { return this.pools.some(o => this.height(x, y) < o.z - 0.25 && pointInRing([x, y], o.ring)) }
 
   /** Surface height at a map point. */
   height(x: number, y: number): number {
@@ -127,6 +134,23 @@ function patch({ x0, y0, cell, nx }: Shape, heights: Float32Array, normals: Floa
   g.setAttribute('normal', new THREE.BufferAttribute(normal, 3))
   g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2))
   g.setIndex(new THREE.BufferAttribute(indices.slice(0, n), 1))
+  return g
+}
+
+/** Level sheets over the cells of the ponds; the banks hide what lies beyond the shore. */
+function ponds({ x0, y0, cell, nx }: Shape, pools: readonly Pool[]): THREE.BufferGeometry {
+  const at: number[] = [], index: number[] = []
+  for (const { z, cells } of pools) for (const k of cells) {
+    const x = x0 + (k % nx) * cell, y = y0 + Math.floor(k / nx) * cell, n = at.length / 3
+    at.push(x, y, z, x + cell, y, z, x + cell, y + cell, z, x, y + cell, z)
+    index.push(n, n + 1, n + 2, n, n + 2, n + 3)
+  }
+  const g = new THREE.BufferGeometry(), n = at.length / 3
+  g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3))
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => (i % 3 === 2 ? 1 : 0)), 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2))
+  g.setAttribute('still', new THREE.Float32BufferAttribute(new Float32Array(n).fill(1), 1))
+  g.setIndex(index)
   return g
 }
 

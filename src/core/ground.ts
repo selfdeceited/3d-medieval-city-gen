@@ -1,6 +1,6 @@
 import type { City } from './city.ts'
 import { inWater, SegmentIndex, type Pt, type Ring } from './geom.ts'
-import { FADE, raiseLand } from './land.ts'
+import { FADE, raiseLand, type Pool } from './land.ts'
 import type { StyleOptions } from './options.ts'
 
 /** Height of the water surface. Dry land never goes below 0. */
@@ -63,12 +63,14 @@ export class Ground {
   readonly heights: Float32Array
 
   readonly treeline: number
+  readonly pools: Pool[]
 
   constructor(city: City, grid: GroundGrid, options: Pick<StyleOptions, 'land' | 'environment'>) {
     this.grid = grid
-    const { heights, treeline } = raiseLand(city, grid, options, d => Math.max(BED_LEVEL, (BED_LEVEL * (1 - d)) / BANK))
+    const { heights, treeline, pools } = raiseLand(city, grid, options, d => Math.max(BED_LEVEL, (BED_LEVEL * (1 - d)) / BANK))
     this.heights = heights
     this.treeline = treeline
+    this.pools = pools
   }
 
   /** Steepness: metres of rise per metre. */

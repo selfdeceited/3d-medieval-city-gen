@@ -1,9 +1,10 @@
-import type { City } from '../../core/city.ts'
+import { GREENS, type City } from '../../core/city.ts'
 import { centroid, dist, lerp, lineDistance, type Pt, type Ring } from '../../core/geom.ts'
 import type { Ground } from '../../core/ground.ts'
 import type { MaskBox } from '../../core/streets.ts'
 import type { Arm, PlacedThing } from '../../core/things.ts'
 import type { Kind } from '../../core/trades.ts'
+import { obstaclesOf } from '../environment/obstacles.ts'
 import type { Ways } from './lay.ts'
 
 /** Somewhere people ask the way to. `at` holds every such place; signs lead to the nearest one. */
@@ -44,7 +45,7 @@ function aimsOf(city: City, kinds: readonly Kind[]): Aim[] {
   for (const s of city.squares) add('Площадь', 1.9, centroid(s), s)
   for (const g of gateNames(city)) add(g.title, 1.3, g.at, [g.at])
   for (const p of city.piers) add('Причалы', 1.6, p.pts[0]!, [...p.pts])
-  for (const g of city.greens) add('Парк', 0.9, centroid(g), g)
+  city.greens.forEach((g, i) => { const o = city.given?.greens?.[i]; add(o?.name || GREENS.find(([k]) => k === (o?.kind ?? 'park'))![1], 0.9, centroid(g), g) })
   for (const h of city.houses) if (!h.gone) { const n = NAMED[kinds[h.id] ?? h.role]; if (n) add(n[0], n[1], h.centre, h.ring) }
   return [...out.values()]
 }
@@ -66,10 +67,10 @@ export class Guide {
     this.city = city
     this.ways = ways
     const b = (this.box = ways.box), cell = (this.cell = Math.max(2.5, Math.max(b.w, b.h) / MOST_CELLS)), nx = (this.nx = Math.ceil(b.w / cell)), ny = (this.ny = Math.ceil(b.h / cell))
-    const cost = (this.cost = new Uint8Array(nx * ny)), quarter = cell / 4
+    const cost = (this.cost = new Uint8Array(nx * ny)), quarter = cell / 4, { ponds } = obstaclesOf(city)
     for (let k = 0; k < cost.length; k++) {
       const [x, y] = this.middle(k), spots: Pt[] = [[x, y], [x - quarter, y - quarter], [x + quarter, y - quarter], [x + quarter, y + quarter], [x - quarter, y + quarter]], open = spots.filter(p => ways.toHouse(p) > 0.4)
-      if (open.length && ground.shore(x, y) > 0) cost[k] = open.some(p => ways.street(p) > 0 || ways.toRoad(p) < 4) ? STREET : OPEN
+      if (open.length && ground.shore(x, y) > 0 && !ponds.find([x, y])) cost[k] = open.some(p => ways.street(p) > 0 || ways.toRoad(p) < 4) ? STREET : OPEN
     }
     // Bridges and piers lead over the water, walls stop everybody.
     for (const l of [...city.bridges.map(b => ({ pts: b.path, r: b.width / 2 })), ...city.planks.map(p => ({ pts: p.pts, r: p.width / 2 })), ...city.piers.map(p => ({ pts: p.pts, r: p.width / 2 }))]) this.along(l.pts, Math.max(l.r, cell * 0.6), k => { cost[k] = STREET })

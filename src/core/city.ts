@@ -2,6 +2,9 @@ import type { Box, Pt, Ring } from './geom.ts'
 import type { LandPatch } from './site.ts'
 import type { Ward } from './wards.ts'
 
+export const GREENS = [['park', 'Парк'], ['meadow', 'Луг'], ['cemetery', 'Кладбище']] as const
+export type GreenKind = (typeof GREENS)[number][0]
+
 export interface Line { pts: readonly Pt[]; width: number; /** A side lane too narrow for carts. */ foot?: boolean; /** Water dug through the town, with steep banks. */ canal?: boolean }
 
 /** Geometry read from an MFCG export. Rings are normalised to counter-clockwise. */
@@ -52,6 +55,10 @@ export interface Given {
   halls?: { at: Pt; turn: number; model?: string; name?: string }[]
   /** Their outlines, front between the second and the third corner. The ground below is level. */
   stands?: Ring[]
+  /** What each of the `greens` of the map is. */
+  greens?: { kind: GreenKind; name: string }[]
+  /** Still water at a height of its own, not the sea's. */
+  ponds?: Ring[]
   centre: Pt
   land: Land
 }

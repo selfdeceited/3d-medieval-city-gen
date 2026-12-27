@@ -154,6 +154,20 @@ describe('towns through MCP', () => {
     await new Models(join(folder, 'models')).remove(model)
   })
 
+  it('lays parks and ponds of a description and changes them', async () => {
+    const box = (x: number, y: number, a: number, b: number) => [[x - a, y - b], [x + a, y - b], [x + a, y + b], [x - a, y + b]]
+    const r = await call('make_towns', { name: 'С садом', seed: 7, conditions: { ...small, pins: [{ what: 'market', at: [0, 0] }], greens: [{ kind: 'park', name: 'Сад', line: box(90, 40, 35, 30) }], ponds: [box(90, 40, 12, 9)] } }), town = /\bt\d+\b/.exec(r.text)![0]
+    expect(r.bad, r.text).toBe(false)
+    expect(r.text).toMatch(/green:0 {2}Сад.*парк/)
+    expect(r.text).toMatch(/pond:0 {2}Пруд 1/)
+    const more = await call('change_town', { town, edits: [{ do: 'add', kind: 'green', at: [-90, 40], green: { kind: 'cemetery' } }, { do: 'set', key: 'green:0', to: { green: 'meadow' } }, { do: 'remove', key: 'pond:0' }] })
+    expect(more.bad, more.text).toBe(false)
+    const { brief } = await new Towns(folder).get(town)
+    expect(brief.greens!.map(g => [g.kind, g.name])).toEqual([['meadow', 'Сад'], ['cemetery', undefined]])
+    expect(brief.ponds ?? []).toEqual([])
+    expect((await call('change_town', { town, edits: [{ do: 'set', key: 'green:0', to: { width: 5 } }] })).bad).toBe(true)
+  })
+
   it('shows a part of a town larger', async () => {
     await call('look_at_towns', { towns: ['t1'], part: { at: { from: 'market' }, radius: 80 } })
     expect(frames[0]!.svg).toMatch(/viewBox="[-\d.]+ [-\d.]+ 160 160"/)

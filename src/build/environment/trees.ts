@@ -4,6 +4,7 @@ import type { Ground } from '../../core/ground.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import { noise2, Rng } from '../../core/random.ts'
 import type { TreeBatch, TreeKind } from '../result.ts'
+import { greenKind } from './graveyard.ts'
 import type { Obstacles } from './obstacles.ts'
 import { yardsOf } from './yards.ts'
 
@@ -46,11 +47,12 @@ export function plantTrees(city: City, ground: Ground, o: StyleOptions, obstacle
   city.trees.forEach((at, i) => { const r = new Rng(o.seed, 71, i); plant(town, leafy(r, 0.15), at, r.range(4.5, 8)) })
 
   parks.forEach((ring, i) => {
-    const r = new Rng(o.seed, 72, i), b = bounds([ring]), step = 8.5 / Math.sqrt(density)
+    const r = new Rng(o.seed, 72, i), what = greenKind(city, i), b = bounds([ring]), step = 8.5 / Math.sqrt(density)
     for (let x = b.minX; x < b.maxX; x += step) for (let y = b.minY; y < b.maxY; y += step) {
       const p: Pt = [x + r.range(0, step), y + r.range(0, step)], rim = pointInRing(p, ring) ? lineDistance(p, ring, true) : -1, keep = r.next(), size = r.range(5.5, 9), kind = r.chance(0.2) ? 'bush' as const : leafy(r, 0.08)
       // Denser along the edge, with a lawn in the middle.
-      if (rim > 2 && keep < (rim < 16 ? 0.85 : noise2(x / 40, y / 40, o.seed) > 0.52 ? 0.6 : 0.1)) plant(town, kind, p, kind === 'bush' ? size * 0.35 : size)
+      const wood = noise2(x / 40, y / 40, o.seed)
+      if (rim > 2 && keep < (what === 'cemetery' ? (rim < 9 ? 0.55 : 0.06) : what === 'meadow' ? (rim < 10 ? 0.12 : wood > 0.7 ? 0.3 : 0.012) : rim < 16 ? 0.85 : wood > 0.52 ? 0.6 : 0.1)) plant(town, kind, p, kind === 'bush' ? size * 0.35 : size)
     }
   })
 

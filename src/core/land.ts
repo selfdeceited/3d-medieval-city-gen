@@ -212,6 +212,26 @@ function even(heights: Float32Array, grid: GroundGrid, ring: Ring, held: (k: num
   }
   free.forEach((k, i) => { heights[k] = Math.max(0, was[i]! + (heights[k]! - was[i]!) * smooth((shore[k]! - 1) / 6)) })
 }
+/** Still water: its outline, the height of its surface and the cells of the ground grid it covers, each by its first vertex. */
+export interface Pool { ring: Ring; z: number; cells: number[] }
+/** Digs the ponds and holds the land around them, so that no water stands above its bank. */
+function dig(heights: Float32Array, grid: GroundGrid, rings: readonly Ring[]): Pool[] {
+  const { x0, y0, cell, nx, ny, shore } = grid, wide = cell * 1.42, bank = Math.max(3, cell * 0.6), at = (k: number): Pt => [x0 + (k % nx) * cell, y0 + Math.floor(k / nx) * cell]
+  const bare = heights.slice()
+  return rings.map(ring => {
+    const around = ring.map((p, i) => heightAt({ x0, y0, cell, nx, ny, heights: bare }, ...lerp(p, ring[(i + 1) % ring.length]!, 0.5))), land = Math.max(0, (Math.min(...around) + around.reduce((s, z) => s + z, 0) / around.length) / 2), z = land - 0.5, wet: number[] = []
+    for (const { k, d } of nodes(ring, wide + 12, grid)) {
+      if (shore[k]! < 1 || (d > 0 && rings.some(r => r !== ring && pointInRing(at(k), r)))) continue
+      if (!d) { heights[k] = z - Math.min(1.4, Math.max(0.15, lineDistance(at(k), ring, true) * 0.2)); wet.push(k) }
+      else if (d < bank) heights[k] = z + (0.5 * d) / bank
+      else heights[k] = Math.max(land - Math.max(0, d - wide) * 0.5, Math.min(land + (d - bank) * 0.8, heights[k]!))
+    }
+    // A pond smaller than the grid still gets its water.
+    if (!wet.length) { const [x, y] = centroid(ring), k = Math.max(1, Math.min(ny - 2, Math.round((y - y0) / cell))) * nx + Math.max(1, Math.min(nx - 2, Math.round((x - x0) / cell))); heights[k] = z - 0.6; wet.push(k) }
+    const cells = new Set(wet.flatMap(k => [k, k - 1, k - nx, k - nx - 1]).filter(k => k >= 0 && k % nx < nx - 1 && k < (ny - 1) * nx))
+    return { ring, z, cells: [...cells] }
+  })
+}
 /** Applies one patch to the bare land. */
 function mend(heights: Float32Array, grid: GroundGrid, { ring, how, by = 0, to }: LandPatch): void {
   const { cell, shore } = grid
@@ -230,6 +250,7 @@ export interface Landform {
   heights: Float32Array
   /** Height above which nothing but grass, rock and snow is found; Infinity without mountains. */
   treeline: number
+  pools: Pool[]
 }
 
 /** Heights of the dry land; water keeps what `bed` gives it. */
@@ -266,5 +287,5 @@ export function raiseLand(city: City, grid: GroundGrid, { land, environment }: P
     const b = bounds([ring]), pads = real.houses.filter(h => { const c = bounds([h.ring]); return !h.gone && c.minX < b.maxX + cell && c.maxX > b.minX - cell && c.minY < b.maxY + cell && c.maxY > b.minY - cell })
     even(heights, grid, ring, k => { const p: Pt = [x0 + (k % nx) * cell, y0 + Math.floor(k / nx) * cell]; return pads.some(h => pointInRing(p, h.ring) || lineDistance(p, h.ring, true) < cell * 0.62) })
   }
-  return { heights, treeline: mountains && H > 60 ? H * 0.62 : Infinity }
+  return { heights, treeline: mountains && H > 60 ? H * 0.62 : Infinity, pools: city.given?.ponds ? dig(heights, grid, city.given.ponds) : [] }
 }

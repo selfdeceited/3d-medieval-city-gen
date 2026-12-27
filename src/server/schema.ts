@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { GREENS } from '../core/city.ts'
 import { CHOICES, PRESETS } from '../core/options.ts'
 import { MOST_PARTS, SHAPE_NAMES, SKINS } from '../core/models.ts'
 import { THING_KINDS } from '../core/things.ts'
@@ -47,6 +48,8 @@ export const conditions = z.strictObject({
   outline: z.array(z.array(point).min(3).max(120)).max(MOST.outline).describe('Borders of the built-up land read from a fitted map: closed rings, 20 to 60 points each, one ring for each part that stands apart. The town then covers exactly this land; leave population out, it follows from the area. Along water draw the border on the shore, and straight over canals and rivers inside the town. The market and all nuclei must lie inside'),
   squares: z.array(z.array(point).min(3).max(40)).max(MOST.squares).describe('Large squares read from a map or a description, one closed ring each, 4 to 12 points. The one around the main market becomes the market square; pin the market inside it. Small squares come by themselves'),
   halls: z.array(hall).max(MOST.halls).describe('Known buildings of the town: palaces, a town hall, a great temple. The plan keeps free ground for each, roads and houses go around it, and in 3D its model stands exactly there. On a square it looks at the middle of the square, elsewhere at the nearest main street with a yard around it. The castle of the town is not one of them'),
+  greens: z.array(z.strictObject({ line: z.array(point).min(3).max(60), kind: told(GREENS, 'What it is'), name: z.string().max(40).optional() })).max(MOST.greens).describe('Land without houses read from a map or a description, one closed ring each, 6 to 25 points: parks and gardens, open meadows and pastures, graveyards. Houses keep out and look at it, main streets and squares may cut through. Draw a ring around the ponds in it too'),
+  ponds: z.array(z.array(point).min(3).max(60)).max(MOST.ponds).describe('Standing water inside the land: ponds, lakes, basins, one closed ring each, 6 to 20 points. Streets go around. Water that is joined to the sea, a river or a canal is not a pond'),
   core: told(CORES, 'Streets of the oldest part'),
   density: range(FABRIC.density).describe('Share of land under houses, 1 is usual'), houses: range(FABRIC.houses).describe('Size of houses, 1 is usual'), lanes: range(FABRIC.lanes).describe('Width of side streets, 1 is usual'),
 }).partial()
@@ -56,12 +59,12 @@ export const spotOnPlan = where
 const key = z.string().max(40)
 export const planEdit = z.discriminatedUnion('do', [
   z.strictObject({ do: z.literal('move'), key, at: where }),
-  z.strictObject({ do: z.literal('add'), kind: z.enum(PLACES), at: where.optional(), line: z.array(where).min(2).max(80).optional().describe('For a river, a canal, a street, an avenue, an outline or a square, instead of at. A street is one more side street in the order of its points; ends within 16 m of a street are joined to it. An avenue is a main street: the quarters are laid anew along it. An outline without line fixes the border the town has now, so that its points can be moved. A square is a closed ring of three points or more'), hall: z.strictObject({ model: hallModel, size: hallSize, turn: hallTurn, name: z.string().max(60) }).partial().optional().describe('With kind hall and at: the building that gets this place') }),
+  z.strictObject({ do: z.literal('add'), kind: z.enum(PLACES), at: where.optional(), line: z.array(where).min(2).max(80).optional().describe('For a river, a canal, a street, an avenue, an outline, a square, a green or a pond, instead of at. A street is one more side street in the order of its points; ends within 16 m of a street are joined to it. An avenue is a main street: the quarters are laid anew along it. An outline without line fixes the border the town has now, so that its points can be moved. A square, a green and a pond are closed rings of three points or more; a green or a pond may also come with at alone and gets a usual size'), hall: z.strictObject({ model: hallModel, size: hallSize, turn: hallTurn, name: z.string().max(60) }).partial().optional().describe('With kind hall and at: the building that gets this place'), green: z.strictObject({ kind: told(GREENS, 'What it is'), name: z.string().max(40) }).partial().optional().describe('With kind green; without it a park') }),
   z.strictObject({ do: z.literal('remove'), key }),
   z.strictObject({ do: z.literal('set'), key, to: z.strictObject({
     name: z.string().max(40), stage: whole(EPOCHS), share: z.number().min(0.05).max(5), open: z.boolean(), radius: z.number(), height: range(HILL.height), width: z.number(),
-    density: range(FABRIC.density).nullable(), ward: one(WARDS).nullable(), size: hallSize, turn: hallTurn.nullable(), model: hallModel.nullable(),
-  }).partial() }).describe('Nuclei: name, stage, share, open. Hill: radius, height. River, canal, bridge, street, avenue: width. Isle: radius. Hall: name, model, size, turn; turn null lets it find its front. District: density, ward; null gives the usual back'),
+    density: range(FABRIC.density).nullable(), ward: one(WARDS).nullable(), size: hallSize, turn: hallTurn.nullable(), model: hallModel.nullable(), green: one(GREENS),
+  }).partial() }).describe('Nuclei: name, stage, share, open. Hill: radius, height. River, canal, bridge, street, avenue: width. Isle: radius. Hall: name, model, size, turn; turn null lets it find its front. Green: name, green (its kind). District: density, ward; null gives the usual back'),
   z.strictObject({ do: z.literal('town'), to: z.strictObject({ population: whole(POPULATION), epochs: whole(EPOCHS), walls: one(WALLS), core: one(CORES), density: range(FABRIC.density), houses: range(FABRIC.houses), lanes: range(FABRIC.lanes) }).partial() }),
 ])
 

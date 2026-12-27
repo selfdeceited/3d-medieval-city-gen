@@ -701,6 +701,35 @@ await Promise.all([
     check('the building stands there in 3D', thing.kind === `own:${hold}` && Math.hypot(thing.x - at[0], thing.y - at[1]) < 0.1 && await page.evaluate(() => !document.querySelector('#notice:not([hidden])')), JSON.stringify(thing))
     await page.screenshot({ path: `${out}/square-3d.png` })
   }),
+  scenario('parks', async ({ page, built }) => {
+    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { const old = page.url(); await action(); await page.waitForFunction(o => location.href !== o && document.body.dataset.ready === 'yes', old, { timeout: 40000 }) }
+    const draft = () => JSON.parse(new URL(page.url()).searchParams.get('draft')), // The page scrolls to its buttons, so the place is measured after the click.
+    draw = async (kind, dx, dy, a, b) => { await page.click(`[data-add=${kind}]`); const [x, y] = (await centre('market')).map((v, i) => v + [dx, dy][i]); for (const [u, v] of [[-a, -b], [a, -b], [a, b], [-a, b]]) await page.mouse.click(x + u, y + v); await changed(() => page.click('#finish')) }
+    const centre = async key => { const b = await page.locator(`.handle[data-key="${key}"]`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2] }
+    await page.goto(`${base}plan.html?site=plain&epochs=2&population=8000&from=5&seed=5`); await ready()
+    await draw('green', 80, 0, 40, 40)
+    check('a park is drawn', draft().greens?.length === 1 && draft().greens[0].kind === 'park' && await page.locator('#one .green').count() === 1)
+    await draw('pond', 80, 0, 14, 12)
+    check('a pond is drawn in it', draft().ponds?.length === 1 && await page.locator('#one .pond').count() === 1)
+    const was = draft().ponds[0][0], [a, b] = await centre('green:0')
+    await changed(async () => { await page.mouse.move(a, b); await page.mouse.down(); await page.mouse.move(a + 12, b + 12, { steps: 4 }); await page.mouse.up() })
+    check('the pond goes with its park', draft().ponds[0][0][0] > was[0] + 10 && draft().ponds[0][0][1] < was[1] - 10, `${was} → ${draft().ponds[0][0]}`)
+    await draw('green', -80, 10, 30, 30)
+    await changed(() => page.selectOption('#green-kind', 'cemetery'))
+    check('a green becomes a graveyard', draft().greens[1]?.kind === 'cemetery' && await page.locator('#one .green[data-kind=cemetery]').count() === 1)
+    await page.screenshot({ path: `${out}/parks-draft.png` })
+    const pond = draft().ponds[0]
+    await page.click('#to-3d'); await built()
+    const water = await page.evaluate(ring => { const c = [0, 1].map(k => ring.reduce((s, p) => s + p[k], 0) / ring.length); return { c, wet: window.scene.pond(...c), pools: window.scene.terrain.pools.length } }, pond)
+    check('the pond holds water in 3D', water.wet && water.pools === 1, JSON.stringify(water))
+    await page.waitForFunction(() => window.scene.things.all.filter(t => t.kind === 'graves').length > 20, null, { timeout: 20000 })
+    await page.evaluate(ring => { const w = window.walk, x = Math.min(...ring.map(p => p[0])), y = ring.reduce((s, p) => s + p[1], 0) / ring.length; w.start([x - 6, y], [x + 30, y], []) }, pond)
+    await page.waitForFunction(() => window.walk.active)
+    await page.keyboard.down('KeyW'); await page.waitForTimeout(6000); await page.keyboard.up('KeyW')
+    const end = await page.evaluate(() => ({ at: window.walk.at, wet: window.scene.pond(...window.walk.at) }))
+    check('nobody walks into a pond', !end.wet && end.at[0] < water.c[0], JSON.stringify(end))
+    await page.screenshot({ path: `${out}/parks-3d.png` })
+  }),
   scenario('own city', async ({ page, name, rebuilt, built }) => {
     const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 })
     await page.goto(`${base}plan.html?site=ford&population=3000&from=3&seed=3`); await ready()

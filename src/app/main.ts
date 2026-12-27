@@ -235,6 +235,7 @@ prompt.querySelector('button')!.onclick = stopPlacing
 function blocked(kind: ThingKind, [x, y]: Pt, z: number): string | null {
   const ground = scene.ground(x, y), afloat = thing(kind).water ?? false
   if (engine.info!.plots.some(p => !p.gone && pointInRing([x, y], p.ring))) return 'Здесь стоит здание. Щёлкните свободное место'
+  if (scene.pond(x, y)) return 'Здесь пруд. Щёлкните его берег'
   if (afloat && ground >= WATER_LEVEL - 0.1) return 'Лодку можно поставить только на воду'
   return !afloat && ground < scene.level - 0.1 && z < scene.level + 0.15 ? 'Здесь вода. Щёлкните берег, причал или мост' : null
 }

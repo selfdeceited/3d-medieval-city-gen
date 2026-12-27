@@ -63,7 +63,7 @@ function spread(site: Site, nucleus: Nucleus, { market, castle, harbours, nuclei
   }).cost
 }
 
-export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], brief: Brief, keep: Castle | null, plazas: Plazas): Town {
+export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], brief: Brief, keep: Castle | null, plazas: Plazas, unbuilt: Shape = []): Town {
   const { grid: g, R, sea, firm, streams } = site, { market: heart, nuclei } = anchors
   const dry = g.make((_x, _y, k) => (sea[k]! > 0 && site.stream[k]! > 0 ? 1 : 0))
   const castle = keep?.ring ?? null, drawn = brief.outline ? drawnTown(site, brief.outline) : null, outside = !drawn && brief.walls !== 'none' && brief.population >= 1500 ? 0.09 : 0
@@ -133,7 +133,7 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
   /** An island where no part of the town grows. */
   const empty = site.isles.filter(o => o.land >= 0 && !nuclei.some(n => (o.river < 0 ? site.shores : site.parts)[g.near(n.at)] === o.land))
   const alone = (p: Shape) => empty.some(o => p[0]!.some(q => (o.river < 0 ? site.shores : site.parts)[g.near(q)] === o.land))
-  const solid = (s: Shape) => areaOf(cut(s, site.banks)), target = drawn?.length ? solid(drawn) : hectares(brief.population) * 1e4
+  const solid = (s: Shape) => areaOf(cut(s, bare)), bare = unbuilt.length ? join(site.banks, unbuilt) : site.banks, target = drawn?.length ? solid(drawn) : hectares(brief.population) * 1e4
   /** Finds how far the town reaches when it covers this many square metres. */
   const cover = (area: number, stage: number): Shape => {
     const reach = reachAt(stage)

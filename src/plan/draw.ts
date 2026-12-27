@@ -1,4 +1,6 @@
-import { add, centroid, scale, sub, unit, type Pt } from '../core/geom.ts'
+import type { GreenKind } from '../core/city.ts'
+import { add, bounds, centroid, lineDistance, pointInRing, scale, sub, unit, type Pt } from '../core/geom.ts'
+import { Rng } from '../core/random.ts'
 import { gradeStreets } from '../core/grade.ts'
 import { flightsOf, USUAL_STAIRS, type Flight } from '../core/stairs.ts'
 import { riverGap } from './anchors.ts'
@@ -7,7 +9,7 @@ import { heartOf, type District } from './districts.ts'
 import type { Fabric } from './fabric.ts'
 import { contours } from './field.ts'
 import type { Plan } from './plan.ts'
-import { simplify, walkLine, type Shape } from './poly.ts'
+import { areaOf, cut, edgeDistance, grow, inShape, simplify, walkLine, type Shape } from './poly.ts'
 import { isMain, WIDTH, widthOf, type Road } from './roads.ts'
 
 const f = (v: number) => String(Math.round(v * 10) / 10)
@@ -54,6 +56,8 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
   for (const s of p.stages.slice(-1)) path(fill(s), 'fill="#f3ead2" fill-opacity=".85"')
   if (site.rivers.length) path(fill(site.water), 'fill="#9dbac4"')
   for (const d of p.districts) path(fill(d.shape), `fill="${tint(d, p.stages.length)}" stroke="#7c6547" stroke-width="${f(thick * 0.16)}" fill-opacity=".78" data-district="${d.id}"`)
+  const over: Record<GreenKind, string> = { park: '#a3bf78', meadow: '#c3cf92', cemetery: '#a9b77e' }
+  for (const o of p.greens) path(fill(o.shape), `fill="${over[o.kind]}" stroke="#6f8050" stroke-width="${f(thick * 0.14)}" class="green" data-kind="${o.kind}"`)
   if (fabric) {
     path(fabric.fields.map(r => move(r, true)).join(''), 'fill="#d8cf98" stroke="#a89c62" stroke-width="1.4"')
     path(fabric.closes.map(r => move(r, true)).join(''), 'fill="#a9b77e"')
@@ -66,6 +70,20 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
     path(flights.flatMap(treads).join(''), 'fill="none" stroke="#7c5a3a" stroke-width=".7" class="stairs"')
     if (labels) path(fabric.yards.map(l => move(l.ring, true)).join(''), 'fill="none" stroke="#7c6547" stroke-opacity=".45" stroke-width=".5"')
   }
+  // Crowns in a park, crosses on a graveyard, a few bushes on a meadow.
+  const crowns: string[] = [], crosses: string[] = []
+  for (const { shape, kind } of p.greens) {
+    const b = bounds(shape), step = { park: 13, meadow: 34, cemetery: 11 }[kind]
+    for (let y = b.minY + step / 2; y < b.maxY; y += step) for (let x = b.minX + step / 2; x < b.maxX; x += step) {
+      const r = new Rng(p.brief.seed, 27, Math.round(x), Math.round(y)), grave = kind === 'cemetery', q: Pt = grave ? [x, y] : [x + r.range(-0.4, 0.4) * step, y + r.range(-0.4, 0.4) * step], size = grave ? 2.6 : r.range(2.6, 4.6)
+      if (!inShape(q, shape) || edgeDistance(q, shape) < size + 3.4 || (!grave && r.chance(0.3)) || p.ponds.some(o => pointInRing(q, o.ring) || lineDistance(q, o.ring, true) < size)) continue
+      if (grave) crosses.push(`M${f(q[0])} ${f(-q[1] - 2.8)}v5.6M${f(q[0] - 1.7)} ${f(-q[1] - 1)}h3.4`)
+      else crowns.push(`M${f(q[0] - size)} ${f(-q[1])}a${f(size)} ${f(size)} 0 1 0 ${f(2 * size)} 0a${f(size)} ${f(size)} 0 1 0 ${f(-2 * size)} 0`)
+    }
+  }
+  path(crowns.join(''), 'fill="#6f9150" stroke="#4f6b39" stroke-width=".5"')
+  path(crosses.join(''), 'fill="none" stroke="#5a5a4a" stroke-width=".9"')
+  path(p.ponds.map(o => move(o.ring, true)).join(''), `fill="#9dbac4" stroke="#54727d" stroke-width="${f(thick * 0.2)}" class="pond"`)
   for (const r of p.roads) if (isMain(r)) path(move(r.line), `fill="none" stroke="#fbf6e6" stroke-width="${widthOf(r)}" stroke-linecap="round" stroke-linejoin="round"`)
   for (const r of p.roads) if (r.kind === 'trade') path(move(r.line), `fill="none" stroke="#a08a62" stroke-width="${f(thick * 0.14)}" stroke-dasharray="${f(thick * 1.4)} ${f(thick)}"`)
   for (const b of p.bridges) path(move(b.line), `fill="none" stroke="#6b5a40" stroke-width="${b.width + 3}"`), path(move(b.line), `fill="none" stroke="#efe4c8" stroke-width="${b.width - 1}"`)
@@ -97,6 +115,7 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
     text(add(centroid(p.market), low), 'Рынок')
     for (const n of p.nuclei.slice(1)) text(add(n.at, low), n.name)
     for (const h of p.halls) if (h.name && !p.nuclei.some(n => n.name === h.name)) text(add(h.at, [0, -thick * 5 - Math.hypot(...h.size) / 2]), h.name)
+    for (const o of p.greens) if (o.name) { const dry = p.ponds.length ? cut(o.shape, grow(p.ponds.map(q => q.ring), 12)) : o.shape; text(heartOf(areaOf(dry) > 400 ? dry : o.shape), o.name, 'class="green-name"') }
     for (const h of p.harbours) text(add(h.at, scale(h.out, thick * 19)), 'Гавань')
     out.push('</g>')
     const bar = [50, 100, 200, 500, 1000].find(v => v > h * 0.28) ?? 1000, x = -h * 0.95, y = h * 0.95

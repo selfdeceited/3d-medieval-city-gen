@@ -128,7 +128,7 @@ export class Engine {
           if (m.things) { this.goals = m.things.goals; this.scene.showThings(m.things.list) }
           this.onBuilt?.(m.ms)
         } else if (m.type === 'patched') this.scene.replaceHouses(m.cells, m.houses)
-        else await this.scene.showMeshes(m.meshes, this.shape, m.heights, m.maps, m.roads, this.options)
+        else await this.scene.showMeshes(m.meshes, this.shape, m.heights, m.maps, m.roads, this.options, m.pools)
         // Things of another city must not stay on these streets.
         if (m.id !== this.shown) this.scene.showThings([])
         this.shown = m.id
