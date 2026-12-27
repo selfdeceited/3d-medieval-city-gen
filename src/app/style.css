@@ -47,7 +47,7 @@ body.night .title h1, body.night .title p { color: var(--text); text-shadow: 0 1
   background: rgb(27 35 36 / 0.94); border: 1px solid var(--line); border-radius: 10px;
 }
 #panel { right: 16px; top: 16px; width: 316px; max-height: calc(100vh - 32px); }
-#card { left: 24px; top: 168px; width: 300px; max-height: calc(100vh - 292px); }
+#card { left: 24px; top: 168px; width: 300px; max-height: calc(100vh - 326px); }
 #card > .note { padding: 0 16px 10px; }
 #card .page { overflow: hidden auto; grid-template-columns: minmax(0, 1fr); padding: 14px 16px 16px; display: grid; gap: 12px; scrollbar-width: thin; }
 .tabs { display: grid; grid-template-columns: auto auto auto; padding: 0 16px; }
@@ -121,10 +121,30 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 3px; }
 }
 .time { display: grid; grid-template-columns: auto 190px 44px; gap: 10px; align-items: center; }
 .time output { font-variant-numeric: tabular-nums; }
-.hint { position: fixed; left: 24px; bottom: 84px; padding: 4px 10px; border-radius: 6px; background: rgb(27 35 36 / 0.8); transition: opacity 0.6s; pointer-events: none; }
+/* The field for words, and the answers above it. */
+#chat { position: fixed; left: 24px; bottom: 84px; width: min(758px, calc(100vw - 372px)); display: grid; gap: 8px; pointer-events: none; z-index: 2; }
+#chat > * { pointer-events: auto; }
+.chat-line { display: flex; gap: 8px; align-items: end; padding: 8px; background: rgb(27 35 36 / 0.94); border: 1px solid var(--line); border-radius: 10px; }
+.chat-line textarea { flex: 1; min-width: 0; resize: none; font: inherit; color: var(--text); background: #141b1c; border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; max-height: 140px; scrollbar-width: thin; }
+.chat-box { background: rgb(27 35 36 / 0.96); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.chat-head { display: flex; gap: 8px; align-items: center; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--line); color: var(--muted); }
+.chat-head span { flex: 1; }
+.chat-head button { padding: 3px 9px; }
+.chat-head button:disabled { cursor: default; }
+.chat-log { max-height: min(38vh, 340px); overflow: auto; scrollbar-width: thin; display: grid; gap: 10px; padding: 12px 14px; }
+.said { display: grid; gap: 6px; overflow-wrap: anywhere; }
+.said.me { justify-self: end; max-width: 85%; padding: 6px 12px; border-radius: 10px; background: var(--ink-2); }
+.said.fault { color: var(--bad); }
+.said ul { margin: 0; padding-left: 20px; }
+.said a { color: var(--accent); }
+.said img { width: min(100%, 560px); border-radius: 6px; }
+.step { color: var(--muted); }
+/* The card of a house keeps its place, the answers move aside. */
+#card:not([hidden]) ~ #chat .chat-box { margin-left: 312px; }
+.hint { position: fixed; left: 24px; bottom: 148px; padding: 4px 10px; border-radius: 6px; background: rgb(27 35 36 / 0.8); transition: opacity 0.6s; pointer-events: none; }
 .hint.gone { opacity: 0; }
 
-body.walking :is(.title, #panel, #card, #hint, #overview) { display: none; }
+body.walking :is(.title, #panel, #card, #hint, #overview, #chat) { display: none; }
 #photo-tools { display: none; }
 body.photo #photo-tools { min-width: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
 body.photo > :not(#view, .dock, #notice), body.photo .dock :is(#overview, #walk, #photo, #toggle-compass) { display: none !important; }
@@ -154,7 +174,7 @@ body.photo.still .dock { opacity: 0; pointer-events: none; }
 #forward { position: fixed; right: 22px; bottom: 96px; width: 92px; height: 92px; border-radius: 50%; touch-action: none; user-select: none; }
 #forward[data-held] { background: var(--accent); color: var(--accent-ink); }
 
-#told { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); margin: 0; max-width: min(560px, 90vw); background: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 9px 16px; z-index: 3; }
+#told { position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); margin: 0; max-width: min(560px, 90vw); background: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 9px 16px; z-index: 3; }
 #busy, #notice, #placing { position: fixed; left: 50%; top: 20px; transform: translateX(-50%); background: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 9px 16px; }
 #placing { display: flex; gap: 14px; align-items: center; border-color: var(--accent); max-width: min(560px, 90vw); z-index: 3; }
 #notice { display: flex; gap: 14px; align-items: center; border-color: var(--bad); max-width: min(560px, 90vw); z-index: 3; }
@@ -199,6 +219,9 @@ legend, .field { color: var(--muted); padding: 0; }
   .dock { left: 10px; right: 10px; bottom: 10px; flex-wrap: wrap; gap: 8px; padding: 8px; }
   .time { grid-template-columns: auto 1fr 44px; flex: 1 0 100%; }
   .hint { display: none; }
+  #chat { left: 10px; right: 10px; bottom: 108px; width: auto; }
+  #card:not([hidden]) ~ #chat { display: none; }
+  #panel, #panel.closed { bottom: 172px; }
 }
 @media (min-width: 900px) and (max-width: 1180px) { .time { grid-template-columns: auto 110px 44px; } }
 @media (prefers-reduced-motion: reduce) { .hint, body.photo .dock { transition: none; } }

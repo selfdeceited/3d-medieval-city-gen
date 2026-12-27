@@ -12,3 +12,8 @@ export type EditorAsk =
   | { do: 'undo' }
 /** `image` is a JPEG in base64. */
 export type EditorAnswer = { text: string; image?: string } | { error: string }
+
+/** A message from a page to Claude. `chat` is the number of the conversation, `about` tells what is open on the page. */
+export interface ChatMessage { chat: string; tab: string; text: string; about: string; /** The first one of its conversation. */ fresh: boolean }
+/** One line of the answer. `picture` is a JPEG in base64. */
+export type ChatEvent = { text: string } | { step: string } | { picture: string } | { done: true } | { error: string }

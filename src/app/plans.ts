@@ -6,7 +6,8 @@ import { WARD_TITLES, type Ward } from '../core/wards.ts'
 import type { Edit } from '../plan/edit.ts'
 import { edit, type Editor } from './draft.ts'
 import { el, plural } from './form.ts'
-import { link, savedTown } from './link.ts'
+import { chat } from './chat.ts'
+import { link, savedTown, saveTown } from './link.ts'
 import type { Job, PlanAnswer, Shown } from './plans.worker.ts'
 import './plans.css'
 
@@ -145,7 +146,7 @@ async function showOne(mine: number): Promise<void> {
     steps.append(el('button', { type: 'button', id: 'undo', title: 'Ctrl+Z', disabled: !past.length, onclick: undo }, 'Отменить правку'), el('button', { type: 'button', id: 'drop-draft', onclick: () => { if (!confirm(`Удалить «${name}»? Вернуть его можно будет только по сохранённому адресу.`)) return; drafts = drafts.filter(d => d.id !== draft.id); store(); enter(null, null) } }, 'Удалить черновик'))
   }
   // The brief goes after the hash: the address may be long, and no server has to see it.
-  const known = townOf(), go = el('a', { className: 'button primary', id: 'to-3d', href: `/#${new URLSearchParams({ plan: JSON.stringify(a.settled), name: open ? name : known ? known.name : name })}` }, 'Открыть в 3D')
+  const known = townOf(), go = el('a', { className: 'button primary', id: 'to-3d', href: `/#${new URLSearchParams(open?.town ? { town: open.town } : { plan: JSON.stringify(a.settled), name: open ? name : known ? known.name : name })}` }, 'Открыть в 3D')
   const about = el('div', { className: 'about' }, steps, el('h2', {}, name), go)
   one.replaceChildren(picture, about)
   const hand = editor = edit({ shown: a, picture, selected: pick.key, focus: pick.focus, send: (e, keep) => alter(a, e, keep) })
@@ -291,6 +292,22 @@ async function follow(id: string): Promise<void> {
     pick = { key: null, focus: false }
   } catch (e) { fault.textContent = (e as Error).message }
 }
+/** What Claude has to know about the page. A plan that is open gets a number on the server, so that it can be changed. */
+async function about(): Promise<string> {
+  if (!open && chosen !== null) {
+    const a = await ask({ ...brief, seed: chosen })
+    if (!('error' in a)) { const d = newDraft(a.settled, { name: `Вариант ${chosen}` }); past = []; open = d; chosen = null; form(); await show() }
+  }
+  const d = open
+  if (!d) return `Страница планов. Показаны варианты с seed от ${from} до ${from + VARIANTS - 1} по условиям ${JSON.stringify(brief)}. Ни один не выбран.`
+  if (!d.town) { d.town = await saveTown(titleOf(d), d.brief); d.name = titleOf(d); store(); if (open === d) await show() }
+  await sharing
+  const key = editor?.chosen()
+  return `Страница планов. Открыт город ${d.town} «${titleOf(d)}». ${key ? `Выбрано: ${key}.` : 'Ничего не выбрано.'}`
+}
+// The plan gives way to the answers, so that they never hide what has just changed.
+new ResizeObserver(([e]) => document.body.style.setProperty('--chat', `${Math.ceil(e!.contentRect.height)}px`)).observe($('#chat'))
+chat($('#chat'), { about, placeholder: 'Что изменить? Например: «добавь второй рынок за рекой»' })
 link('plan', { town: ({ id }: { id: string }) => { if (open?.town === id) void follow(id).then(() => { form(); return show() }) } })
 if (query.has('town')) await follow(query.get('town')!)
 form()

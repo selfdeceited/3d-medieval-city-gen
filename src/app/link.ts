@@ -1,8 +1,18 @@
+/** Random, also on a page that another device opened by plain http: `crypto.randomUUID` is missing there. */
+export function uuid(): string {
+  const b = crypto.getRandomValues(new Uint8Array(16))
+  b[6] = (b[6]! & 15) | 64
+  b[8] = (b[8]! & 63) | 128
+  return [...b].map((v, i) => ([4, 6, 8, 10].includes(i) ? '-' : '') + v.toString(16).padStart(2, '0')).join('')
+}
+/** Number of this page for the server. */
+export const TAB = uuid()
+
 /** The line from the local server to this page. Without the server the page works as before. */
 export function link(page: 'scene' | 'plan', on: { [event: string]: (data: never) => void }): (body: object) => Promise<void> {
-  const tab = crypto.randomUUID(), source = new EventSource(`/api/editor?tab=${tab}&page=${page}`)
+  const source = new EventSource(`/api/editor?tab=${TAB}&page=${page}`)
   const say = async (body: object): Promise<void> => {
-    try { await fetch('/api/editor', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tab, ...body }) }) } catch { /* the server is gone, nobody waits for this */ }
+    try { await fetch('/api/editor', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tab: TAB, ...body }) }) } catch { /* the server is gone, nobody waits for this */ }
   }
   for (const [event, go] of Object.entries(on)) source.addEventListener(event, e => go(JSON.parse((e as MessageEvent<string>).data) as never))
   // Of several open pages the one used last gets the commands.
@@ -12,6 +22,12 @@ export function link(page: 'scene' | 'plan', on: { [event: string]: (data: never
 }
 
 export interface SavedTown { id: string; name: string; brief: unknown }
+/** Saves a plan of this page as a town that Claude can change; gives its number. */
+export async function saveTown(name: string, brief: unknown): Promise<string> {
+  const r = await fetch('/api/towns', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, brief }) }), body = await r.json() as { id?: string; error?: string }
+  if (!r.ok || !body.id) throw new Error(body.error ?? 'План не сохранился на сервере.')
+  return body.id
+}
 export async function savedTown(id: string): Promise<SavedTown> {
   let r: Response, body: Partial<SavedTown> & { error?: string }
   try { r = await fetch(`/api/towns?id=${encodeURIComponent(id)}`); body = await r.json() as typeof body } catch { throw new Error('Сервер приложения не отвечает. Запустите его командой npm start.') }

@@ -19,7 +19,7 @@ async function scenario(name, run) {
   page.on('pageerror', e => errors.push(e.message))
   page.on('console', m => { if (m.type() === 'error' && !/status of 5\d\d/.test(m.text())) errors.push(m.text().slice(0, 300)) })
   // The assistant talks to the page used last, so the other pages of this run stay away from its line.
-  if (name !== 'assistant') await page.route('**/api/editor**', r => r.fulfill({ status: 204 }))
+  if (name !== 'assistant' && name !== 'chat') await page.route('**/api/editor**', r => r.fulfill({ status: 204 }))
   const name$ = () => page.textContent('#city-name')
   const built = () => page.waitForFunction('window.built', null, { timeout: 40000 })
   /** Runs an action and waits until the scene has been rebuilt. */
@@ -733,6 +733,58 @@ await Promise.all([
       await page.goto(`${base}?graphics=simple#town=${made[1]}`); await built()
       check('assistant: a short address opens the town in 3D', await name() === 'Проверка, вариант 2')
     } finally { for (const town of made) await call('remove_town', { town }); await client.close() }
+  }),
+  scenario('chat', async ({ page, name, built }) => {
+    // Claude is played by the test: it answers the page and gives the commands over MCP to the tab that asked.
+    const sent = [], made = []
+    let play = async () => [{ done: true }]
+    await page.route('**/api/claude', async r => { const m = r.request().postDataJSON(); sent.push(m); await r.fulfill({ contentType: 'application/x-ndjson', body: (await play(m)).map(e => JSON.stringify(e) + '\n').join('') }).catch(() => {}) })
+    const call = async (tab, tool, args = {}) => { const c = new Client({ name: 'e2e', version: '1' }); await c.connect(new StreamableHTTPClientTransport(new URL(`mcp?tab=${tab}`, base))); const r = await c.callTool({ name: tool, arguments: args }); await c.close(); return r.content.filter(b => b.type === 'text').map(b => b.text).join('\n') }
+    const write = async text => { await page.fill('#chat textarea', text); await page.press('#chat textarea', 'Enter') }, free = () => page.waitForFunction(() => !document.querySelector('#chat').hasAttribute('data-busy'), null, { timeout: 40000 }), last = () => page.locator('.said').last().textContent()
+    try {
+      await page.evaluate(() => document.querySelectorAll('details').forEach(d => { d.open = true }))
+      await page.click('#kinds [data-kind=tavern]')
+      await page.waitForFunction(() => !window.scene.flight)
+      play = async m => { const id = Number(/здание #(\d+)/.exec(m.about)[1]); return [{ step: 'Меняю вид города' }, { text: `**Готово**, ${await call(m.tab, 'change_editor', { houses: [{ house: id, set: { roofColour: '#2244cc' } }] })}` }, { text: '\n\n[чужая](https://example.com/) [план](/plan.html) <img src=x>' }, { done: true }] }
+      await write('Этому дому синюю крышу'); await free()
+      check('chat: a selected house is changed by words', sent[0].fresh && /таверна/.test(sent[0].about) && await page.evaluate(() => Object.values(window.engine.edits.houses).map(h => h.roofColour).join()) === '#2244cc', sent[0].about.replaceAll('\n', ' '))
+      check('chat: the answer is text with own links only', await page.evaluate(() => { const e = [...document.querySelectorAll('.said')].at(-1); return !!e.querySelector('b') && !e.querySelector('img') && [...e.querySelectorAll('a')].map(a => new URL(a.href).pathname).join() === '/plan.html' && e.textContent.includes('чужая') && e.textContent.includes('<img src=x>') }))
+      await page.screenshot({ path: `${out}/chat.png` })
+      await page.fill('#chat textarea', ''); await page.focus('#chat textarea'); await page.keyboard.type('pc')
+      check('chat: letters do not start the photo mode', !await page.evaluate(() => document.body.classList.contains('photo')) && await page.inputValue('#chat textarea') === 'pc')
+      play = () => new Promise(ok => setTimeout(() => ok([{ done: true }]), 8000))
+      await write('Долгая работа')
+      await page.click('#chat button:text-is("Стоп")'); await free()
+      check('chat: stops at once', /Остановлено/.test(await last()))
+      play = async () => [{ error: 'Claude не вошёл' }]
+      await write('Ещё'); await free()
+      check('chat: shows a fault and goes on', await last() === 'Claude не вошёл' && !sent.at(-1).fresh && sent.at(-1).chat === sent[0].chat)
+
+      // A variant on the plan page becomes a town, and the talk is the same.
+      page.once('dialog', d => d.accept())
+      await page.goto(`${base}plan.html?site=mouth&population=1500&from=5&seed=6`)
+      await page.waitForFunction(() => document.body.dataset.ready === 'yes', null, { timeout: 40000 })
+      check('chat: the talk goes over to the other page', await page.locator('.said').count() >= 5)
+      const facts = () => page.evaluate(() => document.querySelector('.about dl').textContent), was = await facts()
+      play = async m => { const town = /город (t\d+)/.exec(m.about)[1]; made.push(town); return [{ text: await call(m.tab, 'change_town', { town, edits: [{ do: 'town', to: { density: 1.6 } }] }) }, { done: true }] }
+      await write('Сделай плотнее'); await free()
+      await page.waitForFunction(old => document.body.dataset.ready === 'yes' && document.querySelector('.about dl')?.textContent !== old, was, { timeout: 40000 })
+      check('chat: a plan is changed by words', await page.inputValue('#density') === '160' && page.url().includes(`town=${made[0]}`))
+      check('chat: the answer does not cover the plan', await page.evaluate(() => document.querySelector('#one .picture').getBoundingClientRect().bottom <= document.querySelector('#chat').getBoundingClientRect().top + 1))
+      await page.screenshot({ path: `${out}/chat-plan.png` })
+      await page.click('#to-3d'); await built()
+      play = async m => [{ text: m.about }, { done: true }]
+      await write('Что открыто?'); await free()
+      check('chat: 3D knows the plan it shows', (await last()).includes(made[0]) && await name() === 'Вариант 6')
+      await page.click('#chat button:text-is("Новый разговор")')
+      await write('Сначала'); await free()
+      check('chat: a new talk begins', sent.at(-1).fresh && sent.at(-1).chat !== sent[0].chat && await page.locator('.said').count() === 2)
+
+      // Another device opens the page by plain http, where a part of the browser is missing.
+      await page.addInitScript(() => { Object.defineProperty(crypto, 'randomUUID', { value: undefined }) })
+      await page.goto(base); await built()
+      check('chat: the page opens without a secure connection', await page.locator('#chat textarea').isVisible())
+    } finally { for (const town of new Set(made)) await call('tab-e2e-end', 'remove_town', { town }) }
   }),
   live && scenario('live MFCG', async ({ page, name, rebuilt }) => {
     await page.click('#open-city')

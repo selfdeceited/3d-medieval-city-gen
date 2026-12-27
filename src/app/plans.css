@@ -17,6 +17,8 @@ a.button { justify-self: start; text-decoration: none; }
 .ticks { display: flex; gap: 18px; }
 .tick { display: flex; gap: 7px; align-items: center; }
 main { padding: 22px; min-width: 0; }
+#chat { position: sticky; left: auto; bottom: 14px; width: min(100%, 760px); margin-top: 18px; }
+#one:not([hidden]) ~ #chat .chat-log { max-height: min(24vh, 220px); }
 #fault:not(:empty) { margin-top: 14px; color: var(--bad); }
 #sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 18px; }
 .variant { display: grid; gap: 3px; padding: 0 0 12px; text-align: left; overflow: hidden; border-radius: 8px; }
@@ -27,7 +29,7 @@ main { padding: 22px; min-width: 0; }
 .variant .facts { padding: 0 13px; color: var(--muted); }
 .issue { display: block; color: var(--bad); }
 #one:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 22px; align-items: start; }
-#one .picture { max-width: calc(100vh - 44px); border-radius: 8px; justify-self: center; width: 100%; }
+#one .picture { max-width: max(320px, calc(100vh - 54px - var(--chat, 60px))); border-radius: 8px; justify-self: center; width: 100%; }
 #one .about { display: grid; gap: 14px; justify-items: start; }
 #one h2 { font: 400 24px/1.1 var(--display); }
 #one h3 { font-size: 14px; }

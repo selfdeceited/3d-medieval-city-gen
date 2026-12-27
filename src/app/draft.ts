@@ -27,7 +27,7 @@ export interface Host {
   selected: string | null
   focus: boolean
 }
-export interface Editor { tools: HTMLElement; place: HTMLElement; note: HTMLElement; /** Selects a place or, as `district:1-3`, a part of the town. */ choose: (key: string | null) => void; stop: () => void }
+export interface Editor { tools: HTMLElement; place: HTMLElement; note: HTMLElement; /** Selects a place or, as `district:1-3`, a part of the town. */ choose: (key: string | null) => void; chosen: () => string | null; stop: () => void }
 
 /** Handles over the picture of a plan and the controls beside it. */
 export function edit({ shown, picture, send, selected, focus }: Host): Editor {
@@ -200,5 +200,5 @@ export function edit({ shown, picture, send, selected, focus }: Host): Editor {
   lit()
   panel()
   if (focus && selected) queueMicrotask(() => (selected?.startsWith('district:') ? place.querySelector<HTMLElement>('input') : (layer.querySelector(`[data-key="${selected}"]`) as SVGElement | null))?.focus({ preventScroll: true }))
-  return { tools, place, note, choose, stop: () => { off.abort(); size.disconnect(); clearTimeout(timer) } }
+  return { tools, place, note, choose, chosen: () => selected, stop: () => { off.abort(); size.disconnect(); clearTimeout(timer) } }
 }

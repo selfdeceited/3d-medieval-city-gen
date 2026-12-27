@@ -21,8 +21,9 @@ export class Tabs {
 
   private send(c: Client, event: string, data: unknown): void { c.res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`) }
 
-  ask(ask: EditorAsk): Promise<EditorAnswer> {
-    const to = this.scene
+  /** `tab` is the page that wants it for itself; without it the page used last is asked. */
+  ask(ask: EditorAsk, tab?: string | null): Promise<EditorAnswer> {
+    const own = tab ? this.clients.get(tab) : undefined, to: [string, Client] | undefined = own?.page === 'scene' ? [tab!, own] : this.scene
     if (!to) return Promise.reject(new NoTabError('Страница 3D не открыта.'))
     const id = ++this.sequence
     return new Promise(ok => {

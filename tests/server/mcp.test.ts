@@ -128,6 +128,14 @@ describe('towns through MCP', () => {
     expect(frames[0]!.svg).not.toContain('<img')
   })
 
+  it('keeps a plan that comes from the page', async () => {
+    const add = (body: object) => fetch(`${base}/api/towns`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), { brief } = await new Towns(folder).get('t1')
+    const r = await add({ name: 'Черновик 7', brief }), { id } = await r.json() as { id: string }
+    expect(await new Towns(folder).get(id)).toMatchObject({ name: 'Черновик 7', brief, past: [] })
+    expect((await add({ name: 'x', brief: { site: 'moon' } })).status).toBe(400)
+    await call('remove_town', { town: id })
+  })
+
   it('removes a town only by its number', async () => {
     expect((await call('remove_town', { town: 't3' })).text).toContain('«Без замка» удалён')
     expect((await call('look_at_towns', { towns: ['t3'] })).text).toContain('Города t3 нет')
@@ -147,6 +155,11 @@ describe('the open 3D page', () => {
     await fetch(`${base}/api/editor`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tab: 'page-aaaa', focus: true }) })
     expect((await call('editor_state')).text).toBe('первая')
     expect(a.asked).toEqual(['state'])
+    // A conversation that belongs to a page keeps to it, whichever page was used last.
+    const own = new Client({ name: 'own', version: '1' })
+    await own.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp?tab=page-bbbb`)))
+    expect(JSON.stringify((await own.callTool({ name: 'editor_state', arguments: {} })).content)).toContain('вторая')
+    await own.close()
     // An answer from a page that was not asked is not taken.
     a.close(); b.close()
   })

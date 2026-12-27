@@ -14,7 +14,8 @@ import { plural } from './form.ts'
 import { firstGraphics, keepGraphics } from './graphics.ts'
 import { settingsPanel } from './panel.ts'
 import { Photo } from './photo.ts'
-import { savedTown } from './link.ts'
+import { chat } from './chat.ts'
+import { savedTown, saveTown } from './link.ts'
 import { Remote } from './remote.ts'
 import { CityScene } from './scene.ts'
 import { ThingList } from './thingList.ts'
@@ -357,8 +358,22 @@ const remote = new Remote({
   look: l => { panelView.show(l.options); engine.restyle(l.options, l.edits); panelView.edits(l.edits); card.refresh() },
   free: () => { photo.leave(); if (walk.active) walk.stop(); stopPlacing(); card.close() },
   blocked: (kind, at) => blocked(kind as ThingKind, at, scene.ground(...at)),
-  tell: text => { told.textContent = `Claude: ${text}`; told.hidden = false; clearTimeout(toldTimer); toldTimer = window.setTimeout(() => { told.hidden = true }, 6000) },
+  // The field shows what happens there; the line is for changes from elsewhere.
+  tell: text => { if (talk.busy) return; told.textContent = `Claude: ${text}`; told.hidden = false; clearTimeout(toldTimer); toldTimer = window.setTimeout(() => { told.hidden = true }, 6000) },
 })
+/** What Claude has to know about the page to understand "this house" and "here". */
+async function about(): Promise<string> {
+  const { info, facts } = engine, q = hashed(), t = scene.controls.target
+  if (!info) return 'Страница 3D. Город ещё строится.'
+  let town = q.get('town')
+  // A plan that came in the address gets a number, so that its streets can be changed too.
+  if (!town && q.has('plan')) { town = await saveTown(info.name, JSON.parse(q.get('plan')!)); history.replaceState(null, '', `${location.pathname}${location.search}#town=${town}`) }
+  const f = card.id === null ? undefined : facts.get(card.id)
+  return [`Страница 3D. Открыт город «${info.name}»${town ? `, его план: ${town}` : '. Плана у него нет (город из файла или другого генератора): улицы и районы менять нельзя, можно менять вид'}.`,
+    f ? `Выбрано здание #${card.id}: ${KINDS[f.kind].title.toLowerCase()}, район ${info.plots[card.id!]!.district}.` : card.spot ? `Выбрано место ${card.spot}: ${placeTitle(card.spot)}.` : 'Ничего не выбрано.',
+    `Середина вида: [${Math.round(t.x)}, ${Math.round(-t.z)}]. Несохранённые правки: ${unsaved() ? 'есть' : 'нет'}.`].join('\n')
+}
+const talk = chat($('#chat'), { about, placeholder: 'Что изменить? Например: «порт сделай кирпичным»' })
 Object.assign(window, { scene, engine, walk, photo })
 const ofPlan = (q: URLSearchParams) => fromPlan(q.get('plan')!, q.get('name')?.slice(0, 80) || 'Город по плану'), hashed = () => new URLSearchParams(location.hash.slice(1))
 const ofTown = async (id: string) => { const t = await savedTown(id); return fromPlan(JSON.stringify(t.brief), t.name) }

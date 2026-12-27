@@ -9,6 +9,7 @@ import { BriefError, readBrief, SIDES, type Brief } from '../plan/brief.ts'
 import type { Report } from '../plan/report.ts'
 import { TOWNS } from '../plan/towns.ts'
 import type { EditorAsk } from '../core/remote.ts'
+import { chatRoute } from './chat.ts'
 import { BodyError, readJson, rejectForeign, rejectSite, reply } from './guard.ts'
 import { picture, type Frame } from './pictures.ts'
 import { planned } from './plans.ts'
@@ -76,10 +77,10 @@ function noted(e: LooseEdit): string {
   return `${e.do === 'set' ? e.key : 'город'}: ${Object.entries(e.to).map(([k, v]) => `${k} = ${v === null ? 'обычное' : String(v)}`).join(', ')}`
 }
 
-export interface Desk { towns: Towns; tabs: Tabs; picture: typeof picture }
+export interface Desk { towns: Towns; tabs: Tabs; picture: typeof picture; /** Where Claude Code is. */ claude?: () => string[] | null }
 
 /** One server for one request: everything that lasts is on the desk. */
-export function assistantServer({ towns, tabs, picture: draw }: Desk, base: string): McpServer {
+export function assistantServer({ towns, tabs, picture: draw }: Desk, base: string, tab: string | null = null): McpServer {
   const shown = pictured(draw)
   const server = new McpServer({ name: 'city-upscale-3d', version: '1.0.0' }, { instructions: GUIDE })
   /** Reasons that the model can act on go back as they are; anything else is our own fault. */
@@ -160,7 +161,7 @@ export function assistantServer({ towns, tabs, picture: draw }: Desk, base: stri
 
   const editor = async (ask: EditorAsk): Promise<CallToolResult> => {
     let a
-    try { a = await tabs.ask(ask) } catch (e) { if (e instanceof NoTabError) throw new Refusal(`Страница 3D не открыта. Попросите пользователя открыть в браузере ${base}/${ask.do === 'open' ? `#town=${ask.town}` : ''} и повторите.`); throw e }
+    try { a = await tabs.ask(ask, tab) } catch (e) { if (e instanceof NoTabError) throw new Refusal(`Страница 3D не открыта. Попросите пользователя открыть в браузере ${base}/${ask.do === 'open' ? `#town=${ask.town}` : ''} и повторите.`); throw e }
     if ('error' in a) throw new Refusal(a.error)
     return { content: [{ type: 'text', text: a.text }, ...(a.image ? [image(a.image)] : [])] }
   }
@@ -200,9 +201,9 @@ export function assistantServer({ towns, tabs, picture: draw }: Desk, base: stri
 }
 
 type Handler = (req: IncomingMessage, res: ServerResponse) => Promise<void>
-/** The addresses of the assistant: `/mcp` for the model, `/api/towns` and `/api/editor` for the pages. */
+/** The addresses of the assistant: `/mcp` for the model, `/api/towns`, `/api/editor` and `/api/claude` for the pages. */
 export function assistantRoutes(desk: Desk): Record<string, Handler> {
-  const mcp = toNodeHandler(createMcpHandler(({ requestInfo }) => assistantServer(desk, `http://${requestInfo?.headers.get('host') ?? '127.0.0.1:4173'}`)))
+  const mcp = toNodeHandler(createMcpHandler(({ requestInfo }) => assistantServer(desk, `http://${requestInfo?.headers.get('host') ?? '127.0.0.1:4173'}`, requestInfo ? new URL(requestInfo.url).searchParams.get('tab') : null)))
   return {
     '/mcp': async (req, res) => {
       const foreign = req.method === 'POST' ? rejectForeign(req.headers) : rejectSite(req.headers)
@@ -215,12 +216,15 @@ export function assistantRoutes(desk: Desk): Record<string, Handler> {
       try {
         if (req.method === 'GET') { const { id, name, brief } = await desk.towns.get(new URL(req.url ?? '/', 'http://localhost').searchParams.get('id') ?? ''); return reply(res, 200, { id, name, brief }) }
         if (req.method !== 'POST') return reply(res, 405, { error: 'Нужен GET или POST.' })
-        const { id, brief } = await readJson(req, 200_000) as { id?: unknown; brief?: unknown }, next = readBrief(brief)
+        const { id, name, brief } = await readJson(req, 200_000) as { id?: unknown; name?: unknown; brief?: unknown }, next = readBrief(brief)
+        // Without a number it is a draft of the page that Claude is about to work on.
+        if (id === undefined) return reply(res, 200, { id: (await desk.towns.add(String(name ?? '').trim().slice(0, 80) || 'Черновик', next)).id })
         await desk.towns.change(String(id), 'правка мышью', async () => next)
         reply(res, 200, {})
       } catch (e) { if (e instanceof TownError || e instanceof BriefError || e instanceof BodyError) reply(res, 400, { error: e.message }); else throw e }
     },
     '/api/editor': desk.tabs.handle,
+    '/api/claude': chatRoute(desk.claude),
   }
 }
 
