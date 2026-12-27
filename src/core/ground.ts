@@ -64,7 +64,7 @@ export class Ground {
 
   readonly treeline: number
   readonly pools: Pool[]
-  /** Ditches; null without any. */
+  /** Ditches and quarries; null without any. */
   readonly cuts: Cuts | null
 
   constructor(city: City, grid: GroundGrid, options: Pick<StyleOptions, 'land' | 'environment'>) {
@@ -73,8 +73,8 @@ export class Ground {
     this.heights = heights
     this.treeline = treeline
     this.pools = pools
-    const moats = city.given?.moats, bare = (x: number, y: number) => this.bare(x, y)
-    this.cuts = moats?.length ? new Cuts(grid, reachesOf(moats, bare)) : null
+    const moats = city.given?.moats ?? [], quarries = city.given?.quarries ?? [], bare = (x: number, y: number) => this.bare(x, y)
+    this.cuts = moats.length || quarries.length ? new Cuts(grid, reachesOf(moats, bare), quarries, bare) : null
   }
 
   /** Steepness: metres of rise per metre. */

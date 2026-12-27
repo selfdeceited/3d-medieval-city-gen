@@ -7,6 +7,7 @@ import type { GroundGrid } from '../core/ground.ts'
 import type { MeshPart } from '../core/mesh.ts'
 import type { StyleOptions } from '../core/options.ts'
 import type { Reach } from '../core/cuts.ts'
+import type { Quarry } from '../core/quarry.ts'
 import type { Pool } from '../core/land.ts'
 import type { Terrain } from '../core/relay.ts'
 import type { Flight } from '../core/stairs.ts'
@@ -59,7 +60,7 @@ export type Request =
 
 export type Response =
   | { type: 'loaded'; id: number; info: CityInfo; grid: Omit<GroundGrid, 'shore'> }
-  | { type: 'built'; id: number; meshes: CityMeshes; heights: Float32Array; pools: Pool[]; /** Ditches with their water. */ reaches: readonly Reach[]; maps: GroundMaps | null; roads: RoadData | null; facts: Map<number, HouseFact>; /** Every house where it stands now, and stairs in the streets. */ plots: Plot[]; flights: Flight[]; ms: number }
+  | { type: 'built'; id: number; meshes: CityMeshes; heights: Float32Array; pools: Pool[]; /** Ditches with their water. */ reaches: readonly Reach[]; quarries: readonly Quarry[]; maps: GroundMaps | null; roads: RoadData | null; facts: Map<number, HouseFact>; /** Every house where it stands now, and stairs in the streets. */ plots: Plot[]; flights: Flight[]; ms: number }
   /** New houses for some map cells; everything else stays. */
   | { type: 'patched'; id: number; cells: string[]; houses: MeshPart[]; facts: Map<number, HouseFact>; ms: number }
   /** Ends every build; null when nothing about the things changed. */

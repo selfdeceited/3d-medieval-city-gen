@@ -1,4 +1,5 @@
 import { dist, lerp, unit, type Pt } from './geom.ts'
+import { Pit, type Quarry } from './quarry.ts'
 
 /** A ditch dug along a line, before a wall or around a castle. A closed one ends where it begins. */
 export interface Moat { pts: readonly Pt[]; width: number }
@@ -49,9 +50,14 @@ export class Cuts {
   readonly reaches: readonly Reach[]
   private readonly cells = new Map<number, number[]>()
   private readonly legs: { a: Pt; b: Pt; r: Reach }[] = []
+  readonly quarries: readonly Quarry[]
+  readonly pits: readonly Pit[]
+  private readonly holes = new Map<number, Pit>()
 
-  constructor({ x0, y0, cell, nx, ny }: Frame, reaches: readonly Reach[]) {
+  constructor({ x0, y0, cell, nx, ny }: Frame, reaches: readonly Reach[], quarries: readonly Quarry[] = [], height: (x: number, y: number) => number = () => 0) {
     this.reaches = reaches
+    this.quarries = quarries
+    this.pits = quarries.map(q => new Pit(q, height))
     this.marks = new Uint8Array(nx * ny)
     for (const r of reaches) for (let i = 1; i < r.pts.length; i++) {
       const a = r.pts[i - 1]!, b = r.pts[i]!, n = this.legs.push({ a, b, r }) - 1, col = (x: number) => Math.max(0, Math.min(nx - 2, Math.floor((x - x0) / cell))), row = (y: number) => Math.max(0, Math.min(ny - 2, Math.floor((y - y0) / cell)))
@@ -60,6 +66,10 @@ export class Cuts {
         if (all) all.push(n); else this.cells.set(id, [n])
         this.marks[id] = 1
       }
+    }
+    for (const pit of this.pits) {
+      const b = pit.box
+      for (let j = Math.max(0, Math.floor((b.minY - y0) / cell)); j <= Math.min(ny - 2, Math.floor((b.maxY - y0) / cell)); j++) for (let k = Math.max(0, Math.floor((b.minX - x0) / cell)); k <= Math.min(nx - 2, Math.floor((b.maxX - x0) / cell)); k++) { this.holes.set(j * nx + k, pit); this.marks[j * nx + k] = 1 }
     }
   }
 
@@ -75,7 +85,7 @@ export class Cuts {
   /** Height of the ground at a point of a marked cell, where the bare land has the height `z`. */
   floor(cell: number, x: number, y: number, z: number): number {
     const o = this.at(cell, x, y)
-    if (!o) return z
+    if (!o) return this.holes.get(cell)?.floor([x, y], z) ?? z
     const bed = o.r.water === null ? z - DRY : Math.min(z, o.r.water - WET)
     return Math.max(bed, z - (o.r.half - o.d) * STEEP)
   }

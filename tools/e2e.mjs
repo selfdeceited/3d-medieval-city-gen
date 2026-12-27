@@ -851,8 +851,12 @@ await Promise.all([
     check('barracks and an arsenal have buttons', draft().halls.slice(1).map(h => h.form).join() === 'barracks,arsenal' && await page.locator('#one .barracks').count() === 1, JSON.stringify(draft().halls))
     for (const [i, key] of ['market-hall', 'guild', 'customs', 'granary'].entries()) { await addTool(page, key); await changed(() => page.mouse.click(mark.x + [-70, 10, 220, 95][i], mark.y + [45, 105, 45, -80][i])) }
     check('trade has buttons of its own', draft().halls.slice(3).map(h => h.form).join() === 'market,guild,customs,granary', JSON.stringify(draft().halls))
+    await addTool(page, 'leper'); await changed(() => page.mouse.click(mark.x - 330, mark.y + 60))
+    await addTool(page, 'quarry'); await changed(() => page.mouse.click(mark.x - 300, mark.y + 240))
+    check('a leper house and a quarry have buttons', draft().halls.at(-1).form === 'leper' && draft().quarries?.length === 1 && await page.locator('#one .leper').count() === 1 && await page.locator('#one .quarry').count() === 1, JSON.stringify([draft().halls.at(-1), draft().quarries]))
     await page.goto(`${base}plan.html?site=ford&population=8000&epochs=1&seed=1&walls=land&moats=all&works=true`); await ready()
     check('a town on a river trades', await page.locator('#one .mill').count() === 2)
+    check('and has inns, a leper house and a quarry before its gates', await page.locator('#one .inn').count() > 0 && await page.locator('#one .leper').count() === 1 && await page.locator('#one .quarry').count() === 1)
     check('a town digs its ditches, with bridges at the gates', await page.locator('#one .moat').count() > 0 && await page.locator('#one .drawbridge').count() > 1)
     await page.goto(`${base}plan.html`); await ready()
     check('a new sheet equips its ports', new URL(page.url()).searchParams.get('works') === 'true')

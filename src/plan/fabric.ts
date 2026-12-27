@@ -5,6 +5,7 @@ import { densities, divide, middle } from './districts.ts'
 import { boxOf, halve, isWedge, left, slice } from './faces.ts'
 import { makeHouse, makeLots, placeNave, type House, type Lot } from './lots.ts'
 import { ditch } from './moats.ts'
+import { campGround } from './outskirts.ts'
 import type { Plan } from './plan.ts'
 import { roomsOf } from './port.ts'
 import { areaOf, band, common, cut, edgeDistance, grow, join, pieces, simplify, type Shape } from './poly.ts'
@@ -45,10 +46,11 @@ export function weave(p: Plan): Fabric {
       if (h.back) houses.push({ ring: h.back, front: -1, role: 'house', district: b.district.id, back: true })
     }
   }
+  for (const c of p.camps) for (const h of c.huts) houses.push({ ring: h.ring, front: 1, role: 'house', district: '', hut: true })
   const mine = blocks.map((): Lot[] => [])
   for (const l of lots) mine[l.block]!.push(l)
   const yards = blocks.flatMap((b, k) => yardsIn(brief.seed, houses, mine[k]!, b.district.kind === 'old'))
-  const plain = houses.filter(h => h.role === 'house' && !h.back).map(h => signedArea(h.ring)).sort((a, b) => a - b), rear = houses.filter(h => h.back), land = blocks.reduce((s, b) => s + signedArea(b.ring), 0)
+  const plain = houses.filter(h => h.role === 'house' && !h.back && !h.hut).map(h => signedArea(h.ring)).sort((a, b) => a - b), rear = houses.filter(h => h.back), land = blocks.reduce((s, b) => s + signedArea(b.ring), 0)
   return { lanes, blocks, lots, yards, houses, closes, fields: fieldsOf(p), facts: { houses: plain.length, backs: rear.length, people: brief.population / Math.max(1, plain.length), built: (plain.reduce((a, b) => a + b, 0) + rear.reduce((a, h) => a + signedArea(h.ring), 0)) / Math.max(1, land), size: plain[plain.length >> 1] ?? 0 } }
 }
 
@@ -99,7 +101,7 @@ function parishes(p: Plan, all: readonly Block[]): { blocks: Block[]; closes: Ri
 function fieldsOf(p: Plan): Ring[] {
   const { site, brief } = p, { grid: g } = site, now = p.stages.at(-1) ?? [], out: Ring[] = [], limit = g.half - 20, wide = Math.max(150, 0.62 * site.R)
   const town = join(now, ...p.districts.filter(d => d.kind === 'suburb').map(d => d.shape)), around: Shape = common(grow(town, wide), [[[-limit, -limit], [limit, -limit], [limit, limit], [-limit, limit]]])
-  const land = common(cut(around, join(grow(town, 34), site.banks, ...p.roads.map(r => band(r.line, 22, true)), ...(p.castle ? [grow([p.castle], 60)] : []), ...p.greens.map(g => grow(g.shape, 4)), ...p.ponds.map(o => grow([o.ring], 9)), ...roomsOf(p).map(r => grow([r], 6)), ditch(p.moats, 5))), site.firm), goal = 7000 + 14 * site.R
+  const land = common(cut(around, join(grow(town, 34), site.banks, ...p.roads.map(r => band(r.line, 22, true)), ...(p.castle ? [grow([p.castle], 60)] : []), ...p.greens.map(g => grow(g.shape, 4)), ...p.ponds.map(o => grow([o.ring], 9)), ...roomsOf(p).map(r => grow([r], 6)), ditch(p.moats, 5), ...p.inns.map(o => grow([o.ring], 7)), campGround(p.camps, 7))), site.firm), goal = 7000 + 14 * site.R
   for (const part of pieces(land)) {
     // A hole is opened towards the outer side, as streets do.
     const queue: Ring[] = pieces(part.length > 1 ? cut(part, band([[-limit, 0.3], [limit, 0.3]], 0.2)) : part).map(s => s[0]!)
@@ -128,7 +130,9 @@ export function flaws(p: Plan, w: Fabric): string[] {
   if (p.greens.length) over('на зелени', join(...p.greens.map(g => grow(g.shape, -0.3))))
   if (p.ponds.length) over('в пруду', join(...p.ponds.map(o => [o.ring])))
   if (p.marsh.land.length) { over('в болоте', p.marsh.land); if (areaOf(common(join([], ...w.fields.map(r => [r])), p.marsh.land)) > 5) out.push('Поля в болоте') }
-  over('на стене или у ворот', reserved(p), 12)
+  if (p.inns.length) over('на постоялом дворе', join(...p.inns.map(o => [o.ring])))
+  // Slivers of a few centimetres add up in a large town.
+  over('на стене или у ворот', reserved(p), Math.max(12, 0.0001 * whole))
   if (p.castle) over('в замке', [p.castle])
   for (const h of w.houses) {
     if (signedArea(h.ring) < 20 || h.ring.some(q => !Number.isFinite(q[0]))) out.push(`Слишком мал дом у ${name(h.ring)}`)

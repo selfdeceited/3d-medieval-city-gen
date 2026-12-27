@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { BED_LEVEL } from '../core/ground.ts'
 import { pointInRing } from '../core/geom.ts'
 import { Cuts, type Reach } from '../core/cuts.ts'
+import type { Quarry } from '../core/quarry.ts'
 import type { Pool } from '../core/land.ts'
 import type { Pavement } from './pavement.ts'
 import type { Shape } from './scene.ts'
@@ -24,11 +25,11 @@ export class Terrain {
   readonly cuts: Cuts | null
   private level = NaN
 
-  constructor(shape: Shape, heights: Float32Array, pavement: Pavement, water: THREE.Material, pools: readonly Pool[], reaches: readonly Reach[] = []) {
+  constructor(shape: Shape, heights: Float32Array, pavement: Pavement, water: THREE.Material, pools: readonly Pool[], reaches: readonly Reach[] = [], quarries: readonly Quarry[] = []) {
     this.shape = shape
     this.pools = pools
-    this.cuts = reaches.length ? new Cuts(shape, reaches) : null
     this.heights = heights
+    this.cuts = reaches.length || quarries.length ? new Cuts(shape, reaches, quarries, (x, y) => this.bare(x, y)) : null
     grain ??= surface('soil')
     const { x0, y0, cell, nx, ny, town: t } = shape, normals = surfaceNormals(heights, nx, ny, cell)
     const add = (g: THREE.BufferGeometry, m: THREE.Material) => {
@@ -84,12 +85,16 @@ export class Terrain {
 
   /** Surface height at a map point. */
   height(x: number, y: number): number {
+    const z = this.bare(x, y), k = this.cuts ? this.cell(x, y) : 0
+    return this.cuts?.marks[k] ? this.cuts.floor(k, x, y, z) : z
+  }
+  /** The land before anybody dug in it. */
+  private bare(x: number, y: number): number {
     const { x0, y0, cell, nx, ny } = this.shape, u = Math.max(0, Math.min(nx - 1.001, (x - x0) / cell)), v = Math.max(0, Math.min(ny - 1.001, (y - y0) / cell))
     const i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j, k = j * nx + i, h = this.heights
     const a = h[k]!, b = h[k + 1]!, c = h[k + nx]!, d = h[k + nx + 1]!
     // The same diagonal split as in the mesh and in core/ground.ts.
-    const z = s >= t ? a + (b - a) * s + (d - b) * t : a + (d - c) * s + (c - a) * t
-    return this.cuts?.marks[k] ? this.cuts.floor(k, x, y, z) : z
+    return s >= t ? a + (b - a) * s + (d - b) * t : a + (d - c) * s + (c - a) * t
   }
 
   /** Where the land rises as seen from a point: direction on the map, how far its highest part is above that point, and the greatest difference in height. */

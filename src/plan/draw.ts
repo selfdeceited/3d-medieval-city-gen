@@ -1,5 +1,7 @@
 import { abbeyOf, type Box } from '../core/abbey.ts'
 import { barracksOf } from '../core/barracks.ts'
+import { leperOf } from '../core/leper.ts'
+import { Pit } from '../core/quarry.ts'
 import { formOf, hallSeed, isPrecinct } from '../core/halls.ts'
 import { spotOn } from './spans.ts'
 import type { GreenKind } from '../core/city.ts'
@@ -124,6 +126,13 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
     path(move([[-11, -5], [1.5, -5], [1.5, 5], [-11, 5]].map(([x, y]) => spot(x!, y!)), true), `fill="#8a7d6b" stroke="#26222b" stroke-width="${f(thick * 0.3)}" class="mill"`)
     path([-3.5, -2.1, -0.7, 0.7, 2.1, 3.5].map(y => move([spot(1.5, y), spot(5, y)])).join('') + move([spot(3.2, -4.2), spot(3.2, 4.2)]), 'fill="none" stroke="#4a3520" stroke-width="0.8"')
   }
+  for (const o of p.quarries) {
+    const pit = new Pit(o, () => 50)
+    path(move(o.ring, true), `fill="#ddd2b4" stroke="#8d8478" stroke-width="${f(thick * 0.2)}" stroke-dasharray="${f(thick * 0.6)} ${f(thick * 0.5)}" class="quarry"`)
+    for (let i = 1; i <= pit.levels; i++) path(move(pit.outline(i > 1 ? pit.foot(i) - 1 : 0, 28), true), `fill="${['#c3bba8', '#aca48f', '#948c78'][i - 1]}" stroke="#5f584c" stroke-width="${f(thick * 0.2)}"`)
+  }
+  for (const c of p.camps) if (c.path) path(move(c.path), 'fill="none" stroke="#efe4c8" stroke-width="2.4"')
+  for (const o of p.inns) path(move(o.ring, true), `fill="#7a4a2a" stroke="#26222b" stroke-width="${f(thick * 0.25)}" class="inn"`)
   for (const c of p.chains) { path(move(c.line), `fill="none" stroke="#33302b" stroke-width="${f(thick * 0.5)}" stroke-dasharray="${f(thick * 0.5)} ${f(thick * 0.5)}" class="chain"`); c.line.forEach((q, i) => { if (c.towers[i]) path(move(discOf(q, 5.5), true), 'fill="#8a7d6b" stroke="#33302b" stroke-width="2"') }) }
   for (const o of p.forts) path(move(discOf(o.at, o.radius), true), `fill="#8a7d6b" stroke="#33302b" stroke-width="${f(thick * 0.6)}" class="fort"`), path(move(discOf(o.at, o.radius * 0.42), true), `fill="#6f6350" stroke="#33302b" stroke-width="${f(thick * 0.3)}"`)
   for (const q of p.harbours.flatMap(h => h.piers)) path(move(q), `fill="none" stroke="#6b5a40" stroke-width="${f(Math.max(5, thick * 0.8))}"`)
@@ -132,6 +141,11 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
     const b = barracksOf(h.ring, hallSeed(p.brief.seed, h.wish))
     path(move(h.ring, true), `fill="#e0d3ac" stroke="#26222b" stroke-width="${f(thick * 0.35)}" class="hall barracks"`)
     path(move(b.wings.map(([u, v]) => b.lot.p(u, v)), true) + move(b.lot.box(...b.gate), true), 'fill="#5a4a63" stroke="#26222b" stroke-width="1"')
+  } else if (formOf(h, h.wish) === 'leper' && !h.model) {
+    const a = leperOf(h.ring, hallSeed(p.brief.seed, h.wish)), rings = (all: readonly Box[]) => all.map(b => move(a.lot.box(...b), true)).join('')
+    path(move(h.ring, true), `fill="#c3cf98" stroke="#26222b" stroke-width="${f(thick * 0.3)}" class="hall leper"`)
+    path(rings(a.beds), 'fill="#8f9f5c"')
+    path(rings([a.chapel, ...a.cabins.map(c => c.box)]), 'fill="#5a4a63" stroke="#26222b" stroke-width="1"')
   } else if (isPrecinct(h)) {
     const a = abbeyOf(h.ring, hallSeed(p.brief.seed, h.wish)), rings = (all: readonly Box[]) => all.map(b => move(a.lot.box(...b), true)).join('')
     path(move(h.ring, true), `fill="#b9c98a" stroke="#26222b" stroke-width="${f(thick * 0.35)}" class="hall abbey"`)
@@ -143,7 +157,7 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
   if (p.castle) path(move(p.castle, true), `fill="#8a7d6b" stroke="#33302b" stroke-width="${f(thick)}" stroke-linejoin="round"`)
   if (fabric) {
     const wardOf = new Map(p.districts.map(d => [d.id, d.ward])), homes = new Map<Ward, string>()
-    for (const h of fabric.houses) if (h.role === 'house') { const w = wardOf.get(h.district) ?? 'plain'; homes.set(w, (homes.get(w) ?? '') + move(h.ring, true)) }
+    for (const h of fabric.houses) if (h.role === 'house') { const w = h.hut ? 'poor' : wardOf.get(h.district) ?? 'plain'; homes.set(w, (homes.get(w) ?? '') + move(h.ring, true)) }
     for (const [w, d] of homes) path(d, `fill="${WARD_COLOURS[w]}" stroke="#3b2a20" stroke-width=".4" data-ward="${w}"`)
     path(fabric.houses.filter(h => h.role !== 'house').map(h => move(h.ring, true)).join(''), `fill="#3f3a45" stroke="#26222b" stroke-width=".6"`)
   }

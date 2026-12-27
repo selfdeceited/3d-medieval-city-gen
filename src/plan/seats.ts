@@ -1,5 +1,5 @@
 import { add, dist, lineDistance, scale, sub, unit, type Pt, type Ring } from '../core/geom.ts'
-import type { HallForm } from '../core/halls.ts'
+import { LEPER, type HallForm } from '../core/halls.ts'
 import { Rng } from '../core/random.ts'
 import { marketArea, type Anchors } from './anchors.ts'
 import { WORKS, type Brief, type HallWish } from './brief.ts'
@@ -58,6 +58,15 @@ export function pickMilitary(seats: Seats, site: Site, brief: Brief, { market, c
     const size = [17, n > 20000 ? 46 : 38] as const, by = (at: Pt, l: number[]) => mixed(l.flatMap(d => circle(at, d, 12))).filter(p => dist(p, market) < 0.55 * site.R)
     seats.put({ form: 'arsenal', name: 'Арсенал', size, clear: { castle: glacis(n) + 6, market: 40 }, spots: [...(harbours[0] ? by(harbours[0].at, [75, 95, 120]) : []), ...(camp ? by(camp.at, [70, 90, 115]) : []), ...mixed([0.32, 0.42].flatMap(k => circle(market, k * site.R, 14)))] })
   }
+}
+
+/** A leper house beside a road, away from the town. */
+export function pickLeper(seats: Seats, site: Site, brief: Brief, { market, entries }: Anchors): void {
+  if (brief.population < WORKS.leper || brief.halls?.some(h => h.form === 'leper' || (h.name && /лепроз|прокаж|leper|lazar/i.test(h.name)))) return
+  const r = new Rng(brief.seed, 50), size = LEPER.size, roads = entries.map(e => ({ e, k: r.next() })).sort((a, b) => a.k - b.k).map(o => o.e), aside = Math.hypot(...size) * 0.375 + 14
+  const spots = [1.6, 1.75, 1.48].flatMap(k => roads.flatMap(e => { const d = unit(sub(e, market)), side: Pt = [-d[1], d[0]]; return [1, -1].flatMap(s => [aside, aside + 22].map((l): Pt => add(market, add(scale(d, k * site.R), scale(side, s * l))))) }))
+  // Its gate looks at the road, where the alms come from.
+  seats.put({ form: 'leper', name: 'Лепрозорий', size, clear: { market: 1.15 * site.R, castle: 90 }, turns: p => entries.map(e => nearestOn(p, [e, market])).sort((a, b) => dist(a, p) - dist(b, p)).slice(0, 1).map(q => degrees(p, q)), spots })
 }
 
 /** Everything trade needs: a covered market and guild halls at the great square, a customs house at the harbour or on the road to a gate, and a granary. */

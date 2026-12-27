@@ -5,7 +5,10 @@ import type { StyleOptions } from '../../core/options.ts'
 import { hash, noise2, Rng } from '../../core/random.ts'
 import { abbeyOf } from '../../core/abbey.ts'
 import { barracksOf } from '../../core/barracks.ts'
+import { leperOf } from '../../core/leper.ts'
+import { Pit, quarryRing } from '../../core/quarry.ts'
 import { AISLE, greenKind, rowsOf } from './graveyard.ts'
+import { rockOf } from './quarries.ts'
 import { obstaclesOf } from './obstacles.ts'
 import { yardsOf } from './yards.ts'
 
@@ -42,6 +45,7 @@ export function paintGround(ctx: OffscreenCanvasRenderingContext2D, city: City, 
   greens(ctx, city, lush, earth, road)
   abbeys(ctx, city, lush, earth, road)
   shores(ctx, city, options, grass, road)
+  quarries(ctx, city, options, earth, road, px)
 
   ctx.lineCap = 'butt'
   for (const c of city.circuits) {
@@ -217,6 +221,14 @@ function abbeys(ctx: Ctx, city: City, lush: Rgb, earth: Rgb, road: Rgb): void {
       trace(ctx, [lot.box(yard[0] - 0.5, yard[1] + 1.5, yard[2] - 0.5, yard[3] + 0.5)]); ctx.fillStyle = css(sand); ctx.fill(); soften(ctx, shade(road, 0.9), [[3.2, 0.3], [1.6, 0.4]])
       continue
     }
+    if (h.form === 'leper') {
+      const { lot, green, beds, paths } = leperOf(h.ring, h.seed), worn = mix(road, earth, 0.35)
+      trace(ctx, [h.ring]); ctx.fillStyle = css(mix(lush, earth, 0.3)); ctx.fill()
+      trace(ctx, [lot.box(...green)]); ctx.fillStyle = css(lush); ctx.fill()
+      for (const { line, width } of paths) { trace(ctx, [line.map(q => lot.p(...q))], false); soften(ctx, worn, [[width + 1.2, 0.3], [width, 0.75]]) }
+      trace(ctx, beds.map(b => lot.box(b[0] - 0.3, b[1] + 0.3, b[2] - 0.3, b[3] + 0.3))); ctx.fillStyle = css(worn, 0.7); ctx.fill()
+      continue
+    }
     if (h.form !== 'abbey') continue
     const { lot, paths, garth, beds } = abbeyOf(h.ring, h.seed), worn = mix(road, earth, 0.35)
     trace(ctx, [h.ring]); ctx.fillStyle = css(mix(lush, earth, 0.12)); ctx.fill()
@@ -225,6 +237,19 @@ function abbeys(ctx: Ctx, city: City, lush: Rgb, earth: Rgb, road: Rgb): void {
     const [u0, u1, v0, v1] = garth, c = [(u0 + u1) / 2, (v0 + v1) / 2] as const
     trace(ctx, [lot.box(...garth)]); ctx.fillStyle = css(shade(lush, 1.06)); ctx.fill()
     trace(ctx, [[lot.p(u0, c[1]), lot.p(u1, c[1])], [lot.p(c[0], v0), lot.p(c[0], v1)]], false); soften(ctx, worn, [[2.2, 0.35], [1.4, 0.85]])
+  }
+}
+
+/** Bare rock in the pit of a quarry, with darker faces between its shelves, and trodden ground around it. */
+function quarries(ctx: Ctx, city: City, o: StyleOptions, earth: Rgb, road: Rgb, px: number): void {
+  for (const q of city.given?.quarries ?? []) {
+    const pit = new Pit(q, () => 50), rock = rockOf(o), r = new Rng(61, q.at[0] * 10, q.at[1] * 10), yard = mix(mix(earth, road, 0.6), rock, 0.35), line = (u: number, v: number) => pit.pt(u, v)
+    trace(ctx, [quarryRing(q).map((p): Pt => [q.at[0] + (p[0] - q.at[0]) * 0.94, q.at[1] + (p[1] - q.at[1]) * 0.94])]); soften(ctx, yard, [[9, 0.25], [6, 0.3], [3, 0.4]]); ctx.fillStyle = css(yard, 0.85); ctx.fill()
+    trace(ctx, [pit.outline(-0.8)]); ctx.fillStyle = css(shade(rock, 0.98)); ctx.fill()
+    for (let i = 1; i <= pit.levels; i++) { trace(ctx, [pit.outline(pit.foot(i) - 0.6)]); ctx.lineWidth = 2; ctx.strokeStyle = css(shade(rock, 0.72), 0.9); ctx.stroke(); trace(ctx, [pit.outline(pit.foot(i) + 1.1)]); ctx.lineWidth = 1.6; ctx.strokeStyle = css(shade(rock, 0.86), 0.5); ctx.stroke() }
+    if (px < 1) for (let k = 0; k < 420; k++) { const t = r.range(0, Math.PI * 2), l = pit.reach(t) * Math.sqrt(r.next()), [x, y] = line(-10 + Math.cos(t) * l, Math.sin(t) * l), s = r.range(0.2, 0.9); ctx.fillStyle = css(shade(rock, r.range(0.76, 1.14)), 0.7); ctx.fillRect(x - s / 2, y - s / 2, s, s) }
+    trace(ctx, [[line(-9, pit.ramp), line(17, pit.ramp), line(28, pit.ramp * 0.5), line(39, 0)]], false); soften(ctx, yard, [[6.4, 0.35], [4.6, 0.8]])
+    trace(ctx, [[-0.9, 0.9].map(s => line(-7, pit.ramp + s)).slice(0, 1).concat([line(17, pit.ramp - 0.9)]), [line(-7, pit.ramp + 0.9), line(17, pit.ramp + 0.9)]], false); ctx.lineWidth = 0.35; ctx.strokeStyle = css(shade(yard, 0.75), 0.6); ctx.stroke()
   }
 }
 

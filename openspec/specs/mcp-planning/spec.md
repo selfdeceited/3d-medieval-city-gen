@@ -131,3 +131,10 @@ The conditions of a town and the plan edits SHALL accept embankments, shipyards,
 #### Scenario: Мельница по просьбе
 - **WHEN** чат добавляет место вида `mill` у реки
 - **THEN** на плане появляется мельница, а к ней приходит дорога
+
+### Requirement: Окрестности в условиях чата
+Чат SHALL мочь задать поле `outskirts`, поставить здание вида `leper` и место вида `quarry`.
+
+#### Scenario: Каменоломня по просьбе
+- **WHEN** чат добавляет место вида `quarry` за городом
+- **THEN** на плане появляется каменоломня с дорогой

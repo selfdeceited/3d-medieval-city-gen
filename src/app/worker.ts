@@ -120,7 +120,7 @@ async function buildModels({ id, options, edits, paint, fresh, tiled }: Extract<
   const pair = fresh ? await masks : null
   const roads = pair && { tiles: tiled ? null : await tiles, town: pair[0], all: pair[1] }
   const flights = stairsOf(city, (x, y) => built.ground.height(x, y), options.roads.stairs)
-  send({ type: 'built', id, meshes: { houses, parts, trees }, heights, pools: built.ground.pools, reaches: built.ground.cuts?.reaches ?? [], maps, roads, facts, plots: mine.plots, flights, ms: performance.now() - start }, transfer)
+  send({ type: 'built', id, meshes: { houses, parts, trees }, heights, pools: built.ground.pools, reaches: built.ground.cuts?.reaches ?? [], quarries: built.ground.cuts?.quarries ?? [], maps, roads, facts, plots: mine.plots, flights, ms: performance.now() - start }, transfer)
 }
 
 /** Things for the current look of the city; null when they stay as they are. */

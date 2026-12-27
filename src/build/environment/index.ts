@@ -12,6 +12,7 @@ import { buildMoles } from './moles.ts'
 import { obstaclesOf } from './obstacles.ts'
 import { buildPort } from './port.ts'
 import { buildPiers, buildProps } from './props.ts'
+import { buildQuarries } from './quarries.ts'
 import { buildQuays } from './quays.ts'
 import { buildStairs } from './stairs.ts'
 import { plantTrees } from './trees.ts'
@@ -29,6 +30,7 @@ export function buildEnvironment(city: City, ground: Ground, options: StyleOptio
   buildMoles(city, ground, options, sink)
   buildPort(city, ground, options, sink)
   buildMills(city, ground, options, sink)
+  buildQuarries(city, ground, options, sink)
   buildPiers(city, ground, options, sink)
   buildStairs(city, ground, options, sink)
   buildProps(city, ground, options, sink)

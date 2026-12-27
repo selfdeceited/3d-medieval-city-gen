@@ -1,4 +1,5 @@
 import type { Moat } from './cuts.ts'
+import { quarryRing, type Quarry } from './quarry.ts'
 import type { Box, Pt, Ring } from './geom.ts'
 import type { HallShape } from './halls.ts'
 import type { LandPatch } from './site.ts'
@@ -77,6 +78,10 @@ export interface Given {
   docks?: { at: Pt; out: Pt }[]
   /** Water mills: the edge of the water and the way into it. */
   mills?: { at: Pt; out: Pt }[]
+  /** Quarries: the middle of the ground and the way to the road. */
+  quarries?: Quarry[]
+  /** So many buildings at the end of the list are shacks of the poor. */
+  huts?: number
   /** Forts with guns; `out` leads to the door. */
   forts?: { at: Pt; out: Pt; radius: number }[]
   /** Chains across a harbour mouth, and which ends have a tower. */
@@ -93,6 +98,8 @@ const lotAt = ({ at, out: d }: { at: Pt; out: Pt }, { deep, wide }: { deep: numb
 /** The ground of a shipyard. */
 export const dockRing = (o: { at: Pt; out: Pt }): Ring => lotAt(o, DOCK)
 export const millRing = (o: { at: Pt; out: Pt }): Ring => lotAt(o, MILL)
+/** Ground outside the blocks where something of the plan stands. */
+export const groundsOf = (g: Given | undefined): Ring[] => [...(g?.docks ?? []).map(dockRing), ...(g?.mills ?? []).map(millRing), ...(g?.quarries ?? []).map(quarryRing), ...(g?.built ?? []).map(h => h.ring)]
 
 export type BuildingRole = 'house' | 'castle' | 'cathedral' | 'church'
 
@@ -117,6 +124,8 @@ export interface Building {
   area: number
   centre: Pt
   role: BuildingRole
+  /** A shack outside the wall. */
+  poor?: true
   /** Index into City.districts, or -1 for the outskirts. */
   district: number
   /** 1 at the main square, 0 at the edge of the built-up area. */

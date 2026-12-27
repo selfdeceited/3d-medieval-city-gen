@@ -24,12 +24,19 @@ export function buildBuildings(city: City, ground: Ground, options: StyleOptions
     if (!s) { const look = districtLook(options, wardIn(city, district, edits), edits.districts[district]); styles.set(district, (s = houseStyle({ ...options, buildings: look.buildings, fantasy: { ...options.fantasy, degree: edits.districts[district]?.fantasy ?? options.fantasy.degree } }, median, look.thatch))) }
     return s
   }
+  /** Shacks outside the wall: one low floor of boards and clay under straw. */
+  const shack = (): HouseStyle => {
+    if (hut) return hut
+    const { buildings: b, thatch } = districtLook(options, 'poor', undefined)
+    return (hut = houseStyle({ ...options, buildings: { ...b, minFloors: 1, maxFloors: 1, heightScale: b.heightScale * 0.84, stone: 0, brick: 0, base: 0, planks: Math.max(b.planks, 0.6), timber: b.timber * 0.5, jetty: 0, turrets: 0, balconies: 0, carving: 0 } }, median, thatch && 0.8))
+  }
+  let hut: HouseStyle | null = null
   const room = roomBefore(city)
   for (const h of city.houses) {
     if (h.gone || (only && !only(h.id))) continue
     const kind = kinds[h.id] ?? h.role, brush = new Brush(isLandmark(kind) ? grand : sink, h.centre), edit = edits.houses[h.id], own = edit?.model ? thing(ownKind(edit.model)).model : undefined
     if (own) { facts.set(h.id, drawModelHouse(h, ground, own, brush, kind)); continue }
-    facts.set(h.id, isLandmark(kind) ? drawLandmark(h, ground, landmarkStyle(options, degreeOf(h)), brush, kind, edit) : drawHouse(h, ground, styleOf(h.district), brush, kind, edit, room))
+    facts.set(h.id, isLandmark(kind) ? drawLandmark(h, ground, landmarkStyle(options, degreeOf(h)), brush, kind, edit) : drawHouse(h, ground, h.poor ? shack() : styleOf(h.district), brush, kind, edit, room))
   }
   return facts
 }

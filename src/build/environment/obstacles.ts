@@ -1,4 +1,4 @@
-import { dockRing, millRing, type City } from '../../core/city.ts'
+import { groundsOf, type City } from '../../core/city.ts'
 import { bounds, closer, inWater, pointInRing, segmentDistance, SegmentIndex, type Pt, type Ring } from '../../core/geom.ts'
 
 const GRID = 32, WIDEST = 6
@@ -47,7 +47,7 @@ export class Obstacles {
     this.fields = new RingIndex(city.fields)
     this.ponds = new RingIndex(city.given?.ponds ?? [])
     this.marsh = new RingIndex(city.given?.marshes ?? [])
-    this.docks = new RingIndex([...(city.given?.docks ?? []).map(dockRing), ...(city.given?.mills ?? []).map(millRing), ...(city.given?.built ?? []).map(h => h.ring)])
+    this.docks = new RingIndex(groundsOf(city.given))
     city.given?.ponds?.forEach((r, k) => closed(r, (a, b) => this.water.add(a, b, city.water.length + k)))
     city.buildings.forEach((r, k) => closed(r, (a, b) => this.houseEdges.add(a, b, k)))
     const line = (pts: readonly Pt[], half: number) => { const owner = this.extra.push(half) - 1; for (let i = 0; i + 1 < pts.length; i++) this.lines.add(pts[i]!, pts[i + 1]!, owner) }
@@ -63,7 +63,7 @@ export class Obstacles {
     for (const m of city.given?.moats ?? []) { line(m.pts, m.width / 2 + 0.6); const k = this.moatHalves.push(m.width / 2) - 1; for (let i = 0; i + 1 < m.pts.length; i++) this.moats.add(m.pts[i]!, m.pts[i + 1]!, k) }
     // An embankment has things of its own, laid by its line.
     for (const b of city.given?.banks ?? []) line(b.pts, b.width + 0.5)
-    for (const r of [...(city.given?.docks ?? []).map(dockRing), ...(city.given?.mills ?? []).map(millRing), ...(city.given?.built ?? []).map(h => h.ring)]) line([...r, r[0]!], 0.5)
+    for (const r of groundsOf(city.given)) line([...r, r[0]!], 0.5)
     for (const c of city.given?.chains ?? []) line(c.line, 2)
     for (const s of [...city.squares, ...city.prisms]) line([...s, s[0]!], 0)
     city.water.forEach((r, k) => closed(r, (a, b) => this.water.add(a, b, k)))

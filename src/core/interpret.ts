@@ -38,7 +38,7 @@ export function interpret(source: RawCity): City {
 }
 
 /** A map of our own already says what everything is. */
-function adopt(raw: RawCity, { roles, fronts, homes, circuits, bridges, piers, citadel, centre, land }: Given): City {
+function adopt(raw: RawCity, { roles, fronts, homes, circuits, bridges, piers, citadel, centre, land, huts = 0 }: Given): City {
   const houses = describeBuildings(raw), reach = median(houses.map(h => dist(h.centre, centre))) * 2
   for (const h of houses) {
     h.role = roles[h.id]!
@@ -46,6 +46,7 @@ function adopt(raw: RawCity, { roles, fronts, homes, circuits, bridges, piers, c
     h.centrality = Math.max(0, 1 - dist(h.centre, centre) / reach)
     const front = h.edges[fronts[h.id]!]
     if (front) front.street = true
+    if (h.id >= houses.length - huts) h.poor = true
   }
   const { town, extent } = findExtent(raw, houses, centre), x1 = land.x0 + (land.nx - 1) * land.cell, y1 = land.y0 + (land.ny - 1) * land.cell
   // The map ends where its heights end.
