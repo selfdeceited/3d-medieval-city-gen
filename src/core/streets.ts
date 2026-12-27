@@ -13,7 +13,7 @@ export interface MaskBox { x0: number; y0: number; w: number; h: number }
 export interface StreetMask { nx: number; ny: number; zones: Uint8Array; around: Uint8Array }
 
 /** The parts of a city that shape its streets. */
-export type StreetSource = Pick<City, 'roads' | 'buildings' | 'circuits' | 'walls' | 'greens' | 'squares'> & { /** Side streets, where the map has them; without them gaps between houses are streets. */ lanes?: readonly Line[]; /** Streets laid by the user where the map does not name any. */ own?: readonly Line[] }
+export type StreetSource = Pick<City, 'roads' | 'buildings' | 'circuits' | 'walls' | 'greens' | 'squares'> & { /** Ditches, where nothing is paved. */ moats?: readonly { pts: readonly Pt[]; width: number }[]; /** Side streets, where the map has them; without them gaps between houses are streets. */ lanes?: readonly Line[]; /** Streets laid by the user where the map does not name any. */ own?: readonly Line[] }
 
 export const PER_METRE = 16
 /** Gaps up to twice this wide between buildings count as streets. */
@@ -92,6 +92,8 @@ export function streetMask(city: StreetSource, { x0, y0, w, h }: MaskBox, most: 
     street[i] = greens[i] && lane[i]! > 0 ? -8 : Math.max(-8, Math.min(8, Math.max(-lane[i]!, Math.min(across, SQUEEZE + 0.8 - toReach[i]!))))
     town[i] = walled[i] || toHouse[i]! < 14 ? 1 : 0
   }
+  // Pavement ends at the bank of a ditch.
+  if (city.moats?.length) { const bank = far(); for (const m of city.moats) stroke(bank, m.pts, m.width / 2 + 7, m.width / 2); for (let i = 0; i < n; i++) if (bank[i]! < 7) { street[i] = Math.min(street[i]!, Math.max(-8, bank[i]!)); road[i] = Math.max(road[i]!, 4.6 - bank[i]!) } }
   // Junctions and corners at towers are wider than a street, but stay paved when streets enclose them.
   const seen = new Uint8Array(n), limit = 900 / (sx * sy), gap = (i: number) => !seen[i] && street[i]! <= 0 && toSolid[i]! > 0 && !greens[i] && !squares[i]
   if (!known) for (let s = 0; s < n; s++) {

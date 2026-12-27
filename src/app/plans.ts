@@ -1,4 +1,4 @@
-import { BriefError, CORES, defaultBrief, FABRIC, landOf, readBrief, RELIEFS, RIVERS, SEAS, SIDES, SITES, SPANS, WALLS, type Brief, type Land, type Pinned, type Side } from '../plan/brief.ts'
+import { BriefError, CORES, defaultBrief, FABRIC, landOf, MOATS, readBrief, RELIEFS, RIVERS, SEAS, SIDES, SITES, SPANS, WALLS, type Brief, type Land, type Moats, type Pinned, type Side } from '../plan/brief.ts'
 import { TOWNS } from '../plan/towns.ts'
 import type { DistrictKind } from '../plan/districts.ts'
 import { WARD_COLOURS } from '../plan/draw.ts'
@@ -166,7 +166,7 @@ async function showOne(mine: number): Promise<void> {
   editor?.stop()
   editor = null
   if ('error' in a) { one.replaceChildren(back, el('p', {}, a.error)); return }
-  const picture = el('div', { className: 'picture' }), f = a.facts, rows: [string, string][] = [['Население', f.population.toLocaleString('ru')], ['Площадь', hectares(f.hectares)], ['Жителей на гектар', String(Math.round(f.population / f.hectares))], ['Длина стен', f.wall ? `${Math.round(f.wall).toLocaleString('ru')} м` : 'нет'], ...(f.causeway ? [['Дамбы через болото', `${Math.round(f.causeway).toLocaleString('ru')} м`] as [string, string]] : []), ...(f.jetties !== undefined ? [['Причалы', String(f.jetties)] as [string, string]] : []), ['Ворота', String(f.gates)], ['Дома', f.houses.toLocaleString('ru')], ...(f.backs ? [['Вторые дома во дворах', f.backs.toLocaleString('ru')] as [string, string]] : []), ['Жителей на дом', f.people.toFixed(1).replace('.', ',')], ['Обычный дом', `${Math.round(f.size)} м²`], ['Под домами', `${Math.round(f.built * 100)}% земли кварталов`]]
+  const picture = el('div', { className: 'picture' }), f = a.facts, rows: [string, string][] = [['Население', f.population.toLocaleString('ru')], ['Площадь', hectares(f.hectares)], ['Жителей на гектар', String(Math.round(f.population / f.hectares))], ['Длина стен', f.wall ? `${Math.round(f.wall).toLocaleString('ru')} м` : 'нет'], ...(f.moat ? [['Рвы', `${Math.round(f.moat).toLocaleString('ru')} м`] as [string, string]] : []), ...(f.causeway ? [['Дамбы через болото', `${Math.round(f.causeway).toLocaleString('ru')} м`] as [string, string]] : []), ...(f.jetties !== undefined ? [['Причалы', String(f.jetties)] as [string, string]] : []), ['Ворота', String(f.gates)], ['Дома', f.houses.toLocaleString('ru')], ...(f.backs ? [['Вторые дома во дворах', f.backs.toLocaleString('ru')] as [string, string]] : []), ['Жителей на дом', f.people.toFixed(1).replace('.', ',')], ['Обычный дом', `${Math.round(f.size)} м²`], ['Под домами', `${Math.round(f.built * 100)}% земли кварталов`]]
   picture.innerHTML = a.large
   shown = a
   marks.button.hidden = false
@@ -267,7 +267,7 @@ function draftForm(draft: Draft): void {
       choice('Возраст', 'epochs', AGES, String(b.epochs), v => void town({ epochs: Number(v) })),
       el('p', { className: 'note' }, 'Земля черновика закреплена. Рынки, гавани, холмы и реки меняются прямо на плане.')]],
     ['streets', 'Улицы', 'street', [weaveFields(b, to => void town(to))]],
-    ['keep', 'Крепость', 'keep', [choice('Стены', 'walls', WALLS, b.walls, v => void town({ walls: v as Brief['walls'] }))]],
+    ['keep', 'Крепость', 'keep', [choice('Стены', 'walls', WALLS, b.walls, v => void town({ walls: v as Brief['walls'] })), choice('Рвы', 'moats', MOATS, b.moats ?? 'none', v => void town({ moats: v as Moats }))]],
   ]), el('button', { type: 'button', onclick: () => enter(null, null) }, 'К вариантам'))
 }
 /** Checked briefs keep their fields in one order, so they can be compared as text. */
@@ -340,6 +340,7 @@ function form(): void {
     ]],
     ['keep', 'Крепость', 'keep', [
       field('Стены', select(WALLS, brief.walls, v => change({ walls: v as Brief['walls'] }))),
+      field('Рвы', Object.assign(select([...(brief.works ? [['', 'По размеру города'] as const] : []), ...MOATS], brief.moats ?? (brief.works ? '' : 'none'), v => { const { moats: _, ...b } = brief; brief = v ? { ...b, moats: v as Moats } : b; change({}) }), { id: 'moats' })),
       tick('Замок', brief.castle, v => change({ castle: v })),
       field('Замок с какой стороны', Object.assign(select(sides, pinned('castle'), v => pin('castle', v)), { id: 'castle-side' })),
     ]],
@@ -347,7 +348,7 @@ function form(): void {
       tick('Гавань', brief.harbour, v => change({ harbour: v })),
       field('Гавань с какой стороны', Object.assign(select(sides, pinned('harbour'), v => pin('harbour', v)), { id: 'harbour-side' })),
       tick('Большие постройки', !!brief.works, v => { const { works: _, ...b } = brief; brief = v ? { ...b, works: true } : b; change({}) }),
-      el('small', {}, 'Монастырь появляется в городах от 5 000 жителей, а где есть монастырская слобода, от 3 000. В приморских городах с гаванью от 6 000 жителей появляется набережная, от 10 000 верфь.'),
+      el('small', {}, 'Монастырь появляется в городах от 5 000 жителей, а где есть монастырская слобода, от 3 000. В городах со стеной или замком от 4 000 жителей появляются казармы, от 9 000 арсенал, часто и рвы с мостами. В приморских городах с гаванью от 6 000 жителей появляется набережная, от 10 000 верфь.'),
     ]],
   ]),
     el('button', { type: 'button', className: 'primary', id: 'more', onclick: () => { from += VARIANTS; enter(null, null) } }, 'Другие варианты'),

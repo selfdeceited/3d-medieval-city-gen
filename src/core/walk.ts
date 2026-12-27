@@ -84,6 +84,8 @@ export interface World {
   /** Ground lower than this is under water. */
   shore: number
   inside: (x: number, y: number) => boolean
+  /** Height of still water at a point, for ditches one crosses by a bridge. */
+  still?: (x: number, y: number) => number
   solids: (x: number, y: number) => Iterable<Solid>
   /** Trees and, marked, things that stand about. */
   trunks: (x: number, y: number) => Iterable<{ x: number; y: number; r: number; thing?: boolean }>
@@ -109,7 +111,7 @@ export class Walker {
   /** True when a person can stand there without being pushed aside. */
   fits(at: Pt): boolean {
     const w = this.world
-    if (!w.inside(...at) || w.level(...at) < w.shore) return false
+    if (!w.inside(...at) || w.level(...at) < Math.max(w.shore, w.still?.(...at) ?? -Infinity)) return false
     const p = this.settle(at, this.stands(at))
     return Math.hypot(p[0] - at[0], p[1] - at[1]) < 1e-3
   }
@@ -135,7 +137,7 @@ export class Walker {
     const again = this.settle(p, this.z)
     if (Math.hypot(again[0] - p[0], again[1] - p[1]) > 0.02) return false
     const z = this.floor(p, this.z + STEP_UP)
-    if (z < w.shore) return false
+    if (z < Math.max(w.shore, w.still?.(...p) ?? -Infinity)) return false
     this.at = p
     this.z = z
     return true

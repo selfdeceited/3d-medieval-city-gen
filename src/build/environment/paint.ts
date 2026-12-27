@@ -4,6 +4,7 @@ import { mix, rgb, shade, type Rgb } from '../../core/mesh.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import { hash, noise2, Rng } from '../../core/random.ts'
 import { abbeyOf } from '../../core/abbey.ts'
+import { barracksOf } from '../../core/barracks.ts'
 import { AISLE, greenKind, rowsOf } from './graveyard.ts'
 import { obstaclesOf } from './obstacles.ts'
 import { yardsOf } from './yards.ts'
@@ -207,9 +208,15 @@ function gardens(ctx: Ctx, city: City, lush: Rgb, earth: Rgb, px: number, seen: 
   trace(ctx, closes.filter(seen)); ctx.fillStyle = css(lush); ctx.fill()
 }
 
-/** Grass inside the walls of a monastery, with its trodden ways. */
+/** Grass inside the walls of a monastery, with its trodden ways, and the gravel of a parade ground. */
 function abbeys(ctx: Ctx, city: City, lush: Rgb, earth: Rgb, road: Rgb): void {
   for (const h of city.given?.built ?? []) {
+    if (h.form === 'barracks') {
+      const { lot, yard } = barracksOf(h.ring, h.seed), sand = mix(road, [198, 184, 152], 0.45)
+      trace(ctx, [h.ring]); ctx.fillStyle = css(mix(earth, road, 0.5)); ctx.fill()
+      trace(ctx, [lot.box(yard[0] - 0.5, yard[1] + 1.5, yard[2] - 0.5, yard[3] + 0.5)]); ctx.fillStyle = css(sand); ctx.fill(); soften(ctx, shade(road, 0.9), [[3.2, 0.3], [1.6, 0.4]])
+      continue
+    }
     if (h.form !== 'abbey') continue
     const { lot, paths, garth, beds } = abbeyOf(h.ring, h.seed), worn = mix(road, earth, 0.35)
     trace(ctx, [h.ring]); ctx.fillStyle = css(mix(lush, earth, 0.12)); ctx.fill()
@@ -269,6 +276,7 @@ function shores(ctx: Ctx, city: City, o: StyleOptions, grass: Rgb, road: Rgb): v
       if (r.canal && add > 0) continue
       trace(ctx, [r.pts], false); ctx.lineWidth = Math.max(1, r.width + add); ctx.strokeStyle = css(c, a); ctx.stroke() }
   }
+  for (const m of city.given?.moats ?? []) { trace(ctx, [m.pts], false); ctx.lineCap = 'round'; for (const [add, c, a] of [[2.2, grass, 0.5], [0.4, mix(grass, mud, 0.35), 0.85], [-3.4, mud, 0.8], [-6, mix(mud, bed, 0.6), 0.9]] as const) { ctx.lineWidth = Math.max(0.6, m.width + add); ctx.strokeStyle = css(c, a); ctx.stroke() } ctx.lineCap = 'butt' }
   if (city.given?.ponds) { trace(ctx, city.given.ponds); soften(ctx, mud, [[7, 0.3], [5, 0.45], [2.4, 0.9]]); ctx.fillStyle = css(mix(mud, bed, 0.75)); ctx.fill() }
   if (city.rivers.length) { river(9, mud, 0.3); river(6, mud, 0.45) }
   if (city.water.length) { seas(); soften(ctx, sand, [[20, 0.25], [14, 0.4], [9, 0.7]]) }

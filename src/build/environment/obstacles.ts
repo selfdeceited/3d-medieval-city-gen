@@ -24,6 +24,9 @@ export class Obstacles {
   readonly houseEdges = new SegmentIndex(16)
   readonly fields: RingIndex
   readonly ponds: RingIndex
+  /** Ditches, each with half of its width. */
+  private readonly moats = new SegmentIndex(24)
+  private readonly moatHalves: number[] = []
   readonly marsh: RingIndex
   /** Shipyards and buildings of the plan. */
   private readonly docks: RingIndex
@@ -57,6 +60,7 @@ export class Obstacles {
     // The foot of a causeway is wider than its road.
     for (const d of city.given?.dykes ?? []) line(d.pts, d.width / 2 + 1.6)
     for (const m of city.given?.moles ?? []) line(m.pts, m.width / 2 + 3)
+    for (const m of city.given?.moats ?? []) { line(m.pts, m.width / 2 + 0.6); const k = this.moatHalves.push(m.width / 2) - 1; for (let i = 0; i + 1 < m.pts.length; i++) this.moats.add(m.pts[i]!, m.pts[i + 1]!, k) }
     // An embankment has things of its own, laid by its line.
     for (const b of city.given?.banks ?? []) line(b.pts, b.width + 0.5)
     for (const r of [...(city.given?.docks ?? []).map(dockRing), ...(city.given?.built ?? []).map(h => h.ring)]) line([...r, r[0]!], 0.5)
@@ -88,8 +92,12 @@ export class Obstacles {
     return this.dry(p, r + 0.5)
   }
 
+  /** True in a pond or a ditch. */
+  still(p: Pt): boolean { return !!this.ponds.find(p) || this.inMoat(p, 0) }
+  private inMoat(p: Pt, r: number): boolean { return this.moatHalves.length > 0 && this.moats.some(p, 14 + r, s => segmentDistance(p, s.a, s.b) < this.moatHalves[s.owner]! + r) }
+
   dry(p: Pt, r: number): boolean {
-    return !this.rivers.some(p, this.widest + r, s => segmentDistance(p, s.a, s.b) < this.halves[s.owner]! + r) && !this.water.within(p, r) && !inWater(p, this.city.water) && !this.ponds.find(p)
+    return !this.rivers.some(p, this.widest + r, s => segmentDistance(p, s.a, s.b) < this.halves[s.owner]! + r) && !this.water.within(p, r) && !inWater(p, this.city.water) && !this.ponds.find(p) && !this.inMoat(p, r)
   }
 }
 

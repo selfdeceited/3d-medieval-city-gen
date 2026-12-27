@@ -5,6 +5,7 @@ import { treeGeometry } from '../build/environment/treeGeometry.ts'
 import type { CityMeshes, TreeBatch } from '../build/result.ts'
 import { linear } from '../core/colour.ts'
 import type { GroundGrid } from '../core/ground.ts'
+import type { Reach } from '../core/cuts.ts'
 import type { Pool } from '../core/land.ts'
 import { lineDistance, pointInRing, type Pt, type Ring } from '../core/geom.ts'
 import { CELL, offsetRing, type MaterialId, type MeshArrays, type MeshPart } from '../core/mesh.ts'
@@ -196,7 +197,7 @@ export class CityScene {
   }
 
   /** Swaps in a rebuilt city. Buffers go to the GPU over several frames, so the page never freezes; the old city stays until then. */
-  async showMeshes(meshes: CityMeshes, shape: Shape, heights: Float32Array, maps: GroundMaps | null, roads: RoadData | null, options: StyleOptions, pools: readonly Pool[]): Promise<void> {
+  async showMeshes(meshes: CityMeshes, shape: Shape, heights: Float32Array, maps: GroundMaps | null, roads: RoadData | null, options: StyleOptions, pools: readonly Pool[], reaches: readonly Reach[]): Promise<void> {
     const revision = ++this.revision, city = new THREE.Group(), details: typeof this.details = []
     let batch: THREE.Object3D[] = [], bytes = 0
     const stale = () => revision !== this.revision
@@ -240,8 +241,8 @@ export class CityScene {
     this.town = { x: x0 + i0 * cell, y: y0 + j0 * cell, w: (i1 - i0) * cell, h: (j1 - j0) * cell }
     if (!this.terrain?.matches(shape, heights)) {
       const old = this.terrain, { x, z } = this.controls.target, before = this.foreign ? null : old?.height(x, -z)
-      this.terrain = new Terrain(shape, heights, this.pavement, this.sea.material, pools)
-      this.sea.land(shape, heights, this.info?.flow ?? null, pools)
+      this.terrain = new Terrain(shape, heights, this.pavement, this.sea.material, pools, reaches)
+      this.sea.land(shape, heights, this.info?.flow ?? null, pools, this.terrain.cuts)
       this.root.add(this.terrain.group)
       this.terrain.materials.forEach(m => { this.lamps.shine(m); this.air.touch(m, 'still', true) })
       if (old) { this.root.remove(old.group); old.dispose() }
@@ -378,7 +379,7 @@ export class CityScene {
     const { sea } = this
     return {
       // Ankle-deep water at a very high tide stops nobody.
-      get shore() { return Math.min(sea.level + 0.3, -0.3) }, level: (x, y) => this.terrain!.height(x, y), inside: (x, y) => this.terrain!.contains(x, y, 2) && !this.terrain!.pond(x, y),
+      get shore() { return Math.min(sea.level + 0.3, -0.3) }, level: (x, y) => this.terrain!.height(x, y), inside: (x, y) => this.terrain!.contains(x, y, 2) && !this.terrain!.pond(x, y), still: (x, y) => this.terrain!.still(x, y) - 0.15,
       trunks: (x, y) => [...this.trunkList.filter(t => Math.abs(t.x - x) < 3 && Math.abs(t.y - y) < 3), ...this.things.blockers(x, y)],
       solids: (x, y) => {
         const out: Solid[] = [], frame = this.renderer.info.render.frame

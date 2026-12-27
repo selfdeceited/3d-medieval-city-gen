@@ -8,7 +8,7 @@ import { GROUP_TITLES, KINDS } from '../core/trades.ts'
 import { WARDS } from '../core/wards.ts'
 import { WAY } from '../core/relay.ts'
 import { LIFT, PATCH } from '../core/site.ts'
-import { AVENUE, BRIDGE, CANAL, CENTRES, CORES, ENTRIES, EPOCHS, FABRIC, FORT, HALL, HILL, ISLE, MOLE, MOST, NUCLEI, PINNED, POPULATION, RELIEFS, RIVERS, SEAS, SIDES, SITES, SPANS, STREAM, STRENGTHS, WALLS } from '../plan/brief.ts'
+import { AVENUE, BRIDGE, CANAL, CENTRES, CORES, ENTRIES, EPOCHS, FABRIC, FORT, HALL, HILL, ISLE, MOATS, MOLE, MOST, NUCLEI, PINNED, POPULATION, RELIEFS, RIVERS, SEAS, SIDES, SITES, SPANS, STREAM, STRENGTHS, WALLS } from '../plan/brief.ts'
 import { KINDS as PLACES } from '../plan/edit.ts'
 
 /** Descriptions are read by the model; the lists come from the rules themselves, so the two cannot disagree. */
@@ -31,8 +31,8 @@ export const conditions = z.strictObject({
   facing: side.describe('Side of the sea, or where the river flows'),
   population: whole(POPULATION).describe('8000 is a usual large medieval town, 1000 a small one'),
   epochs: whole(EPOCHS).describe('Stages of growth, each with its own wall'),
-  walls: told(WALLS, 'Town walls'), castle: z.boolean(), harbour: z.boolean(),
-  works: z.boolean().describe('A town gets large works by itself: a monastery (from 5000 people, from 3000 where a quarter grew around one), a second one from 15000, and with a harbour at the sea an embankment (from 6000) and a shipyard (from 10000). On for new towns, off for towns from sources, from a drawn sea or like an earlier town; false turns it off'),
+  walls: told(WALLS, 'Town walls'), moats: told(MOATS, 'Ditches with water, dry on a slope, with drawbridges at the gates; without it works decide'), castle: z.boolean(), harbour: z.boolean(),
+  works: z.boolean().describe('A town gets large works by itself: a monastery (from 5000 people, from 3000 where a quarter grew around one), a second one from 15000, barracks with a parade yard (from 4000, with walls or a castle), an arsenal (from 9000), often ditches with drawbridges (see moats), and with a harbour at the sea an embankment (from 6000) and a shipyard (from 10000). On for new towns, off for towns from sources, from a drawn sea or like an earlier town; false turns it off'),
   entries: whole(ENTRIES).describe('Roads from outside'),
   centres: whole(CENTRES).describe('How many places the town grows from, when they need no names'),
   nuclei: z.array(z.strictObject({
@@ -77,7 +77,7 @@ export const planEdit = z.discriminatedUnion('do', [
     name: z.string().max(40), stage: whole(EPOCHS), share: z.number().min(0.05).max(5), open: z.boolean(), radius: z.number(), height: range(HILL.height), width: z.number(),
     density: range(FABRIC.density).nullable(), ward: one(WARDS).nullable(), size: hallSize, turn: hallTurn.nullable(), model: hallModel.nullable(), form: hallForm.nullable(), green: one(GREENS),
   }).partial() }).describe('Nuclei: name, stage, share, open. Hill: radius, height. Bridge: width, name. River, canal, street, avenue, mole: width. Isle, fort: radius. Hall: name, model, form, size, turn; turn null lets it find its front. Green: name, green (its kind). District: density, ward; null gives the usual back'),
-  z.strictObject({ do: z.literal('town'), to: z.strictObject({ population: whole(POPULATION), epochs: whole(EPOCHS), walls: one(WALLS), core: one(CORES), density: range(FABRIC.density), houses: range(FABRIC.houses), lanes: range(FABRIC.lanes), spans: range(SPANS) }).partial() }),
+  z.strictObject({ do: z.literal('town'), to: z.strictObject({ population: whole(POPULATION), epochs: whole(EPOCHS), walls: one(WALLS), moats: one(MOATS), core: one(CORES), density: range(FABRIC.density), houses: range(FABRIC.houses), lanes: range(FABRIC.lanes), spans: range(SPANS) }).partial() }),
 ])
 
 

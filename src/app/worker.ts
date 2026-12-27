@@ -120,7 +120,7 @@ async function buildModels({ id, options, edits, paint, fresh, tiled }: Extract<
   const pair = fresh ? await masks : null
   const roads = pair && { tiles: tiled ? null : await tiles, town: pair[0], all: pair[1] }
   const flights = stairsOf(city, (x, y) => built.ground.height(x, y), options.roads.stairs)
-  send({ type: 'built', id, meshes: { houses, parts, trees }, heights, pools: built.ground.pools, maps, roads, facts, plots: mine.plots, flights, ms: performance.now() - start }, transfer)
+  send({ type: 'built', id, meshes: { houses, parts, trees }, heights, pools: built.ground.pools, reaches: built.ground.cuts?.reaches ?? [], maps, roads, facts, plots: mine.plots, flights, ms: performance.now() - start }, transfer)
 }
 
 /** Things for the current look of the city; null when they stay as they are. */
@@ -160,7 +160,7 @@ function helper(port: MessagePort): Ask {
 const townBox = ({ x0, y0, cell, town: [i0, j0, i1, j1] }: GroundGrid): MaskBox => ({ x0: x0 + i0 * cell, y0: y0 + j0 * cell, w: (i1 - i0) * cell, h: (j1 - j0) * cell })
 
 function masksOf(city: City, grid: GroundGrid): Promise<[StreetMask, StreetMask]> {
-  const { x0, y0, cell, nx, ny } = grid, { roads, buildings, circuits, walls, greens, squares } = city, source = { roads, buildings, circuits, walls, greens, squares, ...(city.given ? { lanes: city.given.lanes } : {}), ...(city.own ? { own: city.own } : {}) }
+  const { x0, y0, cell, nx, ny } = grid, { roads, buildings, circuits, walls, greens, squares } = city, source = { roads, buildings, circuits, walls, greens, squares, ...(city.given ? { lanes: city.given.lanes, ...(city.given.moats ? { moats: city.given.moats } : {}) } : {}), ...(city.own ? { own: city.own } : {}) }
   const both = Promise.all([
     first<StreetMask>({ type: 'mask', city: source, box: townBox(grid), most: TOWN_MASK }),
     second<StreetMask>({ type: 'mask', city: source, box: { x0, y0, w: (nx - 1) * cell, h: (ny - 1) * cell }, most: WHOLE_MASK }),

@@ -1,5 +1,6 @@
 import { type Abbey, type Box } from '../../core/abbey.ts'
 import { dist, lerp, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
+import type { Lot } from '../../core/halls.ts'
 import { mix, rgb, shade, type Rgb, type V3 } from '../../core/mesh.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import { Rng } from '../../core/random.ts'
@@ -18,7 +19,7 @@ const LEAF: readonly Rgb[] = [[92, 128, 62], [116, 146, 70], [78, 112, 66], [140
 
 /** A monastery: a church, a cloister with three wings, a gatehouse, a garden and a wall around it all. */
 export function drawAbbey(site: Site, house: Mansion, a: Abbey, o: StyleOptions, home: House): void {
-  const { s, brush, ground } = site, { lot } = a, k = s.scale, ring = (b: Box) => lot.box(...b), z = (p: Pt) => ground.height(...p)
+  const { s, brush, ground } = site, { lot } = a, k = s.scale, ring = (b: Box) => lot.box(...b)
   // Its sides: at the cloister, the front, at the wall. Buttresses stand only where nothing else does.
   const church = ring(a.church), inner = a.side > 0 ? 0 : 2, big = a.church[1] - a.church[0] > 46
   drawLandmark({ ...building(site.s.seed % 997, church), edges: church.map((_, i) => ({ clearance: i === 1 ? 12 : i === inner ? 0.95 : 1.7, open: 1 })) }, ground, s, brush, big ? 'cathedral' : 'church')
@@ -29,8 +30,16 @@ export function drawAbbey(site: Site, house: Mansion, a: Abbey, o: StyleOptions,
   walk(site, a)
   gatehouse(site, ring(a.gate), k)
 
-  const stone = shade(rgb(o.walls.stoneColour), 0.97), m = brush.base('masonry')
-  for (const [p, q] of a.walls) {
+  yardWall(site, lot, a.walls, shade(rgb(o.walls.stoneColour), 0.97))
+  home(ring(a.barn), 1, a.side > 0 ? 2 : 0, 'stable', 1)
+  if (a.infirmary) home(ring(a.infirmary), 2, a.side > 0 ? 2 : 0, 'house', 1)
+  garden(site, a)
+}
+
+/** A wall around a yard, with a cap that sheds the rain. */
+export function yardWall(site: Site, lot: Lot, all: Abbey['walls'], stone: Rgb = shade(site.s.stone, 0.97)): void {
+  const { s, brush, ground } = site, m = brush.base('masonry'), z = (p: Pt) => ground.height(...p)
+  for (const [p, q] of all) {
     const A = lot.p(...p), B = lot.p(...q), long = dist(A, B), n = Math.max(1, Math.round(long / 9)), d = unit(sub(B, A))
     if (long < 0.4) continue
     for (let i = 0; i < n; i++) {
@@ -42,9 +51,6 @@ export function drawAbbey(site: Site, house: Mansion, a: Abbey, o: StyleOptions,
       if (i) m.box(e, d, 0.7, 1, lo - 0.6, hi - 0.5, shade(stone, 0.94), { top: true })
     }
   }
-  home(ring(a.barn), 1, a.side > 0 ? 2 : 0, 'stable', 1)
-  if (a.infirmary) home(ring(a.infirmary), 2, a.side > 0 ? 2 : 0, 'house', 1)
-  garden(site, a)
 }
 
 /** The covered walk around the yard: arches on short columns under a lean-to roof. */
@@ -80,7 +86,7 @@ function walk({ s, brush, floor, low }: Site, { lot, cloister, garth, well }: Ab
 const spot = (f: Facade, x: number, off: number): Pt => [f.a[0] + f.d[0] * x + f.n[0] * off, f.a[1] + f.d[1] * x + f.n[1] * off]
 
 /** Two piers and an arch with a room above, open to people and carts. */
-function gatehouse(site: Site, ring: Ring, k: number): void {
+export function gatehouse(site: Site, ring: Ring, k: number): void {
   const { s, brush, low, floor } = site, m = brush.base('masonry'), f = facade(ring, 1), back = facade(ring, 3), deep = facade(ring, 0).len, half = 1.75, spring = floor + 2.1, top = floor + 4.2, mid = f.len / 2, trim = shade(s.stone, 1.08)
   for (const [x0, x1] of [[0, mid - half], [mid + half, f.len]] as const) m.prism([spot(f, x0, 0), spot(f, x1, 0), spot(f, x1, -deep), spot(f, x0, -deep)], low, top, s.stone, {})
   const N = 9, zu = (u: number) => spring + Math.sqrt(Math.max(0, 1 - u * u)) * half

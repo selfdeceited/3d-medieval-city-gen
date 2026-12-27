@@ -1,5 +1,6 @@
 import { abbeyOf, type Box } from '../core/abbey.ts'
-import { hallSeed, isPrecinct } from '../core/halls.ts'
+import { barracksOf } from '../core/barracks.ts'
+import { formOf, hallSeed, isPrecinct } from '../core/halls.ts'
 import { spotOn } from './spans.ts'
 import type { GreenKind } from '../core/city.ts'
 import { add, bounds, centroid, lineDistance, nearestOf, pointInRing, scale, sub, unit, type Pt } from '../core/geom.ts'
@@ -104,9 +105,11 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
   path(crosses.join(''), 'fill="none" stroke="#5a5a4a" stroke-width=".9"')
   path(p.ponds.map(o => move(o.ring, true)).join(''), `fill="#9dbac4" stroke="#54727d" stroke-width="${f(thick * 0.2)}" class="pond"`)
   for (const d of p.marsh.dykes) path(move(d.line), `fill="none" stroke="#6f6350" stroke-width="${f(d.width + Math.max(5, thick * 0.55))}" class="dyke"`)
+  for (const m of p.moats) path(move(m.line), `fill="none" stroke="#54727d" stroke-width="${f(m.width)}" stroke-linejoin="round" stroke-linecap="round" class="moat"`), path(move(m.line), `fill="none" stroke="#9dbac4" stroke-width="${f(m.width - Math.max(1.4, thick * 0.3))}" stroke-linejoin="round" stroke-linecap="round"`)
   for (const r of p.roads) if (isMain(r)) path(move(r.line), `fill="none" stroke="#fbf6e6" stroke-width="${widthOf(r)}" stroke-linecap="round" stroke-linejoin="round"`)
   for (const r of p.roads) if (r.kind === 'trade') path(move(r.line), `fill="none" stroke="#a08a62" stroke-width="${f(thick * 0.14)}" stroke-dasharray="${f(thick * 1.4)} ${f(thick)}"`)
   for (const b of p.bridges) path(move(b.line), `fill="none" stroke="#6b5a40" stroke-width="${b.width + 3}"`), path(move(b.line), `fill="none" stroke="#efe4c8" stroke-width="${b.width - 1}"`)
+  for (const d of p.draws) path(move(d.line), `fill="none" stroke="#6b5a40" stroke-width="${f(d.width + 3)}" class="drawbridge"`), path(move(d.line), `fill="none" stroke="#d8b98a" stroke-width="${f(d.width)}"`)
   for (const o of p.ferries) path(move(o.line), `fill="none" stroke="#3d5a66" stroke-width="${f(thick * 0.45)}" stroke-dasharray="${f(thick * 0.9)} ${f(thick * 1.1)}" class="ferry"`)
   for (const m of p.moles) path(move(m.line), `fill="none" stroke="#6f6350" stroke-width="${f(m.width + thick * 0.3)}" stroke-linejoin="round" class="mole"`), path(move(m.line), `fill="none" stroke="#cfc3a8" stroke-width="${f(m.width - thick * 0.1)}" stroke-linejoin="round"`)
   path(p.wharves.flat().map(q => move(q)).join(''), `fill="none" stroke="#6b5a40" stroke-width="${f(Math.max(2.6, thick * 0.5))}" class="wharf"`)
@@ -120,7 +123,11 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
   for (const o of p.forts) path(move(discOf(o.at, o.radius), true), `fill="#8a7d6b" stroke="#33302b" stroke-width="${f(thick * 0.6)}" class="fort"`), path(move(discOf(o.at, o.radius * 0.42), true), `fill="#6f6350" stroke="#33302b" stroke-width="${f(thick * 0.3)}"`)
   for (const q of p.harbours.flatMap(h => h.piers)) path(move(q), `fill="none" stroke="#6b5a40" stroke-width="${f(Math.max(5, thick * 0.8))}"`)
   for (const m of [p.market, ...p.squares]) path(move(m, true), `fill="#fffaf0" stroke="#7c6547" stroke-width="${f(thick * 0.25)}"`)
-  for (const h of p.halls) if (isPrecinct(h)) {
+  for (const h of p.halls) if (formOf(h, h.wish) === 'barracks' && !h.model) {
+    const b = barracksOf(h.ring, hallSeed(p.brief.seed, h.wish))
+    path(move(h.ring, true), `fill="#e0d3ac" stroke="#26222b" stroke-width="${f(thick * 0.35)}" class="hall barracks"`)
+    path(move(b.wings.map(([u, v]) => b.lot.p(u, v)), true) + move(b.lot.box(...b.gate), true), 'fill="#5a4a63" stroke="#26222b" stroke-width="1"')
+  } else if (isPrecinct(h)) {
     const a = abbeyOf(h.ring, hallSeed(p.brief.seed, h.wish)), rings = (all: readonly Box[]) => all.map(b => move(a.lot.box(...b), true)).join('')
     path(move(h.ring, true), `fill="#b9c98a" stroke="#26222b" stroke-width="${f(thick * 0.35)}" class="hall abbey"`)
     path(rings(a.beds), 'fill="#8f9f5c"')

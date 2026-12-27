@@ -4,6 +4,7 @@ import { layLanes, onStreet, reserved, roomOf, streetsOf, type Block, type Lane 
 import { densities, divide, middle } from './districts.ts'
 import { boxOf, halve, isWedge, left, slice } from './faces.ts'
 import { makeHouse, makeLots, placeNave, type House, type Lot } from './lots.ts'
+import { ditch } from './moats.ts'
 import type { Plan } from './plan.ts'
 import { roomsOf } from './port.ts'
 import { areaOf, band, common, cut, edgeDistance, grow, join, pieces, simplify, type Shape } from './poly.ts'
@@ -98,7 +99,7 @@ function parishes(p: Plan, all: readonly Block[]): { blocks: Block[]; closes: Ri
 function fieldsOf(p: Plan): Ring[] {
   const { site, brief } = p, { grid: g } = site, now = p.stages.at(-1) ?? [], out: Ring[] = [], limit = g.half - 20, wide = Math.max(150, 0.62 * site.R)
   const town = join(now, ...p.districts.filter(d => d.kind === 'suburb').map(d => d.shape)), around: Shape = common(grow(town, wide), [[[-limit, -limit], [limit, -limit], [limit, limit], [-limit, limit]]])
-  const land = common(cut(around, join(grow(town, 34), site.banks, ...p.roads.map(r => band(r.line, 22, true)), ...(p.castle ? [grow([p.castle], 60)] : []), ...p.greens.map(g => grow(g.shape, 4)), ...p.ponds.map(o => grow([o.ring], 9)), ...roomsOf(p).map(r => grow([r], 6)))), site.firm), goal = 7000 + 14 * site.R
+  const land = common(cut(around, join(grow(town, 34), site.banks, ...p.roads.map(r => band(r.line, 22, true)), ...(p.castle ? [grow([p.castle], 60)] : []), ...p.greens.map(g => grow(g.shape, 4)), ...p.ponds.map(o => grow([o.ring], 9)), ...roomsOf(p).map(r => grow([r], 6)), ditch(p.moats, 5))), site.firm), goal = 7000 + 14 * site.R
   for (const part of pieces(land)) {
     // A hole is opened towards the outer side, as streets do.
     const queue: Ring[] = pieces(part.length > 1 ? cut(part, band([[-limit, 0.3], [limit, 0.3]], 0.2)) : part).map(s => s[0]!)

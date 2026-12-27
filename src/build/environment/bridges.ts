@@ -9,6 +9,7 @@ import { TIMBER, TIMBER_DARK, wallColours } from './palette.ts'
 export function buildBridges(city: City, ground: Ground, o: StyleOptions, sink: MeshSink): void {
   for (const b of city.bridges) {
     if (!b.path.every(p => ground.contains(...p))) continue
+    if (b.kind === 'draw') continue
     if (b.kind === 'road') stoneBridge(b, ground, o, sink); else footBridge(b, ground, sink)
   }
 }

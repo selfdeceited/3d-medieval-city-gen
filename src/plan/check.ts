@@ -1,10 +1,11 @@
 import { isPrecinct } from '../core/halls.ts'
+import { fosse, moatFaults } from './moats.ts'
 import { dist, type Pt } from '../core/geom.ts'
 import { hectares } from './brief.ts'
 import { portFaults, roomsOf } from './port.ts'
 import { shoreFaults } from './shore.ts'
 import type { Plan } from './plan.ts'
-import { areaOf, band, common, crossings, cut, edgeDistance, inShape, join, lengthOf, pieces, stretches, walkLine } from './poly.ts'
+import { areaOf, band, common, crossings, cut, edgeDistance, grow, inShape, join, lengthOf, pieces, stretches, walkLine } from './poly.ts'
 import { isMain, WIDTH, widthOf, type Road } from './roads.ts'
 import { touch } from './avenues.ts'
 import { openLand } from './greens.ts'
@@ -57,7 +58,7 @@ export function faults(p: Plan): string[] {
     if (!brief.outline && brief.walls !== 'none' && brief.population >= 1000 && old > 6 * Math.min(110, 0.28 * site.R) && !p.rings.length) out.push('Не видно прежней стены')
   }
   const inTown = p.districts.filter(d => d.kind !== 'suburb'), sum = inTown.reduce((s, d) => s + d.area, 0), river = site.banks
-  const cover = join(...inTown.map(d => d.shape), [market], ...p.squares.map(s => [s]), p.castle ? [p.castle] : [], river, ...roads.map(r => band(r.line, widthOf(r) + 1, true)), ...p.rings.map(r => band(r, WIDTH.ring + 1, true)), openLand(p), roomsOf(p))
+  const cover = join(...inTown.map(d => d.shape), [market], ...p.squares.map(s => [s]), p.castle ? [p.castle] : [], river, ...roads.map(r => band(r.line, widthOf(r) + 1, true)), ...p.rings.map(r => band(r, WIDTH.ring + 1, true)), openLand(p), roomsOf(p), fosse(p.moats, p.castle))
   const bare = areaOf(cut(now, cover)) / areaOf(now)
   if (bare > 0.004) out.push(`Без района ${(bare * 100).toFixed(1)}% города`)
   if (areaOf(join(...p.districts.map(d => d.shape))) < 0.999 * p.districts.reduce((s, d) => s + d.area, 0)) out.push('Районы накладываются')
@@ -78,7 +79,9 @@ export function faults(p: Plan): string[] {
   if (brief.harbour && hasQuay(site) && !p.harbours.length && !p.issues.some(i => i.what === 'harbour')) out.push('Нет гавани')
   if (p.harbours.some(h => !h.piers.length)) out.push('Гавань без причалов')
   out.push(...shoreFaults(site, p.wharves, p.moles), ...portFaults(site, p, roads.map(r => r.line), []))
-  for (const h of through(p.halls, roads)) out.push(`Дорога через здание у ${h.at.map(Math.round).join()}`)
+  out.push(...moatFaults(site, p, roads, p.castle, p.walls))
+  // A lane that ends at the wall of a yard may touch it with a corner.
+  for (const h of through(p.halls.map(h => ({ ...h, ring: grow([h.ring], -1.5)[0] ?? h.ring })), roads)) out.push(`Дорога через здание у ${h.at.map(Math.round).join()}`)
   for (const o of p.ponds) if (roads.some(r => walkLine(r.line, 4).some(q => inShape(q, [o.ring])))) out.push(`Дорога через пруд у ${o.ring[0]!.map(Math.round).join()}`)
   for (const o of p.marsh.pools) if (roads.some(r => walkLine(r.line, 4).some(q => inShape(q, [o])))) out.push(`Дорога через озерцо у ${o[0]!.map(Math.round).join()}`)
   if (p.marsh.land.length && areaOf(common(p.marsh.land, join(now, ...p.districts.map(d => d.shape)))) > 5) out.push('Город в болоте')

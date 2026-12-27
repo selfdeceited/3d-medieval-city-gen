@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { Cuts } from '../core/cuts.ts'
 import type { Pool } from '../core/land.ts'
 import type { StyleOptions } from '../core/options.ts'
 import { AIR_VERTEX, SKY, type Air } from './air.ts'
@@ -86,10 +87,11 @@ export class Sea {
   get level(): number { return this.own.waterAt.value }
 
   /** Depth, current and ponds for every point of the ground. */
-  land({ x0, y0, cell, nx, ny }: Shape, heights: Float32Array, flow: Float32Array | null, pools: readonly Pool[]): void {
+  land({ x0, y0, cell, nx, ny }: Shape, heights: Float32Array, flow: Float32Array | null, pools: readonly Pool[], cuts: Cuts | null = null): void {
     const data = new Uint16Array(nx * ny * 4), half = THREE.DataUtils.toHalfFloat
     for (let k = 0; k < heights.length; k++) { data[k * 4] = half(flow?.[k * 2] ?? 0); data[k * 4 + 1] = half(flow?.[k * 2 + 1] ?? 0); data[k * 4 + 3] = half(heights[k]!) }
     for (const o of pools) for (const k of o.cells) for (const q of [k, k + 1, k + nx, k + nx + 1]) if (heights[q]! < o.z) data[q * 4 + 2] = half(1)
+    cuts?.marks.forEach((on, k) => { if (on) for (const q of [k, k + 1, k + nx, k + nx + 1]) data[q * 4 + 2] = half(1) })
     const t = new THREE.DataTexture(data, nx, ny, THREE.RGBAFormat, THREE.HalfFloatType)
     t.magFilter = t.minFilter = THREE.LinearFilter
     t.needsUpdate = true

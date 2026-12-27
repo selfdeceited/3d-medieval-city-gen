@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { dist } from '../../src/core/geom.ts'
-import { isPrecinct } from '../../src/core/halls.ts'
+import { isAbbey } from '../../src/core/halls.ts'
 import { interpret } from '../../src/core/interpret.ts'
 import { writeMap } from '../../src/core/ownMap.ts'
 import { parseCityText } from '../../src/core/parse.ts'
@@ -14,7 +14,7 @@ import { band, areaOf, common, inShape } from '../../src/plan/poly.ts'
 import { widthOf } from '../../src/plan/roads.ts'
 
 const sound = (p: Plan) => { const w = weave(p); expect(faults(p)).toEqual([]); expect(flaws(p, w)).toEqual([]); return w }
-const abbeys = (p: Plan) => p.halls.filter(isPrecinct)
+const abbeys = (p: Plan) => p.halls.filter(isAbbey)
 
 describe('a big town with a monastery of its own', () => {
   const wish = { site: 'plain', population: 8000, seed: 5, epochs: 1, works: true }, p = buildPlan(readBrief(wish))
@@ -26,17 +26,17 @@ describe('a big town with a monastery of its own', () => {
     expect([inside < 1, driven < 1]).toEqual([true, true])
   })
   it('writes it down like one that was drawn, and it can be taken away', () => {
-    expect([p.brief.works, p.brief.halls!.length, placesOf(p).filter(o => o.kind === 'hall').length]).toEqual([undefined, 1, 1])
+    expect([p.brief.works, p.brief.halls!.filter(isAbbey).length, placesOf(p).filter(o => o.form !== 'barracks').filter(o => o.kind === 'hall').length]).toEqual([undefined, 1, 1])
     const q = buildPlan(settle(p))
     expect([q.halls, q.roads, q.districts]).toEqual([p.halls, p.roads, p.districts])
     const r = applyEdit(p, { do: 'remove', key: 'hall:0' })
-    expect([r.halls.length, buildPlan(settle(r)).halls.length]).toEqual([0, 0])
+    expect([abbeys(r).length, abbeys(buildPlan(settle(r))).length]).toEqual([0, 0])
   })
   it('is the same from its draft when a road pushed it aside', () => {
     const q = buildPlan(readBrief({ site: 'ford', population: 10000, seed: 5046, epochs: 2, walls: 'land', works: true })), again = buildPlan(settle(q))
-    expect([q.halls.length, again.halls, again.roads]).toEqual([1, q.halls, q.roads])
+    expect([abbeys(q).length, again.halls, again.roads]).toEqual([1, q.halls, q.roads])
   })
-  it('comes to the scene', () => { expect(interpret(parseCityText(writeMap(mapOf(p, 'Проба')), 'x')).given!.built!.map(h => h.form)).toEqual(['abbey']) })
+  it('comes to the scene', () => { expect(interpret(parseCityText(writeMap(mapOf(p, 'Проба')), 'x')).given!.built!.map(h => h.form)).toContain('abbey') })
   it('leaves other towns alone', () => {
     for (const more of [{ population: 3500 }, { works: false }, { halls: [{ at: p.halls[0]!.at, size: [60, 56], turn: p.halls[0]!.turn, form: 'abbey' }] }]) {
       const q = buildPlan(readBrief({ ...wish, ...more }))

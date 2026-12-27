@@ -117,3 +117,10 @@ The conditions of a town and the plan edits SHALL accept embankments, shipyards,
 #### Scenario: Монастырь по просьбе
 - **WHEN** чат добавляет здание с видом `abbey` без размера
 - **THEN** на плане появляется монастырь 68 × 58 м
+
+### Requirement: Военная часть в условиях чата
+Чат SHALL мочь задать рвы полем `moats` и поставить здания с видами `barracks` и `arsenal`. В ответе о плане SHALL быть длина рвов.
+
+#### Scenario: Ров по просьбе
+- **WHEN** чат меняет у города `moats` на `castle`
+- **THEN** вокруг замка появляется ров, а в ответе названа его длина

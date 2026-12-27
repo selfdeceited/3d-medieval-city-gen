@@ -8,6 +8,7 @@ import { Rng } from '../../core/random.ts'
 import { disc, frustum } from '../environment/frame.ts'
 import { abbeyOf } from '../../core/abbey.ts'
 import { drawAbbey } from './abbey.ts'
+import { drawArsenal, drawBarracks } from './military.ts'
 import { block, Brush, facade, panel, plan as spot, type Facade } from './brush.ts'
 import { drawCornerTurret, drawCupola } from './details.ts'
 import { arcade } from './fittings.ts'
@@ -39,9 +40,11 @@ function drawHall({ ring, form, seed }: HallShape, ground: Ground, o: StyleOptio
   const rng = new Rng(o.seed, IDS + seed, 20), plain = o.landmarks.masonry !== 'stone' || base.degree > 0.3, face = plain ? null : FACES[seed % FACES.length]!, top = plain ? null : ROOFS[(seed >> 1) % ROOFS.length]!
   const stone = face ? mix(base.stone, face, 0.6) : base.stone, roof = top ? mix(base.roof, top, 0.7) : base.roof
   const s: LandmarkStyle = { ...base, stone, roof, rubble: shade(stone, 0.88), cover: top ? coverFor(roof, base.wooden) : base.cover }, { min, max } = ground.range(ring)
-  const site: Site = { grand: true, kind: s.flavour, ring, clear: ring.map(() => 12), floor: max + (form === 'abbey' ? 0.35 : 0.7), low: min - 0.6, ground, rng, s, brush }
+  const site: Site = { grand: true, kind: s.flavour, ring, clear: ring.map(() => 12), floor: max + (form === 'abbey' || form === 'barracks' ? 0.35 : form === 'arsenal' ? 0.25 : 0.7), low: min - 0.6, ground, rng, s, brush }
   const house = new Mansion(site, lot, seed)
   if (form === 'abbey') { drawAbbey(site, house, abbeyOf(ring, seed), o, (r, id, front, kind, floors) => { drawHouse(building(seed + 5000 * id, r, front), ground, houseStyle(o, 90), new Brush(sink, lot.at), kind, { floors }) }); return }
+  if (form === 'barracks') { drawBarracks(site, house, seed); return }
+  if (form === 'arsenal') { drawArsenal(site, house, lot); return }
   if (form === 'great') house.great()
   else if (form === 'townhall') house.townhall()
   else house.palace(form === 'court')
@@ -129,13 +132,13 @@ export class Mansion {
     hall(site, ring, eave - 0.2, eave + 1.9, { type: 'gable', slope: 1.5, maxRise: 2 }, () => 0.12)
     if (site.s.windows) drawWindow(site.brush, g, half, eave + 0.3, { frame: shade(site.s.stone, 1.1), shutters: null, width: 0.85, height: 1.25 }, site.rng.chance(0.3))
   }
-  private lucarnes(f: Facade, eave: number, every = 7.4): void { const n = Math.floor((f.len - 5) / every); for (let i = 0; i < n; i++) this.lucarne(f, f.len / 2 + (i - (n - 1) / 2) * every, eave) }
-  private chimney(p: Pt, z0: number, z1: number): void {
+  lucarnes(f: Facade, eave: number, every = 7.4): void { const n = Math.floor((f.len - 5) / every); for (let i = 0; i < n; i++) this.lucarne(f, f.len / 2 + (i - (n - 1) / 2) * every, eave) }
+  chimney(p: Pt, z0: number, z1: number): void {
     const { brush, s } = this.site, m = brush.base('masonry'), c = shade(s.stone, 0.92)
     m.box(p, this.l.d, 0.9, 1.6, z0, z1, c, { top: true }); m.box(p, this.l.d, 1.1, 1.8, z1 - 0.35, z1 - 0.1, shade(c, 1.1), { top: true, bottom: true })
   }
   /** The great door of a front, with steps down to the ground. */
-  private door(f: Facade, x: number, width: number, height: number): void {
+  door(f: Facade, x: number, width: number, height: number): void {
     const { site } = this, p = spot(f, x, 2)
     drawPortal(site.brush, f, x, site.floor, Math.min(site.floor, site.ground.height(...p)), Math.min(width, f.len * 0.5), height, site.s.stone, site.s.wood, this.pointed)
   }

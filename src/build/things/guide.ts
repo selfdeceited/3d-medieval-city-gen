@@ -67,10 +67,10 @@ export class Guide {
     this.city = city
     this.ways = ways
     const b = (this.box = ways.box), cell = (this.cell = Math.max(2.5, Math.max(b.w, b.h) / MOST_CELLS)), nx = (this.nx = Math.ceil(b.w / cell)), ny = (this.ny = Math.ceil(b.h / cell))
-    const cost = (this.cost = new Uint8Array(nx * ny)), quarter = cell / 4, { ponds } = obstaclesOf(city)
+    const cost = (this.cost = new Uint8Array(nx * ny)), quarter = cell / 4, water = obstaclesOf(city)
     for (let k = 0; k < cost.length; k++) {
       const [x, y] = this.middle(k), spots: Pt[] = [[x, y], [x - quarter, y - quarter], [x + quarter, y - quarter], [x + quarter, y + quarter], [x - quarter, y + quarter]], open = spots.filter(p => ways.toHouse(p) > 0.4)
-      if (open.length && ground.shore(x, y) > 0 && !ponds.find([x, y])) cost[k] = open.some(p => ways.street(p) > 0 || ways.toRoad(p) < 4) ? STREET : OPEN
+      if (open.length && ground.shore(x, y) > 0 && !water.still([x, y])) cost[k] = open.some(p => ways.street(p) > 0 || ways.toRoad(p) < 4) ? STREET : OPEN
     }
     // Bridges, piers and breakwaters lead over the water, walls stop everybody.
     for (const l of [...city.bridges.map(b => ({ pts: b.path, r: b.width / 2 })), ...city.planks.map(p => ({ pts: p.pts, r: p.width / 2 })), ...city.piers.map(p => ({ pts: p.pts, r: p.width / 2 })), ...(city.given?.moles ?? []).map(m => ({ pts: m.pts, r: m.width / 2 }))]) this.along(l.pts, Math.max(l.r, cell * 0.6), k => { cost[k] = STREET })

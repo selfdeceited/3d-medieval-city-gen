@@ -1,4 +1,5 @@
 import type { City } from './city.ts'
+import { Cuts, reachesOf } from './cuts.ts'
 import { bounds, inWater, SegmentIndex, type Pt, type Ring } from './geom.ts'
 import { FADE, raiseLand, type Pool } from './land.ts'
 import type { StyleOptions } from './options.ts'
@@ -63,6 +64,8 @@ export class Ground {
 
   readonly treeline: number
   readonly pools: Pool[]
+  /** Ditches; null without any. */
+  readonly cuts: Cuts | null
 
   constructor(city: City, grid: GroundGrid, options: Pick<StyleOptions, 'land' | 'environment'>) {
     this.grid = grid
@@ -70,6 +73,8 @@ export class Ground {
     this.heights = heights
     this.treeline = treeline
     this.pools = pools
+    const moats = city.given?.moats, bare = (x: number, y: number) => this.bare(x, y)
+    this.cuts = moats?.length ? new Cuts(grid, reachesOf(moats, bare)) : null
   }
 
   /** Steepness: metres of rise per metre. */
@@ -79,6 +84,13 @@ export class Ground {
   }
 
   height(x: number, y: number): number {
+    if (!this.cuts) return this.bare(x, y)
+    const { x0, y0, cell, nx, ny } = this.grid, k = Math.floor(Math.max(0, Math.min(ny - 1.001, (y - y0) / cell))) * nx + Math.floor(Math.max(0, Math.min(nx - 1.001, (x - x0) / cell))), z = this.bare(x, y)
+    return this.cuts.marks[k] ? this.cuts.floor(k, x, y, z) : z
+  }
+
+  /** The land before anybody dug ditches in it. */
+  bare(x: number, y: number): number {
     const { x0, y0, cell, nx, ny } = this.grid
     const fx = Math.max(0, Math.min(nx - 1.001, (x - x0) / cell)), fy = Math.max(0, Math.min(ny - 1.001, (y - y0) / cell))
     const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, k = j * nx + i, h = this.heights

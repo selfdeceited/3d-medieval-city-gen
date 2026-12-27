@@ -1,10 +1,10 @@
 import { GREENS, type GreenKind } from '../core/city.ts'
 import { centroid, dist, pointInRing, type Pt } from '../core/geom.ts'
-import { ABBEY, type HallForm } from '../core/halls.ts'
+import { leastOf, sizeOf, type HallForm } from '../core/halls.ts'
 import type { Ward } from '../core/wards.ts'
 import { describeIssue } from './anchors.ts'
 import { ownAvenues } from './avenues.ts'
-import { BriefError, hectares, MOST, NUCLEI, readBrief, type Brief, type Canal, type Crossing, type HallWish, type Hill, type Isle, type NucleusKind, type Pin, type Pinned, type Stream, type Walls, type Way } from './brief.ts'
+import { BriefError, hectares, MOST, NUCLEI, readBrief, type Brief, type Canal, type Crossing, type HallWish, type Moats, type Hill, type Isle, type NucleusKind, type Pin, type Pinned, type Stream, type Walls, type Way } from './brief.ts'
 import { districtAt, heartOf } from './districts.ts'
 import { buildPlan, type Plan } from './plan.ts'
 import { areaOf, common, crossings, simplify, soften, walkLine } from './poly.ts'
@@ -56,7 +56,7 @@ export type Edit =
   | { do: 'remove'; key: string }
   | { do: 'set'; key: string; to: Change }
   /** The town itself, on the same land. */
-  | { do: 'town'; to: { population?: number; epochs?: number; walls?: Walls; core?: Brief['core']; density?: number; houses?: number; lanes?: number; /** Metres between bridges over canals. */ spans?: number } }
+  | { do: 'town'; to: { population?: number; epochs?: number; walls?: Walls; moats?: Moats; core?: Brief['core']; density?: number; houses?: number; lanes?: number; /** Metres between bridges over canals. */ spans?: number } }
 
 /** An edit that makes no sense or leaves something without a place. */
 export class EditError extends Error {}
@@ -66,11 +66,11 @@ const usual = (kind: NucleusKind) => NUCLEI.find(([k]) => k === kind)![1]
 
 /** Writes down everything the generator chose. The new brief gives exactly the same plan, and one place can then change without the others. */
 export function settle({ brief, site, anchors, axis, harbours, halls: all }: Plan): Brief {
-  const { site: preset, facing, population, epochs, walls, seed, sea, river, relief, springs, widths, hills, rivers, canals, seas, isles, core, density, houses, lanes, areas, spans, bridges, ways, avenues, outline, squares, greens, ponds, marshes, wharves, moles, ferries, embankments, docks, forts, chains } = brief, { market, castle, nuclei, entries } = anchors
+  const { site: preset, facing, population, epochs, walls, seed, sea, river, relief, springs, widths, hills, rivers, canals, seas, isles, core, density, houses, lanes, areas, spans, bridges, ways, avenues, outline, squares, greens, ponds, marshes, wharves, moles, ferries, embankments, docks, forts, chains, moats } = brief, { market, castle, nuclei, entries } = anchors
   // A building that had to go aside stays where it stands, and as it stands.
   const halls = brief.halls?.map((h, i) => { const now = all.find(o => o.wish === i); return now && dist(now.at, h.at) > 0.01 ? { ...h, at: now.at, turn: now.turn } : h })
   return readBrief({
-    site: preset, facing, population, epochs, walls, seed, sea, river, relief, springs, widths, hills, rivers, canals, seas, core, density, houses, lanes, areas, spans, bridges, ways, avenues, outline, squares, halls, greens, ponds, marshes, wharves, moles, ferries, embankments, docks, forts, chains, castle: !!castle, harbour: anchors.harbours.length > 0, hand: site.hand, ground: site.ground, axis, roomy: site.roomy || undefined, entries: Math.max(1, Math.min(6, entries.length)),
+    site: preset, facing, population, epochs, walls, seed, sea, river, relief, springs, widths, hills, rivers, canals, seas, core, density, houses, lanes, areas, spans, bridges, ways, avenues, outline, squares, halls, greens, ponds, marshes, wharves, moles, ferries, embankments, docks, forts, chains, moats, castle: !!castle, harbour: anchors.harbours.length > 0, hand: site.hand, ground: site.ground, axis, roomy: site.roomy || undefined, entries: Math.max(1, Math.min(6, entries.length)),
     nuclei: nuclei.map((n, i) => ({ kind: n.kind, id: n.id, stage: n.stage, share: n.share, ...(i ? { at: n.at } : {}), ...(n.open ? { open: true } : {}), ...(n.name === usual(n.kind) ? {} : { name: n.name }) })),
     ...(isles || site.isles.length ? { isles: site.isles.map(islandOf) } : {}),
     // A harbour without landing stages still draws the town to the shore, but nobody asked for it.
@@ -369,11 +369,11 @@ function change(p: Plan, e: Edit, b: Brief): unknown {
   }
   if (what === 'hall' || (e.do === 'add' && e.kind === 'hall')) {
     const halls = (b.halls ?? []).map(h => ({ ...h })), only = (to: object) => { const odd = Object.keys(to).find(o => !['size', 'turn', 'model', 'form', 'name'].includes(o)); if (odd) throw new EditError(`У здания нет свойства ${odd}. Есть: size, turn, model, form, name.`) }
-    const dressed = (h: HallWish, to: HallSet): HallWish => { only(to); const { turn, model, form, ...rest } = { ...h, ...to }; if (form === 'abbey' && !to.size && !model && Math.min(...rest.size) < ABBEY.least) rest.size = ABBEY.size; return { ...rest, ...(form ? { form } : {}), ...(turn === null || turn === undefined ? {} : { turn }), ...(model ? { model } : {}) } }
+    const dressed = (h: HallWish, to: HallSet): HallWish => { only(to); const { turn, model, form, ...rest } = { ...h, ...to }; if (form && !to.size && !model && Math.min(...rest.size) < leastOf(form)) rest.size = sizeOf(form); return { ...rest, ...(form ? { form } : {}), ...(turn === null || turn === undefined ? {} : { turn }), ...(model ? { model } : {}) } }
     if (e.do === 'add') {
       if (!e.at) throw new EditError('Нужно место: at.')
       limit(halls.length, MOST.halls, 'зданий')
-      return { ...b, halls: [...halls, dressed({ at: e.at, size: [24, 32] }, e.hall ?? {})] }
+      return { ...b, halls: [...halls, dressed({ at: e.at, size: sizeOf(e.hall?.form) }, e.hall ?? {})] }
     }
     const old = halls[i] ?? lost()
     if (e.do === 'remove') halls.splice(i, 1)

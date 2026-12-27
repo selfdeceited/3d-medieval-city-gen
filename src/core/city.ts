@@ -1,3 +1,4 @@
+import type { Moat } from './cuts.ts'
 import type { Box, Pt, Ring } from './geom.ts'
 import type { HallShape } from './halls.ts'
 import type { LandPatch } from './site.ts'
@@ -66,6 +67,8 @@ export interface Given {
   marshes?: Ring[]
   /** Roads that cross it on a bank of stone. */
   dykes?: Line[]
+  /** Ditches with water, or dry ones on a slope. */
+  moats?: Moat[]
   /** Breakwaters: banks of stone in the water. */
   moles?: Line[]
   /** Embankments: walls of stone along a shore, with the water to the right and this much paving behind. */
@@ -152,7 +155,8 @@ export interface Bridge {
   /** Centre line of the deck from bank to bank, on dry land at both ends. */
   path: readonly Pt[]
   width: number
-  kind: 'road' | 'foot'
+  /** `draw`: over a ditch, with a leaf that is pulled up; the path begins outside. */
+  kind: 'road' | 'foot' | 'draw'
 }
 
 export interface City extends RawCity {

@@ -11,7 +11,7 @@ import { doubts, footOf, measure, ModelError, type Model } from '../core/models.
 import { modelOf } from '../core/things.ts'
 import { WARD_TITLES } from '../core/wards.ts'
 import type { LooseEdit, Where } from '../plan/batch.ts'
-import { ABBEY } from '../core/halls.ts'
+import { sizeOf, type HallForm } from '../core/halls.ts'
 import { BriefError, readBrief, SIDES, type Brief } from '../plan/brief.ts'
 import type { Report } from '../plan/report.ts'
 import { TOWNS } from '../plan/towns.ts'
@@ -51,7 +51,7 @@ const text = (t: string): CallToolResult => ({ content: [{ type: 'text', text: t
 const image = (data: string, mimeType = 'image/jpeg') => ({ type: 'image' as const, data, mimeType })
 
 function facts({ facts: f }: Report): string {
-  return `${n(f.population)} жителей, ${n(f.hectares, 1)} га, домов ${n(f.houses)}, районов ${f.districts}, ${f.wall ? `стена ${n(f.wall / 1000, 1)} км, ворот ${f.gates}` : 'без стен'}, под домами ${n(f.built * 100)}% земли кварталов${f.causeway ? `, дамбы через болото ${n(f.causeway / 1000, 1)} км` : ''}${f.jetties !== undefined ? `, причалов ${f.jetties}` : ''}`
+  return `${n(f.population)} жителей, ${n(f.hectares, 1)} га, домов ${n(f.houses)}, районов ${f.districts}, ${f.wall ? `стена ${n(f.wall / 1000, 1)} км, ворот ${f.gates}` : 'без стен'}, под домами ${n(f.built * 100)}% земли кварталов${f.moat ? `, рвов ${n(f.moat / 1000, 1)} км` : ''}${f.causeway ? `, дамбы через болото ${n(f.causeway / 1000, 1)} км` : ''}${f.jetties !== undefined ? `, причалов ${f.jetties}` : ''}`
 }
 const issues = (r: Report): string => (r.issues.length ? `Не выполнено: ${r.issues.map(i => i.text).join(' ')}` : 'Все условия выполнены.')
 const links = (base: string, id: string) => `План: ${base}/plan.html?town=${id}\n3D: ${base}/#town=${id}`
@@ -148,7 +148,7 @@ export function assistantServer({ towns, tabs, models, sources, picture: draw }:
     }),
   }, guarded(async ({ name, conditions: given, variants, like, without, seed, sources: from, idea, look }) => {
     if (from) await sources.read(from)
-    if (given.halls) given = { ...given, halls: await Promise.all(given.halls.map(async h => ({ size: (h.form === 'abbey' ? [...ABBEY.size] : [24, 32]) as [number, number], ...await fitted(h) }))) }
+    if (given.halls) given = { ...given, halls: await Promise.all(given.halls.map(async h => ({ size: [...sizeOf(h.form as HallForm | undefined)] as [number, number], ...await fitted(h) }))) }
     const origin = { ...(from ? { sources: from } : {}), ...(idea ? { idea } : {}), ...(look ? { look: await fullLook(look as TownLook) } : {}) }
     let start: Partial<Brief> = {}
     if (like) {

@@ -1,5 +1,5 @@
 import { add, dist, lineDistance, type Pt, type Ring } from '../core/geom.ts'
-import { isPrecinct } from '../core/halls.ts'
+import { isAbbey } from '../core/halls.ts'
 import { Rng } from '../core/random.ts'
 import type { Anchors } from './anchors.ts'
 import { WORKS, type Brief, type HallWish } from './brief.ts'
@@ -11,7 +11,7 @@ const OWN = /монаст|аббат|обител|скит|лавр|abbey|priory
 /** Monasteries that a town gets by itself: at the places that grew around one, otherwise towards the edge of a big town. Their churches look west when the land lets them, so that the altar is in the east. */
 export function pickAbbeys(site: Site, brief: Brief, { market, nuclei, castle, harbours, entries }: Anchors, fort: Ring | null): HallWish[] {
   const n = brief.population
-  if (n < WORKS.abbey || brief.outline || brief.halls?.some(isPrecinct)) return []
+  if (n < WORKS.abbey || brief.outline || brief.halls?.some(isAbbey)) return []
   const g = site.grid, r = new Rng(brief.seed, 41), t = Math.max(0, Math.min(1, Math.log10(n / WORKS.abbey))), size = [Math.round(62 + 34 * t), Math.round(54 + 32 * t)] as const, reach = Math.hypot(...size) / 2, home = site.parts[g.near(market)], out: HallWish[] = []
   const lean = r.range(-14, 14), roads = entries.map(e => [e, market])
   const fit = (at: Pt, roots: boolean): number | null => {
