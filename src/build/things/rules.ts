@@ -1,10 +1,10 @@
-import { isThing, type ThingKind } from '../../core/things.ts'
+import { isUsualThing, type UsualKind } from '../../core/things.ts'
 import type { Kind } from '../../core/trades.ts'
 import type { Ward } from '../../core/wards.ts'
 
 /** Where at a building: before the door, in the yard behind, or along any wall. */
 export type Zone = 'front' | 'yard' | 'wall'
-export interface Rule { zone: Zone; kinds: ThingKind[]; mean: number }
+export interface Rule { zone: Zone; kinds: UsualKind[]; mean: number }
 
 /** "front: table 1.3, barrel .9; yard: vat|tub 2": usual number of every thing; `a|b` picks one of them each time. */
 export function rules(text: string): Rule[] {
@@ -12,7 +12,7 @@ export function rules(text: string): Rule[] {
     const [zone, list] = part.split(':') as [string, string]
     return list.split(',').map((item): Rule => {
       const [names, mean] = item.trim().split(' ') as [string, string], kinds = names.split('|')
-      if (!kinds.every(isThing) || !(Number(mean) > 0)) throw new Error(`bad rule: ${item}`)
+      if (!kinds.every(isUsualThing) || !(Number(mean) > 0)) throw new Error(`bad rule: ${item}`)
       return { zone: zone.trim() as Zone, kinds, mean: Number(mean) }
     })
   })

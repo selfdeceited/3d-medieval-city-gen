@@ -37,6 +37,9 @@ export class Tabs {
   /** Tells the plan pages that a town is another one now. */
   changed(town: string): void { for (const c of this.clients.values()) if (c.page === 'plan') this.send(c, 'town', { id: town }) }
 
+  /** Tells the 3D pages that the library of own models is another one now. */
+  library(): void { for (const c of this.clients.values()) if (c.page === 'scene') this.send(c, 'models', {}) }
+
   handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     if (req.method === 'GET') {
       const foreign = rejectSite(req.headers), q = new URL(req.url ?? '/', 'http://localhost').searchParams, tab = q.get('tab') ?? '', page = q.get('page')

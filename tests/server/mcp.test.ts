@@ -7,6 +7,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Report } from '../../src/plan/report.ts'
 import { assistantRoutes, shifted } from '../../src/server/mcp.ts'
+import { Models } from '../../src/server/models.ts'
 import { Tabs } from '../../src/server/tab.ts'
 import { Towns } from '../../src/server/towns.ts'
 import type { Frame } from '../../src/server/pictures.ts'
@@ -14,7 +15,7 @@ import type { Frame } from '../../src/server/pictures.ts'
 let folder: string, server: Server, base: string, client: Client, frames: readonly Frame[] = []
 beforeAll(async () => {
   folder = await mkdtemp(join(tmpdir(), 'towns-'))
-  const routes = assistantRoutes({ towns: new Towns(folder), tabs: new Tabs(), picture: async f => { frames = f; return Buffer.from('jpeg') } })
+  const routes = assistantRoutes({ towns: new Towns(folder), tabs: new Tabs(), models: new Models(join(folder, 'models')), picture: async f => { frames = f; return Buffer.from('jpeg') } })
   server = createServer((q, r) => { const path = Object.keys(routes).find(p => q.url!.startsWith(p)); if (path) void routes[path]!(q, r); else r.end() })
   await new Promise<void>(ok => server.listen(0, '127.0.0.1', ok))
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
@@ -190,5 +191,53 @@ describe('access', () => {
       expect((await send(path, { ...json, 'Sec-Fetch-Site': 'cross-site' }, method)).status).toBe(403)
     }
     expect((await send(path, { 'Content-Type': 'text/plain' }, '{}')).status).toBe(403)
+  })
+})
+
+describe('own models through MCP', () => {
+  const parts = [{ shape: 'tube', name: 'столб', radius: 0.1, high: 3 }, { shape: 'box', at: [0, 0, 3], size: [0.3, 0.3, 0.4], skin: 'lamp' }]
+  let id = ''
+  it('makes a model, shows it and keeps it', async () => {
+    const r = await call('make_model', { name: 'Street Lamp', title: 'Фонарь', sort: 'thing', parts })
+    expect(r).toMatchObject({ bad: false, pictures: 1 })
+    id = /^(street-lamp-\w{4}) «Фонарь»/.exec(r.text)![1]!
+    expect(r.text).toContain('высота 3,4 м')
+    expect((await call('list_models')).text).toContain(id)
+    expect((await call('look_at_models', { models: [id] })).text).toContain('2  {"shape":"box"')
+    const png = await fetch(`${base}/api/models/picture?id=${id}`)
+    expect([png.status, png.headers.get('content-type')]).toEqual([200, 'image/png'])
+    expect((await (await fetch(`${base}/api/models`)).json() as { models: unknown[] }).models).toHaveLength(1)
+  })
+  it('says which part is wrong and saves nothing', async () => {
+    const r = await call('make_model', { name: 'x', title: 'x', sort: 'thing', parts: [...parts, { shape: 'box' }] })
+    expect(r).toMatchObject({ bad: true })
+    expect(r.text).toContain('Деталь 3 (box): нет поля size')
+    expect((await call('make_model', { name: 'x', title: 'x', sort: 'thing', parts: [{ shape: 'eval', code: '1' }] })).bad).toBe(true)
+    expect(await new Models(join(folder, 'models')).ids()).toEqual([id])
+  })
+  it('changes single parts, all or none, and goes back', async () => {
+    const now = () => new Models(join(folder, 'models')).get(id), was = await now()
+    expect((await call('change_model', { model: id, parts: [{ do: 'remove', number: 1 }, { do: 'set', number: 9, to: { radius: 1 } }] })).text).toContain('Детали 9 нет')
+    expect(await now()).toEqual(was)
+    const r = await call('change_model', { model: id, parts: [{ do: 'remove', number: 1 }, { do: 'set', number: 2, to: { colour: '#ff0000' } }, { do: 'add', part: { shape: 'crate' } }] })
+    expect(r.text).toContain('висят в воздухе детали: 1 (box)')
+    expect((await now()).parts).toEqual([{ ...parts[1], colour: '#ff0000' }, { shape: 'crate' }])
+    await call('change_model', { model: id, back: true })
+    expect(await now()).toEqual(was)
+  })
+  it('sends the models that a change names along with it', async () => {
+    let got: { change?: { models?: object } } = {}
+    const p = await page('models-tab-1', ask => { got = ask as typeof got; return { text: 'готово' } })
+    await expect.poll(async () => (await call('editor_state')).bad).toBe(false)
+    await call('change_editor', { swaps: [{ kind: 'lamp', model: id }], houses: [{ house: 1, set: { model: 'from-a-file' } }], picture: false })
+    expect(Object.keys(got.change!.models!)).toEqual([id])
+    p.close()
+  })
+  it('keeps a model of a file under its number and stays in its folder', async () => {
+    const post = (body: object) => fetch(`${base}/api/models`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    expect((await post({ id: 'came-with-a-file', title: 'Ящик', sort: 'thing', parts: [{ shape: 'crate' }] })).status).toBe(200)
+    expect((await post({ id: '../../x', title: 'Ящик', sort: 'thing', parts: [{ shape: 'crate' }] })).status).toBe(400)
+    expect((await fetch(`${base}/api/models/picture?id=..%2F..%2Ft1`)).status).toBe(400)
+    expect((await call('remove_model', { model: 'came-with-a-file' })).text).toContain('удалена')
   })
 })

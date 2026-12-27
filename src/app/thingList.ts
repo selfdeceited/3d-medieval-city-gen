@@ -1,5 +1,6 @@
 import type { Edits } from '../core/edits.ts'
-import { MOST_THINGS, THING_GROUPS, THING_KINDS, THINGS, type Thing, type ThingGroup, type ThingKind } from '../core/things.ts'
+import type { Model } from '../core/models.ts'
+import { MOST_THINGS, ownKind, thing, THING_GROUPS, THING_KINDS, THINGS, type Thing, type ThingGroup, type ThingKind } from '../core/things.ts'
 import { el } from './form.ts'
 
 export interface ListSource {
@@ -14,8 +15,20 @@ export interface ListSource {
 }
 
 /** All kinds sorted into groups, for a choice. */
-export function thingChoice(label: string): HTMLSelectElement {
-  return el('select', { ariaLabel: label }, ...(Object.keys(THING_GROUPS) as ThingGroup[]).map(g => el('optgroup', { label: THING_GROUPS[g] }, ...THING_KINDS.filter(k => THINGS[k].group === g).map(k => el('option', { value: k }, THINGS[k].title)))))
+export function thingChoice(label: string, own = true): HTMLSelectElement {
+  const s = el('select', { ariaLabel: label }, ...(Object.keys(THING_GROUPS) as ThingGroup[]).map(g => el('optgroup', { label: THING_GROUPS[g] }, ...THING_KINDS.filter(k => THINGS[k].group === g).map(k => el('option', { value: k }, THINGS[k].title)))))
+  if (own) { const mine = el('optgroup', { label: 'Свои модели', hidden: true }); s.prepend(mine); choices.push([s, mine]) }
+  return s
+}
+const choices: [HTMLSelectElement, HTMLOptGroupElement][] = []
+/** Shows the own models in all choices of things. */
+export function ownChoices(models: readonly Model[]): void {
+  for (const [s, mine] of choices) {
+    const now = s.value
+    mine.replaceChildren(...models.map(m => el('option', { value: ownKind(m.id) }, m.title)))
+    mine.hidden = !models.length
+    s.value = now
+  }
 }
 const same = (a: Thing, b: Thing) => a.kind === b.kind && Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) < 0.01
 const plain = ({ kind, x, y, turn, v, up }: Thing): Thing => ({ kind, x, y, turn, v, ...(up === undefined ? {} : { up }) })
@@ -42,7 +55,7 @@ export class ThingList {
     this.swap.onchange = () => this.alter(t => ({ ...t, kind: this.swap.value as ThingKind }))
     this.tools = el('div', { className: 'thing-tools' },
       act('Влево', () => this.alter(t => ({ ...t, turn: t.turn + Math.PI / 8 }))), act('Вправо', () => this.alter(t => ({ ...t, turn: t.turn - Math.PI / 8 }))),
-      act('Передвинуть', t => source.point(t.kind, to => { this.select(t); this.alter(o => { const { up: _, ...rest } = o; return { ...rest, x: to.x, y: to.y, ...(to.up === undefined ? {} : { up: to.up }) } }) })),
+      act('Передвинуть', t => source.point(t.kind, to => { this.select(t); this.alter(o => { const { up: _, ...rest } = o; return { ...rest, x: to.x, y: to.y, ...(thing(t.kind).model?.sort === 'building' ? { turn: to.turn } : {}), ...(to.up === undefined ? {} : { up: to.up }) } }) })),
       act('Убрать', () => this.remove()), el('label', { className: 'choice' }, 'Заменить на', this.swap))
     this.kind.value = 'barrel'
     this.root.append(this.note, this.rows, el('div', { className: 'thing-add' }, el('label', { className: 'choice' }, 'Что поставить', this.kind), this.add), el('div', { className: 'thing-all' }, this.clear, this.back))
@@ -56,7 +69,7 @@ export class ThingList {
     const edited = place in this.source.edits().places, focused = this.rows.contains(document.activeElement) ? [...this.rows.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement) : -1
     this.note.textContent = edited ? 'Место изменено вручную: общие настройки предметов его не трогают.' : this.items.length ? 'Щёлкните предмет в списке или в городе.' : 'Здесь ничего не стоит.'
     // The tools stay open below the selected row; an open choice must not be torn out of the page.
-    const rows = this.items.map(t => { const b = el('button', { type: 'button', onclick: () => { this.select(t === this.selected ? null : t, true) } }, THINGS[t.kind].title); b.setAttribute('aria-pressed', String(t === this.selected)); return b })
+    const rows = this.items.map(t => { const b = el('button', { type: 'button', onclick: () => { this.select(t === this.selected ? null : t, true) } }, thing(t.kind).title); b.setAttribute('aria-pressed', String(t === this.selected)); return b })
     const at = this.selected ? this.items.indexOf(this.selected) : -1, tool = this.tools.contains(document.activeElement) ? document.activeElement as HTMLElement : null
     if (at >= 0) this.swap.value = this.selected!.kind
     this.rows.replaceChildren(...rows.slice(0, at + 1), ...(at >= 0 ? [this.tools] : []), ...rows.slice(at + 1))

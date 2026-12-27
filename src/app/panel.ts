@@ -108,6 +108,8 @@ export interface PanelActions extends ThingActions {
   dropEdits: () => void
   /** Starts repairing the land by hand. */
   mendLand: () => void
+  /** The list of own models. */
+  own: HTMLElement
 }
 export interface Panel {
   /** A city without a citadel has no castle hill. */
@@ -181,6 +183,7 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
     editLine,
     ...GROUPS.map(g => el('details', { open: g.open ?? false }, el('summary', {}, g.title), el('div', {}, ...g.controls.map(c => form.control(c)), ...(extra[g.id ?? '']?.() ?? [])))),
   )
+  root.append(el('details', { id: 'own' }, el('summary', {}, 'Свои модели'), act.own))
   root.append(el('details', { id: 'graphics' }, el('summary', {}, 'Графика'), el('div', {}, el('div', { className: 'presets', role: 'group', ariaLabel: 'Качество графики' }, ...levels), levelHint, ...graphicsRows, el('p', { className: 'note' }, 'Хранится на этом компьютере, а не в файле города.'))))
   refresh()
   showGraphics()
@@ -198,10 +201,10 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
       if (focused) found.querySelector<HTMLElement>(`[data-kind=${focused}]`)?.focus()
     },
     edits: e => {
-      const { houses, districts, places, streets, site } = countEdits(e)
+      const { houses, districts, places, streets, site, swaps } = countEdits(e)
       things.edits(e)
-      editText.textContent = `Изменено: ${[houses ? plural(houses, 'здание', 'здания', 'зданий') : '', districts ? plural(districts, 'квартал', 'квартала', 'кварталов') : '', places ? `предметы в ${plural(places, 'месте', 'местах', 'местах')}` : '', streets ? `улицы: ${plural(streets, 'правка', 'правки', 'правок')}` : '', site ? `место: ${plural(site, 'правка', 'правки', 'правок')}` : ''].filter(Boolean).join(', ')}`
-      editLine.hidden = !houses && !districts && !places && !streets && !site
+      editText.textContent = `Изменено: ${[houses ? plural(houses, 'здание', 'здания', 'зданий') : '', districts ? plural(districts, 'квартал', 'квартала', 'кварталов') : '', places ? `предметы в ${plural(places, 'месте', 'местах', 'местах')}` : '', streets ? `улицы: ${plural(streets, 'правка', 'правки', 'правок')}` : '', site ? `место: ${plural(site, 'правка', 'правки', 'правок')}` : '', swaps ? `замены предметов: ${swaps}` : ''].filter(Boolean).join(', ')}`
+      editLine.hidden = !houses && !districts && !places && !streets && !site && !swaps
     },
   }
 }

@@ -1,6 +1,6 @@
 import type { Edits } from '../core/edits.ts'
 import { CHOICES, defaultOptions, type StyleOptions } from '../core/options.ts'
-import { THING_GROUPS, THING_KINDS, THINGS, type ThingGroup, type ThingKind } from '../core/things.ts'
+import { thing, THING_GROUPS, THING_KINDS, THINGS, type ThingGroup, type ThingKind, type UsualKind } from '../core/things.ts'
 import { el, factor, plural, type Form } from './form.ts'
 import { thingChoice } from './thingList.ts'
 
@@ -21,7 +21,7 @@ const MOST_PLACES = 40
 /** Settings of all things: how many in the whole city, by group and by kind. */
 export function thingPanel(form: Form, things: () => StyleOptions['things'], changed: () => void, act: ThingActions): ThingPanel {
   const counters = new Map<ThingKind, HTMLButtonElement>(), totals = new Map<ThingGroup, HTMLElement>(), whole = el('p', { className: 'note' })
-  const set = (kinds: readonly ThingKind[], v: number) => { for (const k of kinds) things().kinds[k] = v; form.refresh(); changed() }
+  const set = (kinds: readonly UsualKind[], v: number) => { for (const k of kinds) things().kinds[k] = v; form.refresh(); changed() }
   const button = (text: string, onclick: () => void) => el('button', { type: 'button', onclick }, text)
   const groups = (Object.keys(THING_GROUPS) as ThingGroup[]).map(g => {
     const kinds = THING_KINDS.filter(k => THINGS[k].group === g), total = el('span')
@@ -48,7 +48,7 @@ export function thingPanel(form: Form, things: () => StyleOptions['things'], cha
     ],
     count: n => {
       whole.textContent = `Сейчас в городе: ${plural([...n.values()].reduce((a, b) => a + b, 0), 'предмет', 'предмета', 'предметов')}`
-      for (const [k, b] of counters) { const c = n.get(k) ?? 0; b.textContent = String(c); b.disabled = !c; b.title = c ? 'Перейти к следующему' : 'Сейчас таких нет'; b.ariaLabel = `${THINGS[k].title}: ${c}, перейти к следующему` }
+      for (const [k, b] of counters) { const c = n.get(k) ?? 0; b.textContent = String(c); b.disabled = !c; b.title = c ? 'Перейти к следующему' : 'Сейчас таких нет'; b.ariaLabel = `${thing(k).title}: ${c}, перейти к следующему` }
       for (const [g, s] of totals) s.textContent = String(THING_KINDS.reduce((sum, k) => sum + (THINGS[k].group === g ? n.get(k) ?? 0 : 0), 0))
     },
     edits: e => {

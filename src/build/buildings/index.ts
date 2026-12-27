@@ -3,7 +3,9 @@ import { districtLook, kindsOf, noEdits, wardIn, type Edits } from '../../core/e
 import type { Ground } from '../../core/ground.ts'
 import type { MeshSink } from '../../core/mesh.ts'
 import type { StyleOptions } from '../../core/options.ts'
+import { ownKind, thing } from '../../core/things.ts'
 import { isLandmark, type Kind } from '../../core/trades.ts'
+import { drawModelHouse } from '../models/house.ts'
 import { Brush } from './brush.ts'
 import { drawHouse, houseStyle, type HouseFact, type HouseStyle } from './house.ts'
 import { roomBefore } from './stoop.ts'
@@ -25,7 +27,8 @@ export function buildBuildings(city: City, ground: Ground, options: StyleOptions
   const room = roomBefore(city)
   for (const h of city.houses) {
     if (h.gone || (only && !only(h.id))) continue
-    const kind = kinds[h.id] ?? h.role, brush = new Brush(isLandmark(kind) ? grand : sink, h.centre), edit = edits.houses[h.id]
+    const kind = kinds[h.id] ?? h.role, brush = new Brush(isLandmark(kind) ? grand : sink, h.centre), edit = edits.houses[h.id], own = edit?.model ? thing(ownKind(edit.model)).model : undefined
+    if (own) { facts.set(h.id, drawModelHouse(h, ground, own, brush, kind)); continue }
     facts.set(h.id, isLandmark(kind) ? drawLandmark(h, ground, landmarkStyle(options, degreeOf(h)), brush, kind, edit) : drawHouse(h, ground, styleOf(h.district), brush, kind, edit, room))
   }
   return facts

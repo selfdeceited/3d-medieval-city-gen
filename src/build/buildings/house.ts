@@ -86,7 +86,7 @@ export function entrance(ring: Ring, entry: Doorway | null, ground: Ground, room
 }
 
 /** What the interface shows about a finished building. */
-export interface HouseFact { kind: Kind; floors: number; walls: WallKind; roof: RoofType; cover: RoofCover; openings?: Openings; gables?: Gables; fantasy?: number; wallColour: string; roofColour: string; smoke?: V3 }
+export interface HouseFact { kind: Kind; floors: number; walls: WallKind; roof: RoofType; cover: RoofCover; openings?: Openings; gables?: Gables; fantasy?: number; wallColour: string; roofColour: string; smoke?: V3; /** An own model stands here; `tight` when the plot is too small for it. */ model?: { id: string; title: string; scale: number; tight: boolean } }
 
 export const hex = (c: Rgb): string => '#' + c.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('')
 

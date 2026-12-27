@@ -69,7 +69,7 @@ describe('messages from the editor', () => {
     try { await events(await post({ text: 'смотри @C:/secret.txt' })) } finally { delete process.env.CLAUDECODE }
     const [{ args, text, cwd, ours }] = await calls() as [Awaited<ReturnType<typeof calls>>[number]], after = (k: string) => args[args.indexOf(k) + 1]
     expect(args).toEqual(expect.arrayContaining(['--restricted', '--strict-mcp-config', '--disable-slash-commands']))
-    expect([after('--tools'), after('--allowedTools'), after('--disallowedTools'), after('--permission-mode')]).toEqual(['', 'mcp__city', 'mcp__city__remove_town', 'dontAsk'])
+    expect([after('--tools'), after('--allowedTools'), after('--disallowedTools'), after('--permission-mode')]).toEqual(['', 'mcp__city', 'mcp__city__remove_town,mcp__city__remove_model', 'dontAsk'])
     // The commands of this conversation go to the page where it was written.
     expect(JSON.parse(after('--mcp-config')!)).toEqual({ mcpServers: { city: { type: 'http', url: `${base}/mcp?tab=tab-12345` } } })
     expect(text).toContain('Открыт t1')

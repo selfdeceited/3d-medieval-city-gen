@@ -5,7 +5,7 @@ import { CHOICES, PRESETS } from '../core/options.ts'
 import type { EditorAnswer, EditorAsk, Spot } from '../core/remote.ts'
 import { optionTable, restyle, RestyleError, withPreset, type Look, type Restyle, type Scope } from '../core/restyle.ts'
 import { standing } from '../core/relay.ts'
-import { houseOf, thing, type Thing } from '../core/things.ts'
+import { houseOf, ownKind, thing, type Thing } from '../core/things.ts'
 import { KINDS, type Kind } from '../core/trades.ts'
 import { WARD_TITLES } from '../core/wards.ts'
 import type { Source } from './cities.ts'
@@ -26,6 +26,8 @@ export interface RemoteHost {
   /** Ends a walk, the photo mode and a wait for a click. */
   free: () => void
   blocked: (kind: string, at: Pt) => string | null
+  /** The library of own models changed. */
+  library: () => void
   /** Tells the user what was done from outside. */
   tell: (text: string) => void
 }
@@ -43,7 +45,7 @@ export class Remote {
 
   constructor(host: RemoteHost) {
     this.host = host
-    const say = link('scene', { ask: ({ id, ask }: { id: number; ask: EditorAsk }) => { this.line = this.line.then(async () => say({ id, answer: await this.answer(ask) })) } })
+    const say = link('scene', { ask: ({ id, ask }: { id: number; ask: EditorAsk }) => { this.line = this.line.then(async () => say({ id, answer: await this.answer(ask) })) }, models: () => host.library() })
   }
 
   /** Another city is open; its looks have nothing to do with the old ones. */
@@ -113,11 +115,12 @@ export class Remote {
   private house(id: number): string {
     const { info, facts, edits } = this.host.engine, f = facts.get(id), p = info!.plots[id]!
     if (!f) return `#${id}  снесён`
+    if (f.model) return `#${id}  своя модель «${f.model.title}» (${f.model.id}), размер ${Math.round(f.model.scale * 100)}%${f.model.tight ? ', участок для неё мал, она выходит за его края' : ''}, район ${p.district}, ${round(p.centre)}`
     return `#${id}  ${KINDS[f.kind].title.toLowerCase()} (${f.kind}), этажей ${f.floors}, стены ${word(CHOICES.walls, f.walls)}, крыша ${word(CHOICES.roof, f.roof)} ${word(CHOICES.cover, f.cover)}, район ${p.district}, ${round(p.centre)}${edits.houses[id] ? ', есть правка' : ''}${edits.site?.moved[id] ? ', передвинут' : ''}`
   }
 
   private state(options: boolean): string {
-    const { engine, hour, unsaved } = this.host, info = engine.info!, { edits } = engine, now = JSON.stringify(engine.options), kinds = new Map<Kind, number>(), homes = new Map<number, number>()
+    const { engine, scene, hour, unsaved } = this.host, info = engine.info!, { edits } = engine, now = JSON.stringify(engine.options), kinds = new Map<Kind, number>(), homes = new Map<number, number>()
     for (const f of engine.facts.values()) kinds.set(f.kind, (kinds.get(f.kind) ?? 0) + 1)
     for (const p of info.plots) if (!p.gone) homes.set(p.district, (homes.get(p.district) ?? 0) + 1)
     const style = PRESETS.find(p => JSON.stringify(withPreset(p.options, engine.options)) === now), places = Object.keys(edits.places)
@@ -127,6 +130,8 @@ export class Remote {
       'Районы (номер, название, характер, зданий):', ...info.districts.map((d, i) => `  ${i}  ${d.name}, ${WARD_TITLES[edits.districts[i]?.ward ?? d.ward].toLowerCase()}, ${homes.get(i) ?? 0}${edits.districts[i] ? `, правки ${JSON.stringify(edits.districts[i])}` : ''}`),
       ...(edits.streets ? [`Свои улицы: ${edits.streets.ways.map(w => `${round(w.line[0]!)}…${round(w.line.at(-1)!)} шириной ${w.width} м`).join('; ') || 'нет'}. Снесены дома: ${edits.streets.razed.join(', ') || 'нет'}. Убрано лестниц: ${edits.streets.plain.length}.`] : []),
       ...(edits.site ? [`Передвинуты дома: ${Object.keys(edits.site.moved).join(', ') || 'нет'}. Убраны башни: ${edits.site.towers.map(round).join(', ') || 'нет'}. Правки земли: ${edits.site.land.map(p => `${p.how}${p.by ? ` ${p.by} м` : ''} у ${round(centroid(p.ring))}`).join('; ') || 'нет'}.`] : []),
+      ...(edits.models ? [`Свои модели в городе: ${Object.values(edits.models).map(m => { const at = scene.things.all.filter(t => t.kind === ownKind(m.id)); return `${m.id} «${m.title}», на домах ${Object.entries(edits.houses).filter(([, h]) => h.model === m.id).map(([k]) => `#${k}`).join(' ') || 'нет'}, отдельно ${at.length}${at.length ? ` (${at.slice(0, 5).map(t => `${t.place} ${round([t.x, t.y])}`).join('; ')})` : ''}` }).join('. ')}.`] : []),
+      ...(edits.swaps ? [`Замены предметов: ${JSON.stringify(edits.swaps)}`] : []),
       `Правки домов: ${JSON.stringify(edits.houses).slice(0, 3000)}`, ...(places.length ? [`Предметы изменены в местах: ${places.slice(0, 60).join(', ')}`] : []),
       ...(options ? ['Настройки (путь = значение, пределы):', ...optionTable(engine.options).map(o => `  ${o.path} = ${JSON.stringify(o.value)}  ${o.allowed}`)] : []),
     ].join('\n')
@@ -151,6 +156,8 @@ export class Remote {
     if (hour !== undefined) { this.host.hour.set(hour); said.push(`время: ${hour} ч`) }
     await engine.idle()
     this.host.tell(said.length > 2 ? `изменений ${said.length}` : said.join('; '))
+    // What became of a model on a plot is known only now.
+    for (const h of change.houses ?? []) if (h.set?.model) said.push(this.house(h.house))
     return { text: `Сделано:\n${said.map(s => `  ${s}`).join('\n')}`, ...(picture ? this.picture() : {}) }
   }
 

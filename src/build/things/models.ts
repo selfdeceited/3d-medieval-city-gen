@@ -1,5 +1,5 @@
 import { mix, shade, type MeshArrays, type Rgb, type V3 } from '../../core/mesh.ts'
-import type { ThingKind } from '../../core/things.ts'
+import type { UsualKind } from '../../core/things.ts'
 import { CANVAS, CLOTHS, IRON, TIMBER, TIMBER_DARK } from '../environment/palette.ts'
 import { Kit } from './kit.ts'
 import { LOCAL_MODELS } from './localModels.ts'
@@ -38,7 +38,7 @@ const cloths = (k: Kit, v: number, from: number, to: number, z: number, drop: nu
 })
 const flames = (k: Kit, z: number, r: number) => k.glow(() => { k.tube(0, 0, r, z, r * 0.7, z + r * 0.6, FIRE, 6, null); k.tube(0, 0, r * 0.7, z + r * 0.6, 0, z + r * 2, [255, 190, 92], 6) })
 
-const MODELS: Record<ThingKind, (k: Kit, v: number) => void> = {
+const MODELS: Record<UsualKind, (k: Kit, v: number) => void> = {
   ...LOCAL_MODELS,
   // ---- harbour ----
   /** Treadwheel crane: men walk in the two drums and wind the rope. */
@@ -206,4 +206,4 @@ const MODELS: Record<ThingKind, (k: Kit, v: number) => void> = {
 }
 
 /** Model of a kind around the origin; `variant` changes colours only. */
-export function thingModel(kind: ThingKind, variant = 0): MeshArrays { const k = new Kit(); MODELS[kind](k, variant); return k.finish() }
+export function thingModel(kind: UsualKind, variant = 0): MeshArrays { const k = new Kit(); MODELS[kind](k, variant); return k.finish() }

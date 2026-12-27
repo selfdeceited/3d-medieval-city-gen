@@ -119,7 +119,7 @@ export function chat(root: HTMLElement, host: ChatHost): Chat {
             about(call.id, {})
           } else if ('input' in e) about(e.input.id, { brief: e.input.brief, args: e.input.args })
           else if ('result' in e) about(e.result.id, { ok: e.result.ok, result: e.result.text })
-          else if ('picture' in e) step.before(el('div', { className: 'said claude' }, el('img', { src: `data:image/jpeg;base64,${e.picture}`, alt: 'Планы новых вариантов' })))
+          else if ('picture' in e) step.before(el('div', { className: 'said claude' }, el('img', { src: `data:image/${e.picture.startsWith('iVBOR') ? 'png' : 'jpeg'};base64,${e.picture}`, alt: 'Картинка от Claude' })))
           else if ('error' in e) { fault = e.error; ended = true } else ended = true
         }
         low()

@@ -5,7 +5,7 @@ import { WATER_LEVEL, type Ground } from '../../core/ground.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import { hash, Rng } from '../../core/random.ts'
 import { PER_METRE, type MaskBox, type StreetMask } from '../../core/streets.ts'
-import { circlesOf, thing, type PlacedThing, type Thing, type ThingKind } from '../../core/things.ts'
+import { circlesOf, learnModels, outlineOf, ownKind, thing, type PlacedThing, type Thing, type UsualKind } from '../../core/things.ts'
 import { isLandmark, type Kind } from '../../core/trades.ts'
 import type { Ward } from '../../core/wards.ts'
 import { doorOf, entrance } from '../buildings/house.ts'
@@ -19,7 +19,7 @@ import { localKind } from './local.ts'
 import { AT_BUILDING, AT_HOME, COUNTER, GATED, RURAL, type Zone } from './rules.ts'
 
 /** A possible thing: it stands there when the chosen amount exceeds `need`. So a slider adds and removes things but never moves them. */
-interface Candidate extends Thing { need: number }
+interface Candidate extends Thing { kind: UsualKind; need: number }
 interface Spot { at: Pt; turn: number }
 type Circle = { at: Pt; r: number }
 
@@ -59,7 +59,7 @@ class Corner {
   private count = 0
   constructor(free: (c: Circle) => boolean, ...seed: number[]) { this.free = free; this.seed = seed }
 
-  add(kinds: ThingKind | readonly ThingKind[], mean: number, spot: (r: Rng, kind: ThingKind, copy: number) => Spot | null, free = this.free, tries = TRIES): void {
+  add(kinds: UsualKind | readonly UsualKind[], mean: number, spot: (r: Rng, kind: UsualKind, copy: number) => Spot | null, free = this.free, tries = TRIES): void {
     const rule = this.count++
     for (let copy = 0; copy < Math.ceil(mean * SPARE); copy++) {
       const r = new Rng(...this.seed, rule, copy), need = (copy + r.next()) / mean, kind = typeof kinds === 'string' ? kinds : r.pick(kinds), v = r.int(0, 999)
@@ -113,6 +113,7 @@ export class ThingLayer {
 
   /** Everything that stands in the city now. Places changed by the user come first and are taken as they are. */
   lay(kinds: readonly Kind[], options: StyleOptions, edits: Edits, trees: readonly Circle[]): PlacedThing[] {
+    learnModels(edits.models)
     const { amount, kinds: of } = options.things, { goods } = options.environment, { kind: tale, degree: city } = options.fantasy, out: PlacedThing[] = [], room = new Room(), light = new Room()
     const put = (place: string, t: Thing) => { out.push({ kind: t.kind, x: t.x, y: t.y, turn: t.turn, v: t.v, ...(t.up === undefined ? {} : { up: t.up }), place, z: this.level(t) }) }
     const razed = new Set(this.city.houses.filter(h => h.gone).map(h => `h${h.id}`))
@@ -125,8 +126,14 @@ export class ThingLayer {
     const fill = (place: string, items: readonly Candidate[], factor: number, degree = city) => {
       if (place in edits.places) return
       for (const c of items) {
-        const t: Candidate = { ...c, kind: localKind(c.kind, c.x, c.y, this.seed, goods, tale, degree) }
-        if (t.need >= factor * (of[t.kind] ?? 1)) continue
+        const kind = localKind(c.kind, c.x, c.y, this.seed, goods, tale, degree), swap = edits.swaps?.[kind]
+        if (c.need >= factor * (of[kind] ?? 1)) continue
+        const t: Thing = { ...c, kind }
+        if (swap) {
+          // A deeper one stands further from the wall, by the same line.
+          const own = ownKind(swap), more = Math.max(0, thing(own).half[0] - thing(kind).half[0])
+          Object.assign(t, { kind: own, x: round(c.x + Math.cos(c.turn) * more), y: round(c.y + Math.sin(c.turn) * more) })
+        }
         const circles = circlesOf(t)
         if (circles.some(c => room.taken(c, place))) continue
         // One lamp is enough for a stretch of street.
@@ -145,11 +152,14 @@ export class ThingLayer {
   /** Height a thing stands on: water, the deck of a pier or the lowest ground under it. */
   private level(t: Thing): number {
     if (t.up !== undefined) return round(this.ground.height(t.x, t.y) + t.up)
-    if (thing(t.kind).water) return WATER_LEVEL
+    const { water, model } = thing(t.kind)
+    if (water) return WATER_LEVEL
     for (const d of this.decks) {
       const a = t.x - d.f.at[0], b = t.y - d.f.at[1], x = a * d.f.dir[0] + b * d.f.dir[1], y = b * d.f.dir[0] - a * d.f.dir[1]
       if (x > 0.2 && x < d.length && Math.abs(y) < d.half) return round(d.z0 + (DECK - d.z0) * Math.min(1, x / 4))
     }
+    // A building stands at the level of its front; its foot goes deep enough for the rest.
+    if (model?.sort === 'building') { const all = outlineOf(t).map(p => this.ground.height(...p)), front = (all[1]! + all[2]!) / 2; return round(Math.max(Math.min(...all), Math.max(...all) - 2.4, front) + 0.05) }
     return round(Math.min(...circlesOf(t).flatMap(({ at: [x, y], r }) => (r < 0.5 ? [[0, 0]] : [[r, 0], [-r, 0], [0, r], [0, -r]]).map(([a, b]) => this.ground.height(x + a! * 0.8, y + b! * 0.8)))))
   }
 
@@ -196,7 +206,7 @@ export class ThingLayer {
     /** On the planks, with a way left along the pier. */
     const onDeck = ({ at, r }: Circle) => { const a = at[0] - f.at[0], b = at[1] - f.at[1], x = a * f.dir[0] + b * f.dir[1], y = b * f.dir[0] - a * f.dir[1]; return x > 4.2 && x + r < L && Math.abs(y) + r < half + 0.02 }
     corner.add('crane', 0.7, r => ({ at: f.pt(-r.range(2.5, 7), (r.chance(0.5) ? 1 : -1) * r.range(4.4, 11)), turn: sea }), this.land, 24)
-    const side = (r: Rng, kind: ThingKind) => { const s = r.chance(0.5) ? 1 : -1; return { at: f.pt(r.range(4.6, L - 0.6), s * (half - thing(kind).half[0] - 0.02)), turn: sea + (s > 0 ? -1 : 1) * (Math.PI / 2) } }
+    const side = (r: Rng, kind: UsualKind) => { const s = r.chance(0.5) ? 1 : -1; return { at: f.pt(r.range(4.6, L - 0.6), s * (half - thing(kind).half[0] - 0.02)), turn: sea + (s > 0 ? -1 : 1) * (Math.PI / 2) } }
     corner.add('lamp', 0.75, () => ({ at: f.pt(L - 0.35, -half + 0.3), turn: sea }), onDeck, 1)
     corner.add('derrick', 0.35, r => ({ at: f.pt(r.range(L * 0.55, L - 1.4), half - 0.75), turn: sea + Math.PI / 2 }), onDeck)
     corner.add(['crate', 'crate', 'barrel', 'barrel', 'sacks', 'ropes', 'creels', 'baskets'], Math.min(9, L / 5), side, onDeck)
@@ -225,7 +235,7 @@ export class ThingLayer {
   private gate(pos: Pt, dir: Pt, width: number, id: number): Candidate[] {
     const corner = new Corner(this.land, this.seed, id, 203), f = new Frame(pos, dir), half = width / 2 + this.wider
     /** Beside the road, facing it; `out` is the way from the gate, negative inside. */
-    const beside = (from: number, to: number, away: number) => (r: Rng, k: ThingKind): Spot => { const s = r.chance(0.5) ? 1 : -1; return { at: f.pt(r.range(from, to), s * (half + 0.8 + thing(k).half[0] + r.range(0, away))), turn: angle(dir) - (s * Math.PI) / 2 + r.range(-0.15, 0.15) } }
+    const beside = (from: number, to: number, away: number) => (r: Rng, k: UsualKind): Spot => { const s = r.chance(0.5) ? 1 : -1; return { at: f.pt(r.range(from, to), s * (half + 0.8 + thing(k).half[0] + r.range(0, away))), turn: angle(dir) - (s * Math.PI) / 2 + r.range(-0.15, 0.15) } }
     for (const [k, n] of [['signpost', 0.9], ['barricade', 1.2], ['wagon', 0.7], ['cart', 0.6], ['hitch', 0.5], ['trough', 0.5], ['shrine', 0.4]] as const) corner.add(k, n, beside(17.5, 36, 3))
     corner.add('tent', 1.4, beside(22, 46, 14)); corner.add('campfire', 0.8, beside(22, 46, 10)); corner.add(['haystack', 'crates', 'barrel'], 0.8, beside(22, 46, 10))
     for (const [k, n] of [['brazier', 0.8], ['weapons', 0.8], ['lamp', 1], ['barrel', 0.6], ['crates', 0.5], ['bench', 0.5], ['signpost', 1.1]] as const) corner.add(k, n, beside(-34, -17.5, 3), this.land, k === 'signpost' ? 24 : TRIES)
@@ -289,7 +299,7 @@ export class ThingLayer {
       const start = from, mid = beside(Math.min(total, start + PIECE / 2), 1, 0)
       if (mid && this.ways.town(mid.at)) corner.add('lamp', 3, (_, __, copy) => beside(start + ((copy * 26) % PIECE) + 6, (copy + piece) % 2 ? 1 : -1, 0.78), c => this.land(c) && this.obstacles.houseEdges.distance(c.at, 0.7) === Infinity, 1)
       else {
-        const any = (off: number) => (r: Rng, k: ThingKind) => beside(start + r.range(0, PIECE), r.chance(0.5) ? 1 : -1, off + thing(k).half[0])
+        const any = (off: number) => (r: Rng, k: UsualKind) => beside(start + r.range(0, PIECE), r.chance(0.5) ? 1 : -1, off + thing(k).half[0])
         corner.add('milestone', 0.35, any(1)); corner.add('shrine', 0.14, any(1.6)); corner.add('signpost', 0.08, any(1.2)); corner.add(['cart', 'logs', 'haystack', 'campfire'], 0.12, any(1.8))
       }
       if (corner.items.length) out.push([`r${id}-${piece}`, corner.items])

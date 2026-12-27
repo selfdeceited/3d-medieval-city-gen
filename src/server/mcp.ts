@@ -1,19 +1,26 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { toNodeHandler } from '@modelcontextprotocol/node'
 import { createMcpHandler, McpServer, type CallToolResult } from '@modelcontextprotocol/server'
+import { join } from 'node:path'
 import type { Plugin } from 'vite'
 import * as z from 'zod'
+import { drawModel } from '../build/models/draw.ts'
+import { doubts, measure, ModelError, type Model } from '../core/models.ts'
+import { modelOf } from '../core/things.ts'
 import { WARD_TITLES } from '../core/wards.ts'
 import type { LooseEdit, Where } from '../plan/batch.ts'
 import { BriefError, readBrief, SIDES, type Brief } from '../plan/brief.ts'
 import type { Report } from '../plan/report.ts'
 import { TOWNS } from '../plan/towns.ts'
 import type { EditorAsk } from '../core/remote.ts'
+import type { Restyle } from '../core/restyle.ts'
 import { chatRoute } from './chat.ts'
 import { BodyError, readJson, rejectForeign, rejectSite, reply } from './guard.ts'
+import { Models } from './models.ts'
+import { portrait, thumbnail } from './preview.ts'
 import { picture, type Frame } from './pictures.ts'
 import { planned } from './plans.ts'
-import { buildingGroup, buildingKind, conditions, hour, lookChange, planEdit, point, spotOnPlan } from './schema.ts'
+import { buildingGroup, buildingKind, conditions, hour, lookChange, modelPart, modelParts, planEdit, point, spotOnPlan } from './schema.ts'
 import { NoTabError, Tabs } from './tab.ts'
 import { TownError, Towns, type Town } from './towns.ts'
 
@@ -22,12 +29,13 @@ Work from conditions, not from drawings: say what the land is, why the town grew
 Usual course: make_towns with a few variants, show the user the picture and the links, then change_town for the chosen one, open_in_editor for 3D, change_editor for the look.
 Town commands work without an open page. Editor commands need the 3D page open in the browser of the user; if it is not, give the user the link from the reply.
 Replies name every condition that could not be met. Tell the user about them.
-The user can draw numbered marks over the page. When the user says "here", "this one", "1" or "as I drew", call look_at_screen: it returns what is on the screen with the marks and says in coordinates what lies under each of them. Then choose the command by the mark: a line between streets is a new street (change_editor streets lay, or change_town add street for the plan), a mark on stairs is streets level, a mark on a house is houses, site move or streets raze, a mark on a tower is site raze_tower, a ring is everything inside it, or land to put right with site land.`
+The user can draw numbered marks over the page. When the user says "here", "this one", "1" or "as I drew", call look_at_screen: it returns what is on the screen with the marks and says in coordinates what lies under each of them. Then choose the command by the mark: a line between streets is a new street (change_editor streets lay, or change_town add street for the plan), a mark on stairs is streets level, a mark on a house is houses, site move or streets raze, a mark on a tower is site raze_tower, a ring is everything inside it, or land to put right with site land.
+Buildings and things that the ready kinds lack are made with make_model from simple parts, looked at, improved with change_model and then placed with change_editor. They stay in a library for all towns: look into list_models before making a new one.`
 
 class Refusal extends Error {}
 const n = (v: number, digits = 0) => v.toLocaleString('ru', { maximumFractionDigits: digits })
 const text = (t: string): CallToolResult => ({ content: [{ type: 'text', text: t }] })
-const image = (jpeg: string) => ({ type: 'image' as const, data: jpeg, mimeType: 'image/jpeg' })
+const image = (data: string, mimeType = 'image/jpeg') => ({ type: 'image' as const, data, mimeType })
 
 function facts({ facts: f }: Report): string {
   return `${n(f.population)} жителей, ${n(f.hectares, 1)} га, домов ${n(f.houses)}, районов ${f.districts}, ${f.wall ? `стена ${n(f.wall / 1000, 1)} км, ворот ${f.gates}` : 'без стен'}, под домами ${n(f.built * 100)}% земли кварталов`
@@ -78,16 +86,23 @@ function noted(e: LooseEdit): string {
   return `${e.do === 'set' ? e.key : 'город'}: ${Object.entries(e.to).map(([k, v]) => `${k} = ${v === null ? 'обычное' : String(v)}`).join(', ')}`
 }
 
-export interface Desk { towns: Towns; tabs: Tabs; picture: typeof picture; /** Where Claude Code is. */ claude?: () => string[] | null }
+/** What is worth knowing about a model, for the reply. */
+function told(m: Model): string {
+  const { size, half } = measure(m), r = (v: number) => n(v, 1), problems = doubts(m)
+  return `${m.id} «${m.title}», ${m.sort === 'building' ? 'здание' : 'предмет'}${m.floats ? ' на воде' : ''}, ${r(size[0])} × ${r(size[1])} м, высота ${r(size[2])} м, на земле занимает ${r(half[0] * 2)} × ${r(half[1] * 2)} м, деталей ${m.parts.length}, треугольников ${n(drawModel(m).triangles)}${problems.length ? `\nПроверьте: ${problems.join(' ')}` : ''}`
+}
+const pictures = (text: string, models: readonly Model[]): CallToolResult => ({ content: [{ type: 'text', text }, image(portrait(models).toString('base64'), 'image/png')] })
+
+export interface Desk { towns: Towns; tabs: Tabs; models: Models; picture: typeof picture; /** Where Claude Code is. */ claude?: () => string[] | null }
 
 /** One server for one request: everything that lasts is on the desk. */
-export function assistantServer({ towns, tabs, picture: draw }: Desk, base: string, tab: string | null = null): McpServer {
+export function assistantServer({ towns, tabs, models, picture: draw }: Desk, base: string, tab: string | null = null): McpServer {
   const shown = pictured(draw)
   const server = new McpServer({ name: 'city-upscale-3d', version: '1.0.0' }, { instructions: GUIDE })
   /** Reasons that the model can act on go back as they are; anything else is our own fault. */
   const guarded = <A>(work: (a: A) => Promise<CallToolResult>) => async (a: A): Promise<CallToolResult> => {
     try { return await work(a) } catch (e) {
-      const known = e instanceof Refusal || e instanceof TownError || e instanceof BriefError || e instanceof NoTabError
+      const known = e instanceof Refusal || e instanceof TownError || e instanceof BriefError || e instanceof NoTabError || e instanceof ModelError
       if (!known) console.error(e)
       return { ...text(known ? e.message : 'Команда неожиданно остановилась. Подробности в окне сервера.'), isError: true }
     }
@@ -186,7 +201,63 @@ export function assistantServer({ towns, tabs, picture: draw }: Desk, base: stri
   server.registerTool('change_editor', {
     title: 'Изменить вид в 3D', annotations: writing, description: 'Changes how the open city looks: the style, any setting, districts, single houses, things in the streets, single streets and flights of stairs, the hour. All of it happens or nothing. The user sees it at once and can save it.',
     inputSchema: z.strictObject({ ...lookChange, hour: hour.optional(), picture: pictureToo }),
-  }, guarded(({ hour: at, picture: shot, ...change }) => editor({ do: 'change', change: change as Extract<EditorAsk, { do: 'change' }>['change'], ...(at === undefined ? {} : { hour: at }), picture: shot })))
+  }, guarded(async ({ hour: at, picture: shot, ...given }) => {
+    const change = given as Restyle, ids = new Set([...(change.things ?? []).flatMap(t => ('kind' in t && t.kind ? [modelOf(t.kind)] : [])), ...(change.houses ?? []).map(h => h.set?.model), ...(change.swaps ?? []).map(s => s.model)].filter(id => typeof id === 'string'))
+    // A model that is not in the library may still have come with the city; the page knows those.
+    const found = (await Promise.all([...ids].map(id => models.get(id).catch(() => null)))).filter(m => m !== null)
+    return editor({ do: 'change', change: { ...change, ...(found.length ? { models: Object.fromEntries(found.map(m => [m.id, m])) } : {}) }, ...(at === undefined ? {} : { hour: at }), picture: shot })
+  }))
+
+  /** An open city that has the model gets its new version. */
+  const renew = async (m: Model): Promise<string> => {
+    tabs.library()
+    if (!tabs.open) return ''
+    const a = await tabs.ask({ do: 'change', change: { models: { [m.id]: m } }, picture: false }, tab).catch(() => null)
+    return a && 'text' in a ? '\nВ открытом городе она тоже обновлена.' : ''
+  }
+  const model = z.string().describe('Number of an own model, such as windmill-k3f9')
+
+  server.registerTool('make_model', {
+    title: 'Сделать модель', annotations: writing,
+    description: `Makes a new thing or building from simple parts and keeps it in the library. Returns its number, size, doubts and a picture: front corner, front, back corner, with a person of 1.75 m. Look at the picture, repair what is wrong with change_model, then place it with change_editor (things add kind own:<number>, houses set model, or swaps).
+Axes: x to the front, y to the left when looking out of the front, z up; metres; the ground is z = 0; the model stands around [0,0]. Parts are placed by the middle of their foot and may run into each other; every part must touch another one or the ground.
+How to build well: start from real sizes (door 1.1 × 2.1, storey 3, window 0.9 × 1.3, house 8 × 10, lamp 3). Walls are a box, tube or slab; the roof is a part of its own with size of the walls below and at z of their top. A door or a window lies on a wall that looks to the front: at x = half depth of the box, turn 180 for the back wall, turn 90 with at y = half length for the left wall, -90 for the right one, ring on a round tower. Usual houses here have a stone foot, corner posts or beams, a cornice, sills, chimneys; 25 to 80 parts make a good building, 5 to 25 a thing. Use row, ring and mirror for whatever repeats. Vary materials, keep colours muted.
+Example, a small chapel: [{"shape":"box","size":[9,6,0.5],"skin":"stone"},{"shape":"box","at":[0,0,0.5],"size":[8.6,5.6,4.5],"skin":"plaster"},{"shape":"roof","at":[0,0,5],"size":[8.6,5.6,4],"ridge":"x","skin":"slate"},{"shape":"door","at":[4.3,0,0.5],"size":[1.4,2.4],"form":"arch"},{"shape":"steps","at":[4.9,0,0],"size":[0.8,1.8,0.5]},{"shape":"window","at":[2.4,2.8,2],"turn":90,"size":[0.8,1.8],"form":"arch","mirror":"y","row":{"count":3,"step":[-2.4,0,0]}},{"shape":"box","at":[3,0,8.6],"size":[1.6,1.6,1.8],"skin":"wood"},{"shape":"roof","at":[3,0,10.4],"size":[1.6,1.6,2.2],"form":"hip","skin":"slate"}]`,
+    inputSchema: z.strictObject({ name: z.string().min(1).max(30).describe('One or two latin words for the number, such as windmill'), title: z.string().min(1).max(60).describe('Name in the language of the user'), sort: z.enum(['thing', 'building']).describe('building: up to 60 × 60 × 90 m, stands on a plot or on free land. thing: up to 16 m'), floats: z.boolean().optional().describe('A boat; z = 0 is the water'), parts: modelParts }),
+  }, guarded(async ({ name, ...raw }) => { const m = await models.add(name, raw); tabs.library(); return pictures(told(m), [m]) }))
+
+  server.registerTool('change_model', {
+    title: 'Изменить модель', annotations: writing,
+    description: 'Changes parts of an own model by their numbers, as look_at_models lists them, and renews it wherever it stands in the open city. Numbers mean the model as it was before this call. back: true returns the version before.',
+    inputSchema: z.strictObject({
+      model, title: z.string().min(1).max(60).optional(), back: z.boolean().optional(),
+      parts: z.array(z.discriminatedUnion('do', [z.strictObject({ do: z.literal('add'), part: modelPart }), z.strictObject({ do: z.literal('set'), number: z.int().min(1), to: modelPart.partial().describe('Only the fields that change') }), z.strictObject({ do: z.literal('replace'), number: z.int().min(1), part: modelPart }), z.strictObject({ do: z.literal('remove'), number: z.int().min(1) })])).max(120).optional(),
+    }),
+  }, guarded(async ({ model: id, title, back, parts = [] }) => {
+    if (!back && !title && !parts.length) throw new Refusal('Не сказано, что менять: нужны parts, title или back.')
+    const m = back ? await models.undo(id) : await models.change(id, now => {
+      const next: (object | null)[] = [...now.parts], extra: object[] = []
+      for (const p of parts) {
+        if (p.do === 'add') { extra.push(p.part); continue }
+        if (!now.parts[p.number - 1]) throw new Refusal(`Детали ${p.number} нет, их ${now.parts.length}.`)
+        next[p.number - 1] = p.do === 'remove' ? null : p.do === 'replace' ? p.part : { ...now.parts[p.number - 1], ...p.to }
+      }
+      return { ...now, ...(title ? { title } : {}), parts: [...next.filter(p => p !== null), ...extra] }
+    })
+    return pictures(`${told(m)}${await renew(m)}`, [m])
+  }))
+
+  server.registerTool('look_at_models', {
+    title: 'Посмотреть модели', annotations: reading, description: 'Picture of one or more own models. For one model also its numbered parts, for change_model.',
+    inputSchema: z.strictObject({ models: z.array(model).min(1).max(6) }),
+  }, guarded(async ({ models: ids }) => { const all = await Promise.all(ids.map(id => models.get(id))); return pictures(all.map(told).join('\n\n') + (all.length === 1 ? `\nДетали:\n${all[0]!.parts.map((p, i) => `${i + 1}  ${JSON.stringify(p)}`).join('\n')}` : ''), all) }))
+
+  server.registerTool('list_models', { title: 'Список моделей', annotations: reading, description: 'Own models of the library, for any town. editor_state names those that stand in the open city.', inputSchema: z.strictObject({}) }, guarded(async () => {
+    const all = await models.all()
+    return text(all.map(m => { const { size: s } = measure(m); return `${m.id}  «${m.title}», ${m.sort === 'building' ? 'здание' : 'предмет'}, ${s.map(v => n(v, 1)).join(' × ')} м` }).join('\n') || 'Своих моделей пока нет.')
+  }))
+
+  server.registerTool('remove_model', { title: 'Удалить модель', annotations: { ...writing, destructiveHint: true }, description: 'Deletes an own model from the library for good. Cities that have it keep it. Only when the user asks for it.', inputSchema: z.strictObject({ model }) }, guarded(async ({ model: id }) => { const m = await models.remove(id); tabs.library(); return text(`Модель ${id} «${m.title}» удалена из библиотеки.`) }))
 
   server.registerTool('show_in_editor', {
     title: 'Показать место в 3D', annotations: writing, description: 'Points the camera of the 3D page at a building, a district, a place or the whole town and returns what is seen. Without a spot the view stays.',
@@ -229,6 +300,18 @@ export function assistantRoutes(desk: Desk): Record<string, Handler> {
         reply(res, 200, {})
       } catch (e) { if (e instanceof TownError || e instanceof BriefError || e instanceof BodyError) reply(res, 400, { error: e.message }); else throw e }
     },
+    '/api/models': async (req, res) => {
+      const foreign = req.method === 'POST' ? rejectForeign(req.headers) : rejectSite(req.headers), { pathname, searchParams } = new URL(req.url ?? '/', 'http://localhost')
+      if (foreign) return reply(res, 403, { error: foreign })
+      try {
+        if (req.method === 'POST') { const m = await desk.models.keep(await readJson(req, 500_000)); desk.tabs.library(); return reply(res, 200, { id: m.id }) }
+        if (req.method !== 'GET') return reply(res, 405, { error: 'Нужен GET или POST.' })
+        if (!pathname.endsWith('/picture')) return reply(res, 200, { models: await desk.models.all() })
+        const png = thumbnail(await desk.models.get(searchParams.get('id') ?? ''))
+        res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-cache' })
+        res.end(png)
+      } catch (e) { if (e instanceof ModelError || e instanceof BodyError) reply(res, 400, { error: e.message }); else throw e }
+    },
     '/api/editor': desk.tabs.handle,
     '/api/claude': chatRoute(desk.claude),
   }
@@ -236,7 +319,7 @@ export function assistantRoutes(desk: Desk): Record<string, Handler> {
 
 export function assistant(folder = 'drafts'): Plugin {
   const use = (s: { middlewares: { use: (path: string, h: (q: IncomingMessage, r: ServerResponse) => void) => unknown } }) => {
-    for (const [path, handle] of Object.entries(assistantRoutes({ towns: new Towns(folder), tabs: new Tabs(), picture }))) s.middlewares.use(path, (q, r) => { handle(q, r).catch((e: unknown) => { console.error(e); if (!r.headersSent) reply(r, 500, { error: 'Сервер неожиданно остановился.' }) }) })
+    for (const [path, handle] of Object.entries(assistantRoutes({ towns: new Towns(folder), tabs: new Tabs(), models: new Models(join(folder, 'models')), picture }))) s.middlewares.use(path, (q, r) => { handle(q, r).catch((e: unknown) => { console.error(e); if (!r.headersSent) reply(r, 500, { error: 'Сервер неожиданно остановился.' }) }) })
   }
   return { name: 'city-assistant', configureServer: use, configurePreviewServer: use }
 }

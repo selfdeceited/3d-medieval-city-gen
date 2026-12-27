@@ -2,18 +2,18 @@ import type { Flavour } from '../../core/fantasy.ts'
 import { grown } from '../../core/fantasy.ts'
 import type { Goods } from '../../core/options.ts'
 import { Rng } from '../../core/random.ts'
-import { isThing, type ThingKind } from '../../core/things.ts'
+import { isUsualThing, type UsualKind } from '../../core/things.ts'
 
 /** What takes the place of an ordinary thing, and how often. */
-type Swaps = Partial<Record<ThingKind, readonly (readonly [ThingKind, number])[]>>
+type Swaps = Partial<Record<UsualKind, readonly (readonly [UsualKind, number])[]>>
 
 /** "barrel: jar .5, chest .2; table: lowtable .8". A substitute is never larger than the original, so nothing else has to move. */
 function swaps(text: string): Swaps {
   const out: Swaps = {}
   for (const part of text.split(';')) {
     const [from, list] = part.split(':').map(s => s.trim()) as [string, string]
-    if (!isThing(from)) throw new Error(`bad swap: ${part}`)
-    out[from] = list.split(',').map(item => { const [to, share] = item.trim().split(' ') as [string, string]; if (!isThing(to) || !(Number(share) > 0)) throw new Error(`bad swap: ${item}`); return [to, Number(share)] as const })
+    if (!isUsualThing(from)) throw new Error(`bad swap: ${part}`)
+    out[from] = list.split(',').map(item => { const [to, share] = item.trim().split(' ') as [string, string]; if (!isUsualThing(to) || !(Number(share) > 0)) throw new Error(`bad swap: ${item}`); return [to, Number(share)] as const })
   }
   return out
 }
@@ -35,10 +35,10 @@ export const FABLE: Record<Flavour, Swaps> = {
   arcane: swaps('crate: books .35; produce: potions .6; cauldron: alembic .8; outhouse: alembic .35; pillory: telescope .9; haystack: telescope .15; shrine: armillary .9; hitch: brooms .7'),
 }
 
-const pick = (list: Swaps[ThingKind], roll: number, much: number): ThingKind | null => { for (const [k, share] of list ?? []) { if (roll < share * much) return k; roll -= share } return null }
+const pick = (list: Swaps[UsualKind], roll: number, much: number): UsualKind | null => { for (const [k, share] of list ?? []) { if (roll < share * much) return k; roll -= share } return null }
 
 /** What stands here in this style. The roll belongs to the spot, so a growing degree only adds tales. */
-export function localKind(kind: ThingKind, x: number, y: number, seed: number, goods: Goods, tale: Flavour, degree: number): ThingKind {
+export function localKind(kind: UsualKind, x: number, y: number, seed: number, goods: Goods, tale: Flavour, degree: number): UsualKind {
   if (goods === 'common' && degree <= 0) return kind
   const r = new Rng(seed, Math.round(x * 100), Math.round(y * 100), 210), fable = r.next(), usual = r.next()
   return pick(FABLE[tale][kind], fable, grown(degree, 0.05, 0.9)) ?? pick(LOCAL[goods][kind], usual, 1) ?? kind

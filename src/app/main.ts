@@ -4,7 +4,10 @@ import { centroid, lineDistance, pointInRing, type Pt } from '../core/geom.ts'
 import { WATER_LEVEL } from '../core/ground.ts'
 import { CHOICES, defaultOptions, PRESETS } from '../core/options.ts'
 import { writeProject } from '../core/project.ts'
-import { FREE_PLACE, houseOf, placeTitle, thing, type Thing, type ThingKind } from '../core/things.ts'
+import { standing } from '../core/relay.ts'
+import { builtIn } from '../core/restyle.ts'
+import { settleNew } from '../core/site.ts'
+import { FREE_PLACE, houseOf, modelOf, ownKind, placeTitle, thing, type Thing, type ThingKind } from '../core/things.ts'
 import { isKind, KINDS, type Kind } from '../core/trades.ts'
 import { Card } from './card.ts'
 import { Compass } from './compass.ts'
@@ -13,6 +16,7 @@ import { Engine } from './engine.ts'
 import { plural } from './form.ts'
 import { firstGraphics, keepGraphics } from './graphics.ts'
 import { settingsPanel } from './panel.ts'
+import { OwnModels } from './ownModels.ts'
 import { Photo } from './photo.ts'
 import { chat } from './chat.ts'
 import { Handwork } from './handwork.ts'
@@ -56,6 +60,7 @@ engine.onBusy = on => {
 engine.onError = warn
 engine.onBuilt = ms => {
   showCounts()
+  own.recount()
   scene.hearths = [...engine.facts].flatMap(([id, f]) => (f.smoke && (id * 0.618) % 1 < 0.28 ? [f.smoke] : []))
   card.refresh()
   walk.settle(engine.info!.plots)
@@ -99,6 +104,7 @@ async function open(next: Promise<Source>, discard = false): Promise<Source> {
     if (s.project.camera) { const c = s.project.camera as [number, number, number, number, number, number]; scene.lookFrom(new THREE.Vector3(c[0], c[1], c[2]), new THREE.Vector3(c[3], c[4], c[5]), false) }
   }
   panelView.edits(engine.edits)
+  own.refresh()
   panelView.city(info)
   $('#city-name').textContent = info.name
   document.title = `${info.name}, объёмный город`
@@ -114,12 +120,22 @@ async function open(next: Promise<Source>, discard = false): Promise<Source> {
   return s
 }
 
-function changeEdits(e: Edits): void { engine.restyle(engine.options, e); panelView.edits(e) }
+const own = new OwnModels({
+  edits: () => engine.edits, change: e => { changeEdits(e); card.refresh() }, put: kind => putThing(kind),
+  count: id => [...engine.facts.values()].filter(f => f.model?.id === id).length + scene.things.all.filter(t => modelOf(t.kind) === id).length,
+  find: id => {
+    const houses = Object.entries(engine.edits.houses).flatMap(([k, h]) => (h.model === id && engine.facts.has(Number(k)) ? [Number(k)] : [])), at = card.id === null ? -1 : houses.indexOf(card.id)
+    // First the plots, then what stands on free land and in the streets.
+    if (at + 1 < houses.length && !(at < 0 && things.selected?.kind === ownKind(id))) { const p = engine.info!.plots[houses[at + 1]!]!; select(houses[at + 1]!); scene.visit(p.door, p.front) } else if (scene.things.all.some(t => modelOf(t.kind) === id)) findThing(ownKind(id)); else if (houses.length) { const p = engine.info!.plots[houses[0]!]!; select(houses[0]!); scene.visit(p.door, p.front) }
+  },
+})
+function changeEdits(e: Edits): void { const full = own.supply(e); engine.restyle(engine.options, full); panelView.edits(full); own.refresh() }
+const putThing = (kind: ThingKind) => point(kind, t => { changeEdits(ThingList.with(engine.edits, FREE_PLACE, scene.things.of(FREE_PLACE), t)); openAt(FREE_PLACE, t) })
 const panelView = settingsPanel($('#panel-body'), options, {
   graphics, setGraphics: g => { scene.graphics = g; keepGraphics(g) },
   changed: o => engine.restyle(o), find: findNext,
   findThing, openPlace: goTo, placeName,
-  putThing: kind => point(kind, t => { changeEdits(ThingList.with(engine.edits, FREE_PLACE, scene.things.of(FREE_PLACE), t)); openAt(FREE_PLACE, t) }),
+  putThing, own: own.root,
   dropPlaces: () => {
     if (!Object.keys(engine.edits.places).length) return true
     if (!confirm('Убрать и те предметы, которые расставлены вручную?')) return false
@@ -139,7 +155,7 @@ const things = new ThingList({
     if (fly) scene.approach({ ...t, z: foot, place: '' })
   },
 })
-const card = new Card($('#card'), { info: () => engine.info, facts: () => engine.facts, options: () => engine.options, edits: () => engine.edits, change: changeEdits, things, move: id => hand.move(id), home: id => hand.home(id), closed: () => { stopPlacing(); scene.mark(null); $('#view').focus() } })
+const card = new Card($('#card'), { info: () => engine.info, facts: () => engine.facts, options: () => engine.options, edits: () => engine.edits, change: changeEdits, things, move: id => hand.move(id), home: id => hand.home(id), models: () => own.all.filter(m => m.sort === 'building' && !m.floats), closed: () => { stopPlacing(); scene.mark(null); $('#view').focus() } })
 
 /** Buildings of a kind, the most central first. */
 function ofKind(kind: Kind): number[] {
@@ -205,7 +221,16 @@ function blocked(kind: ThingKind, [x, y]: Pt, z: number): string | null {
   return !afloat && ground < scene.level - 0.1 && z < scene.level + 0.15 ? 'Здесь вода. Щёлкните берег, причал или мост' : null
 }
 function putAt({ at: [x, y], z, sight }: NonNullable<ReturnType<CityScene['pick']>>): void {
-  const { kind, done } = placing!, afloat = thing(kind).water ?? false, up = z - scene.ground(x, y), reason = blocked(kind, [x, y], z)
+  const { kind, done } = placing!, { model, half } = thing(kind)
+  if (model?.sort === 'building' && !model.floats) {
+    // A building looks for room like a house that is moved, and faces the street. The one that is being moved is not in its own way.
+    const { edits, info } = engine, put = settleNew(standing(info!.land, edits.streets, edits.site), half, [x, y], undefined, builtIn(edits, things.selected ?? undefined))
+    if ('why' in put) { prompt.querySelector('p')!.textContent = `Не встаёт: ${put.why}. Щёлкните другое место`; return }
+    stopPlacing()
+    done({ kind, x: put.at[0], y: put.at[1], turn: (put.turn * Math.PI) / 180, v: Math.floor(Math.random() * 1000) })
+    return
+  }
+  const afloat = thing(kind).water ?? false, up = z - scene.ground(x, y), reason = blocked(kind, [x, y], z)
   if (reason) { prompt.querySelector('p')!.textContent = reason; return }
   stopPlacing()
   const r = (v: number) => Math.round(v * 1000) / 1000
@@ -379,9 +404,10 @@ const remote = new Remote({
   engine, scene, marks, unsaved,
   open: async ({ town, name, brief }) => { const s = await open(fromPlan(JSON.stringify(brief), name), true); history.replaceState(null, '', `${location.pathname}${location.search}#town=${town}`); return s },
   hour: { get: () => hour.valueAsNumber, set: h => { hour.value = String(h); setHour() } },
-  look: l => { panelView.show(l.options); engine.restyle(l.options, l.edits); panelView.edits(l.edits); card.refresh() },
+  look: l => { panelView.show(l.options); engine.restyle(l.options, l.edits); panelView.edits(l.edits); own.refresh(); card.refresh() },
   free: () => { photo.leave(); if (walk.active) walk.stop(); stopPlacing(); card.close() },
   blocked: (kind, at) => blocked(kind as ThingKind, at, scene.ground(...at)),
+  library: () => void own.load(),
   // The field shows what happens there; the line is for changes from elsewhere.
   tell: text => { if (talk.busy) return; told.textContent = `Claude: ${text}`; told.hidden = false; clearTimeout(toldTimer); toldTimer = window.setTimeout(() => { told.hidden = true }, 6000) },
 })

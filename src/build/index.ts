@@ -3,6 +3,7 @@ import { changedHouses, kindsOf, type Edits } from '../core/edits.ts'
 import { Ground, type GroundGrid } from '../core/ground.ts'
 import { cellOf, MeshSink, type MeshPart } from '../core/mesh.ts'
 import type { StyleOptions } from '../core/options.ts'
+import { learnModels } from '../core/things.ts'
 import type { Kind } from '../core/trades.ts'
 import type { HouseFact } from './buildings/house.ts'
 import { buildBuildings } from './buildings/index.ts'
@@ -13,6 +14,7 @@ import type { CityMeshes } from './result.ts'
 export interface Built { ground: Ground; options: StyleOptions; edits: Edits; kinds: Kind[] }
 
 export function buildCity(city: City, grid: GroundGrid, options: StyleOptions, edits: Edits): CityMeshes & { built: Built; facts: Map<number, HouseFact> } {
+  learnModels(edits.models)
   const ground = new Ground(city, grid, options), houses = new MeshSink(), rest = new MeshSink(), kinds = kindsOf(city, options, edits)
   const facts = buildBuildings(city, ground, options, houses, { edits, kinds })
   const trees = buildEnvironment(city, ground, options, rest)
@@ -24,6 +26,7 @@ export interface Patch { cells: string[]; houses: MeshPart[]; facts: Map<number,
 /** Rebuilds the map cells touched by new edits; null when the city options changed too. */
 export function patchCity(city: City, last: Built, options: StyleOptions, edits: Edits): Patch | null {
   if (models(options) !== models(last.options)) return null
+  learnModels(edits.models)
   const kinds = kindsOf(city, options, edits), cells = new Set(changedHouses(city, last.edits, edits).map(id => cellOf(city.houses[id]!.centre)))
   kinds.forEach((k, id) => { if (k !== last.kinds[id]) cells.add(cellOf(city.houses[id]!.centre)) })
   const sink = new MeshSink(), facts = buildBuildings(city, last.ground, options, sink, { edits, kinds, only: id => cells.has(cellOf(city.houses[id]!.centre)) })

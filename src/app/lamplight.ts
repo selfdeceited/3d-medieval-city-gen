@@ -1,15 +1,16 @@
 import * as THREE from 'three'
-import type { PlacedThing, ThingKind } from '../core/things.ts'
+import { drawModel } from '../build/models/draw.ts'
+import { thing, type PlacedThing, type UsualKind } from '../core/things.ts'
 import { after, hook } from './hook.ts'
 
 /** A flame: height above its foot and strength; 1 is a street lamp. */
-const FLAMES: Partial<Record<ThingKind, readonly [z: number, power: number]>> = { lamp: [3, 1], paperlamp: [2.1, 0.9], brazier: [1.15, 0.75], campfire: [0.55, 0.6], cauldron: [0.35, 0.4] }
+const FLAMES: Partial<Record<UsualKind, readonly [z: number, power: number]>> = { lamp: [3, 1], paperlamp: [2.1, 0.9], brazier: [1.15, 0.75], campfire: [0.55, 0.6], cauldron: [0.35, 0.4] }
 /** Metres lit around a lamp, and the height its pool of light is worked out for. */
 const REACH = 15, HANG = 2.9
 const MOST = 2048, FINEST = 0.45
 
 export interface Light { x: number; y: number; z: number; power: number }
-export const lightsOf = (things: readonly PlacedThing[]): Light[] => things.flatMap(t => { const f = FLAMES[t.kind]; return f ? [{ x: t.x, y: t.y, z: t.z + f[0], power: f[1] }] : [] })
+export const lightsOf = (things: readonly PlacedThing[]): Light[] => things.flatMap(t => { const m = thing(t.kind).model; if (m) return drawModel(m).lights.map(({ at: [a, b, z], power }) => ({ x: t.x + Math.cos(t.turn) * a - Math.sin(t.turn) * b, y: t.y + Math.sin(t.turn) * a + Math.cos(t.turn) * b, z: t.z + z, power })); const f = FLAMES[t.kind as UsualKind]; return f ? [{ x: t.x, y: t.y, z: t.z + f[0], power: f[1] }] : [] })
 
 const SHARED = `uniform sampler2D lampMap; uniform vec4 lampBox; uniform float lampOn; varying vec3 vLampAt;`
 const SHADE = /* glsl */ `

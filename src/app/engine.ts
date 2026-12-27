@@ -1,6 +1,7 @@
 import type { HouseFact } from '../build/buildings/house.ts'
 import { noEdits, type Edits } from '../core/edits.ts'
 import { defaultOptions, type StyleOptions } from '../core/options.ts'
+import { learnModels } from '../core/things.ts'
 import type { Goal } from '../build/things/guide.ts'
 import type { CityInfo, Request, Response } from './protocol.ts'
 import type { Flight } from '../core/stairs.ts'
@@ -69,6 +70,7 @@ export class Engine {
   restyle(options: StyleOptions, edits = this.edits): void {
     this.options = options
     this.edits = edits
+    learnModels(edits.models)
     // Roads and light are drawn by the scene, so they change at once.
     this.scene.style(options)
     if (this.shape && this.wanted() !== this.asked) this.build()
@@ -105,6 +107,7 @@ export class Engine {
       this.painted = ''
       this.fresh = true
       Object.assign(this, this.loading.state)
+      learnModels(this.edits.models)
       this.info = m.info
       this.facts = new Map()
       this.scene.showCity(m.info)

@@ -1,6 +1,6 @@
 // Walks through the city-source and customization scenarios in real Edge: node tools/e2e.mjs [out-dir] [--live]
 // ONLY=fantasy,land runs the named scenarios. --live also asks the real MFCG page for one small city.
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { chromium } from 'playwright-core'
 
@@ -27,7 +27,7 @@ async function scenario(name, run) {
     await c.connect(new StreamableHTTPClientTransport(new URL(`mcp?tab=${tab}`, base)))
     try { const r = await c.callTool({ name: tool, arguments: args }); return { bad: !!r.isError, text: r.content.filter(b => b.type === 'text').map(b => b.text).join('\n'), picture: r.content.find(b => b.type === 'image')?.data } } finally { await c.close() }
   }
-  if (!['assistant', 'chat', 'marks', 'site'].includes(name)) await page.route('**/api/editor**', r => r.fulfill({ status: 204 }))
+  if (!['assistant', 'chat', 'marks', 'models', 'site'].includes(name)) await page.route('**/api/editor**', r => r.fulfill({ status: 204 }))
   const name$ = () => page.textContent('#city-name')
   const built = () => page.waitForFunction('window.built', null, { timeout: 40000 })
   /** Runs an action and waits until the scene has been rebuilt. */
@@ -658,7 +658,7 @@ await Promise.all([
     const hour = h => page.locator('#hour').evaluate((e, h) => { e.value = h; e.dispatchEvent(new Event('input')) }, String(h)), /** Frames are slow while many pages run, so count them as well. */
       later = async () => { await page.waitForTimeout(300); await page.evaluate(async () => { for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame) }) }
     const row = text => page.locator('#panel-body label', { hasText: text })
-    const state = () => page.evaluate(() => { const s = window.scene, u = s.air.uniforms, boat = [...s.things.batches.values()].find(b => b.water && b.shown.length), at = s.things.list[boat.shown[0]]; return { level: s.level, wet: u.wetness.value, snow: u.snowing.value, rain: s.air.fall.visible, time: u.airTime.value, boat: boat.mesh.instanceMatrix.array[14], bed: s.ground(at.x, at.y), effects: { ...s.effects } } })
+    const state = () => page.evaluate(() => { const s = window.scene, u = s.air.uniforms, boat = [...s.things.batches.values()].find(b => b.water && b.shown.length), at = s.things.list[boat.shown[0]]; return { level: s.level, wet: u.wetness.value, snow: u.snowing.value, rain: s.air.fall.visible, time: u.airTime.value, boat: boat.meshes[0].instanceMatrix.array[14], bed: s.ground(at.x, at.y), effects: { ...s.effects } } })
     await page.evaluate(() => { document.querySelectorAll('details').forEach(d => { d.open = true }); window.built = 0 })
     check('simple graphics stand still', !(await state()).effects.motion)
     await page.locator('#graphics button', { hasText: 'Обычная' }).click()
@@ -740,6 +740,52 @@ await Promise.all([
       await page.goto(`${base}?graphics=simple#town=${made[1]}`); await built()
       check('assistant: a short address opens the town in 3D', await name() === 'Проверка, вариант 2')
     } finally { for (const town of made) await call('remove_town', { town }) }
+  }),
+  scenario('models', async ({ page, name, rebuilt, built, call }) => {
+    const made = [], example = async file => { const { id: _, ...m } = JSON.parse(await readFile(`tests/fixtures/models/${file}.json`, 'utf8')); return { name: `e2e ${file}`, ...m } }
+    const make = async file => { const r = await call('make_model', await example(file)), id = /^([\w-]+) «/.exec(r.text)?.[1]; if (id) made.push(id); return { ...r, id } }
+    const count = id => page.evaluate(id => window.scene.things.all.filter(t => t.kind === `own:${id}`).length, id), lamps = () => page.evaluate(() => window.scene.things.all.filter(t => t.kind === 'lamp').length)
+    const row = title => page.locator('#own .own-model', { hasText: title })
+    try {
+      await page.waitForFunction(() => document.querySelector('#own'))
+      await page.click('summary:text-is("Свои модели")')
+      const mill = await make('windmill'), lantern = await make('lantern')
+      check('models: made with a picture', !!mill.id && !!lantern.id && mill.picture?.length > 5000, mill.text)
+      await row('Фонарь').first().waitFor()
+      await page.waitForFunction(() => [...document.querySelectorAll('#own .own-model img')].some(i => i.complete && i.naturalWidth > 20))
+      check('models: the open page lists them with pictures', await row('ельница').count() > 0)
+      const before = await lamps(), house = await page.evaluate(() => { const i = window.engine.info, c = i.centre; return i.plots.map((h, id) => ({ id, d: Math.hypot(h.centre[0] - c[0], h.centre[1] - c[1]), r: h.role })).filter(h => h.r === 'house').sort((a, b) => a.d - b.d)[5].id })
+      const swapped = await call('change_editor', { houses: [{ house, set: { model: mill.id } }], swaps: [{ kind: 'lamp', model: lantern.id }] })
+      const fact = () => page.evaluate(id => window.engine.facts.get(id).model, house)
+      check('models: a house and the lamps are replaced', !swapped.bad && (await fact())?.id === mill.id && await count(lantern.id) > before * 0.8 && await lamps() === 0, swapped.text)
+      // By hand: the button of the list, then a click on free ground.
+      await row('ельница').locator('button', { hasText: 'Поставить' }).first().click()
+      const free = await page.evaluate(() => { const s = window.scene, i = window.engine.info; for (let r = 0.75; r < 1.1; r += 0.05) for (let a = 0; a < 6.28; a += 0.2) { const p = [i.centre[0] + Math.cos(a) * i.radius * r, i.centre[1] + Math.sin(a) * i.radius * r], v = s.controls.target.clone().set(p[0], s.ground(...p), -p[1]).project(s.camera), x = ((v.x + 1) / 2) * innerWidth, y = ((1 - v.y) / 2) * innerHeight; if (x < 380 || x > innerWidth - 380 || y < 80 || y > innerHeight - 160 || v.z > 1 || document.elementFromPoint(x, y)?.id !== 'view' || i.plots.some(h => Math.hypot(h.centre[0] - p[0], h.centre[1] - p[1]) < 28)) continue; const h = s.pick(x, y); if (h && !h.thing && s.ground(...p) > s.level + 1 && Math.hypot(h.at[0] - p[0], h.at[1] - p[1]) < 1) return { x, y } } return null })
+      check('models: there is free ground on the screen', !!free)
+      await rebuilt(() => page.mouse.click(free.x, free.y))
+      check('models: one is placed by hand', await count(mill.id) === 1 && await row('ельница').locator('button').last().textContent() === '2', await row('ельница').innerText())
+      await page.screenshot({ path: `${out}/models.png` })
+      const tall = await call('change_model', { model: lantern.id, parts: [{ do: 'add', part: { shape: 'ball', name: 'шар', at: [0, 0, 5], radius: 0.3 } }] })
+      await page.waitForFunction(id => window.engine.edits.models[id].parts.some(p => p.name === 'шар'), lantern.id, { timeout: 40000 })
+      check('models: a changed model changes in the open city', !tall.bad && await count(lantern.id) > before * 0.8, tall.text)
+      // The file brings its models along.
+      const [file] = await Promise.all([page.waitForEvent('download'), page.click('#save')]), path = `${out}/models.city3d.json`
+      await file.saveAs(path)
+      for (let gone = 1; made.length; gone++) {
+        await call('remove_model', { model: made.pop() })
+        await page.waitForFunction(n => [...document.querySelectorAll('#own .own-model button')].filter(b => b.textContent === 'В библиотеку').length === n, gone)
+      }
+      const uses = await count(lantern.id)
+      await page.goto(`${base}?graphics=simple`); await built()
+      check('models: a fresh city has none', await count(lantern.id) === 0 && await lamps() === before)
+      await rebuilt(() => page.setInputFiles('#file', path))
+      check('models: a file brings them back without the library', await count(lantern.id) === uses && await count(mill.id) === 1 && (await fact())?.id === mill.id && await name() === 'Lowfair')
+      await page.evaluate(() => { document.querySelector('#own').open = true })
+      check('models: they can be kept from the file', await row('ельница').locator('button', { hasText: 'В библиотеку' }).count() === 1)
+      const back = page.locator('#own .thing-places button', { hasText: 'Вернуть' })
+      await rebuilt(() => back.first().click())
+      check('models: the ordinary lamps come back', await lamps() === before && await count(lantern.id) === 0)
+    } finally { for (const model of made) await call('remove_model', { model }) }
   }),
   scenario('zoom', async ({ page }) => {
     await page.goto(`${base}plan.html?site=ford&population=9000&seed=5`)

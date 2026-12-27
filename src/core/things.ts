@@ -1,5 +1,7 @@
 import type { Pt } from './geom.ts'
+import { measure, type Model } from './models.ts'
 
+/** `own` holds things made by description; see models.ts. */
 export type ThingGroup = 'harbour' | 'cargo' | 'craft' | 'yard' | 'street' | 'guard' | 'country' | 'south' | 'gothic' | 'north' | 'east' | 'fable'
 export const THING_GROUPS: Record<ThingGroup, string> = {
   harbour: 'Порт и берег', cargo: 'Грузы и повозки', craft: 'Мастерские', yard: 'Дворы', street: 'Улицы и площадь', guard: 'Стража', country: 'Поля и дороги',
@@ -18,6 +20,8 @@ interface Spec {
   flat?: true
   /** Floats. */
   water?: true
+  /** Made by description. */
+  model?: Model
 }
 const spec = (group: ThingGroup, title: string, deep: number, long: number, far: 0 | 1 | 2 = 0, more: Pick<Spec, 'variants' | 'flat' | 'water'> = {}): Spec => ({ title, group, half: [deep, long], far, ...more })
 
@@ -59,10 +63,28 @@ export const THINGS = {
   dwarfidol: spec('fable', 'Каменный предок', 0.45, 0.45, 1), runeanvil: spec('fable', 'Рунная наковальня', 0.4, 0.45), alekeg: spec('fable', 'Эль на козлах', 0.55, 1.3), boiler: spec('fable', 'Паровой котёл', 0.68, 0.68, 1), ingots: spec('fable', 'Слитки', 0.42, 0.5),
   books: spec('fable', 'Стопки книг', 0.42, 0.5), potions: spec('fable', 'Лоток с зельями', 0.5, 1.2), alembic: spec('fable', 'Перегонный куб', 0.65, 0.65), telescope: spec('fable', 'Телескоп', 0.7, 0.7, 1), armillary: spec('fable', 'Небесная сфера', 0.45, 0.45, 1), brooms: spec('fable', 'Стойка с мётлами', 0.25, 1.2),
 } satisfies Record<string, Spec>
-export type ThingKind = keyof typeof THINGS
-export const THING_KINDS = Object.keys(THINGS) as ThingKind[]
-export const thing = (k: ThingKind): Spec => THINGS[k]
-export const isThing = (v: unknown): v is ThingKind => typeof v === 'string' && Object.hasOwn(THINGS, v)
+export type UsualKind = keyof typeof THINGS
+/** `own:` and the number of a model. */
+export type OwnKind = `own:${string}`
+export type ThingKind = UsualKind | OwnKind
+export const THING_KINDS = Object.keys(THINGS) as UsualKind[]
+export const isUsualThing = (v: unknown): v is UsualKind => typeof v === 'string' && Object.hasOwn(THINGS, v)
+export const ownKind = (id: string): OwnKind => `own:${id}`
+/** Number of the model behind a kind, or null for an ordinary thing. */
+export const modelOf = (k: string): string | null => (k.startsWith('own:') ? k.slice(4) : null)
+
+const own = new Map<string, Spec & { text: string }>(), LOST: Spec = { title: 'Своя модель', group: 'street', half: [0.4, 0.4], far: 0 }
+/** Tells this thread how the models of the city look. A kind is only a name, so whoever draws or measures things needs this first. */
+export function learnModels(models: Readonly<Record<string, Model>> | undefined): void {
+  for (const m of Object.values(models ?? {})) {
+    // Copies come from the other thread with every build; the first one stays, with all that was worked out for it.
+    const text = JSON.stringify(m)
+    if (own.get(m.id)?.text === text) continue
+    const { half, high } = measure(m), big = Math.max(...half, high / 2)
+    own.set(m.id, { text, title: m.title, group: 'street', half, far: m.sort === 'building' || big > 2.2 ? 2 : big > 1 ? 1 : 0, model: m, ...(high < 0.35 ? { flat: true as const } : {}), ...(m.floats ? { water: true as const } : {}) })
+  }
+}
+export const thing = (k: ThingKind): Spec => { const id = modelOf(k); return id === null ? THINGS[k as UsualKind] : own.get(id) ?? LOST }
 
 /** One object on the map. `turn` is where its front looks, radians from east; `v` picks tone and variant. */
 export interface Thing {
@@ -81,10 +103,16 @@ export interface Arm { text: string; turn: number }
 
 /** Circles that cover the footprint. */
 export function circlesOf({ kind, x, y, turn }: Thing): { at: Pt; r: number }[] {
-  const [deep, long] = THINGS[kind].half
+  const [deep, long] = thing(kind).half
   if (long < deep * 1.25) return [{ at: [x, y], r: Math.max(deep, long) }]
   const n = Math.ceil(long / deep), reach = long - deep, c = Math.cos(turn), s = Math.sin(turn)
   return Array.from({ length: n }, (_, i) => { const t = -reach + (2 * reach * i) / (n - 1); return { at: [x - s * t, y + c * t] as Pt, r: deep } })
+}
+
+/** Outline on the ground. */
+export function outlineOf({ kind, x, y, turn }: Pick<Thing, 'kind' | 'x' | 'y' | 'turn'>): Pt[] {
+  const [deep, long] = thing(kind).half, c = Math.cos(turn), s = Math.sin(turn)
+  return ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([a, b]): Pt => [x + c * a * deep - s * b * long, y + s * a * deep + c * b * long])
 }
 
 /** Place keys: a letter for the sort of place and its number on the map. */

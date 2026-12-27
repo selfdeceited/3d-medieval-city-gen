@@ -5,7 +5,7 @@ import { treeGeometry } from '../build/environment/treeGeometry.ts'
 import type { CityMeshes, TreeBatch } from '../build/result.ts'
 import { linear } from '../core/colour.ts'
 import type { GroundGrid } from '../core/ground.ts'
-import type { Pt, Ring } from '../core/geom.ts'
+import { lineDistance, pointInRing, type Pt, type Ring } from '../core/geom.ts'
 import { CELL, offsetRing, type MaterialId, type MeshArrays, type MeshPart } from '../core/mesh.ts'
 import { defaultOptions, type StyleOptions } from '../core/options.ts'
 import { waterLevel } from '../core/water.ts'
@@ -15,7 +15,7 @@ import { Lamplight, lightsOf } from './lamplight.ts'
 import { Pavement, roadTextures } from './pavement.ts'
 import { Post } from './post.ts'
 import type { CityInfo, GroundMaps, RoadData } from './protocol.ts'
-import type { PlacedThing } from '../core/things.ts'
+import { outlineOf, thing, type PlacedThing } from '../core/things.ts'
 import { Solid, type World } from '../core/walk.ts'
 import { Sea } from './sea.ts'
 import { Terrain } from './terrain.ts'
@@ -50,7 +50,7 @@ export class CityScene {
   private readonly glow = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false, toneMapped: false })
   private groundMaps: { town: THREE.Texture; all: THREE.Texture } | null = null
   private readonly pavement = new Pavement()
-  readonly things = new Things(this.night, geometry)
+  readonly things = new Things(this.night, geometry, id => this.material(id))
   private readonly lamps = new Lamplight()
   private readonly air = new Air()
   private readonly sea = new Sea(this.air)
@@ -238,6 +238,7 @@ export class CityScene {
 
   showThings(list: readonly PlacedThing[]): void {
     this.things.show(list)
+    this.clear(list)
     const gates = (this.info?.lanterns ?? []).map(l => ({ x: l.x, y: l.y, z: this.ground(l.x, l.y) + l.z, power: 0.9 }))
     this.lamps.bake(this.renderer, list.length || !this.foreign ? [...lightsOf(list), ...gates] : [], this.pavement.around, this.town)
     this.dirty = true
@@ -450,6 +451,26 @@ export class CityScene {
   /** Eye and target, for saving. */
   get viewpoint(): number[] { return [...this.camera.position.toArray(), ...this.controls.target.toArray()].map(v => Math.round(v * 100) / 100) }
 
+  /** Trees give way to buildings that the user put on free land. */
+  private clear(list: readonly PlacedThing[]): void {
+    const built = list.filter(t => thing(t.kind).model?.sort === 'building').map(outlineOf), m = new THREE.Matrix4(), key = JSON.stringify(built)
+    this.city.traverse(o => {
+      const { data, cleared = '[]' } = o.userData as { data?: Float32Array; cleared?: string }
+      if (!data || cleared === key) return
+      const mesh = o as THREE.InstancedMesh, was = JSON.parse(cleared) as Pt[][]
+      for (let i = 0; i < data.length / 6; i++) {
+        const at: Pt = [data[i * 6]!, data[i * 6 + 1]!], within = (all: readonly (readonly Pt[])[]) => all.some(r => pointInRing(at, r) || lineDistance(at, r, true) < 1.2), gone = within(built)
+        if (gone === within(was)) continue
+        mesh.getMatrixAt(i, m)
+        // Hidden ones lie far below; their size stays for the way back.
+        m.elements[14] = m.elements[14]! + (gone ? -9000 : 9000)
+        mesh.setMatrixAt(i, m)
+        mesh.instanceMatrix.needsUpdate = true
+      }
+      o.userData.cleared = key
+    })
+  }
+
   private trees({ kind, data }: TreeBatch): THREE.InstancedMesh {
     let material = this.materials.get('tree')
     if (!material) this.materials.set('tree', (material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })))
@@ -463,6 +484,7 @@ export class CityScene {
       mesh.setColorAt(i, c.setHSL(0.2 + tint * 0.1, 0.18 + tint * 0.2, 0.78 + tint * 0.16))
     }
     mesh.castShadow = mesh.receiveShadow = true
+    mesh.userData.data = data
     return mesh
   }
 

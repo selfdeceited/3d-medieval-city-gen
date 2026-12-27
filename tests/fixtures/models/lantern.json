@@ -1,0 +1,7 @@
+{"id":"lantern-0002","title":"Фонарь на кованой дуге","sort":"thing","parts":[
+{"shape":"tube","radius":0.22,"top":0.16,"high":0.4,"sides":8,"skin":"stone"},
+{"shape":"beam","at":[0,0,0.4],"to":[0,0,2.8],"thick":0.1,"round":true,"skin":"metal"},
+{"shape":"beam","at":[0,0,2.8],"to":[0.35,0,3.1],"thick":0.08,"round":true,"skin":"metal"},
+{"shape":"beam","at":[0.35,0,3.1],"to":[0.7,0,2.95],"thick":0.07,"round":true,"skin":"metal"},
+{"shape":"box","at":[0.7,0,2.5],"size":[0.22,0.22,0.34],"skin":"lamp"},
+{"shape":"box","at":[0.7,0,2.84],"size":[0.32,0.32,0.16],"taper":0.1,"skin":"metal"}]}

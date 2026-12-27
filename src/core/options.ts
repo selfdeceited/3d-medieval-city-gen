@@ -1,6 +1,6 @@
 import { NO_STAIRS, USUAL_STAIRS } from './stairs.ts'
 import type { Flavour } from './fantasy.ts'
-import { THING_KINDS, type ThingKind } from './things.ts'
+import { THING_KINDS, type UsualKind } from './things.ts'
 
 export type RoofType = 'gable' | 'hip' | 'pyramid' | 'flat'
 /** In texture order; see build/environment/pavement.ts. */
@@ -116,7 +116,7 @@ export interface StyleOptions {
     /** Multiplies the number of all things, 0..2. */
     amount: number
     /** The same for every kind; 0 removes it. */
-    kinds: Record<ThingKind, number>
+    kinds: Record<UsualKind, number>
   }
   roads: {
     /** Surface of the main roads in town, the lanes between houses, the squares and the roads outside. */
@@ -251,7 +251,7 @@ const halfTimbered: StyleOptions = {
   trades: { workshops: 0.11, shops: 0.14, civic: 1 },
   landmarks: { temple: 'gothic', masonry: 'stone', heightScale: 1, stoneColour: '#cbbfa8', roofColour: '#4d5a66' },
   walls: { height: 9, towerHeight: 14, towerRoof: 'cone', material: 'stone', battlements: true, stoneColour: '#b3a892', roofColour: '#8f4632' },
-  things: { amount: 1, kinds: Object.fromEntries(THING_KINDS.map(k => [k, 1])) as Record<ThingKind, number> },
+  things: { amount: 1, kinds: Object.fromEntries(THING_KINDS.map(k => [k, 1])) as Record<UsualKind, number> },
   roads: {
     main: 'setts', street: 'cobble', square: 'flags', country: 'earth',
     mainColour: '#a8a196', streetColour: '#a0958a', squareColour: '#c9bfa9', countryColour: '#b89c70', width: 1, kerb: true, wear: 0.35, stairs: USUAL_STAIRS,

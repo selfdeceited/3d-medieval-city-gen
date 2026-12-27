@@ -4,7 +4,7 @@ import { interpret } from '../src/core/interpret.ts'
 import { defaultOptions, type StyleOptions } from '../src/core/options.ts'
 import { nameFromFile, parseCityText } from '../src/core/parse.ts'
 
-export const FILES = ['public/samples', 'tests/fixtures'].flatMap(d => readdirSync(d).map(f => `${d}/${f}`))
+export const FILES = ['public/samples', 'tests/fixtures'].flatMap(d => readdirSync(d).filter(f => f.endsWith('.json')).map(f => `${d}/${f}`))
 const cache = new Map<string, City>()
 
 /** Loads a bundled city by its lower-case file name, e.g. "lowfair". */

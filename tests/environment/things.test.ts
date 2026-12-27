@@ -10,7 +10,8 @@ import { bounds, dist, lineDistance, pointInRing } from '../../src/core/geom.ts'
 import { prepareGround, WATER_LEVEL } from '../../src/core/ground.ts'
 import { defaultOptions, type StyleOptions } from '../../src/core/options.ts'
 import { streetMask } from '../../src/core/streets.ts'
-import { circlesOf, isPlace, THING_KINDS, thing, type PlacedThing, type ThingKind } from '../../src/core/things.ts'
+import { circlesOf, isPlace, THING_KINDS, thing, type PlacedThing, type ThingKind, type UsualKind } from '../../src/core/things.ts'
+import { readModel } from '../../src/core/models.ts'
 import { isLandmark } from '../../src/core/trades.ts'
 import { city } from '../cities.ts'
 
@@ -160,7 +161,7 @@ describe('local things', () => {
     const d = c.houses[200]!.district, mine = tale('arcane', 0, { districts: { [d]: { fantasy: 1 } } })
     expect(mine.length).toBeGreaterThan(0)
     expect(mine.every(t => t.place[0] === 'h' && c.houses[Number(t.place.slice(1))]!.district === d)).toBe(true)
-    expect(usual.every(t => localKind(t.kind, t.x, t.y, 1, 'common', 'arcane', 0) === t.kind)).toBe(true)
+    expect(usual.every(t => localKind(t.kind as UsualKind, t.x, t.y, 1, 'common', 'arcane', 0) === t.kind)).toBe(true)
   })
 })
 
@@ -178,4 +179,11 @@ it('draws every model within its footprint and budget', () => {
     }
     expect(top, k).toBeGreaterThan(0.1)
   }
+})
+
+it('puts an own model wherever the ordinary thing stood, clear of the walls', () => {
+  const { c, usual, lay } = of('lowfair'), post = readModel({ id: 'post-9', title: 'Столб', sort: 'thing', parts: [{ shape: 'box', size: [0.9, 0.9, 3] }] }), own = lay(() => {}, { models: { 'post-9': post }, swaps: { lamp: 'post-9' } }), posts = own.filter(t => t.kind === 'own:post-9')
+  expect(own.some(t => t.kind === 'lamp')).toBe(false)
+  expect(posts.length).toBeGreaterThan(usual.filter(t => t.kind === 'lamp').length * 0.8)
+  expect(posts.filter(t => c.houses.some(h => pointInRing([t.x, t.y], h.ring)))).toEqual([])
 })

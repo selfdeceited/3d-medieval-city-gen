@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { kindsOf, noEdits } from '../../src/core/edits.ts'
 import { signedArea, type Pt } from '../../src/core/geom.ts'
 import { Ground } from '../../src/core/ground.ts'
+import { readModel } from '../../src/core/models.ts'
 import { MeshSink, type MeshPart } from '../../src/core/mesh.ts'
 import { defaultOptions, PRESETS } from '../../src/core/options.ts'
+import { buildCity, patchCity } from '../../src/build/index.ts'
 import { buildBuildings } from '../../src/build/buildings/index.ts'
 import { build, heights, loadCity, triangles } from './helpers.ts'
 
@@ -90,4 +92,18 @@ describe('buildings', () => {
     expect(triangles(parts.filter(p => p.layer === 'base'))).toBeLessThan(600_000)
     expect(triangles(parts)).toBeLessThan(3_000_000)
   }, 20_000)
+})
+
+it('stands an own model on a plot instead of the house, and patches only its cell', () => {
+  const { city, grid } = loadCity('lowfair'), o = defaultOptions(), barn = readModel({ id: 'barn-7', title: 'Амбар', sort: 'building', parts: [{ shape: 'box', size: [5, 6, 4], skin: 'brick' }, { shape: 'sack', at: [2.9, 0, 0] }, { shape: 'box', at: [0, 0, 4], size: [0.3, 0.3, 0.3], skin: 'lamp' }] })
+  const id = city.houses.find(h => h.role === 'house' && h.area > 90)!.id, edits = { ...noEdits(), models: { 'barn-7': barn }, houses: { [id]: { model: 'barn-7' } } }, first = buildCity(city, grid, o, noEdits()), patch = patchCity(city, first.built, o, edits)!, whole = buildCity(city, grid, o, edits)
+  expect(patch.facts.get(id)!.model).toMatchObject({ id: 'barn-7', title: 'Амбар' })
+  expect(patch.facts.get(id)!.model!.scale).toBeGreaterThanOrEqual(0.6)
+  expect(patch.cells).toHaveLength(1)
+  const count = (parts: readonly MeshPart[]) => parts.filter(p => p.cell === patch.cells[0]).reduce((n, p) => n + p.indices.length, 0)
+  expect(count(patch.houses)).toBe(count(whole.houses))
+  // The same edits with a changed model are another city.
+  const taller = { ...edits, models: { 'barn-7': readModel({ ...barn, parts: [{ shape: 'box', size: [5, 6, 9] }] }) } }
+  expect(patchCity(city, patch.built, o, taller)!.cells).toEqual(patch.cells)
+  expect(patchCity(city, patch.built, o, noEdits())!.facts.get(id)!.model).toBeUndefined()
 })

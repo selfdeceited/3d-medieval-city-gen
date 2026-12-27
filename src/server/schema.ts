@@ -1,5 +1,6 @@
 import * as z from 'zod'
 import { CHOICES, PRESETS } from '../core/options.ts'
+import { MOST_PARTS, SHAPE_NAMES, SKINS } from '../core/models.ts'
 import { THING_KINDS } from '../core/things.ts'
 import { GROUP_TITLES, KINDS } from '../core/trades.ts'
 import { WARDS } from '../core/wards.ts'
@@ -65,19 +66,23 @@ export const districtSet = z.strictObject({
 })
 export const houseSet = z.strictObject({
   kind: keys(KINDS), floors: z.int().min(1).max(8), walls: one(CHOICES.walls), roof: one(CHOICES.roof), cover: one(CHOICES.cover), openings: one(CHOICES.openings), gables: one(CHOICES.gables), fantasy: share, wallColour: colour, roofColour: colour,
+  model: z.string().describe('Number of an own model that stands on this plot instead of the house, its front to the street; its size is fitted to the plot. null gives the house back'),
 })
 /** Every field may be left out, and null gives the value back to the level above. */
 const loose = <S extends z.ZodRawShape>(o: z.ZodObject<S>) => z.strictObject(Object.fromEntries(Object.entries(o.shape).map(([k, v]) => [k, (v as z.ZodType).nullable().optional()])))
+const thingKind = z.union([z.enum(THING_KINDS as [string, ...string[]]), z.string().regex(/^own:[a-z0-9-]+$/)]).describe('An ordinary kind, or own: and the number of an own model, such as own:windmill-k3f9')
 export const lookChange = {
   preset: told(PRESETS.map(p => [p.id, p.title] as const), 'Style of the whole city').optional(),
   options: z.record(z.string(), z.unknown()).optional().describe('Settings of the whole city by path, for example {"weather.kind": "rain", "buildings.roofPitch": 52}. editor_state with options: true lists them all with limits'),
   districts: z.array(z.strictObject({ district: z.int().min(-1).describe('Number from editor_state; -1 is the land outside'), set: loose(districtSet).nullable().describe('null drops all changes of the district') })).max(80).optional(),
   houses: z.array(z.strictObject({ house: z.int().min(0).describe('Number from find_buildings'), set: loose(houseSet).nullable().describe('null drops all changes of the house') })).max(200).optional(),
   things: z.array(z.discriminatedUnion('do', [
-    z.strictObject({ do: z.literal('add'), kind: z.enum(THING_KINDS as [string, ...string[]]), at: point, turn: z.number().optional().describe('Where its front looks, degrees from east to north'), place: z.string().optional().describe('h12 for the yard of house 12') }),
-    z.strictObject({ do: z.literal('clear'), place: z.string(), kind: z.enum(THING_KINDS as [string, ...string[]]).optional() }),
+    z.strictObject({ do: z.literal('add'), kind: thingKind, at: point, turn: z.number().optional().describe('Where its front looks, degrees from east to north. Leave it out for an own building: it then faces the nearest street'), place: z.string().optional().describe('h12 for the yard of house 12') }),
+    z.strictObject({ do: z.literal('clear'), place: z.string(), kind: thingKind.optional() }),
     z.strictObject({ do: z.literal('reset'), place: z.string() }),
-  ])).max(100).optional().describe('Barrels, carts, stalls and the like'),
+  ])).max(100).optional().describe('Barrels, carts, stalls and the like, and own models: a building is put on free land the same way, it takes the nearest free place within 14 m'),
+  swaps: z.array(z.strictObject({ kind: z.enum(THING_KINDS as [string, ...string[]]), model: z.string().nullable().describe('Number of an own model; null gives the ordinary thing back') })).max(60).optional().describe('An own model instead of an ordinary thing everywhere in the city, such as all lamps'),
+  drop: z.array(z.string()).max(60).optional().describe('Takes own models out of the open city with everything made of them; the library keeps them'),
   streets: z.array(z.discriminatedUnion('do', [
     z.strictObject({ do: z.literal('lay'), line: z.array(point).min(2).max(80).describe('Course of the street in order. Ends within 16 m of a street are joined to it; the course goes around houses where a detour of a few metres does it'), width: range(WAY).optional().describe('Metres, 3 for a lane (default), 5 for a street with carts') }),
     z.strictObject({ do: z.literal('close'), at: point.describe('On a street laid with lay') }).describe('Takes such a street back, with the houses it had cost'),
@@ -94,3 +99,19 @@ export const lookChange = {
 }
 export const hour = z.number().min(0).max(24)
 export const buildingKind = keys(KINDS), buildingGroup = keys(GROUP_TITLES)
+
+const three = z.tuple([z.number(), z.number(), z.number()]), two = z.tuple([z.number(), z.number()]), skin = z.enum(Object.keys(SKINS) as [string, ...string[]])
+/** One flat list of fields for all shapes; core/models.ts tells which of them a shape needs. */
+export const modelPart = z.strictObject({
+  shape: z.enum(SHAPE_NAMES as [string, ...string[]]), name: z.string().max(60).describe('A word in the language of the user, for later changes'),
+  at: three.describe('Middle of the foot of the part [x, y, z]; for beam its start. Default [0,0,0]'), turn: z.number().describe('Degrees around z, from the front to the left'), tilt: z.number().describe('Degrees, leans the top to the front'), roll: z.number().describe('Degrees, leans the top to the right'),
+  skin: skin.describe('Material'), colour: colour.describe('Every material has a usual colour; give one to change it'),
+  mirror: z.enum(['x', 'y', 'xy']).describe('The same part also on the other side: x front and back, y left and right, xy all four corners'), row: z.strictObject({ count: z.int().min(1).max(200), step: three }).describe('A row of copies'), ring: z.strictObject({ count: z.int().min(1).max(200), axis: z.enum(['x', 'y', 'z']).optional(), centre: three.optional(), span: z.number().optional() }).describe('Copies turned around an axis (z) through centre ([0,0,0]) over span degrees (360): columns, sails with axis x, spokes with axis y'),
+  size: z.array(z.number()).min(2).max(3).describe('box, roof, steps: [depth x, length y, height z]. door, window: [width, height]. battlements: [depth, length]'),
+  taper: z.number().describe('box: size of the top against the foot, 0 is a pyramid'), radius: z.number(), top: z.number().describe('tube: radius at the top, 0 is a cone'), high: z.number().describe('tube, ball, slab, battlements'), sides: z.int().describe('tube: 3 to 24'),
+  form: z.enum(['half', 'pointed', 'onion', 'gable', 'hip', 'shed', 'flat', 'arch', 'round']).describe('dome: half, pointed, onion. roof: gable, hip, shed. door: flat, arch. window: flat, arch, round'),
+  over: z.number().describe('roof: overhang of the eaves, 0.3'), ridge: z.enum(['x', 'y']).describe('roof: direction of the ridge, y'), gable: z.strictObject({ skin: skin.optional(), colour: colour.optional() }).describe('roof: the walls under the slopes'),
+  to: three.describe('beam: its end, in the same axes as at'), thick: z.number().describe('beam'), thin: z.number().describe('beam: thickness at the end'), round: z.boolean().describe('beam'), width: z.number().describe('wheel'),
+  outline: z.array(two).min(3).max(40).describe('slab: corners [x, y] around at, for any plan'), points: z.array(three).min(3).max(12).describe('cloth: corners [x, y, z] around at, in order'), hangs: z.boolean().describe('cloth: hangs freely and moves in the wind'), scale: z.number().describe('barrel, crate, sack, basket'),
+}).partial().required({ shape: true })
+export const modelParts = z.array(modelPart).min(1).max(MOST_PARTS)

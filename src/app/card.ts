@@ -1,6 +1,7 @@
 import type { HouseFact } from '../build/buildings/house.ts'
 import { districtLook, edited, type DistrictEdit, type Edits, type HouseEdit } from '../core/edits.ts'
 import { CHOICES, type RoofType, type StyleOptions } from '../core/options.ts'
+import type { Model } from '../core/models.ts'
 import { GROUP_TITLES, isLandmark, KINDS, type Kind, type KindGroup } from '../core/trades.ts'
 import { el, factor, Form, plural, share, type Control } from './form.ts'
 import type { CityInfo } from './protocol.ts'
@@ -36,7 +37,7 @@ const DISTRICT: Control[] = [
 ]
 const ROOFS = Object.fromEntries(CHOICES.roof) as Record<RoofType, string>
 
-export interface CardSource { info: () => CityInfo | null; facts: () => ReadonlyMap<number, HouseFact>; options: () => StyleOptions; edits: () => Edits; change: (e: Edits) => void; closed: () => void; things: ThingList; /** Starts moving a house by hand, or puts it back. */ move: (id: number) => void; home: (id: number) => void }
+export interface CardSource { info: () => CityInfo | null; facts: () => ReadonlyMap<number, HouseFact>; options: () => StyleOptions; edits: () => Edits; change: (e: Edits) => void; closed: () => void; things: ThingList; /** Starts moving a house by hand, or puts it back. */ move: (id: number) => void; home: (id: number) => void; /** Own models that can stand on a plot. */ models: () => readonly Model[] }
 
 /** Card of the selected building with tabs for its district and its things, or of another place that has only things. */
 export class Card {
@@ -49,6 +50,8 @@ export class Card {
   private readonly pages: HTMLElement[]
   private readonly rows = new Map<string, HTMLElement>()
   private readonly forms: Form[]
+  private readonly own = el('select', { id: 'house-model' })
+  private readonly ownRow = el('label', { className: 'choice' }, 'Своя модель вместо дома', this.own)
   private readonly resets: HTMLButtonElement[]
   private readonly tabRow: HTMLElement
   private readonly goHome: HTMLButtonElement
@@ -78,10 +81,11 @@ export class Card {
     this.goHome = el('button', { type: 'button', id: 'house-home', onclick: () => source.home(this.id!) }, 'Вернуть на место')
     this.goRow = el('div', { className: 'tools' }, el('button', { type: 'button', id: 'house-move', onclick: () => source.move(this.id!) }, 'Передвинуть'), this.goHome)
     this.pages = [
-      el('div', { className: 'page' }, this.goRow, ...HOUSE.map(c => { const row = house.control(c); this.rows.set(c.path, row); return row }), this.note, this.resets[0]!),
+      el('div', { className: 'page' }, this.goRow, ...HOUSE.flatMap(c => { const row = house.control(c); this.rows.set(c.path, row); return c.path === 'kind' ? [row, this.ownRow] : [row] }), this.note, this.resets[0]!),
       el('div', { className: 'page' }, el('p', { className: 'note' }, 'Действует на все здания квартала, кроме изменённых отдельно.'), ...DISTRICT.map(c => district.control(c)), this.resets[1]!),
       source.things.root,
     ]
+    this.own.onchange = () => this.change('houses', String(this.id), 'model', this.own.value || undefined)
     this.tabs = ['Здание', 'Квартал', 'Предметы'].map((t, i) => el('button', { type: 'button', onclick: () => { this.tab = i; this.refresh() } }, t))
     this.tabRow = el('div', { className: 'tabs', role: 'group', ariaLabel: 'Что менять' }, ...this.tabs)
     root.append(
@@ -116,15 +120,19 @@ export class Card {
     const plot = this.id === null ? undefined : this.source.info()?.plots[this.id], fact = this.fact()
     if (!plot || !fact) return
     const kind = this.houseEdit().kind ?? fact.kind, grand = isLandmark(kind), asked = this.houseEdit().roof
-    this.title.textContent = KINDS[kind].title
+    const built = fact.model, models = this.source.models(), chosen = this.houseEdit().model ?? ''
+    this.title.textContent = built?.title ?? KINDS[kind].title
+    if (document.activeElement !== this.own) this.own.replaceChildren(el('option', { value: '' }, 'Нет'), ...models.map(m => el('option', { value: m.id }, m.title)))
+    this.own.value = chosen
+    this.ownRow.hidden = plot.role === 'castle' || (!models.length && !chosen)
     this.place.textContent = [this.source.info()!.districts[plot.district]?.name ?? 'Предместья', fact.floors ? plural(fact.floors, 'этаж', 'этажа', 'этажей') : ''].filter(Boolean).join(', ')
     this.tabs.forEach((t, i) => t.setAttribute('aria-pressed', String(i === this.tab)))
     this.pages.forEach((p, i) => { p.hidden = i !== this.tab })
     this.forms.forEach(f => f.refresh())
     this.goRow.hidden = plot.role === 'castle'
     this.goHome.disabled = !this.source.edits().site?.moved[this.id]
-    for (const [k, row] of this.rows) row.hidden = grand && !GRAND.has(k)
-    this.note.textContent = !grand && asked && asked !== fact.roof && fact.kind === kind ? `${ROOFS[asked]} крыша не ложится на такой контур, построена ${ROOFS[fact.roof].toLowerCase()}.` : ''
+    for (const [k, row] of this.rows) row.hidden = (grand && !GRAND.has(k)) || (!!built && k !== 'kind')
+    this.note.textContent = built ? (built.tight ? 'Участок мал для этой модели, она выходит за его края.' : `Размер подогнан под участок: ${Math.round(built.scale * 100)}%.`) : !grand && asked && asked !== fact.roof && fact.kind === kind ? `${ROOFS[asked]} крыша не ложится на такой контур, построена ${ROOFS[fact.roof].toLowerCase()}.` : ''
     this.resets[0]!.disabled = !Object.keys(this.houseEdit()).length
     this.resets[1]!.disabled = !Object.keys(this.districtEdit()).length
   }

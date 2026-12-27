@@ -1,8 +1,9 @@
 import type { Building, City } from './city.ts'
+import type { Model } from './models.ts'
 import type { Gables, Openings, RoofCover, RoofType, StyleOptions } from './options.ts'
 import type { StreetEdits } from './relay.ts'
 import { siteCount, type SiteEdits } from './site.ts'
-import type { Thing } from './things.ts'
+import { modelOf, type Thing, type UsualKind } from './things.ts'
 import { assignKinds, type DistrictTrades, type Kind } from './trades.ts'
 import { wardLook, type Ward, type WardLook } from './wards.ts'
 
@@ -21,6 +22,8 @@ export interface HouseEdit {
   fantasy?: number
   wallColour?: string
   roofColour?: string
+  /** Number of an own model that stands here instead of the house. */
+  model?: string
 }
 
 /** Changes to all buildings of a district. */
@@ -50,9 +53,9 @@ export interface DistrictEdit {
  * Keys are building ids and district indices; '-1' is the land outside all districts.
  * `places` holds the whole list of things of every place the user changed, so nothing there depends on the settings any more.
  */
-export interface Edits { districts: Record<string, DistrictEdit>; houses: Record<string, HouseEdit>; places: Record<string, Thing[]>; streets?: StreetEdits; site?: SiteEdits }
+export interface Edits { districts: Record<string, DistrictEdit>; houses: Record<string, HouseEdit>; places: Record<string, Thing[]>; streets?: StreetEdits; site?: SiteEdits; /** Own models used here, so that the file needs no library. */ models?: Record<string, Model>; /** Own models that stand wherever an ordinary thing would. */ swaps?: Partial<Record<UsualKind, string>> }
 export const noEdits = (): Edits => ({ districts: {}, houses: {}, places: {} })
-export const countEdits = (e: Edits): { districts: number; houses: number; places: number; streets: number; site: number } => ({ site: siteCount(e.site), streets: e.streets ? e.streets.ways.length + e.streets.razed.length + e.streets.plain.length : 0, districts: Object.keys(e.districts).length, houses: Object.keys(e.houses).length, places: Object.keys(e.places).length })
+export const countEdits = (e: Edits): { districts: number; houses: number; places: number; streets: number; site: number; swaps: number } => ({ swaps: Object.keys(e.swaps ?? {}).length, site: siteCount(e.site), streets: e.streets ? e.streets.ways.length + e.streets.razed.length + e.streets.plain.length : 0, districts: Object.keys(e.districts).length, houses: Object.keys(e.houses).length, places: Object.keys(e.places).length })
 
 /** Copy with one field changed; `undefined` returns the field to the level above. */
 export function edited<T extends object>(all: Record<string, T>, id: string, field: keyof T, value: unknown): Record<string, T> {
@@ -83,10 +86,19 @@ export function kindsOf(city: City, o: StyleOptions, edits: Edits): Kind[] {
   return kinds
 }
 
+/** How often each model is used: things put by hand, houses and swaps. */
+export function modelUses(e: Edits): Map<string, number> {
+  const n = new Map<string, number>(), count = (id: string | null | undefined) => { if (id) n.set(id, (n.get(id) ?? 0) + 1) }
+  for (const list of Object.values(e.places)) for (const t of list) count(modelOf(t.kind))
+  for (const h of Object.values(e.houses)) count(h.model)
+  for (const id of Object.values(e.swaps ?? {})) count(id)
+  return n
+}
+
 /** Buildings that look different after going from one set of edits to another. */
 export function changedHouses(city: City, a: Edits, b: Edits): number[] {
   const differs = <T>(x: Record<string, T>, y: Record<string, T>) => new Set([...Object.keys(x), ...Object.keys(y)].filter(k => JSON.stringify(x[k]) !== JSON.stringify(y[k])))
   const looks = (d: Edits['districts']) => Object.fromEntries(Object.entries(d).map(([k, { things: _, ...e }]) => [k, e]).filter(([, e]) => Object.keys(e as object).length)) as Edits['districts']
-  const districts = differs(looks(a.districts), looks(b.districts)), houses = differs(a.houses, b.houses)
-  return city.houses.filter(h => houses.has(String(h.id)) || districts.has(String(h.district))).map(h => h.id)
+  const districts = differs(looks(a.districts), looks(b.districts)), houses = differs(a.houses, b.houses), models = differs(a.models ?? {}, b.models ?? {})
+  return city.houses.filter(h => houses.has(String(h.id)) || models.has(b.houses[h.id]?.model ?? '') || districts.has(String(h.district))).map(h => h.id)
 }

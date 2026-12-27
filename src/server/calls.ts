@@ -6,6 +6,7 @@ import { NUCLEI } from '../plan/brief.ts'
 const TITLES: Record<string, string> = {
   make_towns: 'Строю варианты', look_at_towns: 'Смотрю план', change_town: 'Меняю план', undo_town: 'Отменяю правку плана', list_towns: 'Смотрю список городов', open_in_editor: 'Открываю город в 3D',
   look_at_screen: 'Смотрю на экран и пометки', editor_state: 'Смотрю, что открыто', find_buildings: 'Ищу здания', change_editor: 'Меняю вид города', show_in_editor: 'Навожу камеру', undo_in_editor: 'Отменяю изменение вида',
+  make_model: 'Делаю модель', change_model: 'Поправляю модель', look_at_models: 'Смотрю модели', list_models: 'Смотрю список моделей', remove_model: 'Удаляю модель',
 }
 export const titleOf = (name: string): string => TITLES[name] ?? name
 
@@ -30,6 +31,10 @@ export function briefOf(name: string, input: unknown): string {
       case 'make_towns': return some([word(a.name) && `«${word(a.name)}»`, word(a.variants) && `вариантов: ${word(a.variants)}`])
       case 'look_at_towns': return Array.isArray(a.towns) ? a.towns.map(word).join(', ') : ''
       case 'change_town': return some(list(a.edits).map(e => (e.do === 'add' ? `добавить: ${PLACES[word(e.kind)]?.toLowerCase() ?? word(e.kind)}` : e.do === 'move' ? `передвинуть: ${word(e.key)}` : e.do === 'remove' ? `убрать: ${word(e.key)}` : `${e.do === 'set' ? word(e.key) : 'город'}: ${pairs(e.to)}`)))
+      case 'make_model': return some([`«${word(a.title)}»`, Array.isArray(a.parts) ? `деталей: ${a.parts.length}` : ''])
+      case 'change_model': return some([word(a.model), a.back === true ? 'прошлая версия' : '', word(a.title) && `«${word(a.title)}»`, ...list(a.parts).map(p => { const what = isObject(p.part) ? word(p.part.name ?? p.part.shape) : `деталь ${word(p.number)}`; return `${{ add: 'добавить', set: 'изменить', replace: 'заменить', remove: 'убрать' }[word(p.do)] ?? ''} ${what}` })])
+      case 'look_at_models': return Array.isArray(a.models) ? a.models.map(word).join(', ') : ''
+      case 'remove_model': return word(a.model)
       case 'undo_town': case 'open_in_editor': return word(a.town)
       case 'find_buildings': return some([kind(a.kind ?? a.group), a.district === undefined ? '' : `район ${word(a.district)}`])
       case 'show_in_editor': return some([a.overview === true ? 'весь город' : spot(a.spot), a.hour === undefined ? '' : `${word(a.hour)} ч`])
@@ -38,7 +43,8 @@ export function briefOf(name: string, input: unknown): string {
         ...list(a.streets).map(s => (s.do === 'raze' ? `снести дом #${word(s.house)}` : s.do === 'rebuild' ? `вернуть дом #${word(s.house)}` : STREETS[word(s.do)] ?? '')),
         ...list(a.site).map(s => (s.do === 'move' ? `${s.to || s.by ? 'передвинуть' : 'повернуть'} дом #${word(s.house)}` : s.do === 'unmove' ? `вернуть дом #${word(s.house)} на место` : s.do === 'land' ? `${LANDS[word(s.how)] ?? word(s.how)} землю${s.by === undefined ? '' : ` на ${word(s.by)} м`}` : s.do === 'unland' ? 'вернуть землю' : s.do === 'raze_tower' ? 'убрать башню' : s.do === 'rebuild_tower' ? 'вернуть башню' : '')),
         ...list(a.districts).map(d => `район ${word(d.district)}: ${pairs(d.set)}`), ...list(a.houses).map(h => `дом #${word(h.house)}: ${pairs(h.set)}`),
-        ...list(a.things).map(t => (t.do === 'add' ? `предмет: ${word(t.kind)}` : `предметы в ${word(t.place)}`)), a.hour === undefined ? '' : `${word(a.hour)} ч`,
+        ...list(a.swaps).map(s => (s.model ? `${word(s.kind)} → ${word(s.model)}` : `обычный предмет: ${word(s.kind)}`)), ...(Array.isArray(a.drop) ? a.drop.map(id => `убрать модель ${word(id)}`) : []),
+        ...list(a.things).map(t => (t.do === 'add' ? `поставить: ${word(t.kind).replace(/^own:/, '')}` : `предметы в ${word(t.place)}`)), a.hour === undefined ? '' : `${word(a.hour)} ч`,
       ])
       default: return ''
     }

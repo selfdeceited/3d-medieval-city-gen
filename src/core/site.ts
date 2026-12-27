@@ -57,17 +57,18 @@ export function overlap(a: Ring, b: Ring): boolean {
 }
 
 type Test = (ring: Ring) => string | null
-/** Tells why an outline cannot stand somewhere within `reach` of a point, or null. */
-function tester(t: Terrain, id: number, at: Pt, reach: number): Test {
+/** Tells why an outline cannot stand somewhere within `reach` of a point, or null. `id` is the house itself, -1 for a new building; `others` stand there as well. */
+function tester(t: Terrain, id: number, at: Pt, reach: number, others: readonly Ring[] = []): Test {
   const near = (pts: readonly Pt[], by: number) => { const b = bounds([pts]); return b.minX - by < at[0] + reach && b.maxX + by > at[0] - reach && b.minY - by < at[1] + reach && b.maxY + by > at[1] - reach }
   const houses = t.houses.map((h, k) => ({ ...h, k })).filter(h => h.k !== id && !h.gone && near(h.ring, 0)), pick = (l: Terrain['streets']) => l.filter(s => s.pts.length > 1 && near(s.pts, s.width))
-  const streets = pick(t.streets), walls = pick(t.walls), rivers = pick(t.rivers), bridges = pick(t.bridges), water = t.water.filter(w => near(w, 1)), towers = (t.towers ?? []).filter(o => near([o.at], o.r)), own = t.houses[id]!.ring
+  const streets = pick(t.streets), walls = pick(t.walls), rivers = pick(t.rivers), bridges = pick(t.bridges), water = t.water.filter(w => near(w, 1)), towers = (t.towers ?? []).filter(o => near([o.at], o.r)), own = t.houses[id]?.ring, built = others.filter(r => near(r, 0))
   // A house of the castle stays in there, all others stay out.
-  const yard = t.citadel && near(t.citadel, 0) && !pointInRing(centroid(own), t.citadel) ? t.citadel : null
+  const yard = t.citadel && near(t.citadel, 0) && !(own && pointInRing(centroid(own), t.citadel)) ? t.citadel : null
   return ring => {
     const edge = around(ring, 0.7), hits = (l: { pts: readonly Pt[]; width: number }, spare: number) => edge.some(p => lineDistance(p, l.pts) < l.width / 2 + spare) || l.pts.some(p => pointInRing(p, ring))
     const other = houses.find(h => overlap(ring, h.ring))
     if (other) return `там стоит дом #${other.k}`
+    if (built.some(r => overlap(ring, r))) return 'там стоит другая своя постройка'
     if (rivers.some(l => hits(l, 0.5)) || (water.length && edge.some(p => inWater(p, water) || water.some(w => lineDistance(p, w, true) < 0.5)))) return 'там вода'
     if (walls.some(l => hits(l, 0.3)) || towers.some(o => edge.some(p => dist(p, o.at) < o.r + 0.3) || pointInRing(o.at, ring))) return 'там городская стена'
     if (bridges.some(l => hits(l, 0.5))) return 'там мост'
@@ -93,12 +94,17 @@ const REACH = 14
  * Where a house stands when it is moved to a point: at the point or on the nearest free land. `t` is the town as it is now, `was` the last move of the house.
  * Without a turn it keeps to its new street the side it kept to the old one.
  */
-export function settle(t: Terrain, id: number, was: Moved | undefined, to: Pt, turn?: number): { move: Moved; ring: Ring; /** Metres from the point asked for. */ off: number } | { why: string } {
+export function settle(t: Terrain, id: number, was: Moved | undefined, to: Pt, turn?: number, others: readonly Ring[] = []): { move: Moved; ring: Ring; /** Metres from the point asked for. */ off: number } | { why: string } {
   const now = t.houses[id]!.ring, from = centroid(now), old = sideOf(from, t.streets), next = sideOf(to, t.streets), more = turned(turn ?? (old === null || next === null ? 0 : next - old))
-  const shape = placed(now, { at: [0, 0], turn: more }), size = Math.max(...shape.map(p => Math.hypot(...p))), test = tester(t, id, to, REACH + size + 1), at = ([x, y]: Pt): Ring => shape.map(([u, v]): Pt => [u + x, v + y])
+  const shape = placed(now, { at: [0, 0], turn: more }), size = Math.max(...shape.map(p => Math.hypot(...p))), test = tester(t, id, to, REACH + size + 1, others)
   const done = (p: Pt) => { const at: Pt = [fine(p[0]), fine(p[1])], move = { at, turn: turned((was?.turn ?? 0) + more) }; return { move, ring: shape.map(([u, v]): Pt => [fine(u + at[0]), fine(v + at[1])]), off: dist(to, at) } }
-  const why = test(at(to))
-  if (!why) return done(to)
+  const found = nearest(test, shape, to, from)
+  return 'why' in found ? found : done(found.at)
+}
+/** The point itself or the nearest one where an outline around 0, 0 may stand; the search starts on the side of `from`. */
+function nearest(test: Test, shape: Ring, to: Pt, from: Pt): { at: Pt } | { why: string } {
+  const at = ([x, y]: Pt): Ring => shape.map(([u, v]): Pt => [u + x, v + y]), why = test(at(to))
+  if (!why) return { at: to }
   for (let r = 1; r <= REACH; r++) for (let k = 0; k < 16; k++) {
     // Starts on the side the house came from.
     const a = Math.atan2(from[1] - to[1], from[0] - to[0]) + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 8), p: Pt = [to[0] + Math.cos(a) * r, to[1] + Math.sin(a) * r]
@@ -107,7 +113,14 @@ export function settle(t: Terrain, id: number, was: Moved | undefined, to: Pt, t
     // Moves up to whatever is in the way.
     let bad = 0, good = 1
     for (let i = 0; i < 5; i++) { const m = (bad + good) / 2; if (test(at(lerp(to, p, m)))) bad = m; else good = m }
-    return done(lerp(to, p, good))
+    return { at: lerp(to, p, good) }
   }
   return { why }
+}
+
+/** Where a new building of the given half depth and length stands: at the point or on the nearest free land. Without a turn its front looks at the nearest street. */
+export function settleNew(t: Terrain, [deep, long]: readonly [number, number], to: Pt, turn: number | undefined, others: readonly Ring[]): { at: Pt; /** Degrees from east to north. */ turn: number; off: number } | { why: string } {
+  const side = sideOf(to, t.streets), a = turn ?? (side === null ? 270 : side + 180), c = Math.cos((a * Math.PI) / 180), s = Math.sin((a * Math.PI) / 180)
+  const shape = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([x, y]): Pt => [c * x * deep - s * y * long, s * x * deep + c * y * long]), found = nearest(tester(t, -1, to, REACH + deep + long + 1, others), shape, to, [to[0] - c * 5, to[1] - s * 5])
+  return 'why' in found ? found : { at: [fine(found.at[0]), fine(found.at[1])], turn: turned(a), off: dist(to, found.at) }
 }
