@@ -1,5 +1,6 @@
 import { GREENS, type GreenKind } from '../core/city.ts'
 import { centroid, pointInRing, signedArea, type Pt } from '../core/geom.ts'
+import { HALL_FORMS, type HallForm } from '../core/halls.ts'
 import { WARDS, type Ward } from '../core/wards.ts'
 
 /** Ready sets of dominants: what made people settle here. Any of them can be changed on its own. */
@@ -151,7 +152,7 @@ export interface Brief extends Partial<Land> {
   chains?: Pt[][]
 }
 export interface GreenWish { line: Pt[]; kind: GreenKind; name?: string }
-export interface HallWish { at: Pt; /** Metres from front to back and from side to side. */ size: readonly [number, number]; /** Where the front looks, degrees from east to north; by itself it looks over its square or at the nearest main street. */ turn?: number; /** Own model from the library that stands there in 3D. */ model?: string; name?: string }
+export interface HallWish { at: Pt; /** Metres from front to back and from side to side. */ size: readonly [number, number]; /** Where the front looks, degrees from east to north; by itself it looks over its square or at the nearest main street. */ turn?: number; /** Ready look; without it the name and the size decide. A model goes before it. */ form?: HallForm; /** Own model from the library that stands there in 3D. */ model?: string; name?: string }
 export interface Canal extends Stream { /** Only the bridges of the brief stand over it. */ given?: true }
 export interface Way { line: Pt[]; width: number }
 export interface Area { at: Pt; density?: number; ward?: Ward }
@@ -290,12 +291,14 @@ export function readBrief(v: unknown): Brief {
   })
   const halls = list('halls', MOST.halls)?.map((o, i): HallWish => {
     const name = `halls[${i}]`, { size, model, name: title } = o
-    for (const k of Object.keys(o)) if (!['at', 'size', 'turn', 'model', 'name'].includes(k)) throw new BriefError(`${name}.${k}`, 'неизвестно. Есть: at, size, turn, model, name.')
+    for (const k of Object.keys(o)) if (!['at', 'size', 'turn', 'model', 'form', 'name'].includes(k)) throw new BriefError(`${name}.${k}`, 'неизвестно. Есть: at, size, turn, model, form, name.')
+    const form = o.form as HallForm | undefined
+    if (form !== undefined && !HALL_FORMS.some(([k]) => k === form)) throw new BriefError(`${name}.form`, `есть: ${HALL_FORMS.map(([k]) => k).join(', ')}.`)
     if (!(Array.isArray(size) && size.length === 2 && size.every(n => typeof n === 'number' && n >= HALL[0] && n <= HALL[1]))) throw new BriefError(`${name}.size`, `нужны глубина и ширина, от ${HALL[0]} до ${HALL[1]} м.`)
     if (model !== undefined && !(typeof model === 'string' && /^[a-z0-9-]{1,48}$/.test(model))) throw new BriefError(`${name}.model`, 'нужен номер своей модели.')
     if (title !== undefined && !(typeof title === 'string' && title.length <= 60)) throw new BriefError(`${name}.name`, 'нужна строка до 60 знаков.')
     const turn = number(o, 'turn', [-360, 360], `${name}.turn`)
-    return { at: need(spot(o.at, `${name}.at`), `${name}.at`), size: size as unknown as [number, number], ...(turn === undefined ? {} : { turn }), ...(model ? { model } : {}), ...(title ? { name: title } : {}) }
+    return { at: need(spot(o.at, `${name}.at`), `${name}.at`), size: size as unknown as [number, number], ...(turn === undefined ? {} : { turn }), ...(model ? { model } : {}), ...(form ? { form } : {}), ...(title ? { name: title } : {}) }
   })
   if (v.widths !== undefined && !(Array.isArray(v.widths) && v.widths.length > 0 && v.widths.length < 3 && v.widths.every(n => typeof n === 'number' && n >= STREAM[0] && n <= STREAM[1]))) throw new BriefError('widths', `нужны одно или два числа от ${STREAM[0]} до ${STREAM[1]}: ширина реки и притока в метрах.`)
   const hand = number(v, 'hand', [-1, 1]), ground = number(v, 'ground', [50, 3000]), axis = number(v, 'axis', [-10, 10]), roomy = typeof v.roomy === 'number' ? number(v, 'roomy', [2, 6]) : flag('roomy')

@@ -25,7 +25,7 @@ export class Obstacles {
   readonly fields: RingIndex
   readonly ponds: RingIndex
   readonly marsh: RingIndex
-  /** Shipyards. */
+  /** Shipyards and buildings of the plan. */
   private readonly docks: RingIndex
   /** Segments with half of their width as extra clearance, looked up by owner. */
   private readonly lines = new SegmentIndex(24)
@@ -42,7 +42,7 @@ export class Obstacles {
     this.fields = new RingIndex(city.fields)
     this.ponds = new RingIndex(city.given?.ponds ?? [])
     this.marsh = new RingIndex(city.given?.marshes ?? [])
-    this.docks = new RingIndex((city.given?.docks ?? []).map(dockRing))
+    this.docks = new RingIndex([...(city.given?.docks ?? []).map(dockRing), ...(city.given?.built ?? []).map(h => h.ring)])
     city.given?.ponds?.forEach((r, k) => closed(r, (a, b) => this.water.add(a, b, city.water.length + k)))
     city.buildings.forEach((r, k) => closed(r, (a, b) => this.houseEdges.add(a, b, k)))
     const line = (pts: readonly Pt[], half: number) => { const owner = this.extra.push(half) - 1; for (let i = 0; i + 1 < pts.length; i++) this.lines.add(pts[i]!, pts[i + 1]!, owner) }
@@ -57,7 +57,7 @@ export class Obstacles {
     for (const m of city.given?.moles ?? []) line(m.pts, m.width / 2 + 3)
     // An embankment has things of its own, laid by its line.
     for (const b of city.given?.banks ?? []) line(b.pts, b.width + 0.5)
-    for (const d of city.given?.docks ?? []) { const r = dockRing(d); line([...r, r[0]!], 0.5) }
+    for (const r of [...(city.given?.docks ?? []).map(dockRing), ...(city.given?.built ?? []).map(h => h.ring)]) line([...r, r[0]!], 0.5)
     for (const c of city.given?.chains ?? []) line(c.line, 2)
     for (const s of [...city.squares, ...city.prisms]) line([...s, s[0]!], 0)
     city.water.forEach((r, k) => closed(r, (a, b) => this.water.add(a, b, k)))

@@ -1,4 +1,5 @@
 import type { Box, Pt, Ring } from './geom.ts'
+import type { HallShape } from './halls.ts'
 import type { LandPatch } from './site.ts'
 import type { Ward } from './wards.ts'
 
@@ -55,6 +56,8 @@ export interface Given {
   halls?: { at: Pt; turn: number; model?: string; name?: string }[]
   /** Their outlines, front between the second and the third corner. The ground below is level. */
   stands?: Ring[]
+  /** Those without a model of their own, which the scene draws itself. */
+  built?: HallShape[]
   /** What each of the `greens` of the map is. */
   greens?: { kind: GreenKind; name: string }[]
   /** Still water at a height of its own, not the sea's. */

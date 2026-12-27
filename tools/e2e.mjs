@@ -692,6 +692,8 @@ await Promise.all([
     await changed(() => page.mouse.click(x - 45, y + 2))
     check('a building gets a place', draft().halls.length === 1 && await page.locator('#one .hall').count() === 1)
     await page.waitForSelector(`#hall-model option[value=${hold}]`, { state: 'attached' })
+    await changed(() => page.selectOption('#hall-model', 'form:townhall'))
+    check('a building takes a ready look', draft().halls[0].form === 'townhall' && !draft().halls[0].model, JSON.stringify(draft().halls[0]))
     await changed(() => page.selectOption('#hall-model', hold))
     check('the place takes the size of its model', draft().halls[0].model === hold && draft().halls[0].size.join() === '21,34', JSON.stringify(draft().halls[0]))
     const was = draft().halls[0].at, [a, b] = await centre('square:0')

@@ -106,3 +106,14 @@ The scene SHALL show embankments as paved stone walls with steps to the water, s
 #### Scenario: Walk along the embankment
 - **WHEN** the user walks from a street to a drawn embankment
 - **THEN** the paving carries the walker along the water
+
+### Requirement: Готовые виды зданий в 3D
+Сцена SHALL строить здания плана без модели по их виду на отведённом месте, лицом туда, куда они смотрят на плане, в стиле города. Соседние по номеру дворцы SHALL отличаться верхом.
+
+#### Scenario: Дворец с парадным двором
+- **WHEN** на плане стоит дворец 60 на 70 м
+- **THEN** в 3D у него три крыла, двор с фонтаном, ограда и ворота
+
+#### Scenario: Маленькое место
+- **WHEN** дворцу отведено место меньше 13 м
+- **THEN** на нём стоит дом

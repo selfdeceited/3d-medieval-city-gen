@@ -35,7 +35,7 @@ export interface LandmarkStyle { stone: Rgb; roof: Rgb; cover: MaterialId; scale
 }
 
 /** Reddish roofs are clay, the rest slate. */
-const coverFor = (roof: Rgb, wooden: boolean): MaterialId => (wooden ? 'shingle' : roof[0] > roof[2] * 1.35 ? 'tile' : 'slate')
+export const coverFor = (roof: Rgb, wooden: boolean): MaterialId => (wooden ? 'shingle' : roof[0] > roof[2] * 1.35 ? 'tile' : 'slate')
 
 export function landmarkStyle(o: StyleOptions, degree = 0): LandmarkStyle {
   const { kind } = o.fantasy, { temple } = o.landmarks, wooden = o.landmarks.masonry === 'logs' || temple === 'stave', look = LOOKS[kind], much = degree * 0.8, roof = mix(rgb(o.landmarks.roofColour), rgb(look.roof), much), stone = mix(rgb(o.landmarks.stoneColour), rgb(look.stone), much)
@@ -143,7 +143,7 @@ function cone(site: Site, ring: Ring, z0: number, z1: number, flare = 0.25): voi
   tip(site, c, z1)
 }
 
-function tip(site: Site, c: Pt, z1: number): void {
+export function tip(site: Site, c: Pt, z1: number): void {
   const metal = site.brush.detail('metal'), { metal: gold } = site.s
   metal.box(c, [1, 0], 0.16, 0.16, z1 - 0.5, z1 + 1.5, gold)
   metal.box(c, [1, 0], 0.5, 0.5, z1 - 0.1, z1 + 0.3, gold, { top: true, bottom: true })
@@ -186,7 +186,7 @@ function crownWith(site: Site, ring: Ring, c: Pt, z0: number, z1: number, flare:
 }
 
 /** Signs of the fairy tale on a big building: letters over the door and a crystal that hovers above everything. */
-function wonder(site: Site): void {
+export function wonder(site: Site): void {
   const { light, degree } = site.s, { kind } = site
   if (!light || kind === 'elven') return
   const i = frontEdge(site, mainAxis(site.ring)), f = facade(site.ring, i)
@@ -464,7 +464,7 @@ function crown(site: Site, ring: Ring, z: number, out: number, wall: number, pit
   terrace(brush, battlements(brush, wide, z, c, { wall, merlon: 0.85, thickness: 0.5, pitch }), z + 0.25, shade(s.stone, 0.82))
 }
 
-function turret(site: Site, at: Pt, r: number, z0: number, z1: number, hat: boolean): void {
+export function turret(site: Site, at: Pt, r: number, z0: number, z1: number, hat: boolean): void {
   const { brush, s } = site, ring = circle(at, r, 14), m = brush.base('masonry')
   ring.forEach((a, i) => m.wall(a, box(ring, i + 1), z0, z1, s.stone))
   crown(site, ring, z1, 0.5, 0.9, 1.45)

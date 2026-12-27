@@ -1,5 +1,6 @@
 import { GREENS, type GreenKind } from '../core/city.ts'
 import { centroid, dist, pointInRing, type Pt } from '../core/geom.ts'
+import type { HallForm } from '../core/halls.ts'
 import type { Ward } from '../core/wards.ts'
 import { describeIssue } from './anchors.ts'
 import { ownAvenues } from './avenues.ts'
@@ -40,11 +41,13 @@ export interface Place {
   size?: readonly [number, number]
   turn?: number
   model?: string
+  /** Ready look of a building without a model, when somebody chose it. */
+  form?: HallForm
   /** Park, meadow or graveyard. */
   green?: GreenKind
 }
 /** What a building on the plan is like. */
-export interface HallSet { size?: readonly [number, number]; /** Null: it finds its front itself. */ turn?: number | null; model?: string | null; name?: string }
+export interface HallSet { size?: readonly [number, number]; /** Null: it finds its front itself. */ turn?: number | null; model?: string | null; /** Null: the name and the size decide. */ form?: HallForm | null; name?: string }
 
 export interface Change extends HallSet { green?: GreenKind; name?: string; stage?: number; share?: number; open?: boolean; radius?: number; height?: number; width?: number; /** Of a district, `district:1-3`; null gives back the one of the town. */ density?: number | null; /** Who lives in a district; null lets its place decide. */ ward?: Ward | null }
 export type Edit =
@@ -121,7 +124,7 @@ export function placesOf(p: Plan): Place[] {
     ...(p.brief.avenues ?? []).map((o, i): Place => ({ key: `avenue:${i}`, kind: 'avenue', name: `Главная улица ${i + 1}`, at: markOf(o.line), removable: true, width: o.width, line: o.line })),
     ...(p.brief.outline ?? []).map((r, i, all): Place => ({ key: `outline:${i}`, kind: 'outline', name: all.length > 1 ? `Граница ${i + 1}` : 'Граница', at: besideTop(r), removable: true, line: r, closed: true })),
     ...(p.brief.squares ?? []).map((r, i, all): Place => ({ key: `square:${i}`, kind: 'square', name: all.length > 1 ? `Площадь ${i + 1}` : 'Площадь', at: besideTop(r), removable: true, line: r, closed: true })),
-    ...(p.brief.halls ?? []).map((h, i): Place => { const now = p.halls.find(o => o.wish === i); return { key: `hall:${i}`, kind: 'hall', name: h.name ?? `Здание ${i + 1}`, at: now?.at ?? h.at, removable: true, size: h.size, turn: now?.turn ?? h.turn ?? 0, ...(h.model ? { model: h.model } : {}) } }),
+    ...(p.brief.halls ?? []).map((h, i): Place => { const now = p.halls.find(o => o.wish === i); return { key: `hall:${i}`, kind: 'hall', name: h.name ?? `Здание ${i + 1}`, at: now?.at ?? h.at, removable: true, size: h.size, turn: now?.turn ?? h.turn ?? 0, ...(h.form ? { form: h.form } : {}), ...(h.model ? { model: h.model } : {}) } }),
     ...(p.brief.greens ?? []).map((o, i): Place => ({ key: `green:${i}`, kind: 'green', name: o.name ?? `${GREENS.find(([k]) => k === o.kind)![1]} ${i + 1}`, at: besideTop(o.line), removable: true, line: o.line, closed: true, green: o.kind })),
     ...(p.brief.marshes ?? []).map((r, i): Place => ({ key: `marsh:${i}`, kind: 'marsh', name: `Болото ${i + 1}`, at: besideTop(r), removable: true, line: r, closed: true })),
     ...(p.brief.wharves ?? []).map((l, i, all): Place => ({ key: `wharf:${i}`, kind: 'wharf', name: all.length > 1 ? `Причалы ${i + 1}` : 'Причалы', at: middleOf(l), removable: true, line: l })),
@@ -365,8 +368,8 @@ function change(p: Plan, e: Edit, b: Brief): unknown {
     return { ...b, squares }
   }
   if (what === 'hall' || (e.do === 'add' && e.kind === 'hall')) {
-    const halls = (b.halls ?? []).map(h => ({ ...h })), only = (to: object) => { const odd = Object.keys(to).find(o => !['size', 'turn', 'model', 'name'].includes(o)); if (odd) throw new EditError(`У здания нет свойства ${odd}. Есть: size, turn, model, name.`) }
-    const dressed = (h: HallWish, to: HallSet): HallWish => { only(to); const { turn, model, ...rest } = { ...h, ...to }; return { ...rest, ...(turn === null || turn === undefined ? {} : { turn }), ...(model ? { model } : {}) } }
+    const halls = (b.halls ?? []).map(h => ({ ...h })), only = (to: object) => { const odd = Object.keys(to).find(o => !['size', 'turn', 'model', 'form', 'name'].includes(o)); if (odd) throw new EditError(`У здания нет свойства ${odd}. Есть: size, turn, model, form, name.`) }
+    const dressed = (h: HallWish, to: HallSet): HallWish => { only(to); const { turn, model, form, ...rest } = { ...h, ...to }; return { ...rest, ...(form ? { form } : {}), ...(turn === null || turn === undefined ? {} : { turn }), ...(model ? { model } : {}) } }
     if (e.do === 'add') {
       if (!e.at) throw new EditError('Нужно место: at.')
       limit(halls.length, MOST.halls, 'зданий')

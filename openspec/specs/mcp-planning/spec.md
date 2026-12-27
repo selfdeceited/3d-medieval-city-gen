@@ -96,3 +96,10 @@ The conditions of a town and the plan edits SHALL accept embankments, shipyards,
 #### Scenario: Port in the conditions
 - **WHEN** a client makes a town with embankments, docks, forts and chains
 - **THEN** the plan holds them or names the ones that found no place
+
+### Requirement: Готовые виды для чата
+Условия и правки через MCP SHALL принимать вид здания и перечислять все виды с рекомендуемыми размерами.
+
+#### Scenario: Дворец без модели
+- **WHEN** чат добавляет здание с видом дворца и размером
+- **THEN** план освобождает место, а модель делать не нужно

@@ -6,6 +6,7 @@ import type { StyleOptions } from '../core/options.ts'
 import { learnModels } from '../core/things.ts'
 import type { Kind } from '../core/trades.ts'
 import type { HouseFact } from './buildings/house.ts'
+import { buildHalls } from './buildings/halls.ts'
 import { buildBuildings } from './buildings/index.ts'
 import { buildEnvironment } from './environment/index.ts'
 import type { CityMeshes } from './result.ts'
@@ -17,6 +18,7 @@ export function buildCity(city: City, grid: GroundGrid, options: StyleOptions, e
   learnModels(edits.models)
   const ground = new Ground(city, grid, options), houses = new MeshSink(), rest = new MeshSink(), kinds = kindsOf(city, options, edits)
   const facts = buildBuildings(city, ground, options, houses, { edits, kinds })
+  buildHalls(city, ground, options, rest)
   const trees = buildEnvironment(city, ground, options, rest)
   return { houses: houses.finish(), parts: rest.finish(), trees, facts, built: { ground, options, edits, kinds } }
 }

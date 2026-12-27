@@ -357,3 +357,10 @@ The plan SHALL lay embankments along drawn shores, shipyards on even dry shore n
 #### Scenario: Older towns
 - **WHEN** a brief names none of these works
 - **THEN** its plan is the same as before
+
+### Requirement: Вид здания
+Здание плана без своей модели SHALL иметь вид: заданный в условиях или выбранный по названию и размеру. Вид «Пустое место» SHALL оставлять участок свободным.
+
+#### Scenario: Вид по названию
+- **WHEN** в условиях есть здание «Королевский дворец» без модели и без вида
+- **THEN** оно становится дворцом

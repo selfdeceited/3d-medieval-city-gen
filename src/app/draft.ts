@@ -1,5 +1,6 @@
 import { GREENS, type GreenKind } from '../core/city.ts'
 import type { Pt } from '../core/geom.ts'
+import { formOf, HALL_FORMS, type HallForm } from '../core/halls.ts'
 import { footOf, type Model } from '../core/models.ts'
 import { AVENUE, BRIDGE, CANAL, FABRIC, HALL, HILL, ISLE, MOLE, STREAM, STREET } from '../plan/brief.ts'
 import type { Change, Edit, PlaceKind } from '../plan/edit.ts'
@@ -22,7 +23,7 @@ const ADD: readonly (readonly [PlaceKind, string, string])[] = [
   ['market', 'Рынок', 'Площадь, вокруг которой растёт своя часть города'], ['quay', 'Гавань', 'Причалы и дорога к ним, на берегу'], ['keep', 'Замок', 'Один на город'], ['castle', 'Посад', 'Часть города у замка'], ['harbour', 'Слобода', 'Часть города у гавани'], ['abbey', 'Монастырь', 'Малая слобода, часто на отшибе'],
   ['springs', 'Источники', 'Квартал у бань'], ['planned', 'Новый город', 'Прямые улицы по плану'], ['entry', 'Въезд', 'Дорога с этой стороны'], ['hill', 'Холм', 'Высота, которую обходят стены и дороги'], ['river', 'Река', 'Русло по нескольким точкам'], ['canal', 'Канал', 'Идёт сквозь город: набережные и мосты встанут сами'], ['isle', 'Остров', 'В море или посреди реки'], ['bridge', 'Мост', 'Поперёк реки или пролива у острова, дороги придут к нему сами'], ['street', 'Улица', 'Ещё одна улочка по нескольким точкам, концы сами примкнут к соседним улицам'],
   ['avenue', 'Главная улица', 'По нескольким точкам. Кварталы лягут по ней, через стену встанут ворота, через воду мост'], ['outline', 'Граница', 'Закрепляет нынешнюю границу города, дальше её точки можно тянуть'],
-  ['square', 'Площадь', 'Любой формы, по нескольким точкам. Если рынок внутри, это рыночная площадь'], ['hall', 'Здание', 'Дворец, ратуша или храм из своих моделей. Дома и дороги его обходят'],
+  ['square', 'Площадь', 'Любой формы, по нескольким точкам. Если рынок внутри, это рыночная площадь'], ['hall', 'Здание', 'Дворец, ратуша, постоялый двор или своя модель. Дома и дороги его обходят'],
   ['green', 'Парк', 'Парк, луг или кладбище любой формы, по нескольким точкам. Дома его обходят'], ['pond', 'Пруд', 'Вода внутри города, по нескольким точкам. Дороги её огибают'],
   ['marsh', 'Болото', 'Топкая земля вокруг города, по нескольким точкам. Обводить можно грубо: город останется сухим, а дорога пройдёт по дамбе'],
   ['wharf', 'Причалы', 'Проведите линию вдоль берега: малые причалы с лодками встанут по ней сами'], ['mole', 'Волнолом', 'Каменная насыпь в воде с маяком на конце. От берега по ней можно пройти'], ['ferry', 'Паром', 'Две точки на разных берегах. К обеим пристаням придут дороги'],
@@ -176,13 +177,13 @@ export function edit({ shown, picture, send, selected, focus }: Host): Editor {
 
   /** A building: its model, or a size of its own, and the way it looks. */
   function hall(p: (typeof places)[number], rows: HTMLElement[], set: (to: Change) => void): void {
-    const name = el('input', { type: 'text', value: p.name, maxLength: 60 }), model = el('select', { id: 'hall-model' }, el('option', { value: '' }, 'Пустое место'), ...(p.model ? [el('option', { value: p.model }, p.model)] : []))
-    model.value = p.model ?? ''
+    const name = el('input', { type: 'text', value: p.name, maxLength: 60 }), ready = () => [el('option', { value: 'form:' }, `Само по названию: ${HALL_FORMS.find(([k]) => k === formOf({ name: p.name, size: p.size! }, Number(p.key.split(':')[1])))![1].toLowerCase()}`), ...HALL_FORMS.map(([k, t]) => el('option', { value: `form:${k}` }, t))], chosen = p.model ?? `form:${p.form ?? ''}`, model = el('select', { id: 'hall-model' }, ...ready(), ...(p.model ? [el('option', { value: p.model }, p.model)] : []))
+    model.value = chosen
     name.onchange = () => { if (name.value.trim()) set({ name: name.value.trim() }) }
     void ownBuildings().then(all => {
-      model.replaceChildren(el('option', { value: '' }, 'Пустое место'), ...(p.model && !all.some(m => m.id === p.model) ? [el('option', { value: p.model }, `${p.model}, нет в библиотеке`)] : []), ...all.map(m => el('option', { value: m.id }, m.title)))
-      model.value = p.model ?? ''
-      model.onchange = () => { const m = all.find(o => o.id === model.value); set(m ? { model: m.id, size: footOf(m), name: m.title } : { model: null }) }
+      model.replaceChildren(el('optgroup', { label: 'Готовый вид' }, ...ready()), ...(p.model && !all.some(m => m.id === p.model) ? [el('option', { value: p.model }, `${p.model}, нет в библиотеке`)] : []), ...(all.length ? [el('optgroup', { label: 'Свои модели' }, ...all.map(m => el('option', { value: m.id }, m.title)))] : []))
+      model.value = chosen
+      model.onchange = () => { const m = all.find(o => o.id === model.value); set(m ? { model: m.id, size: footOf(m), name: m.title } : { model: null, form: (model.value.slice(5) || null) as HallForm | null }) }
     })
     const field = (label: string, value: number, [min, max]: readonly [number, number], step: number, unit: string, to: (v: number) => Change) => {
       const out = el('output', {}, `${Math.round(value)}${unit}`), i = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(value) })
@@ -190,7 +191,7 @@ export function edit({ shown, picture, send, selected, focus }: Host): Editor {
       i.onchange = () => set(to(i.valueAsNumber))
       rows.push(el('label', { className: 'slider' }, el('span', {}, label), out, i))
     }
-    rows.push(el('label', { className: 'field' }, el('span', {}, 'Название'), name), el('label', { className: 'field' }, el('span', {}, 'Модель'), model))
+    rows.push(el('label', { className: 'field' }, el('span', {}, 'Название'), name), el('label', { className: 'field' }, el('span', {}, 'Вид'), model))
     if (!p.model) { const [deep, wide] = p.size!; field('Глубина', deep, HALL, 1, ' м', v => ({ size: [v, wide] })); field('Ширина', wide, HALL, 1, ' м', v => ({ size: [deep, v] })) }
     field('Поворот', p.turn!, [0, 359], 1, '°', turn => ({ turn }))
     const own = settled.halls?.[Number(p.key.split(':')[1])]?.turn !== undefined
