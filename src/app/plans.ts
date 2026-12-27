@@ -40,7 +40,8 @@ let brief = defaultBrief(), chosen: number | null = null, from = 1 + Math.floor(
 try {
   const raw: Record<string, unknown> = {}
   for (const [k, v] of query) if (k !== 'from' && k !== 'draft' && k !== 'town') raw[k] = LISTS.has(k) ? JSON.parse(v) : v === 'true' ? true : v === 'false' ? false : /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v
-  brief = readBrief(raw)
+  // A new sheet equips its large ports; an address from before keeps its towns as they were.
+  brief = readBrief(location.search.length > 1 ? raw : { ...raw, works: true })
   if (query.has('seed')) chosen = brief.seed
   if (/^\d{1,8}$/.test(query.get('from') ?? '')) from = Number(query.get('from'))
   if (query.has('draft')) { const b = readBrief(JSON.parse(query.get('draft')!)); open = drafts.find(d => same(d.brief, b)) ?? newDraft(b); chosen = null }
@@ -298,7 +299,7 @@ function form(): void {
   const f = $<HTMLFormElement>('#brief')
   f.onsubmit = e => e.preventDefault()
   f.replaceChildren(
-    field('По образцу', Object.assign(select([['', 'Свой город'], ...TOWNS.map(t => [t.id, `${t.name}, ${t.when}`] as const)], town?.id ?? '', v => { const t = TOWNS.find(o => o.id === v); renew(t ? { ...t.brief, seed: brief.seed } : { ...freed(), pins: [] }, 'town') }), { id: 'town' }), ...(town ? [el('small', {}, town.why)] : [])),
+    field('По образцу', Object.assign(select([['', 'Свой город'], ...TOWNS.map(t => [t.id, `${t.name}, ${t.when}`] as const)], town?.id ?? '', v => { const t = TOWNS.find(o => o.id === v); renew(t ? { ...t.brief, seed: brief.seed, ...(brief.works ? { works: true } : {}) } : { ...freed(), pins: [] }, 'town') }), { id: 'town' }), ...(town ? [el('small', {}, town.why)] : [])),
     field('Место', Object.assign(select(SITES, brief.site, v => renew({ ...freed(), site: v as Brief['site'] }, 'site')), { id: 'site' })),
     el('fieldset', {}, el('legend', {}, 'Доминанты'), dominant('sea', 'Море', SEAS), dominant('river', 'Река', RIVERS), dominant('relief', 'Рельеф', RELIEFS), tick('Горячие источники', land.springs, v => { const b = { ...brief, springs: v }; delete b.nuclei; brief = b; change({}) })),
     field('Точки роста', Object.assign(select([['', 'По месту'], ['1', 'Одна'], ...[2, 3, 4, 5].map(n => [String(n), String(n)] as const), ...(brief.nuclei ? [['own', 'Заданы поимённо'] as const] : [])], brief.nuclei ? 'own' : String(brief.centres ?? ''), v => { if (v === 'own') return; const b = { ...brief }; delete b.nuclei; delete b.centres; renew(v ? { ...b, centres: Number(v) } : b, 'centres') }), { id: 'centres' })),
@@ -308,7 +309,8 @@ function form(): void {
     field('Стены', select(WALLS, brief.walls, v => change({ walls: v as Brief['walls'] }))),
     weaveFields(brief, change),
     field('Въезды', select([['', 'По размеру города'], ...[1, 2, 3, 4, 5, 6].map(n => [String(n), String(n)] as const)], String(brief.entries ?? ''), v => (v ? change({ entries: Number(v) }) : without('entries')))),
-    el('div', { className: 'ticks' }, tick('Замок', brief.castle, v => change({ castle: v })), tick('Гавань', brief.harbour, v => change({ harbour: v }))),
+    el('div', { className: 'ticks' }, tick('Замок', brief.castle, v => change({ castle: v })), tick('Гавань', brief.harbour, v => change({ harbour: v })), tick('Набережная и верфь', !!brief.works, v => { const { works: _, ...b } = brief; brief = v ? { ...b, works: true } : b; change({}) })),
+    el('small', {}, 'Набережная появляется в приморских городах с гаванью от 6 000 жителей, верфь от 10 000.'),
     field('Замок с какой стороны', Object.assign(select(sides, pinned('castle'), v => pin('castle', v)), { id: 'castle-side' })),
     field('Гавань с какой стороны', Object.assign(select(sides, pinned('harbour'), v => pin('harbour', v)), { id: 'harbour-side' })),
     el('button', { type: 'button', className: 'primary', id: 'more', onclick: () => { from += VARIANTS; enter(null, null) } }, 'Другие варианты'),

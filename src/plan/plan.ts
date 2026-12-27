@@ -2,7 +2,7 @@ import { dist, signedArea, type Pt, type Ring } from '../core/geom.ts'
 import { Rng } from '../core/random.ts'
 import { chooseAnchors, type Anchors, type Issue, type Nucleus, type Quay } from './anchors.ts'
 import { ownAvenues } from './avenues.ts'
-import type { Brief } from './brief.ts'
+import { WORKS, type Brief } from './brief.ts'
 import { crossCanals, quaysOf } from './canals.ts'
 import { castleRing, type Castle } from './castle.ts'
 import { makeDistricts, type District } from './districts.ts'
@@ -11,7 +11,7 @@ import { layMarsh, LEAST_MARSH, sink, widen, type Marsh } from './marsh.ts'
 import { evenLand, layPlazas, through, type Hall } from './plazas.ts'
 import { areaOf, common, cut, join, lengthOf, type Shape } from './poly.ts'
 import { findBridges, layRoads, type Bridge, type Ferry, type Road } from './roads.ts'
-import { clearOf, layBanks, layChain, layWorks, roomsOf, type Chain, type Dock, type Fort } from './port.ts'
+import { clearOf, layBanks, layChain, layWorks, pickBanks, roomsOf, type Chain, type Dock, type Fort } from './port.ts'
 import { layMole, layWharves, type Mole, type Pier } from './shore.ts'
 import { makeSite, type Site } from './site.ts'
 import { buildTown, type Gate, type Wall } from './town.ts'
@@ -22,6 +22,7 @@ export interface Harbour extends Quay { piers: (readonly [Pt, Pt])[] }
 
 /** A town in metres, x east and y north. The middle of the map is 0, 0. */
 export interface Plan {
+  /** With the places of everything that `works` put there. */
   brief: Brief
   site: Site
   /** What was chosen before anything was built. */
@@ -67,14 +68,17 @@ export interface Plan {
   facts: { population: number; hectares: number; wall: number; gates: number; districts: number; /** Metres of road over marshes. */ causeway?: number; /** Landing stages of all harbours and drawn shores. */ jetties?: number }
 }
 
-export function buildPlan(brief: Brief): Plan {
-  const site = evenLand(sink(makeSite(brief), brief), brief), anchors = chooseAnchors(site, brief), fort = anchors.castle && castleRing(site, anchors.castle, brief.seed), avenues = brief.avenues ? ownAvenues(site, brief.avenues, fort, brief.bridges) : [], first = layPlazas(site, brief, anchors, fort, avenues), wild = layOpen(site, brief, anchors.issues, fort, first, avenues), planned = layWorks(site, brief, anchors.issues, fort, first, wild, anchors, avenues), { roads, ferries, cut: apart, issues, keep } = layRoads(site, anchors, fort, brief.core === 'grid' ? { turn: new Rng(brief.seed, 18).range(-0.2, 0.2), reach: site.R * (brief.epochs > 1 ? 0.5 : 0.85) } : null, brief.bridges, { avenues, halls: [...first.halls.map(h => h.ring), ...wild.ponds.map(o => o.ring), ...roomsOf(planned)], calls: planned.calls, soft: wild.greens.flatMap(g => g.shape), people: brief.population, crossed: brief.ferries })
+export function buildPlan({ works: equipped = false, ...brief }: Brief): Plan {
+  const site = evenLand(sink(makeSite(brief), brief), brief), anchors = chooseAnchors(site, brief), fort = anchors.castle && castleRing(site, anchors.castle, brief.seed), avenues = brief.avenues ? ownAvenues(site, brief.avenues, fort, brief.bridges) : [], first = layPlazas(site, brief, anchors, fort, avenues), wild = layOpen(site, brief, anchors.issues, fort, first, avenues), planned = layWorks(site, brief, anchors.issues, fort, first, wild, anchors, avenues, equipped), { roads, ferries, cut: apart, issues, keep } = layRoads(site, anchors, fort, brief.core === 'grid' ? { turn: new Rng(brief.seed, 18).range(-0.2, 0.2), reach: site.R * (brief.epochs > 1 ? 0.5 : 0.85) } : null, brief.bridges, { avenues, halls: [...first.halls.map(h => h.ring), ...wild.ponds.map(o => o.ring), ...roomsOf(planned)], calls: planned.calls, soft: wild.greens.flatMap(g => g.shape), people: brief.population, crossed: brief.ferries })
   anchors.issues.push(...issues)
-  const works = clearOf(planned, roads, anchors.issues), rooms = roomsOf(works)
+  const lost: Issue[] = [], works = clearOf(planned, roads, lost), rooms = roomsOf(works)
+  // Nobody asked for the shipyard that the generator chose.
+  anchors.issues.push(...lost.filter(i => !planned.picked || i.what !== 'dock'))
+  if (planned.picked && works.docks.length) brief.docks = [planned.picked]
   widen(site, roads)
   brief.marshes?.forEach(r => { if (areaOf(common(join([signedArea(r) > 0 ? r : [...r].reverse()]), site.marsh)) < LEAST_MARSH) anchors.issues.push({ what: 'marsh', reason: 'на этом месте вода, город или парк.', hard: true }) })
   const plazas = through(first.halls, roads).length ? layPlazas(site, brief, anchors, fort, avenues, roads) : first
-  const town = buildTown(site, anchors, roads, brief, keep, plazas, rooms.length ? join(openLand(wild), rooms) : openLand(wild))
+  const town = buildTown(site, anchors, roads, brief, keep, plazas, rooms.length ? join(openLand(wild), rooms) : openLand(wild), works.docks.map(d => d.ring))
   crossCanals(site, town, roads, brief)
   const { greens, ponds } = leaveOpen(wild, brief, town, roads, anchors.issues), open = openLand({ greens, ponds }), unbuilt = rooms.length ? join(open, rooms) : open
   const districts = makeDistricts(site, town, roads, anchors, brief, unbuilt)
@@ -93,7 +97,10 @@ export function buildPlan(brief: Brief): Plan {
   const moles = (brief.moles ?? []).flatMap(o => { const m = layMole(site, o); if (!m) anchors.issues.push({ what: 'mole', reason: 'эта линия идёт по суше или короче 15 м.', hard: true }); return m ? [m] : [] })
   const wharves = layWharves(site, brief, { piers: harbours.flatMap(h => h.piers), ferries, bridges, moles })
   if (wharves.some(w => !w.length)) anchors.issues.push({ what: 'wharf', reason: 'рядом с линией нет берега, где они поместятся.', hard: true })
-  const lines = (brief.embankments ?? brief.chains) && [...walls.map(w => ({ line: w.line, room: 7 })), ...works.forts.map(f => ({ line: [f.at, f.at], room: f.radius + 3 })), ...moles.map(m => ({ line: m.line, room: m.width / 2 + 2 }))]
+  const drawn = equipped && !brief.embankments && brief.population >= WORKS.embankment ? pickBanks(site, harbours, now) : [], lines = (brief.embankments ?? (drawn.length > 0 || undefined) ?? brief.chains) && [...walls.map(w => ({ line: w.line, room: 7 })), ...works.forts.map(f => ({ line: [f.at, f.at], room: f.radius + 3 })), ...moles.map(m => ({ line: m.line, room: m.width / 2 + 2 }))]
+  // Of the lines it chose only those stay where a wall can stand.
+  const fit = lines ? drawn.filter(l => layBanks(site, { ...brief, embankments: [l] }, lines, works.docks)[0]!.length) : []
+  if (fit.length) brief.embankments = fit
   const banks = lines ? layBanks(site, brief, lines, works.docks) : []
   if (banks.some(b => !b.length)) anchors.issues.push({ what: 'embankment', reason: 'рядом с линией нет пологого берега длиннее 20 м.', hard: true })
   const chains = (brief.chains ?? []).flatMap(l => { const c = layChain(site, l, moles, works.forts); if (!c) anchors.issues.push({ what: 'chain', reason: 'между этими точками нет открытой воды от 20 до 420 м.', hard: true }); return c ? [c] : [] })

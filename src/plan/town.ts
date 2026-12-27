@@ -63,7 +63,7 @@ function spread(site: Site, nucleus: Nucleus, { market, castle, harbours, nuclei
   }).cost
 }
 
-export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], brief: Brief, keep: Castle | null, plazas: Plazas, unbuilt: Shape = []): Town {
+export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], brief: Brief, keep: Castle | null, plazas: Plazas, unbuilt: Shape = [], docks: readonly Ring[] = []): Town {
   const { grid: g, R, sea, firm, streams } = site, { market: heart, nuclei } = anchors
   const dry = g.make((_x, _y, k) => (sea[k]! > 0 && site.stream[k]! > 0 ? 1 : 0))
   const castle = keep?.ring ?? null, drawn = brief.outline ? drawnTown(site, brief.outline) : null, outside = !drawn && brief.walls !== 'none' && brief.population >= 1500 ? 0.09 : 0
@@ -171,17 +171,19 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
 
   const walls: Wall[] = [], gates: Gate[] = [], towers: Pt[] = [], rings: Pt[][] = []
   const onShore = (p: Pt) => g.read(sea, p) < g.read(site.cliff, p) * 17 + SETBACK + 6 || riverGap(site, p) < SETBACK + 6, inRiver = (p: Pt) => riverGap(site, p) < 4, atCastle = (p: Pt) => !!castle && (lineDistance(p, castle, true) < 3 || inShape(p, [castle]))
+  /** Ships are launched through a gap in the wall. */
+  const atDock = (p: Pt, room = 11) => docks.some(r => inShape(p, [r]) || lineDistance(p, r, true) < room)
   const onRun = (p: Pt, a: Pt, b: Pt) => lineDistance(p, [a, b]) < 0.3
   /** Over the river the wall goes on arches or not at all, and next to it straight to the tower on the bank. */
   const atGate = (p: Pt): 'wall' | 'open' | null => { for (const w of waters) { if (w.arches && onRun(p, w.a, w.b)) return 'wall'; const a = onRun(p, w.from, w.a), b = onRun(p, w.b, w.to); if (a || b) return (a ? w.openA : w.openB) && brief.walls !== 'full' ? 'open' : 'wall'; if (onRun(p, w.a, w.b)) return 'open' } return null }
-  const standsAs = (p: Pt): 'land' | 'shore' | null => { const k = atGate(p); return k ? (k === 'wall' ? 'land' : null) : inRiver(p) || atCastle(p) ? null : onShore(p) ? 'shore' : 'land' }
+  const standsAs = (p: Pt): 'land' | 'shore' | null => { const k = atGate(p); return k ? (k === 'wall' ? 'land' : null) : inRiver(p) || atCastle(p) || atDock(p) ? null : onShore(p) ? 'shore' : 'land' }
   /** The wall goes on over the bank, so that nobody walks around its end. */
   const toWater = (p: Pt): Pt[] => {
     if (atGate(p)) return []
     const d = 8, v = (x: number, y: number) => shoreGap(site, [p[0] + x, p[1] + y]), gap = v(0, 0)
     if (gap > 60 || atCastle(p)) return []
     const to = unit([v(-d, 0) - v(d, 0), v(0, -d) - v(0, d)])
-    for (let t = 0; t < 70; t += 2) if (shoreGap(site, add(p, scale(to, t))) < 0) return [add(p, scale(to, t))]
+    for (let t = 0; t < 70; t += 2) if (shoreGap(site, add(p, scale(to, t))) < 0) return walkLine([p, add(p, scale(to, t))], 3).some(q => atDock(q, 9)) ? [] : [add(p, scale(to, t))]
     return []
   }
   if (brief.walls !== 'none') {

@@ -25,6 +25,32 @@ const brief = (more: object = {}) => readBrief({ site: 'plain', relief: 'flat', 
 const all = { embankments: [[[-150, 180], [60, 150], [190, 185]]], docks: [[-330, 280]], moles: [{ line: [[-255, 235], [-215, 330], [-30, 420]], width: 9 }], forts: [{ at: [330, 380], radius: 20 }, { at: [40, 600], radius: 16 }], chains: [[[-30, 420], [330, 380]]] }
 const sound = (p: Plan) => { const w = weave(p); expect(faults(p)).toEqual([]); expect(flaws(p, w)).toEqual([]); expect(portFaults(p.site, p, p.roads.map(r => r.line), w.houses.map(h => h.ring))).toEqual([]) }
 
+describe('a large port that equips itself', () => {
+  const wish = { site: 'bay', population: 10000, seed: 1006, epochs: 1, works: true }, p = buildPlan(readBrief(wish)), long = (l: readonly Pt[]) => l.reduce((s, q, i) => s + (i ? dist(q, l[i - 1]!) : 0), 0)
+  it('gets an embankment at the harbour and a shipyard at the edge of the town', () => {
+    expect([p.docks.length, p.banks.length > 0]).toEqual([1, true])
+    expect(p.banks.flat().reduce((s, l) => s + long(l), 0)).toBeGreaterThan(150)
+    expect(dist(p.docks[0]!.at, p.market.length ? p.market[0]! : [0, 0])).toBeGreaterThan(0.4 * p.site.R)
+    sound(p)
+  })
+  it('writes down where they stand, and they can be taken away', () => {
+    expect([p.brief.works, p.brief.docks!.length, placesOf(p).filter(o => o.kind === 'dock' || o.kind === 'embankment').length]).toEqual([undefined, 1, 1 + p.banks.length])
+    const q = buildPlan(settle(p))
+    expect([q.docks, q.banks, q.roads, q.districts]).toEqual([p.docks, p.banks, p.roads, p.districts])
+    const r = applyEdit(p, { do: 'remove', key: 'dock:0' })
+    expect([r.docks.length, r.banks.length, buildPlan(settle(r)).docks.length]).toEqual([0, p.banks.length, 0])
+  })
+  it('opens the wall along the shore where ships are launched', () => {
+    const q = buildPlan(readBrief({ ...wish, site: 'mouth', walls: 'full', seed: 3006 }))
+    expect([q.docks.length, q.walls.some(w => w.shore)]).toEqual([1, true])
+    expect(Math.min(...q.towers.map(t => lineDistance(t, q.docks[0]!.ring, true)))).toBeGreaterThan(8)
+    sound(q)
+  })
+  it('leaves other towns alone', () => {
+    for (const more of [{ population: 3000 }, { harbour: false }, { site: 'ford' }, { works: false }]) { const q = buildPlan(readBrief({ ...wish, ...more })); expect([q.docks.length, q.banks.length]).toEqual([0, 0]); expect(q.issues.filter(i => i.what === 'dock' || i.what === 'embankment')).toEqual([]) }
+  })
+})
+
 describe('a great port', () => {
   const p = buildPlan(brief(all))
   it('finds a place for everything', () => {

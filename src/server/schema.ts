@@ -32,6 +32,7 @@ export const conditions = z.strictObject({
   population: whole(POPULATION).describe('8000 is a usual large medieval town, 1000 a small one'),
   epochs: whole(EPOCHS).describe('Stages of growth, each with its own wall'),
   walls: told(WALLS, 'Town walls'), castle: z.boolean(), harbour: z.boolean(),
+  works: z.boolean().describe('A seaside town with a harbour gets an embankment (from 6000 people) and a shipyard (from 10000) by itself. On for new towns, off for towns from sources, from a drawn sea or like an earlier town; false turns it off'),
   entries: whole(ENTRIES).describe('Roads from outside'),
   centres: whole(CENTRES).describe('How many places the town grows from, when they need no names'),
   nuclei: z.array(z.strictObject({

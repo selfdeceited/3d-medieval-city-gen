@@ -809,6 +809,12 @@ await Promise.all([
     const end = await page.evaluate(() => ({ at: window.walk.at, over: window.walk.walker.z - window.scene.ground(...window.walk.at) }))
     check('one walks along the embankment', end.at[0] > -57 && end.over > 0.1, JSON.stringify(end))
     await page.screenshot({ path: `${out}/port-3d.png` })
+    await page.goto(`${base}plan.html`); await ready()
+    check('a new sheet equips its ports', new URL(page.url()).searchParams.get('works') === 'true')
+    await page.goto(`${base}plan.html?site=bay&population=10000&works=true&epochs=1&seed=1006`); await ready()
+    check('a large port gets an embankment and a shipyard by itself', await page.locator('#one .embankment').count() > 0 && await page.locator('#one .dock').count() === 1)
+    await page.goto(`${base}plan.html?site=bay&population=10000&epochs=1&seed=1006`); await ready()
+    check('an address from before keeps its town', await page.locator('#one .embankment').count() + await page.locator('#one .dock').count() === 0)
   }),
   scenario('own city', async ({ page, name, rebuilt, built }) => {
     const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 })
