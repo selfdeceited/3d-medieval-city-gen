@@ -7,6 +7,7 @@ import { forecourt, type Castle } from './castle.ts'
 import { blur, contours, travel } from './field.ts'
 import { areaOf, band, common, crossings, cut, edgeDistance, grow, inShape, join, lengthOf, pieces, simplify, stretches, walkLine, type Shape } from './poly.ts'
 import { isMain, type Road } from './roads.ts'
+import { wholeIsles } from './canals.ts'
 import { SETBACK, shoreGap, type Site } from './site.ts'
 import { overRivers, type WaterGate } from './watergate.ts'
 
@@ -52,14 +53,16 @@ function spread(site: Site, nucleus: Nucleus, { market, castle, harbours, nuclei
   return travel(g, sources, (a, b, l) => {
     if (sea[b]! < 0) return Infinity
     const road = paved[a] && paved[b]
+    // A canal is dug where the town wants it.
+    if (height[b]! < 0 && site.canal[b]! < site.stream[b]!) return l * 1.2
     if (height[b]! < 0) return l * (road ? over : bridged ? 9 : 40)
     return l * rough[b]! * (road ? 0.8 : 1) * Math.min(9, 1 + ((height[b]! - height[a]!) / l / steep) ** 2)
   }).cost
 }
 
 export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], brief: Brief, keep: Castle | null): Town {
-  const { grid: g, R, sea, firm, banks } = site, { market: heart, nuclei } = anchors
-  const dry = g.make((_x, _y, k) => (sea[k]! > 0 && site.bank[k]! > 0 ? 1 : 0))
+  const { grid: g, R, sea, firm, streams } = site, { market: heart, nuclei } = anchors
+  const dry = g.make((_x, _y, k) => (sea[k]! > 0 && site.stream[k]! > 0 ? 1 : 0))
   const castle = keep?.ring ?? null, target = hectares(brief.population) * 1e4, outside = brief.walls !== 'none' && brief.population >= 1500 ? 0.09 : 0
   const paved = new Uint8Array(g.size)
   for (const r of roads) for (const p of walkLine(r.line, g.cell * 0.5)) paved[g.near(p)] = 1
@@ -86,6 +89,10 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
   const ownParts = (s: Shape, stage: number, least = 0.14): Shape => { const all = pieces(s), sum = all.reduce((a, p) => a + areaOf([p[0]!]), 0); return all.filter(p => nuclei.some(n => n.stage <= stage && inShape(n.at, [p[0]!])) || areaOf([p[0]!]) > Math.max(400, least * sum)).map(p => p[0]!) }
   /** Outline of what lies within `limit` of the nuclei, on a field already smoothed for a town of this size. */
   const outline = (soft: Float32Array, limit: number, scaleBy: number, stage: number): Shape => {
+    const shape = contour(soft, limit, scaleBy, stage)
+    return site.canals.length ? ownParts(wholeIsles(site, shape, land => nuclei.some(n => n.stage <= stage && inShape(n.at, land))), stage, 1) : shape
+  }
+  const contour = (soft: Float32Array, limit: number, scaleBy: number, stage: number): Shape => {
     const s = contours(g, soft, -limit)
     // People build walls in straight runs, so the outline has long sides.
     let shape = common(s.map(q => simplify(q, 0.035 * scaleBy, true)).filter(q => q.length > 2), firm)
@@ -94,16 +101,16 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
     const waist = (site.land.relief === 'ridge' ? 0.05 : 0.4) * scaleBy
     shape = pieces(common(grow(grow(shape, waist), -waist), firm)).filter(p => nuclei.some(n => n.stage <= stage && inShape(n.at, [p[0]!]))).map(p => p[0]!)
     // What lies behind the town, cut off by water, belongs to it as well.
-    const behind = pieces(cut(firm, join(shape, banks))).filter(p => !alone(p) && areaOf(p) < (site.land.river === 'loop' ? 0.2 : 0.08) * Math.PI * scaleBy ** 2 && !p.some(q => q.some(([x, y]) => Math.max(Math.abs(x), Math.abs(y)) > g.half - 3 * g.cell)))
+    const behind = pieces(cut(firm, join(shape, streams))).filter(p => !alone(p) && areaOf(p) < (site.land.river === 'loop' ? 0.2 : 0.08) * Math.PI * scaleBy ** 2 && !p.some(q => q.some(([x, y]) => Math.max(Math.abs(x), Math.abs(y)) > g.half - 3 * g.cell)))
     if (behind.length) shape = ownParts(grow(grow(join(shape, ...behind), 0.6), -0.6), stage, 0)
-    if (!banks.length) return shape
+    if (!streams.length) return shape
     // A few houses across the river are a bridgehead, not a part of the town.
-    const sides = pieces(cut(shape, banks)), all = sides.reduce((a, b) => a + areaOf(b), 0), small = sides.filter(b => areaOf(b) < 0.14 * all && !nuclei.some(n => n.stage <= stage && inShape(n.at, b)))
+    const sides = pieces(cut(shape, streams)), all = sides.reduce((a, b) => a + areaOf(b), 0), small = sides.filter(b => areaOf(b) < 0.14 * all && !nuclei.some(n => n.stage <= stage && inShape(n.at, b)))
     // Behind a narrow stream there is always room for them.
     if (site.land.river === 'stream') return shape
-    const kept = join(...sides.filter(b => !small.includes(b))), half = Math.max(...site.rivers.map(o => o.width)) / 2 + SETBACK + 2
+    const kept = join(...sides.filter(b => !small.includes(b))), half = Math.max(...site.rivers.filter(o => !o.canal).map(o => o.width)) / 2 + SETBACK + 2
     // The river belongs to the town only where it has the town on both sides.
-    return ownParts(kept.length ? join(kept, common(common(grow(grow(kept, half), -half), banks), shape)) : shape, stage, 0.02)
+    return ownParts(kept.length ? join(kept, common(common(grow(grow(kept, half), -half), streams), shape)) : shape, stage, 0.02)
   }
   /** A road that leaves the town only for a moment stays inside. */
   const hold = (s: Shape): Shape => {
@@ -123,7 +130,7 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
   /** An island where no part of the town grows. */
   const empty = site.isles.filter(o => o.land >= 0 && !nuclei.some(n => (o.river < 0 ? site.shores : site.parts)[g.near(n.at)] === o.land))
   const alone = (p: Shape) => empty.some(o => p[0]!.some(q => (o.river < 0 ? site.shores : site.parts)[g.near(q)] === o.land))
-  const solid = (s: Shape) => areaOf(cut(s, banks))
+  const solid = (s: Shape) => areaOf(cut(s, site.banks))
   /** Finds how far the town reaches when it covers this many square metres. */
   const cover = (area: number, stage: number): Shape => {
     const reach = reachAt(stage)
@@ -201,7 +208,8 @@ function marketRing(site: Site, at: Pt, roads: readonly Road[], seed: number, si
   for (let k = 1; ; k *= 0.88) {
     const a = (Math.sqrt(size * long) / 2) * k, b = (Math.sqrt(size / long) / 2) * k, rr = new Rng(seed, 7), wob = () => rr.range(0.86, 1.12)
     const ring = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([x, y]): Pt => add(at, add(scale(d, x * a * wob()), scale(n, y * b * wob()))))
-    if (k < 0.3 || ring.every((p, i) => { const q = lerp(p, ring[(i + 1) % 4]!, 0.5); return [p, q].every(o => site.grid.read(site.sea, o) > SETBACK + 12 && riverGap(site, o) > SETBACK + 10) })) return ring
+    if (k > 0.3 && site.canals.length && areaOf(common([ring], site.canals)) > 0) continue
+    if (k < 0.3 || ring.every((p, i) => { const q = lerp(p, ring[(i + 1) % 4]!, 0.5); return [p, q].every(o => site.grid.read(site.sea, o) > SETBACK + 12 && riverGap(site, o) > SETBACK + (site.canal[site.grid.near(o)]! < site.stream[site.grid.near(o)]! ? 1 : 10)) })) return ring
   }
 }
 

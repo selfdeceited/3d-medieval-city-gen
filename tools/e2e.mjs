@@ -622,6 +622,27 @@ await Promise.all([
     check('the island opens in 3D', await page.evaluate(a => window.built && !document.querySelector('#notice:not([hidden])'), 0))
     await page.screenshot({ path: `${out}/island-3d.png` })
   }),
+  scenario('canals', async ({ page, built }) => {
+    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { const old = page.url(); await action(); await page.waitForFunction(o => location.href !== o && document.body.dataset.ready === 'yes', old, { timeout: 40000 }) }
+    const keys = kind => page.locator('.handle[data-key]').evaluateAll((l, k) => l.map(e => e.dataset.key).filter(o => o.startsWith(k)), kind), draft = () => JSON.parse(new URL(page.url()).searchParams.get('draft')), picture = () => page.locator('#one .picture > svg > :not(.handles)').evaluateAll(l => l.map(e => e.outerHTML).join(''))
+    await page.goto(`${base}plan.html?site=plain&epochs=2&population=8000&from=5&seed=5`); await ready()
+    const b = await page.locator('#one .picture > svg').boundingBox()
+    await page.click('[data-add=canal]')
+    for (const [u, v] of [[0.3, 0.42], [0.5, 0.43], [0.7, 0.42]]) await page.mouse.click(b.x + b.width * u, b.y + b.height * v)
+    await changed(() => page.click('#finish'))
+    check('a canal is dug through the town and gets bridges', draft().canals.length === 1 && (await keys('river')).includes('river:0') && (await keys('bridge')).length > 0, (await keys('bridge')).join())
+    const drawn = await picture()
+    await page.reload(); await ready()
+    check('the address keeps the canal', await picture() === drawn)
+    const bridges = (await keys('bridge')).length
+    await page.locator('.handle[data-key="bridge:0"]').focus(); await page.keyboard.press('Enter')
+    await changed(() => page.click('#remove'))
+    check('a bridge that was taken away does not come back', (await keys('bridge')).length === bridges - 1)
+    await page.screenshot({ path: `${out}/canal-draft.png` })
+    await page.click('#to-3d'); await built()
+    check('the town with a canal opens in 3D', await page.evaluate(() => window.built && !document.querySelector('#notice:not([hidden])')))
+    await page.screenshot({ path: `${out}/canal-3d.png` })
+  }),
   scenario('own city', async ({ page, name, rebuilt, built }) => {
     const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 })
     await page.goto(`${base}plan.html?site=ford&population=3000&from=3&seed=3`); await ready()

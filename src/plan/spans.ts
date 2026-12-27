@@ -21,14 +21,14 @@ export const spotOn = (site: Site, p: Pt, reach = 60): Spot | null => (site.grid
 
 function riverSpot(site: Site, p: Pt, reach: number): Spot | null {
   let best: Spot | null = null, near = Infinity
-  site.rivers.forEach(({ line, width }, river) => {
+  site.rivers.forEach(({ line, width, canal }, river) => {
     const d = lineDistance(p, line)
     if (d > width / 2 + reach || d - width / 2 >= near) return
     const at = nearestOn(p, line), pts = walkLine(line, Math.max(4, width * 0.2)), k = pts.reduce((b, q, i) => (dist(q, at) < dist(pts[b]!, at) ? i : b), 0), t = unit(sub(pts[Math.min(pts.length - 1, k + 2)]!, pts[Math.max(0, k - 2)]!))
     // Both ends need ground on the map, and the sea is no river.
     if (site.grid.read(site.sea, at) < 0 || Math.max(Math.abs(at[0]), Math.abs(at[1])) > site.grid.half - width / 2 - 60) return
-    const over: Pt = [-t[1], t[0]], half = width / 2 + 12
-    if ([-half, half].some(h => site.grid.read(site.sea, add(at, scale(over, h))) < 12)) return
+    const over: Pt = [-t[1], t[0]], half = width / 2 + (canal ? 6 : 12)
+    if ([-half, half].some(h => site.grid.read(site.sea, add(at, scale(over, h))) < (canal ? 4 : 12))) return
     near = d - width / 2
     best = { at, over, half, river }
   })

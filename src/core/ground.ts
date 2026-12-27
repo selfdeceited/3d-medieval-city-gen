@@ -9,6 +9,8 @@ export const WATER_LEVEL = -1.2
 export const BED_LEVEL = -3.4
 /** The bank falls from land to bed over this distance, wide enough to stay smooth on the grid. */
 const BANK = 10
+/** A bank of stone hides that slope, so beside a canal it lies under the paving. */
+const STEEP = 2.4
 
 /** Regular grid with the distance to water. Depends on the map only, so it is reused for every restyle. */
 export interface GroundGrid {
@@ -34,7 +36,7 @@ export function prepareGround(city: City): GroundGrid {
   const lakes = new SegmentIndex(48), rivers = city.rivers.map(r => {
     const index = new SegmentIndex(48)
     for (let i = 0; i + 1 < r.pts.length; i++) index.add(r.pts[i]!, r.pts[i + 1]!, 0)
-    return { index, half: r.width / 2 }
+    return { index, half: r.width / 2 + (r.canal ? STEEP : 0) }
   })
   city.water.forEach((r, k) => r.forEach((p, i) => lakes.add(p, r[(i + 1) % r.length]!, k)))
   if (city.water.length || city.rivers.length)

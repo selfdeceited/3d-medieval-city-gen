@@ -69,7 +69,7 @@ export function plantTrees(city: City, ground: Ground, o: StyleOptions, obstacle
     }
   }
   city.roads.forEach((road, i) => { const r = new Rng(o.seed, 74, i); along(road.pts, 15, r, density * 0.5, () => road.width / 2 + r.range(3.5, 6), () => (r.chance(0.3) ? 'bush' : 'broadleaf')) })
-  city.rivers.forEach((river, i) => { const r = new Rng(o.seed, 75, i); along(river.pts, 10, r, density * 0.55, () => river.width / 2 + 3 + r.next() ** 2 * 22, () => (r.chance(0.35) ? 'bush' : 'broadleaf')) })
+  city.rivers.forEach((river, i) => { const r = new Rng(o.seed, 75, i); along(river.pts, 10, r, density * 0.55, () => river.width / 2 + (river.canal ? 10 : 3) + r.next() ** 2 * 22, () => (r.chance(0.35) ? 'bush' : 'broadleaf')) })
   city.fields.forEach((ring, i) => {
     const r = new Rng(o.seed, 76, i)
     if (r.chance(density * 0.6)) along([...ring, ring[0]!].slice(r.int(0, ring.length - 1)).slice(0, 2), 9, r, 0.45, () => 1.6, () => (r.chance(0.7) ? 'bush' : 'broadleaf'))

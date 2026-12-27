@@ -3,6 +3,7 @@ import { hectares } from './brief.ts'
 import type { Plan } from './plan.ts'
 import { areaOf, band, common, crossings, cut, edgeDistance, inShape, join, lengthOf, pieces, stretches, walkLine } from './poly.ts'
 import { isMain, WIDTH } from './roads.ts'
+import { lonely } from './canals.ts'
 import { hasQuay, shoreGap } from './site.ts'
 
 /** Everything that is wrong with a plan, in plain words. An empty list means a sound skeleton. */
@@ -26,7 +27,9 @@ export function faults(p: Plan): string[] {
     if (g.read(site.sea, q) < 0 && !p.bridges.some(b => edgeOf(q, b.line) < b.width + 6)) { out.push(`Дорога в море у ${q.map(Math.round).join()}`); break }
     if (g.read(site.bank, q) < -1 && !p.bridges.some(b => edgeOf(q, b.line) < b.width + 6)) { out.push(`Дорога в реке без моста у ${q.map(Math.round).join()}`); break }
   }
-  if (p.bridges.some(b => b.line.some(e => g.read(site.bank, e) < 0))) out.push('Мост кончается в воде')
+  const inWater = (e: Pt) => (site.canals.length ? site.rivers.some(o => edgeOf(e, o.line) < o.width / 2) : g.read(site.bank, e) < 0)
+  if (p.bridges.some(b => b.line.some(inWater))) out.push('Мост кончается в воде')
+  for (const o of site.rivers.some(r => r.given) ? [] : lonely(site, now, p.bridges)) out.push(`Остров без моста у ${o[0]![0]!.map(Math.round).join()}`)
   if (brief.walls !== 'none') {
     // Outside the walls a road may touch the town only at a gate or at an open quay.
     for (const w of p.walls) for (const r of open) for (const h of crossings(r.line, w.line)) if (!p.gates.some(o => dist(o.at, h.at) < 46)) out.push(`Дорога идёт сквозь стену у ${h.at.map(Math.round).join()}`)

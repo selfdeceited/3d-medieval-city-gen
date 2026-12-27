@@ -71,7 +71,7 @@ describe('messages from the editor', () => {
     expect(args).toEqual(expect.arrayContaining(['--restricted', '--strict-mcp-config', '--disable-slash-commands']))
     expect([after('--tools'), after('--allowedTools'), after('--disallowedTools'), after('--permission-mode')]).toEqual(['', 'mcp__city', 'mcp__city__remove_town,mcp__city__remove_model,mcp__city__add_sources', 'dontAsk'])
     // The commands of this conversation go to the page where it was written.
-    expect(JSON.parse(after('--mcp-config')!)).toEqual({ mcpServers: { city: { type: 'http', url: `${base}/mcp?tab=tab-12345` } } })
+    expect(JSON.parse(after('--mcp-config')!)).toEqual({ mcpServers: { city: { type: 'http', url: `${base}/mcp?tab=tab-12345`, timeout: 150_000 } } })
     expect(text).toContain('Открыт t1')
     expect(text).not.toContain('@C:')
     expect(args.join(' ')).not.toContain('смотри')

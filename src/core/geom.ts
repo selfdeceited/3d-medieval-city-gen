@@ -72,6 +72,29 @@ export function lineDistance(p: Pt, line: readonly Pt[], closed = false): number
   return m
 }
 
+/** `lineDistance` less half the width to the nearest of many lines, for a question at every cell of a grid. Runs of segments lie in boxes, and a box farther than the best so far is passed over. */
+export function nearestOf(lines: readonly { line: readonly Pt[]; width: number }[]): (x: number, y: number) => number {
+  const RUN = 6, runs: { half: number; line: readonly Pt[]; from: number; to: number; x0: number; y0: number; x1: number; y1: number }[] = []
+  for (const { line, width } of lines) for (let from = 0; from < line.length - 1; from += RUN) {
+    const to = Math.min(line.length - 1, from + RUN), part = line.slice(from, to + 1), xs = part.map(p => p[0]), ys = part.map(p => p[1])
+    runs.push({ half: width / 2, line, from, to, x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) })
+  }
+  // Neighbouring cells mostly have the same nearest run, so the last one is asked first.
+  let last = 0
+  return (x, y) => {
+    let best = Infinity
+    const p: Pt = [x, y], first = last
+    const ask = (k: number) => {
+      const r = runs[k]!, dx = Math.max(r.x0 - x, 0, x - r.x1), dy = Math.max(r.y0 - y, 0, y - r.y1), most = best + r.half
+      if (most < 0 || dx * dx + dy * dy > most * most) return
+      for (let i = r.from; i < r.to; i++) { const d = segmentDistance(p, r.line[i]!, r.line[i + 1]!) - r.half; if (d < best) { best = d; last = k } }
+    }
+    if (runs.length) ask(first)
+    for (let k = 0; k < runs.length; k++) if (k !== first) ask(k)
+    return best
+  }
+}
+
 export interface Box { minX: number; minY: number; maxX: number; maxY: number }
 
 export function bounds(rings: Iterable<readonly Pt[]>): Box {

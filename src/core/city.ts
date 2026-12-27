@@ -2,7 +2,7 @@ import type { Box, Pt, Ring } from './geom.ts'
 import type { LandPatch } from './site.ts'
 import type { Ward } from './wards.ts'
 
-export interface Line { pts: readonly Pt[]; width: number; /** A side lane too narrow for carts. */ foot?: boolean }
+export interface Line { pts: readonly Pt[]; width: number; /** A side lane too narrow for carts. */ foot?: boolean; /** Water dug through the town, with steep banks. */ canal?: boolean }
 
 /** Geometry read from an MFCG export. Rings are normalised to counter-clockwise. */
 export interface RawCity {
@@ -45,6 +45,8 @@ export interface Given {
   circuits: WallCircuit[]
   bridges: Bridge[]
   piers: Line[]
+  /** Edges of canals that have banks of stone, with the water to the right. */
+  quays?: Pt[][]
   citadel: Ring | null
   centre: Pt
   land: Land

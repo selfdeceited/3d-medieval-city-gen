@@ -7,6 +7,7 @@ import { buildBridges } from './bridges.ts'
 import { buildFences } from './fences.ts'
 import { obstaclesOf } from './obstacles.ts'
 import { buildPiers, buildProps } from './props.ts'
+import { buildQuays } from './quays.ts'
 import { buildStairs } from './stairs.ts'
 import { plantTrees } from './trees.ts'
 import { buildWalls } from './walls.ts'
@@ -17,6 +18,7 @@ export function buildEnvironment(city: City, ground: Ground, options: StyleOptio
   buildWalls(city, ground, options, sink)
   buildFences(city, ground, options, sink)
   buildBridges(city, ground, options, sink)
+  buildQuays(city, ground, options, sink)
   buildPiers(city, ground, sink)
   buildStairs(city, ground, options, sink)
   buildProps(city, ground, options, sink)

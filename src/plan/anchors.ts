@@ -41,6 +41,8 @@ export interface Anchors {
 
 const turnBetween = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
 const angle = ([x, y]: Pt) => Math.atan2(y, x)
+/** Metres to the bank for something of its own size: the bank of a canal is a street, not a slope. */
+const roomAt = (s: Site, p: Pt): number => Math.min(s.grid.read(s.sea, p), s.grid.read(s.stream, p), s.grid.read(s.canal, p) + 18)
 export const riverGap = (s: Site, p: Pt): number => (s.rivers.length ? s.grid.read(s.bank, p) : Infinity)
 const slopeAt = ({ grid: g, height }: Site, [x, y]: Pt): number => {
   const d = g.cell * 1.5, h = (a: number, b: number) => g.read(height, [x + a, y + b])
@@ -71,7 +73,7 @@ export function chooseAnchors(site: Site, brief: Brief): Anchors {
       const p = pin.at
       if (Math.abs(p[0]) > half || Math.abs(p[1]) > half) fail(pin, 'место за краем карты.')
       else if (g.read(sea, p) < 0 || riverGap(site, p) < 0) fail(pin, 'там вода.')
-      else if (what === 'market' && (g.read(sea, p) < room || riverGap(site, p) < room)) fail(pin, `до воды меньше ${Math.round(room)} м, площадь не поместится.`)
+      else if (what === 'market' && roomAt(site, p) < room) fail(pin, `до воды меньше ${Math.round(room)} м, площадь не поместится.`)
       else return p
     }
     let best: Pt | null = null, top = -Infinity
@@ -86,7 +88,7 @@ export function chooseAnchors(site: Site, brief: Brief): Anchors {
 
   const off = r.range(0.05, 0.4), isleAt = (p: Pt) => site.isles.find(o => o.land >= 0 && (o.river < 0 ? site.shores : site.parts)[g.near(p)] === o.land)
   const market = pick('market', [0, 0], 45, p => {
-    const d = Math.hypot(...p) / R, shore = g.read(sea, p), bank = riverGap(site, p)
+    const d = Math.hypot(...p) / R, shore = g.read(sea, p), bank = Math.min(site.rivers.length ? g.read(site.stream, p) : Infinity, g.read(site.canal, p) + 22)
     if (d > 0.75 || shore < 60 || bank < 50) return -Infinity
     const isle = site.isles.length ? isleAt(p) : undefined
     // Only a town made for an island begins on it.
@@ -109,7 +111,7 @@ export function chooseAnchors(site: Site, brief: Brief): Anchors {
     // Below a long slope the castle takes its first spur, not the plateau far above.
     const slope = land.relief === 'slope' || land.relief === 'bowl', usual = slope ? 0.5 : Math.max(0.4, Math.min(1.15, 0.72 * looseness(brief)))
     // Over the river stands only a castle on the heights there; elsewhere it guards the bank of its town.
-    const same = (p: Pt) => land.relief === 'heights' || !site.rivers.some(o => crossings([p, market], o.line).length)
+    const same = (p: Pt) => land.relief === 'heights' || !site.rivers.some(o => !o.canal && crossings([p, market], o.line).length)
     const own = site.isles.find(o => o.castle && o.land >= 0), at = own && !pinsOf('castle')[0]?.at ? own.at : pick('castle', market, 20, p => {
       if (site.isles.some(o => o.river < 0 && o.land >= 0 && o.land === site.shores[g.near(p)] && o.land !== shore)) return -Infinity
       const d = dist(p, market) / R, edge = g.read(sea, p) - radius * g.read(cliff, p)
@@ -126,10 +128,11 @@ export function chooseAnchors(site: Site, brief: Brief): Anchors {
     const quays: { at: Pt; out: Pt; score: number }[] = []
     const gap = (x: number, y: number) => shoreGap(site, [x, y])
     if (hasQuay(site)) for (const ring of site.water) for (const p of walkLine([...ring, ring[0]!], 24)) {
+      if (g.read(site.canal, p) < 12) continue
       if ((dist(p, market) > 1.3 * R && !asked.some(o => o.at)) || Math.max(Math.abs(p[0]), Math.abs(p[1])) > g.half - 30) continue
       const d = 12, out = unit([gap(p[0] - d, p[1]) - gap(p[0] + d, p[1]), gap(p[0], p[1] - d) - gap(p[0], p[1] + d)]), dry = add(p, scale(out, -20)), marine = g.read(sea, p) < 25
       // The very corner between the river and the sea is no quay.
-      if (g.read(sea, p) < 70 && riverGap(site, p) < 50) continue
+      if (g.read(sea, p) < 70 && site.streams.length && g.read(site.stream, p) < 50) continue
       if (!asked.length && site.parts[g.near(dry)] !== side) continue
       let sheltered = 0
       const ray = 0.9 * R, n = 14
@@ -192,7 +195,7 @@ export function rootOf(site: Site, { group }: Links, roots: readonly Nucleus[], 
 /** What the land and the age of the town suggest, the most telling first. */
 function suggest({ land, R, rivers }: Site, brief: Brief, castleFar: number, harbourFar: number): NucleusWish[] {
   const r = new Rng(brief.seed, 14), out: NucleusWish[] = [], big = brief.population >= 4000, late = Math.min(2, brief.epochs), some = brief.centres !== undefined
-  const wide = rivers.some(o => o.width > 0.2 * R)
+  const wide = rivers.some(o => !o.canal && o.width > 0.2 * R)
   if (wide || land.sea === 'strait' || land.sea === 'horn') out.push({ kind: 'colony', across: true, share: wide ? r.range(0.35, 0.8) : r.range(0.25, 0.45), stage: r.chance(0.5) ? 1 : late })
   if (land.sea === 'horn') out.push({ kind: 'colony', across: true, share: r.range(0.18, 0.35), stage: late })
   // From an island in a river the town steps over to both banks.
@@ -215,13 +218,13 @@ function chooseNuclei(site: Site, brief: Brief, { market, castle, harbours }: Pi
   const loose = looseness(brief), put = (w: NucleusWish, at: Pt) => out.push({ kind: w.kind, name: w.name ?? NUCLEI.find(([k]) => k === w.kind)![1], at, stage: Math.min(brief.epochs, w.stage ?? (w.kind === 'planned' ? brief.epochs : 1)), share: w.share ?? SHARE[w.kind], open: w.open ?? false, overseas: out.length > 0 && (shores[g.near(at)] !== shores[g.near(market)] || (straits && waterBetween(site, at, market, sea) > 40)), id: w.id ?? out.length })
   put({ stage: 1, ...main, kind: 'market' }, market)
   const near = extents(brief).reduce((a, b) => a + b), cells: Pt[] = [], half = Math.min(g.half - 60, Math.max(2.7, (APART[1] + 0.2) * near) * R)
-  for (let y = -half; y <= half; y += R / 18) for (let x = -half; x <= half; x += R / 18) if (shoreGap(site, [x, y]) > 40) cells.push([x, y])
-  const jitter = cells.map(() => r.next()), wetSea = cells.map(p => waterBetween(site, p, market, sea)), arms = site.rivers.length > site.courses.length, part = site.parts[g.near(market)], over = cells.map((p, i) => wetSea[i]! > 40 || (arms ? site.parts[g.near(p)] !== part : site.rivers.reduce((s, o) => s + crossings([p, market], o.line).length, 0) % 2 === 1))
+  for (let y = -half; y <= half; y += R / 18) for (let x = -half; x <= half; x += R / 18) if (roomAt(site, [x, y]) > 40) cells.push([x, y])
+  const jitter = cells.map(() => r.next()), wetSea = cells.map(p => waterBetween(site, p, market, sea)), arms = site.rivers.length > site.courses.length, part = site.parts[g.near(market)], over = cells.map((p, i) => wetSea[i]! > 40 || (arms ? site.parts[g.near(p)] !== part : site.rivers.reduce((s, o) => s + (o.canal ? 0 : crossings([p, market], o.line).length), 0) % 2 === 1))
   const high = (p: Pt) => Math.max(...[0, 1, 2, 3, 4, 5, 6, 7].map(k => g.read(height, add(p, [Math.cos((k * Math.PI) / 4) * 0.25 * R, Math.sin((k * Math.PI) / 4) * 0.25 * R])))) - g.read(height, p)
   const top0 = site.land.relief === 'ridge' ? Math.max(1, ...cells.map(p => g.read(height, p))) : 1
   for (const w of wishes) {
     const wanted = !!brief.nuclei, refuse = (reason: string) => { if (wanted) issues.push({ what: w.kind, reason, hard: true }) }
-    if (w.at) { if (Math.max(Math.abs(w.at[0]), Math.abs(w.at[1])) > g.half - 60) refuse('место за краем карты.'); else if (shoreGap(site, w.at) < 25) refuse('там вода или самый берег.'); else put(w, w.at); continue }
+    if (w.at) { if (Math.max(Math.abs(w.at[0]), Math.abs(w.at[1])) > g.half - 60) refuse('место за краем карты.'); else if (roomAt(site, w.at) < 25) refuse('там вода или самый берег.'); else put(w, w.at); continue }
     // Second centres stand anywhere from next door, like the baths of Tbilisi, to the far end of the town, like Vyšehrad.
     const far = 0.36, rim = r.range(0.6, 1.2) * loose, chance = r.next(), away = Math.max(1.6 + 0.8 * chance, (APART[0] + (APART[1] - APART[0]) * chance) * near)
     let best: Pt | null = null, top = -Infinity

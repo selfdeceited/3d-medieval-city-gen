@@ -26,8 +26,8 @@ export function wayFault(p: Plan, line: readonly Pt[]): string | null {
   if (lengthOf(line) < SHORT) return 'Улица слишком короткая.'
   if (p.castle && (line.some(q => pointInRing(q, p.castle!)) || crossings(line, p.castle, true).length)) return 'Улица: сквозь замок её не проложить.'
   if (p.walls.some(w => crossings(line, w.line).length)) return 'Улица: сквозь городскую стену нельзя, нужны ворота. Их даёт въезд: add entry.'
-  const water = wet(p)
-  if (stretches(line, water).some(s => s.length > 1 && lengthOf(s) > 2)) return 'Улица: на пути вода. Сначала добавьте мост, дорога придёт к нему сама.'
+  const water = wet(p), open = p.site.rivers.filter(o => o.canal && !o.given), dug = (q: Pt) => open.some(o => lineDistance(q, o.line) < o.width / 2 + 2)
+  if (stretches(line, q => water(q) && !dug(q)).some(s => s.length > 1 && lengthOf(s) > 2)) return 'Улица: на пути вода. Сначала добавьте мост, дорога придёт к нему сама.'
   return null
 }
 

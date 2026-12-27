@@ -118,6 +118,15 @@ describe('towns through MCP', () => {
     expect((await call('change_town', { town: 't2', edits: [{ do: 'move', key: 'market', at: { from: 'moon' } }] })).text).toContain('Места «moon» нет')
   })
 
+  it('digs canals from the conditions and on request', async () => {
+    const r = await call('make_towns', { name: 'Каналы', conditions: { ...small, canals: [{ line: [[-150, 60], [0, 65], [150, 60]], width: 10 }] } }), town = /\bt\d+\b/.exec(r.text)![0]
+    expect(r.bad).toBe(false)
+    expect(frames[0]!.svg).toContain('<svg')
+    const more = await call('change_town', { town, edits: [{ do: 'add', kind: 'canal', line: [[-150, -140], [0, -145], [150, -140]] }] })
+    expect(more.bad, more.text).toBe(false)
+    expect((await new Towns(folder).get(town)).brief.canals).toHaveLength(2)
+  })
+
   it('shows a part of a town larger', async () => {
     await call('look_at_towns', { towns: ['t1'], part: { at: { from: 'market' }, radius: 80 } })
     expect(frames[0]!.svg).toMatch(/viewBox="[-\d.]+ [-\d.]+ 160 160"/)

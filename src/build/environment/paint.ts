@@ -202,7 +202,10 @@ function greens(ctx: Ctx, city: City, lush: Rgb, earth: Rgb, road: Rgb): void {
 function shores(ctx: Ctx, city: City, o: StyleOptions, grass: Rgb, road: Rgb): void {
   const sand = mix(road, [226, 208, 164], 0.55), mud = mix(shade(road, 0.86), grass, 0.22), bed = mix(shade(rgb(o.environment.waterColour), 0.8), [120, 110, 80], 0.3)
   const seas = () => trace(ctx, city.water), river = (add: number, c: Rgb, a: number) => {
-    for (const r of city.rivers) { trace(ctx, [r.pts], false); ctx.lineWidth = Math.max(1, r.width + add); ctx.strokeStyle = css(c, a); ctx.stroke() }
+    // The bank of a canal is dug steep and has no mud.
+    for (const r of city.rivers) {
+      if (r.canal && add > 0) continue
+      trace(ctx, [r.pts], false); ctx.lineWidth = Math.max(1, r.width + add); ctx.strokeStyle = css(c, a); ctx.stroke() }
   }
   if (city.rivers.length) { river(9, mud, 0.3); river(6, mud, 0.45) }
   if (city.water.length) { seas(); soften(ctx, sand, [[20, 0.25], [14, 0.4], [9, 0.7]]) }

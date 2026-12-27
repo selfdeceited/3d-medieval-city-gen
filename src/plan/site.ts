@@ -1,10 +1,10 @@
-import { add, dist, lineDistance, pointInRing, scale, unit, type Pt } from '../core/geom.ts'
+import { add, dist, lineDistance, nearestOf, pointInRing, scale, unit, type Pt } from '../core/geom.ts'
 import { noise2, Rng } from '../core/random.ts'
 import { hectares, landOf, SHARE, sideAngle, type Brief, type Isle, type Land, type NucleusWish, type Side } from './brief.ts'
 import { contours, Grid, regions } from './field.ts'
-import { band, join, lengthOf, simplify, soften, walkLine, type Shape } from './poly.ts'
+import { areaOf, band, cut, join, lengthOf, pieces, simplify, soften, walkLine, type Shape } from './poly.ts'
 
-export interface River { line: Pt[]; width: number }
+export interface River { line: Pt[]; width: number; /** Dug through the town, which grows over it. */ canal?: true; /** A canal with no other bridges than those of the brief. */ given?: true }
 /** An island that has found its water. */
 export interface Holm extends Required<Isle> { /** Number of the course it parts, -1 in the sea. */ river: number; /** Number of the lesser arm among `rivers`. */ arm: number; /** Number of its dry land: among `shores` in the sea, among `parts` in a river. */ land: number }
 
@@ -32,8 +32,16 @@ export interface Site {
   lost: string[]
   /** Metres to the nearest bank, negative in a river; a big number when there is none. */
   bank: Float32Array
-  /** The rivers with their banks, where nobody builds. */
+  /** The same for the rivers alone and for the canals alone. */
+  stream: Float32Array
+  canal: Float32Array
+  /** The rivers and canals with their banks, where nobody builds. */
   banks: Shape
+  /** The same for the rivers alone and for the canals alone. */
+  streams: Shape
+  canals: Shape
+  /** Building land between the canals, shut in by water on all sides. */
+  plots: Shape[]
   /** Direction towards the sea or along the river. */
   facing: number
   water: Shape
@@ -50,13 +58,15 @@ const melt = (a: number, b: number, k: number) => { const h = Math.max(0, Math.m
 const bump = (d: number, wide: number) => Math.exp(-((d / wide) ** 2))
 const NO_WATER = 1e5
 export const SETBACK = 9, CLIFF_SETBACK = 26
+/** The same beside a canal: room for a street. */
+export const QUAY = 7
 /** A river this wide parts the town. */
 export const isWide = (r: River, R: number): boolean => r.width > 0.2 * R
 
 /** Metres to any water. */
 export const shoreGap = (s: Site, p: Pt): number => Math.min(s.grid.read(s.sea, p), s.grid.read(s.bank, p))
 /** Water that carries boats. */
-export const hasQuay = (s: Site): boolean => s.land.sea !== 'none' || s.rivers.some(r => r.width > 15)
+export const hasQuay = (s: Site): boolean => s.land.sea !== 'none' || s.rivers.some(r => r.width > 15 && !r.canal)
 
 /** Which way round the land lies, so that a side named in the brief gets the hill or the bank it needs. */
 function handOf(brief: Brief, land: Land, facing: number): 1 | -1 | null {
@@ -103,8 +113,8 @@ export function makeSite(brief: Brief): Site {
     return grid.make((x, y) => rare.read(near, [x, y]))
   }
   const open = (p: Pt) => (sea ? sea.far(...own(...p)) : NO_WATER), mine = makeIsles(brief, wanted, { R, facing, grid, open, courses: brief.rivers ? ownRivers(brief.rivers, grid.half, p => open(p) < 0) : natural })
-  const { courses, rivers, isles, lost } = mine, bank = toBank(rivers), changed = !!brief.rivers || rivers.length > courses.length, bed = changed ? toBank(natural) : bank
-  const land = brief.rivers ? { ...wanted, river: kindOf(courses, wanted.river) } : wanted
+  const { isles, lost } = mine, dug = dig(brief.canals ?? [], mine.rivers, open), courses = [...mine.courses, ...dug], rivers = [...mine.rivers, ...dug], stream = toBank(mine.rivers), canal = !dug.length ? toBank(dug) : grid.make(nearestOf(dug)), bank = dug.length ? stream.map((d, k) => Math.min(d, canal[k]!)) : stream, changed = !!brief.rivers || mine.rivers.length > mine.courses.length, bed = changed ? toBank(natural) : stream
+  const land = brief.rivers ? { ...wanted, river: kindOf(mine.courses, wanted.river) } : wanted
   const far = sea ? grid.make((x, y) => mine.raise([x, y], sea.far(...own(x, y)))) : new Float32Array(grid.size).fill(NO_WATER), steep = sea ? grid.make((x, y) => sea.cliff(...own(x, y))) : new Float32Array(grid.size)
 
   // The hills stay where the first river left them, whatever is done to it later.
@@ -123,9 +133,11 @@ export function makeSite(brief: Brief): Site {
   })
   const firm = far.map((d, k) => d - SETBACK - (CLIFF_SETBACK - SETBACK) * steep[k]!), line = (v: Float32Array) => contours(grid, v, 0).map(q => simplify(q, 1.2, true)).filter(q => q.length > 2)
   const beds = rivers.map(o => band(o.line, o.width)), wet = sea ? line(far.map(d => -d)) : []
-  const shores = regions(grid, k => far[k]! > 0), parts = regions(grid, k => far[k]! > 0 && bank[k]! > 0)
+  const shores = regions(grid, k => far[k]! > 0), parts = regions(grid, k => far[k]! > 0 && stream[k]! > 0)
   for (const o of isles) o.land = (o.river < 0 ? shores : parts)[grid.near(o.at)]!
-  return { land, grid, R: town, ground: R, hand: flip, roomy, height, shores, parts, sea: far, cliff: steep, rivers, courses, isles, lost, bank, banks: join(...rivers.map(o => band(o.line, o.width + 2 * SETBACK))), facing, water: beds.length ? join(wet, ...beds) : wet, firm: line(firm) }
+  const strips = (l: readonly River[]): Shape => join(...l.map(o => band(o.canal ? longer(o.line, QUAY) : o.line, o.width + 2 * (o.canal ? QUAY : SETBACK)))), streams = strips(mine.rivers), canals = strips(dug), dry = line(firm), rim = grid.half - 3 * grid.cell
+  const plots = dug.length ? pieces(cut(dry, join(streams, canals))).filter(p => areaOf(p) > 400 && !p[0]!.some(q => Math.max(Math.abs(q[0]), Math.abs(q[1])) > rim)) : []
+  return { land, grid, R: town, ground: R, hand: flip, roomy, height, shores, parts, sea: far, cliff: steep, rivers, courses, isles, lost, bank, stream, canal, banks: dug.length ? join(streams, canals) : streams, streams, canals, plots, facing, water: beds.length ? join(wet, ...beds) : wet, firm: dry }
 }
 
 /** Water that always stays between an island and any other shore. */
@@ -232,6 +244,26 @@ function ownRivers(list: NonNullable<Brief['rivers']>, half: number, atSea: (p: 
     return { width, line: [...on(line[0]!, line[1]!), ...through(line), ...on(line.at(-1)!, line.at(-2)!)] }
   })
 }
+/** Longer at both ends: round a basin there is a quay as well. */
+const longer = (l: readonly Pt[], by: number): Pt[] => { const on = (p: Pt, q: Pt): Pt => add(p, scale(unit([p[0] - q[0], p[1] - q[1]]), by)); return [on(l[0]!, l[1]!), ...l, on(l.at(-1)!, l.at(-2)!)] }
+/** Canals of the brief. An end that nearly meets other water is led into it; elsewhere it is a basin. */
+function dig(list: NonNullable<Brief['canals']>, rivers: readonly River[], open: (p: Pt) => number): River[] {
+  const others = [...rivers, ...list.map(o => ({ line: through(o.line), width: o.width }))]
+  return list.map((o, i) => {
+    const line = through(o.line), end = (p: Pt, before: Pt): Pt[] => {
+      if (open(p) < -5) return []
+      const near = others.flatMap((q, k) => (k === rivers.length + i ? [] : [{ at: nearestOn(p, q.line), w: q.width }])).sort((a, b) => dist(a.at, p) - a.w / 2 - dist(b.at, p) + b.w / 2)[0], gap = near ? dist(near.at, p) - near.w / 2 : Infinity
+      const d = unit([p[0] - before[0], p[1] - before[1]])
+      // Water that the canal has crossed already lies behind it.
+      if (gap < 45 && gap > -near!.w / 3 && (near!.at[0] - p[0]) * d[0] + (near!.at[1] - p[1]) * d[1] > 0) return [near!.at]
+      if (gap < 0) return []
+      for (let t = 5; t < 90; t += 5) if (open(add(p, scale(d, t))) < -15) return [add(p, scale(d, t))]
+      return []
+    }
+    return { line: [...end(line[0]!, line[1]!), ...line, ...end(line.at(-1)!, line.at(-2)!)], width: o.width, canal: true, ...(o.given ? { given: true } : {}) }
+  })
+}
+const nearestOn = (p: Pt, line: readonly Pt[]): Pt => walkLine(line, 3).reduce((a, q) => (dist(q, p) < dist(a, p) ? q : a), line[0]!)
 const kindOf = (rivers: readonly River[], was: Land['river']): Land['river'] => (!rivers.length ? 'none' : rivers.every(o => o.width <= 14) ? 'stream' : was === 'loop' || was === 'isle' || (was === 'fork' && rivers.length > 1) ? was : 'ford')
 
 type Noise = (u: number, v: number, size: number, k: number) => number

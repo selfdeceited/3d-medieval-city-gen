@@ -48,4 +48,4 @@ export function measure({ stages, water, nuclei }: Outline): Measure {
 
 /** A brook does not part a town, so it does not count as water. */
 const BROOK = 20
-export const measurePlan = (p: Plan): Measure => measure({ stages: p.stages, water: cut(p.site.water, join(...p.site.rivers.filter(o => o.width < BROOK).map(o => band(o.line, o.width + 1)))), nuclei: p.nuclei.map(n => n.at) })
+export const measurePlan = (p: Plan): Measure => measure({ stages: p.stages, water: cut(p.site.water, join(...p.site.rivers.filter(o => o.canal || o.width < BROOK).map(o => band(o.line, o.width + 1)))), nuclei: p.nuclei.map(n => n.at) })
