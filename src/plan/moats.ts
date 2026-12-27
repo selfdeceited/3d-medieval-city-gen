@@ -1,7 +1,7 @@
 import { dist, lerp, lineDistance, nearestOf, pointInRing, signedArea, type Pt, type Ring } from '../core/geom.ts'
 import { Rng } from '../core/random.ts'
 import { WORKS, type Brief, type Moats } from './brief.ts'
-import { band, crossings, grow, inShape, join, lengthOf, stretches, walkLine, type Shape } from './poly.ts'
+import { band, crossings, grow, inShape, join, lengthOf, simplify, stretches, walkLine, type Shape } from './poly.ts'
 import { isMain, widthOf, type Road } from './roads.ts'
 import { glacis, shoreGap, type Site } from './site.ts'
 import type { Town } from './town.ts'
@@ -28,7 +28,7 @@ export function wantsMoats(brief: Brief, castle: boolean, equipped: boolean): Mo
 }
 
 /** Ditches before the walls and around the castle. Roads that cross one at a fair angle get a bridge; the ditch gives way to all others, to water and to everything in `shut`. */
-export function layMoats(site: Site, brief: Brief, want: Moats | undefined, { castle, stages, walls, towers, gates }: Pick<Town, 'castle' | 'stages' | 'walls' | 'towers' | 'gates'>, castleGate: { at: Pt; out: Pt } | null, roads: readonly Road[], shut: Shape): Ditches {
+export function layMoats(site: Site, brief: Brief, want: Moats | undefined, { castle, stages, walls, towers, gates }: Pick<Town, 'castle' | 'stages' | 'walls' | 'towers' | 'gates'>, castleGate: { at: Pt; out: Pt } | null, roads: Road[], shut: Shape): Ditches {
   const out: Ditches = { moats: [], draws: [] }
   if (!want || want === 'none') return out
   const g = site.grid, now = stages.at(-1) ?? [], main = roads.filter(isMain), room = glacis(brief.population), inMap = ([x, y]: Pt) => Math.max(Math.abs(x), Math.abs(y)) < g.half - 25
@@ -61,6 +61,13 @@ export function layMoats(site: Site, brief: Brief, want: Moats | undefined, { ca
     // A bridge needs its ditch on both sides.
     const kept = draws.filter(d => lines.some(l => lineDistance(lerp(...d.line, 0.5), l) < 0.5 && (whole || Math.min(dist(l[0]!, lerp(...d.line, 0.5)), dist(l.at(-1)!, lerp(...d.line, 0.5))) > d.width / 2 + 4)))
     if (kept.length < draws.length) { const lost = draws.filter(d => !kept.includes(d)); for (const l of lines) for (const part of stretches(l, p => !lost.some(d => lineDistance(p, d.line) < half + d.width / 2 + 1), false)) if (lengthOf(part) >= LEAST) out.moats.push({ line: part, width, castle: own }) } else for (const line of lines) out.moats.push({ line, width, castle: own })
+    // A road that bends over the ditch goes straight where its bridge does.
+    for (const road of new Set(kept.map(d => d.road))) {
+      const own = kept.filter(d => d.road === road).sort((x, y) => x.a - y.a)
+      if (own.every(d => d.pts.slice(d.a, d.b + 1).every(p => lineDistance(p, d.line) < 1))) continue
+      const pts = own[0]!.pts
+      road.line = simplify(pts.filter((_, i) => !own.some(d => i > d.a && i < d.b)), 0.2)
+    }
     out.draws.push(...kept.map(({ line, width }) => ({ line, width })))
   }
   const posts = (p: Pt, r: number) => towers.every(t => dist(t, p) > r) && gates.every(o => dist(o.at, p) > r)

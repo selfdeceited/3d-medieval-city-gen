@@ -26,7 +26,7 @@ describe('a big town with a monastery of its own', () => {
     expect([inside < 1, driven < 1]).toEqual([true, true])
   })
   it('writes it down like one that was drawn, and it can be taken away', () => {
-    expect([p.brief.works, p.brief.halls!.filter(isAbbey).length, placesOf(p).filter(o => o.form !== 'barracks').filter(o => o.kind === 'hall').length]).toEqual([undefined, 1, 1])
+    expect([p.brief.works, p.brief.halls!.filter(isAbbey).length, placesOf(p).filter(o => o.kind === 'hall' && o.form === 'abbey').length]).toEqual([undefined, 1, 1])
     const q = buildPlan(settle(p))
     expect([q.halls, q.roads, q.districts]).toEqual([p.halls, p.roads, p.districts])
     const r = applyEdit(p, { do: 'remove', key: 'hall:0' })

@@ -1,9 +1,10 @@
-import { add, dist, lineDistance, type Pt, type Ring } from '../core/geom.ts'
+import { add, dist, lineDistance, scale, sub, unit, type Pt, type Ring } from '../core/geom.ts'
 import type { HallForm } from '../core/halls.ts'
 import { Rng } from '../core/random.ts'
-import type { Anchors } from './anchors.ts'
+import { marketArea, type Anchors } from './anchors.ts'
 import { WORKS, type Brief, type HallWish } from './brief.ts'
 import { rectOf } from './plazas.ts'
+import { nearestOn } from './spans.ts'
 import { glacis, shoreGap, type Site } from './site.ts'
 
 interface Seat { form: HallForm; name: string; size: readonly [number, number]; spots: readonly Pt[]; /** Least distance to the market, a harbour and the wall of the castle, from edge to edge. */ clear?: { market?: number; quay?: number; castle?: number }; /** Ways the front may look, degrees; by itself towards the market. */ turns?: (at: Pt) => readonly number[] }
@@ -57,4 +58,20 @@ export function pickMilitary(seats: Seats, site: Site, brief: Brief, { market, c
     const size = [17, n > 20000 ? 46 : 38] as const, by = (at: Pt, l: number[]) => mixed(l.flatMap(d => circle(at, d, 12))).filter(p => dist(p, market) < 0.55 * site.R)
     seats.put({ form: 'arsenal', name: 'Арсенал', size, clear: { castle: glacis(n) + 6, market: 40 }, spots: [...(harbours[0] ? by(harbours[0].at, [75, 95, 120]) : []), ...(camp ? by(camp.at, [70, 90, 115]) : []), ...mixed([0.32, 0.42].flatMap(k => circle(market, k * site.R, 14)))] })
   }
+}
+
+/** Everything trade needs: a covered market and guild halls at the great square, a customs house at the harbour or on the road to a gate, and a granary. */
+export function pickTrade(seats: Seats, site: Site, brief: Brief, { market, castle, harbours, entries }: Anchors): void {
+  const n = brief.population, r = new Rng(brief.seed, 46), free = (form: HallForm, word: RegExp) => !brief.halls?.some(h => h.form === form || (h.name && word.test(h.name))), mixed = (spots: Pt[]) => spots.map(p => ({ p, k: r.next() })).sort((a, b) => a.k - b.k).map(o => o.p)
+  // Beside the square, the front over it.
+  const half = Math.sqrt(marketArea(n)) / 2, beside = (deep: number) => [2, 9, 18].flatMap(l => mixed(circle(market, half * 1.12 + deep / 2 + l, 20))), at = { market: half * 0.72, castle: glacis(n) + 6 }
+  if (n >= WORKS.market && free('market', /крыт\S* рынок|торговы\S* ряд|market ?hall/i)) { const size = [n > 15000 ? 21 : 18, n > 15000 ? 40 : 32] as const; seats.put({ form: 'market', name: 'Крытый рынок', size, clear: at, spots: beside(size[0]) }) }
+  if (n >= WORKS.guild && free('guild', /гильди|цех|guild/i)) for (const name of ['Дом гильдии', 'Дом ткачей', 'Дом кузнецов'].slice(0, n >= 24000 ? 3 : n >= 12000 ? 2 : 1)) { const size = [16, r.pick([12, 20, 20])] as const; seats.put({ form: 'guild', name, size, clear: at, spots: beside(size[0]) }) }
+  if (n >= WORKS.customs && free('customs', /таможн|мытн|customs/i) && (harbours[0] || brief.walls !== 'none')) {
+    const way = (e: Pt): Pt[] => { const d = unit(sub(e, market)), side: Pt = [-d[1], d[0]]; return [0.72, 0.62, 0.8, 0.5].flatMap(k => [1, -1].map((s): Pt => add(market, add(scale(d, k * site.R), scale(side, s * 24))))) }
+    // It looks at the ships, or at the carts.
+    const quay = harbours[0], looks = (p: Pt): number[] => { const to = quay ? quay.at : entries.map(e => nearestOn(p, [e, market])).sort((a, b) => dist(a, p) - dist(b, p))[0] ?? market; return [degrees(p, to)] }
+    seats.put({ form: 'customs', name: 'Таможня', size: [18, 24], clear: { market: half * 0.8, quay: 24, castle: glacis(n) + 6 }, turns: looks, spots: quay ? [58, 72, 90].flatMap(l => mixed(circle(quay.at, l, 14))) : mixed([...entries]).flatMap(way) })
+  }
+  if (n >= WORKS.granary && free('granary', /амбар|зернохран|житниц|granary/i)) { const size = [15, n > 20000 ? 42 : 32] as const; seats.put({ form: 'granary', name: 'Зернохранилище', size, clear: { market: half + 10, castle: glacis(n) + 6 }, spots: [...(harbours[0] ? mixed([100, 125].flatMap(l => circle(harbours[0]!.at, l, 14))) : []), ...(castle ? mixed(circle(castle.at, castle.radius * 1.3 + glacis(n) + 40, 14)) : []), ...mixed([0.45, 0.56].flatMap(k => circle(market, k * site.R, 16)))].filter(p => dist(p, market) < 0.62 * site.R) }) }
 }

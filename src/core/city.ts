@@ -75,6 +75,8 @@ export interface Given {
   banks?: Line[]
   /** Shipyards: the edge of the water and the way into it. */
   docks?: { at: Pt; out: Pt }[]
+  /** Water mills: the edge of the water and the way into it. */
+  mills?: { at: Pt; out: Pt }[]
   /** Forts with guns; `out` leads to the door. */
   forts?: { at: Pt; out: Pt; radius: number }[]
   /** Chains across a harbour mouth, and which ends have a tower. */
@@ -85,8 +87,12 @@ export interface Given {
 
 /** A shipyard: metres inland from the water and along it. */
 export const DOCK = { deep: 40, wide: 46 } as const
-/** Its ground. */
-export const dockRing = ({ at, out: d }: { at: Pt; out: Pt }): Ring => ([[-DOCK.deep, -DOCK.wide / 2], [0, -DOCK.wide / 2], [0, DOCK.wide / 2], [-DOCK.deep, DOCK.wide / 2]] as const).map(([x, y]): Pt => [at[0] + d[0] * x - d[1] * y, at[1] + d[1] * x + d[0] * y])
+/** A water mill with a small yard. */
+export const MILL = { deep: 15, wide: 16 } as const
+const lotAt = ({ at, out: d }: { at: Pt; out: Pt }, { deep, wide }: { deep: number; wide: number }): Ring => ([[-deep, -wide / 2], [0, -wide / 2], [0, wide / 2], [-deep, wide / 2]] as const).map(([x, y]): Pt => [at[0] + d[0] * x - d[1] * y, at[1] + d[1] * x + d[0] * y])
+/** The ground of a shipyard. */
+export const dockRing = (o: { at: Pt; out: Pt }): Ring => lotAt(o, DOCK)
+export const millRing = (o: { at: Pt; out: Pt }): Ring => lotAt(o, MILL)
 
 export type BuildingRole = 'house' | 'castle' | 'cathedral' | 'church'
 

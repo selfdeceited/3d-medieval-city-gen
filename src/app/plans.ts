@@ -37,7 +37,7 @@ const titleOf = (d: Draft) => d.name ?? `Черновик ${d.id}`
 function newDraft(b: Brief, town: { town?: string; name?: string } = {}): Draft { const d = { id: 1 + Math.max(0, ...drafts.map(o => o.id)), brief: b, ...town }; drafts = [...drafts, d].slice(-KEEP); store(); return d }
 
 /** Fields of the brief that the address holds as JSON. */
-const LISTS = new Set(['pins', 'nuclei', 'widths', 'hills', 'rivers', 'canals', 'seas', 'isles', 'areas', 'bridges', 'ways', 'avenues', 'outline', 'squares', 'halls', 'greens', 'ponds', 'marshes', 'wharves', 'moles', 'ferries', 'embankments', 'docks', 'forts', 'chains'])
+const LISTS = new Set(['pins', 'nuclei', 'widths', 'hills', 'rivers', 'canals', 'seas', 'isles', 'areas', 'bridges', 'ways', 'avenues', 'outline', 'squares', 'halls', 'greens', 'ponds', 'marshes', 'wharves', 'moles', 'ferries', 'embankments', 'docks', 'mills', 'forts', 'chains'])
 let brief = defaultBrief(), chosen: number | null = null, from = 1 + Math.floor(Math.random() * 9000)
 try {
   const raw: Record<string, unknown> = {}
@@ -348,7 +348,7 @@ function form(): void {
       tick('Гавань', brief.harbour, v => change({ harbour: v })),
       field('Гавань с какой стороны', Object.assign(select(sides, pinned('harbour'), v => pin('harbour', v)), { id: 'harbour-side' })),
       tick('Большие постройки', !!brief.works, v => { const { works: _, ...b } = brief; brief = v ? { ...b, works: true } : b; change({}) }),
-      el('small', {}, 'Монастырь появляется в городах от 5 000 жителей, а где есть монастырская слобода, от 3 000. В городах со стеной или замком от 4 000 жителей появляются казармы, от 9 000 арсенал, часто и рвы с мостами. В приморских городах с гаванью от 6 000 жителей появляется набережная, от 10 000 верфь.'),
+      el('small', {}, 'Монастырь появляется в городах от 5 000 жителей, а где есть монастырская слобода, от 3 000. В городах со стеной или замком от 4 000 жителей появляются казармы, от 9 000 арсенал, часто и рвы с мостами. У рыночной площади от 5 000 жителей стоит дом гильдии, от 6 000 крытый рынок, от 7 000 есть таможня, от 8 000 зернохранилище. На реке от 2 500 жителей работают мельницы. В приморских городах с гаванью от 6 000 жителей появляется набережная, от 10 000 верфь.'),
     ]],
   ]),
     el('button', { type: 'button', className: 'primary', id: 'more', onclick: () => { from += VARIANTS; enter(null, null) } }, 'Другие варианты'),

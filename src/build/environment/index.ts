@@ -6,6 +6,7 @@ import type { TreeBatch } from '../result.ts'
 import { buildBridges } from './bridges.ts'
 import { buildCauseways } from './causeways.ts'
 import { buildFences } from './fences.ts'
+import { buildMills } from './mills.ts'
 import { buildMoats } from './moats.ts'
 import { buildMoles } from './moles.ts'
 import { obstaclesOf } from './obstacles.ts'
@@ -27,6 +28,7 @@ export function buildEnvironment(city: City, ground: Ground, options: StyleOptio
   buildQuays(city, ground, options, sink)
   buildMoles(city, ground, options, sink)
   buildPort(city, ground, options, sink)
+  buildMills(city, ground, options, sink)
   buildPiers(city, ground, options, sink)
   buildStairs(city, ground, options, sink)
   buildProps(city, ground, options, sink)

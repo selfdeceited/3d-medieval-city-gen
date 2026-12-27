@@ -9,8 +9,9 @@ import { disc, frustum } from '../environment/frame.ts'
 import { abbeyOf } from '../../core/abbey.ts'
 import { drawAbbey } from './abbey.ts'
 import { drawArsenal, drawBarracks } from './military.ts'
+import { drawCustoms, drawGranary, drawGuild, drawMarket } from './commerce.ts'
 import { block, Brush, facade, panel, plan as spot, type Facade } from './brush.ts'
-import { drawCornerTurret, drawCupola } from './details.ts'
+import { crestLine, drawCornerTurret, drawCrest, drawCupola } from './details.ts'
 import { arcade } from './fittings.ts'
 import { drawHouse, houseStyle } from './house.ts'
 import { band, bays, belltower, coverFor, drawLandmark, hall, landmarkStyle, tip, turret, wonder, type LandmarkStyle, type Site } from './landmarks.ts'
@@ -30,7 +31,7 @@ export function buildHalls(city: City, ground: Ground, o: StyleOptions, sink: Me
 function drawHall({ ring, form, seed }: HallShape, ground: Ground, o: StyleOptions, sink: MeshSink): void {
   const lot = new Lot(ring), grand = o.landmarks.masonry === 'stone' ? sink : sink.swap('masonry', o.landmarks.masonry)
   // On a small plot everything is a house.
-  if (form === 'inn' || form === 'manor' || Math.min(lot.D, lot.W) < 6.5) { household(lot, form === 'inn' ? form : 'manor', seed, ground, o, new Brush(sink, lot.at)); return }
+  if (form === 'inn' || form === 'manor' || Math.min(lot.D, lot.W) < (form === 'guild' ? 4.5 : 6.5)) { household(lot, form === 'inn' ? form : 'manor', seed, ground, o, new Brush(sink, lot.at)); return }
   const base = landmarkStyle(o, o.fantasy.degree), brush = new Brush(grand, lot.at)
   if (form === 'keep' || form === 'temple') {
     // The front has the most air, so the door goes there.
@@ -40,13 +41,17 @@ function drawHall({ ring, form, seed }: HallShape, ground: Ground, o: StyleOptio
   const rng = new Rng(o.seed, IDS + seed, 20), plain = o.landmarks.masonry !== 'stone' || base.degree > 0.3, face = plain ? null : FACES[seed % FACES.length]!, top = plain ? null : ROOFS[(seed >> 1) % ROOFS.length]!
   const stone = face ? mix(base.stone, face, 0.6) : base.stone, roof = top ? mix(base.roof, top, 0.7) : base.roof
   const s: LandmarkStyle = { ...base, stone, roof, rubble: shade(stone, 0.88), cover: top ? coverFor(roof, base.wooden) : base.cover }, { min, max } = ground.range(ring)
-  const site: Site = { grand: true, kind: s.flavour, ring, clear: ring.map(() => 12), floor: max + (form === 'abbey' || form === 'barracks' ? 0.35 : form === 'arsenal' ? 0.25 : 0.7), low: min - 0.6, ground, rng, s, brush }
+  const site: Site = { grand: true, kind: s.flavour, ring, clear: ring.map(() => 12), floor: max + (form === 'abbey' || form === 'barracks' ? 0.35 : form === 'arsenal' || form === 'granary' ? 0.25 : form === 'market' || form === 'customs' || form === 'guild' ? 0.4 : 0.7), low: min - 0.6, ground, rng, s, brush }
   const house = new Mansion(site, lot, seed)
   if (form === 'abbey') { drawAbbey(site, house, abbeyOf(ring, seed), o, (r, id, front, kind, floors) => { drawHouse(building(seed + 5000 * id, r, front), ground, houseStyle(o, 90), new Brush(sink, lot.at), kind, { floors }) }); return }
   if (form === 'barracks') { drawBarracks(site, house, seed); return }
   if (form === 'arsenal') { drawArsenal(site, house, lot); return }
+  if (form === 'granary') { drawGranary(site, house, lot); return }
+  if (form === 'market') { drawMarket(site, lot, seed); return }
+  if (form === 'customs') { drawCustoms(site, house, lot, seed); return }
   if (form === 'great') house.great()
   else if (form === 'townhall') house.townhall()
+  else if (form === 'guild') drawGuild(site, house, lot, seed)
   else house.palace(form === 'court')
   wonder(site)
 }
@@ -114,10 +119,11 @@ export class Mansion {
     }
   }
   /** A part with walls, bands between the storeys and a roof. */
-  wing(ring: Ring, storeys: readonly Storey[], slope: number, opt: { type?: 'hip' | 'gable' | 'pyramid'; rise?: number; pilasters?: boolean; skip?: (edge: number) => (x: number, storey: number) => boolean } = {}): number {
+  wing(ring: Ring, storeys: readonly Storey[], slope: number, opt: { type?: 'hip' | 'gable' | 'pyramid'; rise?: number; pilasters?: boolean; /** Gables rise above the roof. */ crest?: 'stepped' | 'bell'; skip?: (edge: number) => (x: number, storey: number) => boolean } = {}): number {
     const { site } = this, { floor, brush, s } = site, eave = floor + storeys.reduce((t, [h]) => t + h, 0), light = shade(s.stone, 1.07)
     brush.base('masonry').prism(ring, site.low, floor, shade(s.stone, 0.8), { top: true })
-    hall(site, ring, floor, eave, { type: opt.type ?? 'hip', slope, maxRise: opt.rise ?? 12 }, () => 0.5)
+    const crested = (i: number) => !!opt.crest && s.temple !== 'pagoda' && facade(ring, i).len < facade(ring, (i + 1) % ring.length).len, { profiles } = hall(site, ring, floor, eave, { type: opt.type ?? 'hip', slope, maxRise: opt.rise ?? 12 }, i => (crested(i) ? 0 : 0.5))
+    profiles.forEach((p, i) => { if (crested(i) && p.length > 2) drawCrest(brush, facade(ring, i), crestLine(p, facade(ring, i).len, opt.crest!), eave, 'masonry', s.stone, light) })
     let z = floor
     for (const [h] of storeys.slice(0, -1)) { z += h; band(brush, ring, z - 0.22, 0.3, 0.16, light) }
     band(brush, ring, eave - 0.55, 0.4, 0.3, light)
@@ -132,6 +138,9 @@ export class Mansion {
     hall(site, ring, eave - 0.2, eave + 1.9, { type: 'gable', slope: 1.5, maxRise: 2 }, () => 0.12)
     if (site.s.windows) drawWindow(site.brush, g, half, eave + 0.3, { frame: shade(site.s.stone, 1.1), shutters: null, width: 0.85, height: 1.25 }, site.rng.chance(0.3))
   }
+  lucarneAt(f: Facade, x: number, eave: number): void { this.lucarne(f, x, eave) }
+  /** Another part of the building stands here, up to this height: no windows behind it. */
+  stands(ring: Ring, top: number): void { this.solids.push({ ring, top }) }
   lucarnes(f: Facade, eave: number, every = 7.4): void { const n = Math.floor((f.len - 5) / every); for (let i = 0; i < n; i++) this.lucarne(f, f.len / 2 + (i - (n - 1) / 2) * every, eave) }
   chimney(p: Pt, z0: number, z1: number): void {
     const { brush, s } = this.site, m = brush.base('masonry'), c = shade(s.stone, 0.92)

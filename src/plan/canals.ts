@@ -1,4 +1,4 @@
-import { add, dist, lineDistance, nearestOf, pointInRing, scale, sub, unit, type Pt } from '../core/geom.ts'
+import { add, dist, lineDistance, nearestOf, pointInRing, scale, sub, unit, type Pt, type Ring } from '../core/geom.ts'
 import { STREET } from './avenues.ts'
 import type { Brief } from './brief.ts'
 import { areaOf, common, crossings, cut, grow, inShape, join, pieces, simplify, walkLine, type Shape } from './poly.ts'
@@ -40,14 +40,14 @@ function along(site: Site, { line, width }: River, side: 1 | -1, off: number, bu
 }
 
 /** Edges of the canals inside the town, with the water to the right: here the banks are of stone. */
-export const quaysOf = (site: Site, now: Shape): Pt[][] => canalsOf(site).flatMap(c => ([1, -1] as const).flatMap(side => along(site, c, side, 0, p => inShape(p, now)).map(l => { const s = simplify(l, 0.15); return side > 0 ? s : s.reverse() })))
+export const quaysOf = (site: Site, now: Shape, mills: readonly { ring: Ring }[] = []): Pt[][] => canalsOf(site).flatMap(c => ([1, -1] as const).flatMap(side => along(site, c, side, 0, (p, q) => inShape(p, now) && !mills.some(m => pointInRing(p, m.ring) || lineDistance(q, m.ring, true) < 1)).map(l => { const s = simplify(l, 0.15); return side > 0 ? s : s.reverse() })))
 
 /** Lays streets along the canals and bridges over them, so that no island is cut off. They are added to `roads`. */
-export function crossCanals(site: Site, town: Town, roads: Road[], { bridges = [], ways = [], spans: own }: Brief): void {
+export function crossCanals(site: Site, town: Town, roads: Road[], { bridges = [], ways = [], spans: own }: Brief, mills: readonly { ring: Ring }[] = []): void {
   const all = canalsOf(site), now = town.stages.at(-1) ?? [], main = roads.filter(isMain).map(r => r.line), drawn = roads.filter(r => r.kind === 'avenue').map(r => r.line), { grid: g } = site
   if (!all.length) return
   const toMain = nearestOf(main.map(line => ({ line, width: 0 }))), toDrawn = nearestOf(drawn.map(line => ({ line, width: 0 })))
-  const built = (p: Pt) => inShape(p, now) && !(town.castle && (pointInRing(p, town.castle) || lineDistance(p, town.castle, true) < 7))
+  const built = (p: Pt) => inShape(p, now) && !(town.castle && (pointInRing(p, town.castle) || lineDistance(p, town.castle, true) < 7)) && !mills.some(m => pointInRing(p, m.ring) || lineDistance(p, m.ring, true) < 4)
   for (const c of all) for (const side of [1, -1] as const) for (const l of along(site, c, side, STREET, (p, q) => built(p) && toMain(...q) >= 4 && toDrawn(...q) >= 9)) roads.push({ kind: 'street', line: simplify(l, 0.4) })
   const spans = all.map(c => {
     const pts = walkLine(c.line, STEP), off = c.width / 2 + STREET, across = (k: number): Pt => { const d = unit(sub(pts[Math.min(pts.length - 1, k + 2)]!, pts[Math.max(0, k - 2)]!)); return [-d[1], d[0]] }, others = site.rivers.filter(o => o !== c), apart = nearestOf(others)

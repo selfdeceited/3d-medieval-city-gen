@@ -124,3 +124,10 @@ The conditions of a town and the plan edits SHALL accept embankments, shipyards,
 #### Scenario: Ров по просьбе
 - **WHEN** чат меняет у города `moats` на `castle`
 - **THEN** вокруг замка появляется ров, а в ответе названа его длина
+
+### Requirement: Торговля в условиях чата
+Чат SHALL мочь поставить здания с видами `market`, `guild`, `customs`, `granary` и мельницу видом места `mill`.
+
+#### Scenario: Мельница по просьбе
+- **WHEN** чат добавляет место вида `mill` у реки
+- **THEN** на плане появляется мельница, а к ней приходит дорога

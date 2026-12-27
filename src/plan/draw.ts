@@ -119,6 +119,11 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
     path(move(d.ring, true), `fill="#d9c49a" stroke="#6b5a40" stroke-width="${f(thick * 0.3)}" class="dock"`)
     path([-11, 11].map(y => move([spot(-32, y), spot(9, y)])).join(''), 'fill="none" stroke="#6b5a40" stroke-width="7"')
   }
+  for (const o of p.mills) {
+    const spot = (x: number, y: number): Pt => [o.at[0] + o.out[0] * x - o.out[1] * y, o.at[1] + o.out[1] * x + o.out[0] * y]
+    path(move([[-11, -5], [1.5, -5], [1.5, 5], [-11, 5]].map(([x, y]) => spot(x!, y!)), true), `fill="#8a7d6b" stroke="#26222b" stroke-width="${f(thick * 0.3)}" class="mill"`)
+    path([-3.5, -2.1, -0.7, 0.7, 2.1, 3.5].map(y => move([spot(1.5, y), spot(5, y)])).join('') + move([spot(3.2, -4.2), spot(3.2, 4.2)]), 'fill="none" stroke="#4a3520" stroke-width="0.8"')
+  }
   for (const c of p.chains) { path(move(c.line), `fill="none" stroke="#33302b" stroke-width="${f(thick * 0.5)}" stroke-dasharray="${f(thick * 0.5)} ${f(thick * 0.5)}" class="chain"`); c.line.forEach((q, i) => { if (c.towers[i]) path(move(discOf(q, 5.5), true), 'fill="#8a7d6b" stroke="#33302b" stroke-width="2"') }) }
   for (const o of p.forts) path(move(discOf(o.at, o.radius), true), `fill="#8a7d6b" stroke="#33302b" stroke-width="${f(thick * 0.6)}" class="fort"`), path(move(discOf(o.at, o.radius * 0.42), true), `fill="#6f6350" stroke="#33302b" stroke-width="${f(thick * 0.3)}"`)
   for (const q of p.harbours.flatMap(h => h.piers)) path(move(q), `fill="none" stroke="#6b5a40" stroke-width="${f(Math.max(5, thick * 0.8))}"`)
@@ -153,10 +158,15 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
     const c = p.castle?.reduce((s, q): Pt => [s[0] + q[0] / p.castle!.length, s[1] + q[1] / p.castle!.length], [0, 0] as Pt)
     // Names stand below their places, clear of the marks a page puts there.
     const low: Pt = [0, -thick * 9]
-    if (c) text(add(c, low), 'Замок')
-    text(add(centroid(p.market), low), 'Рынок')
-    for (const n of p.nuclei.slice(1)) text(add(n.at, low), n.name)
-    for (const h of p.halls) if (h.name && !p.nuclei.some(n => n.name === h.name)) text(add(h.at, [0, -thick * 5 - Math.hypot(...h.size) / 2]), h.name)
+    // Where a name has been written, no name of a building goes over it.
+    const taken: { at: Pt; half: number }[] = [], tall = thick * 4.4, room = (q: Pt, s: string) => ({ at: q, half: s.length * thick * 1.1 + thick }), named = (q: Pt, s: string) => { taken.push(room(q, s)); text(q, s) }
+    if (c) named(add(c, low), 'Замок')
+    named(add(centroid(p.market), low), 'Рынок')
+    for (const n of p.nuclei.slice(1)) named(add(n.at, low), n.name)
+    for (const h of p.halls) if (h.name && !p.nuclei.some(n => n.name === h.name)) {
+      const off = thick * 5 + Math.hypot(...h.size) / 2, wide = room(h.at, h.name).half + Math.hypot(...h.size) / 2, spot = ([[0, -off], [0, off], [wide, 0], [-wide, 0], [0, -off - tall], [0, off + tall]] as Pt[]).map(v => add(h.at, v)).find(q => taken.every(o => Math.abs(o.at[1] - q[1]) > tall || Math.abs(o.at[0] - q[0]) > o.half + room(q, h.name!).half))
+      if (spot) named(spot, h.name)
+    }
     for (const o of p.brief.bridges ?? []) if (o.name) text(add(spotOn(p.site, o.at)?.at ?? o.at, [0, -thick * 5]), o.name)
     for (const o of p.greens) if (o.name) { const dry = p.ponds.length ? cut(o.shape, grow(p.ponds.map(q => q.ring), 12)) : o.shape; text(heartOf(areaOf(dry) > 400 ? dry : o.shape), o.name, 'class="green-name"') }
     for (const h of p.harbours) text(add(h.at, scale(h.out, thick * 19)), 'Гавань')

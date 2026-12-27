@@ -232,6 +232,7 @@ export class ThingLayer {
     const { ground, city } = this, g = city.given, p: Pt = [x, y], off = (l: readonly Pt[], room: number) => lineDistance(p, l) > r + room
     return [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => ground.contains(x + a!, y + b!) && ground.height(x + a!, y + b!) < WATER_LEVEL - 1.1) && this.decks.every(d => off([d.f.at, d.f.pt(d.length, 0)], d.half - 0.1)) && city.bridges.every(b => off(b.path, b.width / 2 + 3)) && (g?.moles ?? []).every(m => off(m.pts, m.width / 2 + 4)) && (g?.chains ?? []).every(c => off(c.line, 5)) && (g?.forts ?? []).every(o => dist(o.at, p) > o.radius + 6 + r)
       && (g?.docks ?? []).every(o => { const a = x - o.at[0], b = y - o.at[1], u = a * o.out[0] + b * o.out[1], w = b * o.out[0] - a * o.out[1]; return u > 45 + r || Math.abs(w) > 23 + r })
+      && (g?.mills ?? []).every(o => dist(o.at, p) > 13 + r)
   }
 
   /** Big ships of a harbour: at the pier, and at anchor in front of every second one. */

@@ -45,7 +45,7 @@ export function faults(p: Plan): string[] {
   if (brief.walls !== 'none') {
     // Outside the walls a road may touch the town only at a gate or at an open quay.
     for (const w of p.walls) for (const r of open) for (const h of crossings(r.line, w.line)) if (!p.gates.some(o => dist(o.at, h.at) < 46)) out.push(`Дорога идёт сквозь стену у ${h.at.map(Math.round).join()}`)
-    const ends = p.walls.flatMap(w => [w.line[0]!, w.line.at(-1)!]), near = (q: Pt) => g.read(site.sea, q) < 45 || g.read(site.bank, q) < 45 || (!!p.castle && edgeDistance(q, [p.castle]) < 6) || p.docks.some(d => edgeDistance(q, [d.ring]) < 14)
+    const ends = p.walls.flatMap(w => [w.line[0]!, w.line.at(-1)!]), near = (q: Pt) => g.read(site.sea, q) < 45 || g.read(site.bank, q) < 45 || (!!p.castle && edgeDistance(q, [p.castle]) < 6) || [...p.docks, ...p.mills].some(d => edgeDistance(q, [d.ring]) < 14)
     for (const q of ends) if (!near(q) && ends.filter(o => dist(o, q) < 3).length < 2) out.push(`Стена обрывается у ${q.map(Math.round).join()}`)
     // An island may need no wall at all.
     if (!p.gates.length && !site.isles.length) out.push('Нет ворот')
