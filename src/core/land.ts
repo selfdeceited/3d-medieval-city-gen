@@ -1,5 +1,6 @@
-import type { City, Land } from './city.ts'
-import { bounds, centroid, dist, lineDistance, pointInRing, type Pt, type Ring } from './geom.ts'
+import type { Building, City, Land } from './city.ts'
+import { bounds, centroid, dist, lerp, lineDistance, pointInRing, type Pt, type Ring } from './geom.ts'
+import { gradeStreets, type Paved } from './grade.ts'
 import type { GroundGrid } from './ground.ts'
 import type { LandShape, StyleOptions } from './options.ts'
 import { noise2 } from './random.ts'
@@ -100,30 +101,37 @@ export function castleHill(ring: Ring, height: number, steep: number, bare: numb
   }
 }
 
-/** Land made level: `hold` 1 is quite flat; outside it runs out over `skirt` metres. */
-interface Pad { ring: Ring; hold: number; skirt: number; house?: boolean }
+/** Land made level: `hold` 1 is quite flat; outside it runs out over `skirt` metres. `level` is its height, where a street sets it. */
+interface Pad { ring: Ring; hold: number; skirt: number; house?: boolean; level?: number }
+/** A house this near to a street stands as high as the street. */
+const BY = 9
 
-function padsOf(city: City, cell: number): Pad[] {
+/** Where people come in: the wall with the door if the map tells it, or else all of the outline. */
+const frontOf = (h: Building): Pt[] => { const i = h.edges.findIndex(e => e.street), at = (k: number) => lerp(h.ring[k]!, h.ring[(k + 1) % h.ring.length]!, 0.5); return i >= 0 ? [at(i)] : h.ring.map((_, k) => at(k)) }
+
+function padsOf(city: City, cell: number, streets: Paved, top: number | undefined): Pad[] {
   const circle = ([x, y]: Pt, r: number): Ring => Array.from({ length: 10 }, (_, i): Pt => [x + Math.cos(i * 0.6283) * r, y + Math.sin(i * 0.6283) * r])
+  const beside = (ps: readonly Pt[], reach: number) => ps.map(p => streets.at(p, reach)).reduce((m, s) => (s && (!m || s.off < m.off) ? s : m), null)
+  const set = (s: { z: number } | null): { level?: number } => (s ? { level: s.z } : {}), inside = (h: Building) => top !== undefined && pointInRing(h.centre, city.citadel!)
   return [
-    ...city.houses.filter(h => !h.gone).map((h): Pad => (h.role === 'house' ? { ring: h.ring, hold: 0.95, skirt: Math.max(3, cell * 0.8), house: true } : { ring: h.ring, hold: 1, skirt: 6 })),
-    ...city.squares.map((ring): Pad => ({ ring, hold: 1, skirt: 9 })),
-    ...city.circuits.flatMap(c => c.gates).map((g): Pad => ({ ring: circle(g.pos, g.roadWidth / 2 + 6), hold: 1, skirt: 12 })),
-    ...(city.citadel ? [{ ring: city.citadel, hold: 1, skirt: 7 }] : []),
+    ...city.houses.filter(h => !h.gone).map((h): Pad => ({ ring: h.ring, ...(h.role === 'house' ? { hold: 0.95, skirt: Math.max(3, cell * 0.8), house: true } : { hold: 1, skirt: 6 }), ...(inside(h) ? { level: top! } : set(beside(frontOf(h), BY))) })),
+    ...city.squares.map((ring): Pad => ({ ring, hold: 1, skirt: 9, ...set(beside([centroid(ring), ...ring], 2)) })),
+    ...city.circuits.flatMap(c => c.gates).map((g): Pad => ({ ring: circle(g.pos, g.roadWidth / 2 + 6), hold: 1, skirt: 12, ...set(streets.at(g.pos, 2)) })),
+    ...(city.citadel ? [{ ring: city.citadel, hold: 1, skirt: 7, ...(top === undefined ? {} : { level: top }) }] : []),
   ]
 }
 
-/** Cuts terraces for buildings. Neighbours share the step between them; banks keep their shape. */
-function terrace(heights: Float32Array, grid: GroundGrid, city: City): void {
+/** Lays the streets, and cuts terraces for the buildings beside them. Neighbours share the step between two terraces; banks keep their shape. */
+function terrace(heights: Float32Array, grid: GroundGrid, city: City, firm: (k: number) => boolean): void {
   const { x0, y0, cell, nx, ny, shore } = grid, sum = new Float32Array(heights.length), all = new Float32Array(heights.length), most = new Float32Array(heights.length), fixed = new Uint8Array(heights.length)
-  const near = (x: number, y: number) => heights[Math.max(0, Math.min(ny - 1, Math.round((y - y0) / cell))) * nx + Math.max(0, Math.min(nx - 1, Math.round((x - x0) / cell)))]!
+  const cellOf = ([x, y]: Pt) => Math.max(0, Math.min(ny - 1, Math.round((y - y0) / cell))) * nx + Math.max(0, Math.min(nx - 1, Math.round((x - x0) / cell))), near = (p: Pt) => heights[cellOf(p)]!
+  const mean = (ring: Ring) => { let level = near(centroid(ring)), n = 1; ring.forEach((p, i) => { level += near(p) + near(lerp(p, ring[(i + 1) % ring.length]!, 0.5)); n += 2 }); return level / n }
+  const top = city.citadel ? mean(city.citadel) : undefined, bare = { x0, y0, cell, nx, ny, heights }
+  const streets = gradeStreets(city, p => shore[cellOf(p)]!, p => heightAt(bare, ...p), p => firm(cellOf(p)), [...(city.citadel ? [{ ring: city.citadel, z: top! }] : []), ...city.squares.map(ring => ({ ring }))], city.circuits.flatMap(c => c.gates.map(g => g.pos)))
   // Walls cross the cells of the grid, so the level part has to reach the corners beyond them.
   const flat = cell * 0.62
-  for (const { ring, hold, skirt, house } of padsOf(city, cell)) {
-    const reach = flat + skirt, b = bounds([ring]), c = centroid(ring)
-    let level = near(...c), n = 1
-    ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]!; level += near(...p) + near((p[0] + q[0]) / 2, (p[1] + q[1]) / 2); n += 2 })
-    level /= n
+  for (const { ring, hold, skirt, house, level = mean(ring) } of padsOf(city, cell, streets, top)) {
+    const reach = flat + skirt, b = bounds([ring])
     const i1 = Math.min(nx - 1, Math.floor((b.maxX + reach - x0) / cell)), j1 = Math.min(ny - 1, Math.floor((b.maxY + reach - y0) / cell))
     for (let j = Math.max(0, Math.ceil((b.minY - reach - y0) / cell)); j <= j1; j++) for (let i = Math.max(0, Math.ceil((b.minX - reach - x0) / cell)); i <= i1; i++) {
       const p: Pt = [x0 + i * cell, y0 + j * cell], k = j * nx + i, w = pointInRing(p, ring) ? hold : hold * (1 - smooth((lineDistance(p, ring, true) - flat) / skirt))
@@ -133,16 +141,21 @@ function terrace(heights: Float32Array, grid: GroundGrid, city: City): void {
       if (!house && w > 0.8) fixed[k] = 1
     }
   }
-  for (let k = 0; k < heights.length; k++) if (all[k]! > 0) { const w = most[k]! * smooth((shore[k]! - 1) / 5); heights[k]! += (sum[k]! / all[k]! - heights[k]!) * w }
-  // A main road runs smoothly past the houses; only gates and squares hold it.
-  for (const { pts, width } of city.roads) for (let i = 0; i + 1 < pts.length; i++) {
-    const a = pts[i]!, b = pts[i + 1]!, half = width / 2 + 0.5
-    for (let y = Math.max(0, Math.ceil((Math.min(a[1], b[1]) - half - y0) / cell)); y <= Math.min(ny - 1, (Math.max(a[1], b[1]) + half - y0) / cell); y++) for (let x = Math.max(0, Math.ceil((Math.min(a[0], b[0]) - half - x0) / cell)); x <= Math.min(nx - 1, (Math.max(a[0], b[0]) + half - x0) / cell); x++) {
-      const k = y * nx + x
-      if (most[k]! > 0 && !fixed[k] && lineDistance([x0 + x * cell, y0 + y * cell], [a, b]) < half) most[k] = 0.02
-    }
+  const dry = (k: number) => smooth((shore[k]! - 1) / 5)
+  for (let k = 0; k < heights.length; k++) if (all[k]! > 0) heights[k]! += (sum[k]! / all[k]! - heights[k]!) * most[k]! * dry(k)
+  // A street is level from side to side, so all corners of the cells below it have its height.
+  const brim = cell * 0.75
+  for (let k = 0; k < heights.length; k++) {
+    if (shore[k]! < 1) continue
+    const s = streets.at([x0 + (k % nx) * cell, y0 + Math.floor(k / nx) * cell], brim + cell * 0.5)
+    if (!s) continue
+    const w = 1 - smooth((s.off - brim) / (cell * 0.5))
+    heights[k]! += (s.z - heights[k]!) * w * dry(k)
+    if (w > 0.5) { most[k] = 1; fixed[k] = 1 } else most[k] = Math.max(most[k]!, w)
   }
   stretch(heights, grid, most, fixed)
+  // The bed beside it must not draw dry land below the water.
+  for (let k = 0; k < heights.length; k++) if (shore[k]! >= 1 && heights[k]! < 0) heights[k] = 0
 }
 
 /** Lets the streets run evenly from one terrace to the next; without this the old slope would stand between them in humps. */
@@ -240,8 +253,11 @@ export function raiseLand(city: City, grid: GroundGrid, { land, environment }: P
     heights[k] = z
     top = Math.max(top, z)
   }
+  const was = patches.length ? heights.slice() : heights
   for (const p of patches) mend(heights, grid, p)
-  if (top > 0 || patches.length) terrace(heights, grid, real)
+  // Where the user changed the land, the streets follow it.
+  const firm = heights.map((z, k) => z - was[k]!)
+  if (top > 0 || patches.length) terrace(heights, grid, real, k => Math.abs(firm[k]!) > 0.05)
   // Terraces make steps of their own; the ground below the houses stays as it is.
   for (const { ring, how } of patches) if (how === 'smooth') {
     const b = bounds([ring]), pads = real.houses.filter(h => { const c = bounds([h.ring]); return !h.gone && c.minX < b.maxX + cell && c.maxX > b.minX - cell && c.minY < b.maxY + cell && c.maxY > b.minY - cell })

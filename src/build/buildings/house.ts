@@ -72,13 +72,15 @@ function doorway(ring: Ring, edges: readonly { clearance: number; open: number }
 /** The same door for those who only need its place. */
 export const doorOf = (h: Building, seed: number, use: Kind): Doorway | null => { const { ring, edges } = tidy(h.ring, h.edges); return doorway(ring, edges, new Rng(seed, h.id, STREAM.door), PROFILES[use]?.front === true) }
 
+/** A floor is this much above the street where the land allows it, and never deeper in the hill than this. */
+const SILL = 0.38, DUG = 2.6
 /** The floor of a house and the way up to its door. On a slope the floor follows the door and the uphill wall goes into the ground. */
 export function entrance(ring: Ring, entry: Doorway | null, ground: Ground, room: number): { floor: number; stoop: Stoop | null; /** Lowest ground under the steps. */ low: number } {
   const { max } = ground.range(ring)
   if (!entry) return { floor: max + 0.32, stoop: null, low: max }
-  const f = facade(ring, entry.edge), level = (x: number, off: number) => ground.height(...plan(f, x, off)), at = level(entry.x, 1), usual = Math.max(max - 1.7, Math.min(max + 0.32, at + 1.15))
-  // On a very steep plot the house is dug in deeper, or its door would hang high over the street.
-  const floor = usual - at > 1.9 ? Math.max(max - 2.9, at + 1.15) : usual, stoop = stoopOf(f, entry, floor, level, room)
+  const f = facade(ring, entry.edge), level = (x: number, off: number) => ground.height(...plan(f, x, off)), at = level(entry.x, 1)
+  // The street comes first: the house is dug into the hill behind it, or its door would hang high over the pavement.
+  const floor = Math.max(max - DUG, Math.min(max + 0.32, at + SILL)), stoop = stoopOf(f, entry, floor, level, room)
   const under = stoop.way === 'along' ? [at, ...stoop.steps.flatMap(s => [level(s.x0, stoop.deep), level(s.x1, stoop.deep)])] : [at]
   return { floor, stoop, low: Math.min(floor, ...under) }
 }

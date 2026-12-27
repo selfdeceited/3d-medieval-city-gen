@@ -50,7 +50,7 @@ describe('stairs of a town', () => {
   const { map, w, p } = town({ site: 'ridges', seed: 1 }), c = interpret(map), o = defaultOptions(), { houses, parts, built: { ground } } = buildCity(c, prepareGround(c), o, noEdits()), level = (x: number, y: number) => ground.height(x, y), flights = stairsOf(c, level, o.roads.stairs)
   it('can be walked up and down', () => {
     const solids = [...houses, ...parts].filter(q => q.layer === 'base').map(q => new Solid(q, level)), world: World = { level, shore: -0.9, inside: (x, y) => ground.contains(x, y), solids: (x, y) => solids.filter(s => s.near(x, y, 1)), trunks: () => [] }
-    expect(flights.length).toBeGreaterThan(12)
+    expect(flights.length).toBeGreaterThan(4)
     let stuck = 0
     for (const f of flights) for (const way of [f.pts, [...f.pts].reverse()]) {
       const k = new Walker(world)

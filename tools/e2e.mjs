@@ -116,7 +116,7 @@ await Promise.all([
       if (await page.evaluate(() => JSON.stringify(window.engine.options)) === sent) dead.push(label)
     }
     check('every control changes the options', dead.length === 0, dead.join(', '))
-    await rebuilt(() => page.click('.tools button:last-child'))
+    await rebuilt(() => page.click('#panel-body .tools button:last-child'))
     check('reset returns the preset', await shape() === last)
     await page.fill('#hour', '23')
     await page.waitForTimeout(300)

@@ -171,7 +171,7 @@ function curtain(sink: MeshSink, ground: Ground, path: readonly Pt[], hiddenA: n
 
 /** Sharpened logs in a row, with a boardwalk on posts behind them. */
 function palisade(sink: MeshSink, ground: Ground, a: Pt, b: Pt, hiddenA: number, hiddenB: number, s: WallShape, c: WallColours): void {
-  const l = dist(a, b), d = unit(sub(b, a)), out = outward(a, b), gap = 0.62, r = 0.4, from = Math.max(0, hiddenA - 0.6), n = Math.max(1, Math.round((l - from - Math.max(0, hiddenB - 0.6)) / gap)), step = (l - from - Math.max(0, hiddenB - 0.6)) / n
+  const l = dist(a, b), d = unit(sub(b, a)), out = outward(a, b), gap = 0.62, r = 0.4, under = (hidden: number) => Math.max(0, hidden * 0.9 - 1.3), from = under(hiddenA), n = Math.max(1, Math.round((l - from - under(hiddenB)) / gap)), step = (l - from - under(hiddenB)) / n
   const place = (x: number, off: number): Pt => [a[0] + d[0] * x + out[0] * off, a[1] + d[1] * x + out[1] * off]
   for (let i = 0; i < n; i++) {
     const x = from + (i + 0.5) * step, p = place(x, 0), g = ground.height(...p), t = new Rng(41, p[0] * 10, p[1] * 10), top = g + s.height + t.range(-0.3, 0.25), m = sink.get('planks', 'base', lerp(a, b, Math.min(1, ((Math.floor(x / PIECE) + 0.5) * PIECE) / l))), colour = shade(c.stone, t.range(0.86, 1.12))

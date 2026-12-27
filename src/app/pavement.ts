@@ -5,7 +5,7 @@ import type { StyleOptions } from '../core/options.ts'
 import type { RoadData } from './protocol.ts'
 import type { StreetMask } from '../core/streets.ts'
 
-const EARTH = LAYERS.indexOf('earth'), TURF = LAYERS.indexOf('turf'), GRAVEL = LAYERS.indexOf('gravel'), FLAGS = LAYERS.indexOf('flags')
+const EARTH = LAYERS.indexOf('earth'), TURF = LAYERS.indexOf('turf'), GRAVEL = LAYERS.indexOf('gravel'), FLAGS = LAYERS.indexOf('flags'), RUBBLE = LAYERS.indexOf('cobble')
 
 const HEAD = /* glsl */ `
 uniform sampler2D zones, around;
@@ -58,7 +58,18 @@ if (rocky > 0.0) {
   float crack = texture(tiles, vec3(vPlace.xy / 5.0, ${EARTH}.0)).a, beds = 0.5 + 0.5 * sin(vPlace.z * 0.62 + (wide - 0.5) * 26.0 + (patches - 0.5) * 9.0 + cliff.a * 5.0);
   colour = mix(colour, vec3(0.25, 0.225, 0.195) * (0.5 + 0.62 * cliff.a + 0.42 * crack + 0.07 * beds), rocky);
   slopeHere = mix(slopeHere, ((cliff.rg * 255.0 - 128.0) / 127.0) * ${SLOPE} * 1.6, rocky);
+  // In town such a bank is faced with rough stones.
+  float faced = rocky * town;
+  if (faced > 0.0) {
+    vec3 by = pow(abs(facing), vec3(6.0)), at = vPlace / metres[${RUBBLE}];
+    by /= by.x + by.y + by.z;
+    vec4 wall = texture(tiles, vec3(at.yz, ${RUBBLE}.0)) * by.x + texture(tiles, vec3(at.xz, ${RUBBLE}.0)) * by.y + texture(tiles, vec3(at.xy, ${RUBBLE}.0)) * by.z;
+    colour = mix(colour, vec3(0.36, 0.33, 0.28) * wall.b * 2.0 * (0.8 + 0.4 * wide), faced);
+    slopeHere = mix(slopeHere, vec2(0.0), faced);
+  }
 }
+// Nobody paves a bank.
+float even = 1.0 - smoothstep(0.17, 0.27, steep);
 float white = smoothstep(-16.0, 16.0, vPlace.z - snowFrom + (wide - 0.5) * 70.0 + (patches - 0.5) * 24.0) * smoothstep(0.5, 0.26, steep + (patches - 0.5) * 0.15);
 colour = mix(colour, vec3(0.86, 0.9, 0.95), white);
 slopeHere *= 1.0 - white * 0.8;
@@ -88,9 +99,9 @@ for (int pass = 0; pass < 2; pass++) {
   s = mix(s, (earth.rg * 255.0 - 128.0) / 127.0 * ${SLOPE}, buried);
   rough = mix(rough, 1.0, buried);
   // A trodden verge outside the edge.
-  float verge = (1.0 - smoothstep(0.0, 1.0, -d / 2.4 + (patches - 0.5) * 0.9)) * step(d, 0.4) * dry * (pass == 0 ? 0.55 : 0.8);
+  float verge = (1.0 - smoothstep(0.0, 1.0, -d / 2.4 + (patches - 0.5) * 0.9)) * step(d, 0.4) * dry * even * (pass == 0 ? 0.55 : 0.8);
   if (pass == 0 || !onSquare && town < 0.5) colour = mix(colour, dirt, verge);
-  float w = cover(d, soft, isLoose, t.a, patches) * dry;
+  float w = cover(d, soft, isLoose, t.a, patches) * dry * even;
   colour = mix(colour, c, w);
   slopeHere = mix(slopeHere, s, w);
   roughHere = mix(roughHere, rough, w);

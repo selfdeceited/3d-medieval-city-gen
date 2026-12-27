@@ -1,5 +1,7 @@
 import { add, scale, sub, unit, type Pt } from '../core/geom.ts'
+import { gradeStreets } from '../core/grade.ts'
 import { flightsOf, USUAL_STAIRS, type Flight } from '../core/stairs.ts'
+import { riverGap } from './anchors.ts'
 import type { Ward } from '../core/wards.ts'
 import { heartOf, type District } from './districts.ts'
 import type { Fabric } from './fabric.ts'
@@ -25,7 +27,9 @@ export const viewOf = ({ site, stages }: Plan): number => Math.min(site.grid.hal
 /** Flights of stairs in the side streets, as the scene will have them. */
 export function flightsOn(p: Plan, fabric: Fabric): Flight[] {
   const lines = (l: readonly { kind: RoadKind; line: Pt[] }[]) => l.map(r => ({ pts: r.line, width: WIDTH[r.kind] })), g = p.site.grid
-  return flightsOf([...lines(p.roads.filter(r => r.kind === 'lane')), ...fabric.lanes.map(l => ({ pts: l.line, width: l.width }))], lines(p.roads.filter(r => r.kind !== 'lane')), (x, y) => g.read(p.site.height, [x, y]), USUAL_STAIRS)
+  const ways = [...lines(p.roads.filter(r => r.kind === 'lane')), ...fabric.lanes.map(l => ({ pts: l.line, width: l.width }))], wide = lines(p.roads.filter(r => r.kind !== 'lane')), land = (q: Pt) => g.read(p.site.height, q)
+  const main = p.roads.filter(r => isMain(r)), streets = gradeStreets({ roads: lines(main), own: [...ways.map(l => ({ ...l, foot: true })), ...lines(p.roads.filter(r => r.kind !== 'lane' && !isMain(r)))] }, q => Math.min(g.read(p.site.sea, q), riverGap(p.site, q)), land, () => false, [], [])
+  return flightsOf(ways, wide, (x, y) => streets.at([x, y], 3)?.z ?? land([x, y]), USUAL_STAIRS)
 }
 
 /** The plan as an SVG picture, north up. Knows nothing about the page, so that a server can use it too. */
