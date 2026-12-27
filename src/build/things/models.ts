@@ -70,6 +70,21 @@ const MODELS: Record<UsualKind, (k: Kit, v: number) => void> = {
     k.crate(-2, 0.1, 0.14, 0.7)
   }),
   boat: (k, v) => k.at(0, 0, Math.PI / 2, () => { hull(k, 5.4, at(HULLS, v)); for (const s of [-1, 1]) k.beam([-1.5, s * 0.35, 0.56], [1.3, s * 0.5, 0.62], 0.07, PALE) }),
+  /** Flat, with a ramp at both ends for carts. */
+  ferry: k => k.at(0, 0, Math.PI / 2, () => {
+    const w = 1.55, deck = 0.5, tone = shade(TIMBER, 0.95), end = (s: number) => {
+      const p: V3[] = [[s * 3.5, -s * w, -0.45], [s * 3.5, s * w, -0.45], [s * 4.75, s * w, 0.62], [s * 4.75, -s * w, 0.62]], q: V3[] = [[s * 3.5, s * w, deck], [s * 3.5, -s * w, deck], [s * 4.75, -s * w, 0.68], [s * 4.75, s * w, 0.68]]
+      k.poly(p, tone); k.poly(q.reverse(), shade(TIMBER, 1.25))
+      for (const y of [-1, 1]) { const g: V3[] = [[s * 3.5, y * w, -0.45], [s * 4.75, y * w, 0.62], [s * 4.75, y * w, 0.68], [s * 3.5, y * w, deck]]; k.poly(s * y > 0 ? g.reverse() : g, tone) }
+    }
+    k.box(-3.5, 3.5, -w, w, -0.45, deck, tone); end(1); end(-1)
+    for (let i = 0; i < 9; i++) k.box(-3.42 + i * 0.77, -2.72 + i * 0.77, -w + 0.1, w - 0.1, deck, deck + 0.035, shade(TIMBER, 1.2 + (i % 3) * 0.08))
+    for (const y of [-1, 1]) { k.box(-3.5, 3.5, y * w - 0.08, y * w + 0.08, deck, deck + 0.14, TIMBER_DARK); for (const x of [-3.2, -1.1, 1.1, 3.2]) k.beam([x, y * w, deck], [x, y * w, deck + 1], 0.09, TIMBER_DARK); k.beam([-3.3, y * w, deck + 0.98], [3.3, y * w, deck + 0.98], 0.09, WOOD) }
+    // The rope it is pulled along runs over a post at each end.
+    for (const x of [-3.1, 3.1]) { k.beam([x, 1.25, deck], [x, 1.25, deck + 1.45], 0.16, TIMBER_DARK); k.bar([x, 1.1, deck + 1.35], [x, 1.42, deck + 1.35], 0.13, 0.13, IRON) }
+    k.plain(() => k.beam([-3.1, 1.25, deck + 1.5], [3.1, 1.25, deck + 1.5], 0.05, ROPE))
+    k.beam([-2.6, -1.3, deck + 0.1], [2.4, -1.2, deck + 0.2], 0.07, PALE); k.crate(-1.9, -0.75, deck + 0.03, 0.75, 0.6, 0.2); k.barrel(-1.05, -0.95, deck + 0.03, 0.9); k.sack(-1.2, -0.3, deck + 0.03)
+  }),
   nets: k => {
     for (const y of [-1.6, 0, 1.6]) k.beam([0, y, -0.2], [0, y, 1.9], 0.1, TIMBER)
     k.beam([0, -1.7, 1.85], [0, 1.7, 1.85], 0.07, WOOD)

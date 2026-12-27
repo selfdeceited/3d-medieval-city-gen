@@ -1,8 +1,9 @@
 import { dist, type Pt } from '../core/geom.ts'
 import { hectares } from './brief.ts'
+import { shoreFaults } from './shore.ts'
 import type { Plan } from './plan.ts'
 import { areaOf, band, common, crossings, cut, edgeDistance, inShape, join, lengthOf, pieces, stretches, walkLine } from './poly.ts'
-import { isMain, WIDTH, widthOf } from './roads.ts'
+import { isMain, WIDTH, widthOf, type Road } from './roads.ts'
 import { touch } from './avenues.ts'
 import { openLand } from './greens.ts'
 import { through } from './plazas.ts'
@@ -21,15 +22,16 @@ export function faults(p: Plan): string[] {
   const ways = trade.length + (site.bog ? roads.filter(r => r.kind === 'avenue' && [r.line[0]!, r.line.at(-1)!].some(q => Math.max(Math.abs(q[0]), Math.abs(q[1])) > site.grid.half - 60)).length : 0)
   if (!ways) out.push('Нет въезда')
   if (brief.entries && ways < brief.entries && !p.issues.some(i => i.what === 'entry')) out.push(`Въездов ${ways} вместо ${brief.entries}`)
-  // Every road leads to the market, or to a part over the sea, through the roads it joins.
-  const market = p.market, open = roads.filter(isMain), roots = p.anchors.roots.slice(1), reached = new Set(open.filter(r => inShape(r.line.at(-1)!, [market]) || edgeDistance(r.line.at(-1)!, [market]) < 1 || roots.some(n => dist(n.at, r.line.at(-1)!) < 1) || (r.kind === 'avenue' && (crossings(r.line, market, true).length > 0 || edgeDistance(nearestOn(p.anchors.market, r.line), [market]) < 12))))
+  // Every road leads to the market, or to a part over the sea, or from a ferry out into the country, through the roads it joins.
+  const beyond = (r: Road) => r.kind === 'harbour' && Math.max(...r.line.at(-1)!.map(Math.abs)) > g.half - 60 && p.ferries.some(f => f.line.some(q => dist(q, r.line[0]!) < 25))
+  const market = p.market, open = roads.filter(isMain), roots = p.anchors.roots.slice(1), reached = new Set(open.filter(r => inShape(r.line.at(-1)!, [market]) || edgeDistance(r.line.at(-1)!, [market]) < 1 || roots.some(n => dist(n.at, r.line.at(-1)!) < 1) || beyond(r) || (r.kind === 'avenue' && (crossings(r.line, market, true).length > 0 || edgeDistance(nearestOn(p.anchors.market, r.line), [market]) < 12))))
   for (let more = true; more;) { more = false; for (const r of open) if (!reached.has(r) && [...reached].some(o => edgeOf(r.line.at(-1)!, o.line) < 1 || (r.kind === 'avenue' && touch(r.line, o.line)))) { reached.add(r); more = true } }
   if (reached.size < open.length) out.push(`Дорог без связи с рынком: ${open.length - reached.size}`)
-  if (p.ferries.length < roots.length) out.push('Часть города за водой без переправы')
+  if (p.issues.every(i => i.what !== 'ferry') && p.ferries.length < roots.length) out.push('Часть города за водой без переправы')
   for (const n of p.nuclei) if (!inShape(n.at, now)) out.push(`Точка роста вне города: ${n.kind}`)
   // A tongue of a marsh may part a quarter from the rest; its causeway holds them together.
   if (!brief.outline && !p.marsh.land.length) for (const s of pieces(now)) if (!p.nuclei.some(n => inShape(n.at, [s[0]!]))) out.push('Часть города без точки роста')
-  for (const f of p.ferries) if (walkLine(f.line, 10).slice(2, -2).some(q => g.read(site.sea, q) > 4)) out.push('Переправа по суше')
+  for (const f of p.ferries) if (walkLine(f.line, 10).slice(2, -2).some(q => shoreGap(site, q) > 4)) out.push('Переправа по суше')
   for (const r of open) for (const q of walkLine(r.line, 5)) {
     if (g.read(site.sea, q) < 0 && !p.bridges.some(b => edgeOf(q, b.line) < b.width + 6)) { out.push(`Дорога в море у ${q.map(Math.round).join()}`); break }
     if (g.read(site.bank, q) < -1 && !p.bridges.some(b => edgeOf(q, b.line) < b.width + 6)) { out.push(`Дорога в реке без моста у ${q.map(Math.round).join()}`); break }
@@ -73,6 +75,7 @@ export function faults(p: Plan): string[] {
   if (areaOf(common([market], site.water)) > 1) out.push('Рынок в воде')
   if (brief.harbour && hasQuay(site) && !p.harbours.length && !p.issues.some(i => i.what === 'harbour')) out.push('Нет гавани')
   if (p.harbours.some(h => !h.piers.length)) out.push('Гавань без причалов')
+  out.push(...shoreFaults(site, p.wharves, p.moles))
   for (const h of through(p.halls, roads)) out.push(`Дорога через здание у ${h.at.map(Math.round).join()}`)
   for (const o of p.ponds) if (roads.some(r => walkLine(r.line, 4).some(q => inShape(q, [o.ring])))) out.push(`Дорога через пруд у ${o.ring[0]!.map(Math.round).join()}`)
   for (const o of p.marsh.pools) if (roads.some(r => walkLine(r.line, 4).some(q => inShape(q, [o])))) out.push(`Дорога через озерцо у ${o[0]!.map(Math.round).join()}`)

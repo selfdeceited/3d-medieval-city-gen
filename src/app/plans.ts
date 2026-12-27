@@ -35,7 +35,7 @@ const titleOf = (d: Draft) => d.name ?? `Черновик ${d.id}`
 function newDraft(b: Brief, town: { town?: string; name?: string } = {}): Draft { const d = { id: 1 + Math.max(0, ...drafts.map(o => o.id)), brief: b, ...town }; drafts = [...drafts, d].slice(-KEEP); store(); return d }
 
 /** Fields of the brief that the address holds as JSON. */
-const LISTS = new Set(['pins', 'nuclei', 'widths', 'hills', 'rivers', 'canals', 'seas', 'isles', 'areas', 'bridges', 'ways', 'avenues', 'outline', 'squares', 'halls', 'greens', 'ponds', 'marshes'])
+const LISTS = new Set(['pins', 'nuclei', 'widths', 'hills', 'rivers', 'canals', 'seas', 'isles', 'areas', 'bridges', 'ways', 'avenues', 'outline', 'squares', 'halls', 'greens', 'ponds', 'marshes', 'wharves', 'moles', 'ferries'])
 let brief = defaultBrief(), chosen: number | null = null, from = 1 + Math.floor(Math.random() * 9000)
 try {
   const raw: Record<string, unknown> = {}
@@ -157,7 +157,7 @@ async function showOne(mine: number): Promise<void> {
   editor?.stop()
   editor = null
   if ('error' in a) { one.replaceChildren(back, el('p', {}, a.error)); return }
-  const picture = el('div', { className: 'picture' }), f = a.facts, rows: [string, string][] = [['Население', f.population.toLocaleString('ru')], ['Площадь', hectares(f.hectares)], ['Жителей на гектар', String(Math.round(f.population / f.hectares))], ['Длина стен', f.wall ? `${Math.round(f.wall).toLocaleString('ru')} м` : 'нет'], ...(f.causeway ? [['Дамбы через болото', `${Math.round(f.causeway).toLocaleString('ru')} м`] as [string, string]] : []), ['Ворота', String(f.gates)], ['Дома', f.houses.toLocaleString('ru')], ...(f.backs ? [['Вторые дома во дворах', f.backs.toLocaleString('ru')] as [string, string]] : []), ['Жителей на дом', f.people.toFixed(1).replace('.', ',')], ['Обычный дом', `${Math.round(f.size)} м²`], ['Под домами', `${Math.round(f.built * 100)}% земли кварталов`]]
+  const picture = el('div', { className: 'picture' }), f = a.facts, rows: [string, string][] = [['Население', f.population.toLocaleString('ru')], ['Площадь', hectares(f.hectares)], ['Жителей на гектар', String(Math.round(f.population / f.hectares))], ['Длина стен', f.wall ? `${Math.round(f.wall).toLocaleString('ru')} м` : 'нет'], ...(f.causeway ? [['Дамбы через болото', `${Math.round(f.causeway).toLocaleString('ru')} м`] as [string, string]] : []), ...(f.jetties !== undefined ? [['Причалы', String(f.jetties)] as [string, string]] : []), ['Ворота', String(f.gates)], ['Дома', f.houses.toLocaleString('ru')], ...(f.backs ? [['Вторые дома во дворах', f.backs.toLocaleString('ru')] as [string, string]] : []), ['Жителей на дом', f.people.toFixed(1).replace('.', ',')], ['Обычный дом', `${Math.round(f.size)} м²`], ['Под домами', `${Math.round(f.built * 100)}% земли кварталов`]]
   picture.innerHTML = a.large
   shown = a
   marks.button.hidden = false

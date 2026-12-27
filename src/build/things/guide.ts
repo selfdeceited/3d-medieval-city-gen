@@ -72,8 +72,8 @@ export class Guide {
       const [x, y] = this.middle(k), spots: Pt[] = [[x, y], [x - quarter, y - quarter], [x + quarter, y - quarter], [x + quarter, y + quarter], [x - quarter, y + quarter]], open = spots.filter(p => ways.toHouse(p) > 0.4)
       if (open.length && ground.shore(x, y) > 0 && !ponds.find([x, y])) cost[k] = open.some(p => ways.street(p) > 0 || ways.toRoad(p) < 4) ? STREET : OPEN
     }
-    // Bridges and piers lead over the water, walls stop everybody.
-    for (const l of [...city.bridges.map(b => ({ pts: b.path, r: b.width / 2 })), ...city.planks.map(p => ({ pts: p.pts, r: p.width / 2 })), ...city.piers.map(p => ({ pts: p.pts, r: p.width / 2 }))]) this.along(l.pts, Math.max(l.r, cell * 0.6), k => { cost[k] = STREET })
+    // Bridges, piers and breakwaters lead over the water, walls stop everybody.
+    for (const l of [...city.bridges.map(b => ({ pts: b.path, r: b.width / 2 })), ...city.planks.map(p => ({ pts: p.pts, r: p.width / 2 })), ...city.piers.map(p => ({ pts: p.pts, r: p.width / 2 })), ...(city.given?.moles ?? []).map(m => ({ pts: m.pts, r: m.width / 2 }))]) this.along(l.pts, Math.max(l.r, cell * 0.6), k => { cost[k] = STREET })
     for (const c of city.circuits) {
       for (const s of c.spans) this.along(s, Math.max(c.width / 2, cell * 0.72), k => { cost[k] = 0 })
       for (const g of c.gates) this.along([[g.pos[0] - g.dir[0] * 10, g.pos[1] - g.dir[1] * 10], [g.pos[0] + g.dir[0] * 10, g.pos[1] + g.dir[1] * 10]], cell * 0.72, k => { cost[k] = STREET })

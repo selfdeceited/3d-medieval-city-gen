@@ -165,6 +165,16 @@ describe('towns through MCP', () => {
     expect((await call('change_town', { town, edits: [{ do: 'remove', key: 'marsh:0' }, { do: 'remove', key: 'marsh:0' }] })).text).not.toMatch(/Стало:.*дамбы/)
   })
 
+  it('lines a shore with jetties, and adds a breakwater and a ferry', async () => {
+    const seas = [[[-4000, 160], [4000, 160], [4000, 320], [-4000, 320]]], r = await call('make_towns', { name: 'У пролива', seed: 7, conditions: { ...small, facing: 'n', seas, pins: [{ what: 'market', at: [0, 0] }], wharves: [[[-150, 150], [100, 150]]] } }), town = /\bt\d+\b/.exec(r.text)![0]
+    expect(r.bad, r.text).toBe(false)
+    expect(r.text).toMatch(/причалов \d+/)
+    const more = await call('change_town', { town, edits: [{ do: 'add', kind: 'mole', line: [[-220, 150], [-220, 220]] }, { do: 'add', kind: 'ferry', line: [[150, 150], [150, 330]] }, { do: 'set', key: 'mole:0', to: { width: 12 } }] })
+    expect(more.bad, more.text).toBe(false)
+    expect((await call('look_at_towns', { towns: [town] })).text).toMatch(/wharf:0 {2}Причалы[^]*mole:0 {2}Волнолом[^]*ferry:0 {2}Паром/)
+    expect((await call('change_town', { town, edits: [{ do: 'add', kind: 'mole', line: [[-50, -50], [50, -50]] }] })).bad).toBe(true)
+  })
+
   it('lays parks and ponds of a description and changes them', async () => {
     const box = (x: number, y: number, a: number, b: number) => [[x - a, y - b], [x + a, y - b], [x + a, y + b], [x - a, y + b]]
     const r = await call('make_towns', { name: 'С садом', seed: 7, conditions: { ...small, pins: [{ what: 'market', at: [0, 0] }], greens: [{ kind: 'park', name: 'Сад', line: box(90, 40, 35, 30) }], ponds: [box(90, 40, 12, 9)] } }), town = /\bt\d+\b/.exec(r.text)![0]

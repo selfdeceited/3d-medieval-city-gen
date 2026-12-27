@@ -9,10 +9,14 @@ import { contours } from './field.ts'
 import type { Plan } from './plan.ts'
 import { areaOf, grow, inShape, pieces, simplify, walkLine } from './poly.ts'
 import { isMain, WIDTH, widthOf } from './roads.ts'
+import { stageOf } from './shore.ts'
 
 /** Usual width of a main road, for everything that needs just one number. */
 const ROAD = 8, WALL = 8.8, TOWER = 8, PASSAGE = ROAD / 2 + 1
 const TITLES: Record<DistrictKind, string> = { old: 'Старый город', new: 'Новый город', planned: 'Город по плану', harbour: 'Гавань', suburb: 'Предместье' }
+
+/** Widths of a jetty at an open shore and of the stage where a ferry lands; the 3D builder knows them apart by these. */
+const JETTY = 2.6, LANDING = 7
 
 /** Half of the way into a graveyard. */
 const GAP = 1.8
@@ -24,7 +28,8 @@ export function mapOf(p: Plan, name: string, w: Fabric = weave(p)): OwnMap {
   // The border of the map is no shore: the sea goes on far behind it.
   const edge = g.half - 0.01, off = (v: number) => (Math.abs(v) >= edge ? v * 6 : v)
   const sea: Ring[] = site.land.sea === 'none' ? [] : contours(g, site.sea.map(d => -d), 0).map(r => simplify(r, 1.2, true)).filter(r => r.length > 2 && Math.abs(signedArea(r)) > 50).map(r => r.map(([x, y]): Pt => [off(x), off(y)]))
-  const piers: Line[] = [...p.harbours.flatMap(h => h.piers.map(q => ({ pts: [...q], width: 4.8 }))), ...p.ferries.flatMap(f => landings(p, f.line))]
+  const landings = p.ferries.flatMap(f => f.line.flatMap((q, i) => { const s = stageOf(site, q, f.ends[i]!); return s ? [s] : [] }))
+  const piers: Line[] = [...p.harbours.flatMap(h => h.piers.map(q => ({ pts: [...q], width: 4.8 }))), ...p.wharves.flat().map(q => ({ pts: [...q], width: JETTY })), ...landings.map(o => ({ pts: [...o], width: LANDING }))]
   const walls = (p.stages.at(-1) ?? []).filter(r => signedArea(r) > 0).map(ring => ({ ring, width: WALL }))
   return {
     name, version: '', roadWidth: ROAD, riverWidth: Math.max(5, ...site.rivers.map(r => r.width)), wallThickness: WALL, towerRadius: TOWER,
@@ -35,7 +40,7 @@ export function mapOf(p: Plan, name: string, w: Fabric = weave(p)): OwnMap {
       roles: w.houses.map(h => h.role), fronts: w.houses.map(h => h.front), homes: w.houses.map(h => id.get(h.district) ?? -1),
       lanes: [...p.roads.filter(r => !isMain(r)).map(r => ({ pts: r.line, width: WIDTH[r.kind], foot: r.kind === 'lane' })), ...w.lanes.map(l => ({ pts: l.line, width: l.width, foot: !l.own || l.width < 5 }))],
       yards: w.yards.filter(y => signedArea(y.ring) - y.houses.reduce((s, h) => s + signedArea(w.houses[h]!.ring), 0) > 25).map(y => y.ring), closes: w.closes, fences: [...fencesOf(w), ...greens.filter(o => o.kind === 'cemetery').flatMap(o => graveWalls(p, o.ring))],
-      circuits: [...(castle ? [castle] : []), ...circuitsOf(p)], bridges: p.bridges.map(b => ({ path: b.line, width: b.width, kind: 'road' })), piers, ...(p.quays.length ? { quays: p.quays } : {}), citadel: p.castle, ...(p.halls.length ? { halls: p.halls.map(({ at, turn, model, name }) => ({ at, turn, ...(model ? { model } : {}), ...(name ? { name } : {}) })), stands: p.halls.map(h => h.ring) } : {}), ...(greens.length ? { greens: greens.map(({ kind, name }) => ({ kind, name })) } : {}), ...(p.ponds.length || p.marsh.pools.length ? { ponds: [...p.ponds.map(o => o.ring), ...p.marsh.pools] } : {}), ...(p.marsh.land.length ? { marshes: ringsOf(p.marsh.land).map(r => simplify(r, 0.6, true)), dykes: p.marsh.dykes.map(d => ({ pts: d.line, width: d.width })) } : {}), centre: p.anchors.market, land,
+      circuits: [...(castle ? [castle] : []), ...circuitsOf(p)], bridges: p.bridges.map(b => ({ path: b.line, width: b.width, kind: 'road' })), piers, ...(p.quays.length ? { quays: p.quays } : {}), citadel: p.castle, ...(p.halls.length ? { halls: p.halls.map(({ at, turn, model, name }) => ({ at, turn, ...(model ? { model } : {}), ...(name ? { name } : {}) })), stands: p.halls.map(h => h.ring) } : {}), ...(greens.length ? { greens: greens.map(({ kind, name }) => ({ kind, name })) } : {}), ...(p.ponds.length || p.marsh.pools.length ? { ponds: [...p.ponds.map(o => o.ring), ...p.marsh.pools] } : {}), ...(p.marsh.land.length ? { marshes: ringsOf(p.marsh.land).map(r => simplify(r, 0.6, true)), dykes: p.marsh.dykes.map(d => ({ pts: d.line, width: d.width })) } : {}), ...(p.moles.length ? { moles: p.moles.map(m => ({ pts: m.line, width: m.width })) } : {}), centre: p.anchors.market, land,
     },
   }
 }
@@ -45,12 +50,6 @@ function landOf({ site: { grid: g, height } }: Plan): OwnMap['given']['land'] {
   const every = Math.max(1, Math.floor(6 / g.cell)), n = Math.floor((g.nx - 1) / every) + 1, heights = new Float32Array(n * n)
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) heights[j * n + i] = height[j * every * g.nx + i * every]!
   return { x0: g.x0, y0: g.y0, cell: g.cell * every, nx: n, ny: n, heights }
-}
-
-/** Short landing stages on both ends of a ferry. */
-function landings({ site }: Plan, [a, b]: readonly [Pt, Pt]): Line[] {
-  const d = unit(sub(b, a)), wet = (q: Pt) => site.grid.read(site.sea, q) < 0
-  return ([[a, d], [b, scale(d, -1)]] as const).flatMap(([from, to]) => { let t = -30; while (t < 40 && !wet(add(from, scale(to, t)))) t += 2; return t >= 40 ? [] : [{ pts: [add(from, scale(to, t - 5)), add(from, scale(to, t + 18))], width: 4.8 }] })
 }
 
 /** A line measured by its length. */

@@ -51,6 +51,7 @@ export class Obstacles {
     for (const f of city.given?.fences ?? []) line(f.pts, 0.2)
     // The foot of a causeway is wider than its road.
     for (const d of city.given?.dykes ?? []) line(d.pts, d.width / 2 + 1.6)
+    for (const m of city.given?.moles ?? []) line(m.pts, m.width / 2 + 3)
     for (const s of [...city.squares, ...city.prisms]) line([...s, s[0]!], 0)
     city.water.forEach((r, k) => closed(r, (a, b) => this.water.add(a, b, k)))
     this.rivers = city.rivers.map(r => { const index = new SegmentIndex(48); for (let i = 0; i + 1 < r.pts.length; i++) index.add(r.pts[i]!, r.pts[i + 1]!, 0); return { index, half: r.width / 2 } })

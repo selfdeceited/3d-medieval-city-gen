@@ -755,6 +755,33 @@ await Promise.all([
     check('one walks on the causeway, above the marsh', first.over > 1 && end.over > 0.5 && Math.hypot(end.at[0] - first.at[0], end.at[1] - first.at[1]) > 0.5, JSON.stringify([first, end]))
     await page.screenshot({ path: `${out}/marsh-3d.png` })
   }),
+  scenario('shore', async ({ page, built }) => {
+    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { const old = page.url(); await action(); await page.waitForFunction(o => location.href !== o && document.body.dataset.ready === 'yes', old, { timeout: 40000 }) }
+    const draft = () => JSON.parse(new URL(page.url()).searchParams.get('draft')), start = { site: 'plain', relief: 'flat', epochs: 2, population: 3000, walls: 'none', castle: false, harbour: false, seed: 5, facing: 'n', seas: [[[-4000, 150], [4000, 150], [4000, 310], [-4000, 310]]], pins: [{ what: 'market', at: [0, 0] }] }
+    await page.goto(`${base}plan.html?draft=${encodeURIComponent(JSON.stringify(start))}`); await ready()
+    // Metres of the plan on the screen, by the box of the picture.
+    const click = async (x, y) => { const p = await page.evaluate(([x, y]) => { const s = document.querySelector('#one .picture svg'), b = s.getBoundingClientRect(), v = s.viewBox.baseVal; return [b.left + ((x - v.x) / v.width) * b.width, b.top + ((-y - v.y) / v.height) * b.height] }, [x, y]); await page.mouse.click(...p) }
+    await page.click('[data-add=wharf]'); await click(-150, 145); await click(0, 145)
+    await changed(() => page.click('#finish'))
+    const jetties = Number(/Причалы\s*(\d+)/.exec(await page.textContent('#one'))?.[1])
+    check('jetties line the shore', draft().wharves?.length === 1 && jetties > 2 && await page.locator('#one .wharf').count() > 0, `${jetties}`)
+    await page.click('[data-add=mole]'); await click(-230, 140); await click(-230, 230)
+    await changed(() => page.click('#finish'))
+    check('a breakwater stands in the water', draft().moles?.length === 1 && await page.locator('#one .mole').count() >= 1, JSON.stringify(draft().moles))
+    // Two points are all a ferry needs.
+    await page.click('[data-add=ferry]'); await click(80, 145)
+    await changed(() => click(80, 315))
+    check('a ferry is laid by its second point', draft().ferries?.length === 1 && await page.locator('#one .ferry').count() >= 1, JSON.stringify(draft().ferries))
+    check('a ferry has two ends and no bends', await page.locator('.handle.bend').count() === 2 && await page.locator('.handle.half').count() === 0)
+    await page.screenshot({ path: `${out}/shore-draft.png` })
+    await page.click('#to-3d'); await built()
+    await page.evaluate(() => window.walk.start([-230, 158], [-230, 200], []))
+    await page.waitForFunction(() => window.walk.active)
+    await page.keyboard.down('KeyW'); await page.waitForTimeout(6000); await page.keyboard.up('KeyW')
+    const end = await page.evaluate(() => ({ at: window.walk.at, z: window.walk.walker.z, bed: window.scene.ground(...window.walk.at) }))
+    check('one walks out along the breakwater', end.at[1] > 165 && end.z - end.bed > 1, JSON.stringify(end))
+    await page.screenshot({ path: `${out}/shore-3d.png` })
+  }),
   scenario('own city', async ({ page, name, rebuilt, built }) => {
     const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 })
     await page.goto(`${base}plan.html?site=ford&population=3000&from=3&seed=3`); await ready()

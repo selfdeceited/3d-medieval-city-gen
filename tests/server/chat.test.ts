@@ -59,6 +59,7 @@ describe('messages from the editor', () => {
     expect(briefOf('change_town', { edits: [{ do: 'add', kind: 'square' }, { do: 'add', kind: 'hall' }] })).toBe('добавить: площадь; добавить: здание')
     expect(briefOf('change_town', { edits: [{ do: 'add', kind: 'green' }, { do: 'add', kind: 'pond' }] })).toBe('добавить: зелень; добавить: пруд')
     expect(briefOf('change_town', { edits: [{ do: 'add', kind: 'marsh' }] })).toBe('добавить: болото')
+    expect(briefOf('change_town', { edits: [{ do: 'add', kind: 'wharf' }, { do: 'add', kind: 'mole' }, { do: 'add', kind: 'ferry' }] })).toBe('добавить: причалы; добавить: волнолом; добавить: паром')
     expect(briefOf('change_town', { edits: Array.from({ length: 6 }, (_, i) => ({ do: 'remove', key: `hill:${i}` })) })).toBe('убрать: hill:0; убрать: hill:1; убрать: hill:2 и ещё 3')
     expect(briefOf('change_editor', { site: [{ do: 'move', house: 7, by: [5, 0] }, { do: 'land', how: 'raise', at: [0, 0], by: 4 }, { do: 'raze_tower', at: [1, 1] }] })).toBe('передвинуть дом #7; поднять землю на 4 м; убрать башню')
     expect(briefOf('look_at_screen', {})).toBe('')

@@ -56,19 +56,38 @@ function marketCross(at: Pt, r: number, ground: Ground, o: StyleOptions, sink: M
   b.box(at, [1, 0], 0.34, 0.3, s + 4.8, s + 6.6, c.trim); b.box(at, [1, 0], 1.3, 0.3, s + 5.6, s + 5.95, c.trim, { top: true, bottom: true })
 }
 
-export function buildPiers(city: City, ground: Ground, sink: MeshSink): void {
-  city.piers.forEach(pier => { if (pier.pts.every(p => ground.contains(...p))) jetty(pier, ground, sink) })
+export function buildPiers(city: City, ground: Ground, o: StyleOptions, sink: MeshSink): void {
+  city.piers.forEach(pier => { if (!pier.pts.every(p => ground.contains(...p))) return; jetty(pier, ground, sink); if (isLanding(pierHalf(pier))) shelter(pier, ground, o, sink) })
 }
 
 /** Height of a pier over the sea end. */
 export const DECK = 0.25
-export const pierHalf = (pier: Line): number => Math.min(1.9, pier.width / 2)
+export const pierHalf = (pier: Line): number => (pier.width > 6.5 ? Math.min(3.2, pier.width / 2) : Math.min(1.9, pier.width / 2))
+/** Wide enough for carts: a ferry lands there. */
+export const isLanding = (half: number): boolean => half > 2.5
+/** Where the shelter of a landing stands, along it and across. */
+export const SHELTER = { from: 6.5, to: 12, wide: 2.4 } as const
 
 /** Shore end first, moved inland until it touches dry ground. */
 export function pierLine(pier: Line, ground: Ground): readonly [Pt, Pt] {
   const [p, q] = [pier.pts[0]!, pier.pts.at(-1)!], [land, sea] = ground.shore(...p) >= ground.shore(...q) ? [p, q] : [q, p], back = unit(sub(land, sea))
   for (let t = 0; t < 14; t += 0.5) { const k = add(land, scale(back, t)); if (ground.height(...k) > -0.12) return [k, sea] }
   return [land, sea]
+}
+
+/** A roof on posts for those who wait for the ferry, along one side of the landing. */
+function shelter(pier: Line, ground: Ground, o: StyleOptions, sink: MeshSink): void {
+  const [land, sea] = pierLine(pier, ground), half = pierHalf(pier), { from, to, wide } = SHELTER
+  if (dist(land, sea) < to + 4) return
+  const c = wallColours(o), f = new Frame(land, sub(sea, land)), wood = sink.get('timber', 'base', land), roof = sink.get(c.cover, 'base', land), boards = sink.get('planks', 'base', land), z = DECK, y0 = -half + 0.12, y1 = y0 + wide, high = z + 2.5, mid = (y0 + y1) / 2, ridge = high + 1, out = 0.4
+  for (const x of [from, (from + to) / 2, to]) for (const y of [y0, y1]) f.box(wood, x - 0.1, x + 0.1, y - 0.1, y + 0.1, z - 0.1, high, TIMBER_DARK)
+  for (const y of [y0, y1]) f.beam(wood, [from - 0.2, y, high], [to + 0.2, y, high], 0.18, 0.2, TIMBER)
+  for (const x of [from, to]) { f.beam(wood, [x, y0, high], [x, y1, high], 0.16, 0.18, TIMBER); f.beam(wood, [x, mid, high], [x, mid, ridge], 0.14, 0.14, TIMBER) }
+  const a = from - out, b = to + out, l = y0 - out, r = y1 + out, e = high - 0.02
+  for (const s of [[[a, l, e], [b, l, e], [b, mid, ridge + 0.1], [a, mid, ridge + 0.1]], [[b, r, e], [a, r, e], [a, mid, ridge + 0.1], [b, mid, ridge + 0.1]]] as V3[][]) { f.poly(roof, s, c.roof); f.poly(wood, s.map(([x, y, w]): V3 => [x, y, w - 0.09]).reverse(), TIMBER_DARK) }
+  // The back keeps the wind out, and a bench stands before it.
+  f.box(boards, from, to, y0 - 0.05, y0 + 0.05, z, z + 1.5, shade(TIMBER, 1.15)); f.box(wood, from + 0.3, to - 0.3, y0 + 0.12, y0 + 0.52, z + 0.4, z + 0.48, shade(TIMBER, 1.3), true)
+  for (const x of [from + 0.6, to - 0.6]) f.box(wood, x - 0.06, x + 0.06, y0 + 0.16, y0 + 0.48, z, z + 0.4, TIMBER_DARK)
 }
 
 function jetty(pier: Line, ground: Ground, sink: MeshSink): void {

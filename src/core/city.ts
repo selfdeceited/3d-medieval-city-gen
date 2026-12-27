@@ -63,6 +63,8 @@ export interface Given {
   marshes?: Ring[]
   /** Roads that cross it on a bank of stone. */
   dykes?: Line[]
+  /** Breakwaters: banks of stone in the water. */
+  moles?: Line[]
   centre: Pt
   land: Land
 }

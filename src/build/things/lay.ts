@@ -14,7 +14,7 @@ import { tidy } from '../buildings/plan.ts'
 import { Frame } from '../environment/frame.ts'
 import { AISLE, greenKind, rowsOf } from '../environment/graveyard.ts'
 import { obstaclesOf, type Obstacles } from '../environment/obstacles.ts'
-import { DECK, pierHalf, pierLine } from '../environment/props.ts'
+import { DECK, isLanding, pierHalf, pierLine, SHELTER } from '../environment/props.ts'
 import type { TreeBatch } from '../result.ts'
 import { localKind } from './local.ts'
 import { AT_BUILDING, AT_HOME, COUNTER, GATED, RURAL, type Zone } from './rules.ts'
@@ -205,9 +205,11 @@ export class ThingLayer {
 
   private pier(d: Deck, id: number): Candidate[] {
     const { f, length: L, half } = d, corner = new Corner(this.land, this.seed, id, 201), sea = angle(f.dir)
-    const deep = (p: Pt) => this.ground.contains(...p) && this.ground.height(...p) < WATER_LEVEL - 0.6
+    const deep = (p: Pt) => this.ground.contains(...p) && this.ground.height(...p) < WATER_LEVEL - 0.6 && !this.city.given?.moles?.some(m => lineDistance(p, m.pts) < m.width / 2 + 6)
     /** On the planks, with a way left along the pier. */
     const onDeck = ({ at, r }: Circle) => { const a = at[0] - f.at[0], b = at[1] - f.at[1], x = a * f.dir[0] + b * f.dir[1], y = b * f.dir[0] - a * f.dir[1]; return x > 4.2 && x + r < L && Math.abs(y) + r < half + 0.02 }
+    if (isLanding(half)) return this.landing(d, id, corner, deep)
+    if (half < 1.6) return this.jetty(d, corner, deep, onDeck)
     corner.add('crane', 0.7, r => ({ at: f.pt(-r.range(2.5, 7), (r.chance(0.5) ? 1 : -1) * r.range(4.4, 11)), turn: sea }), this.land, 24)
     const side = (r: Rng, kind: UsualKind) => { const s = r.chance(0.5) ? 1 : -1; return { at: f.pt(r.range(4.6, L - 0.6), s * (half - thing(kind).half[0] - 0.02)), turn: sea + (s > 0 ? -1 : 1) * (Math.PI / 2) } }
     corner.add('lamp', 0.75, () => ({ at: f.pt(L - 0.35, -half + 0.3), turn: sea }), onDeck, 1)
@@ -217,6 +219,29 @@ export class ThingLayer {
     // Goods wait on the shore.
     const shore = (r: Rng): Spot => ({ at: f.pt(-r.range(1.5, 13), r.range(-13, 13)), turn: sea + r.range(-0.4, 0.4) + (r.chance(0.3) ? Math.PI / 2 : 0) })
     for (const [k, n] of [['crates', 3.4], ['bales', 2], ['barrels', 2.2], ['nets', 1], ['fishrack', 0.8], ['anchor', 0.5], ['ropes', 0.5], ['cart', 0.5], ['handcart', 0.6], ['sacks', 1], ['crate', 1.5], ['creels', 0.6], ['lamp', 0.5]] as const) corner.add(k, n, shore, this.land, 12)
+    return corner.items
+  }
+
+  /** A small jetty of fishermen: a boat or two, nets and creels, no cranes. */
+  private jetty({ f, length: L, half }: Deck, corner: Corner, deep: (p: Pt) => boolean, onDeck: (c: Circle) => boolean): Candidate[] {
+    const sea = angle(f.dir)
+    corner.add('lamp', 0.3, () => ({ at: f.pt(L - 0.35, -half + 0.25), turn: sea }), onDeck, 1)
+    corner.add(['creels', 'ropes', 'barrel', 'baskets', 'ropes'], L / 14, (r, kind) => { const s = r.chance(0.5) ? 1 : -1; return { at: f.pt(r.range(4.8, L - 0.8), s * (half - thing(kind).half[0] - 0.02)), turn: sea + (s > 0 ? -1 : 1) * (Math.PI / 2) } }, onDeck)
+    corner.add(['boat', 'boat', 'boat', 'boat', 'ship'], Math.min(2, L / 11), (r, kind) => { const s = r.chance(0.5) ? 1 : -1, [w, l] = thing(kind).half; return { at: f.pt(r.range(l + 4, Math.max(l + 4.1, L + 1.5 - l)), s * (half + 0.4 + w)), turn: sea + Math.PI / 2 + (r.chance(0.5) ? Math.PI : 0) } }, c => deep(c.at))
+    const shore = (r: Rng): Spot => ({ at: f.pt(-r.range(1, 6), r.range(-8, 8)), turn: sea + r.range(-0.3, 0.3) })
+    for (const [k, n] of [['nets', 0.35], ['creels', 0.4], ['fishrack', 0.22], ['barrel', 0.35], ['ropes', 0.3], ['handcart', 0.12]] as const) corner.add(k, n, shore, this.land, 6)
+    return corner.items
+  }
+
+  /** Where the ferry lands; every second landing has the barge. */
+  private landing(d: Deck, id: number, corner: Corner, deep: (p: Pt) => boolean): Candidate[] {
+    const { f, length: L, half } = d, sea = angle(f.dir), nth = this.decks.slice(0, id).filter(o => isLanding(o.half)).length
+    const free = ({ at, r }: Circle) => { const a = at[0] - f.at[0], b = at[1] - f.at[1], x = a * f.dir[0] + b * f.dir[1], y = b * f.dir[0] - a * f.dir[1]; return x > 4.2 && x + r < L && Math.abs(y) + r < half + 0.02 && !(y - r < -half + SHELTER.wide + 0.6 && x + r > SHELTER.from - 0.8 && x - r < SHELTER.to + 0.8) }
+    if (nth % 2 === 0) corner.add('ferry', 4, () => ({ at: f.pt(L + thing('ferry').half[1] + 0.35, 0), turn: sea + Math.PI / 2 }), c => deep(c.at), 1)
+    for (const s of [1, -1]) corner.add('lamp', 1, () => ({ at: f.pt(L - 0.4, s * (half - 0.3)), turn: sea }), free, 1)
+    corner.add(['crate', 'barrel', 'sacks', 'ropes', 'baskets'], 2.5, (r, kind) => ({ at: f.pt(r.range(5, L - 1.5), half - thing(kind).half[0] - 0.02), turn: sea - Math.PI / 2 }), free)
+    const shore = (r: Rng): Spot => ({ at: f.pt(-r.range(2, 11), (r.chance(0.5) ? 1 : -1) * r.range(4.5, 10)), turn: sea + r.range(-0.3, 0.3) })
+    for (const [k, n] of [['signpost', 0.8], ['cart', 0.7], ['bench', 0.7], ['crates', 0.7], ['hitch', 0.5], ['lamp', 0.8]] as const) corner.add(k, n, shore, this.land, 12)
     return corner.items
   }
 
