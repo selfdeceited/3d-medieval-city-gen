@@ -93,3 +93,9 @@ main { padding: 22px; min-width: 0; }
 #brief h2 { font: 400 24px/1.1 var(--display); }
 body.marking #one .picture, body.marking #one .picture * { cursor: crosshair; touch-action: none; }
 .pencil[hidden] { display: none; }
+.origin { width: 100%; }
+.origin ul { list-style: none; margin: 8px 0 12px; padding: 0; display: grid; gap: 9px; }
+.origin li { padding-left: 10px; border-left: 2px solid var(--line); overflow-wrap: anywhere; }
+.origin li.from-source { border-color: #7cc4b0; }
+.origin li.from-conflict { border-color: #e0a94f; }
+.origin li small { display: block; color: var(--muted); }

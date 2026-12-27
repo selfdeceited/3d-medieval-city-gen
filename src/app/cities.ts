@@ -1,3 +1,4 @@
+import type { TownLook } from '../core/look.ts'
 import { nameFromFile } from '../core/parse.ts'
 import { readProject, type Project } from '../core/project.ts'
 import { checkRequest, parseLink, randomSeed, type CityRequest } from '../core/request.ts'
@@ -6,7 +7,7 @@ import type { Job, MapAnswer } from './plans.worker.ts'
 import type { FetchedCity } from '../server/bridge.ts'
 
 /** `project` holds the saved settings when a project file was opened. */
-export interface Source { name: string; text: string; seed?: number; project?: Project }
+export interface Source { name: string; text: string; seed?: number; project?: Project; /** How a town made from sources wants to look. */ look?: TownLook }
 
 export const SAMPLES = [
   { file: 'blackgrove', title: 'Blackgrove, 58 зданий' },

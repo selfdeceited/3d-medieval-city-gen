@@ -1,10 +1,11 @@
 import type { Brief } from '../plan/brief.ts'
+import type { TownLook } from './look.ts'
 import type { Restyle } from './restyle.ts'
 
 export type Spot = { building: number } | { district: number } | { place: string } | { at: readonly [number, number] }
 /** Requests of the MCP server to the open 3D page. */
 export type EditorAsk =
-  | { do: 'open'; town: string; name: string; brief: Brief; discard: boolean }
+  | { do: 'open'; town: string; name: string; brief: Brief; discard: boolean; look?: TownLook }
   | { do: 'state'; options: boolean }
   | { do: 'change'; change: Restyle; hour?: number; picture: boolean }
   | { do: 'find'; kind?: string; group?: string; district?: number; near?: readonly [number, number]; limit: number }

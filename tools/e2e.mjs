@@ -27,7 +27,7 @@ async function scenario(name, run) {
     await c.connect(new StreamableHTTPClientTransport(new URL(`mcp?tab=${tab}`, base)))
     try { const r = await c.callTool({ name: tool, arguments: args }); return { bad: !!r.isError, text: r.content.filter(b => b.type === 'text').map(b => b.text).join('\n'), picture: r.content.find(b => b.type === 'image')?.data } } finally { await c.close() }
   }
-  if (!['assistant', 'chat', 'marks', 'models', 'site'].includes(name)) await page.route('**/api/editor**', r => r.fulfill({ status: 204 }))
+  if (!['assistant', 'chat', 'marks', 'models', 'site', 'sources'].includes(name)) await page.route('**/api/editor**', r => r.fulfill({ status: 204 }))
   const name$ = () => page.textContent('#city-name')
   const built = () => page.waitForFunction('window.built', null, { timeout: 40000 })
   /** Runs an action and waits until the scene has been rebuilt. */
@@ -786,6 +786,56 @@ await Promise.all([
       await rebuilt(() => back.first().click())
       check('models: the ordinary lamps come back', await lamps() === before && await count(lantern.id) === 0)
     } finally { for (const model of made) await call('remove_model', { model }) }
+  }),
+  scenario('sources', async ({ page, name, built, call }) => {
+    const made = [], cards = () => page.locator('.chat-sources .source:not(.wait)')
+    let asked = null
+    await page.route('**/api/claude', r => { asked = r.request().postDataJSON(); return r.fulfill({ status: 200, contentType: 'application/x-ndjson', body: '{"text":"Готово"}\n{"done":true}\n' }) })
+    try {
+      await page.goto(`${base}plan.html`); await page.waitForFunction(() => document.body.dataset.ready === 'yes', null, { timeout: 40000 })
+      const png = Buffer.from(await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 2600; c.height = 1300; const x = c.getContext('2d'); x.fillStyle = '#9cb'; x.fillRect(0, 0, 2600, 1300); x.fillStyle = '#333'; x.fillRect(1200, 550, 200, 200); return c.toDataURL('image/png').split(',')[1] }), 'base64')
+      await page.click('#attach')
+      await page.setInputFiles('.source-add input[type=file]', [{ name: 'карта.png', mimeType: 'image/png', buffer: png }, { name: 'описание.txt', mimeType: 'text/plain', buffer: Buffer.from('Город на мысу, крыши синие.') }, { name: 'книга.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF') }])
+      await cards().nth(1).waitFor()
+      check('sources: several files at once, and the unfit one is named', await cards().count() === 2 && /книга\.pdf/.test(await page.textContent('.chat-sources .note[role=status]')))
+      await page.focus('#chat textarea')
+      await page.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', 'Длинная заметка о городе. '.repeat(90)); document.querySelector('#chat textarea').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })) })
+      await cards().nth(2).waitFor()
+      check('sources: a long text that is pasted becomes a source', await page.inputValue('#chat textarea') === '')
+      await page.evaluate(() => { const d = new DataTransfer(); d.items.add(new File(['Рынок у ворот.'], 'рынок.md', { type: '' })); window.dispatchEvent(new DragEvent('drop', { dataTransfer: d, bubbles: true, cancelable: true })) })
+      await cards().nth(3).waitFor()
+      await page.click('[aria-label="Убрать источник 3"]')
+      await page.waitForFunction(() => document.querySelectorAll('.chat-sources .source').length === 3)
+      await page.screenshot({ path: `${out}/sources.png` })
+      await page.fill('#chat textarea', 'Сделай город http://127.0.0.1/secret'); await page.keyboard.press('Enter')
+      await page.waitForFunction(() => /Готово/.test(document.querySelector('.chat-log').textContent))
+      const id = /подборка источников (s\d+), всего 3/.exec(asked.about)?.[1]
+      check('sources: Claude learns of all of them, and an inner address is refused', !!id && /непросмотренные: 1, 2, 4|просмотренные: 1, 2, 4/.test(asked.about) && /внутреннюю сеть/.test(asked.about), asked.about)
+      await page.reload(); await page.waitForFunction(() => document.querySelector('#attach').dataset.count === '3')
+      const shown = await call('fit_map', { collection: id, item: 1, fit: { middle: [50, 50], across: 1600 } })
+      check('sources: a large picture is made smaller and fitted', !shown.bad && shown.picture?.length > 5000 && /картинка 2 000 × 1 000|2000 × 1000/.test((await call('look_at_sources', { collection: id, items: [2] })).text))
+      await call('note_findings', { collection: id, title: 'Мыс', findings: [{ topic: 'Крыши', text: 'Синие.', from: [2], sure: 'source' }, { topic: 'Жители', text: 'Около тысячи.', from: [], sure: 'guess' }] })
+      const town = await call('make_towns', { name: 'Из источников', conditions: { site: 'cape', population: 1200 }, seed: 4, sources: id, idea: 'Замок у моря', look: { preset: 'gothic', options: { 'weather.kind': 'rain' }, hour: 8 } }), t = /^(t\d+) «/.exec(town.text)?.[1]
+      if (t) made.push(t)
+      check('sources: a version is made', !!t, town.text)
+      const both = await call('compare_with_map', { town: t, item: 1 })
+      check('sources: the plan is laid over the map', !both.bad && both.picture?.length > 20000)
+      await page.goto(`${base}plan.html?town=${t}`)
+      await page.waitForSelector('.origin li')
+      check('sources: the plan page tells what came from where', /В этой версии: Замок у моря/.test(await page.textContent('.origin')) && /догадка/.test(await page.textContent('.origin')) && await page.locator('.origin img').count() === 1)
+      await call('note_findings', { collection: id, findings: [{ topic: 'Рынок', text: 'У ворот.', from: [4], sure: 'source' }] })
+      await page.waitForFunction(() => /У ворот/.test(document.querySelector('.origin')?.textContent ?? ''), null, { timeout: 40000 })
+      check('sources: new findings show at once', true)
+      await page.screenshot({ path: `${out}/origin.png` })
+      await page.goto(`${base}?graphics=simple#town=${t}`); await built()
+      check('sources: the version opens in its own look', await name() === 'Из источников' && await page.evaluate(() => window.engine.options.weather.kind === 'rain' && document.querySelector('#hour').value === '8' && document.querySelector('.presets [aria-pressed=true]')?.textContent === 'Мрачная готика'))
+      const stone = await call('make_model', { name: 'e2e stone', title: 'Камень', sort: 'thing', parts: [{ shape: 'box', size: [1, 1, 2] }] }), model = /^([\w-]+) «/.exec(stone.text)[1]
+      try {
+        await call('dress_town', { town: t, look: { preset: 'desert', things: [{ kind: `own:${model}`, at: [0, 0] }] } })
+        for (let i = 0; i < 2; i++) await call('open_in_editor', { town: t })
+        check('sources: a building of the look does not double when the town is opened again', await page.evaluate(k => window.scene.things.all.filter(o => o.kind === k).length, `own:${model}`) === 1)
+      } finally { await call('remove_model', { model }) }
+    } finally { for (const town of made) await call('remove_town', { town }) }
   }),
   scenario('zoom', async ({ page }) => {
     await page.goto(`${base}plan.html?site=ford&population=9000&seed=5`)

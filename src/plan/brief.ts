@@ -95,6 +95,8 @@ export interface Brief extends Partial<Land> {
   hills?: Hill[]
   /** These rivers instead of the one the land suggests. An empty list means no river. */
   rivers?: Stream[]
+  /** Outlines of the sea, taken from a map, instead of the sea the land suggests. Rivers then come only from `rivers`. */
+  seas?: Pt[][]
   /** These islands instead of the one the land suggests. */
   isles?: Isle[]
   /** What a settled draft remembers about its land, see `settle`: the way round it lies, its size in metres, the axis along which the town stretches, room for parts that stand apart (half of the map in radii of the town, `true` is 3). */
@@ -124,7 +126,7 @@ export const FABRIC = { density: [0.3, 2], houses: [0.7, 1.6], lanes: [0.7, 1.6]
 export const POPULATION = [200, 200000] as const, EPOCHS = [1, 3] as const, ENTRIES = [1, 6] as const, CENTRES = [1, 5] as const
 export const HILL = { radius: [40, 1500], height: [3, 150] } as const, STREAM = [5, 700] as const, BRIDGE = [3, 24] as const, ISLE = [35, 1500] as const, STREET = [1.5, 12] as const, MOST = { ways: 24, nuclei: 9, hills: 8, rivers: 4, isles: 6, bridges: 16, areas: 80 } as const
 /** The dominants of a brief: those of its site, changed where the brief says so. */
-export const landOf = (b: Brief): Land => ({ sea: b.sea ?? LAND[b.site].sea, river: b.river ?? LAND[b.site].river, relief: b.relief ?? LAND[b.site].relief, springs: b.springs ?? LAND[b.site].springs })
+export const landOf = (b: Brief): Land => ({ sea: b.seas?.length ? 'bay' : b.sea ?? LAND[b.site].sea, river: b.seas?.length ? 'none' : b.river ?? LAND[b.site].river, relief: b.relief ?? LAND[b.site].relief, springs: b.springs ?? LAND[b.site].springs })
 export const defaultBrief = (): Brief => ({ site: 'ford', population: 8000, epochs: 2, walls: 'land', castle: true, harbour: true, pins: [], seed: 1 })
 
 export class BriefError extends Error {
@@ -138,7 +140,7 @@ const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null 
 /** Checks a brief from outside. Missing fields get their defaults, wrong ones stop the work with a reason. */
 export function readBrief(v: unknown): Brief {
   if (!isObject(v)) throw new BriefError('задание', 'нужен объект JSON.')
-  const d = defaultBrief(), known = new Set(['site', 'facing', 'population', 'epochs', 'walls', 'castle', 'harbour', 'entries', 'pins', 'seed', 'sea', 'river', 'relief', 'springs', 'centres', 'nuclei', 'widths', 'hills', 'rivers', 'isles', 'hand', 'ground', 'axis', 'roomy', 'core', 'density', 'houses', 'lanes', 'areas', 'bridges', 'ways'])
+  const d = defaultBrief(), known = new Set(['site', 'facing', 'population', 'epochs', 'walls', 'castle', 'harbour', 'entries', 'pins', 'seed', 'sea', 'river', 'relief', 'springs', 'centres', 'nuclei', 'widths', 'hills', 'rivers', 'seas', 'isles', 'hand', 'ground', 'axis', 'roomy', 'core', 'density', 'houses', 'lanes', 'areas', 'bridges', 'ways'])
   for (const k of Object.keys(v)) if (!known.has(k)) throw new BriefError(k, `неизвестно. Есть: ${[...known].join(', ')}.`)
   const among = <T extends string>(o: Json, k: string, items: readonly T[], name = k): T | undefined => {
     if (o[k] === undefined) return undefined
@@ -200,6 +202,12 @@ export function readBrief(v: unknown): Brief {
     if (!Array.isArray(o.line) || o.line.length < 2 || o.line.length > 80) throw new BriefError(`${name}.line`, 'нужны от 2 до 80 точек.')
     return { line: o.line.map((p, k) => need(spot(p, `${name}.line[${k}]`), `${name}.line[${k}]`)), width: need(number(o, 'width', STREAM, `${name}.width`), `${name}.width`) }
   })
+  if (v.seas !== undefined && (!Array.isArray(v.seas) || v.seas.length > 4)) throw new BriefError('seas', 'нужен список контуров, не больше 4.')
+  const seas = (v.seas as unknown[] | undefined)?.map((ring, i): Pt[] => {
+    const name = `seas[${i}]`
+    if (!Array.isArray(ring) || ring.length < 3 || ring.length > 120) throw new BriefError(name, 'нужны от 3 до 120 точек контура.')
+    return ring.map((p, k) => need(spot(p, `${name}[${k}]`), `${name}[${k}]`))
+  })
   const isles = list('isles', MOST.isles)?.map((o, i): Isle => {
     const name = `isles[${i}]`, all = { at: spot(o.at, `${name}.at`), radius: number(o, 'radius', ISLE, `${name}.radius`), turn: number(o, 'turn', [-10, 10], `${name}.turn`), castle: flag('castle', o, `${name}.castle`) }
     for (const k of Object.keys(o)) if (!(k in all)) throw new BriefError(`${name}.${k}`, `неизвестно. Есть: ${Object.keys(all).join(', ')}.`)
@@ -227,7 +235,7 @@ export function readBrief(v: unknown): Brief {
     walls: among(v, 'walls', WALLS.map(([k]) => k)) ?? d.walls, castle: flag('castle') ?? d.castle, harbour: flag('harbour') ?? d.harbour, seed: whole('seed', [0, 2 ** 31 - 1]) ?? d.seed, pins,
     ...(facing ? { facing } : {}), ...(entries ? { entries } : {}), ...(centres ? { centres } : {}), ...(nuclei ? { nuclei } : {}),
     ...(sea ? { sea } : {}), ...(river ? { river } : {}), ...(relief ? { relief } : {}), ...(springs !== undefined ? { springs } : {}),
-    ...(v.widths ? { widths: v.widths as number[] } : {}), ...(hills ? { hills } : {}), ...(rivers ? { rivers } : {}), ...(isles ? { isles } : {}), ...(hand ? { hand: hand as 1 | -1 } : {}), ...(ground ? { ground } : {}), ...(axis !== undefined ? { axis } : {}), ...(roomy ? { roomy } : {}),
+    ...(v.widths ? { widths: v.widths as number[] } : {}), ...(hills ? { hills } : {}), ...(rivers ? { rivers } : {}), ...(seas?.length ? { seas } : {}), ...(isles ? { isles } : {}), ...(hand ? { hand: hand as 1 | -1 } : {}), ...(ground ? { ground } : {}), ...(axis !== undefined ? { axis } : {}), ...(roomy ? { roomy } : {}),
     ...(core ? { core } : {}), ...(density !== undefined ? { density } : {}), ...(houses !== undefined ? { houses } : {}), ...(lanes !== undefined ? { lanes } : {}), ...(areas?.length ? { areas } : {}), ...(bridges ? { bridges } : {}), ...(ways?.length ? { ways } : {}),
   }
 }

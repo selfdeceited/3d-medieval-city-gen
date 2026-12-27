@@ -1,9 +1,12 @@
 import { mkdir, readdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import type { TownLook } from '../core/look.ts'
 import { readBrief, type Brief } from '../plan/brief.ts'
 
+/** What a town made from sources remembers beside its plan. */
+export interface Origin { /** Number of the collection. */ sources?: string; /** What this version assumes where the sources leave a choice. */ idea?: string; look?: TownLook }
 /** A town made through MCP. */
-export interface Town {
+export interface Town extends Origin {
   id: string
   name: string
   /** The conditions it was made from. Another town can start from them. */
@@ -35,7 +38,7 @@ export class Towns {
     const text = await readFile(this.file(id), 'utf8').catch(() => { throw new TownError(`Города ${id} нет. Список даёт list_towns.`) })
     try {
       const t = JSON.parse(text) as Town
-      return { id, name: String(t.name).slice(0, 80), wish: readBrief(t.wish), brief: readBrief(t.brief), past: t.past.map(o => ({ brief: readBrief(o.brief), note: String(o.note) })) }
+      return { id, name: String(t.name).slice(0, 80), wish: readBrief(t.wish), brief: readBrief(t.brief), past: t.past.map(o => ({ brief: readBrief(o.brief), note: String(o.note) })), ...(typeof t.sources === 'string' ? { sources: t.sources } : {}), ...(typeof t.idea === 'string' ? { idea: t.idea } : {}), ...(typeof t.look === 'object' && t.look ? { look: t.look } : {}) }
     } catch { throw new TownError(`Файл города ${id} испорчен.`) }
   }
 
@@ -53,13 +56,13 @@ export class Towns {
     return mine
   }
 
-  add(name: string, brief: Brief): Promise<Town> {
+  add(name: string, brief: Brief, origin: Origin = {}): Promise<Town> {
     return this.turn(async () => {
       await mkdir(this.folder, { recursive: true })
       const ids = await this.ids()
       if (ids.length >= MOST) throw new TownError(`Городов уже ${MOST}. Удалите ненужные командой remove_town.`)
       for (let n = 1 + Number(ids.at(-1)?.slice(1) ?? 0); ; n++) {
-        const t: Town = { id: `t${n}`, name, wish: brief, brief, past: [] }
+        const t: Town = { id: `t${n}`, name, wish: brief, brief, past: [], ...origin }
         // Another server may have taken the number.
         try { await writeFile(this.file(t.id), JSON.stringify(t), { flag: 'wx' }); return t } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e }
       }
@@ -70,6 +73,9 @@ export class Towns {
   change(id: string, note: string, make: (t: Town) => Promise<Brief>): Promise<Town> {
     return this.turn(async () => { const t = await this.get(id), brief = await make(t); return JSON.stringify(brief) === JSON.stringify(t.brief) ? t : this.write({ ...t, brief, past: [...t.past, { brief: t.brief, note }].slice(-STEPS) }) })
   }
+
+  /** Changes what stands beside the plan; it has no history. */
+  tell(id: string, origin: Origin): Promise<Town> { return this.turn(async () => this.write({ ...(await this.get(id)), ...origin })) }
 
   /** Takes changes back; tells which. */
   undo(id: string, steps: number): Promise<{ town: Town; undone: string[] }> {

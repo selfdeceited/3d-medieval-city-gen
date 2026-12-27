@@ -38,6 +38,7 @@ export const conditions = z.strictObject({
   widths: z.array(range(STREAM)).min(1).max(2).describe('Metres: the river, then the one that joins it'),
   hills: z.array(z.strictObject({ at: point, radius: range(HILL.radius), height: range(HILL.height) })).max(MOST.hills),
   rivers: z.array(z.strictObject({ line: z.array(point).min(2).max(80), width: range(STREAM) })).max(MOST.rivers).describe('Rivers drawn by hand instead of the usual one; prefer river'),
+  seas: z.array(z.array(point).min(3).max(120)).max(4).describe('Outlines of the sea read from a fitted map, instead of the usual sea: closed rings of water, 15 to 50 points along the real coast. Beyond the edge of the picture carry the coast on in its direction and close the ring over the water 4000 m from the middle, so that no false shore appears. Also give facing, the side of the sea. A hill of 15 m or more at the shore makes it a cliff; rivers then come only from rivers'),
   isles: z.array(z.strictObject({ at: point, radius: range(ISLE), turn: z.number().min(-10).max(10), castle: z.boolean().describe('The castle stands on it') }).partial()).max(MOST.isles).describe('Islands; without at it lies in the nearest water'),
   core: told(CORES, 'Streets of the oldest part'),
   density: range(FABRIC.density).describe('Share of land under houses, 1 is usual'), houses: range(FABRIC.houses).describe('Size of houses, 1 is usual'), lanes: range(FABRIC.lanes).describe('Width of side streets, 1 is usual'),
@@ -98,6 +99,24 @@ export const lookChange = {
   ])).max(40).optional().describe('Moves houses, repairs the land and removes single towers of the open city'),
 }
 export const hour = z.number().min(0).max(24)
+/** The look that a town keeps. Districts and houses are left out: their numbers change with the plan. */
+export const townLook = z.strictObject({
+  preset: lookChange.preset, options: z.record(z.string(), z.unknown()).optional().describe('Settings by path, over the preset. For what sources say of colours and materials: buildings.wallColours and buildings.roofColours (lists of #rrggbb), buildings.stone, brick, timber, planks (shares 0..1; a stone wall keeps the colour of stone, plaster takes wallColours), buildings.roofCover (tile|slate|thatch|shingle|turf), buildings.roofPitch (15..65), buildings.minFloors, buildings.maxFloors, landmarks.stoneColour, landmarks.roofColour, walls.stoneColour, walls.roofColour, walls.height (4..20), walls.towerRoof (cone|spire|dome|pagoda|open), weather.kind. A wrong path is refused with a reason'),
+  hour: hour.optional(),
+  swaps: z.array(z.strictObject({ kind: z.enum(THING_KINDS as [string, ...string[]]), model: z.string() })).max(60).optional().describe('Own models instead of ordinary things everywhere'),
+  things: z.array(z.strictObject({ kind: z.string().regex(/^own:[a-z0-9-]+$/), at: point })).max(40).optional().describe('Own buildings and things on free land; each takes the nearest free place within 14 m'),
+})
+const share100 = z.number().min(0).max(100)
+export const sourceNumber = z.int().min(1).max(9999)
+export const fitting = z.strictObject({
+  middle: z.tuple([share100, share100]).describe('Point of the picture [from the left, from the top], in percent, that becomes [0, 0] of the map: the middle of the walled town'),
+  across: z.number().min(50).max(60_000).describe('Width of the whole picture in metres, from its scale bar or from a known length'),
+  north: z.number().min(-360).max(360).default(0).describe('Where north points in the picture, degrees clockwise from up'),
+})
+export const finding = z.strictObject({
+  topic: z.string().min(1).max(60).describe('What it is about, in Russian: Гавань, Стены, Население, Крыши'), text: z.string().min(1).max(400).describe('In Russian, in own words'),
+  from: z.array(sourceNumber).max(24).describe('Numbers of the sources; empty only for a guess'), sure: z.enum(['source', 'guess', 'conflict']).describe('source = they say or show it; guess = nobody says it, you decided; conflict = they disagree, and the text says how and what was chosen'),
+})
 export const buildingKind = keys(KINDS), buildingGroup = keys(GROUP_TITLES)
 
 const three = z.tuple([z.number(), z.number(), z.number()]), two = z.tuple([z.number(), z.number()]), skin = z.enum(Object.keys(SKINS) as [string, ...string[]])

@@ -7,6 +7,7 @@ const TITLES: Record<string, string> = {
   make_towns: 'Строю варианты', look_at_towns: 'Смотрю план', change_town: 'Меняю план', undo_town: 'Отменяю правку плана', list_towns: 'Смотрю список городов', open_in_editor: 'Открываю город в 3D',
   look_at_screen: 'Смотрю на экран и пометки', editor_state: 'Смотрю, что открыто', find_buildings: 'Ищу здания', change_editor: 'Меняю вид города', show_in_editor: 'Навожу камеру', undo_in_editor: 'Отменяю изменение вида',
   make_model: 'Делаю модель', change_model: 'Поправляю модель', look_at_models: 'Смотрю модели', list_models: 'Смотрю список моделей', remove_model: 'Удаляю модель',
+  add_sources: 'Добавляю источники', look_at_sources: 'Изучаю источники', note_findings: 'Записываю выводы', fit_map: 'Привязываю карту к масштабу', compare_with_map: 'Сравниваю план с картой', dress_town: 'Задаю вид города',
 }
 export const titleOf = (name: string): string => TITLES[name] ?? name
 
@@ -33,6 +34,11 @@ export function briefOf(name: string, input: unknown): string {
       case 'change_town': return some(list(a.edits).map(e => (e.do === 'add' ? `добавить: ${PLACES[word(e.kind)]?.toLowerCase() ?? word(e.kind)}` : e.do === 'move' ? `передвинуть: ${word(e.key)}` : e.do === 'remove' ? `убрать: ${word(e.key)}` : `${e.do === 'set' ? word(e.key) : 'город'}: ${pairs(e.to)}`)))
       case 'make_model': return some([`«${word(a.title)}»`, Array.isArray(a.parts) ? `деталей: ${a.parts.length}` : ''])
       case 'change_model': return some([word(a.model), a.back === true ? 'прошлая версия' : '', word(a.title) && `«${word(a.title)}»`, ...list(a.parts).map(p => { const what = isObject(p.part) ? word(p.part.name ?? p.part.shape) : `деталь ${word(p.number)}`; return `${{ add: 'добавить', set: 'изменить', replace: 'заменить', remove: 'убрать' }[word(p.do)] ?? ''} ${what}` })])
+      case 'look_at_sources': return some([word(a.collection), Array.isArray(a.items) ? `источники ${a.items.map(word).join(', ')}` : ''])
+      case 'note_findings': return some([`выводов: ${list(a.findings).length}`, ((k: number) => (k ? `источники спорят: ${k}` : ''))(list(a.findings).filter(f => f.sure === 'conflict').length)])
+      case 'fit_map': return some([`источник ${word(a.item)}`, isObject(a.fit) ? `${word(a.fit.across)} м в ширину` : ''])
+      case 'compare_with_map': return some([word(a.town), `источник ${word(a.item)}`])
+      case 'dress_town': return some([word(a.town), isObject(a.look) && a.look.preset ? `стиль: ${PRESETS.find(p => p.id === (a.look as Json).preset)?.title ?? word(a.look.preset)}` : ''])
       case 'look_at_models': return Array.isArray(a.models) ? a.models.map(word).join(', ') : ''
       case 'remove_model': return word(a.model)
       case 'undo_town': case 'open_in_editor': return word(a.town)

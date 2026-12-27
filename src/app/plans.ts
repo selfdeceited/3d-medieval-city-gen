@@ -8,6 +8,7 @@ import { edit, type Editor } from './draft.ts'
 import { el, plural } from './form.ts'
 import { chat } from './chat.ts'
 import { link, savedTown, saveTown } from './link.ts'
+import { originPanel } from './sources.ts'
 import { Lens } from './lens.ts'
 import { Marks } from './marks.ts'
 import type { EditorAnswer, EditorAsk } from '../core/remote.ts'
@@ -28,6 +29,8 @@ const STORE = 'plan-drafts', KEEP = 12
 try { drafts = (JSON.parse(localStorage.getItem(STORE) ?? '[]') as Draft[]).filter(d => Number.isInteger(d.id)).map(d => ({ id: d.id, brief: readBrief(d.brief), ...(typeof d.town === 'string' ? { town: d.town, name: String(d.name) } : {}) })) } catch { drafts = [] }
 const same = (a: Brief, b: Brief) => JSON.stringify(a) === JSON.stringify(b)
 function store(): void { try { localStorage.setItem(STORE, JSON.stringify(drafts)) } catch { fault.textContent = 'Браузер не дал сохранить черновик. Его целиком хранит адрес страницы.' } }
+/** Towns that were made from sources. */
+const origins = new Map<string, { sources: string; idea?: string }>()
 const titleOf = (d: Draft) => d.name ?? `Черновик ${d.id}`
 function newDraft(b: Brief, town: { town?: string; name?: string } = {}): Draft { const d = { id: 1 + Math.max(0, ...drafts.map(o => o.id)), brief: b, ...town }; drafts = [...drafts, d].slice(-KEEP); store(); return d }
 
@@ -175,6 +178,8 @@ async function showOne(mine: number): Promise<void> {
   const known = townOf(), go = el('a', { className: 'button primary', id: 'to-3d', href: `/#${new URLSearchParams(open?.town ? { town: open.town } : { plan: JSON.stringify(a.settled), name: open ? name : known ? known.name : name })}` }, 'Открыть в 3D')
   const about = el('div', { className: 'about' }, steps, el('h2', {}, name), go)
   one.replaceChildren(picture, about)
+  const origin = open?.town ? origins.get(open.town) : undefined
+  if (origin) { const slot = el('div'); about.append(slot); void originPanel(origin.sources, origin.idea).then(p => slot.replaceWith(p), () => slot.remove()) }
   // Close enough to see single houses and yards.
   lens.hold(picture, Math.max(4, a.view / 45))
   marks.draw()
@@ -314,6 +319,7 @@ async function follow(id: string): Promise<void> {
   try {
     await sharing
     const t = await savedTown(id), b = readBrief(t.brief), d = drafts.find(o => o.town === id)
+    if (t.sources) origins.set(id, { sources: t.sources, ...(t.idea ? { idea: t.idea } : {}) })
     if (open?.town === id) { if (same(open.brief, b)) return; past.push(open.brief) } else past = []
     if (d) { d.brief = b; d.name = t.name; store() }
     open = d ?? newDraft(b, { town: id, name: t.name })
@@ -358,8 +364,10 @@ async function look(): Promise<EditorAnswer> {
 }
 // The plan gives way to the answers, so that they never hide what has just changed.
 new ResizeObserver(([e]) => document.body.style.setProperty('--chat', `${Math.ceil(e!.contentRect.height)}px`)).observe($('#chat'))
-chat($('#chat'), { about, placeholder: 'Что изменить? Например: «добавь второй рынок за рекой»', pencil: { button: marks.button, bar: marks.bar, fresh: () => (marks.sent ? 0 : marks.list.length), sent: () => { marks.toggle(false); marks.sent = true; marks.draw() } } })
-const say = link('plan', { ask: ({ id, ask: a }: { id: number; ask: EditorAsk }) => { void (a.do === 'look' ? look() : Promise.resolve({ error: 'Это делает страница 3D, а открыт план.' })).catch((e: Error): EditorAnswer => ({ error: e.message })).then(answer => say({ id, answer })) }, town: ({ id }: { id: string }) => { if (open?.town === id) void follow(id).then(() => { form(); return show() }) } })
+const talk = chat($('#chat'), { about, placeholder: 'Что изменить? Например: «добавь второй рынок за рекой»', pencil: { button: marks.button, bar: marks.bar, fresh: () => (marks.sent ? 0 : marks.list.length), sent: () => { marks.toggle(false); marks.sent = true; marks.draw() } } })
+window.addEventListener('dragover', e => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault() })
+window.addEventListener('drop', e => { if (!e.dataTransfer?.files.length) return; e.preventDefault(); talk.attach([...e.dataTransfer.files]) })
+const say = link('plan', { sources: ({ id }: { id: string }) => { if (open?.town && origins.get(open.town)?.sources === id) void show() }, ask: ({ id, ask: a }: { id: number; ask: EditorAsk }) => { void (a.do === 'look' ? look() : Promise.resolve({ error: 'Это делает страница 3D, а открыт план.' })).catch((e: Error): EditorAnswer => ({ error: e.message })).then(answer => say({ id, answer })) }, town: ({ id }: { id: string }) => { if (open?.town === id) void follow(id).then(() => { form(); return show() }) } })
 if (query.has('town')) await follow(query.get('town')!)
 form()
 void show()

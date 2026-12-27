@@ -1,4 +1,4 @@
-import { add, dist, lineDistance, scale, unit, type Pt } from '../core/geom.ts'
+import { add, dist, lineDistance, pointInRing, scale, unit, type Pt } from '../core/geom.ts'
 import { noise2, Rng } from '../core/random.ts'
 import { hectares, landOf, SHARE, sideAngle, type Brief, type Isle, type Land, type NucleusWish, type Side } from './brief.ts'
 import { contours, Grid, regions } from './field.ts'
@@ -93,7 +93,7 @@ export function makeSite(brief: Brief): Site {
   const n = (u: number, v: number, size: number, k: number) => noise2(u / size + 50, v / size + 50, seed * 7 + k) * 2 - 1
   const reach = grid.half * 1.6
 
-  const sea = makeSea(wanted.sea, new Rng(seed, 11), R, flip, tall, n)
+  const sea = brief.seas?.length ? drawnSea(brief.seas, brief.hills ?? [], world, n) : makeSea(wanted.sea, new Rng(seed, 11), R, flip, tall, n)
   const natural = makeRivers(wanted, new Rng(seed, 12), R, flip, tall, reach, sea, brief.widths).map(o => ({ width: Math.round(o.width), line: soften(o.line, 1).map(world) }))
   // The distance to a line changes evenly, so a third of the points is enough.
   const rare = new Grid(grid.half, grid.cell * 3), toBank = (list: readonly River[]): Float32Array => {
@@ -236,6 +236,15 @@ const kindOf = (rivers: readonly River[], was: Land['river']): Land['river'] => 
 
 type Noise = (u: number, v: number, size: number, k: number) => number
 const none = () => 0
+/** The sea of a map. Its coast gets small coves of its own, because a drawn line is smoother than any shore. */
+function drawnSea(seas: readonly (readonly Pt[])[], hills: NonNullable<Brief['hills']>, world: (p: Pt) => Pt, n: Noise): Sea {
+  const high = hills.filter(h => h.height >= 15)
+  return {
+    far: (u, v) => { const p = world([u, v]), d = Math.min(...seas.map(s => lineDistance(p, s, true))); return (seas.some(s => pointInRing(p, s)) ? -d : d) + n(u, v, 60, 5) * 3 },
+    cliff: (u, v) => { const [x, y] = world([u, v]); return Math.max(0, ...high.map(h => smooth(1.15 * h.radius, 0.7 * h.radius, Math.hypot(x - h.at[0], y - h.at[1])))) },
+    rise: none, mouth: [],
+  }
+}
 
 function makeSea(kind: Land['sea'], r: Rng, R: number, flip: number, tall: number, n: Noise): Sea | null {
   if (kind === 'none') return null

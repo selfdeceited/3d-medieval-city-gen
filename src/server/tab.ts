@@ -37,6 +37,9 @@ export class Tabs {
   /** Tells the plan pages that a town is another one now. */
   changed(town: string): void { for (const c of this.clients.values()) if (c.page === 'plan') this.send(c, 'town', { id: town }) }
 
+  /** Tells the plan pages that something new is known from a collection of sources. */
+  sources(id: string): void { for (const c of this.clients.values()) if (c.page === 'plan') this.send(c, 'sources', { id }) }
+
   /** Tells the 3D pages that the library of own models is another one now. */
   library(): void { for (const c of this.clients.values()) if (c.page === 'scene') this.send(c, 'models', {}) }
 

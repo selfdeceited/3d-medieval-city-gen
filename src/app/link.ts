@@ -1,3 +1,5 @@
+import type { TownLook } from '../core/look.ts'
+
 /** Random, also on a page that another device opened by plain http: `crypto.randomUUID` is missing there. */
 export function uuid(): string {
   const b = crypto.getRandomValues(new Uint8Array(16))
@@ -21,7 +23,7 @@ export function link(page: 'scene' | 'plan', on: { [event: string]: (data: never
   return say
 }
 
-export interface SavedTown { id: string; name: string; brief: unknown }
+export interface SavedTown { id: string; name: string; brief: unknown; sources?: string; idea?: string; look?: TownLook }
 /** Saves a plan of this page as a town that Claude can change; gives its number. */
 export async function saveTown(name: string, brief: unknown): Promise<string> {
   const r = await fetch('/api/towns', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, brief }) }), body = await r.json() as { id?: string; error?: string }

@@ -22,6 +22,9 @@ import { chat } from './chat.ts'
 import { Handwork } from './handwork.ts'
 import { Marks } from './marks.ts'
 import { savedTown, saveTown } from './link.ts'
+import { isSource } from './sources.ts'
+import { dressed, placed, type TownLook } from '../core/look.ts'
+import { restyle } from '../core/restyle.ts'
 import { Remote } from './remote.ts'
 import { CityScene } from './scene.ts'
 import { ThingList } from './thingList.ts'
@@ -92,7 +95,12 @@ async function open(next: Promise<Source>, discard = false): Promise<Source> {
   photo.leave()
   walk.stop()
   $<HTMLButtonElement>('#walk').disabled = $<HTMLButtonElement>('#photo').disabled = true
-  const info = await engine.load(s.name, s.text, s.project && { options: s.project.options, edits: s.project.edits })
+  const dress = s.look ? dressed(s.look) : null, info = await engine.load(s.name, s.text, dress ?? (s.project && { options: s.project.options, edits: s.project.edits }))
+  // Buildings of the look need the city to stand first. One without room is left out and told about.
+  const left: string[] = []
+  if (s.look?.things?.length) await engine.idle()
+  // What stood on the screen before belongs to another city, so only the edits tell what is there.
+  if (s.look) for (const c of placed(s.look)) try { const { options, edits } = restyle({ options: engine.options, edits: engine.edits }, c, { ...remote.scope(), thingsOf: p => engine.edits.places[p] ?? [] }); engine.restyle(options, edits); await engine.idle() } catch (e) { left.push((e as Error).message) }
   source = s
   photo.points = s.project?.shots ?? []
   saved = work()
@@ -103,6 +111,7 @@ async function open(next: Promise<Source>, discard = false): Promise<Source> {
     if (s.project.hour !== undefined) { hour.value = String(s.project.hour); setHour() }
     if (s.project.camera) { const c = s.project.camera as [number, number, number, number, number, number]; scene.lookFrom(new THREE.Vector3(c[0], c[1], c[2]), new THREE.Vector3(c[3], c[4], c[5]), false) }
   }
+  if (dress) { panelView.show(engine.options); if (s.look!.hour !== undefined) { hour.value = String(s.look!.hour); setHour() } }
   panelView.edits(engine.edits)
   own.refresh()
   panelView.city(info)
@@ -112,6 +121,7 @@ async function open(next: Promise<Source>, discard = false): Promise<Source> {
     plural(info.buildings, 'здание', 'здания', 'зданий'), info.districts.length ? plural(info.districts.length, 'квартал', 'квартала', 'кварталов') : '', s.seed !== undefined ? `seed ${s.seed}` : '',
   ].filter(Boolean).join(', ')
   notice.hidden = true
+  if (left.length) warn(`Не всё из вида города встало на место. ${left.join(' ')}`)
   $<HTMLButtonElement>('#save').disabled = false
   remote.forget()
   hand.forget()
@@ -380,7 +390,9 @@ window.addEventListener('drop', e => {
   e.preventDefault()
   depth = 0
   drop.hidden = true
-  const file = e.dataTransfer!.files[0]
+  // Pictures and texts are sources for a town, a city comes as JSON.
+  const all = [...e.dataTransfer!.files], file = all.find(f => !isSource(f))
+  if (all.some(isSource)) talk.attach(all.filter(isSource))
   if (file) open(fromFile(file)).then(() => $<HTMLDialogElement>('#city-dialog').close(), (error: Error) => warn(error.message))
 })
 
@@ -400,9 +412,10 @@ const pencil = $<HTMLButtonElement>('#mark')
 pencil.onclick = () => marks.toggle()
 scene.onFrame = () => { if (walk.at && guided && !photo.active) compass.update(walk.at, walk.facing); if (marks.list.length) marks.draw() }
 window.addEventListener('keydown', e => { if (e.code === 'KeyM' && walk.active && !photo.active && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('dialog[open]')) marks.toggle() })
+const worn = async (s: Promise<Source>, look?: TownLook): Promise<Source> => ({ ...(await s), ...(look ? { look } : {}) })
 const remote = new Remote({
   engine, scene, marks, unsaved,
-  open: async ({ town, name, brief }) => { const s = await open(fromPlan(JSON.stringify(brief), name), true); history.replaceState(null, '', `${location.pathname}${location.search}#town=${town}`); return s },
+  open: async ({ town, name, brief, look }) => { const s = await open(worn(fromPlan(JSON.stringify(brief), name), look), true); history.replaceState(null, '', `${location.pathname}${location.search}#town=${town}`); return s },
   hour: { get: () => hour.valueAsNumber, set: h => { hour.value = String(h); setHour() } },
   look: l => { panelView.show(l.options); engine.restyle(l.options, l.edits); panelView.edits(l.edits); own.refresh(); card.refresh() },
   free: () => { photo.leave(); if (walk.active) walk.stop(); stopPlacing(); card.close() },
@@ -431,7 +444,7 @@ async function about(): Promise<string> {
 const talk = chat($('#chat'), { about, placeholder: 'Что изменить? Например: «порт сделай кирпичным»', pencil: { button: marks.button, bar: marks.bar, fresh: () => (marks.sent ? 0 : marks.list.length), sent: () => { marks.toggle(false); marks.sent = true; marks.draw() } } })
 Object.assign(window, { scene, engine, walk, photo })
 const ofPlan = (q: URLSearchParams) => fromPlan(q.get('plan')!, q.get('name')?.slice(0, 80) || 'Город по плану'), hashed = () => new URLSearchParams(location.hash.slice(1))
-const ofTown = async (id: string) => { const t = await savedTown(id); return fromPlan(JSON.stringify(t.brief), t.name) }
+const ofTown = async (id: string) => { const t = await savedTown(id); return worn(fromPlan(JSON.stringify(t.brief), t.name), t.look) }
 const planned = [query, hashed()].find(q => q.has('plan') || q.has('town')), ours = (q: URLSearchParams) => (q.has('town') ? ofTown(q.get('town')!) : ofPlan(q))
 open(planned ? ours(planned) : sample(query.get('city') ?? 'lowfair')).catch((e: Error) => warn(e.message))
 window.addEventListener('hashchange', () => { source = null; const q = hashed(); if (q.has('plan') || q.has('town')) open(ours(q)).catch((e: Error) => warn(e.message)) })

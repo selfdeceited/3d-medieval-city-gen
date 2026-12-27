@@ -1,10 +1,11 @@
 import type { ChatEvent, ChatMessage } from '../core/remote.ts'
 import { el } from './form.ts'
 import { TAB, uuid } from './link.ts'
+import { Attachments } from './sources.ts'
 
 interface Call { id: string; name: string; title: string; brief: string; args: string; /** Without it the command still runs or was stopped. */ ok?: boolean; result: string }
 type Said = { who: 'me' | 'claude' | 'fault'; text: string } | { who: 'call'; call: Call }
-interface Kept { chat: string; said: Said[] }
+interface Kept { chat: string; said: Said[]; /** The sources of the talk and which of them Claude knows. */ sources?: { id: string | null; told: number[] } }
 const STORE = 'claude-chat', KEEP = 80
 
 export interface ChatHost {
@@ -14,7 +15,7 @@ export interface ChatHost {
   /** Marks over the page: their buttons, how many Claude has not seen yet, and what to do when it has. */
   pencil?: { button: HTMLElement; bar: HTMLElement; fresh: () => number; sent: () => void }
 }
-export interface Chat { readonly busy: boolean }
+export interface Chat { readonly busy: boolean; /** Files that become sources of the talk. */ attach: (files: readonly File[]) => void }
 
 /** `**bold**` and links. Everything becomes nodes and never markup; a link leads only to pages of this app. */
 export function inline(text: string): Node[] {
@@ -67,11 +68,11 @@ export function chat(root: HTMLElement, host: ChatHost): Chat {
   const log = el('div', { className: 'chat-log' }), field = el('textarea', { rows: 1, maxLength: 4000, placeholder: host.placeholder, ariaLabel: 'Что изменить в городе' })
   const send = el('button', { type: 'submit', className: 'primary' }, 'Изменить')
   const fold = el('button', { type: 'button' }, 'Скрыть'), renew = el('button', { type: 'button' }, 'Новый разговор')
-  const head = el('div', { className: 'chat-head' }, el('span', {}, 'Claude, по вашей подписке'), renew, fold), box = el('div', { className: 'chat-box', hidden: true }, head, log), form = el('form', { className: 'chat-line' }, ...(host.pencil ? [host.pencil.button] : []), field, send)
+  const head = el('div', { className: 'chat-head' }, el('span', {}, 'Claude, по вашей подписке'), renew, fold), box = el('div', { className: 'chat-box', hidden: true }, head, log), sources = new Attachments(now.sources ?? { id: null, told: [] }, () => keep()), form = el('form', { className: 'chat-line' }, ...(host.pencil ? [host.pencil.button] : []), sources.button, field, send)
   log.setAttribute('aria-live', 'polite')
-  root.append(box, ...(host.pencil ? [host.pencil.bar] : []), form)
+  root.append(box, ...(host.pencil ? [host.pencil.bar] : []), sources.bar, form)
 
-  const keep = () => { now.said = now.said.slice(-KEEP); try { sessionStorage.setItem(STORE, JSON.stringify(now)) } catch { /* the talk lives until the page is closed */ } }
+  function keep(): void { now.sources = sources.kept; now.said = now.said.slice(-KEEP); try { sessionStorage.setItem(STORE, JSON.stringify(now)) } catch { /* the talk lives until the page is closed */ } }
   const low = () => { log.scrollTop = log.scrollHeight }
   const entry = (who: Exclude<Said['who'], 'call'>, text: string) => { const e = el('div', { className: `said ${who}` }, ...paragraphs(text)); log.append(e); low(); return e }
   const open = (on: boolean) => { box.hidden = !on || !log.childElementCount; if (on) low() }
@@ -98,7 +99,7 @@ export function chat(root: HTMLElement, host: ChatHost): Chat {
     low()
     let fault = '', ended = false
     try {
-      const body: ChatMessage = { chat: now.chat, tab: TAB, text, about: await host.about(), fresh }
+      const body: ChatMessage = { chat: now.chat, tab: TAB, text, about: [await host.about(), await sources.about(text)].filter(Boolean).join('\n'), fresh }
       host.pencil?.sent()
       const r = await fetch('/api/claude', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: mine.signal })
       if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? 'Сервер приложения не принял сообщение.')
@@ -146,6 +147,7 @@ export function chat(root: HTMLElement, host: ChatHost): Chat {
     grow()
     void ask(text)
   }
+  field.addEventListener('paste', e => { if (sources.paste(e)) e.preventDefault() })
   field.oninput = grow
   field.onfocus = () => open(true)
   // Letters typed here are not commands of the page.
@@ -155,9 +157,9 @@ export function chat(root: HTMLElement, host: ChatHost): Chat {
     if (e.target === field && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!work) form.requestSubmit() }
   })
   fold.onclick = () => open(false)
-  renew.onclick = () => { now = { chat: uuid(), said: [] }; keep(); log.replaceChildren(); open(false); field.focus() }
+  renew.onclick = () => { now = { chat: uuid(), said: [] }; sources.clear(); keep(); log.replaceChildren(); open(false); field.focus() }
 
   for (const s of now.said) if (s.who === 'call') { const l = callLine(); l.show(s.call, false); log.append(l.root) } else entry(s.who, s.text)
   open(now.said.length > 0)
-  return { get busy() { return !!work } }
+  return { get busy() { return !!work }, attach: files => void sources.files(files) }
 }
