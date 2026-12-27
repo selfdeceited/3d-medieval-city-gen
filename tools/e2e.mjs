@@ -634,6 +634,9 @@ await Promise.all([
     const drawn = await picture()
     await page.reload(); await ready()
     check('the address keeps the canal', await picture() === drawn)
+    const thin = (await keys('bridge')).length
+    await changed(() => page.locator('#spans').evaluate(e => { e.value = '60'; e.dispatchEvent(new Event('input')); e.dispatchEvent(new Event('change')) }))
+    check('the step of the bridges can be changed', draft().spans === 60 && (await keys('bridge')).length > thin, `${thin} → ${(await keys('bridge')).length}`)
     const bridges = (await keys('bridge')).length
     await page.locator('.handle[data-key="bridge:0"]').focus(); await page.keyboard.press('Enter')
     await changed(() => page.click('#remove'))

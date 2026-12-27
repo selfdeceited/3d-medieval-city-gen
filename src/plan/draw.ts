@@ -1,3 +1,4 @@
+import { spotOn } from './spans.ts'
 import type { GreenKind } from '../core/city.ts'
 import { add, bounds, centroid, lineDistance, pointInRing, scale, sub, unit, type Pt } from '../core/geom.ts'
 import { Rng } from '../core/random.ts'
@@ -133,6 +134,7 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
     text(add(centroid(p.market), low), 'Рынок')
     for (const n of p.nuclei.slice(1)) text(add(n.at, low), n.name)
     for (const h of p.halls) if (h.name && !p.nuclei.some(n => n.name === h.name)) text(add(h.at, [0, -thick * 5 - Math.hypot(...h.size) / 2]), h.name)
+    for (const o of p.brief.bridges ?? []) if (o.name) text(add(spotOn(p.site, o.at)?.at ?? o.at, [0, -thick * 5]), o.name)
     for (const o of p.greens) if (o.name) { const dry = p.ponds.length ? cut(o.shape, grow(p.ponds.map(q => q.ring), 12)) : o.shape; text(heartOf(areaOf(dry) > 400 ? dry : o.shape), o.name, 'class="green-name"') }
     for (const h of p.harbours) text(add(h.at, scale(h.out, thick * 19)), 'Гавань')
     out.push('</g>')

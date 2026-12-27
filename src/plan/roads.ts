@@ -237,15 +237,25 @@ export function between(site: Site, line: Pt[], wanted: readonly Crossing[]): Pt
 export function findBridges(site: Site, roads: readonly Road[], wanted: readonly Crossing[] = [], spots: readonly Spot[] = [], ways: readonly Way[] = []): Bridge[] {
   const out: Bridge[] = [], widths = wanted.flatMap(w => { const s = w.width === undefined ? null : spotOn(site, w.at); return s ? [{ at: s.at, width: w.width! }] : [] })
   for (const s of spots) { const r = s.river < 0 && roads.find(o => passes(o.line, s)); if (r) out.push({ line: endsOf(s), width: widths.find(w => dist(w.at, s.at) < 25)?.width ?? widthOf(r) }) }
+  // Where a canal joins other water, one bridge goes over both.
+  const clear = (p: Pt) => !site.canals.length || site.rivers.every(o => lineDistance(p, o.line) > o.width / 2 + 1)
     // A street drawn by hand gets its bridges over canals; over a river it needs one of the brief.
-  for (const { line, width, canal, given } of site.rivers) for (const r of [...roads.map(o => ({ line: o.line, wide: widthOf(o) })), ...(canal && !given ? ways.map(o => ({ line: o.line, wide: o.width })) : [])]) for (const h of crossings(r.line, line)) {
+  for (const { line, width, canal, given } of site.rivers) for (const r of [...roads.map((o): { line: readonly Pt[]; wide: number; road?: Road } => ({ line: o.line, wide: widthOf(o), road: o })), ...(canal && !given ? ways.map(o => ({ line: o.line, wide: o.width, road: undefined })) : [])]) for (const h of crossings(r.line, line)) {
     // Out at sea the river is only a line on the map.
     if (site.grid.read(site.sea, h.at) < 0) continue
     const at = (dir: 1 | -1): Pt => {
-      let p = h.at
+      /** First dry point along these points, or null when they end over the water. */
+      const dry = (from: Pt, way: readonly Pt[]): { at: Pt; far: number } | null => {
+        let p = from, far = 0
+        for (const q of way) { const l = dist(p, q), n = Math.ceil(l); for (let s = 1; s <= n; s++) { const o = lerp(p, q, s / n); if (lineDistance(o, line) > width / 2 + 3 && shoreGap(site, o) > 1 && clear(o)) return { at: o, far: far + (l * s) / n } } p = q; far += l }
+        return null
+      }
       const pts = dir > 0 ? r.line.slice(Math.floor(h.a) + 1) : r.line.slice(0, Math.floor(h.a) + 1).reverse()
-      for (const q of pts) { const n = Math.ceil(dist(p, q)); for (let s = 1; s <= n; s++) { const o = lerp(p, q, s / n); if (lineDistance(o, line) > width / 2 + 3 && shoreGap(site, o) > 1) return o } p = q }
-      return p
+      const own = dry(h.at, pts), end = pts.at(-1) ?? h.at
+      if (own || clear(end)) return own?.at ?? end
+      // The road joins another one on the bridge, and that one leads on to the land.
+      const on = roads.flatMap(o => { if (o === r.road || lineDistance(end, o.line) > 1.5) return []; const k = o.line.findIndex((q, i) => i + 1 < o.line.length && lineDistance(end, [q, o.line[i + 1]!]) <= 1.5); return [dry(end, o.line.slice(k + 1)), dry(end, o.line.slice(0, k + 1).reverse())] }).filter(o => o !== null)
+      return on.sort((x, y) => x.far - y.far)[0]?.at ?? end
     }
     const b: Bridge = { line: [at(-1), at(1)], width: widths.find(w => dist(w.at, h.at) < 25)?.width ?? r.wide }
     if (wanted.length && out.some(o => dist(lerp(...o.line, 0.5), h.at) < 30)) continue

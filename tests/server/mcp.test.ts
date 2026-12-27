@@ -165,6 +165,16 @@ describe('towns through MCP', () => {
     expect((await call('change_town', { town, edits: [{ do: 'remove', key: 'marsh:0' }, { do: 'remove', key: 'marsh:0' }] })).text).not.toMatch(/Стало:.*дамбы/)
   })
 
+  it('names bridges and thins them out', async () => {
+    const canals = [-120, 60].map(y => ({ width: 16, line: [[-700, y], [700, y + 20]] })), count = (t: string) => (t.match(/bridge:\d+/g) ?? []).length, look = async (town: string) => (await call('look_at_towns', { towns: [town] })).text
+    const r = await call('make_towns', { name: 'На каналах', seed: 7, conditions: { ...small, pins: [{ what: 'market', at: [0, 0] }], canals, spans: 80, bridges: [{ at: [20, 70], name: 'Мост Цветов' }] } }), town = /\bt\d+\b/.exec(r.text)![0]
+    expect(r.bad, r.text).toBe(false)
+    const was = await look(town)
+    expect(was).toMatch(/bridge:0 {2}Мост Цветов/)
+    expect((await call('change_town', { town, edits: [{ do: 'town', to: { spans: 800 } }] })).bad).toBe(false)
+    expect(count(await look(town))).toBeLessThan(count(was))
+  })
+
   it('lines a shore with jetties, and adds a breakwater and a ferry', async () => {
     const seas = [[[-4000, 160], [4000, 160], [4000, 320], [-4000, 320]]], r = await call('make_towns', { name: 'У пролива', seed: 7, conditions: { ...small, facing: 'n', seas, pins: [{ what: 'market', at: [0, 0] }], wharves: [[[-150, 150], [100, 150]]] } }), town = /\bt\d+\b/.exec(r.text)![0]
     expect(r.bad, r.text).toBe(false)

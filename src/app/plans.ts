@@ -1,4 +1,4 @@
-import { BriefError, CORES, defaultBrief, FABRIC, landOf, readBrief, RELIEFS, RIVERS, SEAS, SIDES, SITES, WALLS, type Brief, type Land, type Pinned, type Side } from '../plan/brief.ts'
+import { BriefError, CORES, defaultBrief, FABRIC, landOf, readBrief, RELIEFS, RIVERS, SEAS, SIDES, SITES, SPANS, WALLS, type Brief, type Land, type Pinned, type Side } from '../plan/brief.ts'
 import { TOWNS } from '../plan/towns.ts'
 import type { DistrictKind } from '../plan/districts.ts'
 import { WARD_COLOURS } from '../plan/draw.ts'
@@ -248,7 +248,7 @@ function draftForm(draft: Draft): void {
 /** Checked briefs keep their fields in one order, so they can be compared as text. */
 const centresOf = (b: object) => JSON.stringify(readBrief(b).nuclei)
 const townOf = () => brief.nuclei && TOWNS.find(t => centresOf(t.brief) === centresOf(brief))
-type Weave = Partial<Pick<Brief, 'core' | 'density' | 'houses' | 'lanes'>>
+type Weave = Partial<Pick<Brief, 'core' | 'density' | 'houses' | 'lanes' | 'spans'>>
 /** What fills the blocks. The skeleton stays the same, except for the streets of the old centre. */
 function weaveFields(b: Brief, go: (to: Weave) => void): HTMLElement {
   const slider = (label: string, id: keyof typeof FABRIC) => {
@@ -260,10 +260,18 @@ function weaveFields(b: Brief, go: (to: Weave) => void): HTMLElement {
     s.onchange = () => go({ [id]: s.valueAsNumber / 100 })
     return el('label', { className: 'field' }, el('span', {}, label), s, out)
   }
+  /** Only canals that still get their bridges by themselves have a step to change. */
+  const steps = () => {
+    const usual = b.avenues?.length ? 'по главным улицам' : 'обычно', s = el('input', { type: 'range', id: 'spans', min: String(SPANS[0]), max: String(SPANS[1]), step: '20' }), out = el('output', {}, b.spans === undefined ? usual : `через ${b.spans} м`)
+    s.value = String(b.spans ?? (b.avenues?.length ? 400 : 160))
+    s.oninput = () => { out.textContent = `через ${s.value} м` }
+    s.onchange = () => go({ spans: s.valueAsNumber })
+    return el('label', { className: 'field' }, el('span', {}, 'Мосты через каналы'), s, out)
+  }
   const core = el('select', { id: 'core' }, ...CORES.map(([k, t]) => el('option', { value: k }, t)))
   core.value = b.core ?? 'lanes'
   core.onchange = () => go({ core: core.value as Brief['core'] & string })
-  return el('fieldset', {}, el('legend', {}, 'Улицы и дома'), el('label', { className: 'field' }, el('span', {}, 'Старый центр'), core), slider('Плотность застройки', 'density'), slider('Величина домов', 'houses'), slider('Ширина улочек', 'lanes'))
+  return el('fieldset', {}, el('legend', {}, 'Улицы и дома'), el('label', { className: 'field' }, el('span', {}, 'Старый центр'), core), slider('Плотность застройки', 'density'), slider('Величина домов', 'houses'), slider('Ширина улочек', 'lanes'), ...(b.canals?.some(o => !o.given) ? [steps()] : []))
 }
 const AGES = [['1', 'Молодой город'], ['2', 'Старое ядро и новая часть'], ['3', 'Три эпохи роста']] as const
 function form(): void {

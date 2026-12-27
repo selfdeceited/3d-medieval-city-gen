@@ -231,6 +231,11 @@ export function edit({ shown, picture, send, selected, focus }: Host): Editor {
     if (p.kind === 'mole') rows.push(el('p', { className: 'note' }, 'Маяк стоит на конце, который дальше от берега.'))
     if (p.kind === 'hall') hall(p, rows, set)
     if (p.kind === 'isle') rows.push(el('p', { className: 'note' }, 'Всё, что стоит на острове, двигается вместе с ним.'))
+    if (p.kind === 'bridge') {
+      const own = settled.bridges?.[Number(p.key.split(':')[1])]?.name ?? '', i = el('input', { type: 'text', id: 'bridge-name', value: own, maxLength: 60, placeholder: p.name })
+      i.onchange = () => set({ name: i.value.trim() })
+      rows.unshift(el('label', { className: 'field' }, el('span', {}, 'Название'), i))
+    }
     if (p.kind === 'bridge') rows.push(el('p', { className: 'note' }, 'Мост встаёт на ближайшую реку или пролив у острова. После первой правки мостов дороги переходят воду только по ним.'))
     if (p.key === 'market') rows.push(el('p', { className: 'note' }, 'Главный рынок можно передвинуть, но не удалить.'))
     place.replaceChildren(el('h3', {}, p.name), ...rows, ...(p.removable ? [el('button', { type: 'button', id: 'remove', onclick: () => void run({ do: 'remove', key: p.key }, null) }, 'Удалить')] : []))

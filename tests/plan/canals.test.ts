@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { readBrief, type Brief } from '../../src/plan/brief.ts'
 import { quaysOf } from '../../src/plan/canals.ts'
 import { faults } from '../../src/plan/check.ts'
-import { applyEdit, placesOf } from '../../src/plan/edit.ts'
+import { drawPlan } from '../../src/plan/draw.ts'
+import { applyEdit, placesOf, settle } from '../../src/plan/edit.ts'
 import { flaws, weave } from '../../src/plan/fabric.ts'
 import { mapOf } from '../../src/plan/map.ts'
-import { buildPlan } from '../../src/plan/plan.ts'
-import { areaOf, common } from '../../src/plan/poly.ts'
+import { buildPlan, type Plan } from '../../src/plan/plan.ts'
+import { areaOf, common, grow, inShape } from '../../src/plan/poly.ts'
 import { readMap, writeMap } from '../../src/core/ownMap.ts'
 import { lineDistance, type Pt } from '../../src/core/geom.ts'
 
@@ -22,8 +23,8 @@ describe('canals', () => {
     expect(inner.length).toBeGreaterThan(1)
     for (const o of inner) expect(areaOf(common(o, now)) / areaOf(o)).toBeGreaterThan(0.9)
   })
-  it('have bridges about every hundred metres and streets along the water', () => {
-    expect(p.bridges.length).toBeGreaterThan(12)
+  it('have bridges of their own and streets along the water', () => {
+    expect(p.bridges.length).toBeGreaterThan(8)
     expect(p.quays.length).toBeGreaterThan(5)
     for (const [i, a] of p.bridges.entries()) for (const b of p.bridges.slice(i + 1)) expect(Math.hypot(a.line[0][0] - b.line[0][0], a.line[0][1] - b.line[0][1])).toBeGreaterThan(8)
     expect(quaysOf(p.site, now)).toEqual(p.quays)
@@ -49,6 +50,36 @@ describe('canals', () => {
     expect(q.bridges.some(b => lineDistance(gone.at, b.line) < 8)).toBe(false)
     const kept = all.filter(o => o !== gone && q.bridges.some(b => lineDistance(o.at, b.line) < 20)).length
     expect(kept).toBeGreaterThan(0.85 * (all.length - 1))
+  }, 60_000)
+  /** Whether one can walk over the bridges from every large island of the town to every other. */
+  const joined = (q: Plan) => {
+    const isles = q.site.plots.filter(o => areaOf(common(o, q.stages.at(-1)!)) > 1500).map(o => grow(o, 12)), seen = new Set([0])
+    for (let more = true; more;) { more = false; for (const { line } of q.bridges) { const on = isles.flatMap((o, i) => (line.some(e => inShape(e, o)) ? [i] : [])); if (on.some(i => seen.has(i))) for (const i of on) if (!seen.has(i)) { seen.add(i); more = true } } }
+    return seen.size === isles.length
+  }
+  it('leave the crossing to the main streets that are drawn', () => {
+    const avenues = [-250, -60, 170].map(x => ({ width: 10, line: [[x, -330], [x + 15, 0], [x, 330]] as Pt[] })), q = buildPlan(brief({ avenues })), often = buildPlan(brief({ avenues, spans: 80 }))
+    expect(faults(q)).toEqual([])
+    expect(flaws(q, weave(q))).toEqual([])
+    expect(q.bridges.length).toBeLessThan(0.6 * often.bridges.length)
+    for (const o of [p, q, often]) expect(joined(o)).toBe(true)
+  }, 60_000)
+  it('get more or fewer bridges by the step, until they are placed by hand', () => {
+    const more = applyEdit(p, { do: 'town', to: { spans: 80 } }), fewer = applyEdit(p, { do: 'town', to: { spans: 800 } })
+    expect(more.bridges.length).toBeGreaterThan(p.bridges.length)
+    expect(fewer.bridges.length).toBeLessThan(p.bridges.length)
+    expect(joined(fewer)).toBe(true)
+    expect(buildPlan(settle(more)).bridges).toEqual(more.bridges)
+    const by = applyEdit(p, { do: 'remove', key: 'bridge:1' })
+    expect(() => applyEdit(by, { do: 'town', to: { spans: 80 } })).toThrow('вручную')
+    expect(() => brief({ spans: 10 })).toThrow('spans')
+  }, 60_000)
+  it('carry the name of a bridge', () => {
+    const q = applyEdit(p, { do: 'set', key: 'bridge:0', to: { name: 'Мост Цветов' } }), one = placesOf(q).find(o => o.key === 'bridge:0')!
+    expect(one.name).toBe('Мост Цветов')
+    expect(q.bridges.length).toBeGreaterThan(0.85 * p.bridges.length)
+    expect(drawPlan(q, { labels: true })).toContain('Мост Цветов')
+    expect(placesOf(applyEdit(q, { do: 'set', key: 'bridge:0', to: { name: '' } })).find(o => o.key === 'bridge:0')!.name).toBe('Мост 1')
   }, 60_000)
   it('keep their stone banks in a saved map', () => {
     const m = mapOf(p, 'x'), back = readMap(JSON.parse(writeMap(m)), 'x', r => { throw new Error(r) })

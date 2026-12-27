@@ -6,8 +6,8 @@ import { isMain, type Road } from './roads.ts'
 import { QUAY, type River, type Site } from './site.ts'
 import type { Town } from './town.ts'
 
-/** Metres along a canal between bridges, about as in Amsterdam. */
-const EVERY = 100
+/** Metres along a canal between bridges of its own, and where main streets drawn by hand cross it. */
+const EVERY = 160, SPARSE = 400
 const STEP = 4
 
 const canalsOf = (s: Site): River[] => s.rivers.filter(o => o.canal)
@@ -43,35 +43,53 @@ function along(site: Site, { line, width }: River, side: 1 | -1, off: number, bu
 export const quaysOf = (site: Site, now: Shape): Pt[][] => canalsOf(site).flatMap(c => ([1, -1] as const).flatMap(side => along(site, c, side, 0, p => inShape(p, now)).map(l => { const s = simplify(l, 0.15); return side > 0 ? s : s.reverse() })))
 
 /** Lays streets along the canals and bridges over them, so that no island is cut off. They are added to `roads`. */
-export function crossCanals(site: Site, town: Town, roads: Road[], { bridges = [], ways = [] }: Brief): void {
+export function crossCanals(site: Site, town: Town, roads: Road[], { bridges = [], ways = [], spans: own }: Brief): void {
   const all = canalsOf(site), now = town.stages.at(-1) ?? [], main = roads.filter(isMain).map(r => r.line), drawn = roads.filter(r => r.kind === 'avenue').map(r => r.line), { grid: g } = site
   if (!all.length) return
   const built = (p: Pt) => inShape(p, now) && !(town.castle && (pointInRing(p, town.castle) || lineDistance(p, town.castle, true) < 7))
   for (const c of all) for (const side of [1, -1] as const) for (const l of along(site, c, side, STREET, (p, q) => built(p) && !main.some(m => lineDistance(q, m) < 4) && !drawn.some(m => lineDistance(q, m) < 9))) roads.push({ kind: 'street', line: simplify(l, 0.4) })
-  for (const c of all) {
-    const pts = walkLine(c.line, STEP), off = c.width / 2 + STREET
+  const spans = all.map(c => {
+    const pts = walkLine(c.line, STEP), off = c.width / 2 + STREET, across = (k: number): Pt => { const d = unit(sub(pts[Math.min(pts.length - 1, k + 2)]!, pts[Math.max(0, k - 2)]!)); return [-d[1], d[0]] }
+    const banks = (k: number): Pt[] => [1, -1].map(s => add(pts[k]!, scale(across(k), s * (c.width / 2 + QUAY + 3))))
     /** Straight over the water from quay to quay, when both ends are in the town. */
     const over = (k: number): Pt[] | null => {
-      const d = unit(sub(pts[Math.min(pts.length - 1, k + 2)]!, pts[Math.max(0, k - 2)]!)), n: Pt = [-d[1], d[0]], ends = [1, -1].map(s => add(pts[k]!, scale(n, s * off)))
-      const sound = [1, -1].every(s => built(add(pts[k]!, scale(n, s * (c.width / 2 + QUAY + 3))))) && ends.every(q => g.read(site.sea, q) > 8) && crossings(ends, c.line).length === 1
+      const n = across(k), ends = [1, -1].map(s => add(pts[k]!, scale(n, s * off)))
+      const sound = banks(k).every(built) && ends.every(q => g.read(site.sea, q) > 8) && crossings(ends, c.line).length === 1
       return sound && site.rivers.every(o => o === c || (ends.every(q => lineDistance(q, o.line) > o.width / 2 + 3) && !crossings(ends, o.line).length)) ? ends : null
     }
     const near = (p: Pt) => pts.reduce((b, q, k) => (dist(q, p) < dist(pts[b]!, p) ? k : b), 0), taken = [...roads.map(r => r.line), ...ways.map(w => w.line)].flatMap(l => crossings(l, c.line)).map(h => near(h.at))
-    const lay = (k: number) => { const line = over(k); if (line) { roads.push({ kind: 'street', line }); taken.push(k) } }
+    return { c, pts, banks, over, near, taken, lay: (k: number) => { const line = over(k); if (line) { roads.push({ kind: 'street', line }); taken.push(k) } } }
+  })
+  for (const { c, pts, over, near, taken, lay } of spans) {
     for (const b of bridges) { const k = near(b.at); if (dist(pts[k]!, b.at) < c.width / 2 + 30 && !taken.some(t => Math.abs(t - k) * STEP < 25)) lay(k) }
     if (c.given) continue
-    const free = pts.map((_, k) => over(k) !== null)
+    const free = pts.map((_, k) => over(k) !== null), led = drawn.some(l => crossings(l, c.line).length > 0), every = own ?? (led ? SPARSE : EVERY)
     for (let a = 0; a < pts.length; a++) {
       if (!free[a]) continue
       let b = a
       while (free[b + 1]) b++
       // Bridges that are there already part the stretch, and every gap gets its share.
       const stops = taken.filter(k => k >= a - 8 && k <= b + 8).sort((x, y) => x - y), put = (from: number, to: number, n: number, first: number, all: number) => { for (let j = 0; j < n; j++) { const k = Math.round(from + ((to - from) * (j + first)) / all); if (free[k]) lay(k) } }
-      const share = (from: number, to: number) => (Math.abs(to - from) * STEP) / EVERY
-      if (!stops.length) { const n = Math.max(1, Math.round(share(a, b))); put(a, b, n, 0.5, n) } else {
+      const share = (from: number, to: number) => (Math.abs(to - from) * STEP) / every
+      if (!stops.length) { const n = Math.max(taken.length ? 0 : 1, Math.round(share(a, b))); put(a, b, n, 0.5, n) } else {
         for (let j = 0; j + 1 < stops.length; j++) { const n = Math.round(share(stops[j]!, stops[j + 1]!)) - 1; put(stops[j]!, stops[j + 1]!, n, 1, n + 1) }
         for (const [from, to] of [[stops[0]!, a], [stops.at(-1)!, b]] as const) { const n = Math.round(share(from, to) - 0.2); put(from, to, n, 1, n + 0.5) }
       }
+      a = b
+    }
+  }
+  // Every island of the town can be reached from the market: where a bridge is missing, one more stands in the middle of its bank.
+  const isles = site.plots.map(o => grow(o, 1)), group = isles.map((_, i) => i), root = (i: number): number => (group[i] === i ? i : root(group[i]!)), isleOf = (p: Pt) => isles.findIndex(o => inShape(p, o))
+  const sides = ({ banks }: (typeof spans)[number], k: number) => { const [a, b] = banks(k).map(isleOf) as [number, number]; return a >= 0 && b >= 0 ? [root(a), root(b)] as const : null }
+  for (const s of spans) for (const k of s.taken) { const ab = sides(s, k); if (ab) group[ab[0]] = ab[1] }
+  for (const s of spans.filter(s => !s.c.given)) {
+    for (let a = 0; a < s.pts.length; a++) {
+      const ab = s.over(a) && sides(s, a)
+      if (!ab || ab[0] === ab[1]) continue
+      let b = a
+      while (b + 1 < s.pts.length && s.over(b + 1) && sides(s, b + 1)?.join() === ab.join()) b++
+      s.lay((a + b) >> 1)
+      group[ab[0]] = ab[1]
       a = b
     }
   }
