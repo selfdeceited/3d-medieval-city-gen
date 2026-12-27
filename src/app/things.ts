@@ -58,13 +58,13 @@ export class Things {
   }
 
   /** What a kind is drawn with. An own model that was changed is another one. */
-  private keyOf(t: PlacedThing): string {
+  keyOf(t: PlacedThing): string {
     const { variants = 1, model } = thing(t.kind)
     if (!model) return `${t.kind} ${t.v % variants}`
     if (!this.versions.has(model)) this.versions.set(model, this.version++)
     return `${t.kind} ${this.versions.get(model)}`
   }
-  private shapesOf(key: string): { shape: THREE.BufferGeometry; material: THREE.Material }[] {
+  shapesOf(key: string): { shape: THREE.BufferGeometry; material: THREE.Material }[] {
     let all = this.models.get(key)
     if (!all) {
       const [kind, variant] = key.split(' ') as [ThingKind, string], { model } = thing(kind)

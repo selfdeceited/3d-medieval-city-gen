@@ -1,8 +1,10 @@
+import type { PartGroup } from '../build/environment/index.ts'
 import type { HouseFact } from '../build/buildings/house.ts'
 import type { CityMeshes } from '../build/result.ts'
 import type { BuildingRole } from '../core/city.ts'
 import type { Edits } from '../core/edits.ts'
 import type { Box, Pt, Ring } from '../core/geom.ts'
+import type { HallShape } from '../core/halls.ts'
 import type { GroundGrid } from '../core/ground.ts'
 import type { MeshPart } from '../core/mesh.ts'
 import type { StyleOptions } from '../core/options.ts'
@@ -29,6 +31,8 @@ export interface CityInfo {
   radius: number
   roadWidth: number
   citadel: boolean
+  /** It has drawbridges, and chains across a harbour. */
+  watch: { bridges: boolean; chains: boolean }
   /** The map names its side streets, so steep ones can have steps. */
   lanes: boolean
   /** Open water with tides, and any water at all. */
@@ -41,6 +45,8 @@ export interface CityInfo {
   lanterns: { x: number; y: number; z: number }[]
   /** Places besides buildings that can be clicked: piers, squares, gates and parks. */
   spots: { key: string; ring: Ring }[]
+  /** Big buildings of the plan with the looks that it gave them. */
+  halls: { ring: Ring; form: HallShape['form']; name?: string }[]
   /** Houses, streets, walls and water of the map itself, without the changes of the user. */
   land: Terrain & { fences: readonly (readonly Pt[])[]; /** Main roads come first in `streets`. */ main: number }
 }
@@ -57,6 +63,8 @@ export type Request =
   | { type: 'load'; id: number; name: string; text: string }
   /** `fresh` asks for everything, even when only edits differ from the last build; `tiled` says that the scene has the paving tiles. */
   | { type: 'build'; id: number; options: StyleOptions; edits: Edits; paint: boolean; fresh: boolean; tiled: boolean }
+  /** The models of the last build but the houses, sorted for a file. */
+  | { type: 'groups'; id: number }
 
 export type Response =
   | { type: 'loaded'; id: number; info: CityInfo; grid: Omit<GroundGrid, 'shore'> }
@@ -65,5 +73,6 @@ export type Response =
   | { type: 'patched'; id: number; cells: string[]; houses: MeshPart[]; facts: Map<number, HouseFact>; ms: number }
   /** Ends every build; null when nothing about the things changed. */
   | { type: 'things'; id: number; things: { list: PlacedThing[]; goals: Goal[] } | null; ms: number }
+  | { type: 'groups'; id: number; groups: { group: PartGroup; parts: MeshPart[] }[] }
   /** Ends a build or a load that went wrong. */
   | { type: 'failed'; id: number; message: string }

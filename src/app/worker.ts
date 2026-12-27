@@ -1,4 +1,4 @@
-import { buildCity, patchCity, type Built } from '../build/index.ts'
+import { buildCity, groupsOf, patchCity, type Built } from '../build/index.ts'
 import { doorEdge } from '../build/buildings/house.ts'
 import { tidy } from '../build/buildings/plan.ts'
 import { ThingLayer, trunksOf, Ways } from '../build/things/lay.ts'
@@ -33,7 +33,10 @@ self.onmessage = async (e: MessageEvent<Request>) => {
   try {
     if (m.type === 'helpers') { [first, second, painter] = m.ports.map(helper) as [Ask, Ask, Ask]; tiles = second<Uint8Array>({ type: 'tiles' }) }
     else if (m.type === 'load') load(m.id, m.name, m.text)
-    else await build(m)
+    else if (m.type === 'groups') {
+      const groups = current?.last ? groupsOf(current.city, current.last) : []
+      send({ type: 'groups', id: m.id, groups }, groups.flatMap(g => ship(g.parts)))
+    } else await build(m)
   } catch (error) {
     if (!(error instanceof CityFormatError)) console.error(error)
     if (m.type !== 'helpers') send({ type: 'failed', id: m.id, message: error instanceof CityFormatError ? error.message : `Не удалось построить город: ${(error as Error).message}` })
@@ -52,9 +55,10 @@ function load(id: number, name: string, text: string): void {
     type: 'loaded', id, grid: shape,
     info: {
       name, buildings: city.houses.length, districts: city.districts.map(d => ({ name: d.name, ward: d.ward ?? 'plain' })), extent: city.extent,
-      centre: city.centre, radius: reach[Math.floor(reach.length * 0.95)]! + 20, roadWidth: city.roadWidth, citadel: city.citadel !== null, lanes: !!city.given, sea: city.water.length > 0, wet: city.water.length > 0 || city.rivers.length > 0, flow,
+      centre: city.centre, radius: reach[Math.floor(reach.length * 0.95)]! + 20, roadWidth: city.roadWidth, citadel: city.citadel !== null, watch: { bridges: city.bridges.some(b => b.kind === 'draw'), chains: !!city.given?.chains?.length }, lanes: !!city.given, sea: city.water.length > 0, wet: city.water.length > 0 || city.rivers.length > 0, flow,
       plots: current.plots,
       spots: spotsOf(city),
+      halls: (city.given?.built ?? []).map(({ ring, form, name }) => ({ ring, form, ...(name ? { name } : {}) })),
       land: {
         houses: city.houses.map(({ ring, role }) => ({ ring, role })), towers: towersOf(city), box: city.extent,
         streets: [...city.roads, ...(city.given?.lanes ?? [])], main: city.roads.length, rivers: city.rivers, water: city.water, bridges: city.bridges.map(b => ({ pts: b.path, width: b.width })), citadel: city.citadel,
@@ -94,9 +98,9 @@ async function build(m: Extract<Request, { type: 'build' }>): Promise<void> {
 }
 
 async function buildModels({ id, options, edits, paint, fresh, tiled }: Extract<Request, { type: 'build' }>, mine: Current): Promise<void> {
-  const start = performance.now(), key = edits.streets || edits.site ? JSON.stringify([edits.streets, edits.site]) : ''
+  const start = performance.now(), key = edits.streets || edits.site || edits.halls ? JSON.stringify([edits.streets, edits.site, edits.halls]) : ''
   if (key !== mine.relaid) {
-    const { ways } = mine.city.given?.lanes ? { ways: mine.city.given.lanes } : { ways: mine.city.own }, built = mine.city.buildings, city = relaid(mine.base, edits.streets, edits.site)
+    const { ways } = mine.city.given?.lanes ? { ways: mine.city.given.lanes } : { ways: mine.city.own }, built = mine.city.buildings, city = relaid(mine.base, edits.streets, edits.site, edits.halls)
     Object.assign(mine, { city, plots: plotsOf(city), relaid: key, last: null, layer: null, guide: null, layerKey: '', laid: '' })
     // Stairs alone change nothing in the masks.
     if (JSON.stringify(ways) !== JSON.stringify(city.given?.lanes ?? city.own) || built.length !== city.buildings.length || built.some((r, i) => r !== city.buildings[i])) mine.masks = masksOf(city, mine.grid)
@@ -111,16 +115,16 @@ async function buildModels({ id, options, edits, paint, fresh, tiled }: Extract<
   }
   // The ground is painted beside the building of houses.
   const { shore: _, ...frame } = grid, painted = paint ? painter<GroundMaps>({ type: 'paint', city, grid: frame, options }) : null
-  const { houses, parts, trees, facts, built } = buildCity(city, grid, options, edits), maps = await painted
+  const { houses, parts, trees, wheels, facts, built } = buildCity(city, grid, options, edits), maps = await painted
   mine.last = built
   mine.trunks = trunksOf(trees)
   // The ground stays here for later edits, so the scene gets a copy.
-  const heights = built.ground.heights.slice(), transfer: Transferable[] = [heights.buffer, ...trees.map(t => t.data.buffer), ...ship(houses), ...ship(parts)]
+  const heights = built.ground.heights.slice(), transfer: Transferable[] = [heights.buffer, ...trees.map(t => t.data.buffer), ...ship(houses), ...ship(parts), ...wheels.flatMap(w => ship(w.parts))]
   if (maps) transfer.push(maps.town, maps.all)
   const pair = fresh ? await masks : null
   const roads = pair && { tiles: tiled ? null : await tiles, town: pair[0], all: pair[1] }
   const flights = stairsOf(city, (x, y) => built.ground.height(x, y), options.roads.stairs)
-  send({ type: 'built', id, meshes: { houses, parts, trees }, heights, pools: built.ground.pools, reaches: built.ground.cuts?.reaches ?? [], quarries: built.ground.cuts?.quarries ?? [], maps, roads, facts, plots: mine.plots, flights, ms: performance.now() - start }, transfer)
+  send({ type: 'built', id, meshes: { houses, parts, trees, wheels }, heights, pools: built.ground.pools, reaches: built.ground.cuts?.reaches ?? [], quarries: built.ground.cuts?.quarries ?? [], maps, roads, facts, plots: mine.plots, flights, ms: performance.now() - start }, transfer)
 }
 
 /** Things for the current look of the city; null when they stay as they are. */

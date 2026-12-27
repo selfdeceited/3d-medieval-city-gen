@@ -6,6 +6,7 @@ import { GROUP_TITLES, isLandmark, KINDS, type Kind, type KindGroup } from '../c
 import { el, factor, Form, plural, share, type Control } from './form.ts'
 import type { CityInfo } from './protocol.ts'
 import { degree } from './panel.ts'
+import { formsFor, titleOf, type HallShape } from '../core/halls.ts'
 import { placeTitle } from '../core/things.ts'
 import type { ThingList } from './thingList.ts'
 import { WARDS } from '../core/wards.ts'
@@ -56,7 +57,11 @@ export class Card {
   private readonly tabRow: HTMLElement
   private readonly goHome: HTMLButtonElement
   private readonly goRow: HTMLElement
+  private readonly look = el('select', { id: 'hall-form' })
+  private readonly plain = el('button', { type: 'button', className: 'reset', onclick: () => this.reform(undefined) }, 'Вернуть вид с плана')
   private tab = 0
+  /** Selected big building of the plan. */
+  hall: number | null = null
   /** Selected building. */
   id: number | null = null
   /** Selected place on the map; for a building the same building. */
@@ -84,7 +89,9 @@ export class Card {
       el('div', { className: 'page' }, this.goRow, ...HOUSE.flatMap(c => { const row = house.control(c); this.rows.set(c.path, row); return c.path === 'kind' ? [row, this.ownRow] : [row] }), this.note, this.resets[0]!),
       el('div', { className: 'page' }, el('p', { className: 'note' }, 'Действует на все здания квартала, кроме изменённых отдельно.'), ...DISTRICT.map(c => district.control(c)), this.resets[1]!),
       source.things.root,
+      el('div', { className: 'page' }, el('label', { className: 'choice' }, 'Вид здания', this.look), el('p', { className: 'note' }, 'Участок, название и место задаются на странице плана. В списке виды, которым хватает участка.'), this.plain),
     ]
+    this.look.onchange = () => this.reform(this.look.value as HallShape['form'])
     this.own.onchange = () => this.change('houses', String(this.id), 'model', this.own.value || undefined)
     this.tabs = ['Здание', 'Квартал', 'Предметы'].map((t, i) => el('button', { type: 'button', onclick: () => { this.tab = i; this.refresh() } }, t))
     this.tabRow = el('div', { className: 'tabs', role: 'group', ariaLabel: 'Что менять' }, ...this.tabs)
@@ -97,16 +104,30 @@ export class Card {
   open(id: number, things = false): void { if (things) this.tab = 2; this.id = id; this.show(`h${id}`) }
   /** Card of a place without a building. */
   openPlace(key: string): void { this.id = null; this.show(key) }
-  private show(key: string): void { this.spot = key; this.refresh(); this.root.hidden = false }
+  /** Card of a big building of the plan. */
+  openHall(i: number): void { this.close(); this.hall = i; this.refresh(); this.root.hidden = false }
+  private show(key: string): void { this.hall = null; this.spot = key; this.refresh(); this.root.hidden = false }
   close(): void {
-    if (this.spot === null) return
-    this.id = this.spot = null
+    if (this.spot === null && this.hall === null) return
+    this.id = this.spot = this.hall = null
     this.source.things.leave()
     this.root.hidden = true
     this.source.closed()
   }
 
   refresh(): void {
+    if (this.hall !== null) {
+      const h = this.source.info()?.halls[this.hall], form = this.source.edits().halls?.[this.hall]
+      if (!h) { this.close(); return }
+      this.title.textContent = h.name ?? titleOf(form ?? h.form)
+      this.place.textContent = titleOf(form ?? h.form)
+      this.tabRow.hidden = true
+      this.pages.forEach((p, i) => { p.hidden = i !== 3 })
+      if (document.activeElement !== this.look || !this.look.options.length) this.look.replaceChildren(...formsFor(h.ring).map(([k, t]) => el('option', { value: k }, t)))
+      this.look.value = form ?? h.form
+      this.plain.disabled = !form
+      return
+    }
     if (this.spot === null) return
     if (this.id !== null && this.source.info()?.plots[this.id]?.gone) { this.close(); return }
     this.source.things.show(this.spot)
@@ -145,6 +166,11 @@ export class Card {
   private change(level: 'houses' | 'districts', id: string, field: string, value: unknown): void {
     const e = this.source.edits()
     this.source.change(level === 'houses' ? { ...e, houses: edited(e.houses, id, field as keyof HouseEdit, value) } : { ...e, districts: edited(e.districts, id, field as keyof DistrictEdit, value) })
+    this.refresh()
+  }
+  private reform(form: HallShape['form'] | undefined): void {
+    const e = this.source.edits(), { [this.hall!]: _, ...rest } = e.halls ?? {}, { halls: _h, ...others } = e, halls = form && form !== this.source.info()!.halls[this.hall!]!.form ? { ...rest, [this.hall!]: form } : rest
+    this.source.change(Object.keys(halls).length ? { ...others, halls } : others)
     this.refresh()
   }
   private drop(level: 'houses' | 'districts', id: string): void {

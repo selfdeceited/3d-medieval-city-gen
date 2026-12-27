@@ -121,6 +121,9 @@ export class Terrain {
     this.around.map = maps.all
   }
 
+  /** Its meshes by what they are, for a file; `side` is the cut edge of the slab. */
+  get parts(): { mesh: THREE.Mesh; part: 'town' | 'all' | 'side' | 'water' }[] { return (this.group.children as THREE.Mesh[]).map(mesh => ({ mesh, part: this.water.includes(mesh) ? 'water' : mesh.material === this.town ? 'town' : mesh.material === this.around ? 'all' : 'side' })) }
+
   get materials(): THREE.Material[] { return [this.town, this.around] }
 
   dispose(): void {

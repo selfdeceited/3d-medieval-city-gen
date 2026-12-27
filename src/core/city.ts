@@ -172,6 +172,8 @@ export interface Bridge {
   width: number
   /** `draw`: over a ditch, with a leaf that is pulled up; the path begins outside. */
   kind: 'road' | 'foot' | 'draw'
+  /** Written on boards at both ends. */
+  name?: string
 }
 
 export interface City extends RawCity {

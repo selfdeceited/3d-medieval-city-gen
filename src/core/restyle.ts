@@ -1,4 +1,5 @@
 import { edited, modelUses, type DistrictEdit, type Edits, type HouseEdit } from './edits.ts'
+import { formsFor, titleOf, type HallShape } from './halls.ts'
 import { landHeight, LIMITS, NATURAL, PRESETS, type LandShape, type Paving, type StyleOptions } from './options.ts'
 import { cleanEdits, cleanOptions, ENUMS } from './project.ts'
 import { MOST_MODELS, type Model } from './models.ts'
@@ -15,6 +16,8 @@ export interface Restyle {
   options?: Record<string, unknown>
   districts?: { district: number; set: Record<string, unknown> | null }[]
   houses?: { house: number; set: Record<string, unknown> | null }[]
+  /** Ready looks of the big buildings of the plan; null gives back the one that the plan chose. */
+  halls?: { hall: number; form: string | null }[]
   things?: ThingChange[]
   /** An own model instead of an ordinary thing everywhere; null gives the ordinary one back. */
   swaps?: { kind: string; model: string | null }[]
@@ -53,8 +56,9 @@ export type ThingChange =
   | { do: 'reset'; place: string }
 
 /** What the open city is made of, so that a change cannot name something that is not there. */
-export interface Scope { radius: number; houses: number; districts: number; /** Things that stand at a place now. */ thingsOf: (place: string) => readonly Thing[]; /** Why a thing cannot stand here, or null. */ blocked: (kind: string, at: readonly [number, number]) => string | null; /** The map as it was opened, with its streets, walls and water. */ terrain?: () => Terrain; /** Height of the land now. */ height?: (x: number, y: number) => number; /** Stairs that stand now. */ flights?: () => readonly Flight[] }
+export interface Scope { radius: number; houses: number; districts: number; /** Things that stand at a place now. */ thingsOf: (place: string) => readonly Thing[]; halls?: readonly HallShapeOf[]; /** Why a thing cannot stand here, or null. */ blocked: (kind: string, at: readonly [number, number]) => string | null; /** The map as it was opened, with its streets, walls and water. */ terrain?: () => Terrain; /** Height of the land now. */ height?: (x: number, y: number) => number; /** Stairs that stand now. */ flights?: () => readonly Flight[] }
 
+type HallShapeOf = Omit<HallShape, 'seed'>
 export class RestyleError extends Error {}
 
 const leaves = (v: unknown, path = ''): [string, unknown][] => (typeof v === 'object' && v !== null && !Array.isArray(v) ? Object.entries(v).flatMap(([k, x]) => leaves(x, path ? `${path}.${k}` : k)) : [[path, v]])
@@ -85,7 +89,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const show = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v))
 
 /** What a preset decides; the rest belongs to the user. */
-export const withPreset = (p: StyleOptions, now: StyleOptions): StyleOptions => structuredClone({ ...p, seed: now.seed, things: now.things, land: now.land, night: now.night, weather: now.weather, water: now.water, fantasy: now.fantasy })
+export const withPreset = (p: StyleOptions, now: StyleOptions): StyleOptions => structuredClone({ ...p, seed: now.seed, things: now.things, land: now.land, night: now.night, watch: now.watch, weather: now.weather, water: now.water, fantasy: now.fantasy })
 
 /** Makes the whole change or none of it. Files are read leniently; here a value that does not fit is an error with a reason. */
 export function restyle(now: Look, c: Restyle, city: Scope): Look & { said: string[] } {
@@ -140,6 +144,15 @@ function change(now: Look, c: Restyle, city: Scope): Look & { said: string[] } {
   }
   for (const { district, set } of c.districts ?? []) alter('districts', district, set)
   for (const { house, set } of c.houses ?? []) alter('houses', house, set)
+  for (const { hall, form } of c.halls ?? []) {
+    const h = city.halls?.[hall], all = { ...edits.halls }
+    if (!h) throw new RestyleError(`Большого здания ${hall} нет. ${city.halls?.length ? `Номера от 0 до ${city.halls.length - 1} даёт editor_state.` : 'В этом городе их нет вовсе.'}`)
+    const fits = formsFor(h.ring), one = fits.find(([k]) => k === form), name = h.name ?? titleOf(h.form)
+    if (form !== null && !one) throw new RestyleError(`«${name}»: вид «${form}» не подходит. На этом участке можно: ${fits.map(([k]) => k).join(', ')}.`)
+    if (one && one[0] !== h.form) all[hall] = one[0]; else delete all[hall]
+    edits = { ...edits, halls: all }
+    said.push(`«${name}»: ${one ? one[1].toLowerCase() : `снова ${titleOf(h.form).toLowerCase()}`}`)
+  }
   for (const t of c.things ?? []) {
     const place = ('place' in t ? t.place : undefined) ?? FREE_PLACE
     if (!isPlace(place)) throw new RestyleError(`Места предметов «${place}» нет. У дома 12 это h12.`)
@@ -178,8 +191,8 @@ function change(now: Look, c: Restyle, city: Scope): Look & { said: string[] } {
   const uses = modelUses(edits), models = Object.fromEntries(Object.entries(offered).filter(([id]) => uses.has(id) || (now.edits.models && Object.hasOwn(now.edits.models, id))))
   for (const [id, m] of Object.entries(c.models ?? {})) { const was = now.edits.models?.[id]; if (was && JSON.stringify(was) !== JSON.stringify(m)) said.push(`своя модель «${m.title}» обновлена везде, где стоит`) }
   if (Object.keys(models).length > MOST_MODELS) throw new RestyleError(`Больше ${MOST_MODELS} своих моделей в одном городе не бывает.`)
-  const { models: _m, swaps: _s, ...rest } = edits
-  edits = { ...rest, ...(Object.keys(models).length ? { models } : {}), ...(Object.keys(edits.swaps ?? {}).length ? { swaps: edits.swaps! } : {}) }
+  const { models: _m, swaps: _s, halls: _h, ...rest } = edits
+  edits = { ...rest, ...(Object.keys(models).length ? { models } : {}), ...(Object.keys(edits.swaps ?? {}).length ? { swaps: edits.swaps! } : {}), ...(Object.keys(edits.halls ?? {}).length ? { halls: edits.halls! } : {}) }
   if (!said.length) throw new RestyleError('Не сказано, что менять.')
   return { options, edits, said }
 }

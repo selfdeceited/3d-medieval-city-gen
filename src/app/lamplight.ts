@@ -69,6 +69,8 @@ export class Lamplight {
   }
 
   /** 0 = lamps are out. */
+  /** Strength of the light in all materials. */
+  get lit(): { value: number } { return this.shared.lampOn }
   set power(v: number) { this.shared.lampOn.value = this.target ? v * 13 : 0 }
 
   /** Lets lamps shine on everything made of this material. */

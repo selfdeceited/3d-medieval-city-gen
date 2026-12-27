@@ -101,6 +101,7 @@ export const lookChange = {
   options: z.record(z.string(), z.unknown()).optional().describe('Settings of the whole city by path, for example {"weather.kind": "rain", "buildings.roofPitch": 52}. editor_state with options: true lists them all with limits'),
   districts: z.array(z.strictObject({ district: z.int().min(-1).describe('Number from editor_state; -1 is the land outside'), set: loose(districtSet).nullable().describe('null drops all changes of the district') })).max(80).optional(),
   houses: z.array(z.strictObject({ house: z.int().min(0).describe('Number from find_buildings'), set: loose(houseSet).nullable().describe('null drops all changes of the house') })).max(200).optional(),
+  halls: z.array(z.strictObject({ hall: z.int().min(0).describe('Number from editor_state'), form: hallForm.nullable().describe('Ready look; null gives back the one of the plan') })).max(40).optional().describe('Big buildings of a town of the plan (palace, town hall, monastery) with another ready look on the same ground'),
   things: z.array(z.discriminatedUnion('do', [
     z.strictObject({ do: z.literal('add'), kind: thingKind, at: point, turn: z.number().optional().describe('Where its front looks, degrees from east to north. Leave it out for an own building: it then faces the nearest street'), place: z.string().optional().describe('h12 for the yard of house 12') }),
     z.strictObject({ do: z.literal('clear'), place: z.string(), kind: thingKind.optional() }),

@@ -1,6 +1,6 @@
 import type { City } from '../../core/city.ts'
 import type { Ground } from '../../core/ground.ts'
-import type { MeshSink } from '../../core/mesh.ts'
+import { MeshSink } from '../../core/mesh.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import type { TreeBatch } from '../result.ts'
 import { buildBridges } from './bridges.ts'
@@ -19,21 +19,24 @@ import { plantTrees } from './trees.ts'
 import { buildWalls } from './walls.ts'
 import { buildWonders } from './wonders.ts'
 
-export function buildEnvironment(city: City, ground: Ground, options: StyleOptions, sink: MeshSink): TreeBatch[] {
-  const obstacles = obstaclesOf(city)
-  buildWalls(city, ground, options, sink)
-  buildFences(city, ground, options, sink)
-  buildBridges(city, ground, options, sink)
-  buildMoats(city, ground, options, sink)
-  buildCauseways(city, ground, options, sink)
-  buildQuays(city, ground, options, sink)
-  buildMoles(city, ground, options, sink)
-  buildPort(city, ground, options, sink)
-  buildMills(city, ground, options, sink)
-  buildQuarries(city, ground, options, sink)
-  buildPiers(city, ground, options, sink)
-  buildStairs(city, ground, options, sink)
-  buildProps(city, ground, options, sink)
-  const { trees, posts } = buildWonders(city, ground, options, sink, obstacles)
+/** Parts of a city as a program that opens its model lists them. */
+export type PartGroup = 'landmarks' | 'fortifications' | 'fences' | 'bridges' | 'waterfront' | 'mills' | 'quarries' | 'streets' | 'props' | 'wonders'
+
+export function buildEnvironment(city: City, ground: Ground, options: StyleOptions, to: MeshSink | ((group: PartGroup) => MeshSink)): TreeBatch[] {
+  const obstacles = obstaclesOf(city), sink = to instanceof MeshSink ? () => to : to
+  buildWalls(city, ground, options, sink('fortifications'))
+  buildFences(city, ground, options, sink('fences'))
+  buildBridges(city, ground, options, sink('bridges'))
+  buildMoats(city, ground, options, sink('fortifications'))
+  buildCauseways(city, ground, options, sink('streets'))
+  buildQuays(city, ground, options, sink('waterfront'))
+  buildMoles(city, ground, options, sink('waterfront'))
+  buildPort(city, ground, options, sink('waterfront'))
+  buildMills(city, ground, options, sink('mills'))
+  buildQuarries(city, ground, options, sink('quarries'))
+  buildPiers(city, ground, options, sink('waterfront'))
+  buildStairs(city, ground, options, sink('streets'))
+  buildProps(city, ground, options, sink('props'))
+  const { trees, posts } = buildWonders(city, ground, options, sink('wonders'), obstacles)
   return [...plantTrees(city, ground, options, obstacles, posts), ...trees]
 }

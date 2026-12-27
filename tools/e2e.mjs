@@ -2,6 +2,7 @@
 // ONLY=fantasy,land runs the named scenarios. --live also asks the real MFCG page for one small city.
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
+import validator from 'gltf-validator'
 import { chromium } from 'playwright-core'
 
 const live = process.argv.includes('--live'), out = process.argv.slice(2).find(a => !a.startsWith('--')) ?? 'artifacts/e2e', base = process.env.APP_URL ?? 'http://127.0.0.1:5173/'
@@ -865,6 +866,28 @@ await Promise.all([
     check('and a monastery', await page.locator('#one .abbey').count() > 0)
     await page.goto(`${base}plan.html?site=bay&population=10000&epochs=1&seed=1006`); await ready()
     check('an address from before keeps its town', await page.locator('#one .embankment').count() + await page.locator('#one .dock').count() + await page.locator('#one .abbey').count() === 0)
+  }),
+  scenario('model file', async ({ page, built, rebuilt }) => {
+    const brief = { site: 'plain', relief: 'flat', epochs: 1, population: 2500, walls: 'none', castle: false, harbour: false, seed: 5, facing: 'n', seas: [[[-4000, 150], [4000, 150], [4000, 4000], [-4000, 4000]]], forts: [{ at: [190, 230], radius: 18 }], chains: [[[60, 145], [190, 230]]], halls: [{ at: [-40, 40], size: [40, 44], name: 'Старый двор' }] }
+    await page.goto(`${base}?graphics=simple&t=1#${new URLSearchParams({ plan: JSON.stringify(brief), name: 'Проба' })}`); await built()
+    const seen = text => page.locator('#panel label', { hasText: text }).evaluate(e => !e.closest('[hidden]:not(.part, .page)'))
+    check('the watch has a switch for the chain, and none for bridges that are not there', await seen('Цепь у входа') && !await seen('Подъёмные мосты'))
+    await rebuilt(() => page.locator('#panel label', { hasText: 'Цепь у входа' }).locator('input').evaluate(e => e.click()))
+    check('the chain is let down', await page.evaluate(() => window.engine.options.watch.chains === false))
+    const spot = await page.evaluate(async () => { const s = window.scene, V = (x, y, z) => s.controls.target.clone().set(x, z + s.ground(x, y), -y); s.lookFrom(V(-85, -30, 45), V(-40, 40, 4), false); await new Promise(ok => setTimeout(ok, 500)); return s.project([-40, 58, s.ground(-40, 58) + 9]) })
+    await page.mouse.click(...spot); await page.waitForSelector('#hall-form')
+    check('a click on a big building opens its card', (await page.textContent('#card')).includes('Старый двор') && await page.inputValue('#hall-form') === 'palace')
+    await rebuilt(() => page.selectOption('#hall-form', 'arsenal'))
+    check('another look is chosen on the spot', await page.evaluate(() => window.engine.edits.halls?.[0]) === 'arsenal')
+    await page.screenshot({ path: `${out}/hall-look.png` })
+    await rebuilt(() => page.click('#card button:has-text("Вернуть вид с плана")'))
+    check('and given back', await page.evaluate(() => window.engine.edits.halls) === undefined)
+    const [file] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click('#export')])
+    await file.saveAs(`${out}/city.glb`)
+    const bytes = new Uint8Array(await readFile(`${out}/city.glb`)), { issues } = await validator.validateBytes(bytes, { ignoredIssues: ['MESH_PRIMITIVE_GENERATED_TANGENT_SPACE'] }), json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + new DataView(bytes.buffer).getUint32(12, true)))), groups = json.nodes.find(n => n.name === 'city').children.map(i => json.nodes[i].name)
+    check('the city is saved as a sound GLB', file.suggestedFilename() === 'Проба.glb' && issues.numErrors === 0 && issues.numWarnings === 0, JSON.stringify(issues.messages.slice(0, 3)))
+    check('with its parts in named groups', ['buildings', 'landmarks', 'waterfront', 'trees', 'things', 'ground', 'water'].every(g => groups.includes(g)), groups.join())
+    await rm(`${out}/city.glb`)
   }),
   scenario('own city', async ({ page, name, rebuilt, built }) => {
     const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 })

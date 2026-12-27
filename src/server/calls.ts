@@ -48,7 +48,7 @@ export function briefOf(name: string, input: unknown): string {
         word(a.preset) && `стиль: ${PRESETS.find(p => p.id === a.preset)?.title ?? word(a.preset)}`, ...(isObject(a.options) ? [pairs(a.options)] : []),
         ...list(a.streets).map(s => (s.do === 'raze' ? `снести дом #${word(s.house)}` : s.do === 'rebuild' ? `вернуть дом #${word(s.house)}` : STREETS[word(s.do)] ?? '')),
         ...list(a.site).map(s => (s.do === 'move' ? `${s.to || s.by ? 'передвинуть' : 'повернуть'} дом #${word(s.house)}` : s.do === 'unmove' ? `вернуть дом #${word(s.house)} на место` : s.do === 'land' ? `${LANDS[word(s.how)] ?? word(s.how)} землю${s.by === undefined ? '' : ` на ${word(s.by)} м`}` : s.do === 'unland' ? 'вернуть землю' : s.do === 'raze_tower' ? 'убрать башню' : s.do === 'rebuild_tower' ? 'вернуть башню' : '')),
-        ...list(a.districts).map(d => `район ${word(d.district)}: ${pairs(d.set)}`), ...list(a.houses).map(h => `дом #${word(h.house)}: ${pairs(h.set)}`),
+        ...list(a.districts).map(d => `район ${word(d.district)}: ${pairs(d.set)}`), ...list(a.houses).map(h => `дом #${word(h.house)}: ${pairs(h.set)}`), ...list(a.halls).map(h => `большое здание ${word(h.hall)}: ${word(h.form) || 'как на плане'}`),
         ...list(a.swaps).map(s => (s.model ? `${word(s.kind)} → ${word(s.model)}` : `обычный предмет: ${word(s.kind)}`)), ...(Array.isArray(a.drop) ? a.drop.map(id => `убрать модель ${word(id)}`) : []),
         ...list(a.things).map(t => (t.do === 'add' ? `поставить: ${word(t.kind).replace(/^own:/, '')}` : `предметы в ${word(t.place)}`)), a.hour === undefined ? '' : `${word(a.hour)} ч`,
       ])

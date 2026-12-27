@@ -8,7 +8,7 @@ import type { Kind } from '../core/trades.ts'
 import type { HouseFact } from './buildings/house.ts'
 import { buildHalls } from './buildings/halls.ts'
 import { buildBuildings } from './buildings/index.ts'
-import { buildEnvironment } from './environment/index.ts'
+import { buildEnvironment, type PartGroup } from './environment/index.ts'
 import type { CityMeshes } from './result.ts'
 
 /** What an edit needs to know about the city it changes. */
@@ -20,7 +20,15 @@ export function buildCity(city: City, grid: GroundGrid, options: StyleOptions, e
   const facts = buildBuildings(city, ground, options, houses, { edits, kinds })
   buildHalls(city, ground, options, rest)
   const trees = buildEnvironment(city, ground, options, rest)
-  return { houses: houses.finish(), parts: rest.finish(), trees, facts, built: { ground, options, edits, kinds } }
+  return { houses: houses.finish(), parts: rest.finish(), trees, wheels: rest.wheels, facts, built: { ground, options, edits, kinds } }
+}
+
+/** Everything but the houses once more, sorted by what it is. */
+export function groupsOf(city: City, { ground, options }: Built): { group: PartGroup; parts: MeshPart[] }[] {
+  const sinks = new Map<PartGroup, MeshSink>(), to = (group: PartGroup) => { let s = sinks.get(group); if (!s) sinks.set(group, (s = new MeshSink())); return s }
+  buildHalls(city, ground, options, to('landmarks'))
+  buildEnvironment(city, ground, options, to)
+  return [...sinks].map(([group, s]) => ({ group, parts: s.finish() })).filter(g => g.parts.length)
 }
 
 export interface Patch { cells: string[]; houses: MeshPart[]; facts: Map<number, HouseFact>; built: Built }

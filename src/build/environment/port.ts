@@ -142,6 +142,19 @@ function chain(line: readonly Pt[], towers: readonly boolean[], city: City, grou
   const [s, e] = ends as [typeof ends[0], typeof ends[0]], way = dist(s.from, e.from), low = WATER_LEVEL + 0.95, n = Math.max(12, Math.round(way / 1.15)), rust = mix(IRON, [96, 66, 48], 0.45)
   /** It hangs steeply from its ends and then lies on the floats. */
   const at = (t: number): V3 => { const x = t * way, drop = Math.min(24, way / 2), z = Math.max(low, x < way / 2 ? low + (s.z - low) * Math.max(0, 1 - x / drop) ** 2.2 : low + (e.z - low) * Math.max(0, 1 - (way - x) / drop) ** 2.2); return [s.from[0] + (e.from[0] - s.from[0]) * t, s.from[1] + (e.from[1] - s.from[1]) * t, z] }
+  if (!o.watch.chains) {
+    // Let down, it lies on the bed; only its ends go into the water, and the floats are moored beside one of them.
+    for (const [k, { from, z }] of ends.entries()) {
+      const f = new Frame(from, k ? [-d[0], -d[1]] : d), links = Math.ceil((z - WATER_LEVEL + 1.6) / 0.9), metal = sink.get('metal', 'base', from), hang = (i: number): V3 => [Math.min(1.1, i * 0.4), 0, z - i * 0.9]
+      for (let i = 0; i < links; i++) f.beam(metal, hang(i), hang(i + 1), i % 2 ? 0.44 : 0.15, i % 2 ? 0.15 : 0.44, shade(rust, i % 2 ? 1 : 0.86))
+    }
+    const f = new Frame(s.from, d), wood = sink.get('timber', 'base', s.from), rope = sink.get('timber', 'detail', s.from), rows = Math.min(9, Math.max(2, Math.floor((long - 38) / 13) + 1))
+    let near = 3
+    while (near < long / 2 && ground.height(...f.pt(near, 3)) > WATER_LEVEL - 0.6) near += 1
+    for (let r = 0; r < rows; r++) for (const k of [-0.55, 0, 0.55]) f.beam(wood, [near + 1 + r * 1.9 + k, 0.8, WATER_LEVEL + 0.3], [near + 1 + r * 1.9 + k, 5.6, WATER_LEVEL + 0.3], 0.54, 1, shade(TIMBER, 0.85 + Math.abs(k) * 0.3))
+    f.beam(rope, [0.2, 1, WATER_LEVEL + 1.4], [near + 0.4, 1.6, WATER_LEVEL + 0.85], 0.09, 0.09, [198, 178, 134])
+    return
+  }
   for (let i = 0; i < n; i++) { const p = at(i / n), q = at((i + 1) / n), metal = sink.get('metal', 'base', [p[0], p[1]]); metal.beam(p, q, i % 2 ? 0.44 : 0.15, i % 2 ? 0.15 : 0.44, shade(rust, i % 2 ? 1 : 0.86)) }
   for (let x = 20; x < long - 18; x += 13) { const m = at(x / way), f = new Frame([m[0], m[1]], d), wood = sink.get('timber', 'base', f.at); for (const k of [-0.55, 0, 0.55]) f.beam(wood, [k, -2.4, WATER_LEVEL + 0.3], [k, 2.4, WATER_LEVEL + 0.3], 0.54, 1, shade(TIMBER, 0.85 + Math.abs(k) * 0.3)) }
 }

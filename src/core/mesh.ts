@@ -138,11 +138,16 @@ export interface MeshArrays {
 
 export interface MeshPart extends MeshArrays { material: MaterialId; layer: Layer; cell: string }
 
+/** Something that turns: `at` is on its axle, `axis` lies level. Its parts are drawn around `at`. */
+export interface Wheel { at: V3; axis: Pt; parts: MeshPart[] }
+
 /** Collects geometry of the whole city, split by material, layer and map cell for culling. */
 export class MeshSink {
   private readonly parts: Map<string, { material: MaterialId; layer: Layer; cell: string; buffer: MeshBuffer }>
   private readonly swapped: Partial<Record<MaterialId, MaterialId>>
-  constructor(of?: MeshSink, swapped: Partial<Record<MaterialId, MaterialId>> = {}) { this.parts = of?.parts ?? new Map(); this.swapped = swapped }
+  /** What moves by itself, apart from the rest. */
+  readonly wheels: Wheel[]
+  constructor(of?: MeshSink, swapped: Partial<Record<MaterialId, MaterialId>> = {}) { this.parts = of?.parts ?? new Map(); this.wheels = of?.wheels ?? []; this.swapped = swapped }
 
   /** The same collection, where one material takes the place of another. */
   swap(from: MaterialId, to: MaterialId): MeshSink { return new MeshSink(this, { ...this.swapped, [from]: to }) }

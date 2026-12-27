@@ -110,6 +110,7 @@ export class ThingLayer {
       ...this.decks.map((d, i): [string, Candidate[]] => [`p${i}`, ground.contains(...d.f.pt(d.length, 0)) ? this.pier(d, i) : []]),
       ...city.squares.map((s, i): [string, Candidate[]] => [`s${i}`, this.square(s, i)]),
       ...city.circuits.filter(c => c.role === 'city').flatMap(c => c.gates).map((g, i): [string, Candidate[]] => [`g${i}`, this.gate(g.pos, g.dir, g.roadWidth, i)]),
+      ...this.bridges(),
       ...this.crossings(),
       ...this.promenades(),
       ...this.shores(),
@@ -150,7 +151,7 @@ export class ThingLayer {
         put(place, t)
       }
     }
-    const [near, rest] = [this.open.filter(([p]) => 'psgwe'.includes(p[0]!)), this.open.filter(([p]) => !'psgwe'.includes(p[0]!))]
+    const [near, rest] = [this.open.filter(([p]) => 'psgwet'.includes(p[0]!)), this.open.filter(([p]) => !'psgwet'.includes(p[0]!))]
     for (const [place, items] of near) fill(place, items, amount)
     for (const { h, items } of houses) fill(`h${h.id}`, items, amount * thingsIn(h.district), edits.houses[h.id]?.fantasy ?? edits.districts[h.district]?.fantasy ?? city)
     for (const [place, items] of rest) fill(place, items, amount)
@@ -317,6 +318,20 @@ export class ThingLayer {
     corner.add('tent', 1.4, beside(22, 46, 14)); corner.add('campfire', 0.8, beside(22, 46, 10)); corner.add(['haystack', 'crates', 'barrel'], 0.8, beside(22, 46, 10))
     for (const [k, n] of [['brazier', 0.8], ['weapons', 0.8], ['lamp', 1], ['barrel', 0.6], ['crates', 0.5], ['bench', 0.5], ['signpost', 1.1]] as const) corner.add(k, n, beside(-34, -17.5, 3), this.land, k === 'signpost' ? 24 : TRIES)
     return corner.items
+  }
+
+  /** A board with its name at both ends of a bridge, to the right of the one who comes. */
+  private bridges(): [string, Candidate[]][] {
+    return this.city.bridges.flatMap((b, i): [string, Candidate[]][] => {
+      if (!b.name) return []
+      const ends = [[b.path[0]!, b.path[1]!], [b.path.at(-1)!, b.path.at(-2)!]] as const, items: Candidate[] = []
+      for (const [a, to] of ends) {
+        const f = new Frame(a, sub(to, a)), spots = [-1.6, -3.4, -5.4, -8].flatMap(x => [0.75, 1.5, 2.6].flatMap(y => [-1, 1].map(s => f.pt(x, s * (b.width / 2 + y)))))
+        const at = spots.find(p => this.ground.contains(...p) && this.obstacles.free(p, 0.35, { wider: this.wider }) && this.ways.toHouse(p) > 0.5 && this.ground.shore(...p) > 0.4)
+        if (at) { const [dx, dy] = sub(f.pt(0, 0), at), side = dx * -f.dir[1] + dy * f.dir[0]; items.push({ kind: 'signpost', x: round(at[0]), y: round(at[1]), turn: round(Math.atan2(f.dir[0] * Math.sign(side), -f.dir[1] * Math.sign(side))), v: 0, need: 0.001 }) }
+      }
+      return items.length ? [[`t${i}`, items]] : []
+    })
   }
 
   /** Places where at least three streets meet: a signpost and a lamp at the corners. */

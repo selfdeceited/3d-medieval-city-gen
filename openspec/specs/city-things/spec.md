@@ -80,3 +80,14 @@ Large ships SHALL lie at the piers of a harbour, at embankments and on the roads
 #### Scenario: Harbour of a large town
 - **WHEN** a harbour has long piers in open water
 - **THEN** cogs, carracks or galleys lie there and no hull touches the land or a pier
+
+### Requirement: Названия мостов
+Система SHALL ставить у обоих концов моста с названием столб с доской, где это название написано. Указатели города SHALL вести к такому мосту.
+
+#### Scenario: Мост с названием
+- **WHEN** в черновике мост назван «Каменный мост» и город открыт в 3D
+- **THEN** у каждого конца моста стоит доска «Каменный мост»
+
+#### Scenario: Мост без названия
+- **WHEN** у моста нет названия
+- **THEN** досок у него нет

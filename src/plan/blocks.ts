@@ -12,7 +12,7 @@ import { widthOf } from './roads.ts'
 import { ownWays } from './ways.ts'
 import { glacis } from './site.ts'
 
-export interface Lane { line: Pt[]; width: number; /** Drawn by hand. */ own?: true }
+export interface Lane { line: Pt[]; width: number; /** Drawn by hand. */ own?: true; /** Paving where two streets meet at a sharp angle, not a way. */ apron?: true }
 /** Land between streets. */
 export interface Block {
   district: District
@@ -44,8 +44,42 @@ export const roomOf = (p: Plan): number => Math.max(0.97, Math.min(1.5, ((130 * 
 
 const laneWidth = (m: Manner): number => (m === 'crooked' ? 3 : m === 'usual' ? 4.4 : 4.8)
 
+/** A corner sharper than this, in radians, is paved up to the place where the land between the streets is `TIP` wide. */
+const SHARP = 0.72, TIP = 6.5, FAR_TIP = 22
+
+/** Nobody can build on the sharp tip of a block, so it belongs to the junction. */
+export function blunt(blocks: readonly Block[], streets: readonly Lane[]): { blocks: Block[]; aprons: Lane[] } {
+  const aprons: Lane[] = []
+  const out = blocks.flatMap(b => {
+    if (b.district.kind === 'suburb') return [b]
+    const r = b.ring, tips: Shape[] = []
+    for (const [i, q] of r.entries()) {
+      const a = r.at(i - 1)!, c = r[(i + 1) % r.length]!, la = dist(a, q), lc = dist(c, q)
+      if (Math.min(la, lc) < 4) continue
+      const u: Pt = [(a[0] - q[0]) / la, (a[1] - q[1]) / la], v: Pt = [(c[0] - q[0]) / lc, (c[1] - q[1]) / lc], turn = Math.atan2(v[0] * u[1] - v[1] * u[0], u[0] * v[0] + u[1] * v[1])
+      if (turn <= 0.05 || turn > SHARP) continue
+      const sum: Pt = [u[0] + v[0], u[1] + v[1]], l = Math.hypot(...sum), w: Pt = [sum[0] / l, sum[1] / l], far = Math.min(FAR_TIP, TIP / (2 * Math.tan(turn / 2))), wide = 2 * far * Math.tan(turn / 2)
+      const at = (along: number, side = 0): Pt => [q[0] + w[0] * along - w[1] * side, q[1] + w[1] * along + w[0] * side]
+      if (![u, v].every(e => onStreet([q[0] + e[0] * 3, q[1] + e[1] * 3], streets))) continue
+      tips.push([[at(-1), at(far, -wide), at(far, wide)]].map(t => (signedArea(t) < 0 ? t.reverse() : t)))
+      // The round end of the paving reaches the cut.
+      if (far - wide / 2 > 1) aprons.push({ line: [at(0), at(far - wide / 2)], width: wide, apron: true })
+    }
+    if (!tips.length) return [b]
+    return pieces(cut([r], join(...tips))).filter(s => areaOf(s) > 45).map(s => simplify(s[0]!, 0.12, true)).filter(s => s.length > 2).map(ring => ({ ...b, ring }))
+  })
+  return { blocks: out, aprons }
+}
+
 /** Cuts every district into blocks by side streets. */
 export function layLanes(p: Plan): { lanes: Lane[]; blocks: Block[] } {
+  const laid = cutLanes(p)
+  if (!p.equipped) return laid
+  const { blocks, aprons } = blunt(laid.blocks, streetsOf(p, laid.lanes))
+  return { lanes: [...laid.lanes, ...aprons], blocks }
+}
+
+function cutLanes(p: Plan): { lanes: Lane[]; blocks: Block[] } {
   const { brief } = p, busy = nearness(p), taken = reserved(p), lanes: Lane[] = [], blocks: Block[] = [], size = brief.houses ?? 1, spare = brief.lanes ?? 1
   const roomy = roomOf(p), toil = toilOn(p.site)
   const quick = (ring: Ring, path: readonly Pt[]): number[] => halve(ring, path).map(signedArea)

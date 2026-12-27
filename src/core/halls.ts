@@ -6,7 +6,7 @@ export const HALL_FORMS = [
 ] as const
 export type HallForm = (typeof HALL_FORMS)[number][0]
 /** A building of the plan that the scene draws itself. Its front is between the second and the third corner. */
-export interface HallShape { ring: Ring; form: Exclude<HallForm, 'none'>; /** Neighbours in number always differ in their roofs. */ seed: number }
+export interface HallShape { ring: Ring; form: Exclude<HallForm, 'none'>; /** Neighbours in number always differ in their roofs. */ seed: number; name?: string }
 
 /** A place on the ground of a building: u to the front, v to the left, from its middle. */
 export class Lot {
@@ -59,5 +59,13 @@ const YARDED: ReadonlySet<HallForm> = new Set(['abbey', 'barracks', 'leper'])
 /** A building with a yard and a garden of its own behind a wall: the plan paves nothing around it, and it may stand outside the town. */
 export const isPrecinct = (h: { name?: string; size: readonly [number, number]; form?: HallForm; model?: string }): boolean => !h.model && YARDED.has(formOf(h, 0))
 export const isAbbey = (h: { name?: string; size: readonly [number, number]; form?: HallForm; model?: string }): boolean => !h.model && formOf(h, 0) === 'abbey'
+export const titleOf = (form: HallForm): string => HALL_FORMS.find(([k]) => k === form)![1]
+/** Ready looks that fit on a lot. */
+export function formsFor(ring: Ring): [HallShape['form'], string][] {
+  const { D, W } = new Lot(ring), least = 2 * Math.min(D, W)
+  return HALL_FORMS.flatMap(([k, title]) => (k !== 'none' && least >= leastOf(k) ? [[k, title]] : []))
+}
+/** Buildings with the looks that the user chose. A look that does not fit is left out. */
+export const reformed = (built: readonly HallShape[], chosen: Readonly<Record<string, HallShape['form']>>): HallShape[] => built.map((h, i) => { const form = chosen[i]; return form && formsFor(h.ring).some(([k]) => k === form) ? { ...h, form } : h })
 /** The number that tells buildings of one town apart. */
 export const hallSeed = (town: number, wish: number): number => (town % 1000) + wish

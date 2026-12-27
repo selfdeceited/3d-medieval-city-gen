@@ -71,7 +71,7 @@ const GROUPS: { id?: string; title: string; controls: Control[] }[] = [
     ],
   },
   {
-    title: 'Стены и башни', controls: [
+    id: 'walls', title: 'Стены и башни', controls: [
       { kind: 'slider', path: 'walls.height', label: 'Высота стен', step: 0.5, show: metres },
       { kind: 'slider', path: 'walls.towerHeight', label: 'Высота башен', step: 0.5, show: metres },
       { kind: 'choice', path: 'walls.towerRoof', label: 'Верх башен', items: CHOICES.towerRoof },
@@ -124,7 +124,7 @@ export interface PanelActions extends ThingActions {
 }
 export interface Panel {
   /** A city without a citadel has no castle hill. */
-  city: (info: { citadel: boolean; lanes: boolean; radius: number; sea: boolean; wet: boolean; flow: unknown }) => void
+  city: (info: { citadel: boolean; lanes: boolean; watch: { bridges: boolean; chains: boolean }; radius: number; sea: boolean; wet: boolean; flow: unknown }) => void
   /** Shows options that came from a file. */
   show: (o: StyleOptions) => void
   /** Number of buildings of each kind in the city now. */
@@ -155,6 +155,7 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
     [share('land.steep', 'Крутизна замкового холма'), () => citadel],
     [share('environment.relief', 'Мелкие холмы'), () => true],
   ] as [Control, () => boolean][]).map(([c, when]) => [form.control(c), when]), noCastle = el('p', { className: 'note' }, 'В этом городе нет цитадели, поэтому холма под замком тоже нет.')
+  const draws = form.control({ kind: 'check', path: 'watch.bridges', label: 'Подъёмные мосты подняты' }), chains = form.control({ kind: 'check', path: 'watch.chains', label: 'Цепь у входа в гавань поднята' })
   const stairs = form.control({ kind: 'slider', path: 'roads.stairs', label: 'Лестницы на улочках круче', step: 0.02, show: v => (v >= NO_STAIRS ? 'нет' : percent(v)) })
   const showLand = () => { for (const [row, when] of land) row.hidden = !when(); noCastle.hidden = citadel }
   const water: [HTMLElement, () => boolean][] = ([
@@ -178,6 +179,7 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
   ] as Control[]).map(c => look.control(c))
   const extra: Record<string, () => (Node | string)[]> = {
     roads: () => [stairs],
+    walls: () => [draws, chains],
     fantasy: () => [el('p', { className: 'note' }, 'Накладывается на любой стиль. До 30% меняются в основном цвета, до 60% дома и башни, дальше появляются чудеса. Сказочных предметов на улицах тоже становится больше.')], trades: () => [found], things: () => things.root, land: () => [...land.map(([row]) => row), noCastle, el('button', { type: 'button', id: 'mend-land', title: 'Разгладить, выровнять, поднять или опустить землю в одном месте', onclick: () => act.mendLand() }, 'Поправить участок')], water: () => [...water.map(([row]) => row), waterNote],
   }
   const buttons = PRESETS.map(p => el('button', { type: 'button', onclick: () => { preset = p; useOptions(withPreset(p.options, options)) } }, homeOf(p.options), p.title)), hint = el('p', { className: 'preset-hint' })
@@ -212,7 +214,7 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
   showGraphics()
 
   return {
-    city: info => { ({ citadel, radius } = info); wet = { sea: info.sea, wet: info.wet, flow: !!info.flow }; stairs.hidden = !info.lanes; showLand(); showWater() },
+    city: info => { ({ citadel, radius } = info); wet = { sea: info.sea, wet: info.wet, flow: !!info.flow }; stairs.hidden = !info.lanes; draws.hidden = !info.watch.bridges; chains.hidden = !info.watch.chains; showLand(); showWater() },
     set: (path, value) => { writeOption(options, path, value); form.refresh(); emit() },
     show: o => { options = structuredClone(o); preset = presetOf(o) ?? preset; refresh() },
     count: (kinds, placed) => {
@@ -224,10 +226,10 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
       if (focused) found.querySelector<HTMLElement>(`[data-kind=${focused}]`)?.focus()
     },
     edits: e => {
-      const { houses, districts, places, streets, site, swaps } = countEdits(e)
+      const { houses, districts, places, streets, site, swaps, halls } = countEdits(e)
       things.edits(e)
-      editText.textContent = `Изменено: ${[houses ? plural(houses, 'здание', 'здания', 'зданий') : '', districts ? plural(districts, 'квартал', 'квартала', 'кварталов') : '', places ? `предметы в ${plural(places, 'месте', 'местах', 'местах')}` : '', streets ? `улицы: ${plural(streets, 'правка', 'правки', 'правок')}` : '', site ? `место: ${plural(site, 'правка', 'правки', 'правок')}` : '', swaps ? `замены предметов: ${swaps}` : ''].filter(Boolean).join(', ')}`
-      editLine.hidden = !houses && !districts && !places && !streets && !site && !swaps
+      editText.textContent = `Изменено: ${[houses + halls ? plural(houses + halls, 'здание', 'здания', 'зданий') : '', districts ? plural(districts, 'квартал', 'квартала', 'кварталов') : '', places ? `предметы в ${plural(places, 'месте', 'местах', 'местах')}` : '', streets ? `улицы: ${plural(streets, 'правка', 'правки', 'правок')}` : '', site ? `место: ${plural(site, 'правка', 'правки', 'правок')}` : '', swaps ? `замены предметов: ${swaps}` : ''].filter(Boolean).join(', ')}`
+      editLine.hidden = !houses && !districts && !places && !streets && !site && !swaps && !halls
     },
   }
 }

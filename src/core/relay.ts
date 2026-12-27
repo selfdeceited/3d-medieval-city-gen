@@ -1,4 +1,6 @@
 import type { Building, City, Line } from './city.ts'
+import type { Edits } from './edits.ts'
+import { reformed } from './halls.ts'
 import { bounds, centroid, dist, inWater, lerp, lineDistance, pointInRing, segmentDistance, type Box, type Pt, type Ring } from './geom.ts'
 import { edgesOf } from './interpret.ts'
 import { placed, siteCount, without, type SiteEdits, type Tower } from './site.ts'
@@ -173,7 +175,8 @@ function beside(pts: readonly Pt[], ways: readonly OwnWay[], houses: readonly Ri
 }
 
 /** The city with the changes of the user. Houses keep their numbers, so nothing else in town changes. */
-export function relaid(city: City, s: StreetEdits | undefined, site?: SiteEdits): City {
+export function relaid(base: City, s: StreetEdits | undefined, site?: SiteEdits, halls?: Edits['halls']): City {
+  const city = halls && base.given?.built ? { ...base, given: { ...base.given, built: reformed(base.given.built, halls) } } : base
   if (isUsual(s) && !siteCount(site)) return city
   const { ways, plain } = s ?? noStreets(), shifts = site?.moved ?? {}, map = city.houses.map((h): Building => { const m = shifts[h.id]; if (!m) return h; const ring = placed(h.ring, m); return { ...h, ring, centre: centroid(ring), was: h } })
   const gone = goneOf(map, s), lanes = ways.map((w): Line => ({ pts: w.line, width: w.width, foot: w.width < CARTS })), standing = map.filter(h => !gone.has(h.id)), moved = standing.filter(h => h.was)

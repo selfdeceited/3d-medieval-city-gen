@@ -39,7 +39,16 @@ function drawBridge(b: Bridge, ground: Ground, o: StyleOptions, sink: MeshSink):
     for (let i = 0; i < n; i++) { const a = x0 + ((x1 - x0) * i) / n, e = a + (x1 - x0) / n - 0.02, z = deck((a + e) / 2); f.box(planks, a, e, -half, half, z - 0.12, z, shade(TIMBER, dark * (i % 3 === 0 ? 1.12 : i % 3 === 1 ? 1.24 : 1.18)), true) }
     for (const y of [-half + 0.25, 0, half - 0.25]) f.beam(wood, [x0, y, deck(x0) - 0.28], [x1, y, deck(x1) - 0.28], 0.28, 0.3, TIMBER_DARK)
   }
-  flat(0.5, tip - 0.04, 1); flat(tip + 0.04, hinge + 0.3, 0.86)
+  const up = o.watch.bridges, dh = deck(hinge)
+  flat(0.5, tip - 0.04, 1)
+  if (!up) flat(tip + 0.04, hinge + 0.3, 0.86)
+  else {
+    // The leaf stands on its edge before the gate.
+    const n = Math.max(1, Math.round(LEAF / 0.42))
+    for (let i = 0; i < n; i++) { const z = dh + (LEAF * (i + 0.5)) / n; f.beam(planks, [hinge - 0.06, -half, z], [hinge - 0.06, half, z], 0.12, LEAF / n - 0.02, shade(TIMBER, 0.86 * (i % 3 === 0 ? 1.12 : i % 3 === 1 ? 1.24 : 1.18))) }
+    for (const y of [-half + 0.25, 0, half - 0.25]) f.beam(wood, [hinge - 0.28, y, dh], [hinge - 0.28, y, dh + LEAF], 0.28, 0.3, TIMBER_DARK)
+    f.box(planks, hinge, hinge + 0.3, -half, half, dh - 0.12, dh, TIMBER, true)
+  }
   for (const s of [-1, 1]) {
     const y = s * (half - 0.1), n = Math.max(1, Math.round(tip / 2.1))
     for (let i = 0; i <= n; i++) { const x = 0.2 + ((tip - 0.4) * i) / n; f.box(wood, x - 0.09, x + 0.09, y - 0.09, y + 0.09, deck(x) - 0.3, deck(x) + 1.1, TIMBER) }
@@ -48,12 +57,16 @@ function drawBridge(b: Bridge, ground: Ground, o: StyleOptions, sink: MeshSink):
     const post = s * (half + 0.32), top = deck(hinge) + 5.3
     f.box(wood, hinge + 0.05, hinge + 0.45, post - 0.2, post + 0.2, deck(hinge) - 0.5, top, TIMBER_DARK)
     f.beam(wood, [hinge + 0.25, post, top - 1.5], [hinge + 0.25, post - s * 1.4, top - 0.1], 0.18, 0.18, TIMBER_DARK)
-    f.beam(wood, [hinge + 2.6, post - s * 0.75, top + 0.02], [tip + 0.3, post - s * 0.75, top + 0.62], 0.3, 0.36, TIMBER)
-    f.beam(iron, [tip + 0.45, post - s * 0.75, top + 0.5], [tip + 0.3, s * (half - 0.3), deck(tip) + 0.05], 0.07, 0.07, IRON)
+    const arm = hinge - tip - 0.05, turn = up ? 1.2 : 0.13, end = (l: number): V3 => [hinge + 0.25 - Math.cos(turn) * l, post - s * 0.75, top + 0.32 + Math.sin(turn) * l]
+    if (up) { f.beam(wood, end(-2.35), end(arm), 0.3, 0.36, TIMBER); f.beam(iron, end(arm - 0.15), [hinge - 0.2, s * (half - 0.3), dh + LEAF - 0.1], 0.07, 0.07, IRON) }
+    else {
+      f.beam(wood, [hinge + 2.6, post - s * 0.75, top + 0.02], [tip + 0.3, post - s * 0.75, top + 0.62], 0.3, 0.36, TIMBER)
+      f.beam(iron, [tip + 0.45, post - s * 0.75, top + 0.5], [tip + 0.3, s * (half - 0.3), deck(tip) + 0.05], 0.07, 0.07, IRON)
+    }
   }
   const top = deck(hinge) + 5.3, v = (x: number, y: number, z: number): V3 => f.p(x, y, z)
   wood.beam(v(hinge + 0.25, -half - 0.7, top), v(hinge + 0.25, half + 0.7, top), 0.4, 0.42, TIMBER_DARK)
   // Stones at the far ends of the beams carry the weight of the leaf.
-  f.box(wood, hinge + 2.1, hinge + 2.6, -half + 0.2, half - 0.2, top - 0.35, top + 0.15, TIMBER_DARK, true)
+  if (up) { const x = hinge + 0.25 + Math.cos(1.2) * 2.2, z = top + 0.32 - Math.sin(1.2) * 2.2; f.box(wood, x - 0.25, x + 0.25, -half + 0.2, half - 0.2, z - 0.3, z + 0.2, TIMBER_DARK, true) } else f.box(wood, hinge + 2.1, hinge + 2.6, -half + 0.2, half - 0.2, top - 0.35, top + 0.15, TIMBER_DARK, true)
   for (const x of [-0.2, L + 0.2]) for (const s of [-1, 1]) { if (x > 1) continue; const at: Pt = f.pt(x, s * (half + 0.3)), z = ground.height(...at); trim.box(at, f.dir, 0.7, 0.7, z - 0.8, deck(x) + 1.3, c.stone, { top: true }) }
 }

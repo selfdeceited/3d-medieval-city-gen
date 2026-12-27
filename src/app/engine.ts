@@ -10,6 +10,7 @@ import type { CityScene, Shape } from './scene.ts'
 /** The worker uses only the width of roads, to keep things off them; the scene draws the rest, the snow, the night, the weather and the water at once. */
 const forWorker = (o: StyleOptions): StyleOptions => ({ ...o, roads: { ...defaultOptions().roads, width: o.roads.width, stairs: o.roads.stairs }, land: { ...o.land, snow: 0 }, night: defaultOptions().night, weather: defaultOptions().weather, water: defaultOptions().water })
 
+export type Groups = Extract<Response, { type: 'groups' }>['groups']
 export interface Look { options: StyleOptions; edits: Edits }
 
 /** Talks to the build worker. While a build runs, newer options replace the waiting ones. */
@@ -32,6 +33,7 @@ export class Engine {
   private busy = false
   private queued = false
   private resting: (() => void)[] = []
+  private sorted: ((g: Groups) => void) | null = null
   private painted = ''
   /** Changes of the streets and houses that the ground has. */
   private streets = ''
@@ -88,7 +90,7 @@ export class Engine {
     this.asked = this.wanted()
     this.onBusy?.(true)
     // Repainting the ground is the slow part and depends on few options.
-    const { trees: _t, flora: _f, goods: _g, relief: _r, waterColour: _w, ...look } = this.options.environment, streets = JSON.stringify([this.edits.streets, this.edits.site?.moved]), key = JSON.stringify(look) + this.sequence + streets
+    const { trees: _t, flora: _f, goods: _g, relief: _r, waterColour: _w, ...look } = this.options.environment, streets = JSON.stringify([this.edits.streets, this.edits.site?.moved]), key = JSON.stringify([look, this.edits.halls]) + this.sequence + streets
     this.post({ type: 'build', id: this.sequence, options: forWorker(this.options), edits: this.edits, paint: key !== this.painted, fresh: this.fresh || streets !== this.streets, tiled: this.scene.tiled })
     this.painted = key
     this.streets = streets
@@ -100,7 +102,14 @@ export class Engine {
 
   private post(m: Request): void { this.worker.postMessage(m) }
 
+  /** Everything on screen but the houses, sorted by what it is; asked for when the city is written to a file. */
+  async groups(): Promise<Groups> {
+    await this.idle()
+    return new Promise(ok => { this.sorted = ok; this.post({ type: 'groups', id: this.sequence }) })
+  }
+
   private async receive(m: Response): Promise<void> {
+    if (m.type === 'groups') { this.sorted?.(m.groups); this.sorted = null; return }
     if (m.type === 'loaded') {
       if (m.id !== this.loading?.id) return
       this.shape = m.grid

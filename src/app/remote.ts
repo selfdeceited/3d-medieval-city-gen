@@ -85,7 +85,7 @@ export class Remote {
   scope(): Scope {
     const { engine, scene } = this.host, info = engine.info!
     return {
-      radius: info.radius, houses: info.plots.length, districts: info.districts.length, blocked: this.host.blocked, terrain: () => info.land, flights: () => engine.flights, height: (x, y) => scene.ground(x, y),
+      radius: info.radius, houses: info.plots.length, districts: info.districts.length, halls: info.halls, blocked: this.host.blocked, terrain: () => info.land, flights: () => engine.flights, height: (x, y) => scene.ground(x, y),
       thingsOf: (p): Thing[] => scene.things.of(p).map(({ kind, x, y, turn, v, up }) => ({ kind, x, y, turn, v, ...(up === undefined ? {} : { up }) })),
     }
   }
@@ -131,6 +131,7 @@ export class Remote {
       ...(edits.streets ? [`Свои улицы: ${edits.streets.ways.map(w => `${round(w.line[0]!)}…${round(w.line.at(-1)!)} шириной ${w.width} м`).join('; ') || 'нет'}. Снесены дома: ${edits.streets.razed.join(', ') || 'нет'}. Убрано лестниц: ${edits.streets.plain.length}.`] : []),
       ...(edits.site ? [`Передвинуты дома: ${Object.keys(edits.site.moved).join(', ') || 'нет'}. Убраны башни: ${edits.site.towers.map(round).join(', ') || 'нет'}. Правки земли: ${edits.site.land.map(p => `${p.how}${p.by ? ` ${p.by} м` : ''} у ${round(centroid(p.ring))}`).join('; ') || 'нет'}.`] : []),
       ...(edits.models ? [`Свои модели в городе: ${Object.values(edits.models).map(m => { const at = scene.things.all.filter(t => t.kind === ownKind(m.id)); return `${m.id} «${m.title}», на домах ${Object.entries(edits.houses).filter(([, h]) => h.model === m.id).map(([k]) => `#${k}`).join(' ') || 'нет'}, отдельно ${at.length}${at.length ? ` (${at.slice(0, 5).map(t => `${t.place} ${round([t.x, t.y])}`).join('; ')})` : ''}` }).join('. ')}.`] : []),
+      ...(info.halls.length ? [`Большие здания (halls): ${info.halls.map((h, i) => `${i} ${h.name ? `«${h.name}» ` : ''}${edits.halls?.[i] ?? h.form} ${round(centroid(h.ring))}`).join('; ')}`] : []),
       ...(edits.swaps ? [`Замены предметов: ${JSON.stringify(edits.swaps)}`] : []),
       `Правки домов: ${JSON.stringify(edits.houses).slice(0, 3000)}`, ...(places.length ? [`Предметы изменены в местах: ${places.slice(0, 60).join(', ')}`] : []),
       ...(options ? ['Настройки (путь = значение, пределы):', ...optionTable(engine.options).map(o => `  ${o.path} = ${JSON.stringify(o.value)}  ${o.allowed}`)] : []),

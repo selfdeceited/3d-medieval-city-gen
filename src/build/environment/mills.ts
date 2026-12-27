@@ -1,6 +1,6 @@
 import type { City } from '../../core/city.ts'
 import { WATER_LEVEL, type Ground } from '../../core/ground.ts'
-import { shade, type MeshSink, type Rgb, type V3 } from '../../core/mesh.ts'
+import { MeshSink, shade, type Rgb, type V3 } from '../../core/mesh.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import type { Pt } from '../../core/geom.ts'
 import { Brush } from '../buildings/brush.ts'
@@ -36,13 +36,17 @@ function mill(at: Pt, out: Pt, id: number, ground: Ground, o: StyleOptions, sink
   // The wheel turns along the stream, half a metre from the wall and three quarters of a metre deep.
   const R = 2.9, hub = WATER_LEVEL - 0.75 + R, x0 = edge + 0.75, x1 = x0 + 1.5, n = 16, on = (t: number, r: number, x: number): V3 => [x, Math.cos(t) * r, hub + Math.sin(t) * r]
   f.beam(wood, [edge - 1, 0, hub], [x1 + 0.9, 0, hub], 0.42, 0.42, TIMBER_DARK)
+  const wheel = new MeshSink(), rim = wheel.get('timber', 'base', at), paddles = wheel.get('planks', 'base', at)
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + 0.1, b = a + (Math.PI * 2) / n
-    for (const x of [x0, x1]) { f.beam(wood, on(a, R - 0.22, x), on(b, R - 0.22, x), 0.14, 0.42, WET); if (i % 2 === 0) f.beam(wood, [x, 0, hub], on(a, R - 0.3, x), 0.13, 0.13, TIMBER) }
+    for (const x of [x0, x1]) { f.beam(rim, on(a, R - 0.22, x), on(b, R - 0.22, x), 0.14, 0.42, WET); if (i % 2 === 0) f.beam(rim, [x, 0, hub], on(a, R - 0.3, x), 0.13, 0.13, TIMBER) }
     // Boards that the water pushes.
     const p = [on(a, R - 0.62, x0), on(a, R - 0.62, x1), on(a, R + 0.12, x1), on(a, R + 0.12, x0)]
-    f.poly(boards, p, i % 5 === 0 ? MOSS : WET); f.poly(boards, p.slice().reverse(), shade(WET, 0.85))
+    f.poly(paddles, p, i % 5 === 0 ? MOSS : WET); f.poly(paddles, p.slice().reverse(), shade(WET, 0.85))
   }
+  const [hx, hy] = f.pt((x0 + x1) / 2, 0), parts = wheel.finish()
+  for (const { positions: p } of parts) for (let i = 0; i < p.length; i += 3) { p[i]! -= hx; p[i + 1]! -= hy; p[i + 2]! -= hub }
+  sink.wheels.push({ at: [hx, hy, hub], axis: f.dir, parts })
   // An outer stand holds the axle.
   for (const y of [-1.5, 1.5]) f.beam(wood, [x1 + 0.6, y, z(x1 + 0.6, y) - 0.4], [x1 + 0.6, 0, hub - 0.2], 0.3, 0.3, TIMBER_DARK)
   f.beam(sink.get('metal', 'detail', at), [x1 + 0.45, 0, hub], [x1 + 0.75, 0, hub], 0.56, 0.56, IRON)

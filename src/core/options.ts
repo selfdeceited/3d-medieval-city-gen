@@ -112,6 +112,8 @@ export interface StyleOptions {
     stoneColour: string
     roofColour: string
   }
+  /** What the watch has closed: leaves of the drawbridges are up, chains hang across the harbour. */
+  watch: { bridges: boolean; chains: boolean }
   things: {
     /** Multiplies the number of all things, 0..2. */
     amount: number
@@ -251,6 +253,7 @@ const halfTimbered: StyleOptions = {
   trades: { workshops: 0.11, shops: 0.14, civic: 1 },
   landmarks: { temple: 'gothic', masonry: 'stone', heightScale: 1, stoneColour: '#cbbfa8', roofColour: '#4d5a66' },
   walls: { height: 9, towerHeight: 14, towerRoof: 'cone', material: 'stone', battlements: true, stoneColour: '#b3a892', roofColour: '#8f4632' },
+  watch: { bridges: false, chains: true },
   things: { amount: 1, kinds: Object.fromEntries(THING_KINDS.map(k => [k, 1])) as Record<UsualKind, number> },
   roads: {
     main: 'setts', street: 'cobble', square: 'flags', country: 'earth',
@@ -276,6 +279,7 @@ const variant = (over: {
   trades: { ...halfTimbered.trades },
   landmarks: { ...halfTimbered.landmarks, ...over.landmarks },
   walls: { ...halfTimbered.walls, ...over.walls },
+  watch: { ...halfTimbered.watch },
   things: structuredClone(halfTimbered.things),
   roads: { ...halfTimbered.roads, ...over.roads },
   weather: { ...halfTimbered.weather },

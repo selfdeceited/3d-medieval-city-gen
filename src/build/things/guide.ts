@@ -45,6 +45,7 @@ function aimsOf(city: City, kinds: readonly Kind[]): Aim[] {
   for (const s of city.squares) add('Площадь', 1.9, centroid(s), s)
   for (const g of gateNames(city)) add(g.title, 1.3, g.at, [g.at])
   for (const p of city.piers) add('Причалы', 1.6, p.pts[0]!, [...p.pts])
+  for (const b of city.bridges) if (b.name) add(b.name, 1.2, lerp(b.path[0]!, b.path.at(-1)!, 0.5), [...b.path])
   city.greens.forEach((g, i) => { const o = city.given?.greens?.[i]; add(o?.name || GREENS.find(([k]) => k === (o?.kind ?? 'park'))![1], 0.9, centroid(g), g) })
   for (const h of city.houses) if (!h.gone) { const n = NAMED[kinds[h.id] ?? h.role]; if (n) add(n[0], n[1], h.centre, h.ring) }
   return [...out.values()]
@@ -196,5 +197,5 @@ export class Guide {
   }
 
   /** Writes the boards of all signposts. */
-  label(things: PlacedThing[]): void { for (const t of things) if (t.kind === 'signpost') t.arms = this.boards([t.x, t.y]) }
+  label(things: PlacedThing[]): void { for (const t of things) if (t.kind === 'signpost') { const name = t.place[0] === 't' ? this.city.bridges[Number(t.place.slice(1))]?.name : undefined; t.arms = name ? [{ text: name, turn: t.turn }] : this.boards([t.x, t.y]) } }
 }

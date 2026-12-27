@@ -68,6 +68,7 @@ export class CityScene {
   private chimneys: (readonly [number, number, number])[] = []
   private readonly smokeAt = new THREE.Vector3(Infinity, 0, 0)
   private drawn = 0
+  private wheels: { group: THREE.Group; axis: THREE.Vector3; speed: number }[] = []
   /** The water rose or sank. */
   onLevel: (() => void) | null = null
   private town = { x: 0, y: 0, w: 1, h: 1 }
@@ -223,6 +224,14 @@ export class CityScene {
       if (stale()) break
     }
     if (!stale()) for (const t of meshes.trees) if (t.data.length) await add(this.trees(t), t.data.length * 40)
+    // A mill wheel goes with the stream at its foot.
+    const wheels = meshes.wheels.map(({ at: [x, y, z], axis, parts }) => {
+      const group = new THREE.Group(), [fx, fy] = this.current(shape, x, y), along = fy * axis[0] - fx * axis[1]
+      group.position.set(x, y, z)
+      group.add(...parts.map(p => { const m = new THREE.Mesh(geometry(p), this.material(p.material)); m.castShadow = m.receiveShadow = true; return m }))
+      return { group, axis: new THREE.Vector3(axis[0], axis[1], 0), speed: Math.sign(along || 1) * Math.min(0.9, 0.35 + Math.hypot(fx, fy) * 0.4) }
+    })
+    for (const w of wheels) { batch.push(w.group); await upload() }
     if (batch.length) await upload()
     if (!stale()) await this.compile(city)
     if (stale()) { release(city); maps?.town.close(); maps?.all.close(); return }
@@ -265,7 +274,14 @@ export class CityScene {
     this.trunkList = meshes.trees.flatMap(t => (t.kind === 'bush' || t.kind === 'reed' ? [] : Array.from({ length: t.data.length / 6 }, (_, i) => ({ x: t.data[i * 6]!, y: t.data[i * 6 + 1]!, r: (t.kind === 'giant' ? 0.08 : 0.05) * t.data[i * 6 + 3]! }))))
     this.root.add(city)
     this.details = details
+    this.wheels = wheels
     this.dirty = true
+  }
+
+  /** Which way the water runs at a point, with its speed. */
+  private current({ x0, y0, cell, nx, ny }: Shape, x: number, y: number): readonly [number, number] {
+    const f = this.info?.flow, k = Math.round((y - y0) / cell) * nx + Math.round((x - x0) / cell)
+    return f && k >= 0 && k < nx * ny ? [f[k * 2]!, f[k * 2 + 1]!] : [0, 0]
   }
 
   showThings(list: readonly PlacedThing[]): void {
@@ -516,10 +532,11 @@ export class CityScene {
     for (let i = 0; i < n; i++) {
       const [x, y, z, k, r, tint] = data.subarray(i * 6, i * 6 + 6) as unknown as [number, number, number, number, number, number]
       mesh.setMatrixAt(i, m.compose(p.set(x, y, z), q.setFromAxisAngle(up, r), s.setScalar(k)))
-      mesh.setColorAt(i, c.setHSL(0.2 + tint * 0.1, 0.18 + tint * 0.2, 0.78 + tint * 0.16))
+      mesh.setColorAt(i, leaves(c, tint))
     }
     mesh.castShadow = mesh.receiveShadow = true
     mesh.userData.data = data
+    mesh.userData.kind = kind
     return mesh
   }
 
@@ -559,6 +576,51 @@ export class CityScene {
     this.setInset(inset)
     this.dirty = true
     return canvas.toDataURL('image/jpeg', 0.86).split(',')[1]!
+  }
+
+  /** What stands on screen, for a file. */
+  pieces() {
+    const all = this.city.children
+    return {
+      houses: all.filter(o => o.userData.houses) as THREE.Mesh[], trees: all.filter(o => o.userData.data) as THREE.InstancedMesh[], wheels: this.wheels, land: this.terrain!.parts,
+      geometry, leaves, material: (id: MaterialId) => this.material(id),
+    }
+  }
+
+  /** The land from right above under even light: the town or the whole slab, north at the top. `fine` is the wish in pixels a metre. */
+  async groundPicture(part: 'town' | 'all', fine: number, most: number): Promise<OffscreenCanvas> {
+    const { extent: e } = this.info!, box = part === 'town' ? this.town : { x: e.minX, y: e.minY, w: e.maxX - e.minX, h: e.maxY - e.minY }, k = Math.min(fine, most / Math.max(box.w, box.h)), w = Math.round(box.w * k), h = Math.round(box.h * k), SIDE = 1024
+    const stage = new THREE.Scene(), root = new THREE.Group(), eye = new THREE.OrthographicCamera(), canvas = new OffscreenCanvas(w, h), ctx = canvas.getContext('2d')!
+    const target = new THREE.WebGLRenderTarget(SIDE, SIDE, { type: THREE.HalfFloatType, samples: 4 }), half = new Uint16Array(SIDE * SIDE * 4), u = this.air.uniforms, light = this.lamps.lit
+    root.rotation.x = -Math.PI / 2
+    // Meshes of its own, so that the ones on screen stay where they are.
+    root.add(...this.terrain!.parts.filter(p => p.part === part).map(p => new THREE.Mesh(p.mesh.geometry, p.mesh.material)))
+    stage.add(root, new THREE.AmbientLight('#ffffff', Math.PI))
+    // Linear light of the card to the bytes of a picture.
+    const bytes = Uint8ClampedArray.from({ length: 65536 }, (_, i) => { const v = THREE.DataUtils.fromHalfFloat(i); return v > 0 ? 255 * (v < 0.0031308 ? v * 12.92 : 1.055 * Math.min(1, v) ** (1 / 2.4) - 0.055) : 0 })
+    try {
+      for (let y = 0; y < h; y += SIDE) for (let x = 0; x < w; x += SIDE) {
+        const x0 = box.x + x / k, top = box.y + box.h - y / k
+        Object.assign(eye, { left: 0, right: SIDE / k, top: 0, bottom: -SIDE / k, near: 1, far: 9000 })
+        eye.position.set(x0, 4000, -top)
+        eye.rotation.set(-Math.PI / 2, 0, 0)
+        eye.updateProjectionMatrix()
+        // Neither rain nor lamps belong to the picture. The screen is drawn between the pieces, with all of them.
+        const was = [u.wetness.value, u.snowing.value, light.value] as const
+        u.wetness.value = u.snowing.value = light.value = 0
+        this.renderer.setRenderTarget(target)
+        this.renderer.clear()
+        this.renderer.render(stage, eye)
+        this.renderer.setRenderTarget(null)
+        ;[u.wetness.value, u.snowing.value, light.value] = was
+        await this.renderer.readRenderTargetPixelsAsync(target, 0, 0, SIDE, SIDE, half)
+        const image = new ImageData(SIDE, SIDE), { data } = image
+        // The card counts rows from below.
+        for (let j = 0; j < SIDE; j++) for (let i = 0, a = (SIDE - 1 - j) * SIDE * 4, b = j * SIDE * 4; i < SIDE; i++, a += 4, b += 4) { data[b] = bytes[half[a]!]!; data[b + 1] = bytes[half[a + 1]!]!; data[b + 2] = bytes[half[a + 2]!]!; data[b + 3] = 255 }
+        ctx.putImageData(image, x, y)
+      }
+    } finally { target.dispose() }
+    return canvas
   }
 
   /** Frames the whole built-up area. */
@@ -619,6 +681,7 @@ export class CityScene {
       if (this.smokeAt.distanceTo(eye) > 40) this.smoke(eye, moving)
     }
     this.sky.intensity = this.air.step(seconds, moving)
+    if (moving) for (const w of this.wheels) w.group.rotateOnAxis(w.axis, w.speed * this.options.water.flow * seconds)
     this.things.float(this.sea.level, this.air.uniforms.airTime.value, moving ? 0.35 + this.options.water.waves * (0.3 + this.options.weather.wind) : 0, (x, y) => this.ground(x, y))
     const whole = Post.wanted(effects)
     // Fog is mixed in after the exposure when the picture goes straight to the screen.
@@ -675,6 +738,9 @@ export class CityScene {
     this.renderer.shadowMap.needsUpdate = true
   }
 }
+
+/** Colour that leaves are multiplied by; `tint` is 0..1. */
+const leaves = (c: THREE.Color, tint: number): THREE.Color => c.setHSL(0.2 + tint * 0.1, 0.18 + tint * 0.2, 0.78 + tint * 0.16)
 
 function release(group: THREE.Group): void {
   group.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); if (o instanceof THREE.InstancedMesh) o.dispose() })

@@ -134,7 +134,7 @@ async function open(next: Promise<Source>, discard = false): Promise<Source> {
   ].filter(Boolean).join(', ')
   notice.hidden = true
   if (left.length) warn(`Не всё из вида города встало на место. ${left.join(' ')}`)
-  $<HTMLButtonElement>('#save').disabled = false
+  $<HTMLButtonElement>('#save').disabled = $<HTMLButtonElement>('#export').disabled = false
   remote.forget()
   hand.forget()
   marks.toggle(false)
@@ -270,6 +270,8 @@ function select(id: number): void {
   if (!engine.facts.has(id)) return
   card.open(id)
 }
+/** Big building of the plan under a point, or just behind its wall. */
+const hallAt = (p: Pt, sight: Pt): number => [0, 0.8, 2].map(k => (engine.info?.halls ?? []).findIndex(h => pointInRing([p[0] + sight[0] * k, p[1] + sight[1] * k], h.ring))).find(i => i >= 0) ?? -1
 /** Building under a point on its wall or roof; eaves and signs reach a little past the outline. */
 function plotAt(p: Pt, sight: Pt): number | null {
   const plots = engine.info?.plots ?? [], within = (q: Pt) => plots.findIndex(o => !o.gone && pointInRing(q, o.ring)), direct = within(p)
@@ -295,6 +297,8 @@ window.addEventListener('pointerup', e => {
   // A tower may stand close to a house or beside a gate, which has a card.
   const tower = hit && !engine.info?.plots.some(p => !p.gone && pointInRing(hit.at, p.ring)) ? hit.at : null, id = hit && plotAt(hit.at, hit.sight), spot = hit && engine.info?.spots.find(s => pointInRing(hit.at, s.ring))
   if (tower && !spot && hand.find(tower)) { card.close(); hand.towerAt(tower); return }
+  const hall = id === null && hit ? hallAt(hit.at, hit.sight) : -1
+  if (hall >= 0) { card.openHall(hall); scene.mark(engine.info!.halls[hall]!.ring); $('#hint').classList.add('gone'); return }
   if (id !== null) select(id); else if (spot) { card.openPlace(spot.key); $('#hint').classList.add('gone'); hand.towerAt(hit!.at) } else card.close()
 })
 window.addEventListener('keydown', e => {
@@ -307,12 +311,27 @@ window.addEventListener('beforeunload', e => { if (unsaved()) e.preventDefault()
 $('#save').onclick = () => {
   if (!source) return
   const text = writeProject({ name: engine.info!.name, map: source.text, options: engine.options, edits: engine.edits, hour: hour.valueAsNumber, camera: scene.viewpoint, ...(photo.points.length ? { shots: [...photo.points] } : {}), ...(source.seed === undefined ? {} : { seed: source.seed }) })
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
-  a.download = `${engine.info!.name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'city'}.city3d.json`
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(a.href), 10000)
+  download(new Blob([text], { type: 'application/json' }), 'city3d.json')
   saved = work()
+}
+function download(what: Blob, end: string): void {
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(what)
+  a.download = `${engine.info!.name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'city'}.${end}`
+  a.click()
+  // A big file takes a while to be written.
+  setTimeout(() => URL.revokeObjectURL(a.href), 120_000)
+}
+$('#export').onclick = async () => {
+  const button = $<HTMLButtonElement>('#export'), title = button.textContent, name = engine.info!.name
+  button.disabled = true
+  button.textContent = 'Собираю модель…'
+  try {
+    const groups = await engine.groups(), model = await (await import('./export.ts')).cityModel(scene, groups, engine.options.environment.waterColour)
+    if (engine.info!.name !== name) return
+    download(model, 'glb')
+    say(`Модель города сохранена: ${Math.max(1, Math.round(model.size / 2 ** 20))} МБ.`)
+  } catch (e) { warn(`Не удалось сохранить модель: ${(e as Error).message}`) } finally { button.disabled = false; button.textContent = title }
 }
 const hour = $<HTMLInputElement>('#hour')
 cityDialog(open)
@@ -411,6 +430,7 @@ window.addEventListener('drop', e => {
 if (query.has('bare')) document.body.classList.add('bare')
 const told = $('#told')
 let toldTimer = 0
+function say(text: string): void { told.textContent = text; told.hidden = false; clearTimeout(toldTimer); toldTimer = window.setTimeout(() => { told.hidden = true }, 6000) }
 /** Pencil over the city. On foot the walk stands still meanwhile. */
 const marks = new Marks({
   hint: 'Рисуйте левой кнопкой. Вид двигают правая кнопка и колесо', surface: $('#view'), place: p => scene.project(p), pick: (x, y) => { const h = scene.pick(x, y); return h && [...h.at, h.z] },
@@ -434,11 +454,11 @@ const remote = new Remote({
   blocked: (kind, at) => blocked(kind as ThingKind, at, scene.ground(...at)),
   library: () => void own.load(),
   // The field shows what happens there; the line is for changes from elsewhere.
-  tell: text => { if (talk.busy) return; told.textContent = `Claude: ${text}`; told.hidden = false; clearTimeout(toldTimer); toldTimer = window.setTimeout(() => { told.hidden = true }, 6000) },
+  tell: text => { if (!talk.busy) say(`Claude: ${text}`) },
 })
 const hand = new Handwork($('#view'), {
   scene, info: () => engine.info, edits: () => engine.edits, act: c => remote.byHand(c), put: e => { changeEdits(e); card.refresh() }, started: endPoint,
-  rest: () => { if (card.spot === null) scene.mark(null); else card.refresh() },
+  rest: () => { if (card.hall !== null) scene.mark(engine.info!.halls[card.hall]!.ring); else if (card.spot === null) scene.mark(null); else card.refresh() },
 })
 /** What Claude has to know about the page to understand "this house" and "here". */
 async function about(): Promise<string> {

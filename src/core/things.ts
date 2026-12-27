@@ -116,9 +116,9 @@ export function outlineOf({ kind, x, y, turn }: Pick<Thing, 'kind' | 'x' | 'y' |
 }
 
 /** Place keys: a letter for the sort of place and its number on the map. */
-const PLACES = { h: 'Здание', p: 'Причал', s: 'Площадь', g: 'Ворота', r: 'Дорога', b: 'Берег реки', c: 'Берег моря', f: 'Поле', k: 'Парк', w: 'Перекрёсток', x: 'Отдельные предметы' } as const
+const PLACES = { h: 'Здание', p: 'Причал', s: 'Площадь', g: 'Ворота', r: 'Дорога', b: 'Берег реки', c: 'Берег моря', f: 'Поле', k: 'Парк', w: 'Перекрёсток', t: 'Мост', x: 'Отдельные предметы' } as const
 export const FREE_PLACE = 'x0'
-export const isPlace = (key: string): boolean => /^[hpsgrbcfkwxe]\d{1,6}(-\d{1,6})?$/.test(key)
+export const isPlace = (key: string): boolean => /^[hpsgrbcfkwxet]\d{1,6}(-\d{1,6})?$/.test(key)
 export const houseOf = (key: string): number | null => (/^h\d+$/.test(key) ? Number(key.slice(1)) : null)
 export function placeTitle(key: string): string {
   const title = PLACES[key[0] as keyof typeof PLACES] ?? '', n = Number(key.slice(1))
