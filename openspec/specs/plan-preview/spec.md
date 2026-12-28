@@ -2,142 +2,142 @@
 
 ## Purpose
 
-Позволяет увидеть и сравнить варианты плана до построения 3D-города, чтобы замечания к форме появлялись раньше, чем к домам.
+Lets the user see and compare variants of a plan before the 3D city is built, so that remarks on the shape come up before remarks on the houses.
 
 ## Requirements
 
-### Requirement: Лист вариантов
-Система SHALL показывать рядом несколько вариантов плана по одному заданию с разными seed в одном масштабе.
+### Requirement: Sheet of variants
+The system SHALL show side by side, at one scale, several variants of a plan from one brief with different seeds.
 
-#### Scenario: Новые варианты
-- **WHEN** пользователь меняет место или население
-- **THEN** лист обновляется, а у каждого варианта виден seed
+#### Scenario: New variants
+- **WHEN** the user changes the site or the population
+- **THEN** the sheet is updated, and the seed of each variant is visible
 
-### Requirement: Крупный план
-Система SHALL показывать выбранный вариант крупно с рельефом, водой, дорогами, стенами, районами, масштабной линейкой и числами: население, площадь, длина стен, ворота.
+### Requirement: Large view
+The system SHALL show the chosen variant large, with relief, water, roads, walls, districts, a scale bar and numbers: population, area, wall length, gates.
 
-#### Scenario: Выбор варианта
-- **WHEN** пользователь выбирает вариант на листе
-- **THEN** он открывается крупно, а его адрес можно открыть снова и увидеть тот же план
+#### Scenario: Choosing a variant
+- **WHEN** the user chooses a variant on the sheet
+- **THEN** it opens large, and its address can be opened again to see the same plan
 
-### Requirement: Невыполненные условия
-Система SHALL показывать рядом с планом условия задания, которые не удалось выполнить.
+### Requirement: Unmet conditions
+The system SHALL show next to the plan the conditions of the brief that could not be met.
 
-#### Scenario: Гавань без воды
-- **WHEN** условие о гавани не выполнено
-- **THEN** рядом с планом стоит его название и причина
+#### Scenario: Harbour without water
+- **WHEN** the harbour condition is not met
+- **THEN** its name and the reason stand next to the plan
 
-### Requirement: Выбор доминант
-Система SHALL давать на странице планов выбрать готовое место, уточнить его доминанты и число точек роста и SHALL предлагать задания по образцу настоящих городов.
+### Requirement: Choice of landmarks
+The system SHALL let the user, on the plans page, choose a ready site, refine its landmarks and the number of growth points, and SHALL offer briefs modelled on real cities.
 
-#### Scenario: Образец
-- **WHEN** пользователь выбирает город-образец
-- **THEN** лист показывает варианты по его заданию, а все поля можно менять дальше
+#### Scenario: Model
+- **WHEN** the user chooses a model city
+- **THEN** the sheet shows variants from its brief, and all fields can be changed further
 
-#### Scenario: Адрес
-- **WHEN** доминанты изменены
-- **THEN** адрес страницы открывает тот же план
+#### Scenario: Address
+- **WHEN** the landmarks are changed
+- **THEN** the address of the page opens the same plan
 
-### Requirement: Правка на плане
-Страница SHALL показывать на крупном плане метки доминант, которые можно двигать мышью, пальцем и стрелками, добавлять новые указанием места, удалять и отменять правки. Прежняя картинка SHALL оставаться на экране, пока строится новая.
+### Requirement: Editing on the plan
+The page SHALL show on the large plan marks of landmarks that can be moved with the mouse, a finger and the arrow keys, let the user add new ones by pointing at a place, delete them and undo edits. The previous picture SHALL stay on the screen while the new one is being built.
 
-#### Scenario: Перенос метки
-- **WHEN** пользователь перетаскивает метку рынка
-- **THEN** план строится заново с рынком в этом месте, а варианты листа не меняются
+#### Scenario: Moving a mark
+- **WHEN** the user drags the market mark
+- **THEN** the plan is rebuilt with the market at that place, and the variants of the sheet do not change
 
-#### Scenario: Отказ
-- **WHEN** место не подходит
-- **THEN** метка возвращается, и названа причина
+#### Scenario: Refusal
+- **WHEN** the place is not suitable
+- **THEN** the mark returns, and the reason is named
 
-#### Scenario: Отмена
-- **WHEN** пользователь нажимает Ctrl+Z
-- **THEN** черновик возвращается к виду до последней правки
+#### Scenario: Undo
+- **WHEN** the user presses Ctrl+Z
+- **THEN** the draft returns to how it was before the last edit
 
-### Requirement: Хранение черновиков
-Страница SHALL хранить правленые черновики на отдельном листе, а не рядом с новыми вариантами. Адрес открытого черновика SHALL содержать его целиком.
+### Requirement: Keeping drafts
+The page SHALL keep edited drafts on a separate sheet, not next to new variants. The address of an open draft SHALL contain it in full.
 
-#### Scenario: Адрес черновика
-- **WHEN** адрес черновика открыт в другом окне
-- **THEN** виден тот же город
+#### Scenario: Address of a draft
+- **WHEN** the address of a draft is opened in another window
+- **THEN** the same city is visible
 
-#### Scenario: Два листа
-- **WHEN** пользователь закрывает черновик
-- **THEN** открыт лист «Черновики», а новые варианты ждут на листе «Новые города»
+#### Scenario: Two sheets
+- **WHEN** the user closes a draft
+- **THEN** the “Drafts” sheet is open, and new variants wait on the “New cities” sheet
 
-### Requirement: Ткань на плане
-Страница SHALL показывать на планах улицы, участки и дома, давать менять плотность, размер домов и ширину улиц, выбирать вид старого центра и SHALL открывать план в 3D.
+### Requirement: Fabric on the plan
+The page SHALL show streets, plots and houses on the plans, let the user change density, house size and street width, choose the look of the old centre and SHALL open the plan in 3D.
 
-#### Scenario: Ползунок плотности
-- **WHEN** пользователь двигает плотность у открытого плана
-- **THEN** меняются дома, а стены и дороги остаются на месте
+#### Scenario: Density slider
+- **WHEN** the user moves the density on an open plan
+- **THEN** the houses change, and the walls and roads stay in place
 
-#### Scenario: Переход
-- **WHEN** открыт вариант или черновик
-- **THEN** рядом с ним есть кнопка «Открыть в 3D»
+#### Scenario: Going over
+- **WHEN** a variant or a draft is open
+- **THEN** there is an “Open in 3D” button next to it
 
-### Requirement: Выбор района
-Страница SHALL давать выбрать район щелчком на плане или в списке и менять его плотность, а также возвращать общую.
+### Requirement: Choosing a district
+The page SHALL let the user choose a district by a click on the plan or in the list and change its density, and also return to the common one.
 
-#### Scenario: Ползунок района
-- **WHEN** выбран район и сдвинута его плотность
-- **THEN** меняются дома этого района, а в списке видно, что плотность у него своя
+#### Scenario: District slider
+- **WHEN** a district is chosen and its density is moved
+- **THEN** the houses of this district change, and the list shows that it has its own density
 
-### Requirement: Остров на странице планов
-Система SHALL показывать острова меткой на черновике, SHALL давать добавить остров щелчком по воде и менять его размер ползунком.
+### Requirement: Island on the plans page
+The system SHALL show islands by a mark on a draft, SHALL let the user add an island by a click on water and change its size with a slider.
 
-#### Scenario: Размер
-- **WHEN** у выбранного острова меняют размер
-- **THEN** план перестраивается, и остров становится другого размера
+#### Scenario: Size
+- **WHEN** the size of the chosen island is changed
+- **THEN** the plan is rebuilt, and the island becomes a different size
 
-### Requirement: Лестницы на плане
-Система SHALL показывать на плане с домами места, где улочка станет лестницей.
+### Requirement: Stairs on the plan
+The system SHALL show on a plan with houses the places where a lane will become a stair.
 
-#### Scenario: Крутая улочка
-- **WHEN** открыт план города на склоне
-- **THEN** крутые участки улочек заштрихованы поперёк
+#### Scenario: Steep lane
+- **WHEN** the plan of a city on a slope is open
+- **THEN** the steep stretches of lanes are hatched across
 
-### Requirement: Характер районов на плане
-Система SHALL раскрашивать дома на плане по характеру района, подписывать его в списке районов и давать выбрать другой у выбранного района.
+### Requirement: Character of districts on the plan
+The system SHALL colour the houses on the plan by the character of the district, write it in the list of districts and let the user choose another one for the chosen district.
 
-#### Scenario: Список районов
-- **WHEN** открыт план города
-- **THEN** у каждого района в списке написан характер и стоит метка того же цвета, что его дома
+#### Scenario: List of districts
+- **WHEN** the plan of a city is open
+- **THEN** each district in the list has its character written and a mark of the same colour as its houses
 
-### Requirement: Масштаб плана
-Система SHALL приближать открытый план кнопками, колесом и клавишами, двигать его мышью и сохранять масштаб при правках.
+### Requirement: Zoom of the plan
+The system SHALL zoom into the open plan with buttons, the wheel and keys, move it with the mouse and keep the zoom during edits.
 
-#### Scenario: Колесо
-- **WHEN** пользователь крутит колесо над местом плана
-- **THEN** план приближается, а это место остаётся под указателем
+#### Scenario: Wheel
+- **WHEN** the user turns the wheel over a place of the plan
+- **THEN** the plan zooms in, and that place stays under the pointer
 
-#### Scenario: Правка вблизи
-- **WHEN** метку перетащили на приближенном плане
-- **THEN** место встаёт под указатель, масштаб прежний
+#### Scenario: Edit up close
+- **WHEN** a mark is dragged on a zoomed plan
+- **THEN** the place lands under the pointer, and the zoom is as before
 
-### Requirement: Условия по разделам
-Условия плана SHALL быть разложены по разделам на полосе иконок. Открыт SHALL быть не больше чем один, и его можно спрятать. Браузер SHALL помнить открытый раздел.
+### Requirement: Conditions by sections
+The conditions of a plan SHALL be arranged in sections on a bar of icons. No more than one SHALL be open, and it can be hidden. The browser SHALL remember the open section.
 
-#### Scenario: Больше места для вариантов
-- **WHEN** человек повторно нажимает иконку открытого раздела
-- **THEN** поля прячутся, а листу вариантов достаётся их место
+#### Scenario: More room for variants
+- **WHEN** a person presses the icon of the open section again
+- **THEN** the fields are hidden, and the sheet of variants gets their room
 
-### Requirement: Переброс вариантов
-На листе новых городов SHALL быть кнопка с кубиком справа внизу, которая показывает другие варианты по тем же условиям.
+### Requirement: Rerolling variants
+On the sheet of new cities there SHALL be a button with a die at the bottom right that shows other variants under the same conditions.
 
-#### Scenario: Кубик
-- **WHEN** пользователь нажимает «Другие варианты»
-- **THEN** на листе шесть городов с другими seed, условия прежние
+#### Scenario: Die
+- **WHEN** the user presses “Other variants”
+- **THEN** the sheet has six cities with other seeds, and the conditions are as before
 
-### Requirement: Вкладки города
-Сведения об открытом городе и список его районов SHALL лежать на разных вкладках под названием.
+### Requirement: Tabs of a city
+The information about the open city and the list of its districts SHALL lie on different tabs under the name.
 
-#### Scenario: Щелчок по району
-- **WHEN** пользователь щёлкает район на плане
-- **THEN** открыта вкладка «Районы» с настройками этого района
+#### Scenario: Click on a district
+- **WHEN** the user clicks a district on the plan
+- **THEN** the “Districts” tab is open with the settings of this district
 
-### Requirement: Наглядный выбор
-Выбор из двух или трёх вариантов на странице планов SHALL быть показан кнопками с иконками, а сторона света SHALL выбираться на компасе. То и другое SHALL работать с клавиатуры.
+### Requirement: Visual choice
+A choice of two or three options on the plans page SHALL be shown as buttons with icons, and a direction SHALL be chosen on a compass. Both SHALL work from the keyboard.
 
-#### Scenario: Сторона замка
-- **WHEN** пользователь нажимает «СЗ» на компасе замка
-- **THEN** замок ищет место на северо-западе, рядом написано «Северо-запад»
+#### Scenario: Side of the castle
+- **WHEN** the user presses “NW” on the castle compass
+- **THEN** the castle looks for a place in the north-west, and “North-west” is written next to it

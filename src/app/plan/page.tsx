@@ -4,9 +4,11 @@ import { createRoot } from 'react-dom/client'
 import type { EditorAnswer, EditorAsk } from '../../core/remote.ts'
 import { Chat, quiet } from '../chat/Chat.tsx'
 import { Talk } from '../chat/talk.ts'
+import { SITE } from '../home.ts'
 import { link } from '../link.ts'
 import { Button, cx, Icon, Note } from '../ui/controls.tsx'
 import { ICONS } from '../ui/icons.ts'
+import { Elsewhere } from '../ui/Links.tsx'
 import { Rail, useKept } from '../ui/Rail.tsx'
 import { Shield } from '../ui/Shield.tsx'
 import { Tongue } from '../ui/Tongue.tsx'
@@ -78,7 +80,7 @@ function PlanPage() {
         {/* One strip under the plan: what to add, what to ask for, and other towns. */}
         <div ref={bottom} className="bottom sticky bottom-0 z-2 mt-auto flex flex-wrap items-end gap-2.5 bg-linear-to-b from-transparent to-ink to-[12px] py-3.5">
           {d.shown && <div id="tools" className="max-md:w-full"><Tools editor={d.shown.editor} /></div>}
-          <section id="chat" aria-label={tr('Change the city with words')} data-busy={busy ? '' : undefined} onKeyDown={keys} className="relative grid max-w-190 min-w-0 flex-[1_1_min(320px,100%)] grid-cols-[minmax(0,1fr)] gap-2"><Chat talk={talk} above /></section>
+          <section id="chat" aria-label={tr('Change the city with words')} data-busy={busy ? '' : undefined} onKeyDown={keys} className="relative grid max-w-190 min-w-0 flex-[1_1_min(320px,100%)] grid-cols-[minmax(0,1fr)] gap-2">{SITE ? <Elsewhere /> : <Chat talk={talk} above />}</section>
           <Button id="more" look="primary" size="big" hidden={alone(d) || d.sheet === 'drafts'} title={tr('Other cities for the same conditions, {0} at once', VARIANTS)} onClick={others} className="ml-auto flex items-center gap-2.25"><Icon d={ICONS.dice} size={21} weight={1.5} />{tr('Other variants')}</Button>
         </div>
       </main>
@@ -93,7 +95,7 @@ document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.s
 addEventListener('scroll', () => marks.draw(), { passive: true })
 addEventListener('resize', () => marks.draw())
 window.addEventListener('dragover', e => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault() })
-window.addEventListener('drop', e => { if (!e.dataTransfer?.files.length) return; e.preventDefault(); talk.attach([...e.dataTransfer.files]) })
+window.addEventListener('drop', e => { if (!e.dataTransfer?.files.length) return; e.preventDefault(); if (!SITE) talk.attach([...e.dataTransfer.files]) })
 const say = link('plan', {
   sources: ({ id }: { id: string }) => { const { open } = desk.now; if (open?.town && origins.get(open.town)?.sources === id) void show() },
   ask: ({ id, ask: a }: { id: number; ask: EditorAsk }) => { void (a.do === 'look' ? look() : Promise.resolve({ error: 'That is done by the 3D page, but a plan is open.' })).catch((e: Error): EditorAnswer => ({ error: e.message })).then(answer => say({ id, answer })) },

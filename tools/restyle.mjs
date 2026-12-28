@@ -7,7 +7,7 @@ const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } })
 await page.goto(`${base}?city=${city}`)
 await page.waitForFunction('window.built', null, { timeout: 40000 })
 await page.waitForTimeout(1000)
-for (const label of only.length ? only : ['Высота этажа', 'Мелкие холмы', 'Трава', 'Высота этажа', 'Мелкие холмы', 'Трава']) {
+for (const label of only.length ? only : ['Floor height', 'Small hills', 'Grass', 'Floor height', 'Small hills', 'Grass']) {
   console.log(await page.evaluate(async label => {
     const input = [...document.querySelectorAll('#panel-body input')].find(e => e.ariaLabel === label || e.closest('label')?.textContent.startsWith(label))
     let worst = 0, last = performance.now()

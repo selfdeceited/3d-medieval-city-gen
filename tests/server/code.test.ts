@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { codeStamp } from '../../src/server/code.ts'
 
-it('метка кода меняется вместе с файлами генератора', async () => {
+it('the mark of the code changes with the files of the generator', async () => {
   const f = await mkdtemp(join(tmpdir(), 'code-'))
   try {
     await writeFile(join(f, 'a.ts'), '1')

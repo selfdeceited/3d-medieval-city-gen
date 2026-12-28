@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change localization. Update Purpose after archive.
+The languages of the pages: which there are, how one is chosen, and what is translated, names of streets and towns included.
 
 ## Requirements
 

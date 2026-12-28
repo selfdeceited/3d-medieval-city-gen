@@ -1,0 +1,248 @@
+# User guide
+
+The [README](../README.md) tells how to start the app.
+
+The hosted site has no Claude, no MCP and no fetching of cities from watabou's generator by number.
+
+The app is a web application that makes up medieval cities and shows them in 3D with configurable models. The plan is built by the app's own generator; maps from [Medieval Fantasy City Generator](https://watabou.itch.io/medieval-fantasy-city-generator) by watabou open too.
+
+## Contents
+
+- [Choose the language](#choose-the-language)
+- [Make a city](#make-a-city)
+- [Open a city from watabou's generator](#open-a-city-from-watabous-generator)
+- [Plan a city](#plan-a-city)
+- [Change the plan](#change-the-plan)
+- [Big buildings and what a city gets by itself](#big-buildings-and-what-a-city-gets-by-itself)
+- [Look and style](#look-and-style)
+- [Edit buildings and objects](#edit-buildings-and-objects)
+- [Change things by words](#change-things-by-words)
+- [View and walk the city](#view-and-walk-the-city)
+- [Take photos](#take-photos)
+- [Make a battle map for tabletop games and Foundry](#make-a-battle-map-for-tabletop-games-and-foundry)
+- [Export and save](#export-and-save)
+
+## Choose the language
+
+The app has nine languages: English, Russian, German, French, Spanish, Portuguese, Polish, Chinese and Japanese. Both the 3D page and the plans page have a list to choose one.
+
+## Make a city
+
+**“Another city”** creates a new city in the app's own generator: size, place, walls, castle, harbour, name and seed. Without a name, the city names itself. Detailed settings and drafts are on the plans page.
+
+**Name of the city.** “City plan” next to the heading in 3D opens the city's plan, with the “Name of the city” field on the right. Type a name and press Enter: it is saved in the draft and in the address.
+
+## Open a city from watabou's generator
+
+This is a collapsed section in the “Another city” window. Open a city by its features (“By features”), by a permanent link (“By link”) or from three examples (“Examples”). A JSON file (in the generator: right button, Export, JSON) opens with the “Choose file” button.
+
+**The bridge to the generator.** A browser does not let a page read data from another site, so the local server fetches the city: it opens the generator in a hidden Edge or Chrome window and saves the generator's own export. The request is made only on your command and takes 5 to 7 seconds. Without the internet, files and examples work.
+
+## Plan a city
+
+The plans page (`/plan.html`, linked from the “Another city” window) belongs to the app's own generator.
+
+### What the plan contains
+
+It builds the frame of the city: terrain, roads, bridges, fords, walls, gates, castle, harbour and districts, and inside them lanes, plots, houses, yards, churches and fields. The road to the castle arrives right at its gate, and an open space is left in front of it; houses on slanted plots stand straight.
+
+The site is made up of sea, river, terrain and sources, and there are 13 ready combinations. The city grows from one or several growth points.
+
+You can take a brief modelled on a real city: Budapest, Tbilisi, Istanbul, Prague, Lübeck, Siena, Fez, Kanazawa, Bukhara, Vilnius, Naples, Copenhagen, York, Kazan, Tyre, Kyoto. All are no later than the 16th century.
+
+The page address repeats the plan.
+
+Checking hundreds of plans: `node tools/plans.ts cape 40`, random combinations: `node tools/plans.ts mix 40`. Comparison with real cities: `node tools/towns.ts`, results in [generator/references.md](generator/references.md).
+
+### Streets and houses
+
+The sliders are “Building density” (from 30 to 200%), “House size” and “Lane width”, and there is a choice of the “Old centre” (“Crooked lanes” or “Straight ancient grid”). The sliders do not move roads or walls.
+
+In a draft, density can also be set for a single district: click a district on the plan or in the list; “Same as the city” returns the common value.
+
+The “Open in 3D” button builds the city in the scene; its address can be saved.
+
+Check: `node tools/fabric.ts all 4`, `node tools/fabric.ts towns 1`.
+
+### Character of the districts
+
+Merchant by the market, rich by the castle and higher up, craft by the water and gates, poor on the outskirts and steep slopes, port by the jetties. The character affects the size and height of houses, stone or thatch, workshops, shops, warehouses and things in the yards.
+
+On the plan it is the colour of the houses, and the character of a selected district can be changed. In 3D, change the character in the building card on the district tab; the “Difference between districts” slider weakens the difference.
+
+### Stairs
+
+Lanes steeper than 14% become stairs; on the plan they are hatched. The “Stairs on lanes steeper than” slider in the road settings changes the threshold, and its end position removes the stairs. MFCG cities have no heights or lanes in their file, so they have no stairs.
+
+## Change the plan
+
+### Move and add places
+
+In an open variant, the marks of the market, castle, harbours, roads in, parts of the city, rivers and bridges can be dragged with the mouse, a finger or the arrow keys. The “Add” bar under the plan puts new places: a second harbour, another market, a monastery, a hill, a river, a bridge.
+
+After the first bridge edit, roads cross rivers only over the given bridges, and a slider changes the width of a bridge.
+
+The variant then becomes a draft, and everything else in it stays where it is. If a place has nowhere to stand, the edit is not accepted and the reason is given. Ctrl+Z undoes.
+
+Drafts are on their own sheet, “New cities” on the next one, and the die at the bottom right shows other variants.
+
+Check of random edits: `node tools/edits.ts 9`.
+
+### Zoom the plan
+
+The “+” and “−” buttons, the wheel or the keys +, − and 0. A zoomed plan is moved with the mouse. Claude sees the same part that you do.
+
+### Islands
+
+The places “Island off the coast” and “Island in a river”, and a castle on its own island. In a draft, an island is placed by clicking on water and moves with everything that stands on it. A bridge crosses a narrow strait, a ferry a wide one.
+
+### Canals
+
+Use the “Canal” button in a draft or the `canals` list in the conditions. The city grows on both sides of a canal, streets and stone embankments run along the water, and bridges stand where a main street crosses the canal, plus a few more so that every island can be reached. The “Bridges over canals” slider (`spans`) changes the spacing of the bridges; the bridges themselves can be moved, removed and named.
+
+### Main streets and border
+
+Use the “Main street” and “Border” buttons in a draft or the `avenues` and `outline` lists in the conditions. This is how a plan is carried over from a ready map: the streets follow their lines, the city takes the land inside the border, and the population is counted from the area. The first click on “Border” fixes the current edge of the city; after that its points can be dragged.
+
+### Squares and buildings
+
+Use the “Square” and “Building” buttons in a draft or the `squares` and `halls` lists in the conditions. A square can have any shape, and the market takes the first of them. A building needs room, and its model is taken from the library together with its size: the plan keeps the ground under it free, and in 3D it stands exactly there.
+
+### Parks and ponds
+
+Use the “Park” and “Pond” buttons in a draft or the `greens` and `ponds` lists in the conditions. A park can be turned into a meadow or a graveyard and named. Houses and streets go around them, a park moves together with its ponds, and the water in a pond stays at its own height, even on a hill.
+
+### Marshes and causeways
+
+Use the “Marsh” button in a draft or the `marshes` list in the conditions. A rough outline will do: the city, squares, parks and water stay dry. A marsh has no houses or fields; it has pools and reeds, and main roads cross it on a stone causeway. The length of the causeway is shown in the plan's information.
+
+### Shore
+
+Use the “Jetties”, “Breakwater” and “Ferry” buttons in a draft or the `wharves`, `moles`, `ferries` lists in the conditions.
+
+- A line of jetties is drawn along the shore, and small jetties with boats line up on it by themselves.
+- A breakwater is stone in 3D, with a lighthouse at the far end; you can walk along it from the shore.
+- A ferry needs two points on different banks: landings with a shelter are built there, a barge stands at one of them, and roads come to both.
+
+### Large port
+
+Use the “Quay”, “Shipyard”, “Fort” and “Chain” buttons in a draft or the `embankments`, `docks`, `forts`, `chains` lists in the conditions.
+
+- A quay is a stone wall with a paved walk, steps to the water and lamps.
+- A shipyard finds a level shore by itself.
+- A fort stands on the shore or in the water.
+- A chain closes the entrance to the harbour.
+
+Cogs, carracks and galleys stand at the jetties, the quay and in the roadstead. New seaside cities with a harbour get a quay by themselves from 6,000 inhabitants, and a shipyard from 10,000.
+
+## Big buildings and what a city gets by itself
+
+**Palaces and other big buildings.** There are sixteen ready kinds: palace with a forecourt, palace with an inner court, great hall, town hall, manor, inn, fortress, temple, monastery, barracks, arsenal, covered market, guild hall, customs house, granary, leper house. The kind is chosen by itself from the name and size, or by hand on the plans page; neighbouring buildings differ in towers, roofs and stone.
+
+**Monasteries.** A church, a yard with a covered gallery, wings, a gate, vegetable beds, an orchard and a fence. A city of 5,000 inhabitants or more gets a monastery by itself, from 15,000 two. You can move it, remove it or put it outside the city, and the road to its gate is laid by itself.
+
+**Moats, barracks and arsenal.** Moats by the walls and around the castle are dug into the ground: with water and dams on level ground, dry on a slope, with drawbridges at the gates. Barracks stand around a parade ground, and there are cannons in front of the arsenal. A new city gets them by itself according to its size; on the plans page moats can be chosen or removed.
+
+**Trade and mills.** A covered market with stalls, guild halls by the square, a customs house with scales, a granary and water mills on rivers. A new city gets them by itself according to its size; on the plans page they are in the “Trade” group.
+
+**Surroundings.** Inns and shacks of the poor stand outside the gates; away from the city are a leper house with a chapel and a quarry that you can go down into. A new city gets them by itself according to its size; the “Outside the gates” choice is in the “Fortress” section.
+
+**Arms.** On the “Arms” tab the coat of arms is shown large, and the “Make one up with AI” button asks Claude for a new one, with or without your wish. Each city gets its own arms already on the plan: they hang on the gates, the towers and the town hall. The field, division of the shield, figure and colours are changed in the “Arms” section or by words.
+
+**Different cathedrals and castles.** Four kinds of cathedral and four kinds of castle. The city chooses them itself, and the kind can be set in the buildings section and in the building card. Big buildings follow the style of the city.
+
+**Small things on the 3D page.** A click on a palace, town hall or other big building changes its ready kind. Drawbridges can be raised, and the chain at the harbour entrance lowered. Named bridges have boards, and mill wheels turn with the current.
+
+## Look and style
+
+### Models and styles
+
+There are twelve styles (half-timbered, southern coast, northern land, stone capital, desert city, white islands, brick port, dark gothic, wooden city, northern fjord, mountain city, Far East) and settings for houses, roofs, facades, the castle and temples, walls, trees and colours. The “Shuffle” button changes the houses but not the plan.
+
+### Fantasy
+
+An elven city, a dwarven one or a city of mages on top of any style. The degree goes from 0 to 100%: first colours, then houses and towers, and finally wonders. A district and a building can have their own degree.
+
+### Terrain
+
+A city on a hill, on a plateau, on a slope, at the foot of a mountain or in a valley. You can set the height difference, the side, snow on the peaks, and the height and steepness of the hill under the castle. In cities from the app's own generator the plan sets the hills, and in 3D you change their height and the mountains beyond the city. Neighbouring districts rise together with the castle; at 100% steepness it stands on a rock and the city stays below.
+
+### Roads
+
+Main roads, streets, the square and country tracks are set separately: cobbles, setts, stone slabs, brick, gravel or earth, their own colour, width of the main roads, wear and kerb. They change at once, without rebuilding.
+
+### Weather, wind and water
+
+- **Weather and wind:** clear, cloudy, rain, thunderstorm, fog or snow. Rain wets roofs and paving, snow settles on top. Wind sways trees, flags and laundry, and drives clouds and smoke.
+- **Water:** flow of rivers, waves, foam at the shore, water level. Cities by the sea have high and low tides, which depend on the time of day.
+
+### Graphics
+
+Simple, normal or high (shadows in corners, glow, reflections in water, sharp shadows), separate effects and the colour of the picture. The choice is kept in the browser. An address with `?graphics=simple`, `normal` or `high` sets the level at once.
+
+### Night
+
+Lamps, braziers and bonfires light the paving and walls around them; brightness and darkness are set in the “Night” section.
+
+### “Paper” filter
+
+A city drawn by hand: ink outlines, pale paints, an old sheet. “Old engraving” draws the same in ink alone with hatching. The strength of the outline and the old edges are adjustable. The filter is chosen in photo mode, in the “Graphics” section and separately for the battle map, from which it goes into the picture and into the scene for Foundry.
+
+### Names and labels
+
+The button at the bottom shows the names of the city, districts and streets. Cities from the app's own generator get names by themselves: after a bridge, cathedral, castle, earth wall, bank or those who live there. A district can be renamed on the plans page: select the district and type a name. When walking, the compass names the street and district. Turned-on labels also go onto the battle map.
+
+## Edit buildings and objects
+
+### Trades
+
+Twenty types: workshops, shops, taverns, a hospital, a school, a town hall, a bathhouse and others. Their shares are adjustable, and a list in the panel leads to a building.
+
+### Buildings
+
+A click on a building changes its use, floors, walls, roof and colours; the second tab changes the whole district, the third the objects around it. The building outranks the district, the district outranks the city, and everything can be brought back.
+
+### Objects
+
+There are more than a hundred kinds; some depend on the style (camels in the desert, cannons in the port) and on fantasy (telescopes for mages). They stand where they belong: cranes, crates and boats by the jetties, barrels in a tavern yard, an anvil by the smithy, stalls on the square, lamps along the roads, haystacks in the fields.
+
+In the “Objects” section you can change the total number, each group and each kind, down to zero; the number next to a kind leads to the next such object. A click on an object opens the list of its place: turn, move, replace, remove (or the Delete key), put a new one, remove all, bring back.
+
+## Change things by words
+
+The “What to change?” field with the AI icon is in 3D and on the plans page, to the right of the bottom bar. The icon explains what it is and how it works. Write “give this house a blue roof” or “add a market across the river”, and Claude does it before your eyes. More in [Claude and MCP](claude-and-mcp.md).
+
+## View and walk the city
+
+**Viewing.** The left button moves, the right one rotates, the wheel zooms. The time slider changes the light, and windows light up at night. The “Time runs” button moves it by itself: a day in two minutes.
+
+**Walking.** The “Walk” button puts you in the street in front of the selected building. WASD or arrows: walk, Shift: run, mouse: look. The first Esc frees the mouse, the second returns to the overview.
+
+**Signposts.** At crossroads, the square and the gates stand posts with the names of places; their boards point along the right street. When walking, a compass at the top shows places and distance (key C).
+
+## Take photos
+
+Press the “Photo mode” button or the P key. The city fills the screen, only time, weather and filter remain of the settings, and calm music plays.
+
+- “Save picture” saves a clean frame as PNG, at least 3840 pixels on the long side.
+- Without mouse movement the controls disappear.
+- The camera can be locked, and a viewpoint can be saved as a shot (up to 12, from above and in the street) and returned to.
+- Esc or “Exit” closes the mode.
+
+## Make a battle map for tabletop games and Foundry
+
+### Battle map
+
+A view strictly from above for a virtual tabletop. Set the cell size in metres, the board size in cells and the number of pixels per cell, move the city under the frame and save a PNG. The city can be rotated and the grid removed.
+
+### Scene for Foundry VTT
+
+A button in the same mode saves an archive with the map, walls, doors, lamps and markers of places, streets and districts. Yards and gates are open, roofs are visible, and what is behind houses is hidden.
+
+Put the `city3d` folder from the archive into the Data folder of your Foundry, then import the scene file into an empty scene (right button, Import Data). It suits versions 12–14; the details are in the archive.
+
+## Export and save
+
+**Saving.** The “Save” button writes the map, settings, edits, time, camera angle and shots into one file. It opens in the same place as maps.
+
+**Model export.** The “Download 3D model” button saves the whole city to a GLB file for Blender, game engines and other programs. Buildings, fortifications, bridges, trees, objects, ground and water are in it as separate groups.

@@ -2,53 +2,53 @@
 
 ## Purpose
 
-Описывает правки домов, земли и башен готового 3D-города поверх его карты.
+Describes edits of the houses, ground and towers of a finished 3D city on top of its map.
 
 ## Requirements
 
-### Requirement: Передвинуть дом
-Система SHALL переносить и поворачивать дом готового города, сохраняя его номер, вид, правки и предметы, и SHALL NOT менять другие дома, кроме окон соседей.
+### Requirement: Move a house
+The system SHALL move and turn a house of a finished city, keeping its number, look, edits and things, and SHALL NOT change other houses except the windows of neighbours.
 
-#### Scenario: Свободное место
-- **WHEN** дом переносят на свободное место
-- **THEN** он стоит там, а остальной город прежний
+#### Scenario: A free place
+- **WHEN** a house is moved to a free place
+- **THEN** it stands there, and the rest of the city is as before
 
-#### Scenario: Занятое место
-- **WHEN** в указанной точке стоит другой дом
-- **THEN** дом встаёт рядом не дальше 14 м, или ничего не меняется и названа причина
+#### Scenario: An occupied place
+- **WHEN** another house stands at the given point
+- **THEN** the house is set nearby, no farther than 14 m, or nothing changes and the reason is named
 
-#### Scenario: Другая улица
-- **WHEN** дом переносят к другой улице без указания поворота
-- **THEN** он стоит к ней той же стороной, что и к прежней
+#### Scenario: Another street
+- **WHEN** a house is moved to another street without a given rotation
+- **THEN** it faces that street with the same side it turned to the former one
 
-### Requirement: Поправить землю
-Система SHALL разглаживать, выравнивать, поднимать и опускать участок земли с плавным краем и SHALL NOT менять воду и дно.
+### Requirement: Correct the ground
+The system SHALL smooth, level, raise and lower an area of ground with a soft edge and SHALL NOT change the water and the bed.
 
-#### Scenario: Разгладить
-- **WHEN** участок с уступом разглаживают
-- **THEN** наибольший уклон внутри него меньше прежнего, а земля вокруг прежняя
+#### Scenario: Smooth
+- **WHEN** an area with a ledge is smoothed
+- **THEN** the greatest slope inside it is smaller than before, and the ground around is as before
 
-#### Scenario: Поднять
-- **WHEN** участок поднимают на 5 м
-- **THEN** его середина выше на 5 м, дома стоят на новой земле
+#### Scenario: Raise
+- **WHEN** an area is raised by 5 m
+- **THEN** its middle is 5 m higher, and the houses stand on the new ground
 
-### Requirement: Убрать башню
-Система SHALL убирать отдельную башню стены, замка или ворот, сохраняя стену без разрывов.
+### Requirement: Remove a tower
+The system SHALL remove a single tower of a wall, castle or gate, keeping the wall without gaps.
 
-#### Scenario: Башня на углу
-- **WHEN** угловую башню убирают
-- **THEN** обе стены сходятся в этом углу
+#### Scenario: A tower on a corner
+- **WHEN** a corner tower is removed
+- **THEN** both walls meet in this corner
 
-### Requirement: Вернуть
-Система SHALL возвращать каждую правку места отдельно, хранить их в файле города и открывать файлы без них.
+### Requirement: Bring back
+The system SHALL bring back each edit of a place separately, keep the edits in the file of the city and open files without them.
 
-#### Scenario: Вернуть дом
-- **WHEN** передвинутый дом возвращают
-- **THEN** город совпадает с исходным
+#### Scenario: Bring back a house
+- **WHEN** a moved house is brought back
+- **THEN** the city matches the original one
 
-### Requirement: Руками
-Система SHALL давать те же правки на странице: из карточки дома, щелчком по башне и кистью рельефа, и отменять последнюю.
+### Requirement: By hand
+The system SHALL give the same edits on the page: from the card of a house, by a click on a tower and with a relief brush, and undo the last one.
 
-#### Scenario: Дом под указателем
-- **WHEN** пользователь выбрал «Передвинуть» и ведёт указатель
-- **THEN** светящийся контур показывает, где дом встанет
+#### Scenario: A house under the pointer
+- **WHEN** the user has chosen “Move” and moves the pointer
+- **THEN** a glowing outline shows where the house will stand

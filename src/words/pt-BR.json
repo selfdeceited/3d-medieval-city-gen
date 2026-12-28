@@ -1436,7 +1436,6 @@
  "The bridge goes to the nearest river or strait by an island. After the first change of bridges, roads cross water only on them.": "A ponte vai para o rio ou estreito mais próximo junto a uma ilha. Depois da primeira mudança nas pontes, as estradas só cruzam a água por elas.",
  "The bridge to the generator does not answer. Start the app with npm start or open a city from a file.": "A ponte com o gerador não responde. Inicie o app com npm start ou abra uma cidade de um arquivo.",
  "The bridge to the generator stopped unexpectedly.": "A ponte com o gerador parou inesperadamente.",
- "The browser did not keep it: {0}": "O navegador não guardou: {0}",
  "The browser did not let the draft be saved. The page address holds all of it.": "O navegador não deixou salvar o rascunho. O endereço da página guarda tudo.",
  "The building faces the square or the nearest main street by itself.": "O edifício se volta sozinho para a praça ou para a rua principal mais próxima.",
  "the canal##bend": "o canal",

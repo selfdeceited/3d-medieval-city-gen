@@ -2,78 +2,78 @@
 
 ## Purpose
 
-Предметы на улицах, во дворах, у причалов и в полях: где они стоят, сколько их и как их править.
+Things in the streets, in yards, at the jetties and in the fields: where they stand, how many there are and how to edit them.
 
 ## Requirements
 
-### Requirement: Предметы по смыслу места
-Система SHALL расставлять предметы по назначению места: у зданий по их роду занятий, во дворах отдельно от улиц, у причалов, на площадях, у ворот, на берегах, полях и дорогах.
+### Requirement: Things that suit the place
+The system SHALL place things according to the purpose of the place: at buildings by their occupation, in yards separately from streets, at the jetties, on squares, at the gates, on shores, fields and roads.
 
-#### Scenario: Таверна
-- **WHEN** у таверны есть двор
-- **THEN** бочки и поленница стоят во дворе, а столы со скамьями на улице у входа
+#### Scenario: A tavern
+- **WHEN** a tavern has a yard
+- **THEN** barrels and a woodpile stand in the yard, and tables with benches stand in the street at the entrance
 
-#### Scenario: Порт
-- **WHEN** в городе есть причалы
-- **THEN** у них появляются краны, грузы и лодки
+#### Scenario: A port
+- **WHEN** the city has jetties
+- **THEN** cranes, cargo and boats appear at them
 
-### Requirement: Свободный проход
-Система SHALL не ставить предметы внутри зданий и стен, на проезжей части, перед дверями и друг в друга.
+### Requirement: A free passage
+The system SHALL NOT place things inside buildings and walls, on the carriageway, in front of doors or inside one another.
 
-#### Scenario: Плотная застройка
-- **WHEN** предметы расставлены в любом городе
-- **THEN** ни один не пересекает контур здания, дорогу или другой предмет
+#### Scenario: Dense fabric
+- **WHEN** things are placed in any city
+- **THEN** none of them crosses the footprint of a building, a road or another thing
 
-### Requirement: Количество предметов
-Система SHALL давать менять общее количество предметов, количество каждого вида и количество в квартале вплоть до полного отсутствия. Уменьшение и увеличение SHALL не передвигать остальные предметы.
+### Requirement: Number of things
+The system SHALL let the user change the total number of things, the number of each kind and the number in a district, down to none at all. Decreasing and increasing SHALL NOT move the other things.
 
-#### Scenario: Город без бочек
-- **WHEN** пользователь ставит виду «Бочка» ноль
-- **THEN** бочки этого вида исчезают, остальные предметы остаются на своих местах
+#### Scenario: A city without barrels
+- **WHEN** the user sets the kind “Barrel” to zero
+- **THEN** the barrels of this kind disappear, and the other things stay in their places
 
-### Requirement: Правка места
-Система SHALL позволять щелчком выбрать предмет или здание и убрать, добавить, передвинуть, повернуть или заменить отдельный предмет, убрать все предметы места и вернуть исходную расстановку.
+### Requirement: Editing a place
+The system SHALL allow choosing a thing or a building by a click and removing, adding, moving, turning or replacing a single thing, removing all things of the place and bringing back the original arrangement.
 
-#### Scenario: Правка закрепляет место
-- **WHEN** пользователь убрал одну бочку у таверны и затем сменил общие настройки
-- **THEN** расстановка у таверны остаётся такой, какой её оставил пользователь
+#### Scenario: An edit fixes the place
+- **WHEN** the user removed one barrel at a tavern and then changed the general settings
+- **THEN** the arrangement at the tavern stays as the user left it
 
-#### Scenario: Сохранение
-- **WHEN** проект с правками предметов сохранён и открыт снова
-- **THEN** все предметы стоят так же
+#### Scenario: Saving
+- **WHEN** a project with edits of things is saved and opened again
+- **THEN** all things stand the same way
 
-### Requirement: Предметы при прогулке
-Система SHALL не давать пешеходу проходить сквозь крупные предметы.
+### Requirement: Things on a walk
+The system SHALL NOT let a walker pass through large things.
 
-#### Scenario: Телега на улице
-- **WHEN** пешеход идёт на телегу
-- **THEN** он обходит её, а не проходит насквозь
+#### Scenario: A cart in the street
+- **WHEN** a walker walks into a cart
+- **THEN** the walker goes around it and does not pass through it
 
-### Requirement: Указатели
-Система SHALL ставить указатели на перекрёстках, площадях и у ворот; каждая доска SHALL нести название места и смотреть в сторону кратчайшего пути к нему по улицам.
+### Requirement: Signposts
+The system SHALL put signposts at crossroads, on squares and at the gates; each board SHALL bear the name of a place and point in the direction of the shortest way to it along the streets.
 
-#### Scenario: Перекрёсток
-- **WHEN** пользователь подходит к указателю в городе с замком
-- **THEN** на досках читаются названия мест, а доска показывает вдоль улицы, которая к нему ведёт
+#### Scenario: A crossroads
+- **WHEN** the user comes up to a signpost in a city with a castle
+- **THEN** the names of places can be read on the boards, and a board points along the street that leads to its place
 
-#### Scenario: Передвинутый указатель
-- **WHEN** пользователь переставляет указатель
-- **THEN** его доски показывают верное направление с нового места
+#### Scenario: A moved signpost
+- **WHEN** the user moves a signpost
+- **THEN** its boards show the right direction from the new place
 
-#### Scenario: Назначение здания изменено
-- **WHEN** пользователь превращает дом в больницу
-- **THEN** ближайшие указатели могут вести к ней
+#### Scenario: The use of a building is changed
+- **WHEN** the user turns a house into a hospital
+- **THEN** the nearest signposts may lead to it
 
-### Requirement: Местные предметы
-Система SHALL заменять часть обычных предметов предметами выбранного стиля на тех же местах. Набор SHALL меняться вместе со стилем и отдельно от него.
+### Requirement: Local things
+The system SHALL replace some of the ordinary things with things of the chosen style in the same places. The set SHALL change together with the style and separately from it.
 
-#### Scenario: Пустынный город
-- **WHEN** пользователь выбирает пустынный город
-- **THEN** вместо части бочек стоят кувшины и амфоры, вместо части телег верблюды, а остальные предметы остаются на своих местах
+#### Scenario: A desert city
+- **WHEN** the user chooses the desert city
+- **THEN** jugs and amphorae stand in place of some barrels, camels in place of some carts, and the other things stay in their places
 
-#### Scenario: Один вид
-- **WHEN** пользователь ставит виду «Верблюд» ноль
-- **THEN** верблюды исчезают, остальные предметы не меняются
+#### Scenario: One kind
+- **WHEN** the user sets the kind “Camel” to zero
+- **THEN** the camels disappear, and the other things do not change
 
 ### Requirement: Large ships
 Large ships SHALL lie at the piers of a harbour, at embankments and on the roadstead, only where the water is deep under the whole hull. They SHALL be managed like other things.
@@ -81,13 +81,13 @@ Large ships SHALL lie at the piers of a harbour, at embankments and on the roads
 - **WHEN** a harbour has long piers in open water
 - **THEN** cogs, carracks or galleys lie there and no hull touches the land or a pier
 
-### Requirement: Названия мостов
-Система SHALL ставить у обоих концов моста с названием столб с доской, где это название написано. Указатели города SHALL вести к такому мосту.
+### Requirement: Bridge names
+At both ends of a bridge that has a name the system SHALL put a post with a board that bears this name. The signposts of the city SHALL lead to such a bridge.
 
-#### Scenario: Мост с названием
-- **WHEN** в черновике мост назван «Каменный мост» и город открыт в 3D
-- **THEN** у каждого конца моста стоит доска «Каменный мост»
+#### Scenario: A named bridge
+- **WHEN** a bridge is named “Stone Bridge” in the draft and the city is opened in 3D
+- **THEN** a board “Stone Bridge” stands at each end of the bridge
 
-#### Scenario: Мост без названия
-- **WHEN** у моста нет названия
-- **THEN** досок у него нет
+#### Scenario: A bridge without a name
+- **WHEN** a bridge has no name
+- **THEN** it has no boards

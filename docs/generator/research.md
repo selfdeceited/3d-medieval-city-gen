@@ -1,109 +1,109 @@
-# Исследование: как строить планы городов
+# Research: how to build city plans
 
-26.12.2026. Пометки: **проверено** (источник открыт или измерено у нас), **по пересказу** (виден только отрывок или вторичный источник), **вывод** (наше заключение).
+26.12.2026. Marks: **verified** (the source was opened or measured by us), **second-hand** (only an excerpt or a secondary source was seen), **conclusion** (our own).
 
-Из открытого прототипа watabou (TownGeneratorOS, GPL-3.0) взяты только идеи своими словами. Код и подобранные константы не переносились. Закрытый скрипт нынешнего MFCG не разбирался, только описания автора и готовые экспорты.
+From watabou's open prototype (TownGeneratorOS, GPL-3.0) only the ideas were taken, in our own words. Neither code nor tuned constants were carried over. The closed script of the current MFCG was not taken apart, only the author's descriptions and ready exports.
 
-## 1. Как город складывается у watabou
+## 1. How watabou's city is put together
 
-Ранний открытый прототип, проверено по [исходникам](https://github.com/watabou/TownGeneratorOS):
+The early open prototype, verified from the [sources](https://github.com/watabou/TownGeneratorOS):
 
-1. Точки по спирали, гуще в центре, превращаются в ячейки Вороного. Ближайшие к центру становятся городом. Размер задаётся числом ячеек, а не населением.
-2. Стена идёт по внешнему контуру ячеек, ворота встают на углах, где сходятся несколько ячеек.
-3. Улицы ищут кратчайший путь по границам ячеек от ворот к площади.
-4. Кварталы раздаются по оценке места: купцы ближе к центру, управа и храм у площади, знать у парка, трущобы дальше всех.
-5. Квартал режется пополам, пока куски не станут размером с дом. Отдельного участка с двором нет.
+1. Points on a spiral, denser at the centre, become Voronoi cells. The cells nearest the centre become the city. The size is set by the number of cells, not by population.
+2. The wall follows the outer outline of the cells, and gates stand at the corners where several cells meet.
+3. Streets look for the shortest path along cell borders from the gates to the square.
+4. Districts are handed out by rating the spot: merchants nearer the centre, the administration and the temple by the square, the nobility by the park, slums farthest of all.
+5. A district is cut in half until the pieces are the size of a house. There is no separate plot with a yard.
 
-Дальше автор менял подход, и это важно для нас:
+Later the author changed the approach, and this matters to us:
 
-- 0.6: улочки изгибаются по полю высот, но карта остаётся плоской ([заметка](https://watabou.itch.io/medieval-fantasy-city-generator/devlog/67134/060-custom-colors-scale-bar-elevation)).
-- 0.9: разрез изгибается и подходит к краям под прямым углом, перекрёстки выглядят естественно (по пересказу).
-- 0.10: улицы прокладываются через весь район, ячейки почти не видны (по пересказу). Автор сам ушёл от ячеек к улицам.
-- Village Generator сразу начинает с дорог, а карта плотности решает, где дома, поля и частокол.
+- 0.6: lanes bend along a height field, but the map stays flat ([note](https://watabou.itch.io/medieval-fantasy-city-generator/devlog/67134/060-custom-colors-scale-bar-elevation)).
+- 0.9: the cut bends and meets the edges at a right angle, so crossings look natural (second-hand).
+- 0.10: streets are laid through the whole district, and the cells are barely visible (second-hand). The author moved away from cells to streets.
+- Village Generator starts with roads right away, and a density map decides where the houses, fields and palisade go.
 
-**Чего не хватает пользователям** (проверено по обсуждениям на itch.io):
+**What users miss** (verified from discussions on itch.io):
 
-- правки не сохраняются, есть только ссылка на исходный город ([обсуждение](https://itch.io/t/4263295/saving-modifications));
-- нельзя задать контур, въезды дорог, реку и берег до генерации ([1](https://itch.io/t/6385446/any-way-to-implement-an-base-shape-for-the-city-and-from-where-roads-come-from), [2](https://itch.io/t/294243/feature-request-generation-constrains));
-- нельзя перебросить только границы районов ([обсуждение](https://itch.io/t/5292573/request-option-to-reroll-district-boundaries-and-quantity)) или добавить ворота ([обсуждение](https://itch.io/t/3926375/placing-gates));
-- нет речных причалов, островов и намеренных полуостровов ([1](https://itch.io/t/4283142/river-docks), [2](https://itch.io/t/3848399/peninsula)), нет внутренних стен ([обсуждение](https://itch.io/t/295038/inner-city-walls)).
+- edits are not saved, there is only a link to the original city ([discussion](https://itch.io/t/4263295/saving-modifications));
+- the outline, the roads in, the river and the shore cannot be set before generation ([1](https://itch.io/t/6385446/any-way-to-implement-an-base-shape-for-the-city-and-from-where-roads-come-from), [2](https://itch.io/t/294243/feature-request-generation-constrains));
+- only the district borders cannot be rerolled ([discussion](https://itch.io/t/5292573/request-option-to-reroll-district-boundaries-and-quantity)) and gates cannot be added ([discussion](https://itch.io/t/3926375/placing-gates));
+- there are no river jetties, islands or deliberate peninsulas ([1](https://itch.io/t/4283142/river-docks), [2](https://itch.io/t/3848399/peninsula)), and no inner walls ([discussion](https://itch.io/t/295038/inner-city-walls)).
 
-## 2. Что показали восемь экспортов MFCG 0.12.3
+## 2. What eight exports of MFCG 0.12.3 showed
 
-Измерено у нас (`artifacts/mfcg-stats.ts`, `mfcg-norm.ts`). Нормы в разделе 4.
+Measured by us (`artifacts/mfcg-stats.ts`, `mfcg-norm.ts`). The norms are in section 4.
 
-| Что | MFCG | В истории | Вывод |
+| What | MFCG | In history | Conclusion |
 |---|---|---|---|
-| Площадь внутри стен | 15-161 га | формула даёт 17-129 га при 5 жителях на дом | правдоподобно |
-| Дом на земле | 230-390 м² по медиане | дерево 35-45, кирпич 70-200 м² | дома заметно крупнее, особенно деревянные |
-| Участок и двор | нет | 7-18 м по улице, 24-140 м вглубь | главный недостаток |
-| Шаг башен | 85-168 м | 25-60 м, на длинных стенах 80-120 | башен маловато |
-| Ворот на километр | 1,7-2,7 | 2-3 | правдоподобно |
-| Дорог в экспорте | 2-7 | | 47-70% домов дальше 50 м от них (в деревне Blackgrove 28%) |
+| Area inside the walls | 15-161 ha | the formula gives 17-129 ha at 5 residents per house | plausible |
+| House footprint | 230-390 m² median | timber 35-45, brick 70-200 m² | houses are noticeably bigger, especially the timber ones |
+| Plot and yard | none | 7-18 m along the street, 24-140 m deep | the main flaw |
+| Tower spacing | 85-168 m | 25-60 m, 80-120 on long walls | somewhat few towers |
+| Gates per kilometre | 1.7-2.7 | 2-3 | plausible |
+| Roads in the export | 2-7 | | 47-70% of houses are more than 50 m from them (28% in the village of Blackgrove) |
 
-По рисункам: контур почти всегда близок к кругу, дороги сходятся к одной площади, все кварталы нарезаны одинаково. У моря нет портового фронта, у города не видно прошлого.
+From the drawings: the outline is almost always close to a circle, the roads meet at one square, all districts are cut the same way. There is no port front by the sea, and the city shows no past.
 
-## 3. Аналоги и методы
+## 3. Comparable tools and methods
 
-| Что | Идея, которую берём | Чего избегаем |
+| What | Idea we take | What we avoid |
 |---|---|---|
-| [MapGenerator](https://github.com/ProbableTrain/MapGenerator) (LGPL) | поле направлений улиц для регулярных и портовых районов | вид американской сетки |
-| [Emilien 2012, деревни на рельефе](https://perso.liris.cnrs.fr/egalin/Articles/2012-villages.pdf) | карты интереса (склон, вода, оборона) и дороги, которым выгодно идти по уже проложенным | 150 параметров на тип, минуты расчёта |
-| [Galin 2010, дороги](https://perso.liris.cnrs.fr/egalin/Articles/2010-roads.pdf) (по аннотации) | путь наименьшей цены с учётом склона и воды | |
-| [Vanegas 2012, участки](https://www.cs.purdue.edu/cgvlab/papers/aliaga/eg2012.pdf) | после правки участки сопоставляются со старыми и сохраняют свойства | |
-| [Lipp 2011, правка планов](https://www.cg.tuwien.ac.at/research/publications/2011/lipp2011a/lipp2011a-draft.pdf) | слои, защищённые элементы, предсказуемое слияние | |
-| [CityEngine](https://doc.arcgis.com/en/cityengine/latest/help/help-grow-a-street.htm) | рост улиц от выбранных, карта препятствий | |
-| [Mythralen](https://forums.unrealengine.com/t/mythralen-ue5-procedural-rpg-world-work-in-progress/2747626) | не допускать наложений сразу, а не чинить потом; проверять каждый шаг | |
-| Townscaper, глобальное сглаживание Вороного | | правка расползается по всему плану |
+| [MapGenerator](https://github.com/ProbableTrain/MapGenerator) (LGPL) | a field of street directions for regular and port districts | the look of an American grid |
+| [Emilien 2012, villages on terrain](https://perso.liris.cnrs.fr/egalin/Articles/2012-villages.pdf) | interest maps (slope, water, defence) and roads that benefit from following roads already laid | 150 parameters per type, minutes of computation |
+| [Galin 2010, roads](https://perso.liris.cnrs.fr/egalin/Articles/2010-roads.pdf) (from the abstract) | the least-cost path that accounts for slope and water | |
+| [Vanegas 2012, plots](https://www.cs.purdue.edu/cgvlab/papers/aliaga/eg2012.pdf) | after an edit the plots are matched with the old ones and keep their properties | |
+| [Lipp 2011, editing layouts](https://www.cg.tuwien.ac.at/research/publications/2011/lipp2011a/lipp2011a-draft.pdf) | layers, protected elements, predictable merging | |
+| [CityEngine](https://doc.arcgis.com/en/cityengine/latest/help/help-grow-a-street.htm) | growing streets from selected ones, an obstacle map | |
+| [Mythralen](https://forums.unrealengine.com/t/mythralen-ue5-procedural-rpg-world-work-in-progress/2747626) | prevent overlaps from the start instead of fixing them later; check every step | |
+| Townscaper, global Voronoi smoothing | | an edit that spreads over the whole plan |
 
-**Управление от ИИ.** Работы последних лет сходятся в одном: языковая модель плохо ставит координаты и хорошо задаёт отношения. В [Holodeck](https://arxiv.org/html/2312.09067v2) расстановка по отношениям получила оценку 0,706 против 0,364 у координат от модели. Когда модель чертила дорожную сеть сама, на один план уходило в среднем [14 попыток](https://www.cogitatiopress.com/urbanplanning/article/download/12126/5172). Подробное описание инструментов вместе с их ограничениями подняло долю удачных запусков с 36 до 94% в [CityX](https://arxiv.org/html/2407.17572v4).
+**Control by AI.** Work of recent years agrees on one thing: a language model is bad at placing coordinates and good at stating relations. In [Holodeck](https://arxiv.org/html/2312.09067v2), placement by relations scored 0.706 against 0.364 for coordinates from the model. When a model drew a road network itself, one plan took [14 attempts](https://www.cogitatiopress.com/urbanplanning/article/download/12126/5172) on average. In [CityX](https://arxiv.org/html/2407.17572v4), a detailed description of the tools together with their limits raised the share of successful runs from 36 to 94%.
 
-**Вывод:** ИИ пишет задание (условия, отношения, что закреплено, что менять), а улицы и дома строит программа и отвечает списком изменений и нарушений.
+**Conclusion:** the AI writes the brief (conditions, relations, what is locked, what to change), and the program builds the streets and houses and answers with a list of changes and violations.
 
-## 4. Исторические правила и числа
+## 4. Historical rules and numbers
 
-**Размер.** По [173 городам около 1300 года](https://pmc.ncbi.nlm.nih.gov/articles/PMC5051806): площадь (га) ≈ 0,119 × население^0,714, вместе с предместьями и пустырями. Разброс большой: Любек 200 га, Сиена 180 га при вдвое большем населении.
+**Size.** From [173 cities around 1300](https://pmc.ncbi.nlm.nih.gov/articles/PMC5051806): area (ha) ≈ 0.119 × population^0.714, together with suburbs and empty land. The spread is wide: Lübeck 200 ha, Siena 180 ha with twice the population.
 
-| Население | Медиана жителей на га | Обычный разброс |
+| Population | Median residents per ha | Usual range |
 |---|---|---|
-| 3-6 тыс. | 92 | 58-143 |
-| 6-12 тыс. | 104 | 78-147 |
-| 12-25 тыс. | 130 | 79-204 |
-| 25-60 тыс. | 165 | 120-273 |
+| 3-6 thousand | 92 | 58-143 |
+| 6-12 thousand | 104 | 78-147 |
+| 12-25 thousand | 130 | 79-204 |
+| 25-60 thousand | 165 | 120-273 |
 
-**Улицы и участки**
+**Streets and plots**
 
-| Что | Значение | Источник |
+| What | Value | Source |
 |---|---|---|
-| Главная улица, боковая, проулок | 6-10, 5-6, 2-2,5 м | [бастиды](https://en.wikipedia.org/wiki/Bastide) |
-| Участок в бастиде | 8 × 24 м | там же |
-| Английский участок | 7,5-18 × 60-140 м | по пересказу |
-| Участок в Кракове | 21 × 42 м, часто сразу пополам | [Wratislavia Antiqua IV](https://wratislavia.antiqua.uwr.edu.pl/wp-content/uploads/sites/573/2025/03/IV.-Organization-of-the-burgage-plot-space.pdf) |
-| Площадь в бастиде | 50-72 м по стороне | [бастиды](https://en.wikipedia.org/wiki/Bastide) |
-| Шаг башен в Кракове, Таллине | 40-60 м, до 50-100 м | [Краков](https://medievalheritage.eu/en/main-page/heritage/poland/krakow-old-town-defensive-walls/), [Таллин](https://medievalheritage.eu/en/main-page/heritage/estonia/tallinn-city-defensive-walls/) |
+| Main street, side street, alley | 6-10, 5-6, 2-2.5 m | [bastides](https://en.wikipedia.org/wiki/Bastide) |
+| Plot in a bastide | 8 × 24 m | same |
+| English plot | 7.5-18 × 60-140 m | second-hand |
+| Plot in Kraków | 21 × 42 m, often halved at once | [Wratislavia Antiqua IV](https://wratislavia.antiqua.uwr.edu.pl/wp-content/uploads/sites/573/2025/03/IV.-Organization-of-the-burgage-plot-space.pdf) |
+| Square in a bastide | 50-72 m on a side | [bastides](https://en.wikipedia.org/wiki/Bastide) |
+| Tower spacing in Kraków, Tallinn | 40-60 m, up to 50-100 m | [Kraków](https://medievalheritage.eu/en/main-page/heritage/poland/krakow-old-town-defensive-walls/), [Tallinn](https://medievalheritage.eu/en/main-page/heritage/estonia/tallinn-city-defensive-walls/) |
 
-**Типы планов** станут готовыми наборами правил: вокруг рынка, вдоль рыночной улицы, регулярный, кольцевой, на гребне между рек, портовый, на холме, медина, замковый город Японии, остатки римской сетки.
+**Plan types** will become ready sets of rules: around a market, along a market street, regular, ring, on a ridge between rivers, port, on a hill, medina, Japanese castle town, remains of a Roman grid.
 
-**Где что стоит.** Кожевники ниже по течению и у края. Монастыри нищенствующих орденов у ворот. Лепрозорий у дороги за воротами. Виселица на виду за городом. Богатые у рынка, бедные в задних переулках и предместьях. Замок на стене или на высшей точке, со своим выходом.
+**What stands where.** Tanners downstream and at the edge. Friaries of the mendicant orders by the gates. A leper house by the road outside the gates. The gallows in plain view outside the city. The rich by the market, the poor in back lanes and suburbs. The castle on the wall or on the highest point, with its own way out.
 
-**След времени.** Старое ядро с первой стеной, затем предместья вдоль дорог, затем новая стена. На месте старой остаётся кольцевая улица, у прежних ворот излом дороги и воронка рынка. Старые участки раздроблены, у новой стены сады.
+**The trace of time.** An old nucleus with the first wall, then suburbs along the roads, then a new wall. Where the old wall stood a ring street remains, at the former gates a bend in the road and a funnel-shaped market. Old plots are split up, and there are gardens by the new wall.
 
-**Чему не доверяем.** Популярные доли ремёсел «один кузнец на 1500 жителей» взяты из налогового списка Парижа 1292 года, сам автор статьи не советует её для учёбы. Пойдут только как приблизительная приправа. Надёжных норм для колодцев, мельниц и доли застройки не нашлось.
+**What we do not trust.** The popular shares of trades such as “one blacksmith per 1500 residents” come from the Paris tax roll of 1292, and the author of the article advises against using it for study. They will serve only as rough seasoning. No reliable norms were found for wells, mills or the share of built-up land.
 
-**Города для проверки:** Нёрдлинген (кольца), Любек (гребень и порт), Сиена (холм), Кёльн (римское ядро), Норидж (рыхлая ткань), Брюгге (каналы). Данные OpenStreetMap под ODbL: для сравнения годятся, в репозиторий их не кладём.
+**Cities to check against:** Nördlingen (rings), Lübeck (ridge and port), Siena (hill), Cologne (Roman nucleus), Norwich (loose fabric), Bruges (canals). OpenStreetMap data is under ODbL: it is fine for comparison, we do not put it in the repository.
 
-## 5. Пробный случай: Дол Амрот
+## 5. Trial case: Dol Amroth
 
-Сами книги не открывались, всё по вторичным страницам со ссылками на них. До закрепления условий цитаты надо сверить.
+The books themselves were not opened, everything comes from secondary pages that refer to them. The quotations must be checked before the conditions are locked.
 
-| Уровень | Условия |
+| Level | Conditions |
 |---|---|
-| **Жёстко** (тексты) | полуостров на запад, город и порт, замок князя у моря, высокое место, башня Тирит Аэар с колоколом |
-| **Мягко** (сходятся реконструкции) | замок и башня на высшем утёсе к морю, гавань с укрытой стороны, морские стены, богатые наверху, моряки внизу, мотив лебедя |
-| **Свободно** | население, площадь, сеть улиц, ворота, число районов, сторона гавани |
+| **Hard** (texts) | a peninsula to the west, a city and a port, the prince's castle by the sea, a high place, the tower of Tirith Aear with a bell |
+| **Soft** (reconstructions agree) | the castle and tower on the highest cliff facing the sea, the harbour on the sheltered side, sea walls, the rich up above, sailors below, a swan motif |
+| **Free** | population, area, street network, gates, number of districts, side of the harbour |
 
-- Смотрели описания модуля MERP Havens of Gondor, LOTRO и двух планов Minecraft Middle-earth. Самих карт не видели, часть сведений из поисковых отрывков.
-- Расходятся: сторона гавани, число районов, стоит ли башня внутри дворца, где ворота.
-- «Лебединая гавань» в текстах не нашлась: лебедь на гербе князя, а эльфийская гавань Эдхеллонд отдельное место.
-- Для начала 8-15 тысяч жителей, это 73-114 га. Ближайший настоящий родственник: Дубровник плюс город на холме.
-- Храним факт словами, источник и уровень уверенности. Чужие картинки не копируем.
+- We looked at descriptions of the MERP module Havens of Gondor, LOTRO and two Minecraft Middle-earth plans. We did not see the maps themselves, and some of the information comes from search excerpts.
+- They differ on: the side of the harbour, the number of districts, whether the tower stands inside the palace, where the gates are.
+- A “Swan Haven” was not found in the texts: the swan is on the prince's coat of arms, and the Elven haven of Edhellond is a separate place.
+- To start with, 8-15 thousand residents, which is 73-114 ha. The closest real relative: Dubrovnik plus a hill town.
+- We keep the fact in words, the source and the level of confidence. We do not copy other people's pictures.

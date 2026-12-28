@@ -2,52 +2,52 @@
 
 ## Purpose
 
-Город по нескольким источникам сразу: картинкам, картам, текстам и ссылкам, с выводами, привязкой карт и видом каждой версии.
+A city from several sources at once: pictures, maps, texts and links, with conclusions, georeferencing of maps and the look of each version.
 
 ## Requirements
 
-### Requirement: Несколько источников
-Система SHALL принимать к одному разговору несколько картинок, текстов и ссылок и хранить их одной подборкой.
+### Requirement: Several sources
+The system SHALL accept several pictures, texts and links into one conversation and keep them as one collection of sources.
 
-#### Scenario: Разные источники сразу
-- **WHEN** пользователь прикладывает две картинки, текст и ссылку и пишет просьбу
-- **THEN** Claude получает все четыре под номерами
+#### Scenario: Different sources at once
+- **WHEN** the user attaches two pictures, a text and a link and writes a request
+- **THEN** Claude gets all four under numbers
 
-#### Scenario: Негодный источник
-- **WHEN** файл или ссылку прочитать нельзя
-- **THEN** страница называет причину, остальные источники остаются
+#### Scenario: An unusable source
+- **WHEN** a file or a link cannot be read
+- **THEN** the page names the reason, and the other sources stay
 
-### Requirement: Безопасные ссылки
-Система SHALL читать ссылки только с общедоступных адресов и SHALL NOT обращаться к внутренней сети, в том числе после переадресации.
+### Requirement: Safe links
+The system SHALL read links only from public addresses and SHALL NOT contact the internal network, including after a redirect.
 
-#### Scenario: Внутренний адрес
-- **WHEN** ссылка или переадресация ведёт на внутренний адрес
-- **THEN** она не читается, ответ объясняет почему
+#### Scenario: An internal address
+- **WHEN** a link or a redirect leads to an internal address
+- **THEN** it is not read, and the answer explains why
 
-### Requirement: Выводы из источников
-Система SHALL хранить выводы с номерами источников и отличать взятое из источника, догадку и противоречие.
+### Requirement: Conclusions from sources
+The system SHALL keep conclusions with the numbers of sources and distinguish what is taken from a source, a guess and a contradiction.
 
-#### Scenario: Источники спорят
-- **WHEN** источники расходятся
-- **THEN** вывод назван противоречием и виден на странице плана
+#### Scenario: The sources disagree
+- **WHEN** the sources differ
+- **THEN** the conclusion is named a contradiction and is visible on the plan page
 
-### Requirement: Карта как источник
-Система SHALL привязывать картинку к метрам города и показывать план поверх неё.
+### Requirement: A map as a source
+The system SHALL georeference a picture to the metres of the city and show the plan over it.
 
-#### Scenario: Сравнение
-- **WHEN** карта привязана и город построен
-- **THEN** ответ показывает карту и план поверх неё
+#### Scenario: Comparison
+- **WHEN** a map is georeferenced and the city is built
+- **THEN** the answer shows the map and the plan over it
 
-### Requirement: Версия помнит вид
-Система SHALL хранить стиль вместе с версией города и применять его при открытии в 3D.
+### Requirement: A version remembers the look
+The system SHALL keep the style together with the version of the city and apply it when the version is opened in 3D.
 
-#### Scenario: Открыть версию
-- **WHEN** версию со стилем открывают по ссылке
-- **THEN** город сразу выглядит в этом стиле
+#### Scenario: Open a version
+- **WHEN** a version with a style is opened by a link
+- **THEN** the city looks in this style at once
 
-### Requirement: Берег с карты
-Система SHALL принимать контуры моря и строить город на этом берегу.
+### Requirement: The shore from a map
+The system SHALL accept outlines of the sea and build the city on this shore.
 
-#### Scenario: Свой берег
-- **WHEN** в условиях задан контур моря
-- **THEN** море лежит по этому контуру, и правки города его не меняют
+#### Scenario: An own shore
+- **WHEN** an outline of the sea is set in the conditions
+- **THEN** the sea lies along this outline, and edits of the city do not change it

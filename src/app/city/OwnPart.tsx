@@ -1,7 +1,8 @@
-import { tr } from '../../core/lang.ts'
+import { count, tr } from '../../core/lang.ts'
 import { useState } from 'react'
 import { ownKind, thing, THING_KINDS, THINGS, type UsualKind } from '../../core/things.ts'
 import { Button, Note, Select } from '../ui/controls.tsx'
+import { SITE } from '../home.ts'
 import { useStore } from '../ui/store.ts'
 import { useCity } from './host.ts'
 import { ThingSelect } from './Things.tsx'
@@ -13,15 +14,15 @@ export function OwnPart() {
   const swapped = THING_KINDS.filter(k => edits.swaps?.[k])
   return (
     <>
-      <Note>{tr('Describe a new object or building in the field below, for example “make a windmill and put it by the river”. The model stays here for all cities.')}</Note>
+      <Note>{SITE ? tr('Claude can change the city by your words too, in the app on your own computer.') : tr('Describe a new object or building in the field below, for example “make a windmill and put it by the river”. The model stays here for all cities.')}</Note>
       {all.map(m => {
         const n = counts.get(m.id) ?? 0, here = kept.has(m.id), box = 'size-14 rounded-md bg-[#d9d6cc]'
         return (
           <div key={m.id} className="own-model grid grid-cols-[56px_minmax(0,1fr)_auto_40px] items-center gap-2">
-            {here ? <img src={`/api/models/picture?id=${m.id}&v=${round}`} alt="" width={56} height={56} loading="lazy" className={box} /> : <span className={box} />}
+            {here && !SITE ? <img src={`/api/models/picture?id=${m.id}&v=${round}`} alt="" width={56} height={56} loading="lazy" className={box} /> : <span className={box} />}
             <div className="grid justify-items-start gap-0.5 wrap-anywhere"><span>{m.title}</span><small className="text-xs text-muted">{m.sort === 'building' ? tr('building') : tr('object')}</small>{!here && <Button size="small" onClick={() => void own.keep(m)}>{tr('To library')}</Button>}</div>
             <Button size="small" onClick={() => own.host.put(ownKind(m.id))}>{tr('Place')}</Button>
-            <Button size="small" className="px-1.5! tabular-nums" disabled={!n} title={n ? tr('Go to the next one') : tr('Not in this city')} aria-label={tr('{0}: {1}, go to the next one', m.title, n)} onClick={() => own.host.find(m.id)}>{n.toLocaleString('ru')}</Button>
+            <Button size="small" className="px-1.5! tabular-nums" disabled={!n} title={n ? tr('Go to the next one') : tr('Not in this city')} aria-label={tr('{0}: {1}, go to the next one', m.title, n)} onClick={() => own.host.find(m.id)}>{count(n)}</Button>
           </div>
         )
       })}

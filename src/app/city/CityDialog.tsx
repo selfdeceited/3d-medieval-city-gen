@@ -5,6 +5,8 @@ import { townName } from '../../core/townNames.ts'
 import { SITES } from '../../plan/brief.ts'
 import { fromFile, fromGenerator, newTown, sample, SAMPLES, type Source } from '../cities.ts'
 import { Button, ButtonLink, cx, WELL } from '../ui/controls.tsx'
+import { SITE } from '../home.ts'
+import { Links } from '../ui/Links.tsx'
 import { useCity } from './host.ts'
 
 const HEAD = 'text-md font-semibold', OTHER = 'grid content-start justify-items-start gap-2.25'
@@ -78,7 +80,7 @@ export function CityDialog({ ref }: { ref: Ref<HTMLDialogElement> }) {
           <details id="watabou" className="border-t border-line">
             <summary className={cx('py-2.5', HEAD)}>{tr('City from watabou’s generator')}</summary>
             <div className="grid gap-5.5 pt-2">
-              <form id="generate" noValidate onSubmit={sent('generate', generated)} className={OTHER}>
+              {SITE ? <p className="text-muted">{tr('Cities by number come from the generator in the app on your own computer. Here, export the city from the generator’s page as JSON and open the file.')}</p> : <><form id="generate" noValidate onSubmit={sent('generate', generated)} className={OTHER}>
                 <h3 className={HEAD}>{tr('By features')}</h3>
                 <Sizes items={[['small', tr('Small')], ['medium', tr('Medium')], ['large', tr('Large')]]} first="medium" />
                 <Features className="grid-cols-[repeat(3,auto)]" items={[{ value: 'walls', text: tr('Walls') }, { value: 'citadel', text: tr('Citadel') }, { value: 'plaza', text: tr('Plaza') }, { value: 'temple', text: tr('Temple') }, { value: 'river', text: tr('River'), off: true }, { value: 'coast', text: tr('Sea'), off: true }, { value: 'greens', text: tr('Greens'), off: true }]} />
@@ -89,7 +91,7 @@ export function CityDialog({ ref }: { ref: Ref<HTMLDialogElement> }) {
                 <h3 className={HEAD}>{tr('By link')}</h3>
                 <Line label={tr('Permanent link')} name="link" type="url" placeholder="https://watabou.github.io/city-generator/?seed=…" />
                 <Button type="submit" disabled={doing === 'link'}>{doing === 'link' ? tr('Opening…') : tr('Open link')}</Button>
-              </form>
+              </form></>}
               <section className={OTHER}>
                 <h3 className={HEAD}>{tr('Examples')}</h3>
                 <div id="samples" className="flex flex-wrap gap-2">{SAMPLES.map(s => <Button key={s.file} disabled={doing === s.file} onClick={() => void run(s.file, () => sample(s.file))}>{s.title}</Button>)}</div>
@@ -97,6 +99,7 @@ export function CityDialog({ ref }: { ref: Ref<HTMLDialogElement> }) {
             </div>
           </details>
         </div>
+        <div className="col-span-full flex flex-wrap items-center gap-2 border-t border-line pt-4">{SITE && <p className="mr-auto text-muted">{tr('Drafts and your own models are kept in this browser, on this device only.')}</p>}<Links /></div>
         <p id="dialog-error" role="alert" className="col-span-full text-bad empty:hidden">{fault}</p>
       </div>
     </dialog>

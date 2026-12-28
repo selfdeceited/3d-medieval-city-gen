@@ -2,59 +2,59 @@
 
 ## Purpose
 
-Описывает управление открытой вкладкой 3D через MCP.
+Describes how an open 3D tab is controlled through MCP.
 
 ## Requirements
 
-### Requirement: Открытая вкладка
-Система SHALL передавать команды во вкладку 3D, которая последней была в фокусе, и SHALL отвечать понятной причиной и ссылкой, когда вкладки нет.
+### Requirement: An open tab
+The system SHALL pass commands to the 3D tab that was last in focus, and SHALL answer with a clear reason and a link when there is no tab.
 
-#### Scenario: Вкладки нет
-- **WHEN** команда редактора вызвана без открытой вкладки
-- **THEN** ответ просит открыть ссылку и не ждёт
+#### Scenario: No tab
+- **WHEN** an editor command is called without an open tab
+- **THEN** the answer asks to open the link and does not wait
 
-### Requirement: Открыть город
-Система SHALL открывать во вкладке город, сделанный через MCP, и SHALL NOT терять несохранённые правки без явного согласия.
+### Requirement: Open a city
+The system SHALL open in the tab a city made through MCP, and SHALL NOT lose unsaved edits without explicit consent.
 
-#### Scenario: Есть правки
-- **WHEN** во вкладке есть несохранённые правки и согласия нет
-- **THEN** город не меняется, ответ объясняет почему
+#### Scenario: There are edits
+- **WHEN** the tab has unsaved edits and there is no consent
+- **THEN** the city does not change, and the answer explains why
 
-### Requirement: Изменение вида
-Система SHALL менять стиль, настройки, районы, дома, предметы, погоду и время и отменять последнее такое изменение.
+### Requirement: Changing the view
+The system SHALL change the style, settings, districts, houses, things, weather and time and undo the last such change.
 
-#### Scenario: Один дом
-- **WHEN** дому задан вид «таверна» и три этажа
-- **THEN** меняется только он, а карточка и панель показывают новое значение
+#### Scenario: One house
+- **WHEN** a house is given the type “tavern” and three storeys
+- **THEN** only it changes, and the card and the panel show the new value
 
-#### Scenario: Плохое значение
-- **WHEN** значение вне пределов
-- **THEN** ничего не меняется и ответ называет пределы
+#### Scenario: A bad value
+- **WHEN** a value is outside the limits
+- **THEN** nothing changes, and the answer names the limits
 
-### Requirement: Поиск и снимок
-Система SHALL находить здания по виду, району и месту и возвращать снимок выбранного вида.
+### Requirement: Search and picture
+The system SHALL find buildings by type, district and place and return a picture of the chosen view.
 
-#### Scenario: Снимок таверны
-- **WHEN** камера направлена на найденное здание со снимком
-- **THEN** ответ содержит картинку этого здания без панелей
+#### Scenario: A picture of a tavern
+- **WHEN** the camera is pointed at a found building, with a picture
+- **THEN** the answer has a picture of this building without panels
 
-### Requirement: Видимость для человека
-Система SHALL показывать во вкладке, что её изменил Claude.
+### Requirement: Visibility for a person
+The system SHALL show in the tab that Claude has changed it.
 
-#### Scenario: Изменение
-- **WHEN** Claude меняет стиль
-- **THEN** во вкладке появляется короткое сообщение об этом
+#### Scenario: A change
+- **WHEN** Claude changes the style
+- **THEN** a short message about this appears in the tab
 
-### Requirement: Правки места
-Система SHALL принимать в `change_editor` правки домов, земли и башен и называть в ответе, что вышло и что изменилось против просьбы.
+### Requirement: Edits of a place
+The system SHALL accept in `change_editor` edits of houses, ground and towers and say in the answer what came out and what differs from the request.
 
-#### Scenario: Башни рядом нет
-- **WHEN** в точке нет башни
-- **THEN** ничего не меняется, ответ называет ближайшую башню
+#### Scenario: No tower nearby
+- **WHEN** there is no tower at the point
+- **THEN** nothing changes, and the answer names the nearest tower
 
-### Requirement: Вид большого здания через MCP
-Инструмент правки SHALL менять вид большого здания по его номеру. Состояние редактора SHALL перечислять такие здания с номером, названием и нынешним видом.
+### Requirement: The look of a large building through MCP
+The edit tool SHALL change the look of a large building by its number. The state of the editor SHALL list such buildings with number, name and current look.
 
-#### Scenario: Неподходящий вид
-- **WHEN** помощник просит вид, которому мало участка
-- **THEN** правка отклоняется, и в ответе перечислены подходящие виды
+#### Scenario: An unsuitable look
+- **WHEN** the assistant asks for a look for which the plot is too small
+- **THEN** the edit is rejected, and the answer lists the suitable looks

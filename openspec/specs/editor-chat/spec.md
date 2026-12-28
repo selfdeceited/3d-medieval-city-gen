@@ -2,110 +2,110 @@
 
 ## Purpose
 
-Описывает, как пользователь меняет город словами прямо на странице.
+Describes how the user changes a city in words right on the page.
 
 ## Requirements
 
-### Requirement: Сообщение из редактора
-Система SHALL показывать на странице 3D и на странице планов поле ввода и выполнять написанное над открытым городом.
+### Requirement: A message from the editor
+The system SHALL show an input field on the 3D page and on the plan page and carry out what is written on the open city.
 
-#### Scenario: Правка дома словами
-- **WHEN** в 3D выбран дом и пользователь пишет «этому дому синюю крышу»
-- **THEN** крыша меняется на странице, а ответ говорит, что сделано
+#### Scenario: Editing a house in words
+- **WHEN** a house is selected in 3D and the user writes “give this house a blue roof”
+- **THEN** the roof changes on the page, and the answer says what was done
 
-#### Scenario: Правка плана словами
-- **WHEN** открыт черновик плана и пользователь пишет, что добавить
-- **THEN** план на странице обновляется, а правку можно отменить
+#### Scenario: Editing the plan in words
+- **WHEN** a draft of a plan is open and the user writes what to add
+- **THEN** the plan on the page is updated, and the edit can be undone
 
-### Requirement: Ход работы
-Система SHALL показывать каждую вызванную команду отдельной строкой и текст ответа по мере выполнения и позволять остановить работу. Строка SHALL называть команду, говорить, что именно меняется, и показывать, выполняется она, удалась или нет.
+### Requirement: Progress of the work
+The system SHALL show each called command as a separate line and the text of the answer as it is produced, and SHALL allow stopping the work. The line SHALL name the command, say what exactly is being changed, and show whether it is running, has succeeded or has not.
 
-#### Scenario: Вызов команды
-- **WHEN** Claude вызывает `change_editor`, чтобы проложить улицу
-- **THEN** в разговоре появляется строка со значком, именем команды и словами «новая улица», а по щелчку видны запрос и ответ
-- **AND** строка остаётся в разговоре после ответа
+#### Scenario: A command call
+- **WHEN** Claude calls `change_editor` to lay a street
+- **THEN** a line with an icon, the name of the command and the words “new street” appears in the conversation, and a click shows the request and the response
+- **AND** the line stays in the conversation after the answer
 
-#### Scenario: Остановка
-- **WHEN** пользователь нажимает «Стоп»
-- **THEN** Claude останавливается, сделанное остаётся, поле снова принимает сообщения
+#### Scenario: Stopping
+- **WHEN** the user presses “Stop”
+- **THEN** Claude stops, what has been done stays, and the field accepts messages again
 
-### Requirement: Продолжение разговора
-Система SHALL помнить разговор вкладки при переходе между планом и 3D и начинать новый по кнопке.
+### Requirement: Continuing the conversation
+The system SHALL remember the conversation of a tab when moving between the plan and 3D, and start a new one by a button.
 
-#### Scenario: Переход в 3D
-- **WHEN** пользователь переходит с плана в 3D в той же вкладке и пишет дальше
-- **THEN** прежние сообщения видны, а Claude их помнит
+#### Scenario: Moving to 3D
+- **WHEN** the user goes from the plan to 3D in the same tab and writes further
+- **THEN** the earlier messages are visible, and Claude remembers them
 
-### Requirement: Пределы доступа
-Система SHALL давать Claude из этого поля только команды города и принимать сообщения только от страниц приложения на этом компьютере.
+### Requirement: Limits of access
+The system SHALL give Claude from this field only the commands of the city and accept messages only from the pages of the app on this computer.
 
-#### Scenario: Просьба вне города
-- **WHEN** сообщение просит прочитать файл
-- **THEN** у Claude нет такой команды, и он об этом говорит
+#### Scenario: A request outside the city
+- **WHEN** a message asks to read a file
+- **THEN** Claude has no such command, and says so
 
-### Requirement: Понятный отказ
-Система SHALL объяснять, что сделать, если Claude Code не установлен, не вошёл в учётную запись или упёрся в предел.
+### Requirement: A clear refusal
+The system SHALL explain what to do if Claude Code is not installed, is not signed in to an account or has hit a limit.
 
-#### Scenario: Claude Code не установлен
-- **WHEN** программа `claude` не найдена
-- **THEN** страница говорит, что её нужно установить и войти
+#### Scenario: Claude Code is not installed
+- **WHEN** the program `claude` is not found
+- **THEN** the page says that it needs to be installed and signed in to
 
-### Requirement: Город по приложенной карте
-Когда пользователь называет место и прикладывает его карту, помощник SHALL вести план по этой карте и сохранять названия из просьбы. Он MUST NOT подменять его своим похожим городом. Если чего-то сделать нельзя, он SHALL сказать об этом прямо.
+### Requirement: A city from an attached map
+When the user names a place and attaches its map, the assistant SHALL draw the plan after this map and keep the names from the request. It MUST NOT replace it with a similar city of its own. If something cannot be done, it SHALL say so directly.
 
-#### Scenario: Город из книги
-- **WHEN** приложена карта вымышленного города и просьба построить его
-- **THEN** карта привязана, берега и каналы обведены, город назван как в просьбе
+#### Scenario: A city from a book
+- **WHEN** a map of an invented city is attached with a request to build it
+- **THEN** the map is georeferenced, the shores and canals are traced, and the city is named as in the request
 
-### Requirement: Улицы и граница по карте
-По приложенной карте помощник SHALL обвести границу застройки и главные улицы так же, как берега и каналы.
+### Requirement: Streets and boundary from the map
+From an attached map the assistant SHALL trace the boundary of the built-up area and the main streets, in the same way as the shores and canals.
 
-#### Scenario: Город с широкими улицами на карте
-- **WHEN** на карте видны главные улицы и край застройки
-- **THEN** в задании есть и улицы, и граница
+#### Scenario: A city with wide streets on the map
+- **WHEN** the main streets and the edge of the built-up area are visible on the map
+- **THEN** the conditions have both the streets and the boundary
 
-### Requirement: Площади и здания по карте
-По приложенной карте помощник SHALL обвести большие площади и поставить известные здания в план, а не поверх готового города.
+### Requirement: Squares and buildings from the map
+From an attached map the assistant SHALL trace the large squares and put the known buildings into the plan, not on top of the finished city.
 
-#### Scenario: Площадь с дворцами на карте
-- **WHEN** на карте видна площадь с дворцами
-- **THEN** в задании есть её контур и места дворцов с моделями
+#### Scenario: A square with palaces on the map
+- **WHEN** a square with palaces is visible on the map
+- **THEN** the conditions have its outline and the places of the palaces with models
 
-### Requirement: Зелень и пруды по карте
-По приложенной карте помощник SHALL обвести заметные парки, пустыри, кладбища и пруды.
+### Requirement: Greenery and ponds from the map
+From an attached map the assistant SHALL trace the noticeable parks, waste grounds, graveyards and ponds.
 
-#### Scenario: Парк на карте
-- **WHEN** на карте виден большой парк с прудами
-- **THEN** в задании есть его контур и контуры прудов
+#### Scenario: A park on the map
+- **WHEN** a large park with ponds is visible on the map
+- **THEN** the conditions have its outline and the outlines of the ponds
 
-### Requirement: Болота по карте
-По приложенной карте помощник SHALL обвести болота и топи вокруг города. Дорогу по насыпи он SHALL провести как главную улицу.
+### Requirement: Marshes from the map
+From an attached map the assistant SHALL trace the marshes and swamps around the city. It SHALL draw a road on a causeway as a main street.
 
-#### Scenario: Город среди болот
-- **WHEN** на карте вокруг города подписаны болота, а через них идёт насыпная дорога
-- **THEN** в задании есть контуры болот и линия этой дороги
+#### Scenario: A city among marshes
+- **WHEN** marshes are labelled around the city on the map, and a causeway road goes through them
+- **THEN** the conditions have the outlines of the marshes and the line of this road
 
-### Requirement: Берег по карте
-Указания чата SHALL называть причалы вдоль берега, волнолом и паром среди того, что снимают с карты.
+### Requirement: The shore from the map
+The instructions of the chat SHALL name wharves along the shore, a breakwater and a ferry among the things taken from a map.
 
-#### Scenario: Портовый город
-- **WHEN** на приложенной карте вдоль берега нарисованы причалы
-- **THEN** чат обводит этот берег в `wharves`
+#### Scenario: A port city
+- **WHEN** wharves are drawn along the shore on the attached map
+- **THEN** the chat traces this shore into `wharves`
 
-### Requirement: Мосты с карты
-Указания чата SHALL говорить, что мосты на главных улицах встают сами, а в `bridges` переносят остальные мосты карты и названные мосты.
+### Requirement: Bridges from the map
+The instructions of the chat SHALL say that bridges on main streets appear by themselves, and that the other bridges of the map and the named bridges are carried over into `bridges`.
 
-#### Scenario: Названный мост
-- **WHEN** на карте подписан мост
-- **THEN** чат передаёт его место и название
+#### Scenario: A named bridge
+- **WHEN** a bridge is labelled on the map
+- **THEN** the chat passes its place and name
 
-### Requirement: Объяснение поля
-Поле для просьб SHALL стоять справа от нижней панели страницы, если хватает места, и SHALL начинаться со значка AI. Значок SHALL открывать объяснение: что умеет поле, как оно работает, куда уходят сообщения и что для этого нужно, с примерами просьб.
+### Requirement: Explanation of the field
+The field for requests SHALL stand to the right of the bottom panel of the page if there is room, and SHALL begin with an AI icon. The icon SHALL open an explanation: what the field can do, how it works, where the messages go and what is needed for this, with examples of requests.
 
-#### Scenario: Первое знакомство
-- **WHEN** пользователь нажимает значок AI и выбирает пример
-- **THEN** пример стоит в поле, его можно исправить и отправить
+#### Scenario: First acquaintance
+- **WHEN** the user presses the AI icon and chooses an example
+- **THEN** the example is in the field, and it can be corrected and sent
 
-#### Scenario: Узкое окно
-- **WHEN** рядом с нижней панелью нет места
-- **THEN** поле занимает свою строку, а не сжимается
+#### Scenario: A narrow window
+- **WHEN** there is no room next to the bottom panel
+- **THEN** the field takes a row of its own and is not squeezed

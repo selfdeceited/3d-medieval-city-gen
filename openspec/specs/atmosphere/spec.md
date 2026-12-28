@@ -2,79 +2,79 @@
 
 ## Purpose
 
-Погода, ветер, живая вода с течением и приливом, ход времени и выбор качества графики.
+Weather, wind, living water with a current and a tide, the passing of time and the choice of graphics quality.
 
 ## Requirements
 
-### Requirement: Погода
-Система SHALL давать выбрать погоду (ясно, облачно, дождь, гроза, туман, снег) и её силу без перестроения города.
+### Requirement: Weather
+The system SHALL let the user choose the weather (clear, cloudy, rain, thunderstorm, fog, snow) and its strength without rebuilding the city.
 
-#### Scenario: Дождь
-- **WHEN** выбран дождь
-- **THEN** небо закрыто облаками, солнце слабее, идут капли, а крыши и мостовая темнеют и блестят
+#### Scenario: Rain
+- **WHEN** rain is chosen
+- **THEN** the sky is covered with clouds, the sun is weaker, drops fall, and roofs and pavement get darker and shine
 
-#### Scenario: Снег
-- **WHEN** выбран снег
-- **THEN** падают хлопья, а крыши, земля и деревья сверху белеют
+#### Scenario: Snow
+- **WHEN** snow is chosen
+- **THEN** flakes fall, and roofs, ground and trees turn white from above
 
-#### Scenario: Туман в обзоре
-- **WHEN** выбран туман и виден весь город
-- **THEN** город всё ещё различим
+#### Scenario: Fog in the overview
+- **WHEN** fog is chosen and the whole city is in view
+- **THEN** the city can still be made out
 
-### Requirement: Ветер
-Система SHALL качать деревья, флаги, бельё и лодки, гнать облака и дым по заданным силе и стороне ветра.
+### Requirement: Wind
+The system SHALL sway trees, flags, laundry and boats and drive clouds and smoke according to the set strength and direction of the wind.
 
-#### Scenario: Штиль
-- **WHEN** сила ветра равна нулю
-- **THEN** деревья стоят, флаги висят
+#### Scenario: Calm
+- **WHEN** the strength of the wind is zero
+- **THEN** the trees stand still and the flags hang
 
-### Requirement: Вода
-Система SHALL показывать течение рек, волны и пену у берега и SHALL давать менять скорость течения, уровень воды и размах прилива.
+### Requirement: Water
+The system SHALL show the current of rivers, waves and foam at the shore and SHALL let the user change the speed of the current, the water level and the range of the tide.
 
-#### Scenario: Течение к морю
-- **WHEN** река впадает в море
-- **THEN** она течёт к морю
+#### Scenario: Current to the sea
+- **WHEN** a river flows into the sea
+- **THEN** it flows towards the sea
 
-#### Scenario: Прилив
-- **WHEN** в городе с морем задан размах прилива и меняется время суток
-- **THEN** вода поднимается и опускается, лодки поднимаются вместе с ней, а суша не затапливается
+#### Scenario: Tide
+- **WHEN** a city with a sea has a tide range set and the time of day changes
+- **THEN** the water rises and falls, the boats rise with it, and the land is not flooded
 
-#### Scenario: Город без моря
-- **WHEN** в городе есть только река
-- **THEN** настройки прилива нет
+#### Scenario: A city without a sea
+- **WHEN** a city has only a river
+- **THEN** there is no tide setting
 
-### Requirement: Качество графики
-Система SHALL давать выбрать простую, обычную или повышенную графику и отдельные эффекты и SHALL запоминать выбор на этом компьютере, а не в проекте.
+### Requirement: Graphics quality
+The system SHALL let the user choose simple, normal or high graphics and separate effects, and SHALL remember the choice on this computer, not in the project.
 
-#### Scenario: Повышенная графика
-- **WHEN** пользователь выбирает повышенную графику
-- **THEN** появляются тени в углах, сияние и отражения в воде, а после новой загрузки страницы выбор сохраняется
+#### Scenario: High graphics
+- **WHEN** the user chooses high graphics
+- **THEN** shading in corners, glow and reflections in water appear, and the choice is kept after the page is loaded again
 
-#### Scenario: Меньше движения
-- **WHEN** в системе включено уменьшение движения
-- **THEN** движение и вспышки по умолчанию выключены
+#### Scenario: Reduced motion
+- **WHEN** reduced motion is turned on in the operating system
+- **THEN** motion and flashes are off by default
 
-### Requirement: Ход времени
-Система SHALL по желанию сама двигать время суток.
+### Requirement: Passing of time
+The system SHALL move the time of day by itself if the user wishes.
 
-#### Scenario: Время идёт
-- **WHEN** пользователь запускает время
-- **THEN** солнце, тени и прилив меняются сами, пока время не остановлено
+#### Scenario: Time runs
+- **WHEN** the user starts the time
+- **THEN** the sun, the shadows and the tide change by themselves until the time is stopped
 
-### Requirement: Колёса мельниц
-Колёса водяных мельниц SHALL вращаться по течению реки. При выключенном движении в настройках графики они MUST стоять.
+### Requirement: Mill wheels
+The wheels of water mills SHALL turn with the current of the river. When motion is off in the graphics settings, they MUST stand still.
 
-#### Scenario: Быстрое течение
-- **WHEN** пользователь усиливает течение
-- **THEN** колёса вращаются быстрее
+#### Scenario: Fast current
+- **WHEN** the user makes the current stronger
+- **THEN** the wheels turn faster
 
-### Requirement: Рисованные фильтры
-Система SHALL иметь фильтры «Бумага» и «Старая гравюра», которые обводят края предметов тушью независимо от света, и SHALL давать настроить силу контура и старые края листа.
+### Requirement: Drawn filters
+The system SHALL have the filters “Paper” and “Old engraving”, which outline the edges of objects in ink regardless of the light, and SHALL let the user set the strength of the outline and the old edges of the sheet.
 
-#### Scenario: Сила контура
-- **WHEN** пользователь увеличивает «Контур»
-- **THEN** линии по краям домов, крыш, стен и берегов становятся темнее
+#### Scenario: Strength of the outline
+- **WHEN** the user increases “Outline”
+- **THEN** the lines along the edges of houses, roofs, walls and shores get darker
 
-#### Scenario: Ровный лист
-- **WHEN** пользователь выключает «Старые края»
-- **THEN** рисунок доходит до края картинки
+#### Scenario: A clean sheet
+- **WHEN** the user turns off “Old edges”
+- **THEN** the drawing reaches the edge of the picture

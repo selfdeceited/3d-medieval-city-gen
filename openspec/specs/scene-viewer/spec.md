@@ -2,103 +2,103 @@
 
 ## Purpose
 
-Описывает интерактивный просмотр города: навигацию, освещение и ожидаемую плавность работы.
+Describes the interactive viewing of a city: navigation, lighting and the expected smoothness of work.
 
 ## Requirements
 
-### Requirement: Обзорная камера
-Система SHALL позволять вращать, двигать и приближать камеру и возвращаться к виду всего города.
+### Requirement: Overview camera
+The system SHALL allow rotating, moving and zooming the camera and returning to the view of the whole city.
 
-#### Scenario: Возврат к обзору
-- **WHEN** пользователь нажимает кнопку обзора
-- **THEN** в кадр попадает весь застроенный город
+#### Scenario: Return to the overview
+- **WHEN** the user presses the overview button
+- **THEN** the whole built-up city gets into the frame
 
-### Requirement: Время суток
-Система SHALL менять положение солнца, цвет неба и тени по выбранному времени и зажигать окна ночью.
+### Requirement: Time of day
+The system SHALL change the position of the sun, the colour of the sky and the shadows according to the chosen time and light the windows at night.
 
-#### Scenario: Ночь
-- **WHEN** пользователь выбирает полночь
-- **THEN** сцена темнеет, а часть окон светится
+#### Scenario: Night
+- **WHEN** the user chooses midnight
+- **THEN** the scene darkens, and some of the windows glow
 
-### Requirement: Плавность
-Система SHALL показывать город из 3800 зданий не медленнее 30 кадров в секунду при 1920×1080 на ноутбучной RTX 3050 Ti и не блокировать интерфейс при перестроении.
+### Requirement: Smoothness
+The system SHALL show a city of 3800 buildings at no less than 30 frames per second at 1920×1080 on a laptop RTX 3050 Ti and not block the interface during a rebuild.
 
-#### Scenario: Большой город
-- **WHEN** загружен встроенный большой город и камера вращается
-- **THEN** частота кадров не опускается ниже 30
+#### Scenario: A large city
+- **WHEN** the built-in large city is loaded and the camera rotates
+- **THEN** the frame rate does not fall below 30
 
-#### Scenario: Перестроение
-- **WHEN** пользователь двигает ползунок высоты в большом городе
-- **THEN** интерфейс отвечает во время перестроения, а результат появляется не позже чем через 2 секунды
+#### Scenario: A rebuild
+- **WHEN** the user moves the height slider in a large city
+- **THEN** the interface responds during the rebuild, and the result appears no later than after 2 seconds
 
-### Requirement: Прогулка
-Система SHALL давать режим прогулки на уровне глаз, в котором нельзя пройти сквозь здания, стены и стволы деревьев и нельзя зайти в воду.
+### Requirement: Walking
+The system SHALL give a walking mode at eye level in which one cannot pass through buildings, walls and tree trunks and cannot go into water.
 
-#### Scenario: Столкновение со стеной
-- **WHEN** пользователь в режиме прогулки идёт на здание
-- **THEN** движение останавливается у фасада или скользит вдоль него
+#### Scenario: Running into a wall
+- **WHEN** the user in walking mode goes into a building
+- **THEN** the movement stops at the facade or slides along it
 
-#### Scenario: Мост и ворота
-- **WHEN** пользователь идёт по дороге через мост или городские ворота
-- **THEN** он проходит насквозь
+#### Scenario: A bridge and a gate
+- **WHEN** the user goes along a road across a bridge or through a city gate
+- **THEN** they pass through
 
-### Requirement: Начало и конец прогулки
-Система SHALL ставить пользователя на свободное место улицы рядом с выбранным зданием или центром вида и возвращать обзорную камеру над местом, где прогулка закончена.
+### Requirement: Start and end of a walk
+The system SHALL put the user on a free spot of a street next to the selected building or the centre of the view and return the overview camera above the place where the walk ended.
 
-#### Scenario: Прогулка от здания
-- **WHEN** выбрано здание и пользователь начинает прогулку
-- **THEN** он стоит на улице перед фасадом этого здания лицом к нему
+#### Scenario: A walk from a building
+- **WHEN** a building is selected and the user starts a walk
+- **THEN** they stand on the street in front of the facade of this building, facing it
 
-### Requirement: Свет фонарей
-Система SHALL ночью освещать землю, стены, предметы и деревья вокруг фонарей, жаровен, костров и светильников ворот и SHALL давать менять яркость фонарей и темноту ночи без перестроения города.
+### Requirement: Light of lanterns
+At night the system SHALL light the ground, walls, objects and trees around lanterns, braziers, bonfires and gate lamps and SHALL let the user change the brightness of lanterns and the darkness of the night without rebuilding the city.
 
-#### Scenario: Улица ночью
-- **WHEN** выбрана ночь и рядом стоит фонарь
-- **THEN** мостовая и обращённые к нему стены освещены тёплым светом, а за домом темно
+#### Scenario: A street at night
+- **WHEN** night is chosen and a lantern stands nearby
+- **THEN** the roadway and the walls facing it are lit with warm light, and behind the house it is dark
 
-#### Scenario: Фонарь убран
-- **WHEN** пользователь убирает фонарь
-- **THEN** его пятно света исчезает
+#### Scenario: A lantern is removed
+- **WHEN** the user removes a lantern
+- **THEN** its patch of light disappears
 
-#### Scenario: День
-- **WHEN** выбран полдень
-- **THEN** фонари ничего не освещают
+#### Scenario: Day
+- **WHEN** noon is chosen
+- **THEN** the lanterns light nothing
 
-### Requirement: Компас при прогулке
-Система SHALL при прогулке показывать стороны света, направление и расстояние до заметных мест и название квартала и SHALL давать убрать этот показ.
+### Requirement: Compass during a walk
+During a walk the system SHALL show the cardinal directions, the direction and distance to notable places and the name of the district, and SHALL let the user hide this display.
 
-#### Scenario: Поворот
-- **WHEN** пользователь поворачивается к замку
-- **THEN** подпись «Замок» оказывается посередине компаса
+#### Scenario: A turn
+- **WHEN** the user turns to the castle
+- **THEN** the label “Castle” is in the middle of the compass
 
-### Requirement: Режим настольной игры
-Система SHALL давать строгий вид сверху без перспективы с квадратной сеткой настраиваемого шага и сохранять снимок области с заданным числом пикселей на клетку.
+### Requirement: Tabletop game mode
+The system SHALL give a strict top view without perspective with a square grid of adjustable spacing and save a picture of an area with a set number of pixels per cell.
 
-#### Scenario: Снимок для виртуального стола
-- **WHEN** пользователь задаёт клетку 1,5 м, 70 пикселей на клетку и сохраняет область 40×30 клеток
-- **THEN** он получает изображение 2800×2100, где линии сетки совпадают с границами клеток
+#### Scenario: A picture for a virtual tabletop
+- **WHEN** the user sets a cell of 1.5 m, 70 pixels per cell and saves an area of 40×30 cells
+- **THEN** they get an image of 2800×2100 where the grid lines coincide with the borders of the cells
 
-### Requirement: Подписи
-Система SHALL показывать название города, кварталов и улиц поверх сцены и позволять их скрыть. Имя улицы SHALL идти вдоль неё, не вверх ногами, и только там, где помещается.
+### Requirement: Labels
+The system SHALL show the names of the city, districts and streets over the scene and allow hiding them. The name of a street SHALL run along it, not upside down, and only where it fits.
 
-#### Scenario: Подписи выключены
-- **WHEN** пользователь выключает подписи
-- **THEN** названия исчезают со сцены
+#### Scenario: Labels are off
+- **WHEN** the user turns the labels off
+- **THEN** the names disappear from the scene
 
-#### Scenario: Приближение
-- **WHEN** пользователь приближает город, где улицы имеют имена
-- **THEN** появляются подписи улиц, которые раньше не помещались
+#### Scenario: Zooming in
+- **WHEN** the user zooms in on a city whose streets have names
+- **THEN** street labels appear that did not fit before
 
-### Requirement: Улица на компасе
-При прогулке по улице с именем компас SHALL показывать её имя и квартал.
+### Requirement: The street on the compass
+During a walk along a street with a name the compass SHALL show its name and the district.
 
-#### Scenario: Прогулка по главной улице
-- **WHEN** человек стоит на Большой улице
-- **THEN** под компасом написано «Большая улица» и название квартала
+#### Scenario: A walk along the main street
+- **WHEN** a person stands on Great Street
+- **THEN** “Great Street” and the name of the district are written under the compass
 
-### Requirement: Фильтр карты с сеткой
-Система SHALL давать выбрать для карты с сеткой свой фильтр, показывать его под рамкой и рисовать с ним снимок без видимых швов. Выбор SHALL запоминаться на этом компьютере и MUST NOT менять вид самого города.
+### Requirement: Filter of the grid map
+The system SHALL let the user choose a filter of its own for the grid map, show it under the frame and draw the picture with it without visible seams. The choice SHALL be remembered on this computer and MUST NOT change the look of the city itself.
 
-#### Scenario: Карта на бумаге
-- **WHEN** пользователь выбирает «Бумага» и сохраняет снимок поля
-- **THEN** размер картинки не меняется, края домов обведены тушью, а сетка лежит поверх рисунка
+#### Scenario: A map on paper
+- **WHEN** the user chooses “Paper” and saves a picture of the field
+- **THEN** the size of the picture does not change, the edges of the houses are outlined in ink, and the grid lies over the drawing

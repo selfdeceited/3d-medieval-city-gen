@@ -2,94 +2,94 @@
 
 ## Purpose
 
-Описывает создание и правку городов по словам через MCP без открытой страницы.
+Describes creating and editing cities in words through MCP without an open page.
 
 ## Requirements
 
-### Requirement: Город по условиям
-Система SHALL строить по условиям от одного до шести вариантов и возвращать для каждого номер, показатели, нарушенные условия, ссылки и общую картинку.
+### Requirement: A city from conditions
+From conditions the system SHALL build from one to six variants and return for each a number, figures, broken conditions, links and a common picture.
 
-#### Scenario: Несколько вариантов
-- **WHEN** заданы условия и число вариантов 4
-- **THEN** сохраняются четыре города с разными seed, а картинка показывает их рядом с номерами
+#### Scenario: Several variants
+- **WHEN** conditions are given and the number of variants is 4
+- **THEN** four cities with different seeds are saved, and the picture shows them side by side with their numbers
 
-#### Scenario: Условие не выполнено
-- **WHEN** условие нельзя выполнить на этой земле
-- **THEN** ответ называет место и причину
+#### Scenario: A condition is not met
+- **WHEN** a condition cannot be met on this land
+- **THEN** the answer names the place and the reason
 
-### Requirement: Условия другого города
-Система SHALL позволять взять условия готового города или примера настоящего города и изменить часть из них.
+### Requirement: Conditions of another city
+The system SHALL allow taking the conditions of a finished city or of an example of a real city and changing some of them.
 
-#### Scenario: Тот же город с рекой
-- **WHEN** взят город и к нему задана река
-- **THEN** появляется новый город с прежними условиями и рекой, исходный не меняется
+#### Scenario: The same city with a river
+- **WHEN** a city is taken and given a river
+- **THEN** a new city with the former conditions and a river appears, and the source one does not change
 
-### Requirement: Осмотр
-Система SHALL возвращать картинку города целиком или его части, список мест и районов с ключами для правок.
+### Requirement: Inspection
+The system SHALL return a picture of the whole city or of a part of it, and a list of places and districts with keys for edits.
 
-#### Scenario: Часть города
-- **WHEN** запрошена окрестность места
-- **THEN** картинка показывает только её, крупнее
+#### Scenario: A part of the city
+- **WHEN** the surroundings of a place are requested
+- **THEN** the picture shows only them, larger
 
-### Requirement: Правка
-Система SHALL применять пачку правок мест, районов и всего города целиком или не применять вовсе и сообщать, что изменилось.
+### Requirement: Editing
+The system SHALL apply a batch of edits of places, districts and the whole city entirely or not at all, and report what has changed.
 
-#### Scenario: Плохая правка в пачке
-- **WHEN** вторая из трёх правок невозможна
-- **THEN** город остаётся прежним, а ответ называет вторую правку и причину
+#### Scenario: A bad edit in a batch
+- **WHEN** the second of three edits is impossible
+- **THEN** the city stays as it was, and the answer names the second edit and the reason
 
-#### Scenario: Правка задела соседние районы
-- **WHEN** после нового моста или рынка районы, которых правка не называла, получили другой характер
-- **THEN** ответ перечисляет их со старым и новым характером
+#### Scenario: An edit touched neighbouring districts
+- **WHEN** after a new bridge or market, districts that the edit did not name got another character
+- **THEN** the answer lists them with the old and the new character
 
-### Requirement: Отмена и хранение
-Система SHALL хранить города между запусками, отменять правки и удалять город только по его номеру.
+### Requirement: Undo and storage
+The system SHALL keep cities between runs, undo edits and delete a city only by its number.
 
-#### Scenario: Перезапуск
-- **WHEN** приложение перезапущено
-- **THEN** города и их история правок на месте
+#### Scenario: Restart
+- **WHEN** the app is restarted
+- **THEN** the cities and the history of their edits are in place
 
-### Requirement: Короткая ссылка
-Система SHALL открывать город по его номеру на странице плана и в 3D.
+### Requirement: A short link
+The system SHALL open a city by its number on the plan page and in 3D.
 
-#### Scenario: Ссылка на план
-- **WHEN** открыта страница плана с номером города
-- **THEN** город показан как черновик, который можно править мышью
+#### Scenario: A link to the plan
+- **WHEN** the plan page is opened with the number of a city
+- **THEN** the city is shown as a draft that can be edited with the mouse
 
-### Requirement: Здания плана через MCP
-Условия и правки SHALL принимать здание с номером модели из библиотеки. Размер и имя MUST браться из модели, если их не назвали. Неизвестная модель SHALL быть отказом с причиной.
+### Requirement: Buildings of the plan through MCP
+The conditions and edits SHALL accept a building with the number of a model from the library. The size and name MUST be taken from the model if they were not named. An unknown model SHALL be refused with a reason.
 
-#### Scenario: Дворец по номеру модели
-- **WHEN** в условиях назван номер модели и место
-- **THEN** план оставляет под неё землю её размера
+#### Scenario: A palace by model number
+- **WHEN** the conditions name the number of a model and a place
+- **THEN** the plan leaves ground of its size for it
 
-### Requirement: Зелень и пруды через MCP
-Условия и правки SHALL принимать зелень и пруды, а сведения о плане SHALL называть их ключи, вид, имя и размер.
+### Requirement: Greenery and ponds through MCP
+The conditions and edits SHALL accept greenery and ponds, and the information about the plan SHALL name their keys, kind, name and size.
 
-#### Scenario: Кладбище по просьбе
-- **WHEN** правка добавляет зелень вида «кладбище» по точкам
-- **THEN** оно появляется на плане, и в ответе есть его ключ
+#### Scenario: A graveyard on request
+- **WHEN** an edit adds greenery of the kind “graveyard” by points
+- **THEN** it appears on the plan, and the answer has its key
 
-### Requirement: Болота через MCP
-Условия и правки SHALL принимать болота, а сведения о плане SHALL называть их ключи и дамбы.
+### Requirement: Marshes through MCP
+The conditions and edits SHALL accept marshes, and the information about the plan SHALL name their keys and causeways.
 
-#### Scenario: Болото по точкам
-- **WHEN** правка добавляет болото по точкам
-- **THEN** оно появляется на плане, и в ответе есть его ключ
+#### Scenario: A marsh by points
+- **WHEN** an edit adds a marsh by points
+- **THEN** it appears on the plan, and the answer has its key
 
-### Requirement: Берег в условиях
-MCP SHALL принимать `wharves`, `moles` и `ferries` в условиях города и правки `wharf`, `mole`, `ferry`. Сведения о городе SHALL называть число причалов, когда причальный берег задан.
+### Requirement: The shore in the conditions
+MCP SHALL accept `wharves`, `moles` and `ferries` in the conditions of a town and the edits `wharf`, `mole`, `ferry`. The information about the town SHALL name the number of jetties when a wharf shore is set.
 
-#### Scenario: Волнолом правкой
-- **WHEN** агент добавляет `mole` с линией в море
-- **THEN** он виден среди мест города с шириной и точками
+#### Scenario: A breakwater by an edit
+- **WHEN** an agent adds a `mole` with a line into the sea
+- **THEN** it is seen among the places of the town with its width and points
 
-### Requirement: Мосты через MCP
-MCP SHALL принимать шаг мостов `spans` в условиях и правке города и название моста `name`.
+### Requirement: Bridges through MCP
+MCP SHALL accept the bridge spacing `spans` in the conditions and the edit of a town, and the name of a bridge `name`.
 
-#### Scenario: Реже мосты
-- **WHEN** ассистент меняет `spans` города с каналами на 800
-- **THEN** мостов становится не больше, чем было
+#### Scenario: Fewer bridges
+- **WHEN** the assistant changes `spans` of a city with canals to 800
+- **THEN** there are no more bridges than before
 
 ### Requirement: Port works through MCP
 The conditions of a town and the plan edits SHALL accept embankments, shipyards, forts and chains.
@@ -97,44 +97,44 @@ The conditions of a town and the plan edits SHALL accept embankments, shipyards,
 - **WHEN** a client makes a town with embankments, docks, forts and chains
 - **THEN** the plan holds them or names the ones that found no place
 
-### Requirement: Готовые виды для чата
-Условия и правки через MCP SHALL принимать вид здания и перечислять все виды с рекомендуемыми размерами.
+### Requirement: Ready looks for the chat
+The conditions and edits through MCP SHALL accept the look of a building and list all looks with recommended sizes.
 
-#### Scenario: Дворец без модели
-- **WHEN** чат добавляет здание с видом дворца и размером
-- **THEN** план освобождает место, а модель делать не нужно
+#### Scenario: A palace without a model
+- **WHEN** the chat adds a building with the look of a palace and a size
+- **THEN** the plan frees the ground, and no model needs to be made
 
-### Requirement: Порт в условиях чата
-Новые города через MCP SHALL получать набережную и верфь сами, если их не выключили. Города по источникам, по нарисованному морю или по образцу сохранённого города MUST строиться без этого, пока условие не задано.
+### Requirement: The port in the conditions of the chat
+New cities through MCP SHALL get an embankment and a shipyard by themselves unless these are turned off. Cities from sources, with a drawn sea or modelled on a saved city MUST be built without this until the condition is set.
 
-#### Scenario: Город по карте
-- **WHEN** чат строит город по карте из источников
-- **THEN** в порту стоит только то, что назвал чат
+#### Scenario: A city from a map
+- **WHEN** the chat builds a city from a map from sources
+- **THEN** the port has only what the chat named
 
-### Requirement: Монастыри в условиях чата
-Чат SHALL мочь поставить монастырь видом `abbey` в городе и за городом. Без размера монастырь SHALL получать участок, в который помещается двор.
+### Requirement: Monasteries in the conditions of the chat
+The chat SHALL be able to put a monastery with the look `abbey` in the city and outside it. Without a size the monastery SHALL get a plot into which the courtyard fits.
 
-#### Scenario: Монастырь по просьбе
-- **WHEN** чат добавляет здание с видом `abbey` без размера
-- **THEN** на плане появляется монастырь 68 × 58 м
+#### Scenario: A monastery on request
+- **WHEN** the chat adds a building with the look `abbey` without a size
+- **THEN** a monastery of 68 × 58 m appears on the plan
 
-### Requirement: Военная часть в условиях чата
-Чат SHALL мочь задать рвы полем `moats` и поставить здания с видами `barracks` и `arsenal`. В ответе о плане SHALL быть длина рвов.
+### Requirement: The military part in the conditions of the chat
+The chat SHALL be able to set moats with the field `moats` and put buildings with the looks `barracks` and `arsenal`. The answer about the plan SHALL have the length of the moats.
 
-#### Scenario: Ров по просьбе
-- **WHEN** чат меняет у города `moats` на `castle`
-- **THEN** вокруг замка появляется ров, а в ответе названа его длина
+#### Scenario: A moat on request
+- **WHEN** the chat changes `moats` of a city to `castle`
+- **THEN** a moat appears around the castle, and the answer names its length
 
-### Requirement: Торговля в условиях чата
-Чат SHALL мочь поставить здания с видами `market`, `guild`, `customs`, `granary` и мельницу видом места `mill`.
+### Requirement: Trade in the conditions of the chat
+The chat SHALL be able to put buildings with the looks `market`, `guild`, `customs`, `granary` and a mill as the place kind `mill`.
 
-#### Scenario: Мельница по просьбе
-- **WHEN** чат добавляет место вида `mill` у реки
-- **THEN** на плане появляется мельница, а к ней приходит дорога
+#### Scenario: A mill on request
+- **WHEN** the chat adds a place of the kind `mill` by a river
+- **THEN** a mill appears on the plan, and a road comes to it
 
-### Requirement: Окрестности в условиях чата
-Чат SHALL мочь задать поле `outskirts`, поставить здание вида `leper` и место вида `quarry`.
+### Requirement: Surroundings in the conditions of the chat
+The chat SHALL be able to set the field `outskirts`, put a building of the look `leper` and a place of the kind `quarry`.
 
-#### Scenario: Каменоломня по просьбе
-- **WHEN** чат добавляет место вида `quarry` за городом
-- **THEN** на плане появляется каменоломня с дорогой
+#### Scenario: A quarry on request
+- **WHEN** the chat adds a place of the kind `quarry` outside the city
+- **THEN** a quarry with a road appears on the plan

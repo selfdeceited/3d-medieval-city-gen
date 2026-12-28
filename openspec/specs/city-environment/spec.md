@@ -2,210 +2,210 @@
 
 ## Purpose
 
-Описывает всё, что окружает здания: укрепления, землю, воду, дороги, мосты, поля и растительность, чтобы город выглядел цельным местом.
+Describes everything that surrounds the buildings: fortifications, ground, water, roads, bridges, fields and vegetation, so that the city looks like a whole place.
 
 ## Requirements
 
-### Requirement: Укрепления
-Система SHALL строить стены с зубцами и проходимые ворота на дорогах. Башни SHALL стоять у ворот, на берегах, на концах и острых углах стены, а между ними через промежутки; на плавном изгибе стена SHALL поворачивать без башни и без разрыва хода.
+### Requirement: Fortifications
+The system SHALL build walls with battlements and passable gates on roads. Towers SHALL stand at the gates, on shores, at the ends and sharp corners of a wall, and between them at intervals; on a smooth bend the wall SHALL turn without a tower and without a break in the wall walk.
 
-#### Scenario: Ворота
-- **WHEN** в стене определены ворота
-- **THEN** в этом месте стоит надвратная постройка со сквозным проездом на ширину дороги
+#### Scenario: A gate
+- **WHEN** a gate is defined in a wall
+- **THEN** a gatehouse stands at this place with a through passage as wide as the road
 
-#### Scenario: Плавный изгиб
-- **WHEN** контур стены поворачивает несколькими короткими отрезками
-- **THEN** башни на нём не касаются друг друга, а зубцы не входят в башни
+#### Scenario: A smooth bend
+- **WHEN** the line of a wall turns in several short segments
+- **THEN** the towers on it do not touch each other, and the battlements do not run into the towers
 
-#### Scenario: Тесный двор замка
-- **WHEN** между замком и его стеной мало места
-- **THEN** башни стены тоньше обычных и стоят вне замка
+#### Scenario: A cramped castle yard
+- **WHEN** there is little room between a castle and its wall
+- **THEN** the towers of the wall are thinner than usual and stand outside the castle
 
-### Requirement: Вода и берег
-Система SHALL показывать море и реки ниже уровня земли, с видимым берегом.
+### Requirement: Water and shore
+The system SHALL show the sea and rivers below ground level, with a visible shore.
 
-#### Scenario: Прибрежный город
-- **WHEN** в экспорте есть слой воды и река
-- **THEN** вода лежит ниже суши, а русло реки впадает в море без разрыва
+#### Scenario: A coastal city
+- **WHEN** an export has a water layer and a river
+- **THEN** the water lies below the land, and the river bed runs into the sea without a break
 
-### Requirement: Дороги, мосты и пирсы
-Система SHALL показывать дороги и площади, мосты над руслом и пирсы над водой.
+### Requirement: Roads, bridges and piers
+The system SHALL show roads and squares, bridges over river beds and piers over water.
 
-#### Scenario: Непрерывная дорога
-- **WHEN** дорога пересекает реку
-- **THEN** она продолжается по мосту, и настил моста выше уровня воды
+#### Scenario: An unbroken road
+- **WHEN** a road crosses a river
+- **THEN** it continues over a bridge, and the deck of the bridge is above the water level
 
-### Requirement: Поля и растительность
-Система SHALL показывать поля с бороздами, парки с деревьями и отдельные деревья вокруг города и не ставить деревья на здания, дороги, стены и воду.
+### Requirement: Fields and vegetation
+The system SHALL show fields with furrows, parks with trees and single trees around the city, and SHALL not put trees on buildings, roads, walls or water.
 
-#### Scenario: Деревья без пересечений
-- **WHEN** растительность включена при любой густоте
-- **THEN** ни одно дерево не стоит внутри контура здания, на дороге, на стене или в воде
+#### Scenario: Trees without intersections
+- **WHEN** vegetation is on at any density
+- **THEN** no tree stands inside the outline of a building, on a road, on a wall or in water
 
-#### Scenario: Экспорт без деревьев
-- **WHEN** слой деревьев в экспорте пуст
-- **THEN** система расставляет деревья сама в парках и за городом
+#### Scenario: An export without trees
+- **WHEN** the tree layer of an export is empty
+- **THEN** the system places trees itself in parks and outside the city
 
-### Requirement: Настраиваемый рельеф
-Система SHALL давать выбрать форму местности (равнина, холм, плато, склон, подножие горы, долина), её высоту и сторону, силу холмов, высоту и крутизну замкового холма; здания, стены, дороги, мосты, предметы и деревья SHALL стоять на поверхности земли.
+### Requirement: Adjustable terrain
+The system SHALL let the user choose the form of the terrain (plain, hill, plateau, slope, mountain foot, valley), its height and side, the strength of hills, the height and steepness of the castle hill; buildings, walls, roads, bridges, objects and trees SHALL stand on the surface of the ground.
 
-#### Scenario: Плоская карта
-- **WHEN** выбрана равнина, а сила холмов и высота замкового холма равны нулю
-- **THEN** вся суша лежит на одном уровне
+#### Scenario: A flat map
+- **WHEN** a plain is chosen, and the strength of hills and the height of the castle hill are zero
+- **THEN** all the land lies at one level
 
-#### Scenario: Холмы
-- **WHEN** сила холмов больше нуля
-- **THEN** земля вокруг города волнистая, и ни одно здание не висит в воздухе и не утоплено по крышу
+#### Scenario: Hills
+- **WHEN** the strength of hills is above zero
+- **THEN** the ground around the city is wavy, and no building hangs in the air or is sunk up to its roof
 
-#### Scenario: Город у подножия горы
-- **WHEN** выбрано подножие горы высотой 180 м
-- **THEN** за городом с одной стороны поднимается гора примерно такой высоты, а сам город стоит на её пологом нижнем склоне
+#### Scenario: A city at the foot of a mountain
+- **WHEN** a mountain foot 180 m high is chosen
+- **THEN** a mountain of about this height rises outside the city on one side, and the city itself stands on its gentle lower slope
 
-#### Scenario: Замок на холме
-- **WHEN** задана высота замкового холма
-- **THEN** цитадель стоит на ровной вершине на столько метров выше окрестностей, при любой форме местности
+#### Scenario: A castle on a hill
+- **WHEN** a height of the castle hill is set
+- **THEN** the citadel stands on a level top that many metres above its surroundings, with any form of terrain
 
-#### Scenario: Город на склоне
-- **WHEN** здания стоят на крутом склоне
-- **THEN** ни одно не висит в воздухе и не утоплено по крышу, а к дверям можно подойти
+#### Scenario: A city on a slope
+- **WHEN** buildings stand on a steep slope
+- **THEN** none hangs in the air or is sunk up to its roof, and the doors can be approached
 
-#### Scenario: Вода
-- **WHEN** в городе есть река или море
-- **THEN** вода остаётся на своём уровне при любом рельефе
+#### Scenario: Water
+- **WHEN** there is a river or a sea in the city
+- **THEN** the water stays at its level with any terrain
 
-### Requirement: Сеть улиц
-Система SHALL находить улицы города как проходимые промежутки между зданиями и отличать их от закрытых дворов, парков и открытой земли.
+### Requirement: Street network
+The system SHALL find the streets of a city as passable gaps between buildings and tell them apart from closed yards, parks and open ground.
 
-#### Scenario: Улица и двор
-- **WHEN** город построен
-- **THEN** узкий проход между домами, связанный с дорогой, замощён, а двор, куда нет прохода, нет
+#### Scenario: A street and a yard
+- **WHEN** a city is built
+- **THEN** a narrow passage between houses that is connected to a road is paved, and a yard with no passage to it is not
 
-### Requirement: Покрытия дорог
-Система SHALL показывать главные дороги, улицы, площадь и просёлки разными покрытиями с фактурой, различимой и сверху, и с высоты глаз, и давать менять покрытие, цвет, ширину главных дорог, бордюр и износ.
+### Requirement: Road surfaces
+The system SHALL show main roads, streets, the square and dirt tracks with different textured surfaces, distinguishable both from above and from eye level, and SHALL let the user change the surface, the colour, the width of main roads, the kerb and the wear.
 
-#### Scenario: Смена покрытия
-- **WHEN** пользователь выбирает для улиц кирпич
-- **THEN** улицы становятся кирпичными без перестроения домов, а остальные дороги не меняются
+#### Scenario: Changing the surface
+- **WHEN** the user chooses brick for streets
+- **THEN** the streets become brick without the houses being rebuilt, and the other roads do not change
 
-#### Scenario: Вода
-- **WHEN** дорога подходит к реке
-- **THEN** мощение не лежит на дне реки
+#### Scenario: Water
+- **WHEN** a road comes to a river
+- **THEN** no paving lies on the bottom of the river
 
-### Requirement: Характер деревьев
-Система SHALL позволять выбрать деревья: обычные, пальмы, кипарисы, голые.
+### Requirement: Character of trees
+The system SHALL allow choosing the trees: ordinary, palms, cypresses, bare.
 
-#### Scenario: Пальмы
-- **WHEN** выбраны пальмы
-- **THEN** большая часть лиственных деревьев заменяется пальмами на тех же местах
+#### Scenario: Palms
+- **WHEN** palms are chosen
+- **THEN** most of the deciduous trees are replaced by palms at the same places
 
-### Requirement: Верх башен и кладка стен
-Система SHALL поддерживать для городских башен шатёр, острый шпиль, купол и открытую площадку, а для стен камень и кирпич.
+### Requirement: Tops of towers and masonry of walls
+The system SHALL support a tented roof, a sharp spire, a dome and an open platform for city towers, and stone and brick for walls.
 
-#### Scenario: Острые шпили
-- **WHEN** выбран острый шпиль
-- **THEN** башни стен и ворот получают крыши заметно выше обычных
+#### Scenario: Sharp spires
+- **WHEN** the sharp spire is chosen
+- **THEN** the towers of walls and gates get roofs noticeably higher than usual
 
-### Requirement: Материал городских стен
-Система SHALL строить городские стены из камня, кирпича, брёвен или в виде частокола.
+### Requirement: Material of city walls
+The system SHALL build city walls of stone, brick, logs or as a palisade.
 
-#### Scenario: Частокол
-- **WHEN** пользователь выбирает частокол
-- **THEN** между башнями стоят заострённые брёвна с мостками изнутри, а ворота остаются на своих местах
+#### Scenario: A palisade
+- **WHEN** the user chooses a palisade
+- **THEN** pointed logs with walkways on the inside stand between the towers, and the gates stay in their places
 
-### Requirement: Деревья новых стилей
-Система SHALL предлагать тайгу с берёзами, сосны и цветущие вишни с бамбуком, не меняя места деревьев.
+### Requirement: Trees of new styles
+The system SHALL offer taiga with birches, pines, and blossoming cherries with bamboo, without changing the places of trees.
 
-#### Scenario: Смена деревьев
-- **WHEN** пользователь выбирает вишни и бамбук
-- **THEN** меняются породы, а число деревьев и их места остаются прежними
+#### Scenario: Changing the trees
+- **WHEN** the user chooses cherries and bamboo
+- **THEN** the species change, and the number of trees and their places stay as before
 
-### Requirement: Лестницы на улочках
-Система SHALL строить ступени на участках улочек своего города, которые круче заданного уклона, и SHALL NOT строить их на дорогах для телег и на перекрёстках. По ступеням SHALL быть можно пройти пешком. Уклон SHALL настраиваться, вплоть до города без лестниц.
+### Requirement: Stairs on lanes
+The system SHALL build steps on the stretches of the lanes of its own city that are steeper than a set incline, and SHALL NOT build them on cart roads and at crossings. It SHALL be possible to walk up the steps. The incline SHALL be adjustable, up to a city without stairs.
 
-#### Scenario: Город на гребнях
-- **WHEN** открыт свой город на крутых склонах
-- **THEN** на крутых улочках видны ступени, а в прогулке по ним можно подняться и спуститься
+#### Scenario: A city on ridges
+- **WHEN** your own city on steep slopes is open
+- **THEN** steps are visible on the steep lanes, and during a walk one can go up and down them
 
-#### Scenario: Ровный город
-- **WHEN** открыт город на равнине
-- **THEN** лестниц в нём нет
+#### Scenario: A level city
+- **WHEN** a city on a plain is open
+- **THEN** there are no stairs in it
 
-#### Scenario: Без лестниц
-- **WHEN** ползунок поставлен в крайнее положение
-- **THEN** все лестницы исчезают
+#### Scenario: Without stairs
+- **WHEN** the slider is set to its end position
+- **THEN** all the stairs disappear
 
-### Requirement: Подножие замкового холма
-Система SHALL размещать крутую часть замкового холма на свободной земле между цитаделью и ближайшими домами, а остальную высоту SHALL спускать полого вместе с соседними кварталами. При крутизне 100% вся высота SHALL оставаться на свободной земле.
+### Requirement: Foot of the castle hill
+The system SHALL place the steep part of the castle hill on the free ground between the citadel and the nearest houses, and SHALL bring the rest of the height down gently together with the neighbouring districts. At a steepness of 100% the whole height SHALL stay on the free ground.
 
-#### Scenario: Город поднимается с замком
-- **WHEN** высота замкового холма 40 м, а крутизна средняя
-- **THEN** ближайшие дома стоят на том же холме, и добавленный под ними уклон не больше 20%
+#### Scenario: The city rises with the castle
+- **WHEN** the height of the castle hill is 40 m, and the steepness is medium
+- **THEN** the nearest houses stand on the same hill, and the incline added under them is no more than 20%
 
-#### Scenario: Скала
-- **WHEN** крутизна 100%
-- **THEN** земля под домами остаётся на прежней высоте
+#### Scenario: A rock
+- **WHEN** the steepness is 100%
+- **THEN** the ground under the houses stays at its former height
 
-#### Scenario: Старый файл
-- **WHEN** открыт город, сохранённый до этого изменения
-- **THEN** холм строится по новым правилам
+#### Scenario: An old file
+- **WHEN** a city saved before this change is opened
+- **THEN** the hill is built by the new rules
 
-### Requirement: Стена над рекой
-Система SHALL показывать переход стены через реку арками с решётками под тем же ходом и зубцами, что у соседней стены, а между башнями широкой реки SHALL показывать цепь с плавучими брёвнами.
+### Requirement: A wall over a river
+The system SHALL show the passage of a wall across a river as arches with gratings under the same wall walk and battlements as the neighbouring wall, and between the towers of a wide river it SHALL show a chain with floating logs.
 
-#### Scenario: Материал
-- **WHEN** выбраны стены из брёвен или частокол
-- **THEN** проход для воды перекрыт балкой, а не каменной аркой
+#### Scenario: Material
+- **WHEN** log walls or a palisade are chosen
+- **THEN** the passage for water is spanned by a beam, not by a stone arch
 
-### Requirement: Уклон улиц
-Система SHALL прокладывать известные карте улицы ровно поперёк и по возможности полого вдоль: срезать бугры и засыпать ямы не глубже 4 м. На перекрёстке улицы SHALL иметь одну высоту, а у воды SHALL оставаться на высоте берега.
+### Requirement: Incline of streets
+The system SHALL lay the streets known to the map level across and, where possible, gentle along: it SHALL cut off bumps and fill holes no deeper than 4 m. At a crossing the streets SHALL have one height, and by water they SHALL stay at the height of the bank.
 
-#### Scenario: Улица вдоль склона
-- **WHEN** улица идёт поперёк склона горы
-- **THEN** оба края мостовой лежат на одной высоте
+#### Scenario: A street along a slope
+- **WHEN** a street runs across the slope of a mountain
+- **THEN** both edges of the roadway lie at one height
 
-#### Scenario: Участок, поправленный пользователем
-- **WHEN** пользователь поднял землю под улицей
-- **THEN** улица поднимается вместе с ней
+#### Scenario: A stretch corrected by the user
+- **WHEN** the user has raised the ground under a street
+- **THEN** the street rises together with it
 
-### Requirement: Откосы в городе
-Система SHALL показывать крутой откос между улицей и двором каменной кладкой, а не мостовой.
+### Requirement: Slopes in the city
+The system SHALL show a steep slope between a street and a yard as stonework, not as paving.
 
-#### Scenario: Двор выше улицы
-- **WHEN** двор лежит на несколько метров выше улицы
-- **THEN** между ними видна каменная облицовка
+#### Scenario: A yard above the street
+- **WHEN** a yard lies several metres above the street
+- **THEN** a stone facing is visible between them
 
-### Requirement: Плавные стыки дорог
-Мостовая SHALL переходить в просёлок постепенно, а между улицей и площадью не SHALL быть шва.
+### Requirement: Smooth joints of roads
+Paving SHALL pass into a dirt track gradually, and there SHALL not be a seam between a street and a square.
 
-#### Scenario: Выезд из города
-- **WHEN** дорога выходит за последние дома
-- **THEN** камни редеют на протяжении нескольких метров
+#### Scenario: A way out of the city
+- **WHEN** a road goes past the last houses
+- **THEN** the stones thin out over several metres
 
-#### Scenario: Две площади рядом
-- **WHEN** между площадями узкий мощёный промежуток
-- **THEN** он замощён как площадь
+#### Scenario: Two squares side by side
+- **WHEN** there is a narrow paved gap between squares
+- **THEN** it is paved like a square
 
-### Requirement: Закрытая сторожка
-Постройка у ворот SHALL быть закрыта со всех сторон.
+### Requirement: A closed gatehouse
+The structure at a gate SHALL be closed on all sides.
 
-#### Scenario: Ворота города
-- **WHEN** пользователь смотрит на ворота с любой стороны
-- **THEN** сквозь стену и крышу не видно внутренних граней
+#### Scenario: A city gate
+- **WHEN** the user looks at a gate from any side
+- **THEN** no inner faces are visible through the wall and the roof
 
-### Requirement: Подъём без отвесных лестниц
-Земля вокруг площадей и ровных участков SHALL сходить полого, а улица между двумя близкими площадками разной высоты SHALL подниматься равномерно.
+### Requirement: Ascent without sheer stairs
+The ground around squares and level lots SHALL fall away gently, and a street between two close areas of different height SHALL rise evenly.
 
-#### Scenario: Город на крутом холме
-- **WHEN** рельеф поднят до предела
-- **THEN** лестницы плана круче 70% не встречаются, если длина улочки это позволяет
+#### Scenario: A city on a steep hill
+- **WHEN** the terrain is raised to the limit
+- **THEN** stairs of the plan steeper than 70% do not occur if the length of the lane allows it
 
-### Requirement: Рельеф города из плана
-У города, построенного по плану, холмы SHALL задаваться планом. В 3D SHALL меняться их высота и горы за городом, и рядом SHALL быть ссылка на план. Форма местности, выбранная в старом файле, SHALL сохраняться.
+### Requirement: Terrain of a city from a plan
+For a city built from a plan, the hills SHALL be set by the plan. In 3D their height and the mountains beyond the city SHALL be changed, and there SHALL be a link to the plan next to them. A form of terrain chosen in an old file SHALL be kept.
 
-#### Scenario: Свой город
-- **WHEN** открыт город своего генератора и раздел «Рельеф»
-- **THEN** вместо списка местности видны ссылка на план, выбор гор за городом и высота холмов плана
+#### Scenario: Your own city
+- **WHEN** a city of your own generator and the “Terrain” section are open
+- **THEN** instead of the list of terrains, a link to the plan, the choice of mountains beyond the city and the height of the plan's hills are visible
 
-#### Scenario: Город watabou
-- **WHEN** открыт город без плана
-- **THEN** местность выбирается списком, как раньше
+#### Scenario: A watabou city
+- **WHEN** a city without a plan is open
+- **THEN** the terrain is chosen from a list, as before

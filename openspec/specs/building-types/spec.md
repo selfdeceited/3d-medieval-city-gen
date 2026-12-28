@@ -2,63 +2,63 @@
 
 ## Purpose
 
-Описывает заведения города: какие бывают, где стоят и чем отличаются от жилых домов.
+Describes the businesses and public buildings of a city: what kinds there are, where they stand and how they differ from dwelling houses.
 
 ## Requirements
 
-### Requirement: Типы заведений
-Система SHALL строить кроме жилых домов мастерские (кузница, плотницкая, гончарная, ткацкая, кожевня, пивоварня, мельница), лавки (пекарня, мясная, бакалея, портной, аптека) и общественные здания (таверна, больница, школа, ратуша, склад, баня, конюшня, караульня).
+### Requirement: Building types
+Besides dwelling houses, the system SHALL build workshops (smithy, carpentry, pottery, weaver and dyer, tannery, brewery, mill), shops (bakery, butcher, grocer, tailor, apothecary) and public buildings (tavern, hospital, school, town hall, warehouse, bathhouse, stables, guardhouse).
 
-#### Scenario: Разнообразие по умолчанию
-- **WHEN** город из 480 зданий построен с настройками по умолчанию
-- **THEN** в нём есть больница, школа, ратуша, таверна и не меньше двенадцати разных типов заведений
+#### Scenario: Variety by default
+- **WHEN** a city of 480 buildings is built with the default settings
+- **THEN** it has a hospital, a school, a town hall, a tavern and at least twelve different types of workshops, shops and public buildings
 
-### Requirement: Узнаваемость
-Система SHALL давать каждому типу собственные детали модели, по которым его можно отличить от жилого дома и от других типов.
+### Requirement: Recognizability
+The system SHALL give each type its own model details by which it can be told apart from a dwelling house and from other types.
 
-#### Scenario: Смена назначения
-- **WHEN** одному и тому же дому назначают разные типы
-- **THEN** каждый тип даёт свою модель, и она стоит на том же контуре
+#### Scenario: Change of use
+- **WHEN** one and the same house is given different types
+- **THEN** each type gives its own model, and it stands on the same footprint
 
-### Requirement: Правдоподобная расстановка
-Система SHALL выбирать места с учётом расположения, площади и выхода на улицу: ратуша у главной площади, караульни и конюшни у ворот, мельницы на окраине, лавки чаще в центре.
+### Requirement: Plausible placement
+The system SHALL choose places with regard to location, area and access to a street: the town hall at the main square, guardhouses and stables at the gates, mills on the outskirts, shops more often in the centre.
 
-#### Scenario: Лавки и центр
-- **WHEN** город построен с настройками по умолчанию
-- **THEN** доля лавок в центральной половине домов больше, чем в окраинной
+#### Scenario: Shops and the centre
+- **WHEN** a city is built with the default settings
+- **THEN** the share of shops among the houses of the central half is greater than among those of the outer half
 
-### Requirement: Управление долей
-Система SHALL позволять менять доли мастерских, лавок и общественных зданий, вплоть до нуля, не перемешивая остальные дома.
+### Requirement: Control of the shares
+The system SHALL allow changing the shares of workshops, shops and public buildings, down to zero, without reshuffling the other houses.
 
-#### Scenario: Город без лавок
-- **WHEN** пользователь ставит долю лавок на ноль
-- **THEN** лавки становятся жилыми домами, а остальные здания не меняются
+#### Scenario: A city without shops
+- **WHEN** the user sets the share of shops to zero
+- **THEN** the shops become dwelling houses, and the other buildings do not change
 
-### Requirement: Поиск заведения
-Система SHALL показывать, сколько в городе заведений каждого типа, и переводить камеру к выбранному.
+### Requirement: Finding a building
+The system SHALL show how many buildings of each type the city has and move the camera to the chosen one.
 
-#### Scenario: Найти больницу
-- **WHEN** пользователь выбирает в списке больницу
-- **THEN** камера переходит к больнице, и она выделена
+#### Scenario: Find the hospital
+- **WHEN** the user chooses the hospital in the list
+- **THEN** the camera moves to the hospital, and it is highlighted
 
-### Requirement: Заведения и характер района
-Система SHALL учитывать характер района: мастерских больше в ремесленных, лавок в торговых, складов в портовых. В ремесленном районе SHALL преобладать немногие ремёсла.
+### Requirement: Buildings and the character of a district
+The system SHALL take the character of a district into account: more workshops in craft districts, shops in merchant ones, warehouses in port ones. In a craft district a few crafts SHALL prevail.
 
-#### Scenario: Ремесленный и богатый район
-- **WHEN** открыт свой город с настройками по умолчанию
-- **THEN** доля мастерских в ремесленных районах в несколько раз больше, чем в богатых
+#### Scenario: A craft district and a rich district
+- **WHEN** a city of the app's own generator is opened with the default settings
+- **THEN** the share of workshops in craft districts is several times greater than in rich ones
 
-### Requirement: Виды собора и замка
-Система SHALL строить не меньше четырёх видов собора и четырёх видов замка в каждом стиле. Город SHALL выбирать вид по своему номеру и стилю, а пользователь SHALL мочь задать его для города или одного здания.
+### Requirement: Looks of the cathedral and the castle
+The system SHALL build at least four looks of a cathedral and four looks of a castle in each style. The city SHALL choose the look by its number and style, and the user SHALL be able to set it for the city or for one building.
 
-#### Scenario: Разные города
-- **WHEN** открываются города с разными seed
-- **THEN** их соборы и замки бывают разных видов
+#### Scenario: Different cities
+- **WHEN** cities with different seeds are opened
+- **THEN** their cathedrals and castles can be of different looks
 
-#### Scenario: Выбор вида
-- **WHEN** в разделе зданий выбран вид собора
-- **THEN** собор перестраивается в этом виде
+#### Scenario: Choosing a look
+- **WHEN** a look of the cathedral is chosen in the buildings section
+- **THEN** the cathedral is rebuilt in this look
 
-#### Scenario: Узкий участок
-- **WHEN** участок слишком узок для выбранного вида
-- **THEN** строится ближайший подходящий вид
+#### Scenario: A narrow plot
+- **WHEN** a plot is too narrow for the chosen look
+- **THEN** the nearest suitable look is built

@@ -2,56 +2,56 @@
 
 ## Purpose
 
-Восстанавливает роли объектов, которых нет в экспорте MFCG напрямую, чтобы каждому объекту досталась подходящая 3D-модель.
+Restores the roles of objects that the MFCG export does not give directly, so that each object gets a suitable 3D model.
 
 ## Requirements
 
-### Requirement: Замок и цитадель
-Система SHALL считать цитаделью контур стен, внутри которого стоит замок, и отличать его от городской стены.
+### Requirement: Castle and citadel
+The system SHALL treat as a citadel the wall outline inside which the castle stands, and distinguish it from the city wall.
 
-#### Scenario: Город с цитаделью
-- **WHEN** в экспорте два контура стен и внутри меньшего стоит одно крупное здание
-- **THEN** это здание получает роль замка, а меньший контур получает роль стены цитадели
+#### Scenario: City with a citadel
+- **WHEN** the export has two wall outlines and one large building stands inside the smaller one
+- **THEN** this building gets the role of a castle, and the smaller outline gets the role of a citadel wall
 
-### Requirement: Собор и храмы
-Система SHALL находить собор у главной площади и приходские храмы среди крупных отдельно стоящих зданий кварталов.
+### Requirement: Cathedral and churches
+The system SHALL find the cathedral at the main square and the parish churches among the large detached buildings of the districts.
 
-#### Scenario: Храм у площади
-- **WHEN** рядом с площадью стоит здание, которое намного крупнее типичного
-- **THEN** оно получает роль собора
+#### Scenario: Church by the square
+- **WHEN** a building much larger than the typical one stands next to the square
+- **THEN** it gets the role of a cathedral
 
-#### Scenario: Город без храма
-- **WHEN** в городе нет площади и нет здания, заметно крупнее остальных
-- **THEN** ни одно здание не получает роль собора
+#### Scenario: City without a church
+- **WHEN** the city has no square and no building noticeably larger than the others
+- **THEN** no building gets the role of a cathedral
 
-### Requirement: Ворота
-Система SHALL определять ворота там, где дорога проходит через вершину стены, а в остальных вершинах ставить башни.
+### Requirement: Gates
+The system SHALL determine a gate where a road passes through a wall vertex, and put towers at the other vertices.
 
-#### Scenario: Дорога через стену
-- **WHEN** вершина дороги совпадает с вершиной стены
-- **THEN** в этой точке определяются ворота, ориентированные вдоль дороги
+#### Scenario: Road through a wall
+- **WHEN** a vertex of a road coincides with a vertex of a wall
+- **THEN** a gate oriented along the road is determined at this point
 
-### Requirement: Разрывы стены у воды
-Система SHALL не строить стену на отрезках, лежащих на береговой линии, и SHALL оставлять водный проход там, где стену пересекает река.
+### Requirement: Wall gaps at water
+The system SHALL not build a wall on segments lying on the coastline, and SHALL leave a water passage where a river crosses the wall.
 
-#### Scenario: Портовый город
-- **WHEN** контур стены частично проходит по берегу моря
-- **THEN** на этой части стены нет, а суша остаётся огороженной
+#### Scenario: Port city
+- **WHEN** the wall outline partly runs along the seashore
+- **THEN** there is no wall on this part, and the land remains enclosed
 
-#### Scenario: Река через город
-- **WHEN** река проходит через вершину стены
-- **THEN** русло не перекрыто стеной
+#### Scenario: River through the city
+- **WHEN** a river passes through a wall vertex
+- **THEN** the riverbed is not blocked by the wall
 
-### Requirement: Мосты и пирсы
-Система SHALL определять мост в каждом пересечении дороги с рекой и различать настилы: пирсы у берега и пешеходные мостки через реку.
+### Requirement: Bridges and piers
+The system SHALL determine a bridge at every crossing of a road with a river and distinguish the decks: piers at the shore and footbridges across the river.
 
-#### Scenario: Дорога через реку
-- **WHEN** дорога пересекает реку
-- **THEN** в этом месте определяется ровно один мост шириной не меньше дороги
+#### Scenario: Road across a river
+- **WHEN** a road crosses a river
+- **THEN** exactly one bridge, no narrower than the road, is determined at this place
 
-### Requirement: Квартал здания
-Система SHALL относить каждое здание к именованному кварталу, а здания вне всех кварталов считать предместьем.
+### Requirement: District of a building
+The system SHALL assign every building to a named district, and treat buildings outside all districts as suburbs.
 
-#### Scenario: Здание в квартале
-- **WHEN** здание стоит внутри границ квартала
-- **THEN** в сведениях о здании указано название этого квартала
+#### Scenario: Building in a district
+- **WHEN** a building stands inside the borders of a district
+- **THEN** the information about the building states the name of this district

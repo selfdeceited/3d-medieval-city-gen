@@ -1,0 +1,10 @@
+name: Idea
+description: Something the generator or the app should be able to do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like, and what for?
+      description: Pictures of real towns that show it are welcome as links.
+    validations: { required: true }

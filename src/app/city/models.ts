@@ -1,6 +1,8 @@
+import { language } from '../../core/lang.ts'
 import { modelUses, noEdits, type Edits } from '../../core/edits.ts'
 import type { Model } from '../../core/models.ts'
 import { learnModels, type OwnKind, type UsualKind } from '../../core/things.ts'
+import { keepModel, library } from '../home.ts'
 import { Store } from '../ui/store.ts'
 
 export interface OwnHost {
@@ -32,7 +34,7 @@ export class OwnModels {
 
   async load(): Promise<void> {
     // Without the server the models of the city are still there.
-    try { const r = await fetch('/api/models'); if (r.ok) this.state.set({ library: ((await r.json()) as { models: Model[] }).models }) } catch { /* offline */ }
+    try { this.state.set({ library: await library() }) } catch { /* offline */ }
     this.state.set({ round: this.state.now.round + 1 })
     this.refresh()
   }
@@ -43,7 +45,7 @@ export class OwnModels {
   }
   /** The city or its edits are other ones. A model of the city goes before its namesake in the library. */
   refresh(): void {
-    const edits = this.host.edits(), own = edits.models ?? {}, all = [...Object.values(own), ...this.state.now.library.filter(m => !Object.hasOwn(own, m.id))].sort((a, b) => a.title.localeCompare(b.title, 'ru'))
+    const edits = this.host.edits(), own = edits.models ?? {}, all = [...Object.values(own), ...this.state.now.library.filter(m => !Object.hasOwn(own, m.id))].sort((a, b) => a.title.localeCompare(b.title, language()))
     learnModels(Object.fromEntries(all.map(m => [m.id, m])))
     this.state.set({ all, edits })
     this.recount()
@@ -54,5 +56,5 @@ export class OwnModels {
   /** Every thing of a usual kind becomes this model. */
   swap(kind: UsualKind, model: string): void { const e = this.host.edits(); this.host.change({ ...e, swaps: { ...e.swaps, [kind]: model } }) }
   unswap(kind: UsualKind): void { const e = this.host.edits(), { [kind]: _, ...swaps } = e.swaps ?? {}; this.host.change({ ...e, swaps }) }
-  async keep(m: Model): Promise<void> { try { await fetch('/api/models', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(m) }) } finally { await this.load() } }
+  async keep(m: Model): Promise<void> { try { await keepModel(m) } finally { await this.load() } }
 }

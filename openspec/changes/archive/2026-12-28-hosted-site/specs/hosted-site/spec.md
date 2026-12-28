@@ -1,0 +1,26 @@
+## ADDED Requirements
+
+### Requirement: Pages without a server
+The build for a web host SHALL consist of plain files with which the generator, plan editing, the 3D city, photos, battle maps, export and files work. It MUST NOT send requests to a server of the app or to other sites.
+
+#### Scenario: A visitor makes a city
+- **WHEN** a visitor opens the plan page on a web host, changes a variant and opens it in 3D
+- **THEN** all of it works, and only files of the site itself were requested
+
+### Requirement: What is missing is explained
+Where the app at home has the field for Claude, the site SHALL say that Claude works in the app at home and lead to the instruction. It MUST NOT show controls that need a server.
+
+#### Scenario: Watabou's generator
+- **WHEN** a visitor opens the section about watabou's generator
+- **THEN** there are no forms for a number or a link, but the way through a JSON file and the examples are there
+
+#### Scenario: An address from another computer
+- **WHEN** an address with the number of a town saved at home is opened on the site
+- **THEN** the page says that this city is not in this browser
+
+### Requirement: Kept in the browser
+Drafts and own models SHALL be kept in the browser of the visitor, and the page SHALL say so.
+
+#### Scenario: A second visit
+- **WHEN** a visitor names a variant and comes back later in the same browser
+- **THEN** the draft is on the sheet of drafts

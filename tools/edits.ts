@@ -18,8 +18,8 @@ for (let i = 0; i < Number(count); i++) {
   const say = (what: string) => { bad++; console.log(`${town?.id ?? brief.site}/${seed}: ${what}`) }
   let p = buildPlan(brief)
   const again = buildPlan(settle(p))
-  if (text(again) !== text(p)) say('закреплённый план другой')
-  if (JSON.stringify(settle(again)) !== JSON.stringify(settle(p))) say('второе закрепление меняет задание')
+  if (text(again) !== text(p)) say('the settled plan is another one')
+  if (JSON.stringify(settle(again)) !== JSON.stringify(settle(p))) say('settling again changes the brief')
   p = again
   for (let k = 0; k < 6; k++) {
     const h = viewOf(p) * 0.6, at: Pt = [Math.round(r.range(-h, h)), Math.round(r.range(-h, h))], places = placesOf(p), one = r.pick(places), kind = r.pick(KINDS)
@@ -31,14 +31,14 @@ for (let i = 0; i < Number(count); i++) {
         const river = q.kind === 'quay' && (('kind' in e && (e.kind === 'river' || e.kind === 'isle')) || ('key' in e && /^(river|isle)/.test(e.key)))
         return old && !('key' in e && (e.key === q.key || e.do === 'remove' || (e.do === 'move' && e.key.startsWith('isle')))) && dist(old.at, q.at) > (river ? 131 : 1) })
       made++
-      if (moved.length) say(`${JSON.stringify(e)}: сдвинулись ${moved.map(m => m.key).join()}`)
-      for (const o of next.brief.bridges ?? []) if (!next.bridges.some(({ line: [a, b] }) => dist([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], o.at) < 25)) say(`${JSON.stringify(e)}: нет моста у ${o.at.map(Math.round).join()}`)
-      if (next.brief.bridges && next.bridges.length !== next.brief.bridges.length) say(`${JSON.stringify(e)}: мостов ${next.bridges.length}, задано ${next.brief.bridges.length}`)
+      if (moved.length) say(`${JSON.stringify(e)}: moved ${moved.map(m => m.key).join()}`)
+      for (const o of next.brief.bridges ?? []) if (!next.bridges.some(({ line: [a, b] }) => dist([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], o.at) < 25)) say(`${JSON.stringify(e)}: no bridge at ${o.at.map(Math.round).join()}`)
+      if (next.brief.bridges && next.bridges.length !== next.brief.bridges.length) say(`${JSON.stringify(e)}: bridges ${next.bridges.length}, asked for ${next.brief.bridges.length}`)
       for (const f of faults(next)) say(`${JSON.stringify(e)}: ${f}`)
       p = next
     } catch (x) { if (x instanceof EditError) { refused++; const t = x.message.replace(/\d+/g, '#'); reasons.set(t, (reasons.get(t) ?? 0) + 1) } else say(`${JSON.stringify(e)}: ${(x as Error).stack?.split('\n').slice(0, 3).join(' ')}`) }
   }
 }
-console.log(`${count} черновиков, ${made} правок принято, ${refused} отклонено, ошибок ${bad}`)
+console.log(`${count} drafts, ${made} edits taken, ${refused} refused, faults ${bad}`)
 for (const [t, n] of [...reasons].sort((a, b) => b[1] - a[1])) console.log(`  ${n} × ${t}`)
 process.exitCode = bad ? 1 : 0

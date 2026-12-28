@@ -27,6 +27,7 @@ import { packScene } from './foundry.ts'
 import { Table } from './table.ts'
 import { Talk } from './chat/talk.ts'
 import { Marks } from './marks.ts'
+import { SITE } from './home.ts'
 import { savedTown, saveTown } from './link.ts'
 import { isSource } from './chat/sources.ts'
 import { dressed, placed, type TownLook } from '../core/look.ts'
@@ -403,7 +404,7 @@ window.addEventListener('drop', e => {
   page.set({ dropping: false })
   // Pictures and texts are sources for a town, a city comes as JSON.
   const all = [...e.dataTransfer!.files], file = all.find(f => !isSource(f))
-  if (all.some(isSource)) talk.attach(all.filter(isSource))
+  if (!SITE && all.some(isSource)) talk.attach(all.filter(isSource))
   if (file) open(fromFile(file)).then(() => $<HTMLDialogElement>('#city-dialog').close(), (error: Error) => warn(error.message))
 })
 
@@ -421,7 +422,7 @@ const marks = new Marks({
 })
 marks.over(view)
 scene.onFrame = () => { table.draw(); if (walk.at && page.now.mode === 'walk' && page.now.compass) compass.update(walk.at, walk.facing); if (marks.list.length) marks.draw() }
-window.addEventListener('keydown', e => { if (e.code === 'KeyM' && walk.active && !photo.active && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('dialog[open]')) marks.toggle() })
+window.addEventListener('keydown', e => { if (!SITE && e.code === 'KeyM' && walk.active && !photo.active && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('dialog[open]')) marks.toggle() })
 const worn = async (s: Promise<Source>, look?: TownLook): Promise<Source> => ({ ...(await s), ...(look ? { look } : {}) })
 const remote = new Remote({
   engine, scene, marks, unsaved,

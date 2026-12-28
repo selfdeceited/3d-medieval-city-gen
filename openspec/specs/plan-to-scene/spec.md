@@ -2,104 +2,104 @@
 
 ## Purpose
 
-Передаёт план своего генератора в 3D-сцену со всеми известными сведениями: роли зданий, уличные стены, ворота, мосты, высоты.
+Passes the plan of the project's own generator into the 3D scene with all the known information: roles of buildings, street walls, gates, bridges, heights.
 
 ## Requirements
 
-### Requirement: План в 3D
-Система SHALL открывать любой вариант или черновик в 3D-сцене с его домами, улицами, стенами, воротами, замком, мостами, причалами, водой и высотами.
+### Requirement: The plan in 3D
+The system SHALL open any variant or draft in the 3D scene with its houses, streets, walls, gates, castle, bridges, jetties, water and heights.
 
-#### Scenario: Открытие
-- **WHEN** пользователь нажимает «Открыть в 3D» у плана
-- **THEN** в сцене стоит этот город, и по нему можно пройти
+#### Scenario: Opening
+- **WHEN** the user presses “Open in 3D” at a plan
+- **THEN** this city stands in the scene, and one can walk through it
 
-#### Scenario: Высоты
-- **WHEN** на плане есть холм или утёс
-- **THEN** в сцене он стоит на том же месте, а настройка рельефа меняет его силу
+#### Scenario: Heights
+- **WHEN** there is a hill or a cliff on the plan
+- **THEN** it stands at the same place in the scene, and the terrain setting changes its strength
 
-#### Scenario: Адрес
-- **WHEN** адрес открытого города сохранён и открыт снова
-- **THEN** открывается тот же город
+#### Scenario: The address
+- **WHEN** the address of an open city is saved and opened again
+- **THEN** the same city opens
 
-### Requirement: Готовые сведения вместо догадок
-Система SHALL брать роли зданий, уличные стены, улочки, круги стен, ворота и мосты из плана, а экспорт MFCG SHALL разбирать по-прежнему.
+### Requirement: Ready information instead of guesses
+The system SHALL take the roles of buildings, street walls, lanes, wall circuits, gates and bridges from the plan, and SHALL parse an MFCG export as before.
 
-#### Scenario: Дверь
-- **WHEN** двор за домом шире улицы
-- **THEN** дверь всё равно выходит на улицу
+#### Scenario: A door
+- **WHEN** the yard behind a house is wider than the street
+- **THEN** the door still opens onto the street
 
-### Requirement: Дворы
-Система SHALL показывать дворы своего города зелёными и ограждать их заборами, не перегораживая улицы.
+### Requirement: Yards
+The system SHALL show the yards of its own city green and enclose them with fences without blocking the streets.
 
-#### Scenario: Прогулка
-- **WHEN** пользователь идёт по улице между домами
-- **THEN** двор отделён от улицы домом, стеной или забором
+#### Scenario: A walk
+- **WHEN** the user walks along a street between houses
+- **THEN** a yard is separated from the street by a house, a wall or a fence
 
-### Requirement: Сохранение своего города
-Проект SHALL хранить карту своего города целиком, и правки домов SHALL оставаться на своих местах после открытия файла.
+### Requirement: Saving your own city
+A project SHALL store the whole map of your own city, and edits of houses SHALL stay in their places after the file is opened.
 
-#### Scenario: Сохранить и открыть
-- **WHEN** в своём городе изменён дом, проект сохранён и открыт
-- **THEN** изменён тот же дом
+#### Scenario: Save and open
+- **WHEN** a house is changed in your own city, and the project is saved and opened
+- **THEN** the same house is changed
 
-### Requirement: Острова в сцене
-Система SHALL показывать остров сушей среди моря, с берегом, домами и мостом к нему, и SHALL сохранять его в файле города.
+### Requirement: Islands in the scene
+The system SHALL show an island as land amid the sea, with a shore, houses and a bridge to it, and SHALL save it in the city file.
 
-#### Scenario: Город на острове
-- **WHEN** план с островом в море открыт в 3D
-- **THEN** остров выступает из воды, вода окружает его со всех сторон, а мост соединяет берега
+#### Scenario: A city on an island
+- **WHEN** a plan with an island in the sea is opened in 3D
+- **THEN** the island rises out of the water, water surrounds it on all sides, and a bridge connects the shores
 
-### Requirement: Характер районов в сцене
-Система SHALL передавать характер районов в сцену и хранить его в файле города. Файл без характеров SHALL открываться как прежде.
+### Requirement: Character of districts in the scene
+The system SHALL pass the character of districts into the scene and store it in the city file. A file without characters SHALL open as before.
 
-#### Scenario: Старый файл
-- **WHEN** открыт город, сохранённый до появления характеров
-- **THEN** все его кварталы обычные
+#### Scenario: An old file
+- **WHEN** a city saved before characters appeared is opened
+- **THEN** all its districts are ordinary
 
-### Requirement: Каменные берега каналов
-В 3D берега каналов в городе SHALL быть каменными стенками с мощёным краем, ступенями к воде и причальными столбами. За городом берег канала остаётся земляным.
+### Requirement: Stone banks of canals
+In 3D the banks of canals inside the city SHALL be stone walls with a paved edge, steps to the water and mooring posts. Outside the city the bank of a canal stays earthen.
 
-#### Scenario: Канал с улицы
-- **WHEN** смотреть на городской канал с моста
-- **THEN** вода стоит между каменными стенками, а не между откосами земли
+#### Scenario: A canal from the street
+- **WHEN** one looks at a city canal from a bridge
+- **THEN** the water stands between stone walls, not between earth slopes
 
-### Requirement: Здания плана в 3D
-При открытии города в 3D каждое здание плана с моделью SHALL встать точно на своё место и с поворотом из плана. Если модели нет в библиотеке, пользователь MUST узнать об этом.
+### Requirement: Buildings of the plan in 3D
+When a city is opened in 3D, every building of the plan that has a model SHALL stand exactly at its place and with the turn from the plan. If the model is not in the library, the user MUST learn about it.
 
-Земля под зданием SHALL быть ровной. Площадь длиннее 100 метров на склоне SHALL идти ровным уклоном не круче 9%, без бугров и обрывов у краёв.
+The ground under a building SHALL be level. A square longer than 100 metres on a slope SHALL go in an even incline no steeper than 9%, without bumps and drops at the edges.
 
-#### Scenario: Длинная площадь на склоне
-- **WHEN** площадь длиной 260 метров лежит на склоне с перепадом в десятки метров
-- **THEN** мощение плавно спускается вместе со склоном, а здание на ней стоит на ровном месте
+#### Scenario: A long square on a slope
+- **WHEN** a square 260 metres long lies on a slope with a drop of tens of metres
+- **THEN** the paving goes down smoothly together with the slope, and the building on it stands on level ground
 
-#### Scenario: Дворцы на площади
-- **WHEN** открывают город с двумя дворцами на площади
-- **THEN** оба дворца стоят на ней, и ни один дом с ними не пересекается
+#### Scenario: Palaces on a square
+- **WHEN** a city with two palaces on a square is opened
+- **THEN** both palaces stand on it, and no house intersects them
 
-### Requirement: Зелень и пруды в 3D
-Парк SHALL иметь деревья и дорожки, луг траву с редкими деревьями, кладбище могилы и ограду. Пруд SHALL иметь ровную воду на высоте земли вокруг него, в нём MUST не стоять деревья и предметы, и пешеход SHALL не заходить в воду.
+### Requirement: Greenery and ponds in 3D
+A park SHALL have trees and paths, a meadow grass with occasional trees, a graveyard graves and a fence. A pond SHALL have level water at the height of the ground around it, trees and objects MUST NOT stand in it, and a walker SHALL NOT go into the water.
 
-#### Scenario: Пруд на холме
-- **WHEN** пруд лежит на высоте 30 метров
-- **THEN** вода стоит у самых берегов, а не на уровне моря
+#### Scenario: A pond on a hill
+- **WHEN** a pond lies at a height of 30 metres
+- **THEN** the water stands right at its banks, not at sea level
 
-### Requirement: Болото и дамба в 3D
-Болото SHALL иметь топкую землю, озерца, тростник и редкие деревья. Дамба SHALL возвышаться над болотом, иметь каменные бока и покатые въезды. Пешеход SHALL проходить по ней из конца в конец. Предметы, деревья и тростник MUST не стоять на дамбе.
+### Requirement: A marsh and a causeway in 3D
+A marsh SHALL have boggy ground, small pools, reeds and occasional trees. A causeway SHALL rise above the marsh, have stone sides and sloping ramps. A walker SHALL pass along it from end to end. Objects, trees and reeds MUST NOT stand on the causeway.
 
-#### Scenario: Проход по дамбе
-- **WHEN** пешеход идёт по главной дороге через болото
-- **THEN** он поднимается на дамбу без ступеней и сходит с неё на дорогу
+#### Scenario: Walking the causeway
+- **WHEN** a walker goes along the main road through a marsh
+- **THEN** they rise onto the causeway without steps and come down from it onto the road
 
-### Requirement: Берег в 3D
-В 3D у малых причалов SHALL стоять лодки, а не краны. Волнолом SHALL быть каменной насыпью с маяком на дальнем конце; если он начинается у берега, по нему SHALL можно пройти. У парома SHALL быть широкие пристани с навесом и баржа у одной из них.
+### Requirement: The shore in 3D
+In 3D, boats and not cranes SHALL stand at small jetties. A breakwater SHALL be a stone bank with a lighthouse at the far end; if it starts at the shore, it SHALL be possible to walk along it. A ferry SHALL have wide landings with a shelter and a barge at one of them.
 
-#### Scenario: Прогулка по волнолому
-- **WHEN** человек идёт с берега по волнолому
-- **THEN** он доходит до маяка, не падая в воду
+#### Scenario: A walk along a breakwater
+- **WHEN** a person goes from the shore along a breakwater
+- **THEN** they reach the lighthouse without falling into the water
 
-#### Scenario: Пристань парома
-- **WHEN** в плане есть паром
-- **THEN** у одной пристани стоит баржа, на обеих есть навес
+#### Scenario: A ferry landing
+- **WHEN** there is a ferry in the plan
+- **THEN** a barge stands at one landing, and both have a shelter
 
 ### Requirement: Port works in the scene
 The scene SHALL show embankments as paved stone walls with steps to the water, shipyards with a hull on the slip, forts with guns and chains with their towers.
@@ -107,105 +107,105 @@ The scene SHALL show embankments as paved stone walls with steps to the water, s
 - **WHEN** the user walks from a street to a drawn embankment
 - **THEN** the paving carries the walker along the water
 
-### Requirement: Готовые виды зданий в 3D
-Сцена SHALL строить здания плана без модели по их виду на отведённом месте, лицом туда, куда они смотрят на плане, в стиле города. Соседние по номеру дворцы SHALL отличаться верхом.
+### Requirement: Ready kinds of buildings in 3D
+The scene SHALL build the buildings of the plan that have no model according to their kind on the allotted place, facing where they face on the plan, in the style of the city. Palaces with neighbouring numbers SHALL differ in their tops.
 
-#### Scenario: Дворец с парадным двором
-- **WHEN** на плане стоит дворец 60 на 70 м
-- **THEN** в 3D у него три крыла, двор с фонтаном, ограда и ворота
+#### Scenario: A palace with a front yard
+- **WHEN** a 60 by 70 m palace stands on the plan
+- **THEN** in 3D it has three wings, a yard with a fountain, a fence and a gate
 
-#### Scenario: Маленькое место
-- **WHEN** дворцу отведено место меньше 13 м
-- **THEN** на нём стоит дом
+#### Scenario: A small place
+- **WHEN** a palace is allotted a place smaller than 13 m
+- **THEN** a house stands on it
 
-### Requirement: Монастырь в 3D
-Здание с видом «Монастырь с двором и садом» SHALL получать в 3D церковь, двор с крытой галереей, жилые корпуса, ворота, сад с грядками и ограду. На участке меньше 46 м по короткой стороне SHALL стоять только храм.
+### Requirement: A monastery in 3D
+A building of the kind “Monastery with a cloister and a garden” SHALL get in 3D a church, a yard with a covered gallery, living quarters, a gate, a garden with vegetable beds and a fence. On a lot less than 46 m on its short side only the church SHALL stand.
 
-#### Scenario: Вход во двор
-- **WHEN** человек подходит к монастырю с улицы
-- **THEN** в ограде открыты ворота с аркой, а за ними виден двор
+#### Scenario: The entrance to the yard
+- **WHEN** a person approaches the monastery from the street
+- **THEN** an arched gate is open in the fence, and the yard is visible behind it
 
-### Requirement: Быстрое открытие своего города
-Система SHALL хранить в браузере карты последних городов своего генератора и брать готовую карту вместо нового счёта. Карта SHALL считаться заново, когда изменился план, название или код генератора. Страница плана SHALL готовить карту открытого плана заранее. Без хранилища город SHALL открываться как раньше.
+### Requirement: Fast opening of your own city
+The system SHALL store in the browser the maps of the latest cities of its own generator and take a ready map instead of computing it anew. A map SHALL be computed again when the plan, the name or the code of the generator has changed. The plan page SHALL prepare the map of the open plan in advance. Without the storage a city SHALL open as before.
 
-#### Scenario: Открыть ещё раз
-- **WHEN** пользователь снова открывает город, который уже открывал
-- **THEN** план не строится заново, и город появляется быстрее
+#### Scenario: Open again
+- **WHEN** the user opens again a city they have already opened
+- **THEN** the plan is not built anew, and the city appears faster
 
-#### Scenario: План изменён
-- **WHEN** пользователь правит план и открывает 3D
-- **THEN** в сцене стоит город по новому плану
+#### Scenario: The plan is changed
+- **WHEN** the user edits the plan and opens 3D
+- **THEN** the city by the new plan stands in the scene
 
-### Requirement: Рвы в 3D
-Ров SHALL быть вырыт в земле сцены. На пологом месте в нём SHALL стоять вода, на крутом он SHALL быть сухим, а перепады уровня SHALL держать плотины. Через ров SHALL вести подъёмный мост, по которому можно пройти.
+### Requirement: Moats in 3D
+A moat SHALL be dug into the ground of the scene. On gentle ground water SHALL stand in it, on steep ground it SHALL be dry, and dams SHALL hold the differences of level. A drawbridge that can be walked across SHALL lead over the moat.
 
-#### Scenario: Прогулка через ворота
-- **WHEN** человек идёт по дороге к воротам через ров
-- **THEN** он проходит по мосту и видит под ним ров
+#### Scenario: A walk through the gate
+- **WHEN** a person goes along the road to the gate across the moat
+- **THEN** they pass over the bridge and see the moat under it
 
-### Requirement: Казармы и арсенал в 3D
-Казармы SHALL получать ограду с воротами, жилые корпуса и плац. Арсенал SHALL получать длинный корпус с широкими воротами и пушками перед ним.
+### Requirement: Barracks and arsenal in 3D
+Barracks SHALL get a fence with a gate, living quarters and a parade yard. An arsenal SHALL get a long building with wide gates and cannons in front of it.
 
-#### Scenario: Плац
-- **WHEN** человек входит в ворота казарм
-- **THEN** перед ним открытый плац, а корпуса стоят по краям
+#### Scenario: The parade yard
+- **WHEN** a person enters the gate of the barracks
+- **THEN** there is an open parade yard before them, and the buildings stand along the edges
 
-### Requirement: Торговые здания в 3D
-Крытый рынок SHALL быть открыт со всех сторон, на столбах или на арках, с прилавками внутри. Дом гильдии SHALL иметь фронтоны к улице и герб ремесла, таможня башню и весы перед входом, зернохранилище люки под подъёмной балкой на каждом этаже.
+### Requirement: Trade buildings in 3D
+A covered market SHALL be open on all sides, on posts or on arches, with stalls inside. A guild hall SHALL have gables to the street and the coat of arms of the craft, a customs house a tower and scales before the entrance, a granary hatches under a hoisting beam on every floor.
 
-#### Scenario: Под крышей рынка
-- **WHEN** человек заходит в крытый рынок с улицы
-- **THEN** он идёт между прилавками под крышей
+#### Scenario: Under the roof of the market
+- **WHEN** a person enters the covered market from the street
+- **THEN** they walk between the stalls under a roof
 
-### Requirement: Мельница в 3D
-Мельница SHALL стоять на каменном цоколе у воды, а её колесо SHALL быть опущено в воду.
+### Requirement: A mill in 3D
+A mill SHALL stand on a stone base by the water, and its wheel SHALL be lowered into the water.
 
-#### Scenario: Вид с реки
-- **WHEN** на мельницу смотрят с воды
-- **THEN** нижняя часть колеса находится под водой, а дом стоит на берегу
+#### Scenario: The view from the river
+- **WHEN** one looks at the mill from the water
+- **THEN** the lower part of the wheel is under water, and the house stands on the bank
 
-### Requirement: Каменоломня в 3D
-Каменоломня SHALL быть настоящей ямой в земле: три уступа, спуск, по которому можно сойти пешком, кран, навес и штабеля камня.
+### Requirement: A quarry in 3D
+A quarry SHALL be a real pit in the ground: three benches, a way down that can be walked, a crane, a shelter and stacks of stone.
 
-#### Scenario: Спуск в каменоломню
-- **WHEN** человек идёт по спуску
-- **THEN** он оказывается ниже края ямы и видит каменные уступы
+#### Scenario: Going down into the quarry
+- **WHEN** a person goes along the way down
+- **THEN** they end up below the edge of the pit and see the stone benches
 
-### Requirement: Лачуги и лепрозорий в 3D
-Лачуги SHALL быть одноэтажными, из досок или глины, под соломой, и без лавок. Лепрозорий SHALL иметь ограду с воротами, часовню, домики вокруг лужайки, колодец и камень для подаяний перед воротами.
+### Requirement: Shacks and a leper house in 3D
+Shacks SHALL have one floor, be made of boards or clay, be thatched and have no shops. A leper house SHALL have a fence with a gate, a chapel, small houses around a lawn, a well and an alms stone in front of the gate.
 
-#### Scenario: Вид от ворот города
-- **WHEN** человек выходит из ворот города с лачугами
-- **THEN** лачуги заметно ниже и беднее домов за стеной
+#### Scenario: The view from the city gate
+- **WHEN** a person goes out of the gate of a city with shacks
+- **THEN** the shacks are noticeably lower and poorer than the houses behind the wall
 
-### Requirement: Герб в 3D
-Герб города SHALL быть виден на воротах, флагах башен и общественных зданиях, и SHALL совпадать с гербом на плане.
+### Requirement: The coat of arms in 3D
+The coat of arms of the city SHALL be visible on the gates, the flags of the towers and public buildings, and SHALL match the arms on the plan.
 
-#### Scenario: Открытие плана
-- **WHEN** план открывается в 3D
-- **THEN** на воротах висит щит с гербом этого плана
+#### Scenario: Opening a plan
+- **WHEN** a plan is opened in 3D
+- **THEN** a shield with the arms of this plan hangs on the gate
 
-### Requirement: Суда и мосты
-Суда с высокими мачтами SHALL стоять только там, куда можно доплыть от моря или устья, не проходя под постоянным мостом.
+### Requirement: Ships and bridges
+Ships with tall masts SHALL stand only where one can sail from the sea or the river mouth without passing under a fixed bridge.
 
-#### Scenario: Река за мостом
-- **WHEN** причалы лежат выше моста по течению
-- **THEN** там стоят баржи и лодки, но не корабли
+#### Scenario: A river beyond a bridge
+- **WHEN** jetties lie upstream of a bridge
+- **THEN** barges and boats stand there, but no ships
 
-### Requirement: Здания плана в стиле города
-Большие здания плана SHALL следовать стилю города: форме крыш, их уклону, куполам и цветам.
+### Requirement: Buildings of the plan in the style of the city
+The large buildings of the plan SHALL follow the style of the city: the shape of roofs, their pitch, domes and colours.
 
-#### Scenario: Пустынный город
-- **WHEN** для города выбран пустынный стиль
-- **THEN** у ратуши, гильдии и казарм плоские крыши без высоких фронтонов
+#### Scenario: A desert city
+- **WHEN** the desert style is chosen for a city
+- **THEN** the town hall, the guild hall and the barracks have flat roofs without tall gables
 
-### Requirement: Возврат к плану
-Система SHALL показывать рядом с названием 3D-города своего генератора ссылку на его план. У городов из других источников ссылки SHALL NOT быть.
+### Requirement: Return to the plan
+The system SHALL show a link to its plan next to the name of a 3D city of its own generator. Cities from other sources SHALL NOT have the link.
 
-#### Scenario: План открытого города
-- **WHEN** пользователь нажимает «План города»
-- **THEN** открывается черновик этого же города с тем же названием
+#### Scenario: The plan of an open city
+- **WHEN** the user presses “City plan”
+- **THEN** the draft of this same city opens with the same name
 
-#### Scenario: Город из файла MFCG
-- **WHEN** открыт город из файла MFCG
-- **THEN** ссылки на план нет
+#### Scenario: A city from an MFCG file
+- **WHEN** a city from an MFCG file is open
+- **THEN** there is no link to a plan

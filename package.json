@@ -1,16 +1,18 @@
 {
-  "name": "city-upscale-3d",
+  "name": "3d-medieval-city-gen",
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "Turns Medieval Fantasy City Generator maps into interactive 3D cities",
+  "description": "Makes up medieval towns and shows them in 3D: draw the plan, choose a style, walk the streets, export models and battle maps.",
+  "repository": "github:selfdeceited/3d-medieval-city-gen",
   "engines": {
     "node": ">=22.20.0"
   },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "site": "vite build --mode site --outDir dist-site",
     "start": "vite build && vite preview",
     "check": "tsc --noEmit",
     "test": "vitest run"
@@ -35,6 +37,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.188.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "gifenc": "^1.0.3",
     "gltf-validator": "^2.0.0-dev.3.10",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",

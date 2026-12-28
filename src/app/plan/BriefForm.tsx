@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { armsFor, armsInWords, CHARGES, DIVISIONS, TINCTURES, type Arms } from '../../core/arms.ts'
 import { CORES, FABRIC, landOf, MOATS, OUTSKIRTS, RELIEFS, RIVERS, SEAS, SITES, SPANS, WALLS, type Brief, type Land, type Moats, type Outskirts, type Pinned, type Side } from '../../plan/brief.ts'
 import { TOWNS } from '../../plan/towns.ts'
+import { SITE } from '../home.ts'
 import { Button, Icon, Note, Rose, Segments, Select, Slider, Tick, type Segment } from '../ui/controls.tsx'
 import { ICONS } from '../ui/icons.ts'
 import type { Stop } from '../ui/Rail.tsx'
@@ -48,11 +49,11 @@ function ArmsFields({ own, go, invent }: { own: Partial<Arms>; go: (to: Partial<
   return (
     <>
       <div id="arms-preview" className="grid min-h-33 grid-cols-[auto_1fr] items-center gap-3.5">{d.arms && <><Shield arms={d.arms.arms} height={132} /><div><b>{d.arms.name}</b><Note>{armsInWords(d.arms.arms)}</Note></div></>}</div>
-      <div className="grid justify-items-start gap-1.75">
+      {!SITE && <div className="grid justify-items-start gap-1.75">
         <input id="arms-wish" type="text" maxLength={200} placeholder={tr('For example: fishermen and an old tower')} aria-label={tr('What the coat of arms should be like')} value={wish} onChange={e => setWish(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !none) { e.preventDefault(); invent(wish.trim()) } }} className="w-full rounded-md border border-line bg-well px-2.25 py-1.75 text-chalk" />
         <Button id="arms-ai" look="spark" className="flex items-center gap-1.75" disabled={none} onClick={() => invent(wish.trim())}><Icon d={ICONS.spark} solid weight={0.6} />{tr('Make one up with AI')}</Button>
         {none && <Note id="arms-when">{tr('Open one of the variants: AI draws the arms for an open city.')}</Note>}
-      </div>
+      </div>}
       {pick('charge', tr('Charge'), CHARGES)}{pick('ink', tr('Colour of the charge'), TINCTURES)}{pick('field', tr('Field'), TINCTURES)}{pick('division', tr('Division of the shield'), DIVISIONS)}{pick('second', tr('Second colour'), TINCTURES)}
       <div className="flex flex-wrap gap-2">
         <Button id="arms-other" onClick={() => go(armsFor(Math.floor(Math.random() * 1e6), { sea: Math.random() < 0.3, river: Math.random() < 0.3, castle: Math.random() < 0.3, hills: Math.random() < 0.5 }))}>{tr('Another coat of arms')}</Button>

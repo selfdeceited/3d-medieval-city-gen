@@ -2,70 +2,70 @@
 
 ## Purpose
 
-Позволяет вынести готовый город из приложения как 3D-модель для Blender, игровых движков и других программ.
+Allows taking a finished city out of the app as a 3D model for Blender, game engines and other programs.
 
 ## Requirements
 
-### Requirement: Экспорт модели
-Система SHALL выгружать город с текущими настройками и правками в файл GLB, где здания, укрепления, мосты, деревья, предметы, земля и вода разделены на именованные группы.
+### Requirement: Model export
+The system SHALL export the city with its current settings and edits to a GLB file, where buildings, fortifications, bridges, trees, things, ground and water are split into named groups.
 
-#### Scenario: Открытие в другой программе
-- **WHEN** пользователь выгружает город в GLB
-- **THEN** файл проходит проверку формата glTF 2.0 без ошибок и содержит именованные группы
+#### Scenario: Opening in another program
+- **WHEN** the user exports a city to GLB
+- **THEN** the file passes the glTF 2.0 format check without errors and contains named groups
 
-### Requirement: Земля в модели
-Файл SHALL содержать рельеф с картинкой дорог, площадей и полей. Картинка MUST NOT зависеть от погоды и времени суток.
+### Requirement: Ground in the model
+The file SHALL contain the relief with a picture of roads, squares and fields. The picture MUST NOT depend on the weather or the time of day.
 
-#### Scenario: Выгрузка ночью в дождь
-- **WHEN** на странице ночь и дождь, и пользователь выгружает город
-- **THEN** земля в файле сухая и освещена ровно
+#### Scenario: Export at night in rain
+- **WHEN** it is night and raining on the page, and the user exports the city
+- **THEN** the ground in the file is dry and evenly lit
 
-### Requirement: Страница не замирает
-Во время выгрузки система SHALL показывать, что модель собирается, и после сохранения сообщать размер файла.
+### Requirement: The page does not freeze
+During the export the system SHALL show that the model is being assembled, and after saving report the size of the file.
 
-#### Scenario: Большой город
-- **WHEN** пользователь выгружает город на 30 000 жителей
-- **THEN** страница отвечает на действия, а после сохранения видно размер файла
+#### Scenario: A large city
+- **WHEN** the user exports a city of 30,000 inhabitants
+- **THEN** the page responds to actions, and after saving the size of the file is visible
 
-### Requirement: Сцена для Foundry VTT
-Система SHALL сохранять участок из режима «Карта с сеткой» архивом, в котором лежат картинка, файл сцены для импорта в Foundry VTT и инструкция. Размер клетки, поле и поворот MUST совпадать с выбранными на странице.
+### Requirement: A scene for Foundry VTT
+The system SHALL save an area from the “Battle map” mode as an archive that holds a picture, a scene file for import into Foundry VTT and instructions. The grid cell size, the field and the rotation MUST match those chosen on the page.
 
-#### Scenario: Сохранение участка
-- **WHEN** пользователь выбрал поле 40×30 клеток по 1,5 м и нажал «Сцена для Foundry»
-- **THEN** сохраняется архив, где сцена имеет размер картинки, клетку в 5 футов и ссылается на картинку по пути из инструкции
+#### Scenario: Saving an area
+- **WHEN** the user has chosen a field of 40×30 cells of 1.5 m and pressed “Foundry scene”
+- **THEN** an archive is saved in which the scene has the size of the picture and a cell of 5 feet, and refers to the picture by the path from the instructions
 
-### Requirement: Стены и двери сцены
-Сцена SHALL содержать стены по контурам домов, больших зданий, башен и городских стен с учётом правок пользователя. Дворы и проезды ворот MUST оставаться открытыми. Двери домов SHALL быть закрытыми дверями на своих местах, а ворота открытыми. Заборы SHALL мешать движению и не мешать обзору.
+### Requirement: Walls and doors of the scene
+The scene SHALL contain walls along the outlines of houses, large buildings, towers and city walls, taking the user's edits into account. Courtyards and gate passages MUST stay open. The doors of houses SHALL be closed doors in their places, and the city gates open ones. Fences SHALL block movement and SHALL NOT block sight.
 
-#### Scenario: Замок с двором
-- **WHEN** на участок попал замок
-- **THEN** его стены, башни и постройки во дворе закрыты, а двор и проход в воротах свободны
+#### Scenario: A castle with a courtyard
+- **WHEN** a castle is within the area
+- **THEN** its walls, towers and the buildings in the courtyard are closed, and the courtyard and the passage in the gate are free
 
-#### Scenario: Снесённый дом
-- **WHEN** пользователь снёс дом и сохранил сцену
-- **THEN** стен на месте этого дома нет
+#### Scenario: A demolished house
+- **WHEN** the user demolished a house and saved the scene
+- **THEN** there are no walls in the place of this house
 
-### Requirement: Свет и метки сцены
-Карта сцены SHALL быть нарисована при дневном свете в любой час, а темнота сцены SHALL соответствовать часу на странице. Фонари города SHALL становиться источниками света, которые горят только в темноте, а мастерские, лавки и общественные здания метками с названием. Двери, фонари и метки SHALL отключаться по отдельности.
+### Requirement: Light and labels of the scene
+The map of the scene SHALL be drawn in daylight at any hour, and the darkness of the scene SHALL correspond to the hour on the page. The lamps of the city SHALL become light sources that burn only in darkness, and workshops, shops and public buildings SHALL become notes with names. Doors, lamps and labels SHALL be turned off separately.
 
-#### Scenario: Ночная сцена
-- **WHEN** на странице ночь и пользователь сохраняет сцену
-- **THEN** картинка светлая, сцена тёмная, а фонари стоят на своих местах
+#### Scenario: A night scene
+- **WHEN** it is night on the page and the user saves a scene
+- **THEN** the picture is light, the scene is dark, and the lamps are in their places
 
-#### Scenario: Без меток
-- **WHEN** пользователь снял галочку «Метки»
-- **THEN** в сцене нет меток
+#### Scenario: Without labels
+- **WHEN** the user has cleared the “Labels” checkbox
+- **THEN** the scene has no labels
 
-### Requirement: Метки улиц и кварталов
-Вместе с метками мест сцена для Foundry SHALL содержать по одной метке на каждую улицу с именем и каждый квартал, которые заметны на выбранном поле.
+### Requirement: Labels of streets and districts
+Together with the labels of places, the scene for Foundry SHALL contain one label for each named street and each district that are noticeable on the chosen field.
 
-#### Scenario: Улица проходит через поле
-- **WHEN** на поле видно не меньше 24 м улицы с именем
-- **THEN** посередине видимой части стоит метка с её именем
+#### Scenario: A street crosses the field
+- **WHEN** at least 24 m of a named street is visible on the field
+- **THEN** a label with its name stands in the middle of the visible part
 
-### Requirement: Фильтр в сцене для Foundry
-Система SHALL рисовать картинку сцены для Foundry VTT с фильтром, выбранным на карте с сеткой.
+### Requirement: Filter in the scene for Foundry
+The system SHALL draw the picture of the scene for Foundry VTT with the filter chosen on the battle map.
 
-#### Scenario: Сцена на бумаге
-- **WHEN** на карте выбран фильтр «Бумага» и пользователь нажимает «Сцена для Foundry»
-- **THEN** картинка в архиве нарисована на бумаге, а стены, двери и свет остаются на своих местах
+#### Scenario: A scene on paper
+- **WHEN** the “Paper” filter is chosen on the map and the user presses “Foundry scene”
+- **THEN** the picture in the archive is drawn on paper, and the walls, doors and light stay in their places

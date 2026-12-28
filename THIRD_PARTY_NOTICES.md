@@ -1,12 +1,12 @@
-# Чужие материалы и их лицензии
+# Third-party materials and their licenses
 
-Собственный код проекта распространяется по лицензии [MIT](LICENSE). Перечисленное ниже остаётся под лицензиями своих авторов, MIT на него не распространяется.
+The project's own code is distributed under the [MIT](LICENSE) license. What is listed below remains under the licenses of its authors; MIT does not apply to it.
 
-## Библиотеки
+## Libraries
 
-Библиотеки, нужные приложению для работы, вместе с их собственными зависимостями. Полные тексты: [public/THIRD_PARTY_LICENSES.txt](public/THIRD_PARTY_LICENSES.txt), при сборке файл попадает в `dist/`.
+The libraries the application needs to run, together with their own dependencies. Full texts: [public/THIRD_PARTY_LICENSES.txt](public/THIRD_PARTY_LICENSES.txt), on build the file goes into `dist/`.
 
-| Пакет | Версия | Лицензия | Источник |
+| Package | Version | License | Source |
 |---|---|---|---|
 | @hono/node-server | 2.2.0 | MIT | https://github.com/honojs/node-server |
 | @modelcontextprotocol/core | 2.6.0 | Apache-2.0 | https://github.com/modelcontextprotocol/typescript-sdk |
@@ -24,26 +24,26 @@
 | three | 0.188.0 | MIT | https://github.com/mrdoob/three.js |
 | zod | 4.6.7 | MIT | https://github.com/colinhacks/zod |
 
-От `tailwindcss` в сборку попадают только готовые стили.
+Only the ready styles from `tailwindcss` get into the build.
 
-Инструменты разработки в репозиторий и в сборку не входят, их ставит `npm install`. Их лицензии: MIT, Apache-2.0, ISC, BSD-3-Clause, BlueOak-1.0.0 и MPL-2.0 (lightningcss), список в `package-lock.json`.
+The development tools are not part of the repository or the build, `npm install` installs them. Their licenses: MIT, Apache-2.0, ISC, BSD-3-Clause, BlueOak-1.0.0 and MPL-2.0 (lightningcss), the list is in `package-lock.json`.
 
-## Файлы OpenSpec
+## OpenSpec files
 
-Папки `.claude/skills` и `.agents/skills` содержат навыки [OpenSpec](https://github.com/Fission-AI/OpenSpec), лицензия MIT, © 2025 FISSION AI INC. Полный текст в том же файле с лицензиями.
+The folders `.claude/skills` and `.agents/skills` contain [OpenSpec](https://github.com/Fission-AI/OpenSpec) skills, MIT license, © 2025 FISSION AI INC. The full text is in the same license file.
 
-## Карты городов
+## City maps
 
-Файлы `public/samples/*.json` и `tests/fixtures/*.json` созданы в [Medieval Fantasy City Generator](https://watabou.itch.io/medieval-fantasy-city-generator) от watabou. Условия автора: "You can use maps created by the generator as you like", в том числе "copy, modify, include in your commercial rpg adventures etc."; "Attribution is appreciated, but not required."
+The files `public/samples/*.json` and `tests/fixtures/*.json` were created in [Medieval Fantasy City Generator](https://watabou.itch.io/medieval-fantasy-city-generator) by watabou. The author's terms: "You can use maps created by the generator as you like", including "copy, modify, include in your commercial rpg adventures etc."; "Attribution is appreciated, but not required."
 
-Код генератора здесь не используется. Из прототипа [TownGeneratorOS](https://github.com/watabou/TownGeneratorOS) (GPL-3.0) взяты только идеи, описанные своими словами. Проект не связан с watabou.
+The generator's code is not used here. From the prototype [TownGeneratorOS](https://github.com/watabou/TownGeneratorOS) (GPL-3.0) only the ideas were taken, described in our own words. The project is not affiliated with watabou.
 
-## Карты настоящих городов
+## Maps of real cities
 
-Левые части картинок `docs/generator/images/town-*.jpg` нарисованы по внешним данным:
+The left parts of the pictures `docs/generator/images/town-*.jpg` are drawn from external data:
 
-- **Вода и улицы:** © участники [OpenStreetMap](https://www.openstreetmap.org/copyright), данные доступны по лицензии [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/). Сами данные в репозиторий не входят.
-- **Высоты:** Terrain Tiles (Mapzen, открытые данные AWS). [Указания источников](https://github.com/tilezen/joerd/blob/master/docs/attribution.md), которые могут относиться к этим местам:
+- **Water and streets:** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, the data is available under the [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/). The data itself is not part of the repository.
+- **Heights:** Terrain Tiles (Mapzen, AWS open data). [Source attributions](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) that may apply to these places:
   - United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey;
   - Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration;
   - Europe terrain data produced using Copernicus data and information funded by the European Union - EU-DEM layers;

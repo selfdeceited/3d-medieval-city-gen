@@ -6,6 +6,7 @@ import { footOf, type Model } from '../../core/models.ts'
 import { WARDS, WARD_TITLES, type Ward } from '../../core/wards.ts'
 import { AVENUE, BRIDGE, CANAL, FABRIC, HALL, HILL, ISLE, MOLE, STREAM, STREET } from '../../plan/brief.ts'
 import type { Change, PlaceKind } from '../../plan/edit.ts'
+import { library } from '../home.ts'
 import type { Shown } from '../plans.worker.ts'
 import { Button, Note, Segments, Select, Slider, TextField, Tick, type Segment } from '../ui/controls.tsx'
 import { useStore } from '../ui/store.ts'
@@ -36,7 +37,7 @@ const WIDTHS: Partial<Record<PlaceKind, Range>> = { street: STREET, avenue: AVEN
 
 /** Own models that are buildings, from the library of this computer. */
 let buildings: Promise<Model[]> | null = null
-const ownBuildings = () => (buildings ??= fetch('/api/models').then(async r => ((await r.json()) as { models: Model[] }).models.filter(m => m.sort === 'building' && !m.floats)).catch(() => { buildings = null; return [] }))
+const ownBuildings = () => (buildings ??= library().then(l => l.filter(m => m.sort === 'building' && !m.floats)).catch(() => { buildings = null; return [] }))
 
 /** A slider that moves by times and not by metres. */
 function Measure({ label, value, range: [min, max], say, onSettle }: { label: string; value: number; range: Range; say: (v: number) => string; onSettle: (v: number) => unknown }) {

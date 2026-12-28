@@ -1436,7 +1436,6 @@
  "The bridge goes to the nearest river or strait by an island. After the first change of bridges, roads cross water only on them.": "桥会架在岛旁最近的河或海峡上。首次修改桥梁后，道路只经由桥梁过水。",
  "The bridge to the generator does not answer. Start the app with npm start or open a city from a file.": "与生成器的连接无响应。请用 npm start 启动应用，或从文件打开城市。",
  "The bridge to the generator stopped unexpectedly.": "与生成器的连接意外中断。",
- "The browser did not keep it: {0}": "浏览器未能保存：{0}",
  "The browser did not let the draft be saved. The page address holds all of it.": "浏览器不允许保存草稿。页面地址中保存着它的全部内容。",
  "The building faces the square or the nearest main street by itself.": "建筑自动朝向广场或最近的主街。",
  "the canal##bend": "运河",

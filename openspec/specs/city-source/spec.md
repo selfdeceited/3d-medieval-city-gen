@@ -2,83 +2,83 @@
 
 ## Purpose
 
-Даёт пользователю город MFCG для 3D-сцены: из файла, встроенного примера, ссылки или набора параметров генератора, с понятными сообщениями об ошибках.
+Gives the user an MFCG city for the 3D scene: from a file, a built-in example, a link or a set of generator parameters, with clear error messages.
 
 ## Requirements
 
-### Requirement: Загрузка файла экспорта
-Система SHALL принимать JSON-файл, экспортированный из MFCG, через выбор файла и перетаскивание в окно, и строить по нему 3D-город.
+### Requirement: Loading an export file
+The system SHALL accept a JSON file exported from MFCG, through a file choice and by dragging it onto the window, and build a 3D city from it.
 
-#### Scenario: Корректный файл
-- **WHEN** пользователь перетаскивает в окно JSON, экспортированный из MFCG 0.12.3
-- **THEN** система показывает 3D-город, построенный из этого файла
+#### Scenario: A correct file
+- **WHEN** the user drags onto the window a JSON exported from MFCG 0.12.3
+- **THEN** the system shows the 3D city built from this file
 
-#### Scenario: Файл без необязательных слоёв
-- **WHEN** в экспорте нет слоя воды, а списки стен, площадей и парков пусты
-- **THEN** город строится без этих объектов и без ошибки
+#### Scenario: A file without optional layers
+- **WHEN** the export has no water layer, and the lists of walls, squares and parks are empty
+- **THEN** the city is built without these objects and without an error
 
-### Requirement: Отказ от неподходящих данных
-Система SHALL отклонять файл, который не является экспортом города MFCG, сообщать причину и сохранять текущую сцену без изменений.
+### Requirement: Refusal of unsuitable data
+The system SHALL reject a file that is not an export of an MFCG city, state the reason and keep the current scene unchanged.
 
-#### Scenario: Не JSON
-- **WHEN** пользователь загружает файл, который не разбирается как JSON
-- **THEN** система сообщает, что файл не является JSON, а прежний город остаётся на экране
+#### Scenario: Not JSON
+- **WHEN** the user loads a file that cannot be parsed as JSON
+- **THEN** the system says that the file is not JSON, and the previous city stays on the screen
 
-#### Scenario: Посторонний GeoJSON
-- **WHEN** в файле нет слоя зданий
-- **THEN** система сообщает, что это не экспорт города MFCG
+#### Scenario: A foreign GeoJSON
+- **WHEN** the file has no layer of buildings
+- **THEN** the system says that this is not an export of an MFCG city
 
-### Requirement: Новый город по параметрам
-Система SHALL получать новый город от MFCG по выбранным размеру, seed и признакам: цитадель, площадь, храм, стены, река, берег, парки, и по желанию задавать название города.
+### Requirement: A new city from parameters
+The system SHALL get a new city from MFCG by the chosen size, seed and features: citadel, square, temple, walls, river, shore, parks, and set the name of the city if the user wishes.
 
-#### Scenario: Заданные параметры
-- **WHEN** пользователь выбирает большой город со стенами и рекой, задаёт seed и запускает генерацию
-- **THEN** система показывает 3D-город, созданный MFCG с этими параметрами
+#### Scenario: Set parameters
+- **WHEN** the user chooses a large city with walls and a river, sets a seed and starts the generation
+- **THEN** the system shows a 3D city made by MFCG with these parameters
 
-#### Scenario: Случайный seed
-- **WHEN** пользователь запускает генерацию без seed
-- **THEN** система выбирает случайный seed и показывает его, чтобы город можно было повторить
+#### Scenario: A random seed
+- **WHEN** the user starts the generation without a seed
+- **THEN** the system chooses a random seed and shows it, so that the city can be repeated
 
-### Requirement: Город по ссылке MFCG
-Система SHALL принимать постоянную ссылку MFCG и загружать город, который она описывает.
+### Requirement: A city from an MFCG link
+The system SHALL accept an MFCG permalink and load the city that it describes.
 
-#### Scenario: Постоянная ссылка
-- **WHEN** пользователь вставляет ссылку генератора с seed и tags
-- **THEN** система показывает 3D-версию города с этой же картой
+#### Scenario: A permalink
+- **WHEN** the user pastes a link of the generator with seed and tags
+- **THEN** the system shows the 3D version of the city with this same map
 
-#### Scenario: Чужой адрес
-- **WHEN** пользователь вставляет ссылку на другой сайт
-- **THEN** система отклоняет её и не обращается по этому адресу
+#### Scenario: A foreign address
+- **WHEN** the user pastes a link to another site
+- **THEN** the system rejects it and does not contact this address
 
-### Requirement: Недоступность генератора
-Система SHALL сообщать, что генератор недоступен, и оставлять рабочими загрузку файла и примеры.
+### Requirement: An unavailable generator
+The system SHALL report that the generator is unavailable and keep file loading and the examples working.
 
-#### Scenario: Нет сети
-- **WHEN** генерация запрошена без доступа к странице MFCG
-- **THEN** система показывает причину и предлагает загрузить файл или пример, а прежний город остаётся на экране
+#### Scenario: No network
+- **WHEN** generation is requested without access to the MFCG page
+- **THEN** the system shows the reason and offers to load a file or an example, and the previous city stays on the screen
 
-### Requirement: Свой генератор по умолчанию
-Система SHALL при первом запуске показывать город своего генератора и предлагать его первым в окне выбора города: размер, место, стены, замок, гавань, большие постройки, название и seed. Генератор watabou SHALL оставаться доступным в свёрнутом разделе того же окна.
+### Requirement: The app's own generator by default
+On the first start the system SHALL show a city of its own generator and offer this generator first in the window for choosing a city: size, place, walls, castle, harbour, large buildings, name and seed. The watabou generator SHALL remain available in a collapsed section of the same window.
 
-#### Scenario: Первый запуск
-- **WHEN** пользователь открывает приложение впервые
-- **THEN** на экране появляется 3D-город своего генератора
+#### Scenario: First start
+- **WHEN** the user opens the app for the first time
+- **THEN** a 3D city of the app's own generator appears on the screen
 
-#### Scenario: Новый город
-- **WHEN** пользователь выбирает малый город в бухте без стен, задаёт seed и нажимает «Создать город»
-- **THEN** система строит такой город без обращения к сети, а перезагрузка по адресу показывает его же
+#### Scenario: A new city
+- **WHEN** the user chooses a small city in a bay without walls, sets a seed and presses “Create city”
+- **THEN** the system builds such a city without using the network, and reloading by the address shows the same city
 
-#### Scenario: Город без названия
-- **WHEN** пользователь создаёт город и не вписывает название
-- **THEN** город получает придуманное имя, подходящее к месту
+#### Scenario: A city without a name
+- **WHEN** the user creates a city and does not type a name
+- **THEN** the city gets a made-up name that suits the place
 
-#### Scenario: Неверный seed
-- **WHEN** пользователь вписывает в seed не число
-- **THEN** система объясняет ошибку, открытый город остаётся
+#### Scenario: A wrong seed
+- **WHEN** the user types something that is not a number into the seed
+- **THEN** the system explains the error, and the open city stays
 
-### Requirement: Примеры городов watabou
-Система SHALL предлагать встроенные города MFCG разного размера, доступные без сети, в разделе генератора watabou.
+### Requirement: Examples of watabou cities
+The system SHALL offer built-in MFCG cities of different sizes, available without a network, in the section of the watabou generator.
 
-#### Scenario: Открытие примера
-- **WHEN** пользователь раскрывает раздел генератора watabou и выбирает пример
-- **THEN** на экране появляется 3D-город из примера без обращения к сети
+#### Scenario: Opening an example
+- **WHEN** the user expands the section of the watabou generator and chooses an example
+- **THEN** a 3D city from the example appears on the screen without using the network

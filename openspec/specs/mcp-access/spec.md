@@ -2,34 +2,34 @@
 
 ## Purpose
 
-Описывает, как Claude подключается к приложению и чем этот доступ ограничен.
+Describes how Claude connects to the app and how this access is limited.
 
 ## Requirements
 
-### Requirement: Подключение
-Система SHALL отвечать по протоколу MCP на адресе `/mcp` локального сервера приложения и поставлять файл подключения для Claude Code.
+### Requirement: Connection
+The system SHALL answer by the MCP protocol at the address `/mcp` of the local server of the app and supply a connection file for Claude Code.
 
-#### Scenario: Список команд
-- **WHEN** приложение запущено и клиент MCP подключился
-- **THEN** клиент получает команды генератора и редактора с описаниями и пределами значений
+#### Scenario: List of commands
+- **WHEN** the app is running and an MCP client has connected
+- **THEN** the client gets the commands of the generator and the editor with descriptions and limits of values
 
-### Requirement: Только этот компьютер
-Система SHALL отклонять запросы с чужим именем узла и запросы чужих сайтов ко всем адресам, связанным с MCP.
+### Requirement: This computer only
+The system SHALL reject requests with a foreign host name and requests of foreign sites to all addresses connected with MCP.
 
-#### Scenario: Чужой сайт
-- **WHEN** страница другого сайта обращается к `/mcp`, `/api/towns` или `/api/editor`
-- **THEN** сервер отвечает 403 и ничего не выполняет
+#### Scenario: A foreign site
+- **WHEN** a page of another site calls `/mcp`, `/api/towns` or `/api/editor`
+- **THEN** the server answers 403 and carries out nothing
 
-### Requirement: Данные, а не программа
-Система SHALL принимать через MCP только описания с проверкой каждого поля, SHALL NOT выполнять присланный код и читать файлы по присланному пути.
+### Requirement: Data, not a program
+Through MCP the system SHALL accept only descriptions, with every field checked, and SHALL NOT execute sent code or read files at a sent path.
 
-#### Scenario: Неизвестное поле
-- **WHEN** в условиях есть поле, которого нет, или значение вне пределов
-- **THEN** команда не выполняется и ответ называет поле и допустимые значения
+#### Scenario: An unknown field
+- **WHEN** the conditions have a field that does not exist, or a value outside the limits
+- **THEN** the command is not carried out, and the answer names the field and the allowed values
 
-### Requirement: Безопасные имена
-Система SHALL показывать присланные имена как текст.
+### Requirement: Safe names
+The system SHALL show sent names as text.
 
-#### Scenario: Разметка в имени
-- **WHEN** место названо `<img onerror=…>`
-- **THEN** на картинке плана видны эти знаки, а разметка не действует
+#### Scenario: Markup in a name
+- **WHEN** a place is named `<img onerror=…>`
+- **THEN** these characters are visible on the picture of the plan, and the markup has no effect

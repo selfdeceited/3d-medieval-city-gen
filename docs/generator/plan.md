@@ -1,51 +1,51 @@
-# План: свой генератор, MCP и ассеты
+# Plan: our own generator, MCP and assets
 
-Основа: [исследование](research.md). Каждый этап заканчивается показом, следующий начинается после ваших замечаний.
+Basis: [the research](research.md). Each stage ends with a showing, and the next one starts after your comments.
 
-## Главная мысль
+## The main idea
 
-Три слоя, каждый можно менять отдельно:
+Three layers, each of which can be changed on its own:
 
-1. **Задание.** Условия словами и числами: место, население, возраст, тип плана, районы, что где стоит и почему. У каждого условия есть сила (жёсткое, мягкое, свободное) и источник. Его пишете вы или ИИ.
-2. **План.** Земля, вода, дороги, стены, районы, улицы, участки, дома. Строит программа, по заданию и seed. У каждого элемента постоянный номер и свой seed.
-3. **3D.** Наш нынешний строитель. Он получает готовые улицы, входы, высоты и назначение домов, а не угадывает их.
+1. **Brief.** Conditions in words and numbers: place, population, age, plan type, districts, what stands where and why. Each condition has a strength (hard, soft, free) and a source. You or the AI write it.
+2. **Plan.** Land, water, roads, walls, districts, streets, plots, houses. A program builds it from the brief and a seed. Each element has a permanent number and its own seed.
+3. **3D.** Our current builder. It receives ready streets, entrances, heights and the purpose of houses instead of guessing them.
 
-Порядок внутри плана как в жизни: земля и вода, причина города (брод, гавань, замок, рынок), дороги к ней, ядро и стена, предместья, новая стена, районы, улицы, участки, дома.
+The order inside the plan is as in life: land and water, the reason for the city (ford, harbour, castle, market), roads to it, nucleus and wall, suburbs, new wall, districts, streets, plots, houses.
 
-## Этапы
+## Stages
 
-| | Что делаем | Что вы увидите | О чём спросим |
+| | What we do | What you will see | What we will ask about |
 |---|---|---|---|
-| 1 | **Каркас.** Рельеф, река, море, дороги, стены, ворота, замок, рынок, районы | Лист из нескольких вариантов на пяти местах, включая мыс с утёсом | Похожи ли силуэты на настоящие города |
-| 2 | **Ткань.** Улицы, кварталы, участки, дома с дворами. Передача в 3D | Свой город в нынешней сцене и на прогулке | Плотность, размер домов, вид улиц |
-| 3 | **Жизнь.** Назначение районов и зданий, типы планов, следы роста, сверка с настоящими городами | Шесть типов городов рядом | Каких типов не хватает |
-| 4 | **Правка.** Закрепить, передвинуть, перебросить один квартал, сохранить | Правка мышью на плане и в 3D | Удобство |
-| 5 | **MCP.** Задание, варианты, правка, снимки; управление редактором | Город по описанию из Claude | Каких команд не хватает |
-| 6 | **Ассеты через MCP.** Новые здания и предметы, библиотека, повторное использование | Новый ассет по описанию в городе | Качество моделей |
-| 7 | **Город по исходным данным.** Из черновиков, описаний и картинок берутся и планировка, и визуальный стиль. Несколько версий, правка по замечаниям. Проверяем на нескольких примерах, один из них [Дол Амрот](examples/dol-amroth.md) | Версии рядом с источниками, затем выбранная в 3D | Всё |
+| 1 | **Frame.** Terrain, river, sea, roads, walls, gates, castle, market, districts | A sheet of several variants at five sites, including a headland with a cliff | Whether the silhouettes look like real cities |
+| 2 | **Fabric.** Streets, blocks, plots, houses with yards. Handover to 3D | Your own city in the current scene and in “Walk” mode | Density, house size, look of the streets |
+| 3 | **Life.** Purpose of districts and buildings, plan types, traces of growth, comparison with real cities | Six types of cities side by side | Which types are missing |
+| 4 | **Editing.** Lock, move, reroll one district, save | Editing with the mouse on the plan and in 3D | Convenience |
+| 5 | **MCP.** Brief, variants, edits, snapshots; control of the editor | A city from a description from Claude | Which commands are missing |
+| 6 | **Assets through MCP.** New buildings and objects, a library, reuse | A new asset from a description in the city | Quality of the models |
+| 7 | **A city from source material.** Both the layout and the visual style are taken from drafts, descriptions and pictures. Several versions, edits from comments. We check on several examples, one of them [Dol Amroth](examples/dol-amroth.md) | Versions next to the sources, then the chosen one in 3D | Everything |
 
-Этап 1 готов: страница `/plan.html`. После замечаний к нему добавлены сочетаемые доминанты, несколько точек роста и [сверка с восемнадцатью настоящими городами](references.md). Дол Амрот только пример, под него ничего не подгоняется. Черновик можно править по одному месту (`src/plan/edit.ts`): те же действия потом получит MCP. Это начало этапа 4, сделанное раньше по просьбе.
+Stage 1 is done: the page `/plan.html`. After comments, combinable landmarks, several growth points and a [comparison with eighteen real cities](references.md) were added to it. Dol Amroth is only an example, nothing is fitted to it. A draft can be edited one spot at a time (`src/plan/edit.ts`): MCP will later get the same actions. This is the start of stage 4, done earlier on request.
 
-Этап 2 готов: улочки, кварталы, участки, дома с дворами и заборами, церкви, поля, прямая сетка старого центра. Город открывается в 3D и на прогулке. Затем по просьбе острова и лестницы на крутых улочках.
+Stage 2 is done: lanes, blocks, plots, houses with yards and fences, churches, fields, a straight grid in the old centre. The city opens in 3D and in “Walk” mode. Then, on request, islands and stairs on steep lanes.
 
-Из этапа 3 готов характер районов (`src/core/wards.ts`, `src/plan/wards.ts`): он действует и на план, и на 3D. Сверка с настоящими городами сделана раньше. Остались типы планов и следы роста.
+From stage 3 the character of districts is done (`src/core/wards.ts`, `src/plan/wards.ts`): it affects both the plan and the 3D. The comparison with real cities was done earlier. Plan types and traces of growth remain.
 
-Этапы 6 и 7 готовы: свои модели по описанию (`src/core/models.ts`) и город по нескольким источникам (`src/server/sources.ts`).
+Stages 6 and 7 are done: your own models from a description (`src/core/models.ts`) and a city from several sources (`src/server/sources.ts`).
 
-Этап 5 готов: сервер MCP в `src/server/mcp.ts`, команды описаны в [README](../../README.md). По просьбе он сделан раньше остатка этапа 3. Менять город словами можно и прямо на странице.
+Stage 5 is done: an MCP server in `src/server/mcp.ts`, the commands are described in the [README](../../README.md). On request it was made before the rest of stage 3. The city can also be changed with words right on the page.
 
-## Решения, общие для всех этапов
+## Decisions common to all stages
 
-- **Один репозиторий.** Генератор отдельный модуль `src/plan` без браузера и без 3D: он работает на странице, в тестах и на сервере MCP. Импорт из MFCG остаётся.
-- **Правка не расползается.** Граница района закреплена, внутри свой seed. Тест сравнивает всё снаружи до и после правки.
-- **ИИ не рисует координаты.** Он меняет задание и получает изменения, нарушения и картинку. Ключей API в приложении нет: работает ваш Claude через MCP.
-- **MCP живёт в локальном сервере приложения.** Генератор отвечает и без открытой вкладки, команды для 3D идут в открытую. Доступ только с этого компьютера, с проверкой Host и Origin: у похожих мостов здесь были уязвимости ([Playwright MCP](https://advisories.gitlab.com/pkg/npm/@playwright/mcp/)). Официальный SDK умеет отдавать картинки и такие проверки.
-- **Ассет это описание, а не программа.** Рецепт из деталей (стена, крыша, арка, колонна, купол, лестница, повтор) с параметрами, пределами и предпросмотром, либо готовая модель GLB с указанием лицензии. Код от ИИ не выполняется.
-- **Библиотеки только с разрешительной лицензией:** clipper2-ts (BSL-1.0), delaunator (ISC), zod (MIT), MCP SDK (Apache-2.0). Пакет straight-skeleton не берём: он собран из CGAL под GPL.
+- **One repository.** The generator is a separate module `src/plan` without a browser and without 3D: it works on the page, in tests and on the MCP server. Import from MFCG stays.
+- **An edit does not spread.** The border of a district is fixed, and inside it is its own seed. A test compares everything outside before and after an edit.
+- **The AI does not draw coordinates.** It changes the brief and receives changes, violations and a picture. There are no API keys in the application: your Claude works through MCP.
+- **MCP lives in the application's local server.** The generator answers even without an open tab, and commands for 3D go to the open one. Access only from this computer, with Host and Origin checks: similar bridges have had vulnerabilities here ([Playwright MCP](https://advisories.gitlab.com/pkg/npm/@playwright/mcp/)). The official SDK can return pictures and do such checks.
+- **An asset is a description, not a program.** A recipe made of parts (wall, roof, arch, column, dome, stairs, repeat) with parameters, limits and a preview, or a ready GLB model with its license stated. Code from the AI is not executed.
+- **Only permissively licensed libraries:** clipper2-ts (BSL-1.0), delaunator (ISC), zod (MIT), MCP SDK (Apache-2.0). We do not take the straight-skeleton package: it is built from CGAL under GPL.
 
-## Риски
+## Risks
 
-- **Больше домов.** С настоящими участками их станет больше, чем у MFCG. Измерено на этапе 2: 60 тысяч жителей, 8936 зданий, 240 кадров в секунду, открытие 13 с. Упрощение вдали не понадобилось. Города на 100-200 тысяч в 3D не проверены.
-- **Утёсы.** Нынешний рельеф сглаживает склоны к воде, а сетка земли крупная, 3-8 м. Для города на утёсе нужны обрывы, террасы и лестницы. Высоты плана появятся на этапе 1, обрывы в 3D на этапе 2.
-- **Острые углы и узкие куски** ломают участки. Наименьший угол и размер проверяются на каждом шаге.
-- **Правдоподобно, но скучно.** Числа не гарантируют красоту, поэтому показ после каждого этапа обязателен.
+- **More houses.** With real plots there will be more of them than in MFCG. Measured at stage 2: 60 thousand residents, 8936 buildings, 240 frames per second, opening takes 13 s. No simplification in the distance was needed. Cities of 100-200 thousand have not been checked in 3D.
+- **Cliffs.** The current terrain smooths slopes down to the water, and the ground mesh is coarse, 3-8 m. A city on a cliff needs sheer drops, terraces and stairs. Heights in the plan will appear at stage 1, sheer drops in 3D at stage 2.
+- **Sharp corners and narrow pieces** break plots. The smallest angle and size are checked at every step.
+- **Plausible but dull.** Numbers do not guarantee beauty, so a showing after each stage is mandatory.

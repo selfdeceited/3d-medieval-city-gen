@@ -673,7 +673,7 @@ await Promise.all([
     check('a wrong address is explained', (await page.textContent('#fault')).includes('moon') && await cards() === 6)
   }),
   scenario('drafts', async ({ page }) => {
-    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), url = () => page.url(), changed = async action => { const old = url(); await action(); await page.waitForFunction(o => location.href !== o && document.body.dataset.ready === 'yes', old, { timeout: 40000 }) }
+    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), url = () => page.url(), changed = async action => { const old = url(); await action(); await page.waitForFunction(o => location.href !== o && document.body?.dataset.ready === 'yes', old, { timeout: 40000 }) }
     const keys = () => page.locator('.handle[data-key]').evaluateAll(l => l.map(e => e.dataset.key)), centre = async key => { const b = await page.locator(`.handle[data-key="${key}"]`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2] }, map = async (u, v) => { const b = await page.locator('#one .picture > svg').boundingBox(); return [b.x + b.width * u, b.y + b.height * v] }
     const drag = async (key, dx, dy) => { const [x, y] = await centre(key); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps: 4 }); await page.mouse.up() }, note = () => page.textContent('.edit-note'), picture = () => page.locator('#one .picture > svg > :not(.handles)').evaluateAll(l => l.map(e => e.outerHTML).join(''))
     await page.goto(`${base}plan.html?site=bay&epochs=2&population=8000&from=11&seed=11`); await ready()
@@ -751,7 +751,7 @@ await Promise.all([
     check('a draft is deleted after a question', await page.locator('.variant').count() === 0 && /No drafts yet/.test(await page.textContent('#sheet')))
   }),
   scenario('islands', async ({ page, built }) => {
-    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { const old = page.url(); await action(); await page.waitForFunction(o => location.href !== o && document.body.dataset.ready === 'yes', old, { timeout: 40000 }) }
+    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { const old = page.url(); await action(); await page.waitForFunction(o => location.href !== o && document.body?.dataset.ready === 'yes', old, { timeout: 40000 }) }
     const centre = async key => { const b = await page.locator(`.handle[data-key="${key}"]`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2] }, drag = async (key, x, y) => { await page.mouse.move(...await centre(key)); await page.mouse.down(); await page.mouse.move(x, y, { steps: 4 }); await page.mouse.up() }, draft = () => JSON.parse(new URL(page.url()).searchParams.get('draft'))
     await page.goto(`${base}plan.html?site=bay&epochs=2&population=8000&from=6&seed=6`); await ready()
     const b = await page.locator('#one .picture > svg').boundingBox(), [x, y] = [b.x + b.width * 0.24, b.y + b.height * 0.62]
@@ -784,7 +784,7 @@ await Promise.all([
     check('a refused size goes back to the real one', await deep.inputValue() === usual && Number(usual) < 140, `${usual} → ${await deep.inputValue()}`)
   }),
   scenario('canals', async ({ page, built }) => {
-    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { const old = page.url(); await action(); await page.waitForFunction(o => location.href !== o && document.body.dataset.ready === 'yes', old, { timeout: 40000 }) }
+    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { const old = page.url(); await action(); await page.waitForFunction(o => location.href !== o && document.body?.dataset.ready === 'yes', old, { timeout: 40000 }) }
     const keys = kind => page.locator('.handle[data-key]').evaluateAll((l, k) => l.map(e => e.dataset.key).filter(o => o.startsWith(k)), kind), draft = () => JSON.parse(new URL(page.url()).searchParams.get('draft')), picture = () => page.locator('#one .picture > svg > :not(.handles)').evaluateAll(l => l.map(e => e.outerHTML).join(''))
     await page.goto(`${base}plan.html?site=plain&epochs=2&population=8000&from=5&seed=5`); await ready()
     const b = await page.locator('#one .picture > svg').boundingBox()
@@ -808,7 +808,7 @@ await Promise.all([
     await page.screenshot({ path: `${out}/canal-3d.png` })
   }),
   scenario('border', async ({ page, built }) => {
-    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { const old = page.url(); await action(); await page.waitForFunction(o => location.href !== o && document.body.dataset.ready === 'yes', old, { timeout: 40000 }) }
+    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { const old = page.url(); await action(); await page.waitForFunction(o => location.href !== o && document.body?.dataset.ready === 'yes', old, { timeout: 40000 }) }
     const draft = () => JSON.parse(new URL(page.url()).searchParams.get('draft')), picture = () => page.locator('#one .picture > svg > :not(.handles)').evaluateAll(l => l.map(e => e.outerHTML).join(''))
     const centre = async key => { const b = await page.locator(`.handle[data-key="${key}"]`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2] }
     await page.goto(`${base}plan.html?site=plain&epochs=2&population=8000&from=5&seed=5`); await ready()
@@ -838,7 +838,7 @@ await Promise.all([
     check('the border is let go', !draft().outline?.length && draft().avenues.length === 1)
   }),
   scenario('squares', async ({ page, built }) => {
-    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { const old = page.url(); await action(); await page.waitForFunction(o => location.href !== o && document.body.dataset.ready === 'yes', old, { timeout: 40000 }) }
+    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { const old = page.url(); await action(); await page.waitForFunction(o => location.href !== o && document.body?.dataset.ready === 'yes', old, { timeout: 40000 }) }
     const draft = () => JSON.parse(new URL(page.url()).searchParams.get('draft')), hold = 'e2e-hall-zz11', model = { id: hold, title: 'Palace of checks', sort: 'building', parts: [{ shape: 'box', skin: 'plaster', colour: '#eeeeee', size: [20, 34, 12] }, { shape: 'door', at: [10, 0, 0], size: [2, 4] }] }
     await page.route('**/api/models', r => r.fulfill({ json: { models: [model] } }))
     await page.route('**/api/models/picture?*', r => r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }))
@@ -872,7 +872,7 @@ await Promise.all([
     await page.screenshot({ path: `${out}/square-3d.png` })
   }),
   scenario('parks', async ({ page, built }) => {
-    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { const old = page.url(); await action(); await page.waitForFunction(o => location.href !== o && document.body.dataset.ready === 'yes', old, { timeout: 40000 }) }
+    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { const old = page.url(); await action(); await page.waitForFunction(o => location.href !== o && document.body?.dataset.ready === 'yes', old, { timeout: 40000 }) }
     const draft = () => JSON.parse(new URL(page.url()).searchParams.get('draft')), // The page scrolls to its buttons, so the place is measured after the click.
     draw = async (kind, dx, dy, a, b) => { await addTool(page, kind); const [x, y] = (await centre('market')).map((v, i) => v + [dx, dy][i]); for (const [u, v] of [[-a, -b], [a, -b], [a, b], [-a, b]]) await page.mouse.click(x + u, y + v); await changed(() => page.click('#finish')) }
     const centre = async key => { const b = await page.locator(`.handle[data-key="${key}"]`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2] }
@@ -901,7 +901,7 @@ await Promise.all([
     await page.screenshot({ path: `${out}/parks-3d.png` })
   }),
   scenario('marsh', async ({ page, built }) => {
-    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { const old = page.url(); await action(); await page.waitForFunction(o => location.href !== o && document.body.dataset.ready === 'yes', old, { timeout: 40000 }) }
+    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { const old = page.url(); await action(); await page.waitForFunction(o => location.href !== o && document.body?.dataset.ready === 'yes', old, { timeout: 40000 }) }
     const draft = () => JSON.parse(new URL(page.url()).searchParams.get('draft')), centre = async key => { const b = await page.locator(`.handle[data-key="${key}"]`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2] }
     await page.goto(`${base}plan.html?site=plain&epochs=2&population=3000&from=5&seed=5`); await ready()
     // Around the straight road in the west, from the edge of the town outwards.
@@ -926,7 +926,7 @@ await Promise.all([
     await page.screenshot({ path: `${out}/marsh-3d.png` })
   }),
   scenario('shore', async ({ page, built }) => {
-    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { const old = page.url(); await action(); await page.waitForFunction(o => location.href !== o && document.body.dataset.ready === 'yes', old, { timeout: 40000 }) }
+    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { const old = page.url(); await action(); await page.waitForFunction(o => location.href !== o && document.body?.dataset.ready === 'yes', old, { timeout: 40000 }) }
     const draft = () => JSON.parse(new URL(page.url()).searchParams.get('draft')), start = { site: 'plain', relief: 'flat', epochs: 2, population: 3000, walls: 'none', castle: false, harbour: false, seed: 5, facing: 'n', seas: [[[-4000, 150], [4000, 150], [4000, 310], [-4000, 310]]], pins: [{ what: 'market', at: [0, 0] }] }
     await page.goto(`${base}plan.html?draft=${encodeURIComponent(JSON.stringify(start))}`); await ready()
     // Metres of the plan on the screen, by the box of the picture.
@@ -953,7 +953,7 @@ await Promise.all([
     await page.screenshot({ path: `${out}/shore-3d.png` })
   }),
   scenario('port', async ({ page, built }) => {
-    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { const old = page.url(); await action(); await page.waitForFunction(o => location.href !== o && document.body.dataset.ready === 'yes', old, { timeout: 40000 }) }
+    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { const old = page.url(); await action(); await page.waitForFunction(o => location.href !== o && document.body?.dataset.ready === 'yes', old, { timeout: 40000 }) }
     const draft = () => JSON.parse(new URL(page.url()).searchParams.get('draft')), start = { site: 'plain', relief: 'flat', epochs: 2, population: 3000, walls: 'none', castle: false, harbour: false, seed: 5, facing: 'n', seas: [[[-4000, 150], [4000, 150], [4000, 310], [-4000, 310]]], pins: [{ what: 'market', at: [0, 0] }] }
     await page.goto(`${base}plan.html?draft=${encodeURIComponent(JSON.stringify(start))}`); await ready()
     const click = async (x, y) => { const p = await page.evaluate(([x, y]) => { const s = document.querySelector('#one .picture svg'), b = s.getBoundingClientRect(), v = s.viewBox.baseVal; return [b.left + ((x - v.x) / v.width) * b.width, b.top + ((-y - v.y) / v.height) * b.height] }, [x, y]); await page.mouse.click(...p) }
@@ -1196,10 +1196,10 @@ await Promise.all([
       check('assistant: another town opens then', !(await call('open_in_editor', { town: made[1] })).bad && await name() === 'Check, variant 2')
       // The plan page follows the assistant, and the assistant sees what was done by hand.
       await page.goto(`${base}plan.html?town=${made[0]}`)
-      await page.waitForFunction(() => document.body.dataset.ready === 'yes', null, { timeout: 40000 })
+      await page.waitForFunction(() => document.body?.dataset.ready === 'yes', null, { timeout: 40000 })
       const houses = () => page.evaluate(() => document.querySelector('.about dl').textContent), was = await houses()
       await call('change_town', { town: made[0], edits: [{ do: 'town', to: { density: 1.6 } }] })
-      await page.waitForFunction(old => document.body.dataset.ready === 'yes' && document.querySelector('.about dl')?.textContent !== old, was, { timeout: 40000 })
+      await page.waitForFunction(old => document.body?.dataset.ready === 'yes' && document.querySelector('.about dl')?.textContent !== old, was, { timeout: 40000 })
       check('assistant: the open plan follows', await page.inputValue('#density') === '160')
       await page.click('#undo')
       await page.waitForFunction(() => document.querySelector('#density')?.value === '100', null, { timeout: 40000 })
@@ -1218,7 +1218,7 @@ await Promise.all([
       await page.goto(`${base}?lang=${lang}&graphics=simple#plan=${plan}`); await built()
       if (await page.evaluate(() => document.documentElement.lang) !== lang || await page.locator('#panel h2').first().textContent() !== word) faults.push(`3D in ${lang}`)
       await through('#panel .rail button', '#panel .page:not([hidden]) .chips button')
-      await page.goto(`${base}plan.html?lang=${lang}&site=ford&population=1500&from=5&seed=5`); await page.waitForFunction(() => document.body.dataset.ready === 'yes', null, { timeout: 40000 })
+      await page.goto(`${base}plan.html?lang=${lang}&site=ford&population=1500&from=5&seed=5`); await page.waitForFunction(() => document.body?.dataset.ready === 'yes', null, { timeout: 40000 })
       await through('#plan-rail button', '#none')
       pages.push(await page.title())
     }
@@ -1280,7 +1280,7 @@ await Promise.all([
     let asked = null
     await page.route('**/api/claude', r => { asked = r.request().postDataJSON(); return r.fulfill({ status: 200, contentType: 'application/x-ndjson', body: '{"text":"Done"}\n{"done":true}\n' }) })
     try {
-      await page.goto(`${base}plan.html`); await page.waitForFunction(() => document.body.dataset.ready === 'yes', null, { timeout: 40000 })
+      await page.goto(`${base}plan.html`); await page.waitForFunction(() => document.body?.dataset.ready === 'yes', null, { timeout: 40000 })
       const png = Buffer.from(await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 2600; c.height = 1300; const x = c.getContext('2d'); x.fillStyle = '#9cb'; x.fillRect(0, 0, 2600, 1300); x.fillStyle = '#333'; x.fillRect(1200, 550, 200, 200); return c.toDataURL('image/png').split(',')[1] }), 'base64')
       await page.click('#attach')
       await page.setInputFiles('.source-add input[type=file]', [{ name: 'map.png', mimeType: 'image/png', buffer: png }, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('A town on a cape, the roofs are blue.') }, { name: 'book.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF') }])
@@ -1332,7 +1332,7 @@ await Promise.all([
   }),
   scenario('zoom', async ({ page }) => {
     await page.goto(`${base}plan.html?site=ford&population=9000&seed=5`)
-    const ready = () => page.waitForFunction(() => document.body.dataset.ready === 'yes' && !document.querySelector('#one .picture').hasAttribute('aria-busy'), null, { timeout: 40000 })
+    const ready = () => page.waitForFunction(() => document.body?.dataset.ready === 'yes' && !document.querySelector('#one .picture').hasAttribute('aria-busy'), null, { timeout: 40000 })
     await ready()
     // The field for words takes its place first.
     await page.waitForTimeout(400)
@@ -1428,7 +1428,7 @@ await Promise.all([
       check('marks: wiped away', await page.locator('.marks g').count() === 0 && await page.locator('.marks-bar').isHidden())
 
       await page.goto(`${base}plan.html?town=${made}`)
-      await page.waitForFunction(() => document.body.dataset.ready === 'yes', null, { timeout: 40000 })
+      await page.waitForFunction(() => document.body?.dataset.ready === 'yes', null, { timeout: 40000 })
       const view = await page.evaluate(() => { const b = document.querySelector('#one .picture svg').getBoundingClientRect(); return [b.x, b.y, b.width] }), at = (u, v) => [view[0] + u * view[2], view[1] + v * view[2]]
       await page.click('.pencil')
       await stroke(at(0.45, 0.45), at(0.5, 0.42), at(0.56, 0.44))
@@ -1442,7 +1442,7 @@ await Promise.all([
         await addTool(page, 'street')
         for (const [x, y] of l) await page.mouse.click(...at((x + half) / (2 * half), (half - y) / (2 * half)))
         await page.click('#finish')
-        await page.waitForFunction(() => document.body.dataset.ready === 'yes' && !document.querySelector('#one .picture').hasAttribute('aria-busy'), null, { timeout: 40000 })
+        await page.waitForFunction(() => document.body?.dataset.ready === 'yes' && !document.querySelector('#one .picture').hasAttribute('aria-busy'), null, { timeout: 40000 })
         if (await page.locator('[data-key="street:0"]').count()) { drawn = true; break }
       }
       check('marks: a street by hand on the plan', drawn && await lanes() === made, await page.locator('.edit-note').textContent())
@@ -1484,12 +1484,12 @@ await Promise.all([
       // A variant on the plan page becomes a town, and the talk is the same.
       page.once('dialog', d => d.accept())
       await page.goto(`${base}plan.html?site=mouth&population=1500&from=5&seed=6`)
-      await page.waitForFunction(() => document.body.dataset.ready === 'yes', null, { timeout: 40000 })
+      await page.waitForFunction(() => document.body?.dataset.ready === 'yes', null, { timeout: 40000 })
       check('chat: the talk goes over to the other page', await page.locator('.said').count() >= 5 && await page.locator('.call').count() === 2)
       const facts = () => page.evaluate(() => document.querySelector('.about dl').textContent), was = await facts()
       play = async m => { const town = /town is (t\d+)/.exec(m.about)[1]; made.push(town); return [{ text: await call(m.tab, 'change_town', { town, edits: [{ do: 'town', to: { density: 1.6 } }] }) }, { done: true }] }
       await write('Make it denser'); await free()
-      await page.waitForFunction(old => document.body.dataset.ready === 'yes' && document.querySelector('.about dl')?.textContent !== old, was, { timeout: 40000 })
+      await page.waitForFunction(old => document.body?.dataset.ready === 'yes' && document.querySelector('.about dl')?.textContent !== old, was, { timeout: 40000 })
       check('chat: a plan is changed by words', await page.inputValue('#density') === '160' && page.url().includes(`town=${made[0]}`))
       check('chat: the answer does not cover the plan', await page.evaluate(() => document.querySelector('#one .picture').getBoundingClientRect().bottom <= document.querySelector('#chat').getBoundingClientRect().top + 1))
       await page.screenshot({ path: `${out}/chat-plan.png` })
@@ -1498,7 +1498,7 @@ await Promise.all([
       const before = await page.textContent('#arms-preview')
       play = async m => [{ text: await call(m.tab, 'change_town', { town: made[0], edits: [{ do: 'town', to: { arms: { field: 'blue', charge: 'fish', ink: 'silver', division: 'plain' } } }] }) }, { done: true }]
       await page.fill('#arms-wish', 'fishermen'); await page.click('#arms-ai'); await free()
-      await page.waitForFunction(old => document.body.dataset.ready === 'yes' && document.querySelector('#arms-preview')?.textContent !== old, before, { timeout: 40000 })
+      await page.waitForFunction(old => document.body?.dataset.ready === 'yes' && document.querySelector('#arms-preview')?.textContent !== old, before, { timeout: 40000 })
       check('chat: arms are asked for and shown', /arms/.test(sent.at(-1).text) && /fishermen/.test(sent.at(-1).text) && /fish/i.test(await page.textContent('#arms-preview')), await page.textContent('#arms-preview'))
       await page.click('.ai')
       check('chat: the badge tells what it is', await page.isVisible('#chat-help') && /MCP/.test(await page.textContent('#chat-help')) && !await page.isVisible('.chat-box'))

@@ -2,43 +2,43 @@
 
 ## Purpose
 
-Сказочный слой поверх любого стиля города: характер, степень для города, квартала и здания, чудеса при высокой степени.
+A fairy-tale layer over any style of a city: its character, its degree for the city, a district and a building, wonders at a high degree.
 
 ## Requirements
 
-### Requirement: Степень фэнтези
-Система SHALL давать для любого стиля города характер фэнтези (эльфийский, дварфийский, город магов) и степень от 0 до 100%.
+### Requirement: Degree of fantasy
+For any style of a city the system SHALL give a fantasy character (elven, dwarven, city of mages) and a degree from 0 to 100%.
 
-#### Scenario: Обычный город
-- **WHEN** степень равна 0
-- **THEN** модели города такие же, как без слоя фэнтези, при любом выбранном характере
+#### Scenario: An ordinary city
+- **WHEN** the degree is 0
+- **THEN** the models of the city are the same as without the fantasy layer, whatever character is chosen
 
-#### Scenario: Усиление
-- **WHEN** пользователь увеличивает степень
-- **THEN** сказочных черт становится больше, а уже появившиеся остаются на своих местах
+#### Scenario: Increase
+- **WHEN** the user increases the degree
+- **THEN** there are more fairy-tale features, and those already there stay in their places
 
-#### Scenario: Смена стиля
-- **WHEN** пользователь выбирает другой стиль города
-- **THEN** характер и степень фэнтези сохраняются
+#### Scenario: Change of style
+- **WHEN** the user chooses another style of the city
+- **THEN** the fantasy character and degree are kept
 
-### Requirement: Три характера
-Система SHALL давать каждому характеру свои формы зданий, башен, убранство площадей и предметы на улицах. Фонари, огонь и окна SHALL светить обычным светом.
+### Requirement: Three characters
+The system SHALL give each character its own forms of buildings and towers, decoration of squares and things in the streets. Lamps, fire and windows SHALL give ordinary light.
 
-#### Scenario: Высокая степень
-- **WHEN** степень больше 60%
-- **THEN** у эльфов есть исполинские деревья, у дварфов статуи стражей у ворот, у магов парящие острова
+#### Scenario: High degree
+- **WHEN** the degree is over 60%
+- **THEN** elves have giant trees, dwarves have statues of guards at the gates, mages have floating islands
 
-#### Scenario: Предметы
-- **WHEN** степень растёт
-- **THEN** сказочных предметов становится больше, а уже стоящие не меняются
+#### Scenario: Things
+- **WHEN** the degree grows
+- **THEN** there are more fairy-tale things, and those already standing do not change
 
-#### Scenario: Ночь
-- **WHEN** в сказочном городе наступает ночь
-- **THEN** улицы освещают те же фонари и костры, что и в обычном городе
+#### Scenario: Night
+- **WHEN** night falls in a fairy-tale city
+- **THEN** the streets are lit by the same lamps and fires as in an ordinary city
 
-### Requirement: Степень для части города
-Система SHALL позволять задать степень отдельно кварталу и зданию.
+### Requirement: Degree for a part of the city
+The system SHALL allow setting the degree separately for a district and for a building.
 
-#### Scenario: Квартал магов
-- **WHEN** степень города 0, а у квартала 80%
-- **THEN** сказочно выглядят только здания этого квартала
+#### Scenario: A district of mages
+- **WHEN** the degree of the city is 0 and that of a district is 80%
+- **THEN** only the buildings of this district look fairy-tale

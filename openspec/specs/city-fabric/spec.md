@@ -2,119 +2,119 @@
 
 ## Purpose
 
-Наполняет каркас города: улочки, кварталы, участки, дома, дворы, храмы и поля, с настройкой плотности и размеров.
+Fills the frame of the city: lanes, blocks, plots, houses, yards, churches and fields, with adjustable density and sizes.
 
 ## Requirements
 
-### Requirement: Улицы и кварталы
-Система SHALL делить районы на кварталы улочками, SHALL делать кварталы старых частей мельче и кривее новых и SHALL оставлять каждому кварталу выход на улицу.
+### Requirement: Streets and blocks
+The system SHALL divide districts into blocks by lanes, SHALL make the blocks of old parts smaller and more crooked than those of new ones and SHALL leave each block a way out to a street.
 
-#### Scenario: Старое и новое
-- **WHEN** у города две эпохи роста
-- **THEN** средний квартал старого ядра меньше квартала новой части
+#### Scenario: Old and new
+- **WHEN** the city has two eras of growth
+- **THEN** the average block of the old nucleus is smaller than a block of the new part
 
-#### Scenario: Правка в одном конце
-- **WHEN** в черновике меняется место на краю города
-- **THEN** кварталы, до которых правка не дошла, остаются прежними
+#### Scenario: Edit at one end
+- **WHEN** a place at the edge of the city changes in a draft
+- **THEN** the blocks that the edit did not reach stay as before
 
-### Requirement: Прямая сетка старого центра
-Система SHALL по выбору строить старое ядро прямой сеткой, главные улицы которой сходятся у рынка.
+### Requirement: Straight grid of the old centre
+The system SHALL, if chosen, build the old nucleus as a straight grid whose main streets meet at the market.
 
-#### Scenario: Античный центр
-- **WHEN** в задании выбрана прямая сетка
-- **THEN** улицы ядра идут в двух направлениях под прямым углом, а въезды подходят к главным улицам сетки
+#### Scenario: Antique centre
+- **WHEN** the straight grid is chosen in the brief
+- **THEN** the streets of the nucleus run in two directions at a right angle, and the roads in come to the main streets of the grid
 
-### Requirement: Участки и дома
-Система SHALL делить кварталы на участки с выходом на улицу и SHALL ставить на них дома, которые не пересекаются, не стоят на улице, в воде и на стене. У дома SHALL быть известна уличная стена.
+### Requirement: Plots and houses
+The system SHALL divide blocks into plots with a way out to a street and SHALL put on them houses that do not overlap and do not stand on a street, in water or on a wall. The street wall of a house SHALL be known.
 
-#### Scenario: Плотный центр
-- **WHEN** участок стоит у рынка
-- **THEN** его дом выходит прямо на улицу и чаще всего касается соседей
+#### Scenario: Dense centre
+- **WHEN** a plot stands by the market
+- **THEN** its house faces straight onto the street and most often touches its neighbours
 
-#### Scenario: Число домов
-- **WHEN** построен город на десять тысяч жителей
-- **THEN** на один дом приходится от четырёх до девяти жителей
+#### Scenario: Number of houses
+- **WHEN** a city of ten thousand inhabitants is built
+- **THEN** there are from four to nine inhabitants per house
 
-### Requirement: Храмы и поля
-Система SHALL ставить собор у рынка города и приходские церкви в районах, каждую со своим двором, и SHALL окружать город полями.
+### Requirement: Churches and fields
+The system SHALL put a cathedral at the market of the city and parish churches in the districts, each with its own yard, and SHALL surround the city with fields.
 
-#### Scenario: Приходы
-- **WHEN** в городе больше трёх тысяч жителей
-- **THEN** в нём есть собор и хотя бы одна церковь
+#### Scenario: Parishes
+- **WHEN** the city has more than three thousand inhabitants
+- **THEN** it has a cathedral and at least one church
 
-### Requirement: Настройка ткани
-Система SHALL принимать в задании плотность от 30% до 200%, размер домов и ширину улочек, и их изменение SHALL не менять каркас. Плотность SHALL заметно менять долю земли под домами: на верхнем краю она не меньше чем в полтора раза выше обычной, на нижнем не больше половины обычной.
+### Requirement: Fabric settings
+The system SHALL accept in the brief a density from 30% to 200%, the size of houses and the width of lanes, and changing them SHALL not change the frame. Density SHALL noticeably change the share of land under houses: at the upper limit it is at least one and a half times the usual, at the lower limit no more than half the usual.
 
-#### Scenario: Плотнее
-- **WHEN** плотность увеличена
-- **THEN** домов и застроенной земли становится больше, а дороги, стены и районы остаются прежними
+#### Scenario: Denser
+- **WHEN** the density is increased
+- **THEN** there are more houses and more built-up land, and the roads, walls and districts stay as before
 
-#### Scenario: Теснота
-- **WHEN** плотность намного выше обычной
-- **THEN** во дворах стоят вторые дома, а дома на улице касаются соседей
+#### Scenario: Crowding
+- **WHEN** the density is much higher than usual
+- **THEN** second houses stand in the yards, and the houses on the street touch their neighbours
 
-### Requirement: Плотность района
-Система SHALL принимать для любого района свою плотность вместо общей, и она SHALL менять дома только этого района.
+### Requirement: District density
+The system SHALL accept for any district its own density instead of the common one, and it SHALL change the houses of this district only.
 
-#### Scenario: Один район
-- **WHEN** у района задана своя плотность
-- **THEN** его дома меняются, а дома остальных районов остаются прежними
+#### Scenario: One district
+- **WHEN** a district is given its own density
+- **THEN** its houses change, and the houses of the other districts stay as before
 
-#### Scenario: Общая плотность
-- **WHEN** после этого меняется общая плотность
-- **THEN** район со своей плотностью остаётся как был
+#### Scenario: Common density
+- **WHEN** the common density is changed after that
+- **THEN** the district with its own density stays as it was
 
-### Requirement: Улицы на склоне
-Система SHALL учитывать крутизну земли, когда делит районы и кварталы улицами: на склоне улицы SHALL идти преимущественно вдоль него, а подъёмы SHALL быть по возможности пологими. На самых крутых местах домов SHALL NOT быть.
+### Requirement: Streets on a slope
+The system SHALL take the steepness of the land into account when it divides districts and blocks by streets: on a slope streets SHALL run mostly along it, and climbs SHALL be as gentle as possible. In the steepest places there SHALL NOT be houses.
 
-#### Scenario: Холмистый город
-- **WHEN** строится город на холме или гребнях
-- **THEN** улочки круче 25% составляют не больше нескольких процентов их длины
+#### Scenario: Hilly city
+- **WHEN** a city is built on a hill or ridges
+- **THEN** lanes steeper than 25% make up no more than a few percent of their length
 
-#### Scenario: Ровное место
-- **WHEN** земля ровная
-- **THEN** квартал делится самой короткой удобной улицей
+#### Scenario: Level ground
+- **WHEN** the land is level
+- **THEN** a block is divided by the shortest convenient street
 
-### Requirement: Форма домов
-Система SHALL ставить дома, близкие к прямоугольнику, даже на косых участках; острый конец участка SHALL оставаться двором или садом. При выборе улиц внутри районов система SHALL избегать острых клиньев между ними.
+### Requirement: Shape of houses
+The system SHALL put houses close to a rectangle even on slanted plots; the sharp end of a plot SHALL remain a yard or a garden. When choosing streets inside districts, the system SHALL avoid sharp wedges between them.
 
-#### Scenario: Острый перекрёсток
-- **WHEN** две улицы сходятся под острым углом
-- **THEN** на самом углу нет дома клином, а ближайший дом стоит прямо вдоль одной из улиц
+#### Scenario: Sharp crossing
+- **WHEN** two streets meet at a sharp angle
+- **THEN** there is no wedge-shaped house at the very corner, and the nearest house stands straight along one of the streets
 
-#### Scenario: Весь город
-- **WHEN** построен город при обычных настройках
-- **THEN** домов, занимающих меньше 70% своего описанного прямоугольника и не имеющих пристройки, не больше одного на сто
+#### Scenario: The whole city
+- **WHEN** a city is built with the usual settings
+- **THEN** houses that occupy less than 70% of their bounding rectangle and have no annex are no more than one in a hundred
 
-### Requirement: Характер района
-Система SHALL давать каждому району характер: торговый, ремесленный, богатый, бедный, портовый или обычный, и SHALL выбирать его по месту района: рынок, замок, вода, ворота, высота и эпоха. Характер SHALL менять плотность и величину домов. Правка в одном месте SHALL NOT менять характер районов, которых она не касается.
+### Requirement: Character of a district
+The system SHALL give each district a character: merchant, craft, rich, poor, port or ordinary, and SHALL choose it by the place of the district: market, castle, water, gates, height and era. The character SHALL change the density and size of houses. An edit in one place SHALL NOT change the character of districts that it does not touch.
 
-#### Scenario: Район у рынка
-- **WHEN** построен город
-- **THEN** район, который больше других выходит на главный рынок, торговый
+#### Scenario: District at the market
+- **WHEN** a city is built
+- **THEN** the district that faces the main market more than the others is a merchant one
 
-#### Scenario: Окраина
-- **WHEN** построено много городов
-- **THEN** бедные районы в среднем дальше от рынка, чем богатые и торговые
+#### Scenario: Outskirts
+- **WHEN** many cities are built
+- **THEN** poor districts are on average farther from the market than rich and merchant ones
 
-#### Scenario: Величина домов
-- **WHEN** в городе есть богатые и бедные районы
-- **THEN** дома в богатых в среднем больше
+#### Scenario: Size of houses
+- **WHEN** the city has rich and poor districts
+- **THEN** the houses in the rich ones are on average larger
 
-### Requirement: Дворы и сады
-Система SHALL ограничивать двор за домом 10–15 метрами, собирать землю в глубине квартала в общие сады и объединять узкие дворы соседей, чтобы заборы не резали квартал на полосы.
+### Requirement: Yards and gardens
+The system SHALL limit the yard behind a house to 10–15 metres, gather the land deep inside a block into common gardens and join the narrow yards of neighbours, so that fences do not cut a block into strips.
 
-#### Scenario: Глубокий квартал
-- **WHEN** за домами остаётся широкая середина квартала
-- **THEN** она поделена на сады, у девяти из десяти дворов и садов длина не больше 2,3 ширины
+#### Scenario: Deep block
+- **WHEN** a wide middle of the block remains behind the houses
+- **THEN** it is divided into gardens, and nine out of ten yards and gardens are no longer than 2.3 times their width
 
-#### Scenario: Дома не меняются
-- **WHEN** меняется деление на дворы
-- **THEN** каждый дом стоит в своём дворе, а дворы не накладываются друг на друга
+#### Scenario: Houses do not change
+- **WHEN** the division into yards changes
+- **THEN** each house stands in its own yard, and the yards do not overlap each other
 
-### Requirement: Острые углы между улицами
-В городе с выбором «Большие постройки» система SHALL мостить острый конец квартала между двумя улицами. Лестниц на таком месте MUST NOT быть. Черновики без этого выбора остаются прежними.
+### Requirement: Sharp corners between streets
+In a city with the “Great buildings” choice, the system SHALL pave the sharp end of a block between two streets. There MUST be no stairs on such a place. Drafts without this choice stay as before.
 
-#### Scenario: Две улицы сходятся под углом 30°
-- **WHEN** генератор строит квартал с таким углом
-- **THEN** клин до ширины 6,5 м вымощен, и дома на нём нет
+#### Scenario: Two streets meet at an angle of 30°
+- **WHEN** the generator builds a block with such an angle
+- **THEN** the wedge is paved up to a width of 6.5 m, and there is no house on it

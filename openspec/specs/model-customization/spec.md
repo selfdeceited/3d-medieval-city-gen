@@ -2,143 +2,143 @@
 
 ## Purpose
 
-Позволяет менять сами 3D-модели города по карте без перерисовки плана: пропорции, крыши, материалы, детали и окружение.
+Allows changing the 3D models of a city built from a map without redrawing the plan: proportions, roofs, materials, details and surroundings.
 
 ## Requirements
 
-### Requirement: Настройки города
-Система SHALL давать настройки, меняющие модели всего города: высота и этажность, тип и уклон крыш, материалы и цвета, детали фасада, высота стен и башен, густота растительности.
+### Requirement: City settings
+The system SHALL give settings that change the models of the whole city: height and number of storeys, type and pitch of roofs, materials and colours, facade details, height of walls and towers, density of vegetation.
 
-#### Scenario: Изменение уклона крыш
-- **WHEN** пользователь увеличивает уклон крыш
-- **THEN** крыши города становятся круче без перезагрузки города
+#### Scenario: Changing the pitch of roofs
+- **WHEN** the user increases the pitch of roofs
+- **THEN** the roofs of the city get steeper without reloading the city
 
-### Requirement: Пресеты
-Система SHALL предлагать готовые пресеты вида города и возможность перегенерировать разнообразие новым seed.
+### Requirement: Presets
+The system SHALL offer ready presets of the look of a city and the possibility to regenerate the variety with a new seed.
 
-#### Scenario: Смена пресета
-- **WHEN** пользователь выбирает другой пресет
-- **THEN** меняются материалы, крыши и пропорции, а план города остаётся прежним
+#### Scenario: Change of preset
+- **WHEN** the user chooses another preset
+- **THEN** materials, roofs and proportions change, and the plan of the city stays as it was
 
-### Requirement: Настройки квартала
-Система SHALL позволять переопределить настройки зданий для выбранного квартала.
+### Requirement: District settings
+The system SHALL allow overriding the settings of buildings for a chosen district.
 
-#### Scenario: Богатый квартал
-- **WHEN** пользователь задаёт кварталу большую этажность
-- **THEN** меняются только здания этого квартала
+#### Scenario: A rich district
+- **WHEN** the user gives a district a large number of storeys
+- **THEN** only the buildings of this district change
 
-### Requirement: Настройки здания
-Система SHALL позволять выбрать здание щелчком и изменить его назначение, этажность, стены, крышу и цвета.
+### Requirement: Building settings
+The system SHALL allow choosing a building by a click and changing its use, number of storeys, walls, roof and colours.
 
-#### Scenario: Превращение дома в храм
-- **WHEN** пользователь выбирает дом и меняет его назначение на храм
-- **THEN** модель этого здания заменяется моделью храма, остальные здания не меняются
+#### Scenario: Turning a house into a temple
+- **WHEN** the user chooses a house and changes its use to a temple
+- **THEN** the model of this building is replaced with the model of a temple, and the other buildings do not change
 
-### Requirement: Приоритет и сброс
-Система SHALL применять настройки в порядке: здание, квартал, город, и позволять сбросить переопределение на каждом уровне.
+### Requirement: Priority and reset
+The system SHALL apply settings in the order building, district, city, and allow resetting an override at each level.
 
-#### Scenario: Сброс здания
-- **WHEN** пользователь сбрасывает настройки здания
-- **THEN** здание снова следует настройкам своего квартала и города
+#### Scenario: Resetting a building
+- **WHEN** the user resets the settings of a building
+- **THEN** the building again follows the settings of its district and city
 
-### Requirement: Быстрая правка
-Система SHALL при правке одного здания перестраивать только его окрестность, а не весь город.
+### Requirement: A quick edit
+When one building is edited, the system SHALL rebuild only its surroundings, not the whole city.
 
-#### Scenario: Правка в большом городе
-- **WHEN** пользователь меняет одно здание в городе из 3780 зданий
-- **THEN** заново передаются модели только той части карты, где оно стоит
+#### Scenario: An edit in a large city
+- **WHEN** the user changes one building in a city of 3780 buildings
+- **THEN** only the models of the part of the map where it stands are sent again
 
-### Requirement: Сохранение проекта
-Система SHALL сохранять город вместе со всеми настройками в файл и восстанавливать из него ту же сцену.
+### Requirement: Saving a project
+The system SHALL save the city with all its settings to a file and restore the same scene from it.
 
-#### Scenario: Сохранение и загрузка
-- **WHEN** пользователь сохраняет проект и загружает его после перезапуска
-- **THEN** город, настройки и переопределения кварталов и зданий совпадают с сохранёнными
+#### Scenario: Saving and loading
+- **WHEN** the user saves a project and loads it after a restart
+- **THEN** the city, the settings and the overrides of districts and buildings match the saved ones
 
-#### Scenario: Испорченный проект
-- **WHEN** в файле проекта есть недопустимые значения
-- **THEN** они заменяются допустимыми или файл отклоняется с объяснением, и прежний город остаётся
+#### Scenario: A damaged project
+- **WHEN** the project file has values that are not allowed
+- **THEN** they are replaced with allowed ones or the file is rejected with an explanation, and the previous city stays
 
-### Requirement: Архетипы города
-Система SHALL предлагать среди пресетов пустынный город, белые острова, кирпичный порт и мрачную готику.
+### Requirement: City archetypes
+Among the presets the system SHALL offer the desert city, the white islands, the brick port and dark gothic.
 
-#### Scenario: Выбор архетипа
-- **WHEN** пользователь выбирает один из них
-- **THEN** меняются дома, храмы, стены, дороги и деревья, а план, рельеф, погода и предметы остаются
+#### Scenario: Choosing an archetype
+- **WHEN** the user chooses one of them
+- **THEN** houses, temples, walls, roads and trees change, and the plan, relief, weather and things stay
 
-### Requirement: Новые детали на трёх уровнях
-Система SHALL позволять менять форму окон и фронтон отдельного здания, долю кирпичных домов и форму окон квартала и сохранять это в проекте.
+### Requirement: New details at three levels
+The system SHALL allow changing the window shape and gable of a single building, the share of brick houses and the window shape of a district, and save this in the project.
 
-#### Scenario: Старый проект
-- **WHEN** открыт проект, сохранённый до появления этих настроек
-- **THEN** он открывается, а новые настройки получают значения по умолчанию
+#### Scenario: An old project
+- **WHEN** a project saved before these settings appeared is opened
+- **THEN** it opens, and the new settings get their default values
 
-### Requirement: Деревянный, северный, горный и восточный архетипы
-Система SHALL предлагать стили «Деревянный город», «Северный фьорд», «Горный город» и «Дальний Восток» вместе с их местными предметами.
+### Requirement: Wooden, northern, mountain and eastern archetypes
+The system SHALL offer the styles “Wooden city”, “Northern fjord”, “Mountain city” and “Far East” together with their local things.
 
-#### Scenario: Выбор Дальнего Востока
-- **WHEN** пользователь выбирает «Дальний Восток»
-- **THEN** меняются крыши, храмы, башни, деревья и предметы, а план города остаётся прежним
+#### Scenario: Choosing the Far East
+- **WHEN** the user chooses “Far East”
+- **THEN** roofs, temples, towers, trees and things change, and the plan of the city stays as it was
 
-#### Scenario: Проект с кирпичными стенами
-- **WHEN** открывается проект, сохранённый до появления выбора материала стен, со стенами из кирпича
-- **THEN** его стены остаются кирпичными
+#### Scenario: A project with brick walls
+- **WHEN** a project with walls of brick, saved before the choice of wall material appeared, is opened
+- **THEN** its walls stay brick
 
-### Requirement: Точки съёмки в проекте
-Система SHALL сохранять точки съёмки в файле города и предупреждать, если они не сохранены.
+### Requirement: Viewpoints in a project
+The system SHALL save viewpoints in the file of the city and warn if they are not saved.
 
-#### Scenario: Открытие проекта с точками
-- **WHEN** пользователь открывает сохранённый город и входит в фоторежим
-- **THEN** его точки съёмки на месте
+#### Scenario: Opening a project with viewpoints
+- **WHEN** the user opens a saved city and enters photo mode
+- **THEN** its viewpoints are in place
 
-### Requirement: Характер квартала
-Система SHALL менять вид домов по характеру квартала и SHALL давать выбрать характер в карточке здания, в том числе в городе MFCG. Правки квартала и здания SHALL быть сильнее характера. Силу различий SHALL задавать ползунок города, при нуле кварталы выглядят одинаково.
+### Requirement: Character of a district
+The system SHALL change the look of houses by the character of the district and SHALL let the user choose the character in the card of a building, including in an MFCG city. Edits of a district and of a building SHALL be stronger than the character. A slider of the city SHALL set the strength of the differences; at zero the districts look the same.
 
-#### Scenario: Богатый квартал
-- **WHEN** кварталу выбран характер «богатый»
-- **THEN** домов в один этаж становится меньше, каменных больше
+#### Scenario: A rich district
+- **WHEN** the character “Rich” is chosen for a district
+- **THEN** there are fewer one-storey houses and more stone ones
 
-#### Scenario: Правка сильнее
-- **WHEN** у бедного квартала вручную выбрана черепица
-- **THEN** крыши под черепицей, а остальное как в бедном квартале
+#### Scenario: An edit is stronger
+- **WHEN** tiles are chosen by hand for a poor district
+- **THEN** the roofs are tiled, and the rest is as in a poor district
 
-#### Scenario: Без различий
-- **WHEN** ползунок различий стоит на нуле
-- **THEN** дома такие же, как в городе без характеров
+#### Scenario: No differences
+- **WHEN** the slider of differences is at zero
+- **THEN** the houses are the same as in a city without characters
 
-### Requirement: Улицы готового города
-Редактор SHALL прокладывать улицу по линии, сносить дом и выравнивать один пролёт уличной лестницы без новой постройки плана, SHALL возвращать каждую из этих правок и SHALL хранить их в файле города.
-#### Scenario: Соединить две улицы
-- **WHEN** линия ведёт от тупика к соседней улице
-- **THEN** новая улица примыкает к обеим, обходит дома, где хватает небольшого крюка, а заборы на пути получают проход
-#### Scenario: Снос назван
-- **WHEN** обойти дом нельзя
-- **THEN** ответ перечисляет снесённые дома, а номера остальных не меняются
-#### Scenario: Одна лестница
-- **WHEN** пролёт выровнен
-- **THEN** на его месте склон, другие лестницы на месте
+### Requirement: Streets of a finished city
+The editor SHALL lay a street along a line, demolish a house and level one flight of street stairs without building the plan anew, SHALL undo each of these edits and SHALL keep them in the file of the city.
+#### Scenario: Join two streets
+- **WHEN** a line leads from a dead end to a neighbouring street
+- **THEN** the new street joins both, goes around houses where a small detour is enough, and fences on the way get a passage
+#### Scenario: Demolition is named
+- **WHEN** a house cannot be gone around
+- **THEN** the answer lists the demolished houses, and the numbers of the others do not change
+#### Scenario: One stair
+- **WHEN** a flight is levelled
+- **THEN** there is a slope in its place, and the other stairs are in place
 
-### Requirement: Настройки вида по разделам
-Настройки вида города SHALL быть разложены по разделам на полосе иконок с подписями, внутри раздела по вкладкам. Повторный клик по иконке SHALL прятать настройки и оставлять полосу.
+### Requirement: Look settings by sections
+The settings of the look of a city SHALL be laid out in sections on a strip of icons with captions, and in tabs within a section. A second click on an icon SHALL hide the settings and leave the strip.
 
-#### Scenario: Крыши
-- **WHEN** человек открывает раздел «Дома» и вкладку «Крыши»
-- **THEN** видны только настройки крыш
+#### Scenario: Roofs
+- **WHEN** a person opens the “Houses” section and the “Roofs” tab
+- **THEN** only the settings of roofs are visible
 
-### Requirement: Вид большого здания
-Щелчок по большому зданию плана SHALL открывать карточку с выбором готового вида. Предлагаются только виды, которым хватает участка. Выбор SHALL сохраняться в файле города, и его можно отменить.
+### Requirement: The look of a large building
+A click on a large building of the plan SHALL open a card with a choice of a ready look. Only the looks for which the plot is large enough are offered. The choice SHALL be saved in the file of the city, and it can be undone.
 
-#### Scenario: Дворец становится арсеналом
-- **WHEN** пользователь щёлкает по дворцу и выбирает «Арсенал»
-- **THEN** на том же участке стоит арсенал, а кнопка «Вернуть вид с плана» возвращает дворец
+#### Scenario: A palace becomes an arsenal
+- **WHEN** the user clicks on a palace and chooses “Arsenal”
+- **THEN** an arsenal stands on the same plot, and the button “Back to the look from the plan” brings the palace back
 
-### Requirement: Подъёмные мосты и цепь
-Система SHALL давать поднять подъёмные мосты и опустить цепь у входа в гавань. Переключатель виден, только когда в городе это есть. Смена стиля MUST NOT менять их положение.
+### Requirement: Drawbridges and the chain
+The system SHALL let the user raise the drawbridges and lower the chain at the entrance to the harbour. A switch is visible only when the city has the thing. A change of style MUST NOT change their position.
 
-#### Scenario: Мосты подняты
-- **WHEN** пользователь включает «Подъёмные мосты подняты»
-- **THEN** настилы у ворот стоят поднятыми на цепях
+#### Scenario: Bridges are raised
+- **WHEN** the user turns on “Drawbridges raised”
+- **THEN** the decks at the gates stand raised on chains
 
-#### Scenario: Города без рва
-- **WHEN** в городе нет подъёмных мостов
-- **THEN** переключателя мостов на панели нет
+#### Scenario: Cities without a moat
+- **WHEN** a city has no drawbridges
+- **THEN** there is no bridge switch on the panel

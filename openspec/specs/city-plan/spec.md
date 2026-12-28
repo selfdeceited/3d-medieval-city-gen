@@ -2,349 +2,349 @@
 
 ## Purpose
 
-Строит план средневекового или фэнтезийного города в метрах по заданию: от земли, воды и дорог к стенам и районам, с повторяемым результатом и соблюдением закреплённых условий.
+Builds the plan of a medieval or fantasy city in metres from a brief: from land, water and roads to walls and districts, with a repeatable result and with pinned conditions kept.
 
 ## Requirements
 
-### Requirement: Задание
-Система SHALL строить план по заданию, в котором указаны место, население, возраст города и seed, и SHALL отклонять неверное задание с понятной причиной.
+### Requirement: Brief
+The system SHALL build a plan from a brief that states the site, the population, the age of the city and the seed, and SHALL reject a wrong brief with a clear reason.
 
-#### Scenario: Повтор
-- **WHEN** одно и то же задание с одним seed строится дважды
-- **THEN** планы совпадают полностью
+#### Scenario: Repeat
+- **WHEN** the same brief with the same seed is built twice
+- **THEN** the plans are completely identical
 
-#### Scenario: Неверное значение
-- **WHEN** в задании указано неизвестное место или отрицательное население
-- **THEN** план не строится, а причина называет поле и допустимые значения
+#### Scenario: Wrong value
+- **WHEN** the brief names an unknown site or a negative population
+- **THEN** no plan is built, and the reason names the field and the allowed values
 
-### Requirement: Место города
-Система SHALL складывать место из независимых доминант: моря, реки, рельефа и источников, SHALL предлагать готовые сочетания и SHALL хранить высоты земли и глубину воды.
+### Requirement: Site of the city
+The system SHALL compose the site from independent landmarks: sea, river, relief and springs, SHALL offer ready combinations and SHALL store land heights and water depth.
 
-#### Scenario: Мыс с утёсом
-- **WHEN** выбран мыс с утёсом
-- **THEN** город с трёх сторон окружён морем, с суши есть хотя бы один въезд, а замок стоит на высокой стороне у обрыва
+#### Scenario: Cape with a cliff
+- **WHEN** the cape with a cliff is chosen
+- **THEN** the city is surrounded by sea on three sides, there is at least one road in from the land, and the castle stands on the high side by the cliff
 
-#### Scenario: Гавань у реки
-- **WHEN** в задании есть и море, и река
-- **THEN** река впадает в море рядом с городом
+#### Scenario: Harbour by a river
+- **WHEN** the brief has both a sea and a river
+- **THEN** the river flows into the sea near the city
 
-#### Scenario: Уточнение набора
-- **WHEN** выбрано готовое место и отдельно задан другой рельеф
-- **THEN** меняется только рельеф, остальные доминанты набора сохраняются
+#### Scenario: Refining a set
+- **WHEN** a ready site is chosen and a different relief is given separately
+- **THEN** only the relief changes, and the other landmarks of the set are kept
 
-### Requirement: Дороги
-Система SHALL прокладывать дороги от краёв карты к рынку, гавани и замку с учётом склонов и воды и SHALL сводить близкие дороги вместе.
+### Requirement: Roads
+The system SHALL lay roads from the edges of the map to the market, the harbour and the castle, taking slopes and water into account, and SHALL merge roads that are close to each other.
 
-#### Scenario: Река
-- **WHEN** дорога пересекает реку
-- **THEN** в этом месте есть мост, а вне мостов ни одна дорога не идёт по воде
+#### Scenario: River
+- **WHEN** a road crosses a river
+- **THEN** there is a bridge at that place, and outside bridges no road runs on water
 
-#### Scenario: Связность
-- **WHEN** план построен
-- **THEN** от каждых ворот по дорогам можно дойти до рынка
+#### Scenario: Connectivity
+- **WHEN** the plan is built
+- **THEN** the market can be reached by roads from every gate
 
-### Requirement: Размер города
-Система SHALL выводить площадь города из населения.
+### Requirement: Size of the city
+The system SHALL derive the area of the city from the population.
 
-#### Scenario: Десять тысяч жителей
-- **WHEN** задано 10 000 жителей
-- **THEN** площадь всех частей города вместе отличается от исторической нормы для этого населения не больше чем на четверть
+#### Scenario: Ten thousand inhabitants
+- **WHEN** 10,000 inhabitants are given
+- **THEN** the area of all parts of the city together differs from the historical norm for this population by no more than a quarter
 
-### Requirement: Стены и рост
-Система SHALL проводить стены по краю застройки с привязкой к берегу и обрыву. На месте прежней стены города с несколькими эпохами роста SHALL идти улица, а обломков стены внутри города SHALL NOT быть.
+### Requirement: Walls and growth
+The system SHALL run walls along the edge of the buildings, tied to the shore and the cliff. In a city with several eras of growth, a street SHALL run where the former wall stood, and there SHALL NOT be fragments of the wall inside the city.
 
-#### Scenario: Замкнутая стена
-- **WHEN** город обнесён стеной
-- **THEN** стена вместе с берегом или обрывом замыкает город, а разрывы есть только у ворот и воды
+#### Scenario: Closed wall
+- **WHEN** the city is surrounded by a wall
+- **THEN** the wall together with the shore or the cliff closes the city off, and there are gaps only at gates and water
 
-#### Scenario: Старый город
-- **WHEN** в задании две эпохи роста или больше, стены и не меньше 1000 жителей
-- **THEN** на плане видно ядро, а на месте его стены идёт улица
+#### Scenario: Old city
+- **WHEN** the brief has two or more eras of growth, walls and at least 1,000 inhabitants
+- **THEN** the nucleus is visible on the plan, and a street runs where its wall stood
 
-#### Scenario: Чистый центр
-- **WHEN** город открыт в 3D
-- **THEN** между домами внутри города нет кусков крепостной стены, кроме стены замка
+#### Scenario: Clean centre
+- **WHEN** the city is opened in 3D
+- **THEN** there are no pieces of fortress wall between the houses inside the city, except the castle wall
 
-### Requirement: Районы
-Система SHALL делить город на районы, границы которых идут по дорогам, стенам и воде, без просветов и наложений, SHALL давать каждому району постоянный номер и SHALL показывать в их рисунке возраст части.
+### Requirement: Districts
+The system SHALL divide the city into districts whose borders follow roads, walls and water, without gaps or overlaps, SHALL give each district a permanent number and SHALL show the age of the part in their pattern.
 
-#### Scenario: Сумма площадей
-- **WHEN** план построен
-- **THEN** районы, улицы, рынок и замок вместе покрывают весь город, а районы не пересекаются
+#### Scenario: Sum of areas
+- **WHEN** the plan is built
+- **THEN** the districts, streets, market and castle together cover the whole city, and the districts do not overlap
 
-#### Scenario: Старое ядро
-- **WHEN** у города две эпохи роста или больше
-- **THEN** районы ядра в среднем заметно мельче районов последней эпохи
+#### Scenario: Old nucleus
+- **WHEN** the city has two or more eras of growth
+- **THEN** the districts of the nucleus are on average noticeably smaller than the districts of the last era
 
-### Requirement: Закреплённые условия
-Система SHALL принимать в задании закреплённые места рынка, замка, гавани и въездов и SHALL сообщать о каждом условии, которое выполнить нельзя.
+### Requirement: Pinned conditions
+The system SHALL accept pinned places of the market, castle, harbour and roads in as part of the brief and SHALL report every condition that cannot be met.
 
-#### Scenario: Замок задан
-- **WHEN** в задании указано место замка на суше
-- **THEN** при любом seed замок стоит там
+#### Scenario: Castle is given
+- **WHEN** the brief gives a place for the castle on land
+- **THEN** with any seed the castle stands there
 
-#### Scenario: Невыполнимое условие
-- **WHEN** гавань задана там, где нет воды
-- **THEN** система называет это условие и причину, а не переносит гавань молча
+#### Scenario: Condition that cannot be met
+- **WHEN** a harbour is set where there is no water
+- **THEN** the system names this condition and the reason, and does not move the harbour silently
 
-### Requirement: Точки роста
-Система SHALL растить город из одной или нескольких точек со своими видом, эпохой и долей, SHALL выводить их из места, если они не заданы, и SHALL соединять части города дорогой, мостом или переправой.
+### Requirement: Growth points
+The system SHALL grow the city from one or several points, each with its own kind, era and share, SHALL derive them from the site if they are not given, and SHALL connect the parts of the city by a road, a bridge or a crossing.
 
-#### Scenario: Широкая река
-- **WHEN** город стоит на широкой реке
-- **THEN** на обоих берегах есть часть города, и их связывает мост
+#### Scenario: Wide river
+- **WHEN** the city stands on a wide river
+- **THEN** there is a part of the city on both banks, and a bridge connects them
 
-#### Scenario: Пролив
-- **WHEN** город стоит у пролива
-- **THEN** часть города стоит на другом берегу, и туда ведёт переправа
+#### Scenario: Strait
+- **WHEN** the city stands by a strait
+- **THEN** a part of the city stands on the other shore, and a ferry crossing leads there
 
-#### Scenario: Заданные точки
-- **WHEN** в задании перечислены точки роста
-- **THEN** в плане есть ровно они, а о каждой, которой не нашлось места, сказано почему
+#### Scenario: Given points
+- **WHEN** the brief lists growth points
+- **THEN** the plan has exactly these, and for each one that found no room it says why
 
-### Requirement: Несколько гаваней и рынков
-Система SHALL строить столько гаваней, сколько закреплено в задании, и SHALL отводить площадь каждому рынку.
+### Requirement: Several harbours and markets
+The system SHALL build as many harbours as are pinned in the brief and SHALL set aside an area for each market.
 
-#### Scenario: Две гавани
-- **WHEN** в задании две гавани у разных берегов
-- **THEN** у каждой свои причалы и своя дорога в город
+#### Scenario: Two harbours
+- **WHEN** the brief has two harbours on different shores
+- **THEN** each has its own jetties and its own road into the city
 
-### Requirement: Свои холмы и русла
-Система SHALL принимать в задании холмы с местом, радиусом и высотой и русла с опорными точками и шириной.
+### Requirement: Own hills and riverbeds
+The system SHALL accept in the brief hills with a place, radius and height, and riverbeds with reference points and width.
 
-#### Scenario: Холм на равнине
-- **WHEN** в задании равнина и один холм высотой 30 м
-- **THEN** земля в этом месте выше окрестной примерно на 30 м
+#### Scenario: Hill on a plain
+- **WHEN** the brief has a plain and one hill 30 m high
+- **THEN** the land at that place is about 30 m higher than the land around it
 
-### Requirement: Заданные мосты
-Система SHALL принимать в задании список мостов: место на реке и ширину. Со списком дороги SHALL пересекать реки только по этим мостам, и к каждому мосту SHALL вести дорога с обоих берегов. Без списка места мостов выбирает система.
+### Requirement: Given bridges
+The system SHALL accept in the brief a list of bridges: place on the river and width. With a list, roads SHALL cross rivers only by these bridges, and a road SHALL lead to each bridge from both banks. Without a list the system chooses the places of the bridges.
 
-#### Scenario: Второй мост
-- **WHEN** в задании два моста через одну реку
-- **THEN** на плане ровно эти два моста, поперёк реки, и к каждому подходят дороги с обеих сторон
+#### Scenario: Second bridge
+- **WHEN** the brief has two bridges over one river
+- **THEN** the plan has exactly these two bridges, across the river, and roads come to each from both sides
 
-#### Scenario: Нет дороги
-- **WHEN** место, до которого нужна дорога, отрезано рекой без моста
-- **THEN** это названо среди невыполненных условий
+#### Scenario: No road
+- **WHEN** a place that needs a road is cut off by a river without a bridge
+- **THEN** this is named among the unmet conditions
 
-### Requirement: Отдельная часть города
-Система SHALL ставить часть, которой положено стоять отдельно, на расстоянии, зависящем от размеров обеих частей, и SHALL помещать её на карту целиком.
+### Requirement: Detached part of the city
+The system SHALL put a part that is meant to stand apart at a distance that depends on the sizes of both parts, and SHALL place it on the map in full.
 
-#### Scenario: Два больших города рядом
-- **WHEN** задание содержит две большие части и вторая стоит отдельно
-- **THEN** в большинстве вариантов между ними остаются поля, а обе стены видны целиком
+#### Scenario: Two large cities side by side
+- **WHEN** the brief contains two large parts and the second stands apart
+- **THEN** in most variants fields remain between them, and both walls are fully visible
 
-### Requirement: Острова
-Система SHALL принимать в задании острова с местом и радиусом, в море или на реке, SHALL оставлять между островом и берегом воду со всех сторон и SHALL предлагать готовые места: остров у берега и остров на реке. Задание без островов SHALL давать тот же план, что и раньше.
+### Requirement: Islands
+The system SHALL accept in the brief islands with a place and radius, in the sea or on a river, SHALL leave water on all sides between an island and the shore and SHALL offer ready sites: an island off the coast and an island in a river. A brief without islands SHALL give the same plan as before.
 
-#### Scenario: Остров у берега
-- **WHEN** выбран остров у берега
-- **THEN** рынок стоит на острове, вокруг него море, а въезды приходят с материка
+#### Scenario: Island off the coast
+- **WHEN** the island off the coast is chosen
+- **THEN** the market stands on the island, the sea is around it, and the roads in come from the mainland
 
-#### Scenario: Остров на реке
-- **WHEN** выбран остров на реке
-- **THEN** река обтекает остров двумя рукавами, рынок стоит на острове, и мосты ведут на оба берега
+#### Scenario: Island in a river
+- **WHEN** the island in a river is chosen
+- **THEN** the river flows around the island in two arms, the market stands on the island, and bridges lead to both banks
 
-#### Scenario: Замок на острове
-- **WHEN** в задании есть остров для замка
-- **THEN** замок целиком стоит на этом острове, и к нему есть путь из города
+#### Scenario: Castle on an island
+- **WHEN** the brief has an island for the castle
+- **THEN** the castle stands entirely on this island, and there is a way to it from the city
 
-#### Scenario: Остров на суше
-- **WHEN** остров задан там, где рядом нет воды
-- **THEN** система называет это условие и причину
+#### Scenario: Island on land
+- **WHEN** an island is set where there is no water nearby
+- **THEN** the system names this condition and the reason
 
-### Requirement: Путь на остров
-Система SHALL соединять остров, на котором что-то стоит, с остальным городом мостом через узкий пролив или перевозом через широкий, и вне мостов дороги SHALL NOT идти по морю.
+### Requirement: Way to an island
+The system SHALL connect an island on which something stands with the rest of the city by a bridge over a narrow strait or a ferry crossing over a wide one, and outside bridges roads SHALL NOT run on the sea.
 
-#### Scenario: Узкий пролив
-- **WHEN** пролив у острова с частью города уже 150 м
-- **THEN** через него стоит мост, и дорога по нему доходит до рынка
+#### Scenario: Narrow strait
+- **WHEN** the strait at an island with a part of the city is narrower than 150 m
+- **THEN** a bridge stands over it, and the road over it reaches the market
 
-#### Scenario: Город на далёком острове
-- **WHEN** до материка дальше, чем строят мосты
-- **THEN** въезды сходятся к пристани на материке, а оттуда на остров ходит перевоз
+#### Scenario: City on a distant island
+- **WHEN** the mainland is farther than bridges are built
+- **THEN** the roads in converge at a landing on the mainland, and from there a ferry crossing goes to the island
 
-### Requirement: Ворота замка
-Система SHALL выбирать ворота замка вместе с дорогой к нему: дорога SHALL начинаться в воротах, отходить от стены под прямым углом и не пересекать стены замка в другом месте. Другие улицы SHALL NOT проходить через замок.
+### Requirement: Castle gate
+The system SHALL choose the castle gate together with the road to it: the road SHALL start at the gate, leave the wall at a right angle and not cross the castle walls anywhere else. Other streets SHALL NOT pass through the castle.
 
-#### Scenario: Город с замком
-- **WHEN** строится план с замком
-- **THEN** от ворот замка по дороге можно дойти до рынка, не пересекая стен замка
+#### Scenario: City with a castle
+- **WHEN** a plan with a castle is built
+- **THEN** the market can be reached from the castle gate by road without crossing the castle walls
 
-#### Scenario: Место перед воротами
-- **WHEN** план застроен домами
-- **THEN** перед воротами замка есть свободная площадка, а на дороге к ним нет домов и оград
+#### Scenario: Space before the gate
+- **WHEN** the plan is built up with houses
+- **THEN** there is a free space before the castle gate, and on the road to it there are no houses or fences
 
-### Requirement: Пояс вокруг замка
-Система SHALL оставлять вокруг стен замка свободный от домов и дворов пояс шириной от 14 до 30 м в зависимости от размера города и SHALL ставить посад и другие точки роста за этим поясом.
+### Requirement: Belt around the castle
+The system SHALL leave around the castle walls a belt free of houses and yards, from 14 to 30 m wide depending on the size of the city, and SHALL put the suburb and other growth points beyond this belt.
 
-#### Scenario: Дома у замка
-- **WHEN** построен город с замком
-- **THEN** ни один дом не стоит к стене замка ближе ширины пояса, а дорога к воротам замка есть
+#### Scenario: Houses by the castle
+- **WHEN** a city with a castle is built
+- **THEN** no house stands closer to the castle wall than the width of the belt, and there is a road to the castle gate
 
-### Requirement: Стена у реки
-Система SHALL вести городскую стену к реке по прямой и ставить на берегах две башни друг против друга. Реку не шире 42 м стена SHALL переходить, а на более широкой SHALL оставаться проход между башнями.
+### Requirement: Wall by a river
+The system SHALL run the city wall to a river in a straight line and put two towers on the banks facing each other. The wall SHALL cross a river no wider than 42 m, and on a wider one a passage SHALL remain between the towers.
 
-#### Scenario: Ручей через город
-- **WHEN** ручей пересекает обнесённый стеной город
-- **THEN** на входе и на выходе ручья стена не прерывается и нигде не кончается в воде
+#### Scenario: Stream through the city
+- **WHEN** a stream crosses a walled city
+- **THEN** where the stream enters and leaves, the wall is unbroken and nowhere ends in water
 
-#### Scenario: Широкая река
-- **WHEN** город стоит на обоих берегах реки шириной 65 м
-- **THEN** стены обоих берегов кончаются башнями, стоящими напротив друг друга
+#### Scenario: Wide river
+- **WHEN** the city stands on both banks of a river 65 m wide
+- **THEN** the walls of both banks end in towers standing opposite each other
 
-#### Scenario: Устье
-- **WHEN** река впадает в море внутри города
-- **THEN** у моря стены через реку нет
+#### Scenario: River mouth
+- **WHEN** a river flows into the sea inside the city
+- **THEN** there is no wall across the river at the sea
 
-### Requirement: Башни через равные промежутки
-Система SHALL ставить башни городской стены на её концах и острых углах, а между ними, воротами и берегами делить стену на равные промежутки.
+### Requirement: Towers at equal intervals
+The system SHALL put the towers of the city wall at its ends and sharp corners, and divide the wall between them, the gates and the shores into equal intervals.
 
-#### Scenario: Длинная прямая стена
-- **WHEN** между воротами и углом 150 м стены
-- **THEN** башни на ней стоят на одинаковом расстоянии друг от друга
+#### Scenario: Long straight wall
+- **WHEN** there are 150 m of wall between a gate and a corner
+- **THEN** the towers on it stand at the same distance from each other
 
-### Requirement: Каналы внутри города
-Задание SHALL принимать до 16 каналов `canals` с линией и шириной от 5 до 60 метров на любой земле. Канал MUST NOT останавливать рост города: участок между каналами застраивается, если город до него дорос. Конец канала рядом с другой водой SHALL дотягиваться до неё.
+### Requirement: Canals inside the city
+The brief SHALL accept up to 16 canals `canals`, each with a line and a width from 5 to 60 metres, on any land. A canal MUST NOT stop the growth of the city: a piece of land between canals is built up if the city has grown to it. The end of a canal near other water SHALL be extended to reach it.
 
-#### Scenario: Острова застроены
-- **WHEN** через середину города проведено несколько каналов
-- **THEN** большая часть островов между ними занята кварталами
+#### Scenario: Islands are built up
+- **WHEN** several canals are run through the middle of the city
+- **THEN** most of the islands between them are taken by built-up blocks
 
-#### Scenario: Без каналов ничего не меняется
-- **WHEN** в задании нет каналов
-- **THEN** план тот же, что и раньше
+#### Scenario: Without canals nothing changes
+- **WHEN** the brief has no canals
+- **THEN** the plan is the same as before
 
-### Requirement: Мосты и набережные каналов
-Вдоль каналов в городе SHALL идти улицы. Мосты через канал SHALL вставать сами: с шагом около 160 метров, а если его пересекают нарисованные главные улицы, около 400. Каждый застроенный остров, до которого можно дотянуть мост через канал, SHALL быть связан с рынком. Мосты, перечисленные в `bridges`, SHALL стоять дополнительно к ним, пока у канала нет пометки `given`; с пометкой SHALL стоять только перечисленные.
+### Requirement: Bridges and quays of canals
+Streets SHALL run along the canals in the city. Bridges over a canal SHALL appear by themselves: about every 160 metres, or about every 400 if drawn main streets cross it. Every built-up island to which a bridge over a canal can be stretched SHALL be connected to the market. Bridges listed in `bridges` SHALL stand in addition to them as long as the canal has no `given` mark; with the mark only the listed ones SHALL stand.
 
-#### Scenario: На остров можно попасть
-- **WHEN** остров застроен и канал не помечен `given`
-- **THEN** от него можно дойти по мостам до рынка
+#### Scenario: An island can be reached
+- **WHEN** an island is built up and the canal is not marked `given`
+- **THEN** the market can be reached from it over bridges
 
-#### Scenario: Мосты по главным улицам
-- **WHEN** канал пересекают нарисованные главные улицы через каждые 200 метров
-- **THEN** других мостов через него нет, если без них не отрезан остров
+#### Scenario: Bridges on main streets
+- **WHEN** drawn main streets cross a canal every 200 metres
+- **THEN** there are no other bridges over it, unless an island would be cut off without them
 
-### Requirement: Свои главные улицы
-Задание SHALL принимать до 40 главных улиц, у каждой линия и ширина. Они MUST быть проложены раньше остальных дорог и связаны с рынком. Вдоль воды улица SHALL идти по берегу, через воду по мосту, через городскую стену через ворота.
+### Requirement: Own main streets
+The brief SHALL accept up to 40 main streets, each with a line and a width. They MUST be laid before the other roads and connected to the market. Along water a street SHALL run on the shore, across water on a bridge, through the city wall by a gate.
 
-#### Scenario: Улицы по карте
-- **WHEN** в задании есть главные улицы
-- **THEN** каждая видна на плане на своём месте, а районы нарезаны по ним
+#### Scenario: Streets from a map
+- **WHEN** the brief has main streets
+- **THEN** each is visible on the plan in its place, and the districts are cut along them
 
-#### Scenario: Неточная обводка у канала
-- **WHEN** линия улицы местами заходит в канал, вдоль которого идёт
-- **THEN** улица идёт по набережной, и вдоль канала нет моста
+#### Scenario: Inexact tracing by a canal
+- **WHEN** the line of a street in places goes into the canal along which it runs
+- **THEN** the street runs on the quay, and there is no bridge along the canal
 
-### Requirement: Граница города
-Задание SHALL принимать до 6 контуров границы. Город MUST занимать землю внутри них и не выходить за них, кроме узкой полосы у воды. Если население не указано, оно SHALL считаться по площади внутри границы.
+### Requirement: City boundary
+The brief SHALL accept up to 6 boundary outlines. The city MUST occupy the land inside them and not go beyond them, except for a narrow strip by the water. If the population is not given, it SHALL be counted from the area inside the boundary.
 
-#### Scenario: Граница по карте
-- **WHEN** в задании есть граница и нет населения
-- **THEN** площадь города близка к площади контура, а население ей соответствует
+#### Scenario: Boundary from a map
+- **WHEN** the brief has a boundary and no population
+- **THEN** the area of the city is close to the area of the outline, and the population matches it
 
-#### Scenario: Рынок за границей
-- **WHEN** рынок закреплён вне контура
-- **THEN** в отчёте сказано, что он стоит вне границы
+#### Scenario: Market outside the boundary
+- **WHEN** the market is pinned outside the outline
+- **THEN** the report says that it stands outside the boundary
 
-### Requirement: Свои площади
-Задание SHALL принимать до 8 площадей, каждая задана контуром. Площадь MUST лежать на суше внутри города, дома и улочки на неё не заходят. Площадь, внутри которой стоит рынок, SHALL быть рыночной.
+### Requirement: Own squares
+The brief SHALL accept up to 8 squares, each given by an outline. A square MUST lie on dry land inside the city, and houses and lanes do not enter it. The square inside which the market stands SHALL be the market square.
 
-#### Scenario: Вытянутая площадь
-- **WHEN** в задании есть длинный контур с рынком внутри
-- **THEN** рыночная площадь повторяет его форму, и на ней нет домов
+#### Scenario: Elongated square
+- **WHEN** the brief has a long outline with the market inside
+- **THEN** the market square repeats its shape, and there are no houses on it
 
-#### Scenario: Площадь вне города
-- **WHEN** контур лежит вне границы города
-- **THEN** площади на плане нет, и в отчёте сказано почему
+#### Scenario: Square outside the city
+- **WHEN** the outline lies outside the city boundary
+- **THEN** there is no such square on the plan, and the report says why
 
-### Requirement: Места зданий
-Задание SHALL принимать до 16 зданий с местом, размером, поворотом, именем и номером модели. Под зданием MUST не быть домов, дорог, воды и стен. Здание вне площадей SHALL получить двор с подъездом.
+### Requirement: Places of buildings
+The brief SHALL accept up to 16 buildings with a place, size, rotation, name and model number. Under a building there MUST be no houses, roads, water or walls. A building outside the squares SHALL get a yard with an access way.
 
-#### Scenario: Два дворца на площади
-- **WHEN** два здания стоят на концах площади
-- **THEN** оба места свободны, а здания смотрят на середину площади
+#### Scenario: Two palaces on a square
+- **WHEN** two buildings stand at the ends of a square
+- **THEN** both places are free, and the buildings face the middle of the square
 
-#### Scenario: Здание в воде
-- **WHEN** рядом с названным местом нет свободной земли
-- **THEN** здания на плане нет, и в отчёте сказано почему
+#### Scenario: Building in water
+- **WHEN** there is no free land near the named place
+- **THEN** the building is not on the plan, and the report says why
 
-### Requirement: Зелень на плане
-Задание SHALL принимать до 24 контуров зелени: парк, луг или кладбище, с именем или без. На зелени MUST не быть домов и дворов. Площади, здания, замок, стены и дороги SHALL вырезать из неё своё место. Население города SHALL не зависеть от площади зелени, если его задали числом.
+### Requirement: Greenery on the plan
+The brief SHALL accept up to 24 outlines of greenery: park, meadow or cemetery, with or without a name. On greenery there MUST be no houses or yards. Squares, buildings, the castle, walls and roads SHALL cut their place out of it. The population of the city SHALL not depend on the area of greenery if it was given as a number.
 
-#### Scenario: Парк у площади
-- **WHEN** контур парка обведён грубо и заходит на площадь и главную улицу
-- **THEN** площадь и улица целы, остальное занимает парк, и в нём нет домов
+#### Scenario: Park by a square
+- **WHEN** the outline of a park is drawn roughly and runs into a square and a main street
+- **THEN** the square and the street are intact, the park takes the rest, and there are no houses in it
 
-#### Scenario: Парку нет места
-- **WHEN** контур лежит в воде
-- **THEN** парка на плане нет, и в отчёте сказано почему
+#### Scenario: No room for the park
+- **WHEN** the outline lies in water
+- **THEN** there is no park on the plan, and the report says why
 
-### Requirement: Пруды на плане
-Задание SHALL принимать до 24 прудов. Дома MUST не стоять в пруду, дороги плана SHALL его обходить.
+### Requirement: Ponds on the plan
+The brief SHALL accept up to 24 ponds. Houses MUST not stand in a pond, and the roads of the plan SHALL go around it.
 
-#### Scenario: Пруд в парке
-- **WHEN** внутри парка задан пруд
-- **THEN** он виден на плане, а вокруг остаётся парк
+#### Scenario: Pond in a park
+- **WHEN** a pond is set inside a park
+- **THEN** it is visible on the plan, and the park remains around it
 
-### Requirement: Болота на плане
-Задание SHALL принимать до 12 контуров болота любого размера. В болоте MUST не быть домов, предместий и полей. Граница города, площади, здания, парки и обязательные места SHALL вырезать из болота своё место. Земля болота SHALL быть низкой и ровной, с озерцами в стороне от дорог.
+### Requirement: Marshes on the plan
+The brief SHALL accept up to 12 marsh outlines of any size. In a marsh there MUST be no houses, suburbs or fields. The city boundary, squares, buildings, parks and mandatory places SHALL cut their place out of the marsh. The land of a marsh SHALL be low and flat, with small lakes away from the roads.
 
-#### Scenario: Болото обведено поверх города
-- **WHEN** контур болота заходит на город с нарисованной границей
-- **THEN** город цел, а болото начинается за его стеной
+#### Scenario: Marsh outlined over the city
+- **WHEN** the outline of a marsh runs into a city with a drawn boundary
+- **THEN** the city is intact, and the marsh begins beyond its wall
 
-#### Scenario: Болоту нет места
-- **WHEN** контур целиком лежит в воде или в городе
-- **THEN** болота на плане нет, и в отчёте сказано почему
+#### Scenario: No room for the marsh
+- **WHEN** the outline lies entirely in water or in the city
+- **THEN** there is no marsh on the plan, and the report says why
 
-### Requirement: Дамба через болото
-Всякий отрезок главной дороги внутри болота SHALL быть дамбой. План SHALL показывать дамбы, а сведения о нём SHALL называть их длину.
+### Requirement: Causeway across a marsh
+Every segment of a main road inside a marsh SHALL be a causeway. The plan SHALL show the causeways, and the information about it SHALL state their length.
 
-#### Scenario: Тракт к воротам
-- **WHEN** дорога от края карты к воротам идёт через болото
-- **THEN** в болоте она лежит на дамбе, а на твёрдой земле остаётся обычной дорогой
+#### Scenario: Highway to the gate
+- **WHEN** a road from the edge of the map to the gate goes through a marsh
+- **THEN** in the marsh it lies on a causeway, and on firm land it remains an ordinary road
 
-### Requirement: Причальный берег
-Задание SHALL принимать до 12 линий причального берега `wharves`. Вдоль каждой система SHALL ставить причалы от ближайшего берега в воду, с промежутками, не пересекая друг друга, мосты, устья каналов, пристани и волноломы. Линия без подходящего берега SHALL давать замечание.
+### Requirement: Wharf line
+The brief SHALL accept up to 12 wharf lines `wharves`. Along each one the system SHALL put jetties from the nearest shore into the water, with gaps, not crossing each other, bridges, canal mouths, landings or breakwaters. A line without a suitable shore SHALL give a note.
 
-#### Scenario: Берег по карте
-- **WHEN** линия проведена вдоль берега в 20 м от воды
-- **THEN** причалы стоят по всей её длине, начинаются на суше и кончаются в воде
+#### Scenario: Shore from a map
+- **WHEN** a line is drawn along the shore 20 m from the water
+- **THEN** jetties stand along its whole length, start on land and end in water
 
-#### Scenario: Линия далеко от воды
-- **WHEN** в 60 м от линии нет берега
-- **THEN** план говорит, что причалам там нет места
+#### Scenario: Line far from water
+- **WHEN** there is no shore within 60 m of the line
+- **THEN** the plan says that there is no room for jetties there
 
-### Requirement: Волнолом
-Задание SHALL принимать до 6 волноломов `moles` с линией и шириной. Волнолом SHALL лежать в воде; концы, выходящие на сушу, SHALL обрезаться у берега. Волнолом на суше SHALL давать замечание.
+### Requirement: Breakwater
+The brief SHALL accept up to 6 breakwaters `moles` with a line and a width. A breakwater SHALL lie in water; ends that come out on land SHALL be cut off at the shore. A breakwater on land SHALL give a note.
 
-#### Scenario: Отдельно от берега
-- **WHEN** линия целиком в море
-- **THEN** волнолом повторяет её и с берегом не связан
+#### Scenario: Apart from the shore
+- **WHEN** the line is entirely in the sea
+- **THEN** the breakwater follows it and is not connected to the shore
 
-### Requirement: Нарисованный паром
-Задание SHALL принимать до 4 паромов `ferries` из двух точек. Концы SHALL сдвигаться к ближайшему берегу, к каждому SHALL вести дорога. Если паром соединяет часть города за водой с главной, система SHALL NOT искать другую переправу. Если за водой никто не живёт, дорога от дальней пристани SHALL идти к краю карты.
+### Requirement: Drawn ferry
+The brief SHALL accept up to 4 ferries `ferries` of two points. The ends SHALL be moved to the nearest shore, and a road SHALL lead to each. If a ferry connects a part of the city across the water with the main one, the system SHALL NOT look for another crossing. If nobody lives across the water, the road from the far landing SHALL go to the edge of the map.
 
-#### Scenario: Паром на своём месте
-- **WHEN** посад за рекой связан нарисованным паромом
-- **THEN** в плане один паром, и он идёт между нарисованными точками
+#### Scenario: Ferry in its place
+- **WHEN** a suburb across the river is connected by a drawn ferry
+- **THEN** the plan has one ferry, and it goes between the drawn points
 
-#### Scenario: Пустой берег
-- **WHEN** паром нарисован к берегу, где нет частей города
-- **THEN** от дальней пристани дорога уходит к краю карты
+#### Scenario: Empty shore
+- **WHEN** a ferry is drawn to a shore where there are no parts of the city
+- **THEN** a road leaves the far landing for the edge of the map
 
-#### Scenario: Оба конца на одном берегу
-- **WHEN** между точками нет воды
-- **THEN** план говорит, что парому там не пройти
+#### Scenario: Both ends on one shore
+- **WHEN** there is no water between the points
+- **THEN** the plan says that a ferry cannot go there
 
-### Requirement: Шаг и названия мостов в задании
-Настройка `spans` от 60 до 800 метров SHALL заменять обычный шаг мостов через каналы. У моста из `bridges` MAY быть название до 60 знаков, оно SHALL быть подписано на плане.
+### Requirement: Spacing and names of bridges in the brief
+The setting `spans` from 60 to 800 metres SHALL replace the usual spacing of bridges over canals. A bridge from `bridges` MAY have a name of up to 60 characters, and it SHALL be labelled on the plan.
 
-#### Scenario: Свой шаг
-- **WHEN** в задании `spans` равен 100
-- **THEN** мостов больше, чем без него
+#### Scenario: Own spacing
+- **WHEN** `spans` in the brief is 100
+- **THEN** there are more bridges than without it
 
 ### Requirement: Port works
 The plan SHALL lay embankments along drawn shores, shipyards on even dry shore near their point, forts on land or in water and harbour chains between two points. Houses and roads SHALL keep off shipyards and forts, and a road SHALL lead to each of them that stands on land. A work without a place SHALL be reported with its reason.
@@ -358,173 +358,173 @@ The plan SHALL lay embankments along drawn shores, shipyards on even dry shore n
 - **WHEN** a brief names none of these works
 - **THEN** its plan is the same as before
 
-### Requirement: Вид здания
-Здание плана без своей модели SHALL иметь вид: заданный в условиях или выбранный по названию и размеру. Вид «Пустое место» SHALL оставлять участок свободным.
+### Requirement: Kind of a building
+A building of the plan without its own model SHALL have a kind: the one given in the conditions, or one chosen by name and size. The kind “Empty plot” SHALL leave the plot free.
 
-#### Scenario: Вид по названию
-- **WHEN** в условиях есть здание «Королевский дворец» без модели и без вида
-- **THEN** оно становится дворцом
+#### Scenario: Kind by name
+- **WHEN** the conditions have a building “Royal Palace” without a model and without a kind
+- **THEN** it becomes a palace
 
-### Requirement: Порт большого города
-Приморский город с гаванью и условием `works` SHALL сам получить набережную у гавани от 6 000 жителей и верфь на краю города от 10 000. Если места нет, их SHALL не быть без сообщения об ошибке. Без условия план MUST остаться прежним.
+### Requirement: Port of a large city
+A seaside city with a harbour and the `works` condition SHALL get by itself a quay at the harbour from 6,000 inhabitants and a shipyard at the edge of the city from 10,000. If there is no room, they SHALL be absent without an error message. Without the condition the plan MUST remain as before.
 
-#### Scenario: Новый порт
-- **WHEN** строят приморский город на 10 000 жителей с гаванью и условием `works`
-- **THEN** вдоль берега у гавани лежит набережная, а на краю города стоит верфь
+#### Scenario: New port
+- **WHEN** a seaside city of 10,000 inhabitants with a harbour and the `works` condition is built
+- **THEN** a quay lies along the shore at the harbour, and a shipyard stands at the edge of the city
 
-### Requirement: Стена у верфи
-Городская стена SHALL расступаться у верфи, и ни стена, ни башня MUST не стоять на её месте.
+### Requirement: Wall at the shipyard
+The city wall SHALL part at a shipyard, and the wall and its towers MUST not stand on its place.
 
-#### Scenario: Стена вдоль берега
-- **WHEN** город обнесён стеной и со стороны моря, а на берегу есть верфь
-- **THEN** у верфи в стене проём с башнями по сторонам
+#### Scenario: Wall along the shore
+- **WHEN** the city is walled on the sea side too, and there is a shipyard on the shore
+- **THEN** at the shipyard there is an opening in the wall with towers on its sides
 
-### Requirement: Монастырь большого города
-Город с условием `works` SHALL сам получить монастырь от 5 000 жителей и второй от 15 000, а при монастырской слободе от 3 000. Если ровного места нет, его SHALL не быть без сообщения об ошибке. Без условия план MUST остаться прежним.
+### Requirement: Monastery of a large city
+A city with the `works` condition SHALL get by itself a monastery from 5,000 inhabitants and a second one from 15,000, and with a monastery suburb from 3,000. If there is no level ground, it SHALL be absent without an error message. Without the condition the plan MUST remain as before.
 
-#### Scenario: Новый город
-- **WHEN** строят город на 8 000 жителей на равнине с условием `works`
-- **THEN** в стороне от рынка стоит монастырь на своём участке
+#### Scenario: New city
+- **WHEN** a city of 8,000 inhabitants is built on a plain with the `works` condition
+- **THEN** a monastery stands on its own plot away from the market
 
-### Requirement: Участок монастыря
-Дома и дороги MUST не заходить на участок монастыря. К его воротам SHALL вести дорога, и он MAY стоять за пределами города.
+### Requirement: Monastery plot
+Houses and roads MUST not enter the monastery plot. A road SHALL lead to its gate, and it MAY stand outside the city.
 
-#### Scenario: Монастырь за стенами
-- **WHEN** монастырь ставят в поле за городом
-- **THEN** он остаётся на месте, а к воротам подходит дорога
+#### Scenario: Monastery beyond the walls
+- **WHEN** a monastery is put in a field outside the city
+- **THEN** it stays in place, and a road comes to its gate
 
-### Requirement: Рвы у стен и замка
-План SHALL прокладывать ров вдоль стен города, вокруг замка или и там и там по условию `moats`. Ров MUST не подходить к башням, стенам, открытой воде и зданиям. Без условия и без `works` план MUST остаться прежним.
+### Requirement: Moats at walls and castle
+The plan SHALL lay a moat along the city walls, around the castle, or both, according to the `moats` condition. A moat MUST not come up to towers, walls, open water or buildings. Without the condition and without `works` the plan MUST remain as before.
 
-#### Scenario: Ров вокруг города
-- **WHEN** строят город на 8 000 жителей со стенами и условием `moats: all`
-- **THEN** вдоль стен и вокруг замка идёт ров, и ни одно здание в него не попадает
+#### Scenario: Moat around the city
+- **WHEN** a city of 8,000 inhabitants is built with walls and the condition `moats: all`
+- **THEN** a moat runs along the walls and around the castle, and no building falls into it
 
-### Requirement: Мосты через ров
-Главная дорога SHALL пересекать ров мостом, который начинается снаружи. Где мост не помещается, ров SHALL прерываться, а дорога MUST оставаться на земле.
+### Requirement: Bridges over the moat
+A main road SHALL cross a moat by a bridge that starts outside. Where a bridge does not fit, the moat SHALL be interrupted, and the road MUST stay on the ground.
 
-#### Scenario: Ворота со рвом
-- **WHEN** дорога выходит из ворот через ров
-- **THEN** перед воротами стоит мост, а под ним проходит ров
+#### Scenario: Gate with a moat
+- **WHEN** a road leaves a gate across a moat
+- **THEN** a bridge stands before the gate, and the moat passes under it
 
-### Requirement: Казармы и арсенал города
-Город с условием `works` и со стенами или замком SHALL сам получить казармы от 4 000 жителей и арсенал от 9 000. Если ровного места нет, их SHALL не быть без сообщения об ошибке.
+### Requirement: Barracks and arsenal of the city
+A city with the `works` condition and with walls or a castle SHALL get by itself barracks from 4,000 inhabitants and an arsenal from 9,000. If there is no level ground, they SHALL be absent without an error message.
 
-#### Scenario: Большой город
-- **WHEN** строят город на 16 000 жителей на равнине с условием `works`
-- **THEN** на плане есть казармы с плацем и арсенал
+#### Scenario: Large city
+- **WHEN** a city of 16,000 inhabitants is built on a plain with the `works` condition
+- **THEN** the plan has barracks with a parade yard and an arsenal
 
-### Requirement: Торговые здания города
-Город с условием `works` SHALL сам получить дом гильдии от 5 000 жителей, крытый рынок от 6 000, таможню от 7 000 и зернохранилище от 8 000. Рынок и гильдии SHALL стоять у главной площади, таможня у гавани или у дороги к воротам. Если места нет, здания SHALL не быть без сообщения об ошибке.
+### Requirement: Trade buildings of the city
+A city with the `works` condition SHALL get by itself a guild hall from 5,000 inhabitants, a covered market from 6,000, a customs house from 7,000 and a granary from 8,000. The market and the guilds SHALL stand at the main square, the customs house at the harbour or on the road to the gate. If there is no room, a building SHALL be absent without an error message.
 
-#### Scenario: Город у брода
-- **WHEN** строят город на 8 000 жителей у реки с условием `works`
-- **THEN** у площади стоят крытый рынок и дом гильдии, у причалов таможня
+#### Scenario: City at a ford
+- **WHEN** a city of 8,000 inhabitants is built by a river with the `works` condition
+- **THEN** a covered market and a guild hall stand at the square, and a customs house at the jetties
 
-### Requirement: Водяные мельницы
-Мельница SHALL вставать на ближайший пологий берег реки или канала шириной от 7 м, и к ней SHALL вести дорога. Дома и дороги MUST не заходить на её участок. Город с условием `works` на реке SHALL получить мельницу от 2 500 жителей, две от 8 000 и три от 20 000.
+### Requirement: Water mills
+A mill SHALL stand on the nearest gentle bank of a river or canal at least 7 m wide, and a road SHALL lead to it. Houses and roads MUST not enter its plot. A city with the `works` condition on a river SHALL get one mill from 2,500 inhabitants, two from 8,000 and three from 20,000.
 
-#### Scenario: Мельница по точке
-- **WHEN** в условиях задана точка мельницы недалеко от реки
-- **THEN** она стоит на ближайшем свободном берегу колесом к воде
+#### Scenario: Mill at a point
+- **WHEN** the conditions give a point for a mill not far from a river
+- **THEN** it stands on the nearest free bank with its wheel to the water
 
-#### Scenario: Нет реки
-- **WHEN** рядом с точкой нет подходящего берега
-- **THEN** план говорит, что мельницу поставить негде
+#### Scenario: No river
+- **WHEN** there is no suitable bank near the point
+- **THEN** the plan says that there is nowhere to put the mill
 
-### Requirement: Земля за воротами
-Условие `outskirts` SHALL говорить, что стоит за воротами: ничего, постоялые дворы, лачуги или то и другое. Без него город с условием `works` SHALL получить дворы от 3 000 жителей и лачуги от 4 500. Они MUST стоять вне стены и не заходить на дороги, дома и друг на друга.
+### Requirement: Land outside the gates
+The `outskirts` condition SHALL say what stands outside the gates: nothing, inns, shacks or both. Without it a city with the `works` condition SHALL get inns from 3,000 inhabitants and shacks from 4,500. They MUST stand outside the wall and not overlap roads, houses or each other.
 
-#### Scenario: Город со стеной
-- **WHEN** строят город на 8 000 жителей с условием `works`
-- **THEN** у дорог перед воротами стоят постоялые дворы, а в стороне от дорог лачуги
+#### Scenario: Walled city
+- **WHEN** a city of 8,000 inhabitants is built with the `works` condition
+- **THEN** inns stand by the roads before the gates, and shacks away from the roads
 
-#### Scenario: Чистое поле
-- **WHEN** выбрано `none`
-- **THEN** за воротами нет ни дворов, ни лачуг
+#### Scenario: Open field
+- **WHEN** `none` is chosen
+- **THEN** there are neither inns nor shacks outside the gates
 
-### Requirement: Лепрозорий
-Город с условием `works` от 6 000 жителей SHALL получить лепрозорий у дороги в стороне от города. Он MUST не стоять внутри города.
+### Requirement: Leper house
+A city with the `works` condition from 6,000 inhabitants SHALL get a leper house by a road away from the city. It MUST not stand inside the city.
 
-#### Scenario: Город у брода
-- **WHEN** строят город на 8 000 жителей
-- **THEN** один лепрозорий стоит за границей города недалеко от дороги
+#### Scenario: City at a ford
+- **WHEN** a city of 8,000 inhabitants is built
+- **THEN** one leper house stands beyond the city boundary not far from a road
 
-### Requirement: Каменоломня
-Каменоломня SHALL занимать сухую свободную землю 78 на 62 м не дальше 90 м от указанной точки, и к ней SHALL вести дорога. Город с условием `works` от 7 000 жителей SHALL получить её сам, вне города. Дома, стены и чужие дороги MUST не заходить на её участок.
+### Requirement: Quarry
+A quarry SHALL occupy dry free land of 78 by 62 m no farther than 90 m from the given point, and a road SHALL lead to it. A city with the `works` condition from 7,000 inhabitants SHALL get it by itself, outside the city. Houses, walls and roads to other places MUST not enter its plot.
 
-#### Scenario: Каменоломня по точке
-- **WHEN** в условиях задана точка на свободной земле
-- **THEN** каменоломня стоит рядом с ней, а к ней приходит дорога
+#### Scenario: Quarry at a point
+- **WHEN** the conditions give a point on free land
+- **THEN** the quarry stands near it, and a road comes to it
 
-#### Scenario: Точка в воде
-- **WHEN** рядом с точкой нет сухой земли
-- **THEN** план говорит, что места нет
+#### Scenario: Point in water
+- **WHEN** there is no dry land near the point
+- **THEN** the plan says that there is no room
 
-### Requirement: Рвы без разрывов
-Рвы города и замка SHALL составлять одно целое: каждый конец рва SHALL упираться в другой ров, в реку или в стену, под которой ров продолжается.
+### Requirement: Moats without breaks
+The moats of the city and the castle SHALL form one whole: each end of a moat SHALL run into another moat, into a river or into a wall under which the moat continues.
 
-#### Scenario: Замок у городской стены
-- **WHEN** у города есть рвы у стен и вокруг замка
-- **THEN** концы наружного рва лежат на рве замка или у реки
+#### Scenario: Castle at the city wall
+- **WHEN** a city has moats at the walls and around the castle
+- **THEN** the ends of the outer moat lie on the castle moat or at the river
 
-### Requirement: Герб города
-План SHALL иметь герб: поле, второй цвет, деление щита, фигуру и её цвет. Герб SHALL следовать из seed и места города, а части, указанные в задании, SHALL сохраняться.
+### Requirement: Coat of arms of the city
+The plan SHALL have a coat of arms: a field, a second colour, a division of the shield, a charge and its colour. The arms SHALL follow from the seed and the site of the city, and the parts given in the brief SHALL be kept.
 
-#### Scenario: Повтор
-- **WHEN** одно задание строится дважды
-- **THEN** герб одинаков
+#### Scenario: Repeat
+- **WHEN** one brief is built twice
+- **THEN** the arms are the same
 
-#### Scenario: Читаемость
-- **WHEN** герб выбран программой
-- **THEN** фигура и поле не бывают оба металлами или оба красками
+#### Scenario: Readability
+- **WHEN** the arms are chosen by the program
+- **THEN** the charge and the field are never both metals or both colours
 
-#### Scenario: Неизвестная фигура
-- **WHEN** в задании указана фигура, которой нет
-- **THEN** план не строится, а причина называет поле `arms.charge`
+#### Scenario: Unknown charge
+- **WHEN** the brief names a charge that does not exist
+- **THEN** no plan is built, and the reason names the field `arms.charge`
 
-### Requirement: Ровные поля
-Поля SHALL иметь почти прямые стороны, если этому не мешают вода, дороги и соседние поля.
+### Requirement: Even fields
+Fields SHALL have almost straight sides unless water, roads and neighbouring fields prevent it.
 
-#### Scenario: Поля у города
-- **WHEN** построен город с полями
-- **THEN** у половины полей не больше семи углов
+#### Scenario: Fields by the city
+- **WHEN** a city with fields is built
+- **THEN** half of the fields have no more than seven corners
 
-### Requirement: Тропинки к лачугам
-Лачуги SHALL стоять вдоль общей тропы, от которой ведут тропинки к каждой двери и к ближайшей дороге.
+### Requirement: Paths to the shacks
+Shacks SHALL stand along a common path, from which footpaths lead to every door and to the nearest road.
 
-#### Scenario: Лачуги за воротами
-- **WHEN** у города есть лачуги
-- **THEN** к двери каждой из них подходит тропинка
+#### Scenario: Shacks outside the gates
+- **WHEN** the city has shacks
+- **THEN** a footpath comes to the door of each of them
 
-### Requirement: Дорога до места
-Дорога к карьеру SHALL заканчиваться в его дворе, не доходя до ямы; дорога к форту, верфи и монастырю SHALL доходить до входа.
+### Requirement: Road to a place
+The road to a quarry SHALL end in its yard without reaching the pit; the road to a fort, a shipyard and a monastery SHALL reach the entrance.
 
-#### Scenario: Карьер
-- **WHEN** у города есть карьер
-- **THEN** конец дороги лежит внутри двора карьера
+#### Scenario: Quarry
+- **WHEN** the city has a quarry
+- **THEN** the end of the road lies inside the quarry yard
 
-### Requirement: Прямой проезд через ворота
-Дорога SHALL проходить городские ворота поперёк стены. Если она подходит под острым углом, она SHALL плавно повернуть перед воротами и вернуться на свой путь, а примыкающие улицы SHALL остаться соединены с ней. Если рядом нет места для поворота, дорога SHALL остаться прежней.
+### Requirement: Straight passage through a gate
+A road SHALL pass the city gate square to the wall. If it approaches at a sharp angle, it SHALL turn smoothly before the gate and return to its course, and the adjoining streets SHALL stay connected to it. If there is no room nearby for the turn, the road SHALL remain as before.
 
-#### Scenario: Дорога подходит к стене наискосок
-- **WHEN** угол между дорогой и стеной острый, а вокруг ворот свободно
-- **THEN** дорога в проезде перпендикулярна стене и не задевает башни ворот
+#### Scenario: Road comes to the wall at a slant
+- **WHEN** the angle between the road and the wall is sharp, and there is free space around the gate
+- **THEN** the road in the passage is perpendicular to the wall and does not touch the gate towers
 
-### Requirement: Переулки у стены
-Переулки и малые улицы SHALL NOT проходить сквозь стены и башни вне ворот. Переулок, который упирается в стену, SHALL кончаться у неё, а переулок, который её только касается, SHALL идти вдоль.
+### Requirement: Lanes at the wall
+Lanes and small streets SHALL NOT pass through walls and towers outside gates. A lane that runs into a wall SHALL end at it, and a lane that only touches it SHALL run alongside.
 
-#### Scenario: Переулок пересекает стену
-- **WHEN** линия переулка пересекает стену вне ворот
-- **THEN** в сцене он кончается у стены с обеих сторон, а куски короче 9 м пропадают
+#### Scenario: Lane crosses the wall
+- **WHEN** the line of a lane crosses the wall outside a gate
+- **THEN** in the scene it ends at the wall on both sides, and pieces shorter than 9 m disappear
 
-### Requirement: Имена кварталов и улиц
-Каждый квартал плана SHALL иметь имя, которое в городе не повторяется. Главные улицы и достаточно длинные улицы и переулки SHALL иметь неповторимые имена. Имя SHALL следовать из места: моста, рынка, замка, большого здания, берега, прежней стены или занятия жителей. Один и тот же план MUST давать одни и те же имена.
+### Requirement: Names of districts and streets
+Every district of the plan SHALL have a name that is not repeated in the city. Main streets and sufficiently long streets and lanes SHALL have unique names. A name SHALL follow from the place: a bridge, the market, the castle, a great building, a shore, the former wall or the occupation of the inhabitants. The same plan MUST give the same names.
 
-#### Scenario: Улица к замку
-- **WHEN** в городе есть замок с дорогой
-- **THEN** эта дорога называется Замковой улицей
+#### Scenario: Street to the castle
+- **WHEN** the city has a castle with a road
+- **THEN** this road is called Castle Street
 
-#### Scenario: Старая карта
-- **WHEN** пользователь открывает карту, сохранённую до появления имён
-- **THEN** город открывается, а улицы остаются без подписей
+#### Scenario: Old map
+- **WHEN** a user opens a map saved before names appeared
+- **THEN** the city opens, and the streets stay without labels

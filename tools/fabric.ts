@@ -11,6 +11,6 @@ let bad = 0
 for (const { name, brief } of list) for (let k = 0; k < Number(count); k++) {
   const seed = Number(first) + k, people = [1200, 3500, 9000, 24000][k % 4]!, p = buildPlan(readBrief({ ...(what === 'towns' ? {} : { population: people, epochs: 1 + (k % 3) }), ...brief, ...extra, seed })), t = performance.now(), w = weave(p), ms = performance.now() - t, f = flaws(p, w)
   bad += f.length
-  console.log(`${name} ${seed}: ${p.brief.population} чел., домов ${w.facts.houses}, по ${w.facts.people.toFixed(1)}, застроено ${(w.facts.built * 100).toFixed(0)}%, дом ${w.facts.size.toFixed(0)} м², ${ms.toFixed(0)} мс${f.length ? `\n   ${f.slice(0, 6).join('\n   ')}` : ''}`)
+  console.log(`${name} ${seed}: ${p.brief.population} people, houses ${w.facts.houses}, ${w.facts.people.toFixed(1)} in each, built up ${(w.facts.built * 100).toFixed(0)}%, a house ${w.facts.size.toFixed(0)} m², ${ms.toFixed(0)} ms${f.length ? `\n   ${f.slice(0, 6).join('\n   ')}` : ''}`)
 }
-console.log(`Замечаний: ${bad}`)
+console.log(`Issues: ${bad}`)

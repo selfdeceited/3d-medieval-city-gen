@@ -2,100 +2,100 @@
 
 ## Purpose
 
-Описывает процедурные 3D-модели жилых домов и достопримечательностей, которые строятся по контурам зданий с карты.
+Describes the procedural 3D models of dwelling houses and landmarks that are built from the outlines of buildings on the map.
 
 ## Requirements
 
-### Requirement: Соответствие плану
-Система SHALL строить каждое здание точно по его контуру на карте, без пропусков и без лишних зданий.
+### Requirement: Correspondence to the plan
+The system SHALL build every building exactly by its outline on the map, with no omissions and no extra buildings.
 
-#### Scenario: Полный город
-- **WHEN** в экспорте 480 зданий
-- **THEN** в сцене 480 зданий, и основание каждого совпадает с контуром на карте
+#### Scenario: A full city
+- **WHEN** an export has 480 buildings
+- **THEN** the scene has 480 buildings, and the base of each matches the outline on the map
 
-### Requirement: Правдоподобное разнообразие
-Система SHALL варьировать этажность, крышу, цвет и детали зданий, учитывая площадь и расположение: у центра дома выше, на окраине ниже.
+### Requirement: Believable variety
+The system SHALL vary the number of floors, the roof, the colour and the details of buildings, taking the area and the location into account: houses are taller by the centre, lower on the outskirts.
 
-#### Scenario: Центр и окраина
-- **WHEN** город построен с настройками по умолчанию
-- **THEN** средняя высота домов у площади больше средней высоты домов предместья
+#### Scenario: Centre and outskirts
+- **WHEN** a city is built with the default settings
+- **THEN** the average height of houses by the square is greater than the average height of houses of the suburb
 
-### Requirement: Повторяемость
-Система SHALL давать один и тот же результат для одинаковых города и настроек.
+### Requirement: Repeatability
+The system SHALL give one and the same result for the same city and settings.
 
-#### Scenario: Повторная загрузка
-- **WHEN** один и тот же файл загружен дважды с одинаковыми настройками
-- **THEN** все здания получают одинаковые модели
+#### Scenario: Loading again
+- **WHEN** one and the same file is loaded twice with the same settings
+- **THEN** all buildings get the same models
 
-### Requirement: Крыши
-Система SHALL поддерживать двускатные, вальмовые, шатровые и плоские крыши и закрывать крышей контур любой формы без дыр.
+### Requirement: Roofs
+The system SHALL support gable, hip, pyramid and flat roofs and close an outline of any shape with a roof without holes.
 
-#### Scenario: Сложный контур
-- **WHEN** контур здания невыпуклый и для него выбрана двускатная крыша
-- **THEN** здание получает замкнутую крышу без щелей и вывернутых граней
+#### Scenario: A complex outline
+- **WHEN** the outline of a building is not convex and a gable roof is chosen for it
+- **THEN** the building gets a closed roof without gaps and inside-out faces
 
-### Requirement: Детали фасада
-Система SHALL добавлять на дома окна, двери, трубы и фахверк, которые можно включать и выключать.
+### Requirement: Facade details
+The system SHALL add to houses windows, doors, chimneys and timber framing, which can be turned on and off.
 
-#### Scenario: Отключение деталей
-- **WHEN** пользователь выключает фахверк
-- **THEN** балки исчезают со всех домов, а остальные детали остаются
+#### Scenario: Turning details off
+- **WHEN** the user turns timber framing off
+- **THEN** the beams disappear from all houses, and the other details remain
 
-### Requirement: Достопримечательности
-Система SHALL строить замок, собор и приходские храмы особыми моделями, которые отличаются от жилых домов силуэтом и высотой.
+### Requirement: Landmarks
+The system SHALL build the castle, the cathedral and the parish churches as special models that differ from dwelling houses in silhouette and height.
 
-#### Scenario: Собор
-- **WHEN** здание имеет роль собора
-- **THEN** его модель имеет башню или шпиль и выше окружающих домов
+#### Scenario: A cathedral
+- **WHEN** a building has the role of the cathedral
+- **THEN** its model has a tower or a spire and is taller than the surrounding houses
 
-### Requirement: Местные материалы и детали
-Система SHALL поддерживать кирпичные дома, арочные и стрельчатые проёмы, резные решётки, ступенчатые и фигурные фронтоны, купола, навесы на плоских крышах, угловые башенки, кованые шпили и изогнутые скаты.
+### Requirement: Local materials and details
+The system SHALL support brick houses, round-arched and pointed openings, carved screens, stepped and shaped gables, domes, awnings on flat roofs, corner turrets, wrought spires and curved roof slopes.
 
-#### Scenario: Кирпичный порт
-- **WHEN** доля кирпичных домов 100% и выбраны ступенчатые фронтоны
-- **THEN** стены домов сложены из кирпича, а торцы под двускатными крышами заканчиваются ступенями
+#### Scenario: A brick port
+- **WHEN** the share of brick houses is 100% and stepped gables are chosen
+- **THEN** the walls of the houses are laid of brick, and the ends under gable roofs finish in steps
 
-#### Scenario: Прежние города
-- **WHEN** новые настройки выключены
-- **THEN** дома выглядят так же, как до их появления
+#### Scenario: Former cities
+- **WHEN** the new settings are off
+- **THEN** the houses look the same as before those settings appeared
 
-### Requirement: Виды храмов
-Система SHALL строить храмы в готическом, купольном виде с колокольней или купольном с минаретами.
+### Requirement: Kinds of churches
+The system SHALL build churches in a Gothic kind, a domed kind with a bell tower or a domed kind with minarets.
 
-#### Scenario: Пустынный город
-- **WHEN** выбран вид храмов с минаретами
-- **THEN** собор и приходские храмы имеют купол и отдельные тонкие башни, а их основание совпадает с контуром на карте
+#### Scenario: A desert city
+- **WHEN** the kind of churches with minarets is chosen
+- **THEN** the cathedral and the parish churches have a dome and separate slender towers, and their base matches the outline on the map
 
-### Requirement: Деревянные дома
-Система SHALL строить срубы и дощатые дома с долей, заданной пользователем, и по выбору добавлять каменный первый этаж, резные наличники, балконы и драконьи головы на коньке.
+### Requirement: Wooden houses
+The system SHALL build log houses and plank houses in the share set by the user, and optionally add a stone ground floor, carved window frames, balconies and dragon heads on the ridge.
 
-#### Scenario: Доля срубов
-- **WHEN** пользователь задаёт долю срубов 100%, а каменных и кирпичных домов 0%
-- **THEN** обычные дома становятся бревенчатыми, а их этажность не меняется
+#### Scenario: Share of log houses
+- **WHEN** the user sets the share of log houses to 100%, and of stone and brick houses to 0%
+- **THEN** ordinary houses become log houses, and their number of floors does not change
 
-### Requirement: Форма свеса крыши
-Система SHALL позволять менять вынос крыши, загнутость углов, покрытие дёрном и камни на крыше.
+### Requirement: Shape of the roof overhang
+The system SHALL allow changing the roof overhang, the upturn of corners, a turf covering and stones on the roof.
 
-#### Scenario: Широкий вынос на узкой улице
-- **WHEN** вынос больше половины зазора между домами
-- **THEN** крыша дома получает меньший вынос и не проходит сквозь соседа
+#### Scenario: A wide overhang on a narrow street
+- **WHEN** the overhang is more than half the gap between houses
+- **THEN** the roof of a house gets a smaller overhang and does not pass through its neighbour
 
-### Requirement: Деревянные и восточные храмы
-Система SHALL строить храмы шатрового вида, ставкирки и пагоды.
+### Requirement: Wooden and eastern temples
+The system SHALL build tented-roof churches, stave churches and pagodas.
 
-#### Scenario: Смена вида храма
-- **WHEN** пользователь выбирает пагоды
-- **THEN** церкви и собор становятся многоярусными, а их места на плане не меняются
+#### Scenario: Changing the kind of temple
+- **WHEN** the user chooses pagodas
+- **THEN** the churches and the cathedral become multi-tiered, and their places on the plan do not change
 
-### Requirement: Свободный проход у дверей
-Ступени у двери SHALL оставлять проход по улице. Если прямая лестница заняла бы слишком много места, она SHALL идти вдоль стены, а при нехватке места и для неё дверь SHALL опускаться к улице.
-#### Scenario: Дом на крутой узкой улочке
-- **WHEN** пол дома заметно выше узкой улицы
-- **THEN** ступени не занимают больше половины её ширины
+### Requirement: Free passage at doors
+Steps at a door SHALL leave a passage along the street. If a straight stair would take up too much room, it SHALL run along the wall, and if there is not enough room for that either, the door SHALL come down to the street.
+#### Scenario: A house on a steep narrow lane
+- **WHEN** the floor of a house is noticeably higher than a narrow street
+- **THEN** the steps take up no more than half of its width
 
-### Requirement: Дом на склоне стоит по улице
-Система SHALL ставить пол дома у улицы не выше двух обычных ступеней над ней, если для этого дом не нужно врыть глубже 2,6 м.
+### Requirement: A house on a slope stands by the street
+The system SHALL put the floor of a house by the street no higher than two ordinary steps above it, if this does not require digging the house in deeper than 2.6 m.
 
-#### Scenario: Гора за домом
-- **WHEN** земля за домом на два метра выше улицы
-- **THEN** к двери ведут одна или две ступени, а задняя стена уходит в землю
+#### Scenario: A hill behind the house
+- **WHEN** the ground behind a house is two metres higher than the street
+- **THEN** one or two steps lead to the door, and the back wall goes into the ground

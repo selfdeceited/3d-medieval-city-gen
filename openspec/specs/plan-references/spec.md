@@ -2,39 +2,39 @@
 
 ## Purpose
 
-Проверяет, что правила генератора дают города, похожие на настоящие, а не только правдоподобные на вид.
+Checks that the rules of the generator give cities that resemble real ones, and are not merely plausible to the eye.
 
 ## Requirements
 
-### Requirement: Города-образцы
-Система SHALL содержать задания по образцу не меньше восьми исторических городов из разных культур и географических условий, взятых не позже XVI века, и в них SHALL быть только сведения о месте и росте, без контуров и координат настоящего города.
+### Requirement: Model cities
+The system SHALL contain briefs modelled on at least eight historical cities from different cultures and geographical conditions, taken no later than the 16th century, and they SHALL hold only information about the site and growth, without outlines or coordinates of the real city.
 
-#### Scenario: Разные условия
-- **WHEN** открыт список образцов
-- **THEN** в нём есть речной, морской, холмистый и оазисный или горный город не меньше чем из четырёх культур
+#### Scenario: Different conditions
+- **WHEN** the list of models is open
+- **THEN** it has a river city, a sea city, a hilly city and an oasis or mountain city from at least four cultures
 
-#### Scenario: Время
-- **WHEN** открыт любой образец
-- **THEN** указано, к какому времени он относится, и это не позже примерно 1600 года
+#### Scenario: Time
+- **WHEN** any model is open
+- **THEN** it states what time it belongs to, and this is no later than about the year 1600
 
-### Requirement: Сверка
-Система SHALL сравнивать планы по образцу с настоящим городом по одним и тем же безразмерным числам и SHALL показывать расхождения наравне со сходством.
+### Requirement: Comparison
+The system SHALL compare plans built from a model with the real city by the same dimensionless numbers and SHALL show differences on a par with similarities.
 
-#### Scenario: Разброс вариантов
-- **WHEN** по образцу построено несколько вариантов
-- **THEN** для каждого числа видно значение города, разброс вариантов и попадает ли город в него
+#### Scenario: Spread of variants
+- **WHEN** several variants are built from a model
+- **THEN** for each number the value of the city, the spread of the variants and whether the city falls within it are visible
 
-#### Scenario: Источник
-- **WHEN** число взято из истории или карты
-- **THEN** у него указан источник и надёжность
+#### Scenario: Source
+- **WHEN** a number is taken from history or a map
+- **THEN** its source and reliability are stated
 
-### Requirement: Слепая проверка
-Система SHALL содержать города, задания которых составлены до первого сравнения и по которым правила не настраивались; результат первого сравнения SHALL быть записан без правок и SHALL сохраняться, даже если город потом заменён.
+### Requirement: Blind check
+The system SHALL contain cities whose briefs were written before the first comparison and for which the rules were not tuned; the result of the first comparison SHALL be recorded without changes and SHALL be kept, even if the city is later replaced.
 
-#### Scenario: Новые города
-- **WHEN** открыта сверка
-- **THEN** у каждой слепой проверки показан её первый результат
+#### Scenario: New cities
+- **WHEN** the comparison is open
+- **THEN** each blind check shows its first result
 
-#### Scenario: Город заменён
-- **WHEN** город убран из образцов
-- **THEN** его первый результат остаётся в записи прежней проверки
+#### Scenario: City replaced
+- **WHEN** a city is removed from the models
+- **THEN** its first result remains in the record of the earlier check

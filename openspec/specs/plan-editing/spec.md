@@ -2,153 +2,153 @@
 
 ## Purpose
 
-Меняет выбранный черновик города по одному месту: переставить, добавить, убрать рынок, гавань, замок, холм или реку, не трогая остального.
+Changes the chosen draft of a city one place at a time: move, add or remove a market, harbour, castle, hill or river without touching the rest.
 
 ## Requirements
 
-### Requirement: Закрепление черновика
-Система SHALL превращать построенный план в задание, где все найденные места записаны явно, и по этому заданию SHALL строиться тот же план.
+### Requirement: Pinning a draft
+The system SHALL turn a built plan into a brief where all the places found are written out explicitly, and the same plan SHALL be built from this brief.
 
-#### Scenario: Тот же город
-- **WHEN** план закреплён и построен заново
-- **THEN** земля, дороги, стены и районы совпадают с исходными
+#### Scenario: The same city
+- **WHEN** a plan is pinned and built again
+- **THEN** the ground, roads, walls and districts match the original ones
 
-### Requirement: Действия над доминантами
-Система SHALL перемещать, добавлять и удалять точки роста, гавани, въезды, замок, холмы и реки закреплённого черновика и менять их свойства; главный рынок SHALL только перемещаться и переименовываться.
+### Requirement: Actions on landmarks
+The system SHALL move, add and remove the growth points, harbours, roads in, castle, hills and rivers of a pinned draft and change their properties; the main market SHALL only be moved and renamed.
 
-#### Scenario: Вторая гавань
-- **WHEN** в черновик с гаванью добавлена ещё одна у другого места берега
-- **THEN** в плане две гавани с причалами, к каждой ведёт дорога, а рынок, замок и въезды стоят на прежних местах
+#### Scenario: A second harbour
+- **WHEN** another harbour is added at a different place of the shore to a draft with a harbour
+- **THEN** the plan has two harbours with jetties, a road leads to each, and the market, castle and roads in stand in their former places
 
-#### Scenario: Второй рынок
-- **WHEN** добавлен рынок
-- **THEN** в этом месте есть рыночная площадь, и вокруг неё растёт часть города
+#### Scenario: A second market
+- **WHEN** a market is added
+- **THEN** there is a market square at this place, and a part of the city grows around it
 
-#### Scenario: Река передвинута
-- **WHEN** сдвинута опорная точка реки
-- **THEN** русло проходит через новое место, а холмы в стороне от него не меняются
+#### Scenario: A river is moved
+- **WHEN** a control point of a river is shifted
+- **THEN** the river bed runs through the new place, and the hills away from it do not change
 
-### Requirement: Отказ от невозможной правки
-Система SHALL отклонять правку, после которой какому-то месту негде стоять, и SHALL называть причину.
+### Requirement: Refusal of an impossible edit
+The system SHALL reject an edit after which some place has nowhere to stand, and SHALL name the reason.
 
-#### Scenario: Замок в воде
-- **WHEN** замок переносят в море
-- **THEN** черновик остаётся прежним и сказано, что там вода
+#### Scenario: A castle in the water
+- **WHEN** the castle is moved into the sea
+- **THEN** the draft stays as it was and it is said that there is water there
 
-### Requirement: Мосты
-Система SHALL давать ставить мост на реке, передвигать, менять ширину и убирать его, как другие доминанты. Правка SHALL отклоняться с причиной, если рядом нет реки, другой мост слишком близко или без моста до какого-то места не добраться.
+### Requirement: Bridges
+The system SHALL let the user put a bridge on a river, move it, change its width and remove it, like other landmarks. An edit SHALL be rejected with a reason if there is no river nearby, another bridge is too close or some place cannot be reached without the bridge.
 
-#### Scenario: Новый мост
-- **WHEN** пользователь ставит мост рядом с рекой
-- **THEN** мост встаёт поперёк реки, и к нему подходят дороги
+#### Scenario: A new bridge
+- **WHEN** the user puts a bridge next to a river
+- **THEN** the bridge stands across the river, and roads lead up to it
 
-#### Scenario: Перенос
-- **WHEN** мост передвинут вдоль реки
-- **THEN** дорога идёт через новое место, а рынок, замок и въезды остаются на своих местах
+#### Scenario: Moving
+- **WHEN** a bridge is moved along the river
+- **THEN** the road goes through the new place, and the market, castle and roads in stay in their places
 
-#### Scenario: Единственный мост
-- **WHEN** убирают мост, без которого не добраться до въезда или части города
-- **THEN** черновик остаётся прежним и сказано, что отрезано
+#### Scenario: The only bridge
+- **WHEN** a bridge is removed without which a road in or a part of the city cannot be reached
+- **THEN** the draft stays as it was and it is said what is cut off
 
-#### Scenario: Река передвинута
-- **WHEN** сдвинута река с заданными мостами
-- **THEN** мосты остаются на ней
+#### Scenario: A river is moved
+- **WHEN** a river with set bridges is shifted
+- **THEN** the bridges stay on it
 
-### Requirement: Правка островов
-Система SHALL давать добавлять остров в море или на реке, передвигать его, менять размер и убирать. Вместе с островом SHALL двигаться всё, что на нём стоит. Правка SHALL отклоняться с причиной, если остров негде поместить или на убираемом острове что-то стоит.
+### Requirement: Editing islands
+The system SHALL let the user add an island in the sea or on a river, move it, change its size and remove it. Everything that stands on the island SHALL move together with it. An edit SHALL be rejected with a reason if there is nowhere to place the island or something stands on the island being removed.
 
-#### Scenario: Остров с замком
-- **WHEN** в море у города добавлен остров и на него перенесён замок
-- **THEN** замок стоит на острове, туда ведёт мост или перевоз, а остальные места не сдвинулись
+#### Scenario: An island with a castle
+- **WHEN** an island is added in the sea by the city and the castle is moved onto it
+- **THEN** the castle stands on the island, a bridge or a ferry crossing leads there, and the other places have not shifted
 
-#### Scenario: Перенос
-- **WHEN** остров с замком передвинут
-- **THEN** замок сдвинулся на столько же и остался на острове
+#### Scenario: Moving
+- **WHEN** an island with a castle is moved
+- **THEN** the castle has shifted by the same distance and stayed on the island
 
-#### Scenario: Занятый остров
-- **WHEN** убирают остров, на котором стоит замок
-- **THEN** черновик остаётся прежним и сказано, что на острове замок
+#### Scenario: An occupied island
+- **WHEN** an island on which the castle stands is removed
+- **THEN** the draft stays as it was and it is said that the castle is on the island
 
-### Requirement: Смена характера района
-Система SHALL позволять задать району черновика характер и вернуть выбранный по месту. Остальные районы SHALL остаться прежними.
+### Requirement: Changing the character of a district
+The system SHALL allow giving a district of a draft a character and returning the one chosen by the place. The other districts SHALL stay as they were.
 
-#### Scenario: Бедный район вместо обычного
-- **WHEN** району задают характер «бедный»
-- **THEN** меняются дома только в нём, а дороги, стены и другие районы стоят на месте
+#### Scenario: A poor district instead of an ordinary one
+- **WHEN** a district is given the character “Poor”
+- **THEN** only the houses in it change, and the roads, walls and other districts stay in place
 
-#### Scenario: Возврат
-- **WHEN** свой характер снимают
-- **THEN** план снова такой же, как до правки
+#### Scenario: Return
+- **WHEN** the district's own character is taken off
+- **THEN** the plan is again the same as before the edit
 
-### Requirement: Своя улица
-Черновик SHALL принимать улицы, проведённые по точкам рукой или командой. Концы в пределах 16 м от улицы SHALL примыкать к ней, дома SHALL вставать вдоль новой улицы и не на ней.
-#### Scenario: Улица через квартал
-- **WHEN** пользователь отмечает точки от одной улочки до другой
-- **THEN** квартал делится на два, а остальной город прежний
-#### Scenario: Препятствие
-- **WHEN** линия пересекает стену, замок или воду
-- **THEN** правка отклоняется с причиной и советом
+### Requirement: Your own street
+A draft SHALL accept streets drawn through points by hand or by command. Ends within 16 m of a street SHALL join it, and houses SHALL stand along the new street and not on it.
+#### Scenario: A street through a district
+- **WHEN** the user marks points from one lane to another
+- **THEN** the district is split in two, and the rest of the city is as before
+#### Scenario: An obstacle
+- **WHEN** the line crosses a wall, a castle or water
+- **THEN** the edit is rejected with a reason and advice
 
-### Requirement: Правка каналов
-Канал SHALL добавляться линией (`add`, `kind: canal`), менять ширину, двигаться по точкам и убираться, не меняя рек. Правка любого моста SHALL записывать мосты, которые стоят сейчас, и дальше держаться этого списка.
+### Requirement: Editing canals
+A canal SHALL be added as a line (`add`, `kind: canal`), change its width, move by its points and be removed without changing the rivers. An edit of any bridge SHALL write down the bridges that stand now and from then on keep to this list.
 
-#### Scenario: Новый канал в готовом городе
-- **WHEN** через город проводят канал
-- **THEN** кварталы по обе стороны остаются, а через канал встают мосты
+#### Scenario: A new canal in a finished city
+- **WHEN** a canal is drawn through the city
+- **THEN** the districts on both sides remain, and bridges stand across the canal
 
-#### Scenario: Лишний мост
-- **WHEN** убирают один мост через канал
-- **THEN** он исчезает, остальные стоят
+#### Scenario: An extra bridge
+- **WHEN** one bridge across a canal is removed
+- **THEN** it disappears, and the others stand
 
-### Requirement: Правка главных улиц и границы
-Главную улицу SHALL быть можно добавить по точкам, изогнуть, расширить и убрать. Границу SHALL быть можно получить из нынешнего города или нарисовать, передвинуть её точки и убрать.
+### Requirement: Editing main streets and the border
+It SHALL be possible to add a main street through points, bend it, widen it and remove it. It SHALL be possible to get the border from the present city or draw it, move its points and remove it.
 
-#### Scenario: Граница из нынешнего города
-- **WHEN** границу добавляют без точек
-- **THEN** она повторяет нынешний город, и её точки можно тянуть
+#### Scenario: A border from the present city
+- **WHEN** a border is added without points
+- **THEN** it follows the present city, and its points can be dragged
 
-#### Scenario: Граница убрана
-- **WHEN** границу удаляют
-- **THEN** город снова занимает землю по населению
+#### Scenario: The border is removed
+- **WHEN** the border is deleted
+- **THEN** the city again takes up land according to its population
 
-### Requirement: Правка площадей и зданий
-Площадь SHALL быть можно нарисовать по точкам, передвинуть, изменить и убрать. Место здания SHALL быть можно добавить, передвинуть, повернуть, изменить его размер, выбрать модель и убрать.
+### Requirement: Editing squares and buildings
+It SHALL be possible to draw a square through points, move it, change it and remove it. It SHALL be possible to add a place for a building, move it, turn it, change its size, choose a model and remove it.
 
-#### Scenario: Площадь двигается
-- **WHEN** площадь передвигают целиком
-- **THEN** здания на ней и рынок двигаются вместе с ней
+#### Scenario: A square is moved
+- **WHEN** a square is moved as a whole
+- **THEN** the buildings on it and the market move together with it
 
-#### Scenario: Здание на странице плана
-- **WHEN** пользователь ставит здание на план и выбирает модель
-- **THEN** место получает размер этой модели, и дома его обходят
+#### Scenario: A building on the plan page
+- **WHEN** the user puts a building on the plan and chooses a model
+- **THEN** the place takes the size of this model, and the houses go around it
 
-### Requirement: Правка зелени и прудов
-Зелень и пруд SHALL быть можно нарисовать по точкам, передвинуть, изменить и убрать. Вид зелени (парк, луг, кладбище) и её имя SHALL быть можно сменить.
+### Requirement: Editing greenery and ponds
+It SHALL be possible to draw greenery and a pond through points, move, change and remove them. It SHALL be possible to change the kind of greenery (park, meadow, graveyard) and its name.
 
-#### Scenario: Парк двигается
-- **WHEN** парк передвигают целиком
-- **THEN** пруды и здания в нём двигаются вместе с ним
+#### Scenario: A park is moved
+- **WHEN** a park is moved as a whole
+- **THEN** the ponds and buildings in it move together with it
 
-### Requirement: Правка болот
-Болото SHALL быть можно нарисовать по точкам, передвинуть целиком или за точку и убрать.
+### Requirement: Editing marshes
+It SHALL be possible to draw a marsh through points, move it as a whole or by a point and remove it.
 
-#### Scenario: Болото убрали
-- **WHEN** пользователь удаляет болото
-- **THEN** земля, поля и дороги там снова обычные, а дамбы нет
+#### Scenario: A marsh is removed
+- **WHEN** the user deletes a marsh
+- **THEN** the ground, fields and roads there are ordinary again, and there is no causeway
 
-### Requirement: Правка берега
-Причальный берег, волнолом и паром SHALL добавляться, двигаться целиком и по точкам и убираться. У волнолома SHALL меняться ширина. Паром, который выбрал генератор, SHALL двигаться так же, а убрать единственную переправу SHALL быть нельзя.
+### Requirement: Editing the shore
+A shore with jetties, a breakwater and a ferry SHALL be added, moved as a whole and by points and removed. A breakwater SHALL have a width that can be changed. A ferry chosen by the generator SHALL move in the same way, and it SHALL be impossible to remove the only crossing.
 
-#### Scenario: Паром передвинут
-- **WHEN** человек тянет конец парома вдоль берега
-- **THEN** пристань и дорога переходят на новое место, остальной город прежний
+#### Scenario: A ferry is moved
+- **WHEN** a person drags the end of a ferry along the shore
+- **THEN** the landing and the road move to the new place, and the rest of the city is as before
 
-### Requirement: Шаг и названия мостов
-Шаг мостов через каналы SHALL меняться ползунком и правкой города, пока мосты не расставлены вручную. У моста SHALL меняться название.
+### Requirement: Spacing and names of bridges
+The spacing of bridges across canals SHALL be changed with a slider and by an edit of the city, as long as the bridges have not been placed by hand. A bridge SHALL have a name that can be changed.
 
-#### Scenario: Название моста
-- **WHEN** человек вписывает название моста
-- **THEN** оно подписано на плане и сохраняется в черновике
+#### Scenario: The name of a bridge
+- **WHEN** a person types in the name of a bridge
+- **THEN** it is written on the plan and saved in the draft
 
 ### Requirement: Editing port works
 The user SHALL be able to add, move and remove embankments, shipyards, forts and chains on the plan, and to change the size of a fort.
@@ -156,135 +156,135 @@ The user SHALL be able to add, move and remove embankments, shipyards, forts and
 - **WHEN** the user marks two points on both sides of a harbour mouth
 - **THEN** the draft shows a chain between them that can be moved by its ends
 
-### Requirement: Пачка правок
-Правки одной пачки SHALL применяться все или ни одной. Простые правки подряд SHALL давать тот же план, что и те же правки по одной, а город SHALL строиться для них один раз. Ошибка SHALL называть номер правки, после которой город не строится.
+### Requirement: A batch of edits
+The edits of one batch SHALL be applied all or none. Simple edits in a row SHALL give the same plan as the same edits one by one, and the city SHALL be built once for them. An error SHALL name the number of the edit after which the city cannot be built.
 
-#### Scenario: Много правок в большом городе
-- **WHEN** чат присылает 16 правок зданий в городе на 38 тысяч жителей
-- **THEN** ответ приходит за секунды, а не за минуты
+#### Scenario: Many edits in a large city
+- **WHEN** the chat sends 16 edits of buildings in a city of 38 thousand inhabitants
+- **THEN** the answer comes in seconds, not minutes
 
-#### Scenario: Плохая правка в середине
-- **WHEN** одна из правок пачки ставит верфь вдали от воды
-- **THEN** черновик остаётся прежним, а ошибка называет номер этой правки
+#### Scenario: A bad edit in the middle
+- **WHEN** one of the edits of a batch puts a shipyard far from water
+- **THEN** the draft stays as it was, and the error names the number of this edit
 
-### Requirement: Выбор вида здания
-На странице плана человек SHALL выбирать вид здания из готовых или из своих моделей и SHALL мочь вернуть выбор по названию.
+### Requirement: Choice of the kind of a building
+On the plan page a person SHALL choose the kind of a building from ready ones or from their own models and SHALL be able to return to the choice by name.
 
-#### Scenario: Ратуша вместо дворца
-- **WHEN** человек выбирает для здания вид «Ратуша с башней»
-- **THEN** место здания остаётся прежним, а вид записан в черновик
+#### Scenario: A town hall instead of a palace
+- **WHEN** a person chooses the kind “Town hall with a tower” for a building
+- **THEN** the place of the building stays as it was, and the kind is written into the draft
 
-### Requirement: Большие постройки по умолчанию
-Новая страница планов SHALL включать монастыри, набережную и верфь и давать их выключить одной галочкой. Найденные места SHALL правиться как нарисованные, а убранное MUST не появляться снова.
+### Requirement: Large structures by default
+A new plan page SHALL turn on monasteries, a quay and a shipyard and let them be turned off with one checkbox. The places found SHALL be edited like drawn ones, and what was removed MUST NOT appear again.
 
-#### Scenario: Убрать верфь
-- **WHEN** человек убирает верфь, которую поставил генератор
-- **THEN** её нет и после следующих правок
+#### Scenario: Remove the shipyard
+- **WHEN** a person removes a shipyard that the generator put
+- **THEN** it is absent after later edits too
 
-#### Scenario: Убрать монастырь
-- **WHEN** человек убирает монастырь, который поставил генератор
-- **THEN** его нет и после следующих правок
+#### Scenario: Remove the monastery
+- **WHEN** a person removes a monastery that the generator put
+- **THEN** it is absent after later edits too
 
-### Requirement: Участок под монастырь
-Когда для здания на малом участке выбирают вид монастыря, участок SHALL вырасти до размера, в который помещается двор.
+### Requirement: A lot for a monastery
+When the monastery kind is chosen for a building on a small lot, the lot SHALL grow to a size that holds the yard.
 
-#### Scenario: Монастырь вместо усадьбы
-- **WHEN** у здания 24 × 24 м выбирают вид «Монастырь с двором и садом»
-- **THEN** участок становится 68 × 58 м
+#### Scenario: A monastery instead of a homestead
+- **WHEN** the kind “Monastery with a cloister and a garden” is chosen for a 24 × 24 m building
+- **THEN** the lot becomes 68 × 58 m
 
-### Requirement: Инструменты у карты
-Всё, что можно добавить на план, SHALL лежать по разделам на горизонтальной полосе иконок под картой. Список раздела MUST закрываться, когда инструмент выбран. Подсказка о следующем шаге SHALL быть видна поверх карты и MUST не перехватывать клики по ней.
+### Requirement: Tools by the map
+Everything that can be added to the plan SHALL lie in sections on a horizontal strip of icons under the map. The list of a section MUST close when a tool is chosen. A hint about the next step SHALL be visible over the map and MUST NOT intercept clicks on it.
 
-#### Scenario: Набережная
-- **WHEN** человек открывает раздел «Порт» и выбирает набережную
-- **THEN** список закрывается, а над картой видны подсказка и кнопки «Проложить» и «Отмена»
+#### Scenario: A quay
+- **WHEN** a person opens the “Port” section and chooses “Quay”
+- **THEN** the list closes, and the hint and the buttons “Lay the quay” and “Cancel” are visible above the map
 
-### Requirement: Выбор рвов
-Страница планов SHALL давать выбрать рвы: без них, у замка, у стен или везде. При больших постройках по умолчанию выбор SHALL оставаться за размером города.
+### Requirement: Choice of moats
+The plan page SHALL let the user choose moats: none, at the castle, at the walls or everywhere. With large structures by default, the choice SHALL be left to the size of the city.
 
-#### Scenario: Убрать рвы
-- **WHEN** человек выбирает «Без рвов»
-- **THEN** рвов нет и после следующих правок
+#### Scenario: Remove moats
+- **WHEN** a person chooses “No moats”
+- **THEN** there are no moats after later edits too
 
-### Requirement: Кнопки военных зданий
-Среди зданий SHALL быть кнопки казарм и арсенала. Казармы SHALL получать участок, в который помещается плац.
+### Requirement: Buttons of military buildings
+Among the buildings there SHALL be buttons for barracks and an arsenal. Barracks SHALL get a lot that holds a parade yard.
 
-#### Scenario: Поставить казармы
-- **WHEN** человек нажимает кнопку казарм и место на плане
-- **THEN** там появляются казармы 50 × 46 м
+#### Scenario: Put barracks
+- **WHEN** a person presses the barracks button and then a place on the plan
+- **THEN** barracks of 50 × 46 m appear there
 
-### Requirement: Группа «Торговля»
-В списке «Добавить» SHALL быть группа «Торговля» с крытым рынком, домом гильдии, таможней, зернохранилищем и мельницей. Мельницу SHALL можно передвинуть и убрать, и она MUST снова найти берег сама.
+### Requirement: The “Trade” group
+The “Add” list SHALL have a “Trade” group with a covered market, a guild hall, a customs house, a granary and a mill. It SHALL be possible to move and remove a mill, and it MUST find the bank again by itself.
 
-#### Scenario: Передвинуть мельницу
-- **WHEN** человек тянет метку мельницы вдоль реки
-- **THEN** она встаёт на ближайший подходящий берег у нового места
+#### Scenario: Move a mill
+- **WHEN** a person drags the mark of a mill along the river
+- **THEN** it stands on the nearest suitable bank by the new place
 
-### Requirement: Имена зданий на плане
-Имя здания SHALL не ложиться на другие имена плана. Если вокруг здания нет места, имя SHALL не писаться.
+### Requirement: Names of buildings on the plan
+The name of a building SHALL NOT lie over other names on the plan. If there is no room around a building, the name SHALL NOT be written.
 
-#### Scenario: Тесная площадь
-- **WHEN** у площади стоят рынок и три дома гильдий
-- **THEN** все написанные имена читаются
+#### Scenario: A crowded square
+- **WHEN** a market and three guild halls stand by a square
+- **THEN** all the names written can be read
 
-### Requirement: Выбор «За воротами»
-В условиях города SHALL быть выбор «За воротами». Каменоломню и лепрозорий SHALL можно поставить кнопкой, передвинуть и убрать. Дороги и кварталы при смене выбора MUST оставаться прежними.
+### Requirement: The “Outside the gates” choice
+The conditions of the city SHALL include an “Outside the gates” choice. It SHALL be possible to put a quarry and a leper house with a button, move them and remove them. Roads and districts MUST stay as they were when the choice is changed.
 
-#### Scenario: Добавить постоялые дворы
-- **WHEN** в готовом черновике выбирают «Постоялые дворы»
-- **THEN** они появляются у дорог, а улицы города не меняются
+#### Scenario: Add inns
+- **WHEN** “Inns” is chosen in a finished draft
+- **THEN** they appear by the roads, and the streets of the city do not change
 
-### Requirement: Выбор герба
-На странице плана SHALL быть раздел «Герб», где меняются поле, второй цвет, деление, фигура и её цвет. Та же правка SHALL быть доступна Claude.
+### Requirement: Choice of the coat of arms
+The plan page SHALL have an “Arms” section where the field, the second colour, the division, the charge and its colour are changed. The same edit SHALL be available to Claude.
 
-#### Scenario: Смена фигуры
-- **WHEN** пользователь выбирает другую фигуру
-- **THEN** щит у названия меняется, а улицы и дома остаются на местах
+#### Scenario: Changing the charge
+- **WHEN** the user chooses another charge
+- **THEN** the shield by the name changes, and the streets and houses stay in place
 
-#### Scenario: Сохранение
-- **WHEN** черновик сохраняется и открывается снова
-- **THEN** герб остаётся прежним
+#### Scenario: Saving
+- **WHEN** a draft is saved and opened again
+- **THEN** the coat of arms is the same as before
 
-### Requirement: Своё имя квартала
-Человек и подключённый ассистент SHALL мочь назвать квартал по-своему, до 40 знаков. Пустое имя SHALL возвращать то, что дал город.
+### Requirement: Your own name of a district
+A person and a connected assistant SHALL be able to name a district in their own way, with up to 40 characters. An empty name SHALL bring back the one the city gave.
 
-#### Scenario: Назвать квартал
-- **WHEN** человек выбирает район на плане и вписывает «Драконий угол»
-- **THEN** это имя видно в списке районов, на карте и в 3D и сохраняется в черновике
+#### Scenario: Name a district
+- **WHEN** a person chooses a district on the plan and types in “Dragon Corner”
+- **THEN** this name is visible in the list of districts, on the map and in 3D and is saved in the draft
 
-### Requirement: Название города
-Система SHALL давать назвать город на странице плана. Название SHALL храниться в черновике и в адресе и передаваться в 3D.
+### Requirement: Name of the city
+The system SHALL let the user name the city on the plan page. The name SHALL be stored in the draft and in the address and passed to 3D.
 
-#### Scenario: Новое название
-- **WHEN** пользователь вписывает название в поле «Название города» и нажимает Enter
-- **THEN** черновик на листе называется так же, название остаётся после перезагрузки и стоит в заголовке 3D-города
+#### Scenario: A new name
+- **WHEN** the user types a name into the “Name of the city” field and presses Enter
+- **THEN** the draft on the sheet is called so, the name remains after a reload and stands in the title of the 3D city
 
-#### Scenario: Вариант без черновика
-- **WHEN** пользователь называет вариант, который ещё не закреплён
-- **THEN** вариант становится черновиком с этим названием
+#### Scenario: A variant without a draft
+- **WHEN** the user names a variant that is not pinned yet
+- **THEN** the variant becomes a draft with this name
 
-#### Scenario: Пустое название
-- **WHEN** пользователь стирает название своего черновика
-- **THEN** черновик снова называется по номеру
+#### Scenario: An empty name
+- **WHEN** the user erases the name of their draft
+- **THEN** the draft is again called by its number
 
-### Requirement: Герб на своей вкладке
-Вкладка герба SHALL показывать герб крупно вместе с описанием и SHALL давать попросить новый герб у AI, с пожеланием или без него.
+### Requirement: The coat of arms on its own tab
+The coat of arms tab SHALL show the arms large together with their description and SHALL let the user ask AI for new arms, with a wish or without one.
 
-#### Scenario: Герб по просьбе
-- **WHEN** открыт город и пользователь пишет «рыбаки» и нажимает «Придумать с AI»
-- **THEN** просьба уходит в разговор, а новый герб появляется на вкладке и у названия города
+#### Scenario: Arms on request
+- **WHEN** a city is open and the user writes “fishermen” and presses “Make one up with AI”
+- **THEN** the request goes into the conversation, and the new arms appear on the tab and by the name of the city
 
-#### Scenario: Город не открыт
-- **WHEN** на экране лист вариантов
-- **THEN** кнопка недоступна, и сказано, что сначала нужно открыть вариант
+#### Scenario: No city is open
+- **WHEN** the sheet of variants is on the screen
+- **THEN** the button is unavailable, and it is said that a variant has to be opened first
 
-### Requirement: Отклонённая правка не остаётся в полях
+### Requirement: A rejected edit does not stay in the fields
 
-Поле настройки места или района SHALL показывать выбранное пользователем значение, пока план строится. Если правка отклонена, поле MUST вернуть действующее значение, а причина отказа остаётся видна над планом.
+A setting field of a place or a district SHALL show the value chosen by the user while the plan is being built. If the edit is rejected, the field MUST return the value in force, and the reason for the refusal remains visible above the plan.
 
-#### Scenario: Здание не помещается
+#### Scenario: A building does not fit
 
-- **GIVEN** открыт план, выбрано здание, рядом с которым нет свободной земли
-- **WHEN** пользователь ставит ему наибольшую глубину
-- **THEN** над планом написано, почему это невозможно
-- **AND** ползунок снова показывает прежнюю глубину
+- **GIVEN** a plan is open and a building is selected that has no free ground next to it
+- **WHEN** the user gives it the greatest depth
+- **THEN** it is written above the plan why this is impossible
+- **AND** the slider shows the former depth again

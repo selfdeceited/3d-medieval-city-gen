@@ -9,16 +9,16 @@ describe('nearestOf', () => {
   })
 })
 
-describe('быстрые вопросы о местах отвечают так же, как простые', () => {
+describe('quick questions about places are answered like the plain ones', () => {
   const r = new Rng(5, 1), wavy = (n: number, big: number, back = false): Pt[] => { const l = Array.from({ length: n }, (_, i): Pt => { const a = (i / n) * Math.PI * 2, d = big * r.range(0.6, 1.1); return [Math.round(Math.cos(a) * d), Math.round(Math.sin(a) * d)] }); return back ? l.reverse() : l }
   const spots = Array.from({ length: 4000 }, (): Pt => [Math.round(r.range(-130, 130)), Math.round(r.range(-130, 130))])
-  it('вода с островами', () => {
+  it('water with islands', () => {
     for (const n of [3, 7, 40, 700]) {
       const sea = wavy(n, 110), isle = wavy(Math.max(3, n >> 2), 40, true)
       for (const p of spots) expect(inWater(p, [sea, isle])).toBe(pointInRing(p, sea) && !pointInRing(p, isle))
     }
   })
-  it('близость и ближайший отрезок', () => {
+  it('nearness and the nearest segment', () => {
     const index = new SegmentIndex(16), line = wavy(60, 110)
     line.forEach((a, i) => index.add(a, line[(i + 1) % line.length]!, i))
     for (const p of spots) for (const reach of [0, 1, 5, 20]) {

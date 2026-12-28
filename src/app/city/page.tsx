@@ -3,7 +3,9 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { Chat, quiet } from '../chat/Chat.tsx'
+import { SITE } from '../home.ts'
 import { Button, ButtonLink, cx } from '../ui/controls.tsx'
+import { Elsewhere } from '../ui/Links.tsx'
 import { Tongue } from '../ui/Tongue.tsx'
 import { usePart, useStore } from '../ui/store.ts'
 import { CardPanel } from './CardPanel.tsx'
@@ -67,11 +69,11 @@ function Words({ hidden, above }: { hidden: boolean; above: boolean }) {
   const { talk, card, marks, page } = useCity(), { busy } = useStore(talk.state), drawing = usePart(marks.state, s => s.on), street = usePart(page, s => s.mode === 'walk'), picked = usePart(card.state, s => s.spot !== null || s.hall !== null)
   return (
     <section id="chat" aria-label={tr('Change the city with words')} data-busy={busy ? '' : undefined} hidden={hidden || (street && !drawing && !busy)} onKeyDown={quiet(talk)}
-      className={cx('pointer-events-none fixed z-2 grid grid-cols-[minmax(0,1fr)] gap-2 *:pointer-events-auto max-md:inset-x-2.5 max-md:bottom-38 max-md:w-auto', picked && !street && 'max-md:hidden',
+      className={cx(SITE && 'max-md:hidden', 'pointer-events-none fixed z-2 grid grid-cols-[minmax(0,1fr)] gap-2 *:pointer-events-auto max-md:inset-x-2.5 max-md:bottom-38 max-md:w-auto', picked && !street && 'max-md:hidden',
         above ? 'bottom-21 left-6 w-[min(758px,calc(100vw-440px))]' : 'right-4 bottom-5 left-[calc(var(--dock)+36px)] max-w-190',
         // The answers open beside the settings, not over them. The card of a house keeps its place, they move aside.
-        above ? picked && !street && 'md:[&>:is(.chat-box,.chat-help)]:ml-78' : 'md:[&>:not(.chat-line)]:mr-[calc(var(--panel)+12px)] md:[&>:not(.chat-line)]:w-[min(560px,calc(100vw-var(--panel)-60px))] md:[&>:not(.chat-line)]:justify-self-end')}>
-      <Chat talk={talk} />
+        above ? picked && !street && 'md:[&>:is(.chat-box,.chat-help)]:ml-78' : 'md:[&>:not(.chat-line,#elsewhere)]:mr-[calc(var(--panel)+12px)] md:[&>:not(.chat-line,#elsewhere)]:w-[min(560px,calc(100vw-var(--panel)-60px))] md:[&>:not(.chat-line,#elsewhere)]:justify-self-end')}>
+      {SITE ? <Elsewhere /> : <Chat talk={talk} />}
     </section>
   )
 }

@@ -2,50 +2,50 @@
 
 ## Purpose
 
-Полноэкранный режим для съёмки и спокойного просмотра города: чистый кадр, закреплённая камера, точки съёмки и музыка.
+A full-screen mode for taking pictures and calmly viewing a city: a clean frame, a fixed camera, viewpoints and music.
 
 ## Requirements
 
-### Requirement: Чистый кадр
-Система SHALL давать фоторежим на полный экран без панелей, карточек и подсказок, где из настроек сцены остаются только время, погода и фильтр картинки, а органы управления исчезают без движения мыши.
+### Requirement: A clean frame
+The system SHALL give a full-screen photo mode without panels, cards and hints, where of the scene settings only the time, the weather and the picture filter remain, and the controls disappear when the mouse does not move.
 
-#### Scenario: Вход
-- **WHEN** пользователь нажимает «Фоторежим»
-- **THEN** город занимает весь экран, видны только время, погода, фильтр, снимок, точка съёмки, музыка и выход
+#### Scenario: Entering
+- **WHEN** the user presses “Photo mode”
+- **THEN** the city takes up the whole screen, and only the time, weather, filter, picture, viewpoint, music and exit are visible
 
-#### Scenario: Мышь неподвижна
-- **WHEN** пользователь несколько секунд не двигает мышь
-- **THEN** на экране остаётся только город, а при движении мыши управление возвращается
+#### Scenario: The mouse is still
+- **WHEN** the user does not move the mouse for a few seconds
+- **THEN** only the city remains on the screen, and the controls come back when the mouse moves
 
-#### Scenario: Выход
-- **WHEN** пользователь нажимает Esc или «Выйти»
-- **THEN** закрываются полный экран и фоторежим, панели возвращаются
+#### Scenario: Leaving
+- **WHEN** the user presses Esc or “Exit”
+- **THEN** full screen and photo mode close, and the panels come back
 
-#### Scenario: Полный экран запрещён
-- **WHEN** браузер не разрешает полный экран
-- **THEN** фоторежим работает в окне
+#### Scenario: Full screen is forbidden
+- **WHEN** the browser does not allow full screen
+- **THEN** photo mode works in the window
 
-### Requirement: Точка съёмки
-Система SHALL давать закрепить камеру, сохранить точку съёмки, вернуться к ней и удалить её, в обзоре и на уровне глаз.
+### Requirement: Viewpoint
+The system SHALL let the user fix the camera, save a viewpoint, return to it and delete it, both in the overview and at eye level.
 
-#### Scenario: Закреплённая камера
-- **WHEN** камера закреплена, а пользователь тянет мышь, крутит колесо или меняет время и погоду
-- **THEN** ракурс не меняется
+#### Scenario: A fixed camera
+- **WHEN** the camera is fixed and the user drags the mouse, turns the wheel or changes the time and weather
+- **THEN** the view angle does not change
 
-#### Scenario: Возврат
-- **WHEN** пользователь сдвинул камеру и выбирает сохранённую точку
-- **THEN** камера возвращается к тому же ракурсу и закреплена
+#### Scenario: Return
+- **WHEN** the user has moved the camera and chooses a saved viewpoint
+- **THEN** the camera returns to the same view angle and is fixed
 
-### Requirement: Музыка
-Система SHALL играть в фоторежиме спокойную музыку без заметной петли и SHALL запоминать, если пользователь её выключил.
+### Requirement: Music
+In photo mode the system SHALL play calm music without a noticeable loop and SHALL remember if the user has turned it off.
 
-#### Scenario: Выключенная музыка
-- **WHEN** пользователь выключает музыку и позже снова входит в фоторежим
-- **THEN** музыка не играет
+#### Scenario: Music turned off
+- **WHEN** the user turns the music off and later enters photo mode again
+- **THEN** the music does not play
 
-### Requirement: Снимок кадра
-Система SHALL сохранять кадр фоторежима файлом PNG без органов управления, с выбранным фильтром и не меньше 3840 пикселей по длинной стороне, если это позволяет видеокарта.
+### Requirement: Picture of the frame
+The system SHALL save the frame of photo mode as a PNG file without the controls, with the chosen filter and at least 3840 pixels on the long side, if the video card allows it.
 
-#### Scenario: Снимок на бумаге
-- **WHEN** пользователь выбирает фильтр «Бумага» и нажимает «Сохранить снимок»
-- **THEN** файл содержит тот же вид, что на экране, с контурами и бумагой
+#### Scenario: A picture on paper
+- **WHEN** the user chooses the “Paper” filter and presses “Save picture”
+- **THEN** the file holds the same view as on the screen, with outlines and paper

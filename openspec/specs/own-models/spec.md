@@ -2,64 +2,64 @@
 
 ## Purpose
 
-Свои здания и предметы: Claude собирает их по описанию из простых деталей, они хранятся в общей библиотеке, ставятся в город и сохраняются вместе с ним.
+Own buildings and things: Claude assembles them from a description out of simple parts; they are kept in a common library, placed in a city and saved together with it.
 
 ## Requirements
 
-### Requirement: Описание модели
-Система SHALL принимать модель как данные: название, вид (предмет или здание) и список деталей, и SHALL NOT выполнять присланный код.
+### Requirement: Description of a model
+The system SHALL accept a model as data: a name, a kind (thing or building) and a list of parts, and SHALL NOT execute sent code.
 
-#### Scenario: Плохая деталь
-- **WHEN** у детали нет размера или он вне пределов
-- **THEN** модель не сохраняется, ответ называет номер детали и причину
+#### Scenario: A bad part
+- **WHEN** a part has no size or its size is outside the limits
+- **THEN** the model is not saved, and the answer names the number of the part and the reason
 
-#### Scenario: Деталь висит
-- **WHEN** деталь не касается ни земли, ни других деталей
-- **THEN** модель сохраняется, ответ называет эту деталь
+#### Scenario: A part hangs in the air
+- **WHEN** a part touches neither the ground nor other parts
+- **THEN** the model is saved, and the answer names this part
 
-### Requirement: Картинка модели
-Система SHALL возвращать картинку модели с двух сторон рядом с человеком, и без открытой страницы.
+### Requirement: Picture of a model
+The system SHALL return a picture of a model from two sides next to a human figure, even without an open page.
 
-#### Scenario: Новая модель
-- **WHEN** Claude делает модель
-- **THEN** ответ содержит номер, размеры и картинку, а в чате пользователь видит ту же картинку
+#### Scenario: A new model
+- **WHEN** Claude makes a model
+- **THEN** the answer has the number, the dimensions and the picture, and in the chat the user sees the same picture
 
-### Requirement: Библиотека
-Система SHALL хранить модели между городами и запусками, менять отдельные детали и возвращать прошлую версию.
+### Requirement: Library
+The system SHALL keep models between cities and runs, change separate parts and bring back the previous version.
 
-#### Scenario: Другой город
-- **WHEN** открыт другой город
-- **THEN** модель из библиотеки можно поставить и в нём
+#### Scenario: Another city
+- **WHEN** another city is open
+- **THEN** a model from the library can be placed in it too
 
-#### Scenario: Правка модели
-- **WHEN** деталь модели изменена, а модель стоит в открытом городе
-- **THEN** город показывает новую версию
+#### Scenario: Editing a model
+- **WHEN** a part of a model is changed while the model stands in the open city
+- **THEN** the city shows the new version
 
-### Requirement: Модель в городе
-Система SHALL ставить свою модель как предмет, как здание на свободной земле, вместо дома на его участке и вместо обычного предмета во всём городе.
+### Requirement: A model in a city
+The system SHALL place an own model as a thing, as a building on free ground, instead of a house on its plot, and instead of an ordinary thing throughout the city.
 
-#### Scenario: Здание у улицы
-- **WHEN** здание ставят в точку, где идёт улица или стоит дом
-- **THEN** оно встаёт на ближайшее свободное место или ответ называет, что мешает
+#### Scenario: A building by a street
+- **WHEN** a building is placed at a point where a street goes or a house stands
+- **THEN** it is set on the nearest free place or the answer names what is in the way
 
-#### Scenario: Вместо дома
-- **WHEN** дому задана своя модель
-- **THEN** она стоит на его участке лицом к улице, а сброс возвращает прежний дом
+#### Scenario: Instead of a house
+- **WHEN** a house is given an own model
+- **THEN** it stands on the plot of the house facing the street, and a reset brings the former house back
 
-#### Scenario: Вместо всех фонарей
-- **WHEN** обычный предмет заменён своей моделью
-- **THEN** она стоит везде, где стоял он
+#### Scenario: Instead of all lamps
+- **WHEN** an ordinary thing is replaced with an own model
+- **THEN** the model stands everywhere that thing stood
 
-### Requirement: Файл города
-Система SHALL сохранять использованные модели в файле города.
+### Requirement: City file
+The system SHALL save the used models in the file of the city.
 
-#### Scenario: Другой компьютер
-- **WHEN** файл открыт там, где библиотека пуста
-- **THEN** город выглядит так же
+#### Scenario: Another computer
+- **WHEN** the file is opened where the library is empty
+- **THEN** the city looks the same
 
-### Requirement: Свои модели на странице
-Система SHALL показывать свои модели в списках предметов и в карточке дома и давать поставить их без Claude.
+### Requirement: Own models on the page
+The system SHALL show own models in the lists of things and in the card of a house and let the user place them without Claude.
 
-#### Scenario: Поставить рукой
-- **WHEN** пользователь выбирает свою модель и щёлкает место
-- **THEN** она встаёт туда
+#### Scenario: Placing by hand
+- **WHEN** the user chooses an own model and clicks a place
+- **THEN** it is set there

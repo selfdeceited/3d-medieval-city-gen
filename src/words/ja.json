@@ -1436,7 +1436,6 @@
  "The bridge goes to the nearest river or strait by an island. After the first change of bridges, roads cross water only on them.": "橋は島のそばの最寄りの川か海峡に架かります。橋を一度でも編集すると、道は橋の所でしか水を渡りません。",
  "The bridge to the generator does not answer. Start the app with npm start or open a city from a file.": "ジェネレーターとの接続が応答しません。npm start でアプリを起動するか、ファイルから街を開いてください。",
  "The bridge to the generator stopped unexpectedly.": "ジェネレーターとの接続が突然停止しました。",
- "The browser did not keep it: {0}": "ブラウザーに保存できませんでした：{0}",
  "The browser did not let the draft be saved. The page address holds all of it.": "ブラウザーが下書きの保存を許可しませんでした。内容はすべてページのアドレスに保持されています。",
  "The building faces the square or the nearest main street by itself.": "建物は自動で広場か最寄りの大通りを向きます。",
  "the canal##bend": "運河",
