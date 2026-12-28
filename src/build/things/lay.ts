@@ -1,6 +1,6 @@
 import type { Building, City } from '../../core/city.ts'
 import { districtLook, wardIn, type Edits } from '../../core/edits.ts'
-import { add, closer, centroid, dist, lerp, lineDistance, outward, pointInRing, scale, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
+import { add, bounds, closer, centroid, inWater, dist, lerp, lineDistance, outward, pointInRing, scale, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
 import { WATER_LEVEL, type Ground } from '../../core/ground.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import { hash, Rng } from '../../core/random.ts'
@@ -48,10 +48,10 @@ export class Ways {
   /** Metres inside the edge of a street or a square, negative elsewhere. */
   street(p: Pt): number { const k = this.cell(p); return k < 0 ? -8 : (Math.max(this.m.zones[k * 4 + 1]!, this.m.zones[k * 4 + 2]!) - 128) / PER_METRE }
   /** Metres to the nearest building, up to 8; 0 inside. */
-  toHouse(p: Pt): number { const k = this.cell(p); return k < 0 ? 8 : this.m.around[k * 2]! / 32 }
+  toHouse(p: Pt): number { const k = this.cell(p); return k < 0 ? 8 : this.m.around[k * 4]! / 32 }
   /** Metres to the middle of the nearest main road, up to 16. */
   toRoad(p: Pt): number { const k = this.cell(p); return k < 0 ? 16 : (255 - this.m.zones[k * 4]!) / PER_METRE }
-  town(p: Pt): boolean { const k = this.cell(p); return k >= 0 && this.m.around[k * 2 + 1]! > 127 }
+  town(p: Pt): boolean { const k = this.cell(p); return k >= 0 && this.m.around[k * 4 + 1]! > 127 }
 }
 
 /** Gathers the candidates of one place; they never overlap each other. */
@@ -84,6 +84,32 @@ class Corner {
 const nearestOf = (pts: readonly Pt[], p: Pt): { i: number } => { let i = 0; pts.forEach((q, n) => { if (dist(q, p) < dist(pts[i]!, p)) i = n }); return { i } }
 const round = (v: number) => Math.round(v * 1000) / 1000
 
+/** Too high for the arch of a bridge. */
+const TALL: ReadonlySet<UsualKind> = new Set(['ship', 'cog', 'carrack', 'galley'])
+/** Tells where a ship with a mast can get to from the open sea, or without a sea from the mouth of the river at the edge of the map. */
+function fairway(city: City, ground: Ground): (p: Pt) => boolean {
+  const { x0, y0, cell, nx, ny } = ground.grid, h = ground.heights, spans = city.bridges.filter(b => b.kind !== 'draw')
+  if (!spans.length) return () => true
+  const shut = new Uint8Array(nx * ny), seen = new Uint8Array(nx * ny), queue: number[] = [], at = (k: number): Pt => [x0 + (k % nx) * cell, y0 + Math.floor(k / nx) * cell], wet = (k: number) => h[k]! < WATER_LEVEL - 0.6
+  for (const { path, width } of spans) {
+    const b = bounds([path]), r = width / 2 + cell
+    for (let j = Math.max(0, Math.floor((b.minY - r - y0) / cell)); j <= Math.min(ny - 1, Math.ceil((b.maxY + r - y0) / cell)); j++) for (let i = Math.max(0, Math.floor((b.minX - r - x0) / cell)); i <= Math.min(nx - 1, Math.ceil((b.maxX + r - x0) / cell)); i++) if (lineDistance(at(j * nx + i), path) < r) shut[j * nx + i] = 1
+  }
+  const visit = (k: number) => { if (!seen[k] && !shut[k] && wet(k)) { seen[k] = 1; queue.push(k) } }
+  const mouths = city.rivers.filter(r => !r.canal && r.pts.length > 1)
+  for (let k = 0; k < h.length; k++) {
+    const i = k % nx, j = Math.floor(k / nx)
+    if (i && j && i < nx - 1 && j < ny - 1) continue
+    if (city.water.length) { if (inWater(at(k), city.water)) visit(k); continue }
+    const own = mouths.map(r => ({ r, d: lineDistance(at(k), r.pts) })).sort((a, b) => a.d - b.d)[0]?.r
+    if (own && dist(at(k), own.pts.at(-1)!) < dist(at(k), own.pts[0]!)) visit(k)
+  }
+  for (let n = 0; n < queue.length; n++) { const k = queue[n]!, i = k % nx; if (i) visit(k - 1); if (i < nx - 1) visit(k + 1); if (k >= nx) visit(k - nx); if (k + nx < h.length) visit(k + nx) }
+  // The sea may lie wholly inside the map.
+  if (!queue.length) return () => true
+  return ([x, y]) => { const k = Math.max(0, Math.min(ny - 1, Math.round((y - y0) / cell))) * nx + Math.max(0, Math.min(nx - 1, Math.round((x - x0) / cell))); return [k, k - 1, k + 1, k - nx, k + nx].some(q => seen[q] === 1) }
+}
+
 interface Deck { f: Frame; length: number; half: number; z0: number }
 
 /** Things of a city for one seed, relief and road width. Every place is worked out once. */
@@ -106,7 +132,10 @@ export class ThingLayer {
     this.wider = Math.max(0, (city.roadWidth * (options.roads.width - 1)) / 2)
     this.obstacles = obstaclesOf(city)
     this.decks = city.piers.map(p => { const [land, sea] = pierLine(p, ground); return { f: new Frame(land, sub(sea, land)), length: dist(land, sea), half: pierHalf(p), z0: ground.height(...land) + 0.12 } })
-    this.open = [
+    const reached = fairway(city, ground)
+    /** Ships with masts lie only where they could sail to; beyond a low bridge and far from the sea there are barges. */
+    const real = (c: Candidate): Candidate => (!TALL.has(c.kind) || reached([c.x, c.y]) ? (!city.water.length && (c.kind === 'carrack' || c.kind === 'galley') ? { ...c, kind: 'cog' } : c) : { ...c, kind: c.kind === 'ship' ? 'boat' : 'barge' })
+    this.open = ([
       ...this.decks.map((d, i): [string, Candidate[]] => [`p${i}`, ground.contains(...d.f.pt(d.length, 0)) ? this.pier(d, i) : []]),
       ...city.squares.map((s, i): [string, Candidate[]] => [`s${i}`, this.square(s, i)]),
       ...city.circuits.filter(c => c.role === 'city').flatMap(c => c.gates).map((g, i): [string, Candidate[]] => [`g${i}`, this.gate(g.pos, g.dir, g.roadWidth, i)]),
@@ -117,7 +146,7 @@ export class ThingLayer {
       ...city.roads.flatMap((_, i) => this.road(i)),
       ...city.greens.map((g, i): [string, Candidate[]] => [`k${i}`, this.park(g, i)]),
       ...city.fields.map((f, i): [string, Candidate[]] => [`f${i}`, this.field(f, i)]),
-    ]
+    ] as [string, Candidate[]][]).map(([place, items]) => [place, items.map(real)])
   }
 
   /** Everything that stands in the city now. Places changed by the user come first and are taken as they are. */

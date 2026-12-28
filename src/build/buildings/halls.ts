@@ -13,10 +13,11 @@ import { drawLeper } from './leper.ts'
 import { drawArsenal, drawBarracks } from './military.ts'
 import { drawCustoms, drawGranary, drawGuild, drawMarket } from './commerce.ts'
 import { block, Brush, facade, panel, plan as spot, type Facade } from './brush.ts'
+import { turret } from './castles.ts'
 import { crestLine, drawCornerTurret, drawCrest, drawCupola } from './details.ts'
 import { arcade } from './fittings.ts'
 import { drawHouse, houseStyle } from './house.ts'
-import { band, bays, belltower, coverFor, drawLandmark, hall, landmarkStyle, tip, turret, wonder, type LandmarkStyle, type Site } from './landmarks.ts'
+import { band, bays, belltower, coverFor, drawLandmark, hall, landmarkStyle, domeOf, gabled, tip, wonder, type LandmarkStyle, type Site } from './landmarks.ts'
 import { drawArchWindow, drawPortal, drawRose, drawWindow } from './openings.ts'
 
 /** Own ids for the chance in these buildings, far from the houses. */
@@ -27,14 +28,14 @@ const TOPS = ['dome', 'spire', 'pavilion', 'twin', 'belfry'] as const, WATER: Rg
 
 /** Buildings of the plan without a model of their own: palaces, town halls, inns. */
 export function buildHalls(city: City, ground: Ground, o: StyleOptions, sink: MeshSink): void {
-  for (const h of city.given?.built ?? []) if (h.ring.every(p => ground.contains(...p))) drawHall(h, ground, o, sink)
+  for (const h of city.given?.built ?? []) if (h.ring.every(p => ground.contains(...p))) drawHall(h, city, ground, o, sink)
 }
 
-function drawHall({ ring, form, seed }: HallShape, ground: Ground, o: StyleOptions, sink: MeshSink): void {
+function drawHall({ ring, form, seed }: HallShape, city: City, ground: Ground, o: StyleOptions, sink: MeshSink): void {
   const lot = new Lot(ring), grand = o.landmarks.masonry === 'stone' ? sink : sink.swap('masonry', o.landmarks.masonry)
   // On a small plot everything is a house.
   if (form === 'inn' || form === 'manor' || Math.min(lot.D, lot.W) < (form === 'guild' ? 4.5 : 6.5)) { household(lot, form === 'inn' ? form : 'manor', seed, ground, o, new Brush(sink, lot.at)); return }
-  const base = landmarkStyle(o, o.fantasy.degree), brush = new Brush(grand, lot.at)
+  const base = landmarkStyle(o, o.fantasy.degree, city), brush = new Brush(grand, lot.at)
   if (form === 'keep' || form === 'temple') {
     // The front has the most air, so the door goes there.
     drawLandmark({ ...building(seed, ring), edges: ring.map((_, i) => ({ clearance: i === 1 ? 12 : 4.1, open: 1 })) }, ground, base, brush, form === 'keep' ? 'castle' : lot.D + lot.W > 32 ? 'cathedral' : 'church')
@@ -125,7 +126,7 @@ export class Mansion {
   wing(ring: Ring, storeys: readonly Storey[], slope: number, opt: { type?: 'hip' | 'gable' | 'pyramid'; rise?: number; pilasters?: boolean; /** Gables rise above the roof. */ crest?: 'stepped' | 'bell'; skip?: (edge: number) => (x: number, storey: number) => boolean } = {}): number {
     const { site } = this, { floor, brush, s } = site, eave = floor + storeys.reduce((t, [h]) => t + h, 0), light = shade(s.stone, 1.07)
     brush.base('masonry').prism(ring, site.low, floor, shade(s.stone, 0.8), { top: true })
-    const crested = (i: number) => !!opt.crest && s.temple !== 'pagoda' && facade(ring, i).len < facade(ring, (i + 1) % ring.length).len, { profiles } = hall(site, ring, floor, eave, { type: opt.type ?? 'hip', slope, maxRise: opt.rise ?? 12 }, i => (crested(i) ? 0 : 0.5))
+    const crested = (i: number) => !!opt.crest && s.crests && facade(ring, i).len < facade(ring, (i + 1) % ring.length).len, { profiles } = hall(site, ring, floor, eave, { type: opt.type ?? 'hip', slope, maxRise: opt.rise ?? 12 }, i => (crested(i) ? 0 : 0.5))
     profiles.forEach((p, i) => { if (crested(i) && p.length > 2) drawCrest(brush, facade(ring, i), crestLine(p, facade(ring, i).len, opt.crest!), eave, 'masonry', s.stone, light) })
     let z = floor
     for (const [h] of storeys.slice(0, -1)) { z += h; band(brush, ring, z - 0.22, 0.3, 0.16, light) }
@@ -136,7 +137,7 @@ export class Mansion {
   /** A window with a gable of its own that rises from the wall into the roof. */
   private lucarne(f: Facade, x: number, eave: number): void {
     const { site } = this, half = 0.95
-    if (!this.seen(f, x, eave, half)) return
+    if (!gabled(site.s) || !this.seen(f, x, eave, half)) return
     const ring = [spot(f, x - half, 0.02), spot(f, x + half, 0.02), spot(f, x + half, -2.6), spot(f, x - half, -2.6)], g = facade(ring, 0)
     hall(site, ring, eave - 0.2, eave + 1.9, { type: 'gable', slope: 1.5, maxRise: 2 }, () => 0.12)
     if (site.s.windows) drawWindow(site.brush, g, half, eave + 0.3, { frame: shade(site.s.stone, 1.1), shutters: null, width: 0.85, height: 1.25 }, site.rng.chance(0.3))
@@ -147,6 +148,7 @@ export class Mansion {
   lucarnes(f: Facade, eave: number, every = 7.4): void { const n = Math.floor((f.len - 5) / every); for (let i = 0; i < n; i++) this.lucarne(f, f.len / 2 + (i - (n - 1) / 2) * every, eave) }
   chimney(p: Pt, z0: number, z1: number): void {
     const { brush, s } = this.site, m = brush.base('masonry'), c = shade(s.stone, 0.92)
+    if (s.flat) return
     m.box(p, this.l.d, 0.9, 1.6, z0, z1, c, { top: true }); m.box(p, this.l.d, 1.1, 1.8, z1 - 0.35, z1 - 0.1, shade(c, 1.1), { top: true, bottom: true })
   }
   /** The great door of a front, with steps down to the ground. */
@@ -158,7 +160,7 @@ export class Mansion {
   /** Wings around a yard: open to the front behind a railing, or closed by a fourth wing with the gate. */
   palace(closed: boolean): void {
     const { site, l, seed } = this, { D, W } = l, { s, floor, brush, rng } = site, k = s.scale, trim = shade(s.stone, 1.07), small = Math.min(D, W) < 17
-    const storeys: Storey[] = small ? [[4.4 * k, 'low'], [5.2 * k, 'tall']] : [[4.8 * k, 'low'], [6.2 * k, 'tall'], [3.8 * k, 'small']], slope = rng.range(0.8, 1.15), top = TOPS[seed % TOPS.length]!, corner = (['round', 'square', 'none'] as const)[(seed >> 1) % 3]!, pilasters = seed % 2 === 0
+    const storeys: Storey[] = small ? [[4.4 * k, 'low'], [5.2 * k, 'tall']] : [[4.8 * k, 'low'], [6.2 * k, 'tall'], [3.8 * k, 'small']], slope = rng.range(0.8, 1.15), top = s.flat ? (seed % 3 ? 'dome' as const : 'belfry' as const) : !domeOf(s) && seed % TOPS.length === 0 ? 'pavilion' as const : TOPS[seed % TOPS.length]!, corner = (['round', 'square', 'none'] as const)[(seed >> 1) % 3]!, pilasters = seed % 2 === 0
     const t = Math.max(7, Math.min(15, W * 0.44)), b = Math.max(9, Math.min(17, D * (closed ? 0.46 : 0.62))), r = Math.max(2.6, Math.min(4.4, t * 0.32)), open = 2 * (W - t) > 9 && 2 * D - b > 9
     // Towers stand out of the walls, so the walls stand back a little.
     const g = corner === 'none' ? 0.4 : corner === 'round' ? r * 0.55 : 0.9, X = D - g, Y = W - g, back = -X + b, front = closed ? X - b * 0.5 : X
@@ -179,23 +181,23 @@ export class Mansion {
     block(brush.base('masonry'), door, door.len / 2 - 2.4, door.len / 2 + 2.4, floor + storeys[0]![0] + 0.05, floor + storeys[0]![0] + 0.35, 1.3, trim, true); for (let i = 0; i <= 8; i++) { const x = door.len / 2 - 2.3 + i * 0.575; block(brush.detail('masonry'), door, x - 0.09, x + 0.09, floor + storeys[0]![0] + 0.35, floor + storeys[0]![0] + 1.2, 1.25, trim, false, 1.07) }
     block(brush.detail('masonry'), door, door.len / 2 - 2.4, door.len / 2 + 2.4, floor + storeys[0]![0] + 1.2, floor + storeys[0]![0] + 1.36, 1.3, trim, true, 1.02)
     const heart = l.p((u0 + u1) / 2 - 0.4, 0), size = Math.min(half * 1.5, 8.4)
-    if (top === 'dome') drawCupola(brush, heart, Math.min(half * 0.82, 4.4), crown + 1.4, 3.4 * k, s.temple === 'minarets' ? 'pointed' : 'half', { wall: trim, body: 'masonry', roof: s.roof, metal: s.metal, windows: s.windows })
+    if (top === 'dome') drawCupola(brush, heart, Math.min(half * 0.82, 4.4), crown + 1.4, 3.4 * k, domeOf(s) ?? 'half', { wall: trim, body: 'masonry', roof: s.roof, metal: s.metal, windows: s.windows })
     else if (top === 'spire') belltower(site, heart, l.d, size, crown - 1, crown + 7 * k, 'spire', size * 2.2 * k, this.pointed)
     else if (top === 'belfry') belltower(site, heart, l.d, size * 0.9, crown - 1, crown + 10 * k, seed % 2 ? 'battlements' : 'cupola', size, this.pointed)
     else if (top === 'twin') for (const v of [-half, half]) turret(site, l.p(u1 - 0.6, v), 1.9, site.low, crown + 3.4 * k, true)
-    else tip(site, heart, crown + Math.min(half, 4.5) + 0.6)
+    else tip(site, heart, crown + Math.min(half, 4.5) * s.pitch + 0.6)
 
     for (const [i, [u, v]] of towers.entries()) {
       if (corner === 'round') { turret(site, l.p(u, v), r, site.low, eave + (i < 2 ? 2 : 3.4) * k, true); continue }
       const box = l.box(u - r, u + r, v - r, v + r), e = this.wing(box, [...storeys, [2.8 * k, 'small']], 1.7, { type: 'pyramid', rise: 11 })
-      tip(site, l.p(u, v), e + Math.min(11, r * 1.7) - 0.2)
+      if (!s.flat) tip(site, l.p(u, v), e + Math.min(11, r * 1.7 * s.pitch) - 0.2)
     }
     if (!open) return
     if (gateway) {
       const under = storeys.slice(0, -1).concat(small ? [] : [[1.4, 'low'] as Storey]).filter(([h]) => h > 2), e = this.wing(gateway, under, slope, { pilasters }), z = this.wing(lodge!, [...under, [3.4 * k, 'small']], 1.5, { type: 'hip', rise: 10, skip: i => (i % 2 ? centre(half * 0.9, 1.7) : low) })
       this.lucarnes(facade(gateway, 1), e)
       for (const i of [1, 3]) { const f = facade(lodge!, i); this.door(f, f.len / 2, 3.6, 4.6); if (s.windows && under[1]) drawArchWindow(brush, f, f.len / 2, floor + under[0]![0] + 1.4, 2, under[1][0] - 1.6, s.stone, rng, this.pointed) }
-      tip(site, l.p(X - b * 0.43, 0), z + Math.min(10, half * 1.3))
+      if (!s.flat) tip(site, l.p(X - b * 0.43, 0), z + Math.min(10, half * 1.3 * s.pitch))
     } else this.railing(X, Y - t)
     this.yard(back + 1.5 + (u1 - back), front, Y - t)
   }
@@ -235,14 +237,15 @@ export class Mansion {
       const f = facade(nave, i), mid = f.len / 2
       if (i === 1) this.door(f, mid, 3.2, 5)
       if (!s.windows) continue
-      drawRose(brush, f, mid, eave - 0.4, Math.min(3, w * 0.36), s.stone, true)
-      drawArchWindow(brush, f, mid, eave + roof.rise * 0.42, 1.2, Math.min(3, roof.rise * 0.26), s.stone, rng, this.pointed)
-      for (const x of [-1, 0, 1]) if (i === 3 || x) drawArchWindow(brush, f, mid + x * w * 0.56, floor + (i === 1 ? 2.4 : 3), 1.3, (eave - floor) * 0.42, s.stone, rng, this.pointed)
+      const rose = Math.min(3, w * 0.36), steep = gabled(s) && s.pitch === 1
+      drawRose(brush, f, mid, steep ? eave - 0.4 : eave - rose - 0.7, rose, s.stone, true)
+      if (steep) drawArchWindow(brush, f, mid, eave + roof.rise * 0.42, 1.2, Math.min(3, roof.rise * 0.26), s.stone, rng, this.pointed)
+      for (const x of [-1, 0, 1]) if (i === 3 || x) drawArchWindow(brush, f, mid + x * w * 0.56, floor + (i === 1 ? 2.4 : 3), 1.3, (eave - floor) * (steep ? 0.42 : 0.34), s.stone, rng, this.pointed)
     }
     for (const [u, v] of spots) turret(site, l.p(u, v), r, site.low, eave + (seed % 2 ? 4.5 : 2) * k, true)
     // A lantern on the ridge lets the smoke out.
-    const at = l.p(-X * 0.15, 0), z = eave + roof.rise
-    drawCupola(brush, at, 1.5, z - 1.2, 3, 'half', { wall: shade(s.stone, 1.05), body: 'masonry', roof: s.roof, metal: s.metal, windows: true })
+    const at = l.p(-X * 0.15, 0), z = eave + roof.rise, shape = domeOf(s)
+    if (shape) drawCupola(brush, at, s.flat ? Math.min(w * 0.62, 5) : 1.5, s.flat ? eave : z - 1.2, s.flat ? 2.2 : 3, shape, { wall: shade(s.stone, 1.05), body: 'masonry', roof: s.roof, metal: s.metal, windows: true })
   }
 
   /** A block with an arcade below, a steep roof with gables and a belfry over the door. */
@@ -255,7 +258,7 @@ export class Mansion {
     const x = f.len / 2 + v, eave = this.wing(whole, storeys, 1.3, { rise: 13, skip: i => (i === face ? low : none) })
     for (const [a, e] of [[0.7, x - side / 2 - 0.3], [x + side / 2 + 0.3, f.len - 0.7]] as const) if (e - a > 2.4) arcade(brush, f, a, e, floor, storeys[0]![0] - 0.7, s.stone, shade(s.stone, 0.42))
     whole.forEach((_, i) => this.lucarnes(facade(whole, i), eave, 5.6))
-    for (const e of [-1, 1]) if (Math.abs(v - e * Y) > side) drawCornerTurret(brush, { at: l.p(X, e * Y), out: unit(add(l.d, scale(l.n, e))) }, 1.35, floor + storeys[0]![0] + 1, eave + 1.8, { wall: s.stone, body: 'masonry', roof: s.roof, cover: s.cover, curve: 0.3, tip: 1.2, head: this.pointed ? 'pointed' : 'round', metal: s.metal })
+    if (gabled(s)) for (const e of [-1, 1]) if (Math.abs(v - e * Y) > side) drawCornerTurret(brush, { at: l.p(X, e * Y), out: unit(add(l.d, scale(l.n, e))) }, 1.35, floor + storeys[0]![0] + 1, eave + 1.8, { wall: s.stone, body: 'masonry', roof: s.roof, cover: s.cover, curve: 0.3, tip: 1.2, head: this.pointed ? 'pointed' : 'round', metal: s.metal })
     brush.base('masonry').prism(tower, site.low, floor, shade(s.stone, 0.8), { top: true })
     belltower(site, l.p(X + 1.2 - side / 2, v), l.d, side, floor, eave + (9 + side) * k, (['spire', 'pyramid', 'cupola', 'battlements'] as const)[seed % 4]!, side * 2.3 * k, this.pointed)
     this.door(facade(tower, 1), side / 2, 2.4, 3.9)

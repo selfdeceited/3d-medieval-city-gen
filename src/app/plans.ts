@@ -6,6 +6,7 @@ import { WARD_TITLES, type Ward } from '../core/wards.ts'
 import type { Edit } from '../plan/edit.ts'
 import { edit, type Editor } from './draft.ts'
 import { el, plural } from './form.ts'
+import { armsFields, shield } from './arms.ts'
 import { drawing, ICONS, Rail } from './rail.ts'
 import { chat } from './chat.ts'
 import { link, savedTown, saveTown } from './link.ts'
@@ -37,7 +38,7 @@ const titleOf = (d: Draft) => d.name ?? `Черновик ${d.id}`
 function newDraft(b: Brief, town: { town?: string; name?: string } = {}): Draft { const d = { id: 1 + Math.max(0, ...drafts.map(o => o.id)), brief: b, ...town }; drafts = [...drafts, d].slice(-KEEP); store(); return d }
 
 /** Fields of the brief that the address holds as JSON. */
-const LISTS = new Set(['pins', 'nuclei', 'widths', 'hills', 'rivers', 'canals', 'seas', 'isles', 'areas', 'bridges', 'ways', 'avenues', 'outline', 'squares', 'halls', 'greens', 'ponds', 'marshes', 'wharves', 'moles', 'ferries', 'embankments', 'docks', 'mills', 'quarries', 'forts', 'chains'])
+const LISTS = new Set(['pins', 'nuclei', 'widths', 'hills', 'rivers', 'canals', 'seas', 'isles', 'areas', 'bridges', 'ways', 'avenues', 'outline', 'squares', 'halls', 'greens', 'ponds', 'marshes', 'wharves', 'moles', 'ferries', 'embankments', 'docks', 'mills', 'quarries', 'forts', 'chains', 'arms'])
 let brief = defaultBrief(), chosen: number | null = null, from = 1 + Math.floor(Math.random() * 9000)
 try {
   const raw: Record<string, unknown> = {}
@@ -51,7 +52,7 @@ try {
 
 function remember(): void {
   const q = new URLSearchParams(), d = defaultBrief()
-  for (const [k, v] of Object.entries(brief)) if (k !== 'seed' && (LISTS.has(k) ? (v as unknown[]).length > 0 || k === 'rivers' || k === 'isles' || k === 'bridges' : v !== d[k as keyof Brief])) q.set(k, LISTS.has(k) ? JSON.stringify(v) : String(v))
+  for (const [k, v] of Object.entries(brief)) if (k !== 'seed' && (k === 'arms' ? Object.keys(v as object).length > 0 : LISTS.has(k) ? (v as unknown[]).length > 0 || k === 'rivers' || k === 'isles' || k === 'bridges' : v !== d[k as keyof Brief])) q.set(k, LISTS.has(k) ? JSON.stringify(v) : String(v))
   q.set('from', String(from))
   if (chosen !== null) q.set('seed', String(chosen))
   if (open?.town) q.set('town', open.town)
@@ -144,6 +145,7 @@ async function showSheet(mine: number): Promise<void> {
     if ('error' in a) { text.textContent = a.error; card.disabled = true; return }
     picture.innerHTML = a.small
     text.textContent = facts(a)
+    card.append(shield(a.arms, 40))
     if (a.issues.length) text.append(el('span', { className: 'issue' }, a.issues[0]!.text))
   }))
 }
@@ -186,7 +188,7 @@ async function showOne(mine: number): Promise<void> {
   // The brief goes after the hash: the address may be long, and no server has to see it.
   const known = townOf(), called = open ? name : known ? known.name : name, go = el('a', { className: 'button primary', id: 'to-3d', href: `/#${new URLSearchParams(open?.town ? { town: open.town } : { plan: JSON.stringify(a.settled), name: called })}` }, 'Открыть в 3D')
   foresee(JSON.stringify(a.settled), called)
-  const about = el('div', { className: 'about' }, steps, el('h2', {}, name), go)
+  const about = el('div', { className: 'about' }, steps, el('div', { className: 'crest' }, el('h2', {}, name), shield(a.arms, 64)), go)
   const map = el('div', { className: 'map' }, picture)
   one.replaceChildren(map, about)
   const origin = open?.town ? origins.get(open.town) : undefined
@@ -268,6 +270,7 @@ function draftForm(draft: Draft): void {
       el('p', { className: 'note' }, 'Земля черновика закреплена. Рынки, гавани, холмы и реки меняются прямо на плане.')]],
     ['streets', 'Улицы', 'street', [weaveFields(b, to => void town(to))]],
     ['keep', 'Крепость', 'keep', [choice('Стены', 'walls', WALLS, b.walls, v => void town({ walls: v as Brief['walls'] })), choice('Рвы', 'moats', MOATS, b.moats ?? 'none', v => void town({ moats: v as Moats })), choice('За воротами', 'outskirts', OUTSKIRTS, b.outskirts ?? 'none', v => void town({ outskirts: v as Outskirts }))]],
+    ['arms', 'Герб', 'arms', armsFields(b.arms ?? {}, to => void town({ arms: to }).then(form))],
   ]), el('button', { type: 'button', onclick: () => enter(null, null) }, 'К вариантам'))
 }
 /** Checked briefs keep their fields in one order, so they can be compared as text. */
@@ -345,6 +348,7 @@ function form(): void {
       tick('Замок', brief.castle, v => change({ castle: v })),
       field('Замок с какой стороны', Object.assign(select(sides, pinned('castle'), v => pin('castle', v)), { id: 'castle-side' })),
     ]],
+    ['arms', 'Герб', 'arms', armsFields(brief.arms ?? {}, to => { const { arms: _, ...b } = brief; brief = Object.keys(to).length ? { ...b, arms: to } : b; change({}); if (Object.keys(to).length !== 1) form() })],
     ['works', 'Постройки', 'anchor', [
       tick('Гавань', brief.harbour, v => change({ harbour: v })),
       field('Гавань с какой стороны', Object.assign(select(sides, pinned('harbour'), v => pin('harbour', v)), { id: 'harbour-side' })),

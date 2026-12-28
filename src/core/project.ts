@@ -1,5 +1,5 @@
 import type { DistrictEdit, Edits, HouseEdit } from './edits.ts'
-import { CHOICES, defaultOptions, LIMITS, type StyleOptions } from './options.ts'
+import { CHOICES, defaultOptions, LIMITS, type CastlePlan, type StyleOptions, type TemplePlan } from './options.ts'
 import { CityFormatError } from './parse.ts'
 import { HALL_FORMS } from './halls.ts'
 import { cleanModels, type Model } from './models.ts'
@@ -59,7 +59,7 @@ export function readProject(text: string): Project | null {
 }
 
 /** Options that are one of a list. */
-export const ENUMS: Record<string, readonly (readonly [string, string])[]> = { 'buildings.roofCover': CHOICES.cover, 'buildings.openings': CHOICES.openings, 'buildings.gables': CHOICES.gables, 'buildings.framing': CHOICES.framing, 'walls.material': CHOICES.rampart, 'landmarks.temple': CHOICES.temple, 'landmarks.masonry': CHOICES.masonry, 'environment.flora': CHOICES.flora, 'environment.goods': CHOICES.goods, 'fantasy.kind': CHOICES.flavour, 'walls.towerRoof': CHOICES.towerRoof, 'land.shape': CHOICES.land, 'land.side': CHOICES.side, 'weather.kind': CHOICES.weather, 'weather.from': CHOICES.wind, 'roads.main': CHOICES.paving, 'roads.street': CHOICES.paving, 'roads.square': CHOICES.paving, 'roads.country': CHOICES.paving }
+export const ENUMS: Record<string, readonly (readonly [string, string])[]> = { 'buildings.roofCover': CHOICES.cover, 'buildings.openings': CHOICES.openings, 'buildings.gables': CHOICES.gables, 'buildings.framing': CHOICES.framing, 'walls.material': CHOICES.rampart, 'landmarks.temple': CHOICES.temple, 'landmarks.masonry': CHOICES.masonry, 'landmarks.cathedral': CHOICES.cathedral, 'landmarks.castle': CHOICES.castle, 'environment.flora': CHOICES.flora, 'environment.goods': CHOICES.goods, 'fantasy.kind': CHOICES.flavour, 'walls.towerRoof': CHOICES.towerRoof, 'land.shape': CHOICES.land, 'land.side': CHOICES.side, 'weather.kind': CHOICES.weather, 'weather.from': CHOICES.wind, 'roads.main': CHOICES.paving, 'roads.street': CHOICES.paving, 'roads.square': CHOICES.paving, 'roads.country': CHOICES.paving }
 
 /** Follows the shape of the default options, so files from older versions get the new settings too. */
 export function cleanOptions(v: unknown): StyleOptions {
@@ -135,7 +135,7 @@ export function cleanEdits(v: unknown): Edits {
     ...(streets ? { streets } : {}), ...(site ? { site } : {}), ...(Object.keys(halls).length ? { halls } : {}),
     houses: clean(given.houses, (e): { [K in keyof HouseEdit]: HouseEdit[K] | undefined } => ({
       kind: isKind(e.kind) ? e.kind : undefined, floors: whole(e.floors, 8), walls: among(CHOICES.walls, e.walls), roof: among(CHOICES.roof, e.roof), cover: among(CHOICES.cover, e.cover),
-      openings: among(CHOICES.openings, e.openings), gables: among(CHOICES.gables, e.gables), fantasy: number(e.fantasy, 0, 1),
+      openings: among(CHOICES.openings, e.openings), gables: among(CHOICES.gables, e.gables), temple: among(CHOICES.cathedral.slice(1), e.temple) as TemplePlan | undefined, castle: among(CHOICES.castle.slice(1), e.castle) as CastlePlan | undefined, fantasy: number(e.fantasy, 0, 1),
       wallColour: colour(e.wallColour), roofColour: colour(e.roofColour), model: known(e.model) ? e.model : undefined,
     })) as Record<string, HouseEdit>,
     districts: clean(given.districts, (e): { [K in keyof DistrictEdit]: DistrictEdit[K] | undefined } => ({

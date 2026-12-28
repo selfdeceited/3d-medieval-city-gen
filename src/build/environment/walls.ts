@@ -1,3 +1,4 @@
+import { armsOf } from '../../core/arms.ts'
 import type { City, Gate, WallCircuit } from '../../core/city.ts'
 import { add, dist, dot, lerp, outward, scale, segmentDistance, sub, unit, type Pt } from '../../core/geom.ts'
 import type { Ground } from '../../core/ground.ts'
@@ -50,7 +51,7 @@ const HEAD = 0.75
 
 export function buildWalls(city: City, ground: Ground, o: StyleOptions, all: MeshSink): void {
   const { material } = o.walls, wood = material === 'logs' || material === 'palisade', sink = material === 'stone' ? all : all.swap('masonry', wood ? 'logs' : material), sides = towerSides(o)
-  const c = wallColours(o), towers = city.circuits.flatMap(k => k.towers.map(at => ({ at, r: wallShape(city, k, o).towerRadius })))
+  const c = wallColours(o, armsOf(city)), towers = city.circuits.flatMap(k => k.towers.map(at => ({ at, r: wallShape(city, k, o).towerRadius })))
   const gates = city.circuits.flatMap(k => k.gates.map(g => ({ g, r: wallShape(city, k, o).gateRadius }))), stops = (p: Pt) => towers.some(q => dist(q.at, p) < 1) || gates.some(({ g }) => g.jambs.some(j => dist(j, p) < 0.5))
   /** Walks that lead into a tower; it has to stand above them on any slope. */
   const walks: { at: Pt; z: number }[] = [], capped: Pt[] = []

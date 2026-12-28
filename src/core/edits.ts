@@ -1,7 +1,7 @@
 import type { Building, City } from './city.ts'
 import type { HallShape } from './halls.ts'
 import type { Model } from './models.ts'
-import type { Gables, Openings, RoofCover, RoofType, StyleOptions } from './options.ts'
+import type { CastlePlan, Gables, Openings, RoofCover, RoofType, StyleOptions, TemplePlan } from './options.ts'
 import type { StreetEdits } from './relay.ts'
 import { siteCount, type SiteEdits } from './site.ts'
 import { modelOf, type Thing, type UsualKind } from './things.ts'
@@ -19,6 +19,9 @@ export interface HouseEdit {
   cover?: RoofCover
   openings?: Openings
   gables?: Gables
+  /** Form of a church or a cathedral, and of a castle. */
+  temple?: TemplePlan
+  castle?: CastlePlan
   /** Degree of the fairy-tale layer, 0..1. */
   fantasy?: number
   wallColour?: string

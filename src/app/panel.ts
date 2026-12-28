@@ -66,6 +66,7 @@ const GROUPS: { id?: string; title: string; controls: Control[] }[] = [
   {
     title: 'Замок и храмы', controls: [
       { kind: 'choice', path: 'landmarks.temple', label: 'Храмы', items: CHOICES.temple }, { kind: 'choice', path: 'landmarks.masonry', label: 'Кладка', items: CHOICES.masonry },
+      { kind: 'choice', path: 'landmarks.cathedral', label: 'Собор', items: CHOICES.cathedral }, { kind: 'choice', path: 'landmarks.castle', label: 'Замок', items: CHOICES.castle },
       factor('landmarks.heightScale', 'Высота'),
       { kind: 'colours', path: 'landmarks.stoneColour', label: 'Камень' }, { kind: 'colours', path: 'landmarks.roofColour', label: 'Крыши' },
     ],

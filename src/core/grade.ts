@@ -1,5 +1,5 @@
 import type { City } from './city.ts'
-import { bounds, centroid, dist, dot, lerp, pointInRing, SegmentIndex, sub, type Pt, type Ring } from './geom.ts'
+import { bounds, centroid, dist, dot, lerp, lineDistance, pointInRing, SegmentIndex, sub, type Pt, type Ring } from './geom.ts'
 
 /** Metres between two points of a street where its height is worked out. */
 const STEP = 3
@@ -9,8 +9,16 @@ const EVEN = { road: 55, lane: 34, foot: 28 } as const
 const FINE = { road: 0.06, lane: 0.09, foot: 0.11 } as const
 /** Nobody digs deeper or fills up higher than this. */
 const DEEP = 4
+/** Only where a side lane would still be a ladder they go on, up to this. */
+const DEEPEST = 11, LADDER = 0.5
 /** A square is level; only one longer than `LONG` loses `LEVEL` metres of the fall of its land and keeps the rest as an even slope, but never a steeper one than `LEAN`. */
 const LONG = 100, LEVEL = 3, LEAN = 0.09
+/** Streets come to a place whose height is given no steeper than this, from so far away. */
+const RAMP = 0.27, NEAR = 110
+/** Farther away than this it may climb as steeply as that. */
+const AWAY = 45, UP = 0.45
+/** The ground of a level lot reaches so far beyond its edge. */
+const BRIM = 5
 /** A level place around the middle of a gate. */
 const GATE = 5
 
@@ -51,7 +59,7 @@ function points(line: readonly Pt[]): Pt[] {
  * Heights of all streets together. A street follows the land, but cuts off its humps; streets that meet have one height there.
  * `shore` gives the distance to the water, `land` the height of the bare land, `firm` tells where the user made it so, `flat` lists places with one height, some of them given.
  */
-export function gradeStreets(city: Pick<City, 'roads' | 'given' | 'own'>, shore: (p: Pt) => number, land: (p: Pt) => number, firm: (p: Pt) => boolean, flat: readonly { ring: Ring; z?: number }[], gates: readonly Pt[]): Paved {
+export function gradeStreets(city: Pick<City, 'roads' | 'given' | 'own'>, shore: (p: Pt) => number, land: (p: Pt) => number, firm: (p: Pt) => boolean, flat: readonly { ring: Ring; z?: number | ((p: Pt) => number) }[], gates: readonly Pt[], /** Level lots beside the streets, on a slope. */ lots: readonly { ring: Ring; z: number }[] = []): Paved {
   const ways: Way[] = [...city.roads.map(w => ({ pts: w.pts, half: w.width / 2, kind: 'road' as const })), ...[...(city.given?.lanes ?? []), ...(city.own ?? [])].map(w => ({ pts: w.pts, half: w.width / 2, kind: w.foot ? 'foot' as const : 'lane' as const }))]
   const at: Pt[] = [], owner: number[] = [], bare: number[] = [], hold: number[] = [], banks: number[] = [], links: { a: number; b: number; pull: number; len: number; fine: number }[] = [], index = new SegmentIndex(16), ends: { a: number; b: number }[] = []
   ways.forEach((w, k) => {
@@ -81,9 +89,25 @@ export function gradeStreets(city: Pick<City, 'roads' | 'given' | 'own'>, shore:
     }
     if (to >= 0) links.push({ a: i, b: to, pull: 900, len: 0.5, fine: Infinity })
   })
+  // How low and how high a street may lie beside places of a given height.
+  const lo = new Float64Array(at.length).fill(-Infinity), hi = new Float64Array(at.length).fill(Infinity), given = [...flat.flatMap(({ ring, z }) => (typeof z === 'function' ? [{ ring, z, brim: 1 }] : [])), ...lots.map(({ ring, z }) => ({ ring, z: () => z, brim: BRIM }))].map(o => ({ ...o, box: bounds([o.ring]) }))
+  if (given.length) at.forEach((p, i) => {
+    if (fixed[i]) return
+    const near = given.flatMap(({ ring, z, brim, box: b }) => {
+      if (p[0] < b.minX - NEAR || p[0] > b.maxX + NEAR || p[1] < b.minY - NEAR || p[1] > b.maxY + NEAR) return []
+      const d = pointInRing(p, ring) ? 0 : lineDistance(p, ring, true)
+      return d < NEAR ? [{ z: z(p), by: 0.3 + RAMP * Math.max(0, d - brim) + (UP - RAMP) * Math.max(0, d - AWAY) }] : []
+    })
+    // Where two places are too near to each other for that, both give way alike, and the street climbs evenly from one to the other.
+    let much = 1
+    near.forEach((a, k) => { for (const b of near.slice(k + 1)) much = Math.max(much, Math.abs(a.z - b.z) / (a.by + b.by)) })
+    for (const { z, by } of near) { lo[i] = Math.max(lo[i]!, z - by * much); hi[i] = Math.min(hi[i]!, z + by * much) }
+    if (lo[i]! > hi[i]!) lo[i] = hi[i] = (lo[i]! + hi[i]!) / 2
+  })
   const beside: { to: number; link: number }[][] = at.map(() => [])
   links.forEach((l, k) => { beside[l.a]!.push({ to: l.b, link: k }); beside[l.b]!.push({ to: l.a, link: k }) })
   const pull = links.map(l => l.pull / l.len)
+  const deep = new Float64Array(at.length).fill(DEEP)
   const solve = (rounds: number) => {
     for (let r = 0; r < rounds; r++) {
       links.forEach((l, k) => { const g = Math.abs(z[l.a]! - z[l.b]!) / l.len, much = Math.min(12, Math.max(1, (g / l.fine) ** 2)); pull[k] = pull[k]! * 0.5 + (l.pull / l.len) * much * 0.5 })
@@ -95,7 +119,7 @@ export function gradeStreets(city: Pick<City, 'roads' | 'given' | 'own'>, shore:
           if (fixed[i]) continue
           let sum = hold[i]! * bare[i]!, all = hold[i]!
           for (const { to, link } of beside[i]!) { sum += pull[link]! * z[to]!; all += pull[link]! }
-          const next = Math.max(0, bare[i]! - DEEP, Math.min(bare[i]! + DEEP, z[i]! + (sum / all - z[i]!) * 1.6))
+          const next = Math.max(0, lo[i]!, Math.min(hi[i]!, Math.max(bare[i]! - deep[i]!, Math.min(bare[i]! + deep[i]!, z[i]! + (sum / all - z[i]!) * 1.6))))
           most = Math.max(most, Math.abs(next - z[i]!))
           z[i] = next
         }
@@ -103,7 +127,7 @@ export function gradeStreets(city: Pick<City, 'roads' | 'given' | 'own'>, shore:
       }
     }
   }
-  for (const { ring, z: level } of flat) if (level !== undefined) at.forEach((p, i) => { if (pointInRing(p, ring)) { z[i] = level; fixed[i] = 1 } })
+  for (const { ring, z: level } of flat) if (level !== undefined) at.forEach((p, i) => { if (pointInRing(p, ring)) { z[i] = typeof level === 'number' ? level : level(p); fixed[i] = 1 } })
   solve(5)
   // Squares and gates take the height that suits their streets, and then lie level.
   const level = (ids: number[], rise: (p: Pt) => number = () => 0) => { if (!ids.length) return null; const mid = ids.reduce((s, i) => s + z[i]! - rise(at[i]!), 0) / ids.length; for (const i of ids) { z[i] = mid + rise(at[i]!); fixed[i] = 1 } return mid }
@@ -117,6 +141,16 @@ export function gradeStreets(city: Pick<City, 'roads' | 'given' | 'own'>, shore:
   })
   for (const g of gates) level(free(p => dist(p, g) < GATE))
   solve(3)
+  for (let turn = 0; turn < 3; turn++) {
+    const steep = links.filter(l => l.fine < 1 && ways[owner[l.a]!]!.kind !== 'road' && Math.abs(z[l.a]! - z[l.b]!) / l.len > LADDER && !(fixed[l.a] && fixed[l.b]))
+    if (!steep.length) break
+    // The digging spreads along the street, or it would only move the step.
+    let edge = new Set(steep.flatMap(l => [l.a, l.b]))
+    const all = new Set(edge)
+    for (let s = 0; s < 8; s++) { const next = new Set<number>(); for (const i of edge) for (const { to } of beside[i]!) if (!all.has(to)) { all.add(to); next.add(to) } edge = next }
+    for (const i of all) deep[i] = Math.min(DEEPEST, deep[i]! * 1.45)
+    solve(2)
+  }
   return {
     leans,
     at: (p, reach) => {

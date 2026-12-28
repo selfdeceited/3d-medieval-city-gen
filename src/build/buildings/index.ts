@@ -1,3 +1,4 @@
+import { armsOf } from '../../core/arms.ts'
 import type { City } from '../../core/city.ts'
 import { districtLook, kindsOf, noEdits, wardIn, type Edits } from '../../core/edits.ts'
 import type { Ground } from '../../core/ground.ts'
@@ -21,7 +22,7 @@ export function buildBuildings(city: City, ground: Ground, options: StyleOptions
   const grand = options.landmarks.masonry === 'stone' ? sink : sink.swap('masonry', options.landmarks.masonry)
   const styleOf = (district: number) => {
     let s = styles.get(district)
-    if (!s) { const look = districtLook(options, wardIn(city, district, edits), edits.districts[district]); styles.set(district, (s = houseStyle({ ...options, buildings: look.buildings, fantasy: { ...options.fantasy, degree: edits.districts[district]?.fantasy ?? options.fantasy.degree } }, median, look.thatch))) }
+    if (!s) { const look = districtLook(options, wardIn(city, district, edits), edits.districts[district]); styles.set(district, (s = houseStyle({ ...options, buildings: look.buildings, fantasy: { ...options.fantasy, degree: edits.districts[district]?.fantasy ?? options.fantasy.degree } }, median, look.thatch, armsOf(city)))) }
     return s
   }
   /** Shacks outside the wall: one low floor of boards and clay under straw. */
@@ -36,7 +37,7 @@ export function buildBuildings(city: City, ground: Ground, options: StyleOptions
     if (h.gone || (only && !only(h.id))) continue
     const kind = kinds[h.id] ?? h.role, brush = new Brush(isLandmark(kind) ? grand : sink, h.centre), edit = edits.houses[h.id], own = edit?.model ? thing(ownKind(edit.model)).model : undefined
     if (own) { facts.set(h.id, drawModelHouse(h, ground, own, brush, kind)); continue }
-    facts.set(h.id, isLandmark(kind) ? drawLandmark(h, ground, landmarkStyle(options, degreeOf(h)), brush, kind, edit) : drawHouse(h, ground, h.poor ? shack() : styleOf(h.district), brush, kind, edit, room))
+    facts.set(h.id, isLandmark(kind) ? drawLandmark(h, ground, landmarkStyle(options, degreeOf(h), city), brush, kind, edit) : drawHouse(h, ground, h.poor ? shack() : styleOf(h.district), brush, kind, edit, room))
   }
   return facts
 }

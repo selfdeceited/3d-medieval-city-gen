@@ -19,6 +19,7 @@ const HOUSE: Control[] = [
   { kind: 'choice', path: 'roof', label: 'Форма крыши', items: CHOICES.roof },
   { kind: 'choice', path: 'cover', label: 'Покрытие крыши', items: CHOICES.cover },
   { kind: 'choice', path: 'openings', label: 'Окна и двери', items: CHOICES.openings }, { kind: 'choice', path: 'gables', label: 'Фронтоны', items: CHOICES.gables },
+  { kind: 'choice', path: 'temple', label: 'Форма храма', items: CHOICES.cathedral.slice(1) }, { kind: 'choice', path: 'castle', label: 'Форма замка', items: CHOICES.castle.slice(1) },
   { kind: 'slider', path: 'fantasy', label: 'Степень фэнтези', range: [0, 1], step: 0.05, show: degree },
   { kind: 'colours', path: 'wallColour', label: 'Цвет стен' }, { kind: 'colours', path: 'roofColour', label: 'Цвет крыши' },
 ]
@@ -152,7 +153,7 @@ export class Card {
     this.forms.forEach(f => f.refresh())
     this.goRow.hidden = plot.role === 'castle'
     this.goHome.disabled = !this.source.edits().site?.moved[this.id]
-    for (const [k, row] of this.rows) row.hidden = (grand && !GRAND.has(k)) || (!!built && k !== 'kind')
+    for (const [k, row] of this.rows) row.hidden = (k === 'temple' ? !fact?.temple : k === 'castle' ? !fact?.castle : grand && !GRAND.has(k)) || (!!built && k !== 'kind')
     this.note.textContent = built ? (built.tight ? 'Участок мал для этой модели, она выходит за его края.' : `Размер подогнан под участок: ${Math.round(built.scale * 100)}%.`) : !grand && asked && asked !== fact.roof && fact.kind === kind ? `${ROOFS[asked]} крыша не ложится на такой контур, построена ${ROOFS[fact.roof].toLowerCase()}.` : ''
     this.resets[0]!.disabled = !Object.keys(this.houseEdit()).length
     this.resets[1]!.disabled = !Object.keys(this.districtEdit()).length

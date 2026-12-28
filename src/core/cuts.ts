@@ -15,7 +15,7 @@ const EVEN = 2.4, LEAST = 14, STEP = 4
 
 /** Shares the ditches out into pieces with water of one level each. */
 export function reachesOf(moats: readonly Moat[], height: (x: number, y: number) => number): Reach[] {
-  return moats.flatMap(({ pts, width }) => {
+  const all = moats.flatMap(({ pts, width }) => {
     const half = width / 2, line: Pt[] = [pts[0]!], closed = pts.length > 3 && dist(pts[0]!, pts.at(-1)!) < 0.5
     for (let i = 1; i < pts.length; i++) { const a = pts[i - 1]!, b = pts[i]!, n = Math.max(1, Math.round(dist(a, b) / STEP)); for (let k = 1; k <= n; k++) line.push(lerp(a, b, k / n)) }
     const banks = line.map((p, i) => {
@@ -40,6 +40,14 @@ export function reachesOf(moats: readonly Moat[], height: (x: number, y: number)
     if (closed && out.length > 1) { out[0]!.dams[0] = true; out.at(-1)!.dams[1] = true }
     return out
   })
+  // A ditch that runs into another one shares its water, or a dam holds the higher of the two.
+  for (const r of all) for (const i of [0, 1] as const) {
+    const end = r.pts.at(i ? -1 : 0)!, other = r.dams[i] ? undefined : all.find(o => o !== r && o.pts.some(p => dist(p, end) < STEP * 0.75))
+    if (!other) continue
+    if (r.water !== null && other.water !== null && Math.abs(r.water - other.water) < 0.12) r.water = other.water
+    else if (r.water !== other.water && ![other.pts[0]!, other.pts.at(-1)!].some((p, k) => other.dams[k as 0 | 1] && dist(p, end) < STEP * 0.75)) r.dams[i] = true
+  }
+  return all
 }
 
 interface Frame { x0: number; y0: number; cell: number; nx: number; ny: number }
@@ -73,12 +81,12 @@ export class Cuts {
     }
   }
 
-  /** The piece of a ditch at a point and how far the point lies from its middle. */
+  /** The piece of a ditch at a point and how far the point lies from its middle; where two meet, the one that is deeper there. */
   private at(cell: number, x: number, y: number): { r: Reach; d: number } | null {
-    let near = Infinity, best: Reach | null = null
+    let near = Infinity, deep = 0, best: Reach | null = null
     for (const n of this.cells.get(cell) ?? []) {
       const { a, b, r } = this.legs[n]!, dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l)) : 0, u = x - a[0] - t * dx, v = y - a[1] - t * dy, d = Math.sqrt(u * u + v * v)
-      if (d < r.half && d < near) { near = d; best = r }
+      if (r.half - d > deep) { deep = r.half - d; near = d; best = r }
     }
     return best && { r: best, d: near }
   }

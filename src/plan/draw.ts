@@ -131,7 +131,7 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
     path(move(o.ring, true), `fill="#ddd2b4" stroke="#8d8478" stroke-width="${f(thick * 0.2)}" stroke-dasharray="${f(thick * 0.6)} ${f(thick * 0.5)}" class="quarry"`)
     for (let i = 1; i <= pit.levels; i++) path(move(pit.outline(i > 1 ? pit.foot(i) - 1 : 0, 28), true), `fill="${['#c3bba8', '#aca48f', '#948c78'][i - 1]}" stroke="#5f584c" stroke-width="${f(thick * 0.2)}"`)
   }
-  for (const c of p.camps) if (c.path) path(move(c.path), 'fill="none" stroke="#efe4c8" stroke-width="2.4"')
+  for (const c of p.camps) for (const l of c.paths) path(move(l), 'fill="none" stroke="#efe4c8" stroke-width="2"')
   for (const o of p.inns) path(move(o.ring, true), `fill="#7a4a2a" stroke="#26222b" stroke-width="${f(thick * 0.25)}" class="inn"`)
   for (const c of p.chains) { path(move(c.line), `fill="none" stroke="#33302b" stroke-width="${f(thick * 0.5)}" stroke-dasharray="${f(thick * 0.5)} ${f(thick * 0.5)}" class="chain"`); c.line.forEach((q, i) => { if (c.towers[i]) path(move(discOf(q, 5.5), true), 'fill="#8a7d6b" stroke="#33302b" stroke-width="2"') }) }
   for (const o of p.forts) path(move(discOf(o.at, o.radius), true), `fill="#8a7d6b" stroke="#33302b" stroke-width="${f(thick * 0.6)}" class="fort"`), path(move(discOf(o.at, o.radius * 0.42), true), `fill="#6f6350" stroke="#33302b" stroke-width="${f(thick * 0.3)}"`)

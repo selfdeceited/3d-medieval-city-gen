@@ -1,6 +1,7 @@
 import * as z from 'zod'
 import { GREENS } from '../core/city.ts'
 import { HALL_FORMS } from '../core/halls.ts'
+import { CHARGES, DIVISIONS, TINCTURES } from '../core/arms.ts'
 import { CHOICES, PRESETS } from '../core/options.ts'
 import { MOST_PARTS, SHAPE_NAMES, SKINS } from '../core/models.ts'
 import { THING_KINDS } from '../core/things.ts'
@@ -25,12 +26,14 @@ const colour = z.string().regex(/^#[0-9a-fA-F]{6}$/)
 /** The brief, without what a settled draft remembers about its land. */
 const hallSize = z.tuple([range(HALL), range(HALL)]).describe('Metres from front to back and from side to side; leave it out with a model'), hallTurn = range([-360, 360]).describe('Where the front looks, degrees from east to north; leave it out and it finds its front itself'), hallModel = z.string().regex(/^[a-z0-9-]{1,48}$/).describe('Number of an own building from list_models'), hallForm = told(HALL_FORMS, 'Ready look for a building without a model; left out, its name and size decide. Palaces look best from 50 × 60 to 90 × 110 m, great halls and town halls from 30 to 50 m, inns and manors from 16 to 30 m. An abbey is a whole monastery with church, cloister, garden and wall: 60 × 55 to 100 × 90 m, at least 46 m each way (smaller is only its church), and it may stand outside the town. A leper is a leper house with cabins around a green and a chapel, 36 × 38 m, away from the town at a road')
 const hall = z.strictObject({ at: point, model: hallModel, form: hallForm, size: hallSize, turn: hallTurn, name: z.string().max(60) }).partial().required({ at: true })
+const arms = z.strictObject({ field: one(TINCTURES), second: one(TINCTURES).describe('Second colour of a divided shield'), division: told(DIVISIONS, 'How the shield is divided'), charge: told(CHARGES, 'The figure'), ink: one(TINCTURES).describe('Colour of the figure') }).partial()
 export const conditions = z.strictObject({
   site: told(SITES, 'Ready landscape; sea, river, relief and springs change parts of it'),
   sea: told(SEAS, 'Sea'), river: told(RIVERS, 'River'), relief: told(RELIEFS, 'Relief'), springs: z.boolean().describe('Hot or healing springs'),
   facing: side.describe('Side of the sea, or where the river flows'),
   population: whole(POPULATION).describe('8000 is a usual large medieval town, 1000 a small one'),
   epochs: whole(EPOCHS).describe('Stages of growth, each with its own wall'),
+  arms: arms.describe('Coat of arms on gates, towers and public houses. What is left out follows from the seed. Metal (gold, silver) reads well on colour and colour on metal'),
   walls: told(WALLS, 'Town walls'), moats: told(MOATS, 'Ditches with water, dry on a slope, with drawbridges at the gates; without it works decide'), outskirts: told(OUTSKIRTS, 'Before the gates: inns at the roads and camps of shacks of the poor; without it works decide'), castle: z.boolean(), harbour: z.boolean(),
   works: z.boolean().describe('A town gets large works by itself: a monastery (from 5000 people, from 3000 where a quarter grew around one), a second one from 15000, barracks with a parade yard (from 4000, with walls or a castle), an arsenal (from 9000), water mills on a river (from 2500), a covered market (from 6000) and guild halls (from 5000) at the great square, a customs house (from 7000) at the harbour or on the road to a gate, a granary (from 8000), inns before the gates (from 3000), shacks of the poor there (from 4500, see outskirts), a leper house away from the town (from 6000), a quarry (from 7000), often ditches with drawbridges (see moats), and with a harbour at the sea an embankment (from 6000) and a shipyard (from 10000). On for new towns, off for towns from sources, from a drawn sea or like an earlier town; false turns it off'),
   entries: whole(ENTRIES).describe('Roads from outside'),
@@ -79,7 +82,7 @@ export const planEdit = z.discriminatedUnion('do', [
     name: z.string().max(40), stage: whole(EPOCHS), share: z.number().min(0.05).max(5), open: z.boolean(), radius: z.number(), height: range(HILL.height), width: z.number(),
     density: range(FABRIC.density).nullable(), ward: one(WARDS).nullable(), size: hallSize, turn: hallTurn.nullable(), model: hallModel.nullable(), form: hallForm.nullable(), green: one(GREENS),
   }).partial() }).describe('Nuclei: name, stage, share, open. Hill: radius, height. Bridge: width, name. River, canal, street, avenue, mole: width. Isle, fort: radius. Hall: name, model, form, size, turn; turn null lets it find its front. Green: name, green (its kind). District: density, ward; null gives the usual back'),
-  z.strictObject({ do: z.literal('town'), to: z.strictObject({ population: whole(POPULATION), epochs: whole(EPOCHS), walls: one(WALLS), moats: one(MOATS), outskirts: one(OUTSKIRTS), core: one(CORES), density: range(FABRIC.density), houses: range(FABRIC.houses), lanes: range(FABRIC.lanes), spans: range(SPANS) }).partial() }),
+  z.strictObject({ do: z.literal('town'), to: z.strictObject({ population: whole(POPULATION), epochs: whole(EPOCHS), walls: one(WALLS), moats: one(MOATS), outskirts: one(OUTSKIRTS), arms, core: one(CORES), density: range(FABRIC.density), houses: range(FABRIC.houses), lanes: range(FABRIC.lanes), spans: range(SPANS) }).partial() }),
 ])
 
 
@@ -90,7 +93,7 @@ export const districtSet = z.strictObject({
   workshops: z.number().min(0).max(0.6), shops: z.number().min(0).max(0.6), things: z.number().min(0).max(2).describe('Multiplies things in the streets'),
 })
 export const houseSet = z.strictObject({
-  kind: keys(KINDS), floors: z.int().min(1).max(8), walls: one(CHOICES.walls), roof: one(CHOICES.roof), cover: one(CHOICES.cover), openings: one(CHOICES.openings), gables: one(CHOICES.gables), fantasy: share, wallColour: colour, roofColour: colour,
+  kind: keys(KINDS), floors: z.int().min(1).max(8), walls: one(CHOICES.walls), roof: one(CHOICES.roof), cover: one(CHOICES.cover), openings: one(CHOICES.openings), gables: one(CHOICES.gables), temple: told(CHOICES.cathedral.slice(1), 'Form of a church or a cathedral'), castle: told(CHOICES.castle.slice(1), 'Form of a castle'), fantasy: share, wallColour: colour, roofColour: colour,
   model: z.string().describe('Number of an own model that stands on this plot instead of the house, its front to the street; its size is fitted to the plot. null gives the house back'),
 })
 /** Every field may be left out, and null gives the value back to the level above. */

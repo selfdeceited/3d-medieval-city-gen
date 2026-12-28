@@ -33,10 +33,10 @@ const COLOUR = /* glsl */ `
 vec2 dx = dFdx(vPlace.xy), dy = dFdy(vPlace.xy), spot = vec2(vMapUv.x, 1.0 - vMapUv.y);
 float soft = 0.5 * length(max(abs(dx), abs(dy)));
 vec4 zone = texture2D(zones, spot);
-vec2 near = texture2D(around, spot).rg;
+vec4 near = texture2D(around, spot);
 float patches = texture(tiles, vec3(vPlace.xy / 31.0, ${EARTH}.0)).a, wide = texture(tiles, vec3(vPlace.yx / 113.0, ${EARTH}.0)).a;
 float middle = (1.0 - zone.r) * 255.0 / 16.0, town = smoothstep(0.35, 0.65, near.g + (patches - 0.5) * 0.3);
-float road = halfWidth - middle, street = (zone.g * 255.0 - 128.0) / 16.0, square = (zone.b * 255.0 - 128.0) / 16.0, toHouse = near.r * 8.0;
+float road = halfWidth - middle, street = (zone.g * 255.0 - 128.0) / 16.0, square = (zone.b * 255.0 - 128.0) / 16.0, toHouse = near.r * 8.0, way = (near.a * 255.0 - 128.0) / 16.0;
 float dry = smoothstep(${(WATER_LEVEL + 0.15).toFixed(2)}, ${(WATER_LEVEL + 0.55).toFixed(2)}, vPlace.z);
 
 // Open ground: the painted map with grass blades or bare soil on it.
@@ -74,24 +74,28 @@ float white = smoothstep(-16.0, 16.0, vPlace.z - snowFrom + (wide - 0.5) * 70.0 
 colour = mix(colour, vec3(0.86, 0.9, 0.95), white);
 slopeHere *= 1.0 - white * 0.8;
 
-// Streets first, then main roads and squares over them.
-for (int pass = 0; pass < 2; pass++) {
-  bool onSquare = pass == 1 && square > max(-0.4, min(road, 0.0));
-  int zoneId = pass == 0 ? 1 : onSquare ? 2 : town > 0.5 ? 0 : 3, kind = kinds[zoneId];
+// Streets first, then country roads, main roads of the town and squares, each over the last.
+for (int pass = 0; pass < 4; pass++) {
+  bool onSquare = pass == 3, country = pass == 1;
+  int zoneId = pass == 0 ? 1 : onSquare ? 2 : country ? 3 : 0, kind = kinds[zoneId];
   float d = pass == 0 ? street : onSquare ? square : road;
-  if (d < -3.0 || dry <= 0.0) continue;
+  if (d < -3.0 || dry <= 0.0 || country && near.b > 0.97 || pass == 2 && near.b < 0.08) continue;
+  // Where a road runs out in the fields it grows narrow and patchy.
+  if (country) d -= (1.0 - zone.a) * 1.3;
+  // Where another way comes onto a square there is no kerb, and the stones of both are mixed.
+  float other = max(road, way), joint = onSquare ? smoothstep(-1.2, 0.2, other) : 0.0;
   bool isLoose = loose(kind);
   vec4 t = tile(kind, dx, dy);
-  float worn = clamp(wear * 1.5 - 0.25 + (patches - 0.5) * 1.6 + (wide - 0.5), 0.0, 1.0) * wear;
-  vec3 c = tints[zoneId] * t.b * 2.0 * (0.86 + 0.28 * wide);
+  float worn = clamp(wear * 1.5 - 0.25 + (patches - 0.5) * 1.6 + (wide - 0.5) + (onSquare ? 0.55 * smoothstep(-5.0, 0.0, other) : pass == 2 ? 0.4 * smoothstep(-5.0, 0.0, square) : 0.0), 0.0, 1.0) * wear;
+  vec3 c = mix(tints[zoneId], tints[0], onSquare ? 0.3 * smoothstep(-6.0, 0.5, other) : 0.0) * t.b * 2.0 * (0.86 + 0.28 * wide);
   vec2 s = (t.rg * 255.0 - 128.0) / 127.0 * ${SLOPE};
   float rough = isLoose ? 1.0 : 0.82;
-  if (pass == 1 && !onSquare) {
+  if (country || pass == 2) {
     // Two wheel tracks: ruts in earth, stones polished on pavement.
     float track = smoothstep(0.5, 0.12, abs(middle - 1.05 + (patches - 0.5) * 0.3));
     c *= 1.0 - track * (isLoose ? 0.24 : 0.1) * (0.4 + wear);
     // Grass comes up between the wheels on country roads.
-    if (isLoose && town < 0.5) { float strip = smoothstep(0.55, 0.15, middle) * smoothstep(0.35, 0.6, patches + turf.a * 0.3) * wear; c = mix(c, vec3(0.16, 0.2, 0.06) * turf.b * 2.0, strip * 0.7); }
+    if (isLoose && country) { float strip = smoothstep(0.55, 0.15, middle) * smoothstep(0.35, 0.6, patches + turf.a * 0.3) * wear; c = mix(c, vec3(0.16, 0.2, 0.06) * turf.b * 2.0, strip * 0.7 * (1.0 - near.b)); }
   }
   // Dirt fills the joints and buries the low stones in worn places.
   float buried = isLoose ? worn * 0.45 : smoothstep(t.a - 0.12, t.a + 0.12, worn * 0.95);
@@ -100,15 +104,19 @@ for (int pass = 0; pass < 2; pass++) {
   rough = mix(rough, 1.0, buried);
   // A trodden verge outside the edge.
   float verge = (1.0 - smoothstep(0.0, 1.0, -d / 2.4 + (patches - 0.5) * 0.9)) * step(d, 0.4) * dry * even * (pass == 0 ? 0.55 : 0.8);
-  if (pass == 0 || !onSquare && town < 0.5) colour = mix(colour, dirt, verge);
-  float w = cover(d, soft, isLoose, t.a, patches) * dry * even;
+  if (pass == 0 || country) colour = mix(colour, dirt, verge * (country ? zone.a * (1.0 - near.b) : 1.0));
+  float w = cover(d + joint * ((patches - 0.5) * 1.8 + (t.a - 0.6) * 0.5), soft, isLoose, t.a, patches) * dry * even;
+  // Pavement of the town ends stone by stone on the way out.
+  if (pass == 2) w *= smoothstep(0.4, 0.6, near.b + (t.a - 0.6) * 0.5 + (patches - 0.5) * 0.45);
+  if (country) w *= smoothstep(0.1, 0.65, zone.a + (patches - 0.5) * 0.5 + (t.a - 0.5) * 0.2);
   colour = mix(colour, c, w);
   slopeHere = mix(slopeHere, s, w);
   roughHere = mix(roughHere, rough, w);
-  if (pass == 1 && kerb > 0.5 && !isLoose && zoneId != 3) {
+  if (pass > 1 && kerb > 0.5 && !isLoose) {
+    float edged = onSquare ? 1.0 - joint : smoothstep(0.65, 0.9, near.b) * (1.0 - smoothstep(-1.8, -0.7, square)) * (1.0 - smoothstep(0.1, 0.7, way));
     // Gutter inside, a row of long light stones outside.
-    colour *= 1.0 - 0.3 * smoothstep(0.45 + soft, 0.1, d) * smoothstep(-0.02 - soft, 0.02 + soft, d) * dry;
-    float band = smoothstep(-0.34 - soft, -0.3 + soft, d) * smoothstep(0.02 + soft, -0.02 - soft, d) * dry;
+    colour *= 1.0 - 0.3 * edged * smoothstep(0.45 + soft, 0.1, d) * smoothstep(-0.02 - soft, 0.02 + soft, d) * dry;
+    float band = smoothstep(-0.34 - soft, -0.3 + soft, d) * smoothstep(0.02 + soft, -0.02 - soft, d) * dry * edged;
     vec4 k = tile(${FLAGS}, dx, dy);
     colour = mix(colour, mix(tints[zoneId], vec3(0.62, 0.59, 0.53), 0.6) * k.b * 2.0, band);
     slopeHere = mix(slopeHere, (k.rg * 255.0 - 128.0) / 127.0 * ${SLOPE}, band);
@@ -138,7 +146,7 @@ export function roadTextures({ tiles: data, town, all }: RoadData): RoadTextures
       t.needsUpdate = true
       return t
     }
-    return { zones: texture(zones, THREE.RGBAFormat), around: texture(around, THREE.RGFormat) }
+    return { zones: texture(zones, THREE.RGBAFormat), around: texture(around, THREE.RGBAFormat) }
   }
   let tiles: THREE.DataArrayTexture | null = null
   if (data) {

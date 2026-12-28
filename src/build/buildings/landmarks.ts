@@ -1,22 +1,25 @@
+import { armsFor, armsOf, numberOf, type Arms } from '../../core/arms.ts'
 import type { Building, BuildingRole } from '../../core/city.ts'
 import type { HouseEdit } from '../../core/edits.ts'
 import { add, cross, dist, dot, lerp, pointInRing, scale, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
 import type { Ground } from '../../core/ground.ts'
 import { circle, mix, rectangle, rgb, shade, type MaterialId, type Rgb, type V3 } from '../../core/mesh.ts'
 import { grown, LOOKS, type Flavour } from '../../core/fantasy.ts'
-import type { StyleOptions, Temple } from '../../core/options.ts'
+import type { CastlePlan, StyleOptions, Temple, TemplePlan } from '../../core/options.ts'
 import { Rng } from '../../core/random.ts'
-import { block, facade, panel, plan as planPoint, plate, point, walls, type Brush, type Facade } from './brush.ts'
+import { block, facade, plan as planPoint, plate, point, walls, type Brush, type Facade } from './brush.ts'
 import { hex, type HouseFact } from './house.ts'
 import { archOutline, drawArchWindow, drawPortal, drawRose } from './openings.ts'
 import { mainAxis, Plan, safeOffset, tidy, type Slot } from './plan.ts'
 import { runes } from './enchant.ts'
 import { crystal } from '../environment/glow.ts'
 import { vault } from '../environment/frame.ts'
+import { castle } from './castles.ts'
 import { domedTemple } from './temples.ts'
 import { pagodaTemple, staveTemple, tentedTemple } from './timberTemples.ts'
 import { drawRidge } from './timber.ts'
 import { bend, makeRoof, roofHeight, type Roof, type RoofSpec } from './roof.ts'
+import { innermost } from './fittings.ts'
 import { drawGables, drawParapet, drawRoof, profileAt, TUCK, type RoofLook } from './roofMesh.ts'
 
 export interface LandmarkStyle { stone: Rgb; roof: Rgb; cover: MaterialId; scale: number; wood: Rgb; windows: boolean; seed: number; rubble: Rgb
@@ -32,17 +35,30 @@ export interface LandmarkStyle { stone: Rgb; roof: Rgb; cover: MaterialId; scale
   /** Light of the fairy tale, or null in an ordinary city. */
   light: Rgb | null
   degree: number
+  /** Flat roofs with a parapet, as on the houses around. */
+  flat: boolean
+  /** How steep roofs are against the usual ones: less than 1 in the south and in the mountains. */
+  pitch: number
+  /** Gables that rise above the roof belong here. */
+  crests: boolean
+  /** Number of the town, so that each gets a cathedral and a castle of its own. */
+  town: number
+  arms: Arms
+  temples: TemplePlan | 'auto'
+  castles: CastlePlan | 'auto'
 }
 
 /** Reddish roofs are clay, the rest slate. */
 export const coverFor = (roof: Rgb, wooden: boolean): MaterialId => (wooden ? 'shingle' : roof[0] > roof[2] * 1.35 ? 'tile' : 'slate')
 
-export function landmarkStyle(o: StyleOptions, degree = 0): LandmarkStyle {
+export function landmarkStyle(o: StyleOptions, degree = 0, city?: Parameters<typeof armsOf>[0]): LandmarkStyle {
   const { kind } = o.fantasy, { temple } = o.landmarks, wooden = o.landmarks.masonry === 'logs' || temple === 'stave', look = LOOKS[kind], much = degree * 0.8, roof = mix(rgb(o.landmarks.roofColour), rgb(look.roof), much), stone = mix(rgb(o.landmarks.stoneColour), rgb(look.stone), much)
   return {
     temple, wooden, stockade: o.landmarks.masonry === 'logs', flavour: kind, degree, light: degree > 0 ? rgb(look.light) : null, metal: degree > 0 ? rgb(look.metal) : [214, 176, 88],
     tops: kind === 'elven' && degree > 0.25 || kind === 'arcane' && degree > 0.5 ? 'swept' : kind === 'dwarven' && degree > 0.45 ? 'stepped' : temple === 'pagoda' ? 'pagoda' : temple === 'domed' || temple === 'minarets' ? 'dome' : 'cone',
     stone, rubble: shade(stone, 0.88), roof, scale: o.landmarks.heightScale * (kind === 'elven' ? 1 + 0.25 * grown(degree, 0.3, 1) : 1),
+    flat: o.buildings.roofs.flat > 0.5, pitch: o.buildings.roofPitch < 36 ? Math.max(0.45, Math.tan((o.buildings.roofPitch * Math.PI) / 180) / Math.tan(Math.PI / 4.6)) : 1,
+    crests: temple === 'gothic' && o.buildings.roofs.flat <= 0.5 && o.buildings.roofPitch >= 36, town: city ? numberOf(city) : 0, arms: city ? armsOf(city) : armsFor(o.seed), temples: o.landmarks.cathedral, castles: o.landmarks.castle,
     cover: coverFor(roof, wooden), wood: [92, 62, 42], windows: o.buildings.windows, seed: o.seed,
   }
 }
@@ -51,27 +67,60 @@ export interface Site { grand: boolean; kind: Flavour; ring: Ring; clear: number
 
 export function drawLandmark(h: Building, ground: Ground, base: LandmarkStyle, brush: Brush, kind: Exclude<BuildingRole, 'house'>, edit: HouseEdit = {}): HouseFact {
   const stone = edit.wallColour ? rgb(edit.wallColour) : base.stone, roof = edit.roofColour ? rgb(edit.roofColour) : base.roof
-  const s: LandmarkStyle = { ...base, stone, roof, rubble: shade(stone, 0.88), cover: roof === base.roof ? base.cover : coverFor(roof, base.wooden) }
+  const s: LandmarkStyle = { ...base, stone, roof, rubble: shade(stone, 0.88), cover: roof === base.roof ? base.cover : coverFor(roof, base.wooden) }, temple = edit.temple ?? templePlan(s, kind, h.id), fort = edit.castle ?? castlePlan(s)
   const { ring, edges } = tidy(h.ring, h.edges), { min, max } = ground.range(ring)
   const site: Site = { grand: kind !== 'church', kind: s.flavour, ring, clear: edges.map(e => e.clearance), floor: max + 0.5, low: min - 0.6, ground, rng: new Rng(s.seed, h.id, 20), s, brush }
   const foot = safeOffset(ring, i => (site.clear[i]! > 0.9 ? 0.25 : 0)) ?? ring
   brush.base('masonry').prism(foot, site.low, site.floor, shade(s.stone, 0.78), { top: foot !== ring })
-  if (kind === 'castle') castle(site)
-  else if (s.temple === 'tented') tentedTemple(site, kind === 'cathedral')
-  else if (s.temple === 'stave') staveTemple(site, kind === 'cathedral')
-  else if (s.temple === 'pagoda') pagodaTemple(site, kind === 'cathedral')
-  else if (s.temple !== 'gothic') domedTemple(site, kind === 'cathedral')
-  else if (kind === 'cathedral') cathedral(site)
-  else church(site)
+  if (kind === 'castle') castle(site, fort)
+  else if (s.temple === 'tented') tentedTemple(site, kind === 'cathedral', temple)
+  else if (s.temple === 'stave') staveTemple(site, kind === 'cathedral', temple)
+  else if (s.temple === 'pagoda') pagodaTemple(site, kind === 'cathedral', temple)
+  else if (s.temple !== 'gothic') domedTemple(site, kind === 'cathedral', temple)
+  else if (kind === 'cathedral') cathedral(site, temple)
+  else church(site, temple)
   wonder(site)
-  return { kind, floors: 0, walls: s.wooden ? 'logs' : 'stone', roof: 'gable', cover: s.cover as HouseFact['cover'], wallColour: hex(stone), roofColour: hex(roof), fantasy: s.degree }
+  return { kind, floors: 0, walls: s.wooden ? 'logs' : 'stone', roof: 'gable', cover: s.cover as HouseFact['cover'], wallColour: hex(stone), roofColour: hex(roof), fantasy: s.degree, ...(kind === 'castle' ? { castle: fort } : { temple }) }
+}
+
+/** One of a list by weights and a number that stays the same for a town. */
+function drawn<T extends string>(rng: Rng, list: readonly (readonly [T, number])[]): T {
+  let left = rng.next() * list.reduce((n, [, w]) => n + w, 0)
+  for (const [name, w] of list) if ((left -= w) < 0) return name
+  return list[0]![0]
+}
+
+/** What the great church of a town, or one of its small ones, is like. Every land prefers some forms to others. */
+export function templePlan(s: LandmarkStyle, kind: string, id: number): TemplePlan {
+  if (kind !== 'church' && s.temples !== 'auto') return s.temples
+  const rng = new Rng(s.seed, s.town, kind === 'church' ? 41 + id : 40)
+  if (kind === 'church') return drawn(rng, [['west', 5], ['crossing', 2], ['hall', 3], ['twin', 1]])
+  if (s.temple !== 'gothic') return drawn(rng, [['crossing', 3], ['west', 2], ['hall', 2], ['twin', 2]])
+  return s.pitch < 1 ? drawn(rng, [['west', 3], ['crossing', 3], ['twin', 1], ['hall', 1]]) : drawn(rng, [['twin', 3], ['west', 2], ['crossing', 2], ['hall', 2]])
+}
+export function castlePlan(s: LandmarkStyle): CastlePlan {
+  if (s.castles !== 'auto') return s.castles
+  const rng = new Rng(s.seed, s.town, 39)
+  return s.stockade ? drawn(rng, [['shell', 3], ['keep', 2], ['court', 1]]) : s.flat ? drawn(rng, [['shell', 3], ['court', 2], ['keep', 2]]) : s.temple === 'pagoda' ? drawn(rng, [['keep', 4], ['shell', 2]]) : drawn(rng, [['keep', 3], ['donjon', 3], ['court', 3], ['shell', 2]])
 }
 
 const box = (ring: Ring, i: number) => ring[(i + ring.length) % ring.length]!
 
+/** Roofs that show a gable, so that windows and hoists may stand in it. */
+export const gabled = (s: LandmarkStyle): boolean => !s.flat && s.temple !== 'pagoda'
+/** Small domes for the tops of public buildings, or null where nobody builds any. */
+export const domeOf = (s: LandmarkStyle): 'half' | 'pointed' | 'onion' | null => (s.temple === 'stave' || s.temple === 'pagoda' ? null : s.temple === 'tented' ? 'onion' : s.temple === 'minarets' ? 'pointed' : 'half')
+
 /** Walls with a roof on an own rectangle or outline; returns the roof for further placement. */
 export function hall(site: Site, ring: Ring, z0: number, eave: number, spec: RoofSpec, overhang: (i: number) => number, wall = site.s.stone): { roof: Roof; profiles: [number, number][][] } {
+  if (site.s.flat) {
+    walls(site.brush.base('masonry'), ring, z0, eave, wall)
+    const rim = drawParapet(site.brush, ring, eave, eave + 0.85, 0.35, 'masonry', wall, shade(site.s.stone, 1.06))
+    terrace(site.brush, rim, eave + 0.05, mix(wall, site.s.stone, 0.5))
+    return { roof: makeRoof(ring, { ...spec, type: 'flat' }), profiles: ring.map(() => []) }
+  }
   walls(site.brush.base('masonry'), ring, z0, eave, wall, i => (overhang(i) > 0 ? TUCK : 0))
+  spec = { ...spec, slope: spec.slope * site.s.pitch }
   const eastern = site.s.temple === 'pagoda', roof = eastern ? bend(makeRoof(ring, { ...spec, type: 'hip', slope: spec.slope * 0.7 }), 0.7) : makeRoof(ring, spec), wide = eastern ? (i: number) => overhang(i) * 2.4 : overhang
   drawRoof(site.brush, roof, eave, { cover: site.s.cover, colour: site.s.roof, thickness: 0.25, overhang: wide, ridge: true, corners: eastern ? 0.5 : 0 })
   if (eastern) drawRidge(site.brush, roof, eave, shade(site.s.roof, 0.8))
@@ -131,7 +180,7 @@ export function battlements(brush: Brush, ring: Ring, z: number, colour: Rgb, op
 
 export function terrace(brush: Brush, ring: Ring, z: number, c: Rgb): void { brush.base('paving').polygon(ring.map(([x, y]): V3 => [x, y, z]), c) }
 
-function cone(site: Site, ring: Ring, z0: number, z1: number, flare = 0.25): void {
+export function cone(site: Site, ring: Ring, z0: number, z1: number, flare = 0.25): void {
   const m = site.brush.base(site.s.cover), n = ring.length, c: Pt = scale(ring.reduce((a, b) => add(a, b), [0, 0] as Pt), 1 / n)
   if (site.s.tops !== 'cone') { crownWith(site, ring, c, z0, z1, flare); return }
   const wide = ring.map((p): Pt => add(p, scale(unit(sub(p, c)), flare)))
@@ -206,6 +255,9 @@ type Top = 'spire' | 'pyramid' | 'saddle' | 'battlements' | 'cupola'
 /** Square bell tower standing inside the building. */
 export function belltower(site: Site, at: Pt, dir: Pt, side: number, z0: number, z1: number, top: Top, spire: number, pointed = true): void {
   const { brush, s } = site, m = brush.base('masonry'), ring = rectangle(at, dir, side, side), h = z1 - z0, light = shade(s.stone, 1.06)
+  // Every land ends its towers in its own way.
+  if (s.tops === 'dome' && (top === 'saddle' || (s.flat && top !== 'battlements'))) top = 'cupola'
+  else if (top !== 'battlements' && (s.tops === 'pagoda' || s.temple === 'stave' || (s.temple === 'tented' && top === 'cupola') || (s.pitch < 1 && top === 'spire'))) { spire = s.pitch < 1 && s.tops === 'cone' ? side * 1.5 : Math.max(spire, side * 1.6); top = 'pyramid' }
   const d = unit(dir), n: Pt = [-d[1], d[0]]
   walls(m, ring, z0, z1, s.stone, () => (top === 'saddle' ? TUCK : 0))
   // Clasping corner piers and string courses.
@@ -268,9 +320,9 @@ export function entrance(site: Site, i: number, width: number, height: number, p
   return x
 }
 
-function church(site: Site): void {
+function church(site: Site, plan: TemplePlan): void {
   const { ring, clear, floor, rng, s } = site, axis = mainAxis(ring), p = new Plan(ring, axis), breadth = Math.min(p.u[1] - p.u[0], p.v[1] - p.v[0])
-  const eave = floor + (6.5 + Math.min(4, breadth * 0.13)) * s.scale, type = rng.chance(0.75) ? 'gable' : 'hip'
+  const eave = floor + (6.5 + Math.min(4, breadth * 0.13)) * s.scale, type = rng.chance(0.75) || plan === 'hall' ? 'gable' : 'hip'
   const { roof, profiles } = hall(site, ring, floor, eave, { type, slope: 1.25, maxRise: Math.min(13, breadth * 0.5) * Math.sqrt(s.scale) }, i => (clear[i]! > 0.9 ? 0.45 : 0))
   const door = frontEdge(site, axis), pointed = rng.chance(0.65)
   const x = entrance(site, door, 2.4, 4.2)
@@ -281,10 +333,21 @@ function church(site: Site): void {
     const profile = profiles[i]!, apex = profile.reduce((a, b) => (b[1] > a[1] ? b : a), [0, 0] as [number, number])
     if (s.windows && apex[1] > 4.5) { const r = Math.min(1.7, apex[1] * 0.18); if (profileAt(profile, apex[0] + r) > r * 2 + 1) drawRose(site.brush, f, apex[0], eave + apex[1] * 0.34, r, s.stone, rng.chance(0.3)) }
   })
-  // The tower stands at one end of the axis, inside the walls.
-  const side = Math.max(4.6, Math.min(8, breadth * 0.27)), at = towerSpot(site, p, side, dot(facade(ring, door).n, p.dir) >= 0 ? 1 : -1)
-  const top = rng.pick(['spire', 'spire', 'pyramid', 'saddle', 'battlements'] as const), ridge = eave + roof.rise
-  if (at) belltower(site, at, axis, side, eave - 1, ridge + (top === 'spire' || top === 'pyramid' ? 4 : 6.5) * s.scale, top, side * rng.range(2, 2.7) * s.scale)
+  const ridge = eave + roof.rise
+  if (plan === 'hall') {
+    // No tower: a slender turret for the bell rides on the ridge behind the front.
+    const ahead = facade(ring, door), q = towerSpot(site, p, 3, dot(ahead.n, p.dir) >= 0 ? 1 : -1), h = q && roofHeight(roof, q)
+    if (q && h) { rider(site, q, eave + h.z, 1.05, 2.6 * s.scale, 5.5 * s.scale); return }
+  }
+  if (plan === 'twin') {
+    // Two round towers hold the front between them.
+    const f = facade(ring, door), r = Math.max(1.6, Math.min(2.6, breadth * 0.1))
+    if (f.len > r * 4 + 4) { for (const q of [r * 0.7, f.len - r * 0.7]) spindle(site, planPoint(f, q, -r * 0.5), r, site.low, ridge + 1.5 * s.scale, r * 3 * s.scale); return }
+  }
+  // The tower stands at one end of the axis, or in the middle, inside the walls.
+  const side = Math.max(4.6, Math.min(8, breadth * (plan === 'crossing' ? 0.34 : 0.27))), heart = innermost(ring), at = plan === 'crossing' && heart.r > side * 0.6 ? heart.at : towerSpot(site, p, side, dot(facade(ring, door).n, p.dir) >= 0 ? 1 : -1)
+  const top = plan === 'crossing' ? rng.pick(['pyramid', 'battlements', 'pyramid'] as const) : rng.pick(['spire', 'spire', 'pyramid', 'saddle', 'battlements'] as const)
+  if (at) belltower(site, at, axis, side, eave - 1, ridge + (plan === 'crossing' ? 3.5 : top === 'spire' || top === 'pyramid' ? 4 : 6.5) * s.scale, top, side * rng.range(2, 2.7) * s.scale)
 }
 
 /** A square inside the outline as far as possible towards one end, near the middle of the breadth. */
@@ -295,7 +358,40 @@ export function towerSpot(site: Site, p: Plan, side: number, end: 1 | -1): Pt | 
   return pointInRing(c, site.ring) ? c : null
 }
 
-function cathedral(site: Site): void {
+/** A small open turret for a bell on a ridge. */
+function rider(site: Site, at: Pt, z: number, r: number, h: number, spire: number): void {
+  const { s, brush } = site, f = circle(at, r, 8)
+  brush.base(s.cover).prism(f, z - 2.5, z + h, shade(s.roof, 0.9), {})
+  for (let i = 0; i < 8; i += 2) { const g = facade(f, i); brush.detail('planks').polygon(archOutline(g, g.len / 2, z + h * 0.25, g.len * 0.62, h * 0.6, 0.04, true), [48, 44, 42]) }
+  cone(site, f, z + h, z + h + spire, 0.3)
+}
+
+/** A slender round tower with a pointed roof, for stairs and for looks. */
+function spindle(site: Site, at: Pt, r: number, z0: number, z1: number, spire: number): void {
+  const { s, brush } = site, ring = circle(at, r, 12), m = brush.base('masonry'), light = shade(s.stone, 1.06)
+  ring.forEach((a, i) => m.wall(a, box(ring, i + 1), z0, z1, s.stone))
+  for (const z of [site.floor + (z1 - site.floor) * 0.5, z1 - 3.4, z1 - 0.4]) band(brush, ring, z, 0.4, 0.22, light)
+  for (let i = 0; i < 12; i += 3) { const f = facade(ring, i); brush.detail('planks').polygon(archOutline(f, f.len / 2, z1 - 2.7, f.len * 0.6, 2, 0.05, true), [52, 46, 42]) }
+  cone(site, ring, z1, z1 + spire, 0.3)
+}
+
+/** A hall church: nave and aisles of one height under one mighty roof, with windows from the floor to the eaves. */
+function hallChurch(site: Site): void {
+  const { ring, clear, floor, rng, s } = site, k = s.scale, axis = mainAxis(ring), p = new Plan(ring, axis), breadth = Math.min(p.u[1] - p.u[0], p.v[1] - p.v[0]), eave = floor + 15.5 * k
+  const { roof, profiles } = hall(site, ring, floor, eave, { type: rng.chance(0.6) ? 'gable' : 'hip', slope: 1.2, maxRise: Math.min(19, breadth * 0.6) }, i => (clear[i]! > 0.9 ? 0.45 : 0)), door = frontEdge(site, axis), x = entrance(site, door, 3.4, 6.4), end: 1 | -1 = dot(facade(ring, door).n, p.dir) >= 0 ? 1 : -1
+  ring.forEach((_, i) => {
+    const f = facade(ring, i), line = profiles[i]!, top = line.reduce((a, b) => (b[1] > a[1] ? b : a), [0, 0] as [number, number])
+    if (clear[i]! > 1.6 && f.len > 3) bays(site, f, floor, eave, 5.6, { depth: clear[i]! > 4 ? 1.6 : 0.5, base: site.low, fill: 0.4, skip: i === door ? t => Math.abs(t - x) < 3.8 : undefined })
+    if (s.windows && top[1] > 6) { drawRose(site.brush, f, top[0], eave + top[1] * 0.3, Math.min(2.4, top[1] * 0.16), s.stone, false); drawArchWindow(site.brush, f, top[0], eave + top[1] * 0.56, 1.2, 2.4, s.stone, rng) }
+  })
+  const side = Math.max(6.5, Math.min(11, breadth * 0.3)), at = towerSpot(site, p, side, end), ridge = eave + roof.rise
+  if (at) belltower(site, at, axis, side, eave - 1, ridge + 7 * k, rng.pick(['pyramid', 'saddle', 'spire'] as const), side * 1.9 * k)
+  const far = towerSpot(site, p, 3.4, -end as 1 | -1), h = far && roofHeight(roof, far)
+  if (far && h && at && dist(far, at) > side + 6) rider(site, far, eave + h.z, 1.3, 2.4 * k, 9 * k)
+}
+
+function cathedral(site: Site, plan: TemplePlan): void {
+  if (plan === 'hall') { hallChurch(site); return }
   const { ring, clear, floor, rng, s, brush } = site, k = s.scale
   const axis = mainAxis(ring), p = new Plan(ring, axis), breadth = p.v[1] - p.v[0], length = p.u[1] - p.u[0]
   // Low aisles fill the outline; the high nave, transept and towers stand inside it.
@@ -309,7 +405,7 @@ function cathedral(site: Site): void {
     const f = facade(ring, i)
     if (clear[i]! > 1.6 && f.len > 3) bays(site, f, floor, eave, 5.4, { depth: clear[i]! > 4 ? 1.5 : 0.5, base: site.low, skip: i === door ? t => Math.abs(t - x) < 3.6 : undefined })
   })
-  const high = eave + aisles.roof.rise * 0.55 + 8.5 * k, foot = eave - 0.5, ridge = high + width * 0.72
+  const high = eave + aisles.roof.rise * 0.55 + 8.5 * k, foot = eave - 0.5, ridge = high + width * 0.72 * s.pitch
   if (!nave || nave.u1 - nave.u0 < width) {
     // Outline too narrow for a nave of its own: one great tower carries the silhouette.
     const at = towerSpot(site, p, Math.min(9, breadth * 0.4), end)
@@ -360,16 +456,25 @@ function cathedral(site: Site): void {
       if (u - twin / 2 >= r[0] - 0.01 && u + twin / 2 <= r[1] + 0.01) towers.push({ u0: u - twin / 2, u1: u + twin / 2, v0: v - twin / 2, v1: v + twin / 2 })
     }
   }
-  const paired = towers.length === 2 && Math.abs(towers[0]!.u0 - towers[1]!.u0) < 4
-  const side = paired ? twin : width * 0.8
-  const spots: Slot[] = paired ? towers : [{ u0: front - (end > 0 ? side : 0), u1: front + (end > 0 ? 0 : side), v0: vm - side / 2, v1: vm + side / 2 }]
+  let paired = plan === 'twin' && towers.length === 2 && Math.abs(towers[0]!.u0 - towers[1]!.u0) < 4, side = paired ? twin : width * 0.8
+  if (plan === 'twin' && !paired) {
+    // On a narrow plot they stand on the corners of the nave itself.
+    side = Math.max(4.2, width * 0.42); paired = true; towers.length = 0
+    for (const j of [-1, 1]) { const v = vm + j * (width / 2 - side / 2 + 0.4), u = front - (end * side) / 2; towers.push({ u0: u - side / 2, u1: u + side / 2, v0: v - side / 2, v1: v + side / 2 }) }
+  }
+  const middle = plan === 'crossing', spots: Slot[] = middle ? [] : paired ? towers : [{ u0: front - (end > 0 ? side : 0), u1: front + (end > 0 ? 0 : side), v0: vm - side / 2, v1: vm + side / 2 }]
   const hidden = (q: Pt) => spots.some(t => inSlot(t)(q))
   // The tower swallows the end of the nave, so no gable shows through its front.
-  const body = paired ? nave : { ...nave, u0: nave.u0 + (end > 0 ? 0 : 1.5), u1: nave.u1 - (end > 0 ? 1.5 : 0) }
+  const body = paired || middle ? nave : { ...nave, u0: nave.u0 + (end > 0 ? 0 : 1.5), u1: nave.u1 - (end > 0 ? 1.5 : 0) }
   vaults(body, false, q => hidden(q) || inSlot(cross0)(q))
   if (cross0) vaults(cross0, true, q => inSlot(nave)(q))
   spots.forEach((t, i) => belltower(site, p.world((t.u0 + t.u1) / 2, (t.v0 + t.v1) / 2), p.dir, side, foot, ridge + (paired ? 6 - i * 1.5 : 9) * k, 'spire', side * (paired ? 2.8 : 2.6) * k))
-  if (cross0) {
+  if (middle) {
+    // A great tower over the crossing, and only slim turrets at the front.
+    const big = width * 0.96, u = cross0 ? (cross0.u0 + cross0.u1) / 2 : nave.u0 + naveLength * (end > 0 ? 0.36 : 0.64)
+    belltower(site, p.world(u, vm), p.dir, big, foot, ridge + 13 * k, rng.pick(['spire', 'battlements', 'pyramid'] as const), big * 2.3 * k)
+    for (const v of [nave.v0, nave.v1]) spindle(site, p.world(front - end * 0.9, v), 1.5, foot, high + 3 * k, 5.5 * k)
+  } else if (cross0) {
     // Slender flèche over the crossing.
     const at = p.world((cross0.u0 + cross0.u1) / 2, vm), f = circle(at, 1.5, 8)
     brush.base(s.cover).prism(f, ridge - 2.5, ridge + 2, shade(s.roof, 0.9), {})
@@ -380,120 +485,3 @@ function cathedral(site: Site): void {
     if (cross(unit(sub(a, prev)), unit(sub(next, a))) > 0.4 && Math.min(clear[i]!, clear[(i + ring.length - 1) % ring.length]!) > 3) pinnacle(site, lerp(a, add(a, unit(sub(lerp(prev, next, 0.5), a))), 0.9), p.dir, 1.3, floor, eave - floor + 1.5, 3.4)
   })
 }
-
-function castle(site: Site): void {
-  const { ring, clear, floor, rng, s, brush } = site, k = s.scale, m = brush.base('masonry')
-  const p = new Plan(ring, mainAxis(ring)), deck = floor + 10.5 * k, trim = shade(s.stone, 1.05)
-  // Lower ward: the whole outline, walled and paved on top.
-  ring.forEach((a, i) => m.wall(a, box(ring, i + 1), floor, deck, s.stone))
-  terrace(brush, battlements(brush, ring, deck, s.stone, { wall: 1.1, merlon: 0.9, thickness: 0.7, pitch: 2.3, stakes: s.stockade }), deck + 0.05, mix(s.stone, [150, 140, 120], 0.35))
-  const gate = frontEdge(site, p.dir), gx = entrance(site, gate, 3.6, 5.4)
-  ring.forEach((_, i) => {
-    const f = facade(ring, i), n = Math.floor(f.len / 6)
-    if (clear[i]! < 1.6) return
-    panel(brush.detail('masonry'), f, 0, f.len, deck - 0.5, deck - 0.15, 0.08, trim)
-    for (let j = 0; j < n; j++) {
-      const x = ((j + 0.5) * f.len) / n
-      if (i !== gate || Math.abs(x - gx) > 3.6) slit(site, f, x, floor + 2.6 * k)
-      if (s.windows && f.len > 9) drawArchWindow(brush, f, x, floor + 6 * k, 1, 2.3, s.stone, rng, false)
-    }
-  })
-
-  // Round turrets on the outward corners, never two in one place.
-  const used: Pt[] = []
-  ring.forEach((a, i) => {
-    const prev = box(ring, i - 1), next = box(ring, i + 1), turn = cross(unit(sub(a, prev)), unit(sub(next, a)))
-    const r = 2.9 + rng.next() * 0.9, hat = rng.chance(0.55), extra = rng.range(4.5, 7.5) * k
-    if (turn < 0.35 || used.some(q => dist(q, a) < 11) || Math.min(clear[i]!, clear[(i + ring.length - 1) % ring.length]!) < 3) return
-    used.push(a)
-    const at = add(a, scale(unit(add(unit(sub(prev, a)), unit(sub(next, a)))), r * 0.45))
-    turret(site, at, r, Math.min(site.low, site.ground.height(a[0], a[1]) - 2), deck + extra, hat)
-  })
-
-  // Great keep where the outline is widest, then roofed halls in what is left.
-  const taken: Slot[] = [], breadth = Math.min(p.v[1] - p.v[0], p.u[1] - p.u[0]), size = Math.max(9, Math.min(17, breadth * 0.27))
-  const clearOf = (t: Slot, gap: number) => taken.every(q => t.u0 > q.u1 + gap || t.u1 < q.u0 - gap || t.v0 > q.v1 + gap || t.v1 < q.v0 - gap)
-  const um = (p.u[0] + p.u[1]) / 2, vm = (p.v[0] + p.v[1]) / 2, du = (p.u[1] - p.u[0]) * 0.28, dv = (p.v[1] - p.v[0]) * 0.28
-  const yard = p.bestBand(size, false, 3, vm - dv, vm + dv)
-  if (yard && yard.u1 - yard.u0 >= size) {
-    const c = Math.max(yard.u0 + size * 0.6, Math.min(yard.u1 - size * 0.6, um + rng.range(-0.5, 0.5) * du)), half = Math.min(size * 0.6, (yard.u1 - yard.u0) / 2)
-    const slot: Slot = { ...yard, u0: c - half, u1: c + half }
-    taken.push(slot)
-    keep(site, p, slot, deck, deck + 21 * k)
-  }
-  for (let round = 0; round < 5; round++) {
-    let best: Slot | null = null, area = 75
-    for (const across of [false, true]) for (const w of [11, 9, 7.5]) for (let i = 0; i <= 16; i++) {
-      const [lo, hi] = across ? p.u : p.v, mid = lo + ((hi - lo) * i) / 16, r = p.band(mid, w, across, 2.4)
-      if (!r) continue
-      // Cut the band where a volume already stands and keep the longest rest.
-      let runs: [number, number][] = [r]
-      for (const q of taken) {
-        const [a0, a1, b0, b1] = across ? [q.u0, q.u1, q.v0, q.v1] : [q.v0, q.v1, q.u0, q.u1]
-        if (mid - w / 2 > a1 + 2.5 || mid + w / 2 < a0 - 2.5) continue
-        runs = runs.flatMap(([a, b]): [number, number][] => [[a, Math.min(b, b0 - 2.5)], [Math.max(a, b1 + 2.5), b]]).filter(([a, b]) => b > a)
-      }
-      for (const [a, b0] of runs) {
-        const b = Math.min(b0, a + w * 2.6), slot: Slot = across ? { u0: mid - w / 2, u1: mid + w / 2, v0: a, v1: b } : { u0: a, u1: b, v0: mid - w / 2, v1: mid + w / 2 }
-        if (b - a > w * 1.15 && (b - a) * w > area && clearOf(slot, 2.4)) { area = (b - a) * w; best = slot }
-      }
-    }
-    if (!best) break
-    taken.push(best)
-    const r = p.rect(best), eave = deck + [8, 6.2, 5.4, 4.6, 4][round]! * k
-    hall(site, r, deck, eave, { type: round % 2 ? 'hip' : 'gable', slope: 1.35, maxRise: 9 }, () => 0.4, round >= 2 ? s.rubble : s.stone)
-    r.forEach((_, i) => {
-      const f = facade(r, i), n = Math.floor(f.len / 3.4)
-      if (s.windows) for (let j = 0; j < n; j++) drawArchWindow(brush, f, ((j + 0.5) * f.len) / n, deck + 1.6, 1.15, (eave - deck) * 0.55, s.stone, rng, round === 0)
-    })
-  }
-}
-
-function slit(site: Site, f: Facade, x: number, z: number): void {
-  panel(site.brush.detail('masonry'), f, x - 0.32, x + 0.32, z - 0.2, z + 1.9, 0.05, shade(site.s.stone, 1.08))
-  panel(site.brush.detail('planks'), f, x - 0.1, x + 0.1, z, z + 1.7, 0.08, [36, 34, 34])
-}
-
-/** Corbelled fighting platform: the top is wider than the shaft. */
-function crown(site: Site, ring: Ring, z: number, out: number, wall: number, pitch: number): void {
-  const { brush, s } = site, wide = safeOffset(ring, () => out) ?? ring, m = brush.base('masonry'), c = shade(s.stone, 1.03)
-  ring.forEach((a, i) => {
-    const b = box(ring, i + 1), p = wide[i]!, q = box(wide, i + 1)
-    m.polygon([[a[0], a[1], z - out * 1.6], [b[0], b[1], z - out * 1.6], [q[0], q[1], z], [p[0], p[1], z]], shade(s.stone, 0.86))
-  })
-  terrace(brush, battlements(brush, wide, z, c, { wall, merlon: 0.85, thickness: 0.5, pitch }), z + 0.25, shade(s.stone, 0.82))
-}
-
-export function turret(site: Site, at: Pt, r: number, z0: number, z1: number, hat: boolean): void {
-  const { brush, s } = site, ring = circle(at, r, 14), m = brush.base('masonry')
-  ring.forEach((a, i) => m.wall(a, box(ring, i + 1), z0, z1, s.stone))
-  crown(site, ring, z1, 0.5, 0.9, 1.45)
-  for (let i = 0; i < 14; i += 3) { const f = facade(ring, i); slit(site, f, f.len / 2, z1 - 4.2) }
-  if (hat) cone(site, circle(at, r * 0.86, 14), z1 + 1.9, z1 + 1.9 + r * 2.5, 0.25)
-  if (hat) circle(at, r * 0.8, 14).forEach((a, i, all) => m.wall(a, box(all, i + 1), z1, z1 + 2, shade(s.stone, 0.92)))
-}
-
-function keep(site: Site, p: Plan, slot: Slot, z0: number, z1: number): void {
-  const { brush, s, rng } = site, ring = p.rect(slot), m = brush.base('masonry')
-  ring.forEach((a, i) => m.wall(a, box(ring, i + 1), z0, z1, s.stone))
-  band(brush, ring, z0, 1.2, 0.35, shade(s.stone, 0.9))
-  crown(site, ring, z1, 0.7, 1.1, 2)
-  ring.forEach((a, i) => {
-    const f = facade(ring, i), n = Math.max(2, Math.round(f.len / 4.4))
-    // Shallow pilasters give the big walls relief.
-    for (let j = 1; j < n; j++) block(m, f, (j * f.len) / n - 0.5, (j * f.len) / n + 0.5, z0, z1 - 1.8, 0.35, shade(s.stone, 1.03))
-    if (s.windows) for (let j = 0; j < n; j++) {
-      const x = ((j + 0.5) * f.len) / n
-      drawArchWindow(brush, f, x, z0 + (z1 - z0) * 0.3, 1.1, 2.6, s.stone, rng, false)
-      drawArchWindow(brush, f, x, z0 + (z1 - z0) * 0.6, 1.3, 3.2, s.stone, rng, false)
-    }
-    const r = 1.9, hat = add(a, [0, 0])
-    const shaft = circle(hat, r, 12)
-    shaft.forEach((q, j) => m.wall(q, box(shaft, j + 1), z0, z1 + 3.4, shade(s.stone, 1.02)))
-    cone(site, shaft, z1 + 3.4, z1 + 3.4 + r * 3.4, 0.35)
-  })
-  // Roofed lodge on the platform.
-  const inner = safeOffset(ring, () => -2.6)
-  if (inner) hall(site, inner, z1, z1 + 2.6, { type: 'hip', slope: 1.3, maxRise: 6 }, () => 0.35)
-}
-

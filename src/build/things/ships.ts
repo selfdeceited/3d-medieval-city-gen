@@ -7,7 +7,7 @@ const at = <T>(list: readonly T[], i: number): T => list[i % list.length]!
 const HULLS: Rgb[] = [shade(TIMBER, 1.05), [112, 78, 50], [96, 88, 80], shade(TIMBER, 0.86)]
 
 /** A big hull: `x` runs from the stern to the bow, heights are above the water. */
-interface Hull { long: number; beam: number; /** Height of the rail amidships, and how much it rises to the bow and to the stern. */ rail: number; bow: number; stern: number; /** Below the rail. */ deck: number; /** 0 for a round stern, 1 for a flat one as wide as the ship. */ flat: number; /** The bow leans out by this much. */ rake: number }
+interface Hull { /** Sections along the hull, 16 by itself. */ parts?: number; long: number; beam: number; /** Height of the rail amidships, and how much it rises to the bow and to the stern. */ rail: number; bow: number; stern: number; /** Below the rail. */ deck: number; /** 0 for a round stern, 1 for a flat one as wide as the ship. */ flat: number; /** The bow leans out by this much. */ rake: number }
 const FRAME = [[0.3, -1], [0.78, -0.55], [1, 0.05], [1.02, 0.5], [0.94, 1]] as const
 const DRAFT = 1.35
 
@@ -15,7 +15,7 @@ function loft(k: Kit, h: Hull, tone: Rgb, trim: Rgb): (t: number) => { half: num
   const wide = (t: number) => (t > 0 ? Math.sqrt(Math.max(0.0004, 1 - t ** 2.2)) : h.flat ? 1 - (1 - 0.62 * h.flat) * (-t) ** 3 : Math.sqrt(Math.max(0.0004, 1 - (-t) ** 3))) * h.beam / 2
   const rail = (t: number) => h.rail + (t > 0 ? h.bow : h.stern) * t * t
   const p = (t: number, s: number, j: number): V3 => { const [w, z] = FRAME[j]!, top = rail(t), y = z < 0.05 ? z * DRAFT : z * top, lean = t > 0 ? h.rake * t ** 4 * Math.max(0, z + 0.6) : 0; return [t * h.long / 2 + lean, s * w * wide(t) * (z < 0 ? 1 - 0.25 * Math.abs(t) ** 3 : 1), y] }
-  const n = 16, ts = Array.from({ length: n + 1 }, (_, i) => { const a = -1 + (2 * i) / n; return Math.sign(a) * Math.abs(a) ** 0.85 })
+  const n = h.parts ?? 16, ts = Array.from({ length: n + 1 }, (_, i) => { const a = -1 + (2 * i) / n; return Math.sign(a) * Math.abs(a) ** 0.85 })
   for (const s of [-1, 1]) for (let i = 0; i < n; i++) {
     const [a, b] = [ts[i]!, ts[i + 1]!]
     for (let j = 0; j + 1 < FRAME.length; j++) { const q = [p(a, s, j), p(b, s, j), p(b, s, j + 1), p(a, s, j + 1)]; k.poly(s < 0 ? q : q.reverse(), j < 2 ? shade(tone, 0.6) : shade(tone, j === 2 ? 0.92 : 1.04)) }
@@ -98,4 +98,19 @@ export const galley = (k: Kit, v: number): void => k.at(0, 0, Math.PI / 2, () =>
   for (const s of [-1, 1]) for (const x of [-14, -10.8]) k.beam([x, s * 1.35, 1.6], [x, s * 1.35, 3.9], 0.11, TIMBER_DARK)
   k.sheet([[-14.4, -1.55, 3.8], [-10.4, -1.55, 3.8], [-10.4, 0, 4.7], [-14.4, 0, 4.7]], tone); k.sheet([[-10.4, 1.55, 3.8], [-14.4, 1.55, 3.8], [-14.4, 0, 4.7], [-10.4, 0, 4.7]], tone)
   k.bar([14.6, 0, 1.6], [19, 0, 2.2], 0.2, 0.07, IRON); k.box(11.2, 13.4, -1.1, 1.1, 1.3, 2.3, wood); rudder(k, -15.45, 2.6)
+})
+
+/** Flat boat of the rivers: it carries its mast lying on the deck, so that it fits under any bridge. */
+export const barge = (k: Kit, v: number): void => k.at(0, 0, Math.PI / 2, () => {
+  const tone = at(HULLS, v), trim = shade(tone, 0.7), at_ = loft(k, { long: 14.6, beam: 3.9, rail: 0.95, bow: 0.5, stern: 0.45, deck: 0.5, flat: 0.6, rake: 0.7, parts: 8 }, tone, trim)
+  // The load lies amidships under a cover, or open.
+  if (v % 2) { for (let i = 0; i < 2; i++) { const x = -1 + i * 2.6; k.crate(x, -0.55, 0.45, 0.9, 0.7, 0.1 * i); if (i % 2) k.barrel(x, 0.6, 0.45); else k.sack(x, 0.6, 0.45) } } else {
+    const c = at(CLOTHS, v + 2), n = 6
+    k.plain(() => { for (let i = 0; i < n; i++) { const t = (j: number) => Math.PI * (j / n), p = (j: number, x: number): V3 => [x, Math.cos(t(j)) * 1.35, 0.45 + Math.sin(t(j)) * 1.25]; k.poly([p(i, -2.4), p(i, 3.4), p(i + 1, 3.4), p(i + 1, -2.4)].reverse(), i % 2 ? CANVAS : shade(c, 1.05)) } })
+    for (const x of [-2.4, 3.4]) { const fan = Array.from({ length: n + 1 }, (_, j): V3 => { const t = Math.PI * (j / n); return [x, Math.cos(t) * 1.35, 0.45 + Math.sin(t) * 1.25] }); k.plain(() => k.poly(x > 0 ? fan : fan.reverse(), shade(CANVAS, 0.8))) }
+  }
+  k.bar([-5.6, 0.95, 1.5], [5.4, 0.95, 1.7], 0.13, 0.08, shade(TIMBER, 1.15)); for (const x of [-5, 4.9]) k.beam([x, 0.95, 0.4], [x, 0.95, 1.5], 0.12, TIMBER_DARK)
+  // The cabin of the master at the stern, and a long oar to steer.
+  k.box(-5.8, -3.6, -1, 0.7, 0.4, 1.7, shade(tone, 1.15)); k.poly([[-6, -1.15, 1.7], [-3.4, -1.15, 1.7], [-3.4, 0.85, 1.7], [-6, 0.85, 1.7]], shade(TIMBER, 0.8))
+  k.beam([-6.2, 0, 1.6], [-9, 0, -0.2], 0.12, PALE); k.box(at_(0.9).x - 0.8, at_(0.9).x - 0.5, -0.12, 0.12, 0.6, 1.4, TIMBER_DARK)
 })

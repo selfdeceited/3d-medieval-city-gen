@@ -1,8 +1,9 @@
+import { INKS as TINTS, piecesOf, SHIELD, type Arms } from '../../core/arms.ts'
 import { waving } from '../environment/flag.ts'
 import { lineDistance, pointInRing, type Ring } from '../../core/geom.ts'
 import { GLASS_LIT, shade, type MaterialId, type Rgb, type V3 } from '../../core/mesh.ts'
 import type { Rng } from '../../core/random.ts'
-import { disc, Frame, frustum } from '../environment/frame.ts'
+import { disc, Frame, frustum, vault } from '../environment/frame.ts'
 import { CANVAS, IRON, TIMBER, TIMBER_DARK, VOID } from '../environment/palette.ts'
 import { block, panel, plan, plate, point, strip, type Brush, type Facade } from './brush.ts'
 import { archOutline } from './openings.ts'
@@ -42,6 +43,12 @@ const INKS: readonly Rgb[] = [[226, 178, 78], [244, 238, 222], [44, 38, 36]]
 export function drawEmblem(brush: Brush, f: Facade, x: number, z: number, size: number, off: number, e: Emblem): void {
   const m = brush.detail('plaster')
   EMBLEMS[e].forEach(([ink, ...pts], i) => m.polygon((pts as [number, number][]).map(([a, b]) => point(f, x + a * size, z + b * size, off + i * 0.008)), INKS[ink]!))
+}
+
+/** The arms of the town on a wall; a shield is `size` wide. */
+export function drawArms(brush: Brush, f: Facade, x: number, z: number, size: number, off: number, arms: Arms, outline = SHIELD): void {
+  const m = brush.detail('plaster')
+  piecesOf(arms, outline).forEach((q, i) => m.polygon(q.pts.map(([a, b]) => point(f, x + a * size, z + b * size, off + i * 0.006)), TINTS[q.colour]))
 }
 
 /** Board on an iron bracket, square to the wall, painted on both sides. z is the bracket. */
@@ -156,14 +163,15 @@ export function hanging(brush: Brush, f: Facade, x: number, z: number, reach: nu
 }
 
 /** Banner flat against the wall. */
-export function banner(brush: Brush, f: Facade, x: number, z: number, width: number, length: number, c: Rgb, e?: Emblem): void {
+export function banner(brush: Brush, f: Facade, x: number, z: number, width: number, length: number, c: Rgb | Arms, e?: Emblem): void {
   const m = brush.detail('plaster'), w = width / 2
-  m.polygon([point(f, x - w, z - length, 0.14), point(f, x, z - length + w * 0.8, 0.14), point(f, x + w, z - length, 0.14), point(f, x + w, z, 0.14), point(f, x - w, z, 0.14)], c)
+  if ('field' in c) drawArms(brush, f, x, z, 1, 0.14, c, [[-w, -length], [0, w * 0.8 - length], [w, -length], [w, 0], [-w, 0]])
+  else m.polygon([point(f, x - w, z - length, 0.14), point(f, x, z - length + w * 0.8, 0.14), point(f, x + w, z - length, 0.14), point(f, x + w, z, 0.14), point(f, x - w, z, 0.14)], c)
   brush.detail('planks').beam(point(f, x - w - 0.12, z, 0.14), point(f, x + w + 0.12, z, 0.14), 0.09, 0.09, TIMBER_DARK)
   if (e) drawEmblem(brush, f, x, z - length * 0.4, width * 0.95, 0.15, e)
 }
 
-export function pennant(brush: Brush, at: readonly [number, number], z: number, height: number, turn: number, c: Rgb): void {
+export function pennant(brush: Brush, at: readonly [number, number], z: number, height: number, turn: number, c: Rgb | Arms): void {
   const top = z + height
   frustum(brush.base('planks'), at, 0.08, z, 0.05, top + 0.2, 5, TIMBER)
   waving(brush.base('plaster'), at, turn, 1.9, [[0, -1.1, 0], [1, -0.62, -0.62]], top, c)
@@ -181,7 +189,7 @@ export function stack(brush: Brush, at: readonly [number, number], z0: number, z
 }
 
 /** Small open tower on the ridge with a bell, a clock or louvres. Returns the height of its tip. */
-export function turret(brush: Brush, at: readonly [number, number], dir: readonly [number, number], side: number, z0: number, z1: number, look: { wall: Rgb; body: MaterialId; roof: Rgb; cover: MaterialId; spire: number; top: 'bell' | 'louvre'; clock?: boolean }): number {
+export function turret(brush: Brush, at: readonly [number, number], dir: readonly [number, number], side: number, z0: number, z1: number, look: { wall: Rgb; body: MaterialId; roof: Rgb; cover: MaterialId; spire: number; top: 'bell' | 'louvre'; clock?: boolean; /** Under a small dome instead of a spire. */ dome?: boolean }): number {
   const f = new Frame(at, dir), h = side / 2, m = brush.base(look.body), open = side * 0.95, z2 = z1 + open, e = h + side * 0.14, trim = shade(look.wall, 0.82)
   f.box(m, -h, h, -h, h, z0, z1, look.wall)
   f.box(m, -h - 0.1, h + 0.1, -h - 0.1, h + 0.1, z1 - 0.14, z1 + 0.06, trim, true)
@@ -194,9 +202,11 @@ export function turret(brush: Brush, at: readonly [number, number], dir: readonl
     f.box(brush.base('planks'), -h * 0.86, h * 0.86, -h * 0.86, h * 0.86, z1, z2, [62, 52, 44])
     for (let k = 0; k < 3; k++) { const z = z1 + (k + 0.5) * (open / 3.4); f.box(brush.detail('planks'), -h, h, -h, h, z, z + 0.08, look.wall, true) }
   }
-  const tip = z2 + look.spire, roof = brush.base(look.cover)
-  for (const [a, b] of [[[-e, -e], [e, -e]], [[e, -e], [e, e]], [[e, e], [-e, e]], [[-e, e], [-e, -e]]] as const) f.poly(roof, [[a[0], a[1], z2], [b[0], b[1], z2], [0, 0, tip]], look.roof, [b[0] - a[0], b[1] - a[1]])
-  f.poly(roof, [[-e, -e, z2], [-e, e, z2], [e, e, z2], [e, -e, z2]], shade(look.roof, 0.5))
+  const roof = brush.base(look.cover)
+  if (look.dome) f.box(m, -e, e, -e, e, z2, z2 + 0.22, look.wall, true)
+  const tip = look.dome ? vault(brush.base('plaster'), at as [number, number], h * 0.98, z2 + 0.22, 'half', look.roof, 12) : z2 + look.spire
+  if (!look.dome) for (const [a, b] of [[[-e, -e], [e, -e]], [[e, -e], [e, e]], [[e, e], [-e, e]], [[-e, e], [-e, -e]]] as const) f.poly(roof, [[a[0], a[1], z2], [b[0], b[1], z2], [0, 0, tip]], look.roof, [b[0] - a[0], b[1] - a[1]])
+  if (!look.dome) f.poly(roof, [[-e, -e, z2], [-e, e, z2], [e, e, z2], [e, -e, z2]], shade(look.roof, 0.5))
   brush.detail('metal').box(at, dir, 0.1, 0.1, tip - 0.3, tip + 0.7, [214, 176, 88])
   if (look.clock) for (let i = 0; i < 4; i++) {
     const a = (i * Math.PI) / 2, n: [number, number] = [f.dir[0] * Math.cos(a) - f.dir[1] * Math.sin(a), f.dir[1] * Math.cos(a) + f.dir[0] * Math.sin(a)], d: [number, number] = [-n[1], n[0]]

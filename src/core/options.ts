@@ -13,6 +13,10 @@ export type Gables = 'plain' | 'stepped' | 'bell' | 'dragon'
 export type Framing = 'braced' | 'posts'
 export type Masonry = 'stone' | 'brick' | 'plaster' | 'logs'
 export type Rampart = 'stone' | 'brick' | 'logs' | 'palisade'
+/** Forms of a great church: two towers at the front, one, a high middle, or one simple body. */
+export type TemplePlan = 'twin' | 'west' | 'crossing' | 'hall'
+/** Forms of a castle: a square tower, a round one, ranges around a yard, or a ring of walls within the other. */
+export type CastlePlan = 'keep' | 'donjon' | 'court' | 'shell'
 export type Temple = 'gothic' | 'domed' | 'minarets' | 'tented' | 'stave' | 'pagoda'
 export type TowerRoof = 'cone' | 'spire' | 'dome' | 'pagoda' | 'open'
 export type Flora = 'mixed' | 'palms' | 'cypress' | 'bare' | 'taiga' | 'pines' | 'blossom'
@@ -98,6 +102,9 @@ export interface StyleOptions {
   landmarks: {
     temple: Temple
     masonry: Masonry
+    /** What the great church and the castle are like; `auto` lets every town have its own. */
+    cathedral: TemplePlan | 'auto'
+    castle: CastlePlan | 'auto'
     /** Multiplies the height of the castle, cathedral and churches. */
     heightScale: number
     stoneColour: string
@@ -219,6 +226,8 @@ export const CHOICES = {
   framing: [['braced', 'С раскосами'], ['posts', 'Только стойки']],
   rampart: [['stone', 'Камень'], ['brick', 'Кирпич'], ['logs', 'Сруб'], ['palisade', 'Частокол']],
   masonry: [['stone', 'Камень'], ['brick', 'Кирпич'], ['plaster', 'Белёная штукатурка'], ['logs', 'Сруб']],
+  cathedral: [['auto', 'Свой у каждого города'], ['twin', 'Две башни'], ['west', 'Одна башня'], ['crossing', 'Высокая середина'], ['hall', 'Единый объём']],
+  castle: [['auto', 'Свой у каждого города'], ['keep', 'Квадратная башня'], ['donjon', 'Круглая башня'], ['court', 'Дворец вокруг двора'], ['shell', 'Двойные стены']],
   temple: [['gothic', 'Готические'], ['domed', 'Купольные с колокольней'], ['minarets', 'Купольные с минаретами'], ['tented', 'Шатровые'], ['stave', 'Ставкирки'], ['pagoda', 'Пагоды']],
   flora: [['mixed', 'Обычные'], ['palms', 'Пальмы'], ['cypress', 'Кипарисы'], ['bare', 'Голые'], ['taiga', 'Берёзы и ели'], ['pines', 'Хвойные'], ['blossom', 'Вишни и бамбук']],
   goods: [['common', 'Обычные'], ['desert', 'Пустыня'], ['islands', 'Острова'], ['port', 'Порт'], ['gothic', 'Готика'], ['wooden', 'Деревянный город'], ['fjord', 'Фьорд'], ['mountain', 'Горы'], ['east', 'Дальний Восток']],
@@ -251,7 +260,7 @@ const halfTimbered: StyleOptions = {
     timberColour: '#4a3426', colourVariation: 0.45,
   },
   trades: { workshops: 0.11, shops: 0.14, civic: 1 },
-  landmarks: { temple: 'gothic', masonry: 'stone', heightScale: 1, stoneColour: '#cbbfa8', roofColour: '#4d5a66' },
+  landmarks: { temple: 'gothic', masonry: 'stone', cathedral: 'auto', castle: 'auto', heightScale: 1, stoneColour: '#cbbfa8', roofColour: '#4d5a66' },
   walls: { height: 9, towerHeight: 14, towerRoof: 'cone', material: 'stone', battlements: true, stoneColour: '#b3a892', roofColour: '#8f4632' },
   watch: { bridges: false, chains: true },
   things: { amount: 1, kinds: Object.fromEntries(THING_KINDS.map(k => [k, 1])) as Record<UsualKind, number> },

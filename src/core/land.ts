@@ -1,6 +1,6 @@
 import type { Building, City, Land } from './city.ts'
-import { bounds, centroid, dist, lerp, lineDistance, pointInRing, type Pt, type Ring } from './geom.ts'
-import { gradeStreets, type Paved } from './grade.ts'
+import { bounds, centroid, dist, lerp, lineDistance, pointInRing, signedArea, type Pt, type Ring } from './geom.ts'
+import { gradeStreets, leanOf, type Paved } from './grade.ts'
 import type { GroundGrid } from './ground.ts'
 import type { LandShape, StyleOptions } from './options.ts'
 import { noise2 } from './random.ts'
@@ -109,30 +109,81 @@ const BY = 9
 /** Where people come in: the wall with the door if the map tells it, or else all of the outline. */
 const frontOf = (h: Building): Pt[] => { const i = h.edges.findIndex(e => e.street), at = (k: number) => lerp(h.ring[k]!, h.ring[(k + 1) % h.ring.length]!, 0.5); return i >= 0 ? [at(i)] : h.ring.map((_, k) => at(k)) }
 
-function padsOf(city: City, cell: number, streets: Paved, leans: Paved['leans'], top: number | undefined): Pad[] {
+function padsOf(city: City, cell: number, streets: Paved, leans: Paved['leans'], top: number | undefined, eased: Eased): Pad[] {
   const circle = ([x, y]: Pt, r: number): Ring => Array.from({ length: 10 }, (_, i): Pt => [x + Math.cos(i * 0.6283) * r, y + Math.sin(i * 0.6283) * r])
   const beside = (ps: readonly Pt[], reach: number) => ps.map(p => streets.at(p, reach)).reduce((m, s) => (s && (!m || s.off < m.off) ? s : m), null)
   const set = (s: { z: number } | null): { level?: number } => (s ? { level: s.z } : {}), inside = (h: Building) => top !== undefined && pointInRing(h.centre, city.citadel!)
   return [
     ...city.houses.filter(h => !h.gone).map((h): Pad => ({ ring: h.ring, ...(h.role === 'house' ? { hold: 0.95, skirt: Math.max(3, cell * 0.8), house: true } : { hold: 1, skirt: 6 }), ...(inside(h) ? { level: top! } : set(beside(frontOf(h), BY))) })),
-    ...city.squares.map((ring, i): Pad => ({ ring, hold: 1, skirt: 9, ...(leans[i] ? { level: leans[i] } : set(beside([centroid(ring), ...ring], 2))) })),
+    ...city.squares.map((ring, i): Pad => ({ ring, hold: 1, skirt: 9, ...(eased.squares[i] ? { level: eased.squares[i] } : leans[i] ? { level: leans[i] } : set(beside([centroid(ring), ...ring], 2))) })),
     // Level ground below a building of the plan, as high as the square before its door.
-    ...(city.given?.stands ?? []).map((ring): Pad => { const front = lerp(ring[1]!, ring[2]!, 0.5), on = city.squares.findIndex(s => pointInRing(front, s)); return { ring, hold: 1, skirt: 6, first: true, ...(leans[on] ? { level: leans[on]!(front) } : set(beside(on >= 0 ? [front, centroid(city.squares[on]!), ...city.squares[on]!] : [front], on >= 0 ? 2 : BY * 2))) } }),
+    ...(city.given?.stands ?? []).map((ring, i): Pad => { if (eased.lots[i] !== undefined) return { ring, hold: 1, skirt: 6, first: true, level: eased.lots[i] }; const front = lerp(ring[1]!, ring[2]!, 0.5), on = city.squares.findIndex(s => pointInRing(front, s)); return { ring, hold: 1, skirt: 6, first: true, ...(leans[on] ? { level: leans[on]!(front) } : set(beside(on >= 0 ? [front, centroid(city.squares[on]!), ...city.squares[on]!] : [front], on >= 0 ? 2 : BY * 2))) } }),
     ...city.circuits.flatMap(c => c.gates).map((g): Pad => ({ ring: circle(g.pos, g.roadWidth / 2 + 6), hold: 1, skirt: 12, ...set(streets.at(g.pos, 2)) })),
     ...(city.citadel ? [{ ring: city.citadel, hold: 1, skirt: 7, ...(top === undefined ? {} : { level: top }) }] : []),
   ]
 }
 
+/** The land comes down to a square or a level lot, and goes on below it, no steeper than this: people have to walk there. At the castle hill it may be steeper. */
+const EASY = 0.27, STEEP = 0.55
+/** Smaller steps are left to the terraces. */
+const STEP = 1.5
+/** Squares no farther from a level lot than this, with all their corners, belong to it. */
+const ALONG = 20
+/** Spreads the edge of large level places over the land around them. Otherwise a square cut into a hill would stand in a pit, and the lanes would leave it by a wall. */
+function ease(heights: Float32Array, grid: GroundGrid, city: City, firm: (k: number) => boolean): Eased {
+  const { x0, y0, cell, nx, ny, shore } = grid, bare = { x0, y0, cell, nx, ny, heights }, land = (p: Pt) => heightAt(bare, ...p)
+  const mean = (ring: Ring, rise: (p: Pt) => number) => { let sum = 0, n = 0; for (const { k, d } of nodes(ring, 0, grid)) if (d === 0) { sum += heights[k]! - rise([x0 + (k % nx) * cell, y0 + Math.floor(k / nx) * cell]); n++ } const c = centroid(ring); return n ? sum / n : land(c) - rise(c) }
+  const done: { ring: Ring; level: (p: Pt) => number }[] = []
+  /** Moves a place up or down until people can walk to it from those beside it. */
+  const suit = (ring: Ring, level: (p: Pt) => number): number => {
+    const mine = walk(ring, cell * 2), near = done.map(o => { let best = { d: Infinity, z: 0, own: 0 }; for (const q of walk(o.ring, cell * 2)) for (const p of mine) { const d = dist(p, q); if (d < best.d) best = { d, z: o.level(q), own: level(p) } } return best }).filter(o => o.d < 90).sort((a, b) => a.d - b.d)
+    let lo = -Infinity, hi = Infinity
+    for (const { d, z, own } of near) { const by = Math.max(0, d - 8) * EASY * 0.9, l = Math.max(lo, z - own - by), h = Math.min(hi, z - own + by); if (l <= h) { lo = l; hi = h } }
+    return Math.max(lo, Math.min(hi, 0))
+  }
+  const planeOf = (ring: Ring) => { const c = centroid(ring), g = leanOf(ring, land), rise = (p: Pt) => (g ? (p[0] - c[0]) * g[0] + (p[1] - c[1]) * g[1] : 0), mid = mean(ring, rise); return (p: Pt) => mid + rise(p) }
+  const planes: { ring: Ring; level: (p: Pt) => number }[] = city.squares.map(ring => ({ ring, level: () => 0 }))
+  const lots = (city.given?.stands ?? []).map(ring => { const front = lerp(ring[1]!, ring[2]!, 0.5), on = planes.find(s => pointInRing(front, s.ring)); return { ring, front, on } })
+  const lay = (ring: Ring, level: (p: Pt) => number, keep: (p: Pt) => boolean): boolean => {
+    // Far enough for the tallest step there can be.
+    const edge = walk(ring, cell * 2), tall = Math.max(...edge.map(p => Math.abs(land(p) - level(p))))
+    if (tall < STEP) return false
+    for (const { k, d } of nodes(ring, Math.min(170, tall / EASY + 60), grid)) {
+      if (shore[k]! < 1 || firm(k)) continue
+      const p: Pt = [x0 + (k % nx) * cell, y0 + Math.floor(k / nx) * cell]
+      if (d > 0 && keep(p)) continue
+      const near = d > 0 ? edge.reduce((m, q) => (dist(q, p) < dist(m, p) ? q : m), edge[0]!) : p, z = level(near), hill = city.citadel && lineDistance(p, city.citadel, true) < 70, by = STEP + (hill ? STEEP : EASY) * Math.max(0, d - cell)
+      heights[k]! += (Math.max(0, Math.min(z + by, Math.max(z - by, heights[k]!))) - heights[k]!) * smooth((shore[k]! - 1) / 16)
+    }
+    return true
+  }
+  const castle = (p: Pt) => !!city.citadel && pointInRing(p, city.citadel), taken = (own: Ring) => (p: Pt) => castle(p) || city.squares.some(s => s !== own && pointInRing(p, s)) || lots.some(l => l.ring !== own && pointInRing(p, l.ring))
+  const out: Eased = { squares: planes.map(() => undefined), lots: [] }
+  // A narrow square along the edge of a level lot lies on its level: leaning beside it, it would end in a wall.
+  const along = (s: { ring: Ring }) => lots.findIndex(l => l.on !== s && s.ring.every(p => lineDistance(p, l.ring, true) < ALONG))
+  const put = (s: { ring: Ring; level: (p: Pt) => number }, own: (p: Pt) => number) => { s.level = own; done.push(s); if (lay(s.ring, own, taken(s.ring))) out.squares[planes.indexOf(s)] = own }
+  const lean = (s: { ring: Ring; level: (p: Pt) => number }) => { const own = planeOf(s.ring), by = suit(s.ring, own); put(s, p => own(p) + by) }
+  const large = [...planes].sort((a, b) => Math.abs(signedArea(b.ring)) - Math.abs(signedArea(a.ring)))
+  for (const s of large) if (along(s) < 0) lean(s)
+  for (const { ring, front, on } of lots) { const own = !on || out.squares[planes.indexOf(on)], there = on ? on.level(front) : land(front), z = there + (on ? 0 : suit(ring, () => there)); done.push({ ring, level: () => z }); out.lots.push(lay(ring, () => z, taken(ring)) && own ? z : undefined) }
+  for (const s of large) { const l = along(s), z = out.lots[l]; if (l >= 0) { if (z === undefined) lean(s); else put(s, () => z) } }
+  return out
+}
+/** Heights that squares and level lots got on a slope; undefined where the streets decide as ever. */
+interface Eased { squares: (((p: Pt) => number) | undefined)[]; lots: (number | undefined)[] }
+/** Points along an outline. */
+const walk = (ring: Ring, step: number): Pt[] => ring.flatMap((a, i) => { const b = ring[(i + 1) % ring.length]!, n = Math.max(1, Math.ceil(dist(a, b) / step)); return Array.from({ length: n }, (_, k) => lerp(a, b, k / n)) })
+
 /** Lays the streets, and cuts terraces for the buildings beside them. Neighbours share the step between two terraces; banks keep their shape. */
-function terrace(heights: Float32Array, grid: GroundGrid, city: City, firm: (k: number) => boolean): void {
+function terrace(heights: Float32Array, grid: GroundGrid, city: City, firm: (k: number) => boolean, eased: Eased): void {
   const { x0, y0, cell, nx, ny, shore } = grid, sum = new Float32Array(heights.length), all = new Float32Array(heights.length), most = new Float32Array(heights.length), fixed = new Uint8Array(heights.length), own = new Uint8Array(heights.length)
   const cellOf = ([x, y]: Pt) => Math.max(0, Math.min(ny - 1, Math.round((y - y0) / cell))) * nx + Math.max(0, Math.min(nx - 1, Math.round((x - x0) / cell))), near = (p: Pt) => heights[cellOf(p)]!
   const mean = (ring: Ring) => { let level = near(centroid(ring)), n = 1; ring.forEach((p, i) => { level += near(p) + near(lerp(p, ring[(i + 1) % ring.length]!, 0.5)); n += 2 }); return level / n }
   const top = city.citadel ? mean(city.citadel) : undefined, bare = { x0, y0, cell, nx, ny, heights }
-  const streets = gradeStreets(city, p => shore[cellOf(p)]!, p => heightAt(bare, ...p), p => firm(cellOf(p)), [...(city.citadel ? [{ ring: city.citadel, z: top! }] : []), ...city.squares.map(ring => ({ ring }))], city.circuits.flatMap(c => c.gates.map(g => g.pos)))
+  const streets = gradeStreets(city, p => shore[cellOf(p)]!, p => heightAt(bare, ...p), p => firm(cellOf(p)), [...(city.citadel ? [{ ring: city.citadel, z: top! }] : []), ...city.squares.map((ring, i) => ({ ring, ...(eased.squares[i] ? { z: eased.squares[i] } : {}) }))], city.circuits.flatMap(c => c.gates.map(g => g.pos)), (city.given?.stands ?? []).flatMap((ring, i) => (eased.lots[i] === undefined ? [] : [{ ring, z: eased.lots[i] }])))
   // Walls cross the cells of the grid, so the level part has to reach the corners beyond them.
   const flat = cell * 0.62, leans = city.citadel ? streets.leans.slice(1) : streets.leans
-  for (const { ring, hold, skirt, house, first, level = mean(ring) } of padsOf(city, cell, streets, leans, top)) {
+  for (const { ring, hold, skirt, house, first, level = mean(ring) } of padsOf(city, cell, streets, leans, top, eased)) {
     const pull = first ? 60 : 1, brink = first ? cell * 1.42 : flat, reach = brink + skirt, b = bounds([ring])
     const i1 = Math.min(nx - 1, Math.floor((b.maxX + reach - x0) / cell)), j1 = Math.min(ny - 1, Math.floor((b.maxY + reach - y0) / cell))
     for (let j = Math.max(0, Math.ceil((b.minY - reach - y0) / cell)); j <= j1; j++) for (let i = Math.max(0, Math.ceil((b.minX - reach - x0) / cell)); i <= i1; i++) {
@@ -281,7 +332,8 @@ export function raiseLand(city: City, grid: GroundGrid, { land, environment }: P
   for (const p of patches) mend(heights, grid, p)
   // Where the user changed the land, the streets follow it.
   const firm = heights.map((z, k) => z - was[k]!)
-  if (top > 0 || patches.length) terrace(heights, grid, real, k => Math.abs(firm[k]!) > 0.05)
+  const held = (k: number) => Math.abs(firm[k]!) > 0.05
+  if (top > 0 || patches.length) terrace(heights, grid, real, held, top > 0 ? ease(heights, grid, real, held) : { squares: [], lots: [] })
   // Terraces make steps of their own; the ground below the houses stays as it is.
   for (const { ring, how } of patches) if (how === 'smooth') {
     const b = bounds([ring]), pads = real.houses.filter(h => { const c = bounds([h.ring]); return !h.gone && c.minX < b.maxX + cell && c.maxX > b.minX - cell && c.minY < b.maxY + cell && c.maxY > b.minY - cell })

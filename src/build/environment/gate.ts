@@ -1,10 +1,11 @@
+import { INKS, piecesOf, SHIELD } from '../../core/arms.ts'
 import type { Gate } from '../../core/city.ts'
 import { type Pt } from '../../core/geom.ts'
 import type { Ground } from '../../core/ground.ts'
 import { GLASS_LIT, shade, type MeshSink, type V3 } from '../../core/mesh.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import { Frame } from './frame.ts'
-import { CANVAS, IRON, TIMBER, TIMBER_DARK, VOID, type WallColours } from './palette.ts'
+import { IRON, TIMBER, TIMBER_DARK, VOID, type WallColours } from './palette.ts'
 import { buildTower, window } from './tower.ts'
 import { towerSides, type WallShape } from './walls.ts'
 
@@ -24,8 +25,8 @@ export function buildGate(sink: MeshSink, ground: Ground, g: Gate, s: WallShape,
   const spring = road + SPRING, rise = half * 0.58, crown = spring + rise, floor = Math.max(road + s.height + 0.6, crown + 1.4)
   const sides = towerSides(o), roofed = o.walls.towerRoof !== 'dome' && o.walls.towerRoof !== 'open', top = roofed ? floor + 2.6 : floor
 
-  // A gatehouse without its tower shows the wall that was behind it.
-  for (const side of g.bare ?? []) { const wall: V3[] = [[front, side * w, foot], [-front, side * w, foot], [-front, side * w, top], [front, side * w, top]]; f.poly(stone, side > 0 ? wall : wall.reverse(), shade(c.stone, 0.96)) }
+  // The towers are round and cover only a part of the sides.
+  for (const side of [-1, 1]) { const wall: V3[] = [[front, side * w, foot], [-front, side * w, foot], [-front, side * w, top], [front, side * w, top]]; f.poly(stone, side > 0 ? wall : wall.reverse(), shade(c.stone, 0.96)) }
   for (const side of ([-1, 1] as const).filter(s => !g.bare?.includes(s))) buildTower(sink, ground, {
     at: f.pt(1, side * flank), radius: s.gateRadius, top: Math.max(road + s.towerHeight * 0.98, floor + (roofed ? 3.2 : 2)), roof: o.walls.towerRoof,
     battlements: o.walls.battlements, sides, flare: 0.3, phase: Math.atan2(f.dir[1], f.dir[0]) + Math.PI / sides, flag: side > 0,
@@ -81,8 +82,7 @@ export function buildGate(sink: MeshSink, ground: Ground, g: Gate, s: WallShape,
     const y0 = side > 0 ? half - 0.2 : -half + 0.04
     f.box(wood, -front + 0.3, -front + 4.1, y0, y0 + 0.16, foot + 0.8, spring + 0.1, TIMBER)
     if (!g.bare?.includes(side)) { const banner = f.pt(1, side * flank), r = s.gateRadius * Math.cos(Math.PI / sides) + 0.26, b = new Frame(banner, f.dir), z = floor - 0.6
-    b.poly(sink.get('plaster', 'detail', at), [[r, -0.75, z - 4.2], [r, 0, z - 3.5], [r, 0.75, z - 4.2], [r, 0.75, z], [r, -0.75, z]], c.cloth)
-    b.poly(sink.get('plaster', 'detail', at), [[r + 0.03, 0, z - 2.3], [r + 0.03, 0.45, z - 1.6], [r + 0.03, 0, z - 0.9], [r + 0.03, -0.45, z - 1.6]], CANVAS)
+    piecesOf(c.arms, [[-0.75, -4.2], [0, -3.5], [0.75, -4.2], [0.75, 0], [-0.75, 0]]).forEach((q, i) => b.poly(sink.get('plaster', 'detail', at), q.pts.map(([y, h]) => [r + i * 0.006, y, z + h] as const), INKS[q.colour]))
     b.box(sink.get('timber', 'detail', at), r - 0.3, r + 0.1, -0.95, 0.95, z - 0.02, z + 0.14, TIMBER_DARK, true) }
     const lamp = side * (half + 0.55), glow = sink.get('glass', 'detail', at)
     f.box(iron, front, front + 0.75, lamp - 0.05, lamp + 0.05, spring + 0.5, spring + 0.6, IRON, true)
@@ -92,6 +92,6 @@ export function buildGate(sink: MeshSink, ground: Ground, g: Gate, s: WallShape,
   const x = front + 0.14, z = crown + (floor - 0.35 - crown) / 2 + 0.25, k = Math.min(1.1, (floor - crown) * 0.42)
   if (k > 0.45) {
     f.poly(trim, [[x, -0.95 * k, z + k], [x, -0.9 * k, z - 0.2 * k], [x, 0, z - 1.25 * k], [x, 0.9 * k, z - 0.2 * k], [x, 0.95 * k, z + k]], VOID)
-    f.poly(sink.get('plaster', 'detail', at), [[x + 0.04, -0.78 * k, z + 0.84 * k], [x + 0.04, -0.74 * k, z - 0.16 * k], [x + 0.04, 0, z - 1.02 * k], [x + 0.04, 0.74 * k, z - 0.16 * k], [x + 0.04, 0.78 * k, z + 0.84 * k]], c.cloth)
+    piecesOf(c.arms, SHIELD).forEach((q, i) => f.poly(sink.get('plaster', 'detail', at), q.pts.map(([y, h]) => [x + 0.04 + i * 0.006, y * 1.6 * k, z + (h - 0.03) * 1.6 * k] as const), INKS[q.colour]))
   }
 }

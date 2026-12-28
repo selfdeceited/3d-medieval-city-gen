@@ -1,8 +1,9 @@
-import { add, cross, dist, dot, scale, sub, unit, type Pt } from '../../core/geom.ts'
-import { circle, shade, type Rgb } from '../../core/mesh.ts'
+import { add, cross, dist, dot, pointInRing, scale, sub, unit, type Pt } from '../../core/geom.ts'
+import { circle, rectangle, shade, type Rgb } from '../../core/mesh.ts'
 import { disc, frustum, vault } from '../environment/frame.ts'
 import { facade, type Brush } from './brush.ts'
 import { drawCupola } from './details.ts'
+import type { TemplePlan } from '../../core/options.ts'
 import { innermost } from './fittings.ts'
 import { band, bays, belltower, entrance, frontEdge, terrace, towerSpot, type Site } from './landmarks.ts'
 import { drawArchWindow } from './openings.ts'
@@ -10,7 +11,7 @@ import { mainAxis, Plan } from './plan.ts'
 import { drawParapet } from './roofMesh.ts'
 
 /** Temple under a dome: the walls follow the plot, the dome stands where there is most room. */
-export function domedTemple(site: Site, grand: boolean): void {
+export function domedTemple(site: Site, grand: boolean, plan: TemplePlan): void {
   const { ring, clear, floor, s, brush, rng } = site, k = s.scale, axis = mainAxis(ring), minarets = s.temple === 'minarets', m = brush.base('masonry')
   const eave = floor + (grand ? 9.5 : 6.2) * k, light = shade(s.stone, 1.05)
   ring.forEach((a, i) => m.wall(a, ring[(i + 1) % ring.length]!, floor, eave, s.stone))
@@ -21,17 +22,63 @@ export function domedTemple(site: Site, grand: boolean): void {
     if (clear[i]! > 1.6 && f.len > 3) bays(site, f, floor, eave, grand ? 5 : 4.2, { depth: 0, base: site.low, pointed: minarets, fill: 0.34, skip: i === door ? t => Math.abs(t - x) < (grand ? 3.4 : 2.4) : undefined })
   })
 
-  const { at, r: room } = innermost(ring), r = Math.max(1.8, Math.min(grand ? 10.5 : 5.6, room * 0.66)), base = eave + (grand ? 3.4 : 1.8) * k, d = axis, n: Pt = [-d[1], d[0]]
+  const heart = innermost(ring), room = heart.r, shape = minarets ? 'pointed' as const : 'half' as const, f0 = facade(ring, door), look = { wall: light, body: 'masonry' as const, roof: s.roof, metal: s.metal }
+  /** Places for a pair of towers beside the door. */
+  const pair = (side: number, off = side / 2 + 0.35): Pt[] => { const h = Math.min(f0.len / 2 - side / 2 - 0.3, heart.r * 0.9 + side); return [x - h, x + h].map((t): Pt => [f0.a[0] + f0.d[0] * t - f0.n[0] * off, f0.a[1] + f0.d[1] * t - f0.n[1] * off]).filter(q => h > side * 0.9 && inside(site, q) > side * 0.42) }
+  if (plan === 'hall') {
+    // A roof of many small domes, the highest over the middle.
+    const step = grand ? 7.2 : 5.2, n0: Pt = [-axis[1], axis[0]], at0 = heart.at
+    for (let i = -8; i <= 8; i++) for (let j = -8; j <= 8; j++) {
+      const q = add(at0, add(scale(axis, i * step), scale(n0, j * step))), mid = !i && !j
+      if (!pointInRing(q, ring) || inside(site, q) < step * 0.42) continue
+      drawCupola(brush, q, step * (mid ? 0.46 : 0.38), eave, mid ? 3.2 * k : 1, shape, { ...look, windows: s.windows && mid })
+    }
+    const side = grand ? 5 : 3.6, [q] = pair(side)
+    if (q) { if (minarets) minaret(brush, q, grand ? 1.7 : 1.25, eave - 0.5, eave + (grand ? 24 : 15) * k, light, s.roof, s.metal); else belltower(site, q, f0.d, side, eave - 0.5, eave + 9 * k, 'cupola', 0, false) }
+    return
+  }
+  const { at } = heart, r = Math.max(1.8, Math.min(grand ? 10.5 : 5.6, room * (plan === 'crossing' ? 0.6 : 0.66))), base = eave + (grand ? 3.4 : 1.8) * k * (plan === 'crossing' ? 1.7 : 1), d = axis, n: Pt = [-d[1], d[0]]
   // Eight-sided body that carries the drum.
   const body = circle(at, r * 1.22, 8, Math.atan2(d[1], d[0]) + Math.PI / 8)
   m.prism(body, eave, base, s.stone)
   band(brush, body, base - 0.35, 0.35, 0.25, light)
   const top = drawCupola(brush, at, r, base, Math.max(1.5, r * 0.5), minarets ? 'pointed' : 'half', { wall: light, body: 'masonry', roof: s.roof, metal: s.metal, windows: s.windows })
-  if (grand) for (const [i, j] of [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
+  if (plan === 'crossing' && room > 4.5) {
+    // Half domes lean on the great one from four sides.
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const q = add(at, add(scale(d, a * r * 1.02), scale(n, b * r * 1.02))), small = r * 0.72
+      if (inside(site, q) < small * 0.55) continue
+      const fit = Math.min(small, inside(site, q) * 1.02)
+      frustum(m, q, fit * 1.05, eave, fit * 1.05, base - r * 0.35, 14, light); vault(brush.base('plaster'), q, fit * 1.05, base - r * 0.35, 'half', s.roof, 14)
+    }
+  }
+  if (plan === 'twin') {
+    const side = grand ? 5.2 : 3.6, two = pair(side).filter(q => dist(q, at) > r * 1.1 + side * 0.5)
+    if (two.length === 2) {
+      if (minarets) {
+        // A tall frame around the door between two slim towers.
+        for (const q of two) minaret(brush, q, grand ? 1.7 : 1.25, eave - 0.5, Math.max(top + 4, eave + (grand ? 20 : 13) * k), light, s.roof, s.metal)
+        const w = (grand ? 5.4 : 3.4), h = eave + (grand ? 5 : 3) * k, P = (t: number, o: number): Pt => [f0.a[0] + f0.d[0] * (x + t) + f0.n[0] * o, f0.a[1] + f0.d[1] * (x + t) + f0.n[1] * o]
+        const box = [P(-w, 0.02), P(w, 0.02), P(w, -1.6), P(-w, -1.6)]; m.prism(box, eave - 0.1, h, light, { top: true }); band(brush, box, h - 0.7, 0.7, 0.18, s.roof)
+      } else for (const q of two) belltower(site, q, f0.d, side, eave - 0.5, Math.max(top - r * 0.4, eave + 9 * k), 'cupola', 0, false)
+      return
+    }
+  }
+  if (grand && plan !== 'crossing') for (const [i, j] of [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
     const q = add(at, add(scale(d, i * r * 1.12), scale(n, j * r * 1.12))), small = r * 0.3
     if (inside(site, q) > small * 1.2) drawCupola(brush, q, small, eave, 1.6 * k, minarets ? 'pointed' : 'half', { wall: light, body: 'masonry', roof: s.roof, metal: s.metal })
   }
 
+  if (minarets && plan === 'west') {
+    // One square tower with a lantern, as in the far west of those lands.
+    const p = new Plan(ring, axis), side = grand ? 6.2 : 4.2, end = dot(f0.n, p.dir) >= 0 ? 1 : -1, q = [end, -end].map(e => towerSpot(site, p, side, e as 1 | -1)).find(q => q && dist(q, at) > r * 1.2 + side * 0.6)
+    if (q) {
+      const z = Math.max(top + 5, eave + (grand ? 19 : 12) * k)
+      belltower(site, q, axis, side, eave - 0.5, z, 'battlements', 0)
+      m.prism(rectangle(q, axis, side * 0.5, side * 0.5), z, z + side * 0.75, light, { top: true }); vault(brush.base('plaster'), q, side * 0.26, z + side * 0.75, 'pointed', s.roof, 10)
+      return
+    }
+  }
   if (minarets) {
     // Thin towers in the corners that stand free and far from each other.
     const placed: Pt[] = [], w = grand ? 1.7 : 1.25, spots = ring.map((p, i) => {

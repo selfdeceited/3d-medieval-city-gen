@@ -1,3 +1,4 @@
+import { INKS, type Arms } from '../../core/arms.ts'
 import { dist, lerp, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
 import { GLASS_LIT, mix, shade, type MaterialId, type Rgb } from '../../core/mesh.ts'
 import type { RoofCover } from '../../core/options.ts'
@@ -23,6 +24,8 @@ export interface Shell {
   bay: number
   /** Free air in front of it. */
   clearance: number
+  /** Of the town. */
+  arms: Arms
   /** Part of the front left for the trade, clear of the door. */
   slot: readonly [number, number] | null
   door: { x: number; width: number; wood: Rgb } | null
@@ -53,7 +56,7 @@ export function drawTrade(kind: Kind, s: Shell, brush: Brush, level: Level, r: R
   const { front: f, slot, clearance } = s, glow = s.windows ? GLASS_LIT : EMBER
   /** How far things may reach into the street: a third of it, so that carts still pass. */
   const reach = Math.max(0, Math.min(2.6, clearance * 0.33)), yard = clearance > 3.2
-  const spot = (t: number, side: number) => roofSpot(s, t, side)
+  const spot = (t: number, side: number) => roofSpot(s, t, side), domed = s.roof.type === 'flat'
   const ground = f && slot ? level(plan(f, (slot[0] + slot[1]) / 2, 0.4)) : s.floor
   const x = (t: number) => slot![0] + (slot![1] - slot![0]) * t, width = slot ? slot[1] - slot[0] : 0
   const up = s.upper[1] ?? s.upper[0] ?? null
@@ -66,7 +69,12 @@ export function drawTrade(kind: Kind, s: Shell, brush: Brush, level: Level, r: R
   const shop = (cloth: Rgb, goods: readonly Rgb[], frame: Rgb) => {
     if (!f || !slot || width < 1) return
     shopFront(brush, f, slot[0] + 0.1, slot[1] - 0.1, s.floor, frame, goods, r, s.windows ? GLASS_LIT : null)
-    awning(brush, f, slot[0], slot[1], s.floor + Math.min(2.75, s.storey - 0.06), Math.max(0.7, Math.min(1.7, reach * 1.2)), cloth)
+    // Where the street climbs along the house, the cloth ends before it comes down to people's heads.
+    const top = s.floor + Math.min(2.75, s.storey - 0.06), deep = Math.max(0.7, Math.min(1.7, reach * 1.2)), clear = (x: number) => top - deep * 0.42 - 0.24 - level(plan(f, x, deep)) > 1.8
+    let a = slot[0], b = slot[1]
+    while (b - a > 1 && !clear(a)) a += 0.4
+    while (b - a > 1 && !clear(b)) b -= 0.4
+    if (clear(a) && clear(b)) awning(brush, f, a, b, top, deep, cloth)
   }
 
   /** Nearest place between two windows of an upper wall. */
@@ -188,7 +196,7 @@ export function drawTrade(kind: Kind, s: Shell, brush: Brush, level: Level, r: R
     case 'hospital': {
       if (f && slot && width > 1.6) arcade(brush, f, slot[0], slot[1], s.floor, 2.4, s.stone, [92, 84, 76])
       const p = spot(0.5, 0)
-      if (p) turret(brush, p.at, p.dir, 2.3, p.z - 1.8, p.z + 1.3, { wall: WHITE, body: 'plaster', roof: GREEN, cover: 'slate', spire: 3, top: 'bell' })
+      if (p) turret(brush, p.at, p.dir, 2.3, p.z - 1.8, p.z + 1.3, { wall: WHITE, body: 'plaster', roof: GREEN, cover: 'slate', spire: 3, top: 'bell', dome: domed })
       const g = s.upper.at(-1)
       if (g && clearance > 1.6) for (const t of g.len > 11 ? [0.25, 0.75] : [0.5]) crossBoard(brush, g, between(g, g.len * t), s.eave - s.storey * 0.5, 0.9)
       sign('cross', GREEN, 1.3)
@@ -196,7 +204,7 @@ export function drawTrade(kind: Kind, s: Shell, brush: Brush, level: Level, r: R
     }
     case 'school': {
       const p = spot(0.3, 0)
-      if (p) turret(brush, p.at, p.dir, 2, p.z - 1.7, p.z + 1.4, { wall: mix(s.wall, WHITE, 0.4), body: 'planks', roof: s.roofColour, cover: s.cover, spire: 2.4, top: 'bell', clock: true })
+      if (p) turret(brush, p.at, p.dir, 2, p.z - 1.7, p.z + 1.4, { wall: mix(s.wall, WHITE, 0.4), body: 'planks', roof: s.roofColour, cover: s.cover, spire: 2.4, top: 'bell', clock: true, dome: domed })
       if (f && slot && width > 1.6) { const n = Math.max(1, Math.floor(width / 1.9)); for (let i = 0; i < n; i++) tallWindow(brush, f, x((i + 0.5) / n), s.floor + 0.8, s.stone, s.windows) }
       sign('book', [120, 40, 44], 1.25)
       break
@@ -205,15 +213,15 @@ export function drawTrade(kind: Kind, s: Shell, brush: Brush, level: Level, r: R
       if (f && slot && width > 1.6) arcade(brush, f, slot[0], slot[1], s.floor, 2.5, s.stone, [74, 66, 60])
       const p = spot(0.5, 0), lowest = s.eave + s.roof.rise
       if (p) {
-        const tip = turret(brush, p.at, p.dir, 3.4, p.z - 2.4, lowest + 2.6, { wall: mix(s.stone, WHITE, 0.25), body: 'masonry', roof: [72, 116, 104], cover: 'slate', spire: 4.2, top: 'bell', clock: true })
-        pennant(brush, p.at, tip, 1.5, r.range(0, 6.28), [186, 54, 46])
+        const tip = turret(brush, p.at, p.dir, 3.4, p.z - 2.4, lowest + 2.6, { wall: mix(s.stone, WHITE, 0.25), body: 'masonry', roof: s.roofColour, cover: s.cover === 'thatch' || s.cover === 'turf' ? 'shingle' : s.cover, spire: 4.2, top: 'bell', clock: true, dome: domed })
+        pennant(brush, p.at, tip, 1.5, r.range(0, 6.28), s.arms)
       }
       const g = s.upper[1]
       if (g && clearance > 2) {
         const n = Math.max(1, Math.round(g.len / s.bay))
-        for (let i = 1; i < Math.min(n, 9); i++) banner(brush, g, (g.len * i) / n, s.floor + s.storey * 2 - 0.15, Math.min(1, g.len * 0.12), s.storey * 0.8, i % 2 ? [178, 52, 46] : [50, 78, 128], 'shield')
+        for (let i = 1; i < Math.min(n, 9); i++) banner(brush, g, (g.len * i) / n, s.floor + s.storey * 2 - 0.15, Math.min(1, g.len * 0.12), s.storey * 0.8, s.arms)
       }
-      sign('shield', [50, 70, 118], 1.3)
+      sign('shield', INKS[s.arms.field], 1.3)
       break
     }
     case 'watch': {
@@ -225,12 +233,12 @@ export function drawTrade(kind: Kind, s: Shell, brush: Brush, level: Level, r: R
         const wide = ring.map((p): Pt => [p[0] + (p[0] - c.at[0]) * 0.14, p[1] + (p[1] - c.at[1]) * 0.14])
         brush.base('masonry').prism(wide, top - 0.35, top, shade(s.stone, 1.08), { top: true, bottom: true })
         battlements(brush, wide, top, shade(s.stone, 1.02), { wall: 0.3, merlon: 0.7, thickness: 0.3, pitch: 1.4 })
-        pennant(brush, c.at, top, 3.6, r.range(0, 6.28), [52, 84, 140])
+        pennant(brush, c.at, top, 3.6, r.range(0, 6.28), s.arms)
       }
       if (f && slot && width > 1.4) { const w = Math.min(1.3, width * 0.35); gate(brush, f, x(0.5) - w, x(0.5) + w, s.floor, ground, 2.4, [94, 70, 50], null) }
       if (f && s.door) for (const d of [-1, 1]) lantern(brush, f, s.door.x + d * (s.door.width / 2 + 0.28), s.floor + 1.75, s.windows ? GLASS_LIT : null)
-      if (up && s.floors > 1 && clearance > 1.6 && slot) banner(brush, up, between(up, x(0.5)), s.floor + s.storey * 2 - 0.2, 1.1, s.storey * 0.85, [52, 84, 140], 'shield')
-      sign('shield', [52, 84, 140])
+      if (up && s.floors > 1 && clearance > 1.6 && slot) banner(brush, up, between(up, x(0.5)), s.floor + s.storey * 2 - 0.2, 1.1, s.storey * 0.85, s.arms)
+      sign('shield', INKS[s.arms.field])
       break
     }
     case 'stable': {

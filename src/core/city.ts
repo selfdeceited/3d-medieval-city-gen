@@ -1,3 +1,4 @@
+import type { Arms } from './arms.ts'
 import type { Moat } from './cuts.ts'
 import { quarryRing, type Quarry } from './quarry.ts'
 import type { Box, Pt, Ring } from './geom.ts'
@@ -38,6 +39,9 @@ export interface RawCity {
 /** Heights at the corners of a grid, metres above the water. */
 export interface Land { x0: number; y0: number; cell: number; nx: number; ny: number; heights: Float32Array }
 export interface Given {
+  /** Number of the plan the map was drawn from, and the arms of the town. */
+  seed?: number
+  arms?: Arms
   /** By building: what it is, the number of its street wall or -1, its district or -1. */
   roles: BuildingRole[]
   fronts: number[]
@@ -82,6 +86,8 @@ export interface Given {
   quarries?: Quarry[]
   /** So many buildings at the end of the list are shacks of the poor. */
   huts?: number
+  /** Ways of bare earth that nobody laid. */
+  trails?: Line[]
   /** Forts with guns; `out` leads to the door. */
   forts?: { at: Pt; out: Pt; radius: number }[]
   /** Chains across a harbour mouth, and which ends have a tower. */

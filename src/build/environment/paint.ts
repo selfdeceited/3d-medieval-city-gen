@@ -6,6 +6,7 @@ import { hash, noise2, Rng } from '../../core/random.ts'
 import { abbeyOf } from '../../core/abbey.ts'
 import { barracksOf } from '../../core/barracks.ts'
 import { leperOf } from '../../core/leper.ts'
+import { freeEnds } from '../../core/streets.ts'
 import { Pit, quarryRing } from '../../core/quarry.ts'
 import { AISLE, greenKind, rowsOf } from './graveyard.ts'
 import { rockOf } from './quarries.ts'
@@ -46,6 +47,7 @@ export function paintGround(ctx: OffscreenCanvasRenderingContext2D, city: City, 
   abbeys(ctx, city, lush, earth, road)
   shores(ctx, city, options, grass, road)
   quarries(ctx, city, options, earth, road, px)
+  trails(ctx, city, earth, road)
 
   ctx.lineCap = 'butt'
   for (const c of city.circuits) {
@@ -248,8 +250,23 @@ function quarries(ctx: Ctx, city: City, o: StyleOptions, earth: Rgb, road: Rgb, 
     trace(ctx, [pit.outline(-0.8)]); ctx.fillStyle = css(shade(rock, 0.98)); ctx.fill()
     for (let i = 1; i <= pit.levels; i++) { trace(ctx, [pit.outline(pit.foot(i) - 0.6)]); ctx.lineWidth = 2; ctx.strokeStyle = css(shade(rock, 0.72), 0.9); ctx.stroke(); trace(ctx, [pit.outline(pit.foot(i) + 1.1)]); ctx.lineWidth = 1.6; ctx.strokeStyle = css(shade(rock, 0.86), 0.5); ctx.stroke() }
     if (px < 1) for (let k = 0; k < 420; k++) { const t = r.range(0, Math.PI * 2), l = pit.reach(t) * Math.sqrt(r.next()), [x, y] = line(-10 + Math.cos(t) * l, Math.sin(t) * l), s = r.range(0.2, 0.9); ctx.fillStyle = css(shade(rock, r.range(0.76, 1.14)), 0.7); ctx.fillRect(x - s / 2, y - s / 2, s, s) }
+    // The road spreads out over the yard on its way to the ramp.
+    const way = mix(rgb(o.roads.countryColour), yard, 0.25)
+    trace(ctx, [[line(41, 0), line(30, pit.ramp * 0.2), line(19, pit.ramp * 0.85)]], false); soften(ctx, way, [[22, 0.12], [17, 0.16], [12, 0.22], [7, 0.3]])
     trace(ctx, [[line(-9, pit.ramp), line(17, pit.ramp), line(28, pit.ramp * 0.5), line(39, 0)]], false); soften(ctx, yard, [[6.4, 0.35], [4.6, 0.8]])
     trace(ctx, [[-0.9, 0.9].map(s => line(-7, pit.ramp + s)).slice(0, 1).concat([line(17, pit.ramp - 0.9)]), [line(-7, pit.ramp + 0.9), line(17, pit.ramp + 0.9)]], false); ctx.lineWidth = 0.35; ctx.strokeStyle = css(shade(yard, 0.75), 0.6); ctx.stroke()
+  }
+}
+
+/** Footpaths over the grass, and trodden ground where a road runs out before the place it leads to. */
+function trails(ctx: Ctx, city: City, earth: Rgb, road: Rgb): void {
+  const worn = mix(road, earth, 0.4)
+  for (const { pts, width } of city.given?.trails ?? []) { trace(ctx, [pts], false); soften(ctx, worn, [[width + 2.2, 0.16], [width + 0.9, 0.3], [width, 0.55]]) }
+  if (!city.given) return
+  for (const { at, width } of freeEnds({ ...city, lanes: city.given.lanes }, 'roads')) {
+    // Uneven, wider than the road: carts turn here.
+    const r = new Rng(67, at[0] * 10, at[1] * 10), spots = Array.from({ length: 9 }, () => { const t = r.range(0, Math.PI * 2), l = r.range(0, width * 0.7); return { at: [at[0] + Math.cos(t) * l, at[1] + Math.sin(t) * l] as Pt, radius: r.range(0.45, 0.85) * width } })
+    for (const [k, a] of [[1.25, 0.16], [1, 0.22], [0.7, 0.3]] as const) { dots(ctx, spots, k); ctx.fillStyle = css(worn, a); ctx.fill() }
   }
 }
 

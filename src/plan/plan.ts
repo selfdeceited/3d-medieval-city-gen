@@ -100,6 +100,8 @@ export function buildPlan({ works: equipped = false, ...brief }: Brief, /** Hall
     brief.mills = planned.ground
   }
   widen(site, roads)
+  // A road stops before a place while it is laid around it; now it goes on to the gate or into the yard.
+  planned.calls.forEach((p, i) => { const r = roads.find(o => dist(o.line.at(-1)!, p) < 1.5 || dist(o.line[0]!, p) < 1.5); if (r) { if (dist(r.line.at(-1)!, p) < 1.5) r.line = [...r.line, planned.goals[i]!]; else r.line = [planned.goals[i]!, ...r.line] } })
   brief.marshes?.forEach(r => { if (areaOf(common(join([signedArea(r) > 0 ? r : [...r].reverse()]), site.marsh)) < LEAST_MARSH) anchors.issues.push({ what: 'marsh', reason: 'на этом месте вода, город или парк.', hard: true }) })
   const plazas = through(first.halls, roads).length ? layPlazas(site, brief, anchors, fort, avenues, roads) : first, known = mine ?? start.halls?.length ?? 0
   // A road pushed a monastery of the generator aside: the town is laid anew around the place where it stands, as it will be from its draft.

@@ -56,6 +56,7 @@ export class Obstacles {
     for (const c of city.circuits) for (const s of [...c.spans, ...(c.waters ?? []).map(w => [w.a, w.b])]) line(s, c.width / 2)
     for (const b of [...city.bridges.map(b => ({ pts: b.path, width: b.width })), ...city.planks]) line(b.pts, b.width / 2 + 0.6)
     for (const l of city.given?.lanes ?? city.own ?? []) line(l.pts, l.width / 2 - 0.4)
+    for (const l of city.given?.trails ?? []) line(l.pts, l.width / 2)
     for (const f of city.given?.fences ?? []) line(f.pts, 0.2)
     // The foot of a causeway is wider than its road.
     for (const d of city.given?.dykes ?? []) line(d.pts, d.width / 2 + 1.6)

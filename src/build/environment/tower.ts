@@ -1,3 +1,4 @@
+import type { Arms } from '../../core/arms.ts'
 import { waving } from './flag.ts'
 import { add, scale, type Pt } from '../../core/geom.ts'
 import type { Ground } from '../../core/ground.ts'
@@ -46,7 +47,7 @@ export function buildTower(sink: MeshSink, ground: Ground, t: TowerSpec, c: Wall
     disc(stone, at, head - THICK, top, sides, c.walk, phase)
     if (t.battlements) merlons(stone, at, head, top + PARAPET, sides, phase, c.stone)
   } else frustum(stone, at, head, top - 0.2, head, eave, sides, c.stone, phase)
-  if (t.roof === 'open') { if (t.flag) flag(sink, at, top, 5.5, phase, c.cloth); return }
+  if (t.roof === 'open') { if (t.flag) flag(sink, at, top, 5.5, phase, c.arms); return }
 
   if (t.battlements) frustum(stone, at, head - THICK - 0.35, top, head - THICK - 0.35, eave, sides, VOID, phase)
   else for (let i = 0; i < sides; i += 2) window(trim, facet(at, head, sides, phase, i), top + 0.2, 0.8, 0.9)
@@ -80,7 +81,7 @@ export function buildTower(sink: MeshSink, ground: Ground, t: TowerSpec, c: Wall
     frustum(roof, at, rim * 0.74, eave + h * 0.21, 0, eave + h, sides, c.roof, phase)
   }
   if (c.light) { crystal(sink.get('glow', 'base', at), at, eave + h + 0.3, 0.32, 1.5, c.light, phase * 6, 0.12); return }
-  if (t.flag) flag(sink, at, eave + h - 0.4, 3, phase, c.cloth)
+  if (t.flag) flag(sink, at, eave + h - 0.4, 3, phase, c.arms)
   else frustum(sink.get('metal', 'detail', at), at, 0.12, eave + h - 0.4, 0, eave + h + 1.1, 5, IRON)
 }
 
@@ -107,7 +108,7 @@ export function slit(b: MeshBuffer, f: Facet, z: number, frame: Rgb): void {
   window(b, f, z - 0.75, 0.26, 1.5, VOID, 0.1)
 }
 
-export function flag(sink: MeshSink, at: Pt, z: number, height: number, turn: number, c: Rgb = CLOTHS[0]!): void {
+export function flag(sink: MeshSink, at: Pt, z: number, height: number, turn: number, c: Rgb | Arms = CLOTHS[0]!): void {
   const top = z + height
   frustum(sink.get('timber', 'detail', at), at, 0.09, z, 0.06, top + 0.2, 5, [96, 76, 56])
   waving(sink.get('plaster', 'detail', at), at, turn, 2.6, [[0, -1.3, 0], [0.45, -1.15, -0.12], [1, -0.7, -0.62]], top, c)

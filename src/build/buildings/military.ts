@@ -10,7 +10,7 @@ import { facade, plan as spot, type Brush } from './brush.ts'
 import type { Mansion, Storey } from './halls.ts'
 import { bays, type Site } from './landmarks.ts'
 
-const STRAW: Rgb = [206, 178, 104], CLOTH: readonly Rgb[] = [[158, 44, 40], [44, 70, 122], [46, 98, 66], [172, 126, 38]], WATER: Rgb = [70, 98, 110]
+const STRAW: Rgb = [206, 178, 104], WATER: Rgb = [70, 98, 110]
 
 /** A gun on a wooden carriage, its muzzle forward. */
 export function gun(brush: Brush, f: Frame, z: number): void {
@@ -30,7 +30,7 @@ function balls(brush: Brush, at: Pt, z: number): void {
 }
 
 export function drawBarracks(site: Site, house: Mansion, seed: number): void {
-  const { s, brush, ground, rng } = site, b = barracksOf(site.ring, seed), { lot } = b, k = s.scale, z = (p: Pt) => ground.height(...p), storeys: Storey[] = [[3.9 * k, 'low'], [3.3 * k, 'small']], ring = b.wings.map(([u, v]) => lot.p(u, v))
+  const { s, brush, ground } = site, b = barracksOf(site.ring, seed), { lot } = b, k = s.scale, z = (p: Pt) => ground.height(...p), storeys: Storey[] = [[3.9 * k, 'low'], [3.3 * k, 'small']], ring = b.wings.map(([u, v]) => lot.p(u, v))
   const eave = house.wing(ring, storeys, 0.95, { rise: 7, skip: i => (i === 0 || i > 5 ? (_x, j) => j === 0 : i === 3 ? (x, j) => j === 0 && Math.abs(x - facade(ring, 3).len / 2) < 2.6 : i === 2 || i === 4 ? (x, j) => j === 0 && Math.abs(x % 11 - 5.5) < 1.9 : () => false) })
   for (const i of [2, 4]) { const f = facade(ring, i); for (let x = 5.5; x < f.len - 3; x += 11) house.door(f, x, 1.7, 2.5) }
   const main = facade(ring, 3)
@@ -41,10 +41,10 @@ export function drawBarracks(site: Site, house: Mansion, seed: number): void {
   yardWall(site, lot, b.walls)
   gatehouse(site, lot.box(...b.gate), k)
 
-  const wood = brush.base('timber'), straw = brush.base('thatch'), cloth = rng.pick(CLOTH), pole = lot.p(...b.pole), foot = z(pole), top = foot + 13
+  const wood = brush.base('timber'), straw = brush.base('thatch'), pole = lot.p(...b.pole), foot = z(pole), top = foot + 13
   brush.base('masonry').box(pole, lot.d, 2.6, 2.6, foot - 0.5, foot + 0.35, s.stone, { top: true }); brush.base('masonry').box(pole, lot.d, 1.7, 1.7, foot + 0.35, foot + 0.7, shade(s.stone, 1.06), { top: true })
   frustum(wood, pole, 0.16, foot + 0.6, 0.08, top, 6, TIMBER); frustum(brush.base('metal'), pole, 0.16, top, 0, top + 0.5, 6, s.metal)
-  waving(brush.base('plaster'), pole, Math.atan2(lot.n[1], lot.n[0]), 3.6, [[0, -2, 0], [1, -1.85, -0.15]], top - 0.2, cloth)
+  waving(brush.base('plaster'), pole, Math.atan2(lot.n[1], lot.n[0]), 3.6, [[0, -2, 0], [1, -1.85, -0.15]], top - 0.2, s.arms)
   const inward = (v: number): Pt => [lot.n[0] * -Math.sign(v), lot.n[1] * -Math.sign(v)]
   for (const q of b.targets) {
     const p = lot.p(...q), f = new Frame(p, inward(q[1])), h = z(p), c = f.p(0, 0, h + 1.25), n = 14

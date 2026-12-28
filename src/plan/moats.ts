@@ -78,8 +78,21 @@ export function layMoats(site: Site, brief: Brief, want: Moats | undefined, { ca
   if (walls.length && want !== 'castle') {
     const land = walls.filter(w => !w.shore).map(w => ({ line: w.line, width: 0, closed: false })), off = BERM + TOWN / 2, along = land.length ? nearestOf([...land, ...(castle && !out.moats.length ? [{ line: castle, width: 0, closed: true }] : [])]) : () => Infinity, taken = out.moats.map(m => ({ line: m.line, width: m.width, closed: false })), beside = taken.length ? nearestOf(taken) : () => Infinity, stone = nearestOf([...walls.map(w => ({ line: w.line, width: 0, closed: false })), ...(castle ? [{ line: castle, width: 0, closed: true }] : [])])
     for (const ring of grow(castle ? join(now, [castle]) : now, off)) if (signedArea(ring) > 0) dig(ring, TOWN, false, p => along(...p) < off + 2.5 && stone(...p) > TOWN / 2 + 5 && beside(...p) > TOWN / 2 + 3)
+    meet(out.moats, p => inMap(p) && shoreGap(site, p) > BANK && g.read(site.canal, p) > BANK && g.read(site.height, p) > 0.4 && !inShape(p, shut) && forbidden(...p) > TOWN / 2 + 1.5 && stone(...p) > TOWN / 2 + 4 && posts(p, TOWN / 2 + 5) && main.every(r => lineDistance(p, r.line) > TOWN / 2 + widthOf(r) / 2 + 1.5))
   }
   return out
+}
+
+/** Two ditches that end this near to each other are one. */
+const NEAR = 48
+/** Leads the ends of the ditch before the walls into the ditch of the castle, where nothing stands between them. */
+function meet(moats: Moat[], free: (p: Pt) => boolean): void {
+  for (const m of moats) if (!m.castle && dist(m.line[0]!, m.line.at(-1)!) > 1) for (const last of [false, true]) {
+    const end = m.line.at(last ? -1 : 0)!, goals = moats.filter(o => o.castle).flatMap(o => [o.line[0]!, o.line.at(-1)!, ...walkLine(o.line, 3)].map((p, i) => ({ p, d: dist(p, end) * (i < 2 ? 0.8 : 1) }))).sort((a, b) => a.d - b.d)
+    // Its own end is on firm ground already; the last metres lie in the other ditch.
+    const goal = goals.find(({ p, d }) => d < NEAR && walkLine([end, p], 2).every(q => free(q)))
+    if (goal && dist(goal.p, end) > 0.5) m.line = last ? [...m.line, goal.p] : [goal.p, ...m.line]
+  }
 }
 
 /** The ground a ditch takes, with a path along its edge. */

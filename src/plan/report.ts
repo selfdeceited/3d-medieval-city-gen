@@ -1,4 +1,6 @@
+import { armsInWords, type Arms } from '../core/arms.ts'
 import type { Ward } from '../core/wards.ts'
+import { townArms } from './arms.ts'
 import { describeIssue } from './anchors.ts'
 import type { Brief } from './brief.ts'
 import { densities, heartOf, type DistrictKind } from './districts.ts'
@@ -21,6 +23,9 @@ export interface Report {
   places: (Place & { mark: Place['at'] })[]
   /** Half of the side of the picture, in metres. */
   view: number
+  /** The coat of arms, and the same in words. */
+  arms: Arms
+  blazon: string
 }
 
 export function report(p: Plan, fabric: Fabric): Report {
@@ -32,6 +37,6 @@ export function report(p: Plan, fabric: Fabric): Report {
   return {
     facts: { ...p.facts, ...fabric.facts },
     districts: p.districts.map(d => ({ id: d.id, kind: d.kind, hectares: d.area / 1e4, density: own.get(d) ?? null, ward: d.ward, chosen: chosen.has(d), at: heartOf(d.shape) })),
-    nuclei: p.nuclei.map((n, i) => ({ name: i ? n.name : places[0]!.name, stage: n.stage })), issues: p.issues.map(i => ({ text: describeIssue(i), hard: i.hard })), settled: settle(p), places, view,
+    nuclei: p.nuclei.map((n, i) => ({ name: i ? n.name : places[0]!.name, stage: n.stage })), issues: p.issues.map(i => ({ text: describeIssue(i), hard: i.hard })), settled: settle(p), places, view, arms: townArms(p), blazon: armsInWords(townArms(p)),
   }
 }

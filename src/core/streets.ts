@@ -1,5 +1,5 @@
 import type { City, Line } from './city.ts'
-import { dist, segmentDistance, type Pt, type Ring } from './geom.ts'
+import { bounds, dist, pointInRing, segmentDistance, SegmentIndex, type Pt, type Ring } from './geom.ts'
 
 /** Part of the map covered by a mask, metres. */
 export interface MaskBox { x0: number; y0: number; w: number; h: number }
@@ -8,12 +8,14 @@ export interface MaskBox { x0: number; y0: number; w: number; h: number }
  * Distance fields of everything that can be paved. Rows run from south to north.
  * `zones`: r = distance to the middle of a main road, 255 at the middle, 16 per metre;
  *          g = streets and b = squares, signed distance to the edge, 128 at the edge, 16 per metre, larger inside.
- * `around`: r = distance to the nearest wall of a building, 0..8 m; g = 255 in town, 0 in the country.
+ *          a = how much is left of a country road: 255 along its way, 0 where it runs out at a lone place.
+ * `around`: r = distance to the nearest wall of a building, 0..8 m; g = 255 in town, 0 in the country;
+ *           b = the same without a sharp border, for pavement that ends stone by stone; a = side streets, signed distance to the edge like in `zones`.
  */
 export interface StreetMask { nx: number; ny: number; zones: Uint8Array; around: Uint8Array }
 
 /** The parts of a city that shape its streets. */
-export type StreetSource = Pick<City, 'roads' | 'buildings' | 'circuits' | 'walls' | 'greens' | 'squares'> & { /** Ditches, where nothing is paved. */ moats?: readonly { pts: readonly Pt[]; width: number }[]; /** Side streets, where the map has them; without them gaps between houses are streets. */ lanes?: readonly Line[]; /** Streets laid by the user where the map does not name any. */ own?: readonly Line[] }
+export type StreetSource = Pick<City, 'roads' | 'buildings' | 'circuits' | 'walls' | 'greens' | 'squares'> & { extent?: City['extent']; /** Ditches, where nothing is paved. */ moats?: readonly { pts: readonly Pt[]; width: number }[]; /** Side streets, where the map has them; without them gaps between houses are streets. */ lanes?: readonly Line[]; /** Streets laid by the user where the map does not name any. */ own?: readonly Line[] }
 
 export const PER_METRE = 16
 /** Gaps up to twice this wide between buildings count as streets. */
@@ -22,6 +24,25 @@ const CLOSE = 5.5
 const SQUEEZE = 0.9
 /** Pavement along a house that faces open land. */
 const APRON = 1.4
+/** A road that ends in the fields is worn away over this length, a lane over the other. */
+const FADE = 17, TAPER = 9
+/** Pavement of the town thins out over about twice this far. */
+const THIN = 7
+/** Paved gaps up to twice this wide between squares belong to them. */
+const POCKET = 5
+
+/** Ends of lines that lead to no other way, square, house or border of the map. */
+export function freeEnds({ roads, lanes = [], squares, buildings, extent }: Pick<StreetSource, 'roads' | 'lanes' | 'squares' | 'buildings' | 'extent'>, of: 'roads' | 'lanes'): { at: Pt; width: number }[] {
+  const all = [...roads, ...lanes], index = new SegmentIndex(24), mine = of === 'roads' ? roads : lanes, shift = of === 'roads' ? 0 : roads.length, widest = Math.max(0, ...all.map(l => l.width)) / 2 + 1.5
+  all.forEach((l, k) => { for (let i = 1; i < l.pts.length; i++) index.add(l.pts[i - 1]!, l.pts[i]!, k) })
+  const boxes = buildings.map(r => ({ r, b: bounds([r]) })), near = (r: Ring, p: Pt, by: number) => pointInRing(p, r) || r.some((a, i) => segmentDistance(p, a, r[(i + 1) % r.length]!) < by)
+  return mine.flatMap((l, k) => l.pts.length < 2 ? [] : [l.pts[0]!, l.pts.at(-1)!].filter(p => {
+    if (extent && Math.min(p[0] - extent.minX, extent.maxX - p[0], p[1] - extent.minY, extent.maxY - p[1]) < 12) return false
+    if (index.near(p, widest).some(id => { const s = index.segments[id]!; return s.owner !== k + shift && segmentDistance(p, s.a, s.b) < all[s.owner]!.width / 2 + 1.5 })) return false
+    if (squares.some(s => near(s, p, 3))) return false
+    return of === 'roads' || !boxes.some(({ r, b }) => p[0] > b.minX - 5 && p[0] < b.maxX + 5 && p[1] > b.minY - 5 && p[1] < b.maxY + 5 && near(r, p, 5))
+  }).map(at => ({ at, width: l.width })))
+}
 
 export function streetMask(city: StreetSource, { x0, y0, w, h }: MaskBox, most: number): StreetMask {
   const cell = Math.max(1, Math.max(w, h) / most), nx = Math.max(2, Math.round(w / cell)), ny = Math.max(2, Math.round(h / cell)), n = nx * ny, sx = w / nx, sy = h / ny
@@ -74,20 +95,29 @@ export function streetMask(city: StreetSource, { x0, y0, w, h }: MaskBox, most: 
   }
   const toReach = field(i => reached[i] === 1)
 
-  const open = field(i => toSolid[i]! > CLOSE), greens = fill(city.greens), squares = fill(city.squares), rim = far()
-  for (const s of city.squares) stroke(rim, [...s, s[0]!], 9)
+  const open = field(i => toSolid[i]! > CLOSE), greens = fill(city.greens), square = new Float32Array(n).fill(-1e3)
+  /** Every cell within `reach` of a point or box, with its middle. */
+  const cells = (b: { minX: number; minY: number; maxX: number; maxY: number }, reach: number, each: (i: number, p: Pt) => void) => {
+    const i0 = Math.max(0, Math.floor((b.minX - reach - x0) / sx)), i1 = Math.min(nx - 1, Math.ceil((b.maxX + reach - x0) / sx)), j0 = Math.max(0, Math.floor((b.minY - reach - y0) / sy)), j1 = Math.min(ny - 1, Math.ceil((b.maxY + reach - y0) / sy))
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) each(j * nx + i, [x0 + (i + 0.5) * sx, y0 + (j + 0.5) * sy])
+  }
+  // Squares that touch are one: no edge runs between them.
+  for (const s of city.squares) cells(bounds([s]), 9, (i, p) => { const d = s.reduce((m, a, k) => Math.min(m, segmentDistance(p, a, s[(k + 1) % s.length]!)), Infinity); square[i] = Math.max(square[i]!, pointInRing(p, s) ? d : -d) })
   const lane = far(), known = city.lanes
   for (const l of known ?? city.own ?? []) stroke(lane, l.pts, l.width / 2 + 9, l.width / 2)
+  const spot = ([x, y]: Pt) => ({ minX: x, minY: y, maxX: x, maxY: y }), left = new Float32Array(n).fill(1)
+  if (known) for (const { at, width } of freeEnds(city, 'lanes')) cells(spot(at), TAPER, (i, p) => { lane[i]! += Math.max(0, 1 - dist(p, at) / TAPER) * (width / 2 + 0.4) })
+  for (const { at } of freeEnds(city, 'roads')) cells(spot(at), FADE, (i, p) => { left[i] = Math.min(left[i]!, Math.max(0, dist(p, at) - 1.5) / (FADE - 1.5)) })
   const walled = fill(city.walls.map(k => k.ring))
   const street = new Float32Array(n), town = new Float32Array(n)
   for (let i = 0; i < n; i++) {
     // Along main roads and squares the pavement reaches the houses even where they stand back.
     if (known) {
-      street[i] = Math.max(-8, Math.min(8, Math.max(-lane[i]!, Math.min(APRON - toHouse[i]!, 6 - lane[i]!), Math.min(9 - Math.min(road[i]!, rim[i]! + 3), 9 - toHouse[i]!))))
+      street[i] = Math.max(-8, Math.min(8, Math.max(-lane[i]!, Math.min(APRON - toHouse[i]!, 6 - lane[i]!), Math.min(9 - Math.min(road[i]!, Math.max(0, -square[i]!) + 3), 9 - toHouse[i]!))))
       town[i] = walled[i] || toHouse[i]! < 14 ? 1 : 0
       continue
     }
-    const beside = Math.min(12 - Math.min(road[i]!, rim[i]! + 3), 9 - toHouse[i]!)
+    const beside = Math.min(12 - Math.min(road[i]!, Math.max(0, -square[i]!) + 3), 9 - toHouse[i]!)
     const across = Math.max(open[i]! - CLOSE, APRON - toHouse[i]!, beside)
     street[i] = greens[i] && lane[i]! > 0 ? -8 : Math.max(-8, Math.min(8, Math.max(-lane[i]!, Math.min(across, SQUEEZE + 0.8 - toReach[i]!))))
     town[i] = walled[i] || toHouse[i]! < 14 ? 1 : 0
@@ -95,7 +125,7 @@ export function streetMask(city: StreetSource, { x0, y0, w, h }: MaskBox, most: 
   // Pavement ends at the bank of a ditch.
   if (city.moats?.length) { const bank = far(); for (const m of city.moats) stroke(bank, m.pts, m.width / 2 + 7, m.width / 2); for (let i = 0; i < n; i++) if (bank[i]! < 7) { street[i] = Math.min(street[i]!, Math.max(-8, bank[i]!)); road[i] = Math.max(road[i]!, 4.6 - bank[i]!) } }
   // Junctions and corners at towers are wider than a street, but stay paved when streets enclose them.
-  const seen = new Uint8Array(n), limit = 900 / (sx * sy), gap = (i: number) => !seen[i] && street[i]! <= 0 && toSolid[i]! > 0 && !greens[i] && !squares[i]
+  const seen = new Uint8Array(n), limit = 900 / (sx * sy), gap = (i: number) => !seen[i] && street[i]! <= 0 && toSolid[i]! > 0 && !greens[i] && square[i]! <= 0
   if (!known) for (let s = 0; s < n; s++) {
     if (!town[s] || !reached[s] || !gap(s)) continue
     let end = 0, inside = true
@@ -109,16 +139,28 @@ export function streetMask(city: StreetSource, { x0, y0, w, h }: MaskBox, most: 
     if (inside && end < limit) for (let k = 0; k < end; k++) street[queue[k]!] = 2
   }
   blur(street, nx, ny, 1)
+  if (city.squares.length) {
+    // Narrow paved leftovers between squares join them.
+    const out = field(i => square[i]! <= -POCKET)
+    for (let i = 0; i < n; i++) if (square[i]! > -POCKET && square[i]! < 1 && !houses[i] && !greens[i] && (street[i]! > -0.5 || road[i]! < 4)) square[i] = Math.max(square[i]!, out[i]! - POCKET - 0.7)
+  }
+  // Before a gate the street goes on for a while, over the bridge if there is one.
+  const thin = town.slice()
+  for (const c of city.circuits) for (const g of c.gates) cells(spot(g.pos), 30, (i, p) => { if (dist(p, g.pos) < 30) thin[i] = 1 })
+  const step = Math.max(1, Math.round(THIN / ((sx + sy) / 2)))
+  blur(thin, nx, ny, step); blur(thin, nx, ny, step)
   blur(town, nx, ny, 5)
 
-  const zones = new Uint8Array(n * 4), around = new Uint8Array(n * 2), byte = (v: number) => Math.max(0, Math.min(255, Math.round(v)))
+  const zones = new Uint8Array(n * 4), around = new Uint8Array(n * 4), byte = (v: number) => Math.max(0, Math.min(255, Math.round(v)))
   for (let i = 0; i < n; i++) {
     zones[i * 4] = byte(255 - road[i]! * PER_METRE)
     zones[i * 4 + 1] = byte(128 + street[i]! * PER_METRE)
-    zones[i * 4 + 2] = byte(128 + (squares[i] ? rim[i]! : -rim[i]!) * PER_METRE)
-    zones[i * 4 + 3] = 255
-    around[i * 2] = byte(toHouse[i]! * 32)
-    around[i * 2 + 1] = byte(town[i]! * 255)
+    zones[i * 4 + 2] = byte(128 + square[i]! * PER_METRE)
+    zones[i * 4 + 3] = byte(left[i]! * 255)
+    around[i * 4] = byte(toHouse[i]! * 32)
+    around[i * 4 + 1] = byte(town[i]! * 255)
+    around[i * 4 + 2] = byte(thin[i]! * 255)
+    around[i * 4 + 3] = byte(128 - lane[i]! * PER_METRE)
   }
   return { nx, ny, zones, around }
 }

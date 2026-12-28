@@ -1,3 +1,4 @@
+import { armsOf, type Arms } from '../../core/arms.ts'
 import type { City } from '../../core/city.ts'
 import { add, dist, scale, sub, unit, type Pt } from '../../core/geom.ts'
 import { WATER_LEVEL, type Ground } from '../../core/ground.ts'
@@ -12,7 +13,7 @@ const FRESH = shade(TIMBER, 1.45), PLANK = shade(TIMBER, 1.2), TAR: Rgb = [54, 4
 /** Shipyards, forts and harbour chains. */
 export function buildPort(city: City, ground: Ground, o: StyleOptions, sink: MeshSink): void {
   for (const d of city.given?.docks ?? []) dock(d.at, d.out, ground, o, sink)
-  for (const f of city.given?.forts ?? []) fort(f.at, f.out, f.radius, ground, o, sink)
+  for (const f of city.given?.forts ?? []) fort(f.at, f.out, f.radius, ground, o, sink, armsOf(city))
   for (const c of city.given?.chains ?? []) chain(c.line, c.towers, city, ground, o, sink)
 }
 
@@ -90,8 +91,8 @@ function outside(at: Pt, r: number, others: readonly { at: Pt; r: number }[], n:
 }
 
 /** A low fort against guns with guns: six round bastions about a drum. */
-function fort(at: Pt, out: Pt, radius: number, ground: Ground, o: StyleOptions, sink: MeshSink): void {
-  const c = wallColours(o), stone = sink.get('masonry', 'base', at), trim = sink.get('masonry', 'detail', at), wood = sink.get('timber', 'detail', at), metal = sink.get('metal', 'detail', at)
+function fort(at: Pt, out: Pt, radius: number, ground: Ground, o: StyleOptions, sink: MeshSink, arms: Arms): void {
+  const c = wallColours(o, arms), stone = sink.get('masonry', 'base', at), trim = sink.get('masonry', 'detail', at), wood = sink.get('timber', 'detail', at), metal = sink.get('metal', 'detail', at)
   const edge = circle(at, radius + 2, 24)
   if (!edge.every(p => ground.contains(...p))) return
   const { min, max } = ground.range(edge), wet = min < WATER_LEVEL, level = Math.max(max, WATER_LEVEL + 1.3), foot = min - 1, f = new Frame(at, out)
@@ -128,7 +129,7 @@ function fort(at: Pt, out: Pt, radius: number, ground: Ground, o: StyleOptions, 
 /** A heavy chain between two banks, hanging to the water, on floats. */
 function chain(line: readonly Pt[], towers: readonly boolean[], city: City, ground: Ground, o: StyleOptions, sink: MeshSink): void {
   if (!line.every(p => ground.contains(p[0] - 8, p[1] - 8) && ground.contains(p[0] + 8, p[1] + 8))) return
-  const c = wallColours(o), [a, b] = [line[0]!, line.at(-1)!], d = unit(sub(b, a)), long = dist(a, b), high = WATER_LEVEL + 4.2
+  const c = wallColours(o, armsOf(city)), [a, b] = [line[0]!, line.at(-1)!], d = unit(sub(b, a)), long = dist(a, b), high = WATER_LEVEL + 4.2
   const ends = [a, b].map((p, i) => {
     const to: Pt = i ? [-d[0], -d[1]] : d
     if (!towers[i]) return { from: add(p, scale(to, (city.given?.moles ?? []).some(m => m.pts.some(q => dist(q, p) < 1)) ? 4.2 : 0.2)), z: WATER_LEVEL + 2.1 }

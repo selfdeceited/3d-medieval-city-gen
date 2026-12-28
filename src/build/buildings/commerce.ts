@@ -8,7 +8,8 @@ import { block, facade, panel, plan as spot, plate, point, type Brush, type Faca
 import { drawCupola, drawHoist } from './details.ts'
 import { arcade, banner, drawEmblem, hangingSign, type Emblem } from './fittings.ts'
 import { Mansion, type Storey } from './halls.ts'
-import { belltower, tip, turret, type Site } from './landmarks.ts'
+import { turret } from './castles.ts'
+import { belltower, domeOf, gabled, hall, tip, type Site } from './landmarks.ts'
 import { drawArchWindow } from './openings.ts'
 import { bend, makeRoof } from './roof.ts'
 import { drawRoof } from './roofMesh.ts'
@@ -37,7 +38,7 @@ export function drawGranary(site: Site, house: Mansion, l: Lot): void {
     let z = site.floor + storeys[0]![0]
     for (const [h] of storeys.slice(1)) { hatch(brush, front, x, z + 0.4, 1.5, h - 0.95, light); z += h }
     // The hoist hangs from a gable of its own.
-    house.lucarneAt(front, x, eave); drawHoist(brush, front, x, eave + 1.75)
+    house.lucarneAt(front, x, eave); drawHoist(brush, front, x, gabled(s) ? eave + 1.75 : eave - 0.35)
   }
   const m = brush.base('masonry')
   for (const i of [0, 2].map(e => e + (long ? 1 : 0))) { const f = facade(ring, i), bays = n * 2; for (let b = 0; b <= bays; b++) { const x = Math.max(0.5, Math.min(f.len - 0.5, (b * f.len) / bays)); if (i === (long ? 1 : 0) && hauled(x)) continue; block(m, f, x - 0.45, x + 0.45, site.low, site.floor + storeys[0]![0], 0.8, shade(s.stone, 0.95)); plate(m, point(f, x - 0.45, site.floor + storeys[0]![0], 0.8), point(f, x + 0.45, site.floor + storeys[0]![0], 0.8), point(f, x + 0.45, site.floor + storeys[0]![0] + 0.9, 0), point(f, x - 0.45, site.floor + storeys[0]![0] + 0.9, 0), light) } }
@@ -52,9 +53,11 @@ export function drawGuild(site: Site, house: Mansion, l: Lot, seed: number): voi
     const main = i === heart, ring = l.box(-X, X - (main ? 0 : 0.6), -Y + i * w, -Y + (i + 1) * w), high: Storey[] = main ? storeys.map(([h, t]) => [h * 1.06, t]) : storeys, f = facade(ring, 1), mid = f.len / 2, all = () => true
     const eave = house.wing(ring, high, 1.7, { type: 'gable', rise: 11, crest: style, pilasters: true, skip: e => (e === 0 && i || e === 2 && i < n - 1 ? all : e === 1 ? (_x, j) => j === 0 : () => false) })
     if (main) { arcade(brush, f, 0.5, mid - 1.8, site.floor, storeys[0]![0] - 0.7, s.stone); arcade(brush, f, mid + 1.8, f.len - 0.5, site.floor, storeys[0]![0] - 0.7, s.stone); house.door(f, mid, 2.2, 3.3) } else arcade(brush, f, 0.5, f.len - 0.5, site.floor, storeys[0]![0] - 0.7, s.stone)
-    const rise = Math.min(11, w * 0.85)
-    if (s.windows) { for (const x of w > 7 ? [mid - 1.3, mid + 1.3] : [mid]) drawArchWindow(brush, f, x, eave + 0.7, 1, Math.min(2.4, rise * 0.34), s.stone, rng, style === 'stepped') ; if (rise > 5) drawArchWindow(brush, f, mid, eave + rise * 0.52, 0.8, 1.3, s.stone, rng, style === 'stepped') }
-    tip(site, spot(f, mid, -0.2), eave + rise * (style === 'bell' ? 1.18 : 1) + 0.5)
+    const rise = s.flat ? 0 : Math.min(11, w * 0.85 * s.pitch), dome = domeOf(s)
+    if (s.windows && gabled(s) && rise > 3.6) { for (const x of w > 7 ? [mid - 1.3, mid + 1.3] : [mid]) drawArchWindow(brush, f, x, eave + 0.7, 1, Math.min(2.4, rise * 0.34), s.stone, rng, style === 'stepped') ; if (rise > 5) drawArchWindow(brush, f, mid, eave + rise * 0.52, 0.8, 1.3, s.stone, rng, style === 'stepped') }
+    if (gabled(s)) tip(site, spot(f, mid, -0.2), eave + rise * (style === 'bell' && s.crests ? 1.18 : 1) + 0.5)
+    // Under flat roofs the middle house wears a dome.
+    else if (main && s.flat && dome) drawCupola(brush, l.p(-X * 0.1, -Y + (i + 0.5) * w), Math.min(w * 0.34, X * 0.55, 4.4), eave, 2.4, dome, { wall: light, body: 'masonry', roof: s.roof, metal: s.metal, windows: s.windows })
     if (!main) continue
     // The arms of the craft between the door and the great windows.
     const z = site.floor + high[0]![0] + 0.05, m = brush.detail('masonry')
@@ -90,7 +93,7 @@ function stall(brush: Brush, f: Frame, z: number, pick: (n: number) => number): 
 
 /** A market hall: a wide roof on posts or on arches, with a room for the council of trade above them, and stalls in its shade. */
 export function drawMarket(site: Site, l: Lot, seed: number): void {
-  const { s, brush, rng } = site, k = s.scale, X = l.D - 1.3, Y = l.W - 1.3, ring = l.box(-X, X, -Y, Y), z = site.floor, m = brush.base('masonry'), wood = brush.base('timber'), loft = seed % 2 === 0, top = z + (loft ? 5.6 : 4.4) * k, nu = Math.max(2, Math.min(8, Math.round((2 * X) / 4.2))), nv = Math.max(2, Math.min(14, Math.round((2 * Y) / 4.2))), pick = (n: number) => rng.int(0, n - 1), eastern = s.temple === 'pagoda'
+  const { s, brush, rng } = site, k = s.scale, X = l.D - 1.3, Y = l.W - 1.3, ring = l.box(-X, X, -Y, Y), z = site.floor, m = brush.base('masonry'), wood = brush.base('timber'), vaults = s.flat ? domeOf(s) : null, loft = !vaults && seed % 2 === 0, top = z + (loft ? 5.6 : 4.4) * k, nu = Math.max(2, Math.min(8, Math.round((2 * X) / 4.2))), nv = Math.max(2, Math.min(14, Math.round((2 * Y) / 4.2))), pick = (n: number) => rng.int(0, n - 1), eastern = s.temple === 'pagoda'
   // Steps all around lead to an even floor.
   m.prism(l.box(-X - 0.9, X + 0.9, -Y - 0.9, Y + 0.9), site.low, z - 0.16, shade(s.stone, 0.82), { top: true }); m.prism(l.box(-X - 0.5, X + 0.5, -Y - 0.5, Y + 0.5), z - 0.16, z, shade(s.stone, 0.9))
   brush.base('paving').polygon(l.box(-X - 0.5, X + 0.5, -Y - 0.5, Y + 0.5).map(([x, y]): V3 => [x, y, z]), mix(s.stone, [150, 142, 126], 0.4))
@@ -98,12 +101,21 @@ export function drawMarket(site: Site, l: Lot, seed: number): void {
   for (let i = 1; i < nu; i++) for (let j = 1; j < nv; j++) inner.push(l.p(-X + (2 * X * i) / nu, -Y + (2 * Y * j) / nv))
   const ceiling = (h: number) => brush.base('planks').polygon(ring.map(([x, y]): V3 => [x, y, h]).reverse(), shade(TIMBER, 0.62))
   let ridge: number
-  if (loft) {
+  if (vaults) {
+    // Where roofs are flat: a bazaar behind arches, under a field of small domes.
+    ring.forEach((_, i) => openArches(brush, facade(ring, i), i % 2 ? nv : nu, () => z, z + 2.7 * k, top, 0.8, 0.8, s.stone))
+    for (const p of inner) { m.box(p, l.d, 0.6, 0.6, z, top, shade(s.stone, 1.03)); m.box(p, l.d, 0.9, 0.9, top - 0.5, top, shade(s.stone, 1.1), { bottom: true }) }
+    hall({ ...site, floor: top }, ring, top - 0.05, top + 0.35, { type: 'hip', slope: 1, maxRise: 3 }, () => 0)
+    brush.base('planks').polygon(ring.map(([x, y]): V3 => [x, y, top - 0.04]).reverse(), shade(s.stone, 0.7))
+    const a = (2 * X) / nu, b = (2 * Y) / nv, r = Math.min(a, b) * 0.36
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) drawCupola(brush, l.p(-X + a * (i + 0.5), -Y + b * (j + 0.5)), r, top + 0.35, 0.55, vaults, { wall: shade(s.stone, 1.05), body: 'masonry', roof: nu * nv > 6 && (i + j) % 2 ? shade(s.stone, 1.04) : s.roof, metal: s.metal })
+    ridge = top
+  } else if (loft) {
     ring.forEach((_, i) => openArches(brush, facade(ring, i), i % 2 ? nv : nu, () => z, z + 2.9 * k, top, 0.9, 0.8, s.stone))
     for (const p of inner) { m.box(p, l.d, 0.6, 0.6, z, top, shade(s.stone, 1.03)); m.box(p, l.d, 0.9, 0.9, top - 0.5, top, shade(s.stone, 1.1), { bottom: true }) }
     ceiling(top - 0.02)
     const up: Site = { ...site, floor: top, low: top - 0.05 }, room = new Mansion(up, l, seed), eave = room.wing(ring, [[4.4 * k, 'tall']], 1.05, { rise: 9, pilasters: true })
-    ridge = eave + Math.min(9, Math.min(X, Y) * 1.05)
+    ridge = eave + Math.min(9, Math.min(X, Y) * 1.05 * s.pitch)
     // The way up is in a small tower at the back.
     turret(site, l.p(-X, (seed % 4 ? 1 : -1) * Y), 1.8, site.low, eave + 2.2 * k, true)
   } else {
@@ -112,19 +124,20 @@ export function drawMarket(site: Site, l: Lot, seed: number): void {
       const p = P(i, j); post(p)
       for (const [a, b] of [[1, 0], [0, 1]] as const) if (i + a <= nu && j + b <= nv) { const q = P(i + a, j + b), t = 0.32; wood.beam(at(p, top - 0.16), at(q, top - 0.16), 0.26, 0.32, TIMBER); for (const [u, v] of [[p, q], [q, p]] as const) wood.beam(at(u, top - 1.5), at(add(scale(u, 1 - t), scale(v, t)), top - 0.3), 0.16, 0.16, TIMBER_DARK) }
     }
-    const plain = makeRoof(ring, { type: 'hip', slope: eastern ? 0.75 : 1.05, maxRise: 10 }), roof = eastern ? bend(plain, 0.7) : plain
+    const plain = makeRoof(ring, { type: 'hip', slope: eastern ? 0.75 : 1.05 * s.pitch, maxRise: 10 }), roof = eastern ? bend(plain, 0.7) : plain
     ceiling(top - 0.01)
     drawRoof(brush, roof, top, { cover: s.cover, colour: s.roof, thickness: 0.26, overhang: () => (eastern ? 2.2 : 1.25), ridge: true, corners: eastern ? 0.6 : 0 })
     ridge = top + roof.rise
   }
-  if (!eastern) drawCupola(brush, l.p(0, 0), 1.35, ridge - 1, 2.6, 'half', { wall: shade(s.stone, 1.05), body: loft ? 'masonry' : 'planks', roof: s.roof, metal: s.metal, windows: true })
+  const lantern = domeOf(s)
+  if (lantern && !vaults) drawCupola(brush, l.p(0, 0), 1.35, ridge - 1, 2.6, lantern, { wall: shade(s.stone, 1.05), body: loft ? 'masonry' : 'planks', roof: s.roof, metal: s.metal, windows: true })
   // Trade between the posts, with free ways along the middle.
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
     const c = l.p(-X + (2 * X * (i + 0.5)) / nu, -Y + (2 * Y * (j + 0.5)) / nv)
     if (rng.chance(0.28)) { const f = new Frame(c, l.n); for (let q = 0; q < 2 + pick(3); q++) { const p = f.pt(rng.range(-1, 1), rng.range(-0.8, 0.8)); pick(3) ? pick(2) ? sack(brush, p, z, rng.range(0.85, 1.1)) : barrel(brush, p, z, rng.range(0.85, 1.05)) : crate(brush, p, l.d, z, rng.range(0.6, 0.85)) } continue }
     stall(brush, new Frame(c, rng.chance(0.8) ? l.n : l.d), z, pick)
   }
-  if (loft && s.windows) { const f = facade(ring, 1); banner(brush, f, f.len / 2, top + 3.9 * k, 1.2, 3, CLOTH[seed % CLOTH.length]!, 'crate') }
+  if (loft && s.windows) { const f = facade(ring, 1); banner(brush, f, f.len / 2, top + 3.9 * k, 1.2, 3, s.arms) }
 }
 
 /** The house where goods are weighed and taxed: arches, a watch tower with a flag, a great balance before the door. */
@@ -139,8 +152,8 @@ export function drawCustoms(site: Site, house: Mansion, l: Lot, seed: number): v
   const crown = eave + (4.6 + t * 0.5) * k, at = l.p(X + 0.9 - t / 2, v)
   belltower(site, at, l.d, t, site.floor, crown, seed % 3 === 0 ? 'cupola' : 'battlements', t * 1.4, false)
   const pole = seed % 3 === 0 ? crown + t * 1.2 : crown + 1, metal = brush.base('metal')
-  frustum(brush.base('timber'), at, 0.12, pole - 0.6, 0.06, pole + 5.6, 6, TIMBER); frustum(metal, at, 0.14, pole + 5.6, 0, pole + 6, 6, s.metal); waving(brush.base('plaster'), at, Math.atan2(l.n[1], l.n[0]), 3, [[0, -1.7, 0], [1, -1.55, -0.15]], pole + 5.4, cloth)
-  const g = facade(tower, 1); banner(brush, g, t / 2, site.floor + (storeys[0]![0] + 4) * k, 1.3, 3.4, cloth, 'shield')
+  frustum(brush.base('timber'), at, 0.12, pole - 0.6, 0.06, pole + 5.6, 6, TIMBER); frustum(metal, at, 0.14, pole + 5.6, 0, pole + 6, 6, s.metal); waving(brush.base('plaster'), at, Math.atan2(l.n[1], l.n[0]), 3, [[0, -1.7, 0], [1, -1.55, -0.15]], pole + 5.4, s.arms)
+  const g = facade(tower, 1); banner(brush, g, t / 2, site.floor + (storeys[0]![0] + 4) * k, 1.3, 3.4, s.arms)
   const z = site.floor + storeys[0]![0] + 0.1; block(brush.detail('masonry'), f, mid - 0.9, mid + 0.9, z - 0.5, z + 1.2, 0.28, shade(s.stone, 1.12), true); panel(brush.detail('plaster'), f, mid - 0.72, mid + 0.72, z - 0.36, z + 1.06, 0.3, cloth); drawEmblem(brush, f, mid, z + 0.35, 1.3, 0.32, 'crate')
   // The balance.
   const q = spot(f, side > 0 ? a[0] + 2 : a[1] - 2, 3.4)

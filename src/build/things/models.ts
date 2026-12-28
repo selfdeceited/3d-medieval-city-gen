@@ -2,7 +2,7 @@ import { mix, shade, type MeshArrays, type Rgb, type V3 } from '../../core/mesh.
 import type { UsualKind } from '../../core/things.ts'
 import { CANVAS, CLOTHS, IRON, TIMBER, TIMBER_DARK } from '../environment/palette.ts'
 import { Kit } from './kit.ts'
-import { carrack, cog, galley } from './ships.ts'
+import { barge, carrack, cog, galley } from './ships.ts'
 import { LOCAL_MODELS } from './localModels.ts'
 
 const WOOD = shade(TIMBER, 1.2), PALE: Rgb = [196, 156, 104], HAY: Rgb = [210, 176, 92], ROPE: Rgb = [198, 178, 134], STONE: Rgb = [166, 160, 148], WATER: Rgb = [84, 122, 134], SOIL: Rgb = [104, 78, 54], LEAF: Rgb = [96, 132, 62], FIRE: Rgb = [255, 158, 66]
@@ -70,7 +70,7 @@ const MODELS: Record<UsualKind, (k: Kit, v: number) => void> = {
     k.plain(() => { k.beam([0.2, -s * 1.4, h - 1.18], [0.2, s * 1.4, h - 1.18], 0.34, CANVAS, 0.3); for (const x of [-3.6, 4]) k.beam([0.38, 0, h - 0.2], [x, 0, 1], 0.04, ROPE) })
     k.crate(-2, 0.1, 0.14, 0.7)
   }),
-  cog, carrack, galley,
+  barge, cog, carrack, galley,
   boat: (k, v) => k.at(0, 0, Math.PI / 2, () => { hull(k, 5.4, at(HULLS, v)); for (const s of [-1, 1]) k.beam([-1.5, s * 0.35, 0.56], [1.3, s * 0.5, 0.62], 0.07, PALE) }),
   /** Flat, with a ramp at both ends for carts. */
   ferry: k => k.at(0, 0, Math.PI / 2, () => {

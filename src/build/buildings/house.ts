@@ -1,9 +1,10 @@
+import { armsFor, type Arms } from '../../core/arms.ts'
 import type { Building } from '../../core/city.ts'
 import { cross, dist, dot, lerp, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
 import type { Ground } from '../../core/ground.ts'
 import { mix, rgb, shade, type MaterialId, type Rgb, type V3 } from '../../core/mesh.ts'
 import type { HouseEdit, WallKind } from '../../core/edits.ts'
-import type { Gables, Openings, RoofCover, RoofType, StyleOptions } from '../../core/options.ts'
+import type { Gables, Openings, RoofCover, RoofType, StyleOptions, TemplePlan, CastlePlan } from '../../core/options.ts'
 import { Rng } from '../../core/random.ts'
 import type { Kind } from '../../core/trades.ts'
 import { STRAW } from '../../core/wards.ts'
@@ -33,6 +34,8 @@ const STREAM = { floors: 1, kind: 2, colour: 3, roof: 4, windows: 5, frame: 6, c
 const STRAWS = STRAW.map(rgb)
 
 export interface HouseStyle {
+  /** Of the town; its public houses show them. */
+  arms: Arms
   options: StyleOptions['buildings']
   seed: number
   medianArea: number
@@ -46,10 +49,10 @@ export interface HouseStyle {
   magic: Magic
 }
 
-export function houseStyle(options: StyleOptions, medianArea: number, thatch = 0): HouseStyle {
+export function houseStyle(options: StyleOptions, medianArea: number, thatch = 0, arms: Arms = armsFor(options.seed)): HouseStyle {
   const b = options.buildings
   return {
-    options: b, seed: options.seed, medianArea, thatch, timber: rgb(b.timberColour), stone: rgb(options.walls.stoneColour),
+    arms, options: b, seed: options.seed, medianArea, thatch, timber: rgb(b.timberColour), stone: rgb(options.walls.stoneColour),
     magic: options.fantasy, bricks: b.brickColours.map(rgb), walls: b.wallColours.map(rgb), roofs: b.roofColours.map(rgb),
   }
 }
@@ -86,7 +89,7 @@ export function entrance(ring: Ring, entry: Doorway | null, ground: Ground, room
 }
 
 /** What the interface shows about a finished building. */
-export interface HouseFact { kind: Kind; floors: number; walls: WallKind; roof: RoofType; cover: RoofCover; openings?: Openings; gables?: Gables; fantasy?: number; wallColour: string; roofColour: string; smoke?: V3; /** An own model stands here; `tight` when the plot is too small for it. */ model?: { id: string; title: string; scale: number; tight: boolean } }
+export interface HouseFact { kind: Kind; /** Form of a church or a castle. */ temple?: TemplePlan; castle?: CastlePlan; floors: number; walls: WallKind; roof: RoofType; cover: RoofCover; openings?: Openings; gables?: Gables; fantasy?: number; wallColour: string; roofColour: string; smoke?: V3; /** An own model stands here; `tight` when the plot is too small for it. */ model?: { id: string; title: string; scale: number; tight: boolean } }
 
 export const hex = (c: Rgb): string => '#' + c.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('')
 
@@ -257,6 +260,7 @@ export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Bru
     kind: use, floors, walls: brick ? 'brick' : stone ? 'stone' : logs ? 'logs' : planked ? 'planks' : framed ? 'timber' : 'plaster', roof: roof.type, cover, wallColour: hex(wall), roofColour: hex(roofColour), openings: look.head!, gables, fantasy: spell?.degree ?? 0,
   }
   if (use !== 'house') drawTrade(use, {
+    arms: s.arms,
     front: street, bay, clearance: doorAt >= 0 ? edges[doorAt]!.clearance : 0, upper: rings.map(r => (doorAt >= 0 ? facade(r, doorAt) : null)), slot, door, floor: floor0, storey, floors, eave,
     roof, top, body, wall, stone: vary(s.stone, new Rng(s.seed, h.id, 30), v), roofColour, cover, windows: o.windows, chimneys: o.chimneys, thickness, profile: doorAt >= 0 ? profiles[doorAt]! : [],
   }, brush, p => ground.height(p[0], p[1]), new Rng(s.seed, h.id, 31))

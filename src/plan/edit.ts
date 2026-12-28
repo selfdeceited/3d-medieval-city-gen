@@ -1,3 +1,5 @@
+import { townArms } from './arms.ts'
+import type { Arms } from '../core/arms.ts'
 import { GREENS, type GreenKind } from '../core/city.ts'
 import { centroid, dist, pointInRing, type Pt } from '../core/geom.ts'
 import { leastOf, sizeOf, type HallForm } from '../core/halls.ts'
@@ -56,7 +58,7 @@ export type Edit =
   | { do: 'remove'; key: string }
   | { do: 'set'; key: string; to: Change }
   /** The town itself, on the same land. */
-  | { do: 'town'; to: { population?: number; epochs?: number; walls?: Walls; moats?: Moats; outskirts?: Outskirts; core?: Brief['core']; density?: number; houses?: number; lanes?: number; /** Metres between bridges over canals. */ spans?: number } }
+  | { do: 'town'; to: { population?: number; epochs?: number; walls?: Walls; moats?: Moats; outskirts?: Outskirts; arms?: Partial<Arms>; core?: Brief['core']; density?: number; houses?: number; lanes?: number; /** Metres between bridges over canals. */ spans?: number } }
 
 /** An edit that makes no sense or leaves something without a place. */
 export class EditError extends Error {}
@@ -70,7 +72,7 @@ export function settle({ brief, site, anchors, axis, harbours, halls: all }: Pla
   // A building that had to go aside stays where it stands, and as it stands.
   const halls = brief.halls?.map((h, i) => { const now = all.find(o => o.wish === i); return now && dist(now.at, h.at) > 0.01 ? { ...h, at: now.at, turn: now.turn } : h })
   return readBrief({
-    site: preset, facing, population, epochs, walls, seed, sea, river, relief, springs, widths, hills, rivers, canals, seas, core, density, houses, lanes, areas, spans, bridges, ways, avenues, outline, squares, halls, greens, ponds, marshes, wharves, moles, ferries, embankments, docks, mills, quarries, forts, chains, moats, outskirts, castle: !!castle, harbour: anchors.harbours.length > 0, hand: site.hand, ground: site.ground, axis, roomy: site.roomy || undefined, entries: Math.max(1, Math.min(6, entries.length)),
+    site: preset, facing, population, epochs, walls, seed, sea, river, relief, springs, widths, hills, rivers, canals, seas, core, density, houses, lanes, areas, spans, bridges, ways, avenues, outline, squares, halls, greens, ponds, marshes, wharves, moles, ferries, embankments, docks, mills, quarries, forts, chains, moats, outskirts, arms: townArms({ brief, site, anchors }), castle: !!castle, harbour: anchors.harbours.length > 0, hand: site.hand, ground: site.ground, axis, roomy: site.roomy || undefined, entries: Math.max(1, Math.min(6, entries.length)),
     nuclei: nuclei.map((n, i) => ({ kind: n.kind, id: n.id, stage: n.stage, share: n.share, ...(i ? { at: n.at } : {}), ...(n.open ? { open: true } : {}), ...(n.name === usual(n.kind) ? {} : { name: n.name }) })),
     ...(isles || site.isles.length ? { isles: site.isles.map(islandOf) } : {}),
     // A harbour without landing stages still draws the town to the shore, but nobody asked for it.
@@ -472,7 +474,7 @@ function change(p: Plan, e: Edit, b: Brief): unknown {
   /** Back into the brief. The natural river is written down only with a change of its own. */
   const water = (touched: Course) => ({ ...(touched.canal ? {} : { rivers: rivers.filter(o => !o.canal) }), canals: rivers.filter(o => o.canal).map(({ line, width, given }): Canal => ({ line, width, ...(given ? { given } : {}) })) })
   if (e.do === 'town' && e.to.spans !== undefined && !b.canals?.some(o => !o.given)) throw new EditError(b.canals?.length ? 'Мосты через каналы уже расставлены вручную, шаг на них не действует.' : 'Шаг мостов нужен только городу с каналами.')
-  if (e.do === 'town') return { ...b, ...e.to, ...(e.to.epochs ? { nuclei: nuclei.map(n => ({ ...n, stage: Math.min(n.stage!, e.to.epochs!) })) } : {}) }
+  if (e.do === 'town') return { ...b, ...e.to, ...(e.to.arms ? { arms: e.to.arms } : {}), ...(e.to.epochs ? { nuclei: nuclei.map(n => ({ ...n, stage: Math.min(n.stage!, e.to.epochs!) })) } : {}) }
   if (e.do === 'move') {
     if (what === 'entry') pins[pinAt()] = must('entry', border(e.at))
     else if (pinned) pins[pinAt()] = must(what as Pinned, e.at)

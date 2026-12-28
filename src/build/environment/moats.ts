@@ -1,5 +1,5 @@
 import type { Bridge, City } from '../../core/city.ts'
-import { dist, sub, unit, type Pt } from '../../core/geom.ts'
+import { dist, dot, lineDistance, sub, unit, type Pt } from '../../core/geom.ts'
 import type { Ground } from '../../core/ground.ts'
 import { shade, type MeshSink, type V3 } from '../../core/mesh.ts'
 import type { StyleOptions } from '../../core/options.ts'
@@ -10,8 +10,12 @@ import { IRON, TIMBER, TIMBER_DARK, wallColours } from './palette.ts'
 export function buildMoats(city: City, ground: Ground, o: StyleOptions, sink: MeshSink): void {
   for (const b of city.bridges) if (b.kind === 'draw' && b.path.every(p => ground.contains(...p))) drawBridge(b, ground, o, sink)
   const c = wallColours(o)
-  for (const r of ground.cuts?.reaches ?? []) if (r.dams[0]) {
-    const at = r.pts[0]!, next = r.pts[1]!, f = new Frame(at, sub(next, at)), stone = sink.get('masonry', 'base', at), trim = sink.get('masonry', 'detail', at), banks = [-1, 0, 1].map(s => ground.bare(...f.pt(0, s * r.half))), low = Math.min(...banks), top = Math.min(low - 0.15, Math.max(low - 0.6, (r.water ?? low - 1) + 0.6))
+  culverts(city, ground, c, sink)
+  const all = ground.cuts?.reaches ?? []
+  for (const r of all) for (const i of [0, 1] as const) {
+    // Between two pieces of one ditch the dam belongs to the second one.
+    if (!r.dams[i] || i && all.some(o => o !== r && o.dams[0] && dist(o.pts[0]!, r.pts.at(-1)!) < 0.5) || i && dist(r.pts[0]!, r.pts.at(-1)!) < 0.5 && r.dams[0]) continue
+    const at = r.pts.at(i ? -1 : 0)!, next = r.pts.at(i ? -2 : 1)!, f = new Frame(at, sub(next, at)), stone = sink.get('masonry', 'base', at), trim = sink.get('masonry', 'detail', at), banks = [-1, 0, 1].map(s => ground.bare(...f.pt(0, s * r.half))), low = Math.min(...banks), top = Math.min(low - 0.15, Math.max(low - 0.6, (r.water ?? low - 1) + 0.6))
     f.box(stone, -0.75, 0.75, -r.half - 0.4, r.half + 0.4, low - 5.6, top, c.stone); f.box(trim, -0.9, 0.9, -r.half - 0.4, r.half + 0.4, top - 0.02, top + 0.2, c.trim, true)
     // The sluice.
     const wood = sink.get('planks', 'detail', at)
@@ -19,6 +23,33 @@ export function buildMoats(city: City, ground: Ground, o: StyleOptions, sink: Me
     f.box(wood, -0.12, 0.12, -0.8, 0.8, top, top + 0.8, TIMBER_DARK, true); f.beam(sink.get('timber', 'detail', at), [0, -1.2, top + 1.2], [0, 1.2, top + 1.2], 0.2, 0.2, TIMBER)
   }
 }
+
+/** The ditch of a castle that ends at the wall of the town is joined with the one outside by a vaulted drain: its two mouths. */
+function culverts(city: City, ground: Ground, c: ReturnType<typeof wallColours>, sink: MeshSink): void {
+  const all = (city.given?.moats ?? []).map(m => ({ ...m, closed: dist(m.pts[0]!, m.pts.at(-1)!) < 0.5 })), walls = city.circuits.filter(w => w.role === 'city').flatMap(w => w.spans)
+  for (const m of all) if (!m.closed) for (const end of [m.pts[0]!, m.pts.at(-1)!]) {
+    const others = all.filter(o => o !== m)
+    // An end that runs into another ditch is open.
+    if (others.some(o => lineDistance(end, o.pts) < (o.width + m.width) / 2)) continue
+    const far = others.map(o => ({ o, at: nearestOn(end, o.pts) })).filter(q => { const d = dist(q.at, end); return d < 48 && walls.some(([a, b]) => cross(end, q.at, a, b)) }).sort((a, b) => dist(a.at, end) - dist(b.at, end))[0]
+    if (!far) continue
+    const to = unit(sub(far.at, end)), mouth = (at: Pt, dir: Pt, half: number) => {
+      const f = new Frame(at, dir), z = ground.bare(...f.pt(1.2, 0)), low = z - 5, stone = sink.get('masonry', 'base', at), trim = sink.get('masonry', 'detail', at), iron = sink.get('metal', 'detail', at)
+      if (!ground.contains(...at)) return
+      // The face stands across the end of the ditch; the vault is a dark niche with a grate.
+      for (const s of [-1, 1]) f.box(stone, 0, 1.6, Math.min(s * 1.5, s * half), Math.max(s * 1.5, s * half), low, z + 0.5, c.stone)
+      f.box(stone, 0, 1.6, -1.5, 1.5, z - 0.75, z + 0.5, c.stone, true)
+      f.box(trim, -0.12, 1.75, -half - 0.1, half + 0.1, z + 0.5, z + 0.75, c.trim, true)
+      f.box(stone, 1.1, 1.5, -1.5, 1.5, low, z - 0.7, [26, 25, 26])
+      for (let i = 0; i < 7; i++) { const t0 = Math.PI * (i / 7), t1 = Math.PI * ((i + 1) / 7), r0 = 1.5, r1 = 1.95, h = z - 2.15, q = (t: number, r: number): V3 => [-0.08, Math.cos(t) * r, h + Math.sin(t) * r]; f.poly(trim, [q(t0, r0), q(t0, r1), q(t1, r1), q(t1, r0)].reverse(), shade(c.trim, i % 2 ? 1 : 0.9)) }
+      for (const y of [-1.1, -0.55, 0, 0.55, 1.1]) f.box(iron, 0.35, 0.45, y - 0.05, y + 0.05, low, z - 0.7, IRON)
+    }
+    mouth([end[0] + to[0] * m.width * 0.28, end[1] + to[1] * m.width * 0.28], to, m.width * 0.42)
+    mouth([far.at[0] - to[0] * far.o.width * 0.3, far.at[1] - to[1] * far.o.width * 0.3], [-to[0], -to[1]], 3.4)
+  }
+}
+const nearestOn = (p: Pt, line: readonly Pt[]): Pt => { let best: Pt = line[0]!; for (let i = 1; i < line.length; i++) { const a = line[i - 1]!, d = sub(line[i]!, a), l = dot(d, d), t = l ? Math.max(0, Math.min(1, dot(sub(p, a), d) / l)) : 0, q: Pt = [a[0] + d[0] * t, a[1] + d[1] * t]; if (dist(p, q) < dist(p, best)) best = q } return best }
+const cross = (a: Pt, b: Pt, c: Pt, d: Pt): boolean => { const s = (p: Pt, q: Pt, r: Pt) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return s(a, b, c) * s(a, b, d) < 0 && s(c, d, a) * s(c, d, b) < 0 }
 
 /** A wooden deck on a stone pier, and before the gate a leaf that hangs on two balance beams. The path begins outside. */
 function drawBridge(b: Bridge, ground: Ground, o: StyleOptions, sink: MeshSink): void {
