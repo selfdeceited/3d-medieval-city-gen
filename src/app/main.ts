@@ -11,7 +11,7 @@ import { FREE_PLACE, houseOf, modelOf, ownKind, placeTitle, thing, type Thing, t
 import { isKind, KINDS, type Kind } from '../core/trades.ts'
 import { Card } from './card.ts'
 import { Compass } from './compass.ts'
-import { cityDialog, fromFile, fromPlan, sample, type Source } from './cities.ts'
+import { cityDialog, FIRST, fromFile, fromPlan, newTown, sample, type Source } from './cities.ts'
 import { Engine } from './engine.ts'
 import { plural } from './form.ts'
 import { firstGraphics, keepGraphics } from './graphics.ts'
@@ -87,6 +87,13 @@ const work = () => JSON.stringify([engine.edits, photo.points])
 let saved = JSON.stringify([noEdits(), []])
 const unsaved = () => work() !== saved
 
+/** Writes the town into the address, and shows the way to its plan when it has one. */
+function address(text: string): void {
+  if (text !== location.hash.slice(1)) history.replaceState(null, '', location.pathname + location.search + (text && `#${text}`))
+  const link = $<HTMLAnchorElement>('#to-plan'), town = new URLSearchParams(text).get('town'), plan = source?.plan
+  link.hidden = !town && !plan
+  link.href = town ? `/plan.html?town=${encodeURIComponent(town)}` : `/plan.html#${new URLSearchParams({ draft: plan ?? '', name: source?.name ?? '' })}`
+}
 async function open(next: Promise<Source>, discard = false): Promise<Source> {
   if (unsaved() && !discard && !confirm('Правки или точки съёмки не сохранены и пропадут. Открыть другой город?')) {
     next.catch(() => {})
@@ -94,7 +101,7 @@ async function open(next: Promise<Source>, discard = false): Promise<Source> {
   }
   const s = await next
   // The address names the town it opens, so another town takes its plan away.
-  if (source && location.hash) history.replaceState(null, '', location.pathname + location.search)
+  if (source && location.hash) address('')
   photo.leave()
   table.leave()
   walk.stop()
@@ -117,6 +124,7 @@ async function open(next: Promise<Source>, discard = false): Promise<Source> {
   // All of it in one go: a large city takes half a second for every change.
   if (look.edits !== engine.edits) { engine.restyle(look.options, look.edits); await engine.idle() }
   source = s
+  if (s.address) address(s.address); else address(location.hash.slice(1))
   photo.points = s.project?.shots ?? []
   saved = work()
   card.close()
@@ -455,7 +463,7 @@ window.addEventListener('keydown', e => { if (e.code === 'KeyM' && walk.active &
 const worn = async (s: Promise<Source>, look?: TownLook): Promise<Source> => ({ ...(await s), ...(look ? { look } : {}) })
 const remote = new Remote({
   engine, scene, marks, unsaved,
-  open: async ({ town, name, brief, look }) => { const s = await open(worn(fromPlan(JSON.stringify(brief), name), look), true); history.replaceState(null, '', `${location.pathname}${location.search}#town=${town}`); return s },
+  open: async ({ town, name, brief, look }) => { const s = await open(worn(fromPlan(JSON.stringify(brief), name), look), true); address(`town=${town}`); return s },
   hour: { get: () => hour.valueAsNumber, set: h => { hour.value = String(h); setHour() } },
   look: l => { panelView.show(l.options); engine.restyle(l.options, l.edits); panelView.edits(l.edits); own.refresh(); card.refresh() },
   free: () => { photo.leave(); table.leave(); if (walk.active) walk.stop(); stopPlacing(); card.close() },
@@ -474,7 +482,7 @@ async function about(): Promise<string> {
   if (!info) return 'Страница 3D. Город ещё строится.'
   let town = q.get('town')
   // A plan that came in the address gets a number, so that its streets can be changed too.
-  if (!town && q.has('plan')) { town = await saveTown(info.name, JSON.parse(q.get('plan')!)); history.replaceState(null, '', `${location.pathname}${location.search}#town=${town}`) }
+  if (!town && q.has('plan')) { town = await saveTown(info.name, JSON.parse(q.get('plan')!)); address(`town=${town}`) }
   const f = card.id === null ? undefined : facts.get(card.id)
   return [`Страница 3D. Открыт город «${info.name}»${town ? `, его план: ${town}` : '. Плана у него нет (город из файла или другого генератора): улицы и районы менять нельзя, можно менять вид'}.`,
     f ? `Выбрано здание #${card.id}: ${KINDS[f.kind].title.toLowerCase()}, район ${info.plots[card.id!]!.district}.` : card.spot ? `Выбрано место ${card.spot}: ${placeTitle(card.spot)}.` : 'Ничего не выбрано.',
@@ -486,5 +494,5 @@ Object.assign(window, { scene, engine, walk, photo, table })
 const ofPlan = (q: URLSearchParams) => fromPlan(q.get('plan')!, q.get('name')?.slice(0, 80) || 'Город по плану'), hashed = () => new URLSearchParams(location.hash.slice(1))
 const ofTown = async (id: string) => { const t = await savedTown(id); return worn(fromPlan(JSON.stringify(t.brief), t.name), t.look) }
 const planned = [query, hashed()].find(q => q.has('plan') || q.has('town')), ours = (q: URLSearchParams) => (q.has('town') ? ofTown(q.get('town')!) : ofPlan(q))
-open(planned ? ours(planned) : sample(query.get('city') ?? 'lowfair')).catch((e: Error) => warn(e.message))
+open(planned ? ours(planned) : query.has('city') ? sample(query.get('city')!) : newTown(FIRST.brief, FIRST.name)).catch((e: Error) => warn(e.message))
 window.addEventListener('hashchange', () => { source = null; const q = hashed(); if (q.has('plan') || q.has('town')) open(ours(q)).catch((e: Error) => warn(e.message)) })

@@ -187,7 +187,7 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
     out.push('</g>')
     const bar = [50, 100, 200, 500, 1000].find(v => v > h * 0.28) ?? 1000, x = -h * 0.95, y = h * 0.95
     out.push(`<g stroke="#33302b" stroke-width="${f(thick * 0.4)}"><path d="M${f(x)} ${f(y - thick)}v${f(thick)}h${bar}v${f(-thick)}" fill="none"/></g><text x="${f(x + bar / 2)}" y="${f(y - thick * 2.4)}" font-size="${size}" text-anchor="middle" fill="#33302b" font-family="Constantia, Georgia, serif">${bar} м</text>`)
-    out.push(`<g transform="translate(${f(h * 0.9)} ${f(-h * 0.88)})" fill="#33302b"><path d="M0 ${f(-thick * 5)}L${f(thick * 1.6)} ${f(thick * 2)}L0 ${f(thick * 0.6)}L${f(-thick * 1.6)} ${f(thick * 2)}Z"/><text y="${f(-thick * 7.5)}" font-size="${size}" text-anchor="middle" dominant-baseline="central" font-family="Constantia, Georgia, serif">С</text></g>`)
+    out.push(`<g transform="translate(${f(h * 0.9)} ${f(h * 0.93)})" fill="#33302b"><path d="M0 ${f(-thick * 5)}L${f(thick * 1.6)} ${f(thick * 2)}L0 ${f(thick * 0.6)}L${f(-thick * 1.6)} ${f(thick * 2)}Z"/><text y="${f(-thick * 7.5)}" font-size="${size}" text-anchor="middle" dominant-baseline="central" font-family="Constantia, Georgia, serif">С</text></g>`)
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${f(-h)} ${f(-h)} ${f(2 * h)} ${f(2 * h)}">${out.join('')}</svg>`
 }

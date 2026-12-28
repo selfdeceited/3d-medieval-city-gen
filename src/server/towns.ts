@@ -77,6 +77,8 @@ export class Towns {
   /** Changes what stands beside the plan; it has no history. */
   tell(id: string, origin: Origin): Promise<Town> { return this.turn(async () => this.write({ ...(await this.get(id)), ...origin })) }
 
+  rename(id: string, name: string): Promise<Town> { return this.turn(async () => this.write({ ...(await this.get(id)), name })) }
+
   /** Takes changes back; tells which. */
   undo(id: string, steps: number): Promise<{ town: Town; undone: string[] }> {
     return this.turn(async () => {

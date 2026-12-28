@@ -56,7 +56,7 @@ async function scenario(name, run) {
   const rebuilt = async action => { await page.evaluate('window.built = 0'); await action(); await built() }
   try {
     // The simple picture keeps many pages at once fast; the look has a scenario of its own.
-    await page.goto(`${base}?graphics=simple`); await built()
+    await page.goto(`${base}?city=lowfair&graphics=simple`); await built()
     await run({ page, name: name$, rebuilt, built, call })
   } catch (e) { check(name, false, e.message.split('\n')[0]) }
   check(`${name}: no page errors`, errors.length === 0, errors.join(' | '))
@@ -65,7 +65,7 @@ async function scenario(name, run) {
 
 await Promise.all([
   scenario('files', async ({ page, name, rebuilt }) => {
-    check('first start shows a sample', await name() === 'Lowfair')
+    check('a sample opens by its address', await name() === 'Lowfair')
     await page.click('#open-city')
     await page.screenshot({ path: `${out}/dialog.png` })
     for (const [file, text] of [['bad.json', 'не является JSON'], ['foreign.json', 'не экспорт города']]) {
@@ -75,7 +75,7 @@ await Promise.all([
     }
     await rebuilt(() => page.setInputFiles('#file', 'tests/fixtures/haunted_field.json'))
     check('a file opens', await name() === 'Haunted Field' && !(await page.evaluate(() => document.querySelector('#city-dialog').open)))
-    await page.click('#open-city')
+    await page.click('#open-city'); await page.click('#watabou summary')
     await rebuilt(() => page.click('#samples button:first-child'))
     check('a sample opens', await name() === 'Blackgrove')
     // A dropped file goes through the same loader.
@@ -94,7 +94,7 @@ await Promise.all([
       const text = await (await fetch(`${base}samples/blackgrove.json`)).text()
       return r.fulfill({ json: { file: 'new_town.json', text, link: '' } })
     })
-    await page.click('#open-city')
+    await page.click('#open-city'); await page.click('#watabou summary')
     await page.click('#generate button[type=submit]')
     await page.waitForFunction(() => document.querySelector('#dialog-error').textContent.includes('не открылась'))
     check('an unreachable generator is explained', await name() === 'Lowfair')
@@ -630,7 +630,7 @@ await Promise.all([
     const before = await keys(), first = await picture(), [mx, my] = await centre('market')
     await changed(() => drag('market', 45, 35))
     const [nx, ny] = await centre('market')
-    check('the market goes where it is dragged', Math.hypot(nx - mx - 45, ny - my - 35) < 4 && url().includes('draft=') && await page.textContent('#one h2') === 'Черновик 1', `${nx - mx} ${ny - my}`)
+    check('the market goes where it is dragged', Math.hypot(nx - mx - 45, ny - my - 35) < 4 && url().includes('draft=') && await page.inputValue('#town-name') === 'Черновик 1', `${nx - mx} ${ny - my}`)
     await addTool(page, 'market')
     await changed(async () => page.mouse.click(...await map(0.33, 0.4)))
     const added = (await keys()).filter(k => !before.includes(k))
@@ -677,7 +677,7 @@ await Promise.all([
     await changed(() => page.keyboard.press('Control+z'))
     check('an edit is undone', await picture() === full)
     await page.reload(); await ready()
-    check('the address keeps the draft', await picture() === full && await page.textContent('#one h2') === 'Черновик 1')
+    check('the address keeps the draft', await picture() === full && await page.inputValue('#town-name') === 'Черновик 1')
     await changed(() => page.locator('#population').evaluate(e => { e.value = '95'; e.dispatchEvent(new Event('input')); e.dispatchEvent(new Event('change')) }))
     check('the town grows on the same land', !(await page.textContent('#one dl')).includes('Население8 000'))
     await changed(() => page.click('#back'))
@@ -978,13 +978,52 @@ await Promise.all([
     await page.click('#walk')
     const [file] = await Promise.all([page.waitForEvent('download'), page.click('#save')])
     await file.saveAs(`${out}/own.json`)
-    await page.click('#open-city'); await rebuilt(() => page.click('#samples button:nth-child(1)'))
+    await page.click('#open-city'); await page.click('#watabou summary'); await rebuilt(() => page.click('#samples button:nth-child(1)'))
     check('another city clears the address', !page.url().includes('plan='), page.url())
     check('a city without own lanes has no slider of stairs', await stairs.evaluate(e => Boolean(e.closest('[hidden]:not(.part, .page)'))))
     await page.click('#open-city'); await rebuilt(() => page.setInputFiles('#file', `${out}/own.json`))
     check('a saved own city comes back', await count() === shown && await name() === title)
     await page.goto(`${base}?plan=${encodeURIComponent('{"site":"moon"}')}`); await page.waitForSelector('#notice:not([hidden])')
     check('a wrong plan is explained', (await page.textContent('#notice')).includes('moon'))
+  }),
+  scenario('first start', async ({ page, name, rebuilt, built }) => {
+    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), houses = () => page.evaluate(() => window.engine.info.buildings)
+    await page.goto(`${base}?graphics=simple`); await built()
+    check('the first town comes from our own generator', await name() === 'Старый Брод' && page.url().includes('plan=') && await page.isVisible('#to-plan'))
+    const first = await houses()
+    await page.reload(); await built()
+    check('the address keeps it', await houses() === first)
+    await page.click('#open-city')
+    check('the generator of watabou is folded away', await page.isVisible('#make') && !await page.isVisible('#generate'))
+    await page.screenshot({ path: `${out}/dialog-own.png` })
+    await page.fill('#make [name=seed]', 'три'); await page.click('#make button[type=submit]')
+    await page.waitForFunction(() => document.querySelector('#dialog-error').textContent.includes('целое число'))
+    check('a wrong seed is explained', await name() === 'Старый Брод')
+    await page.click('#make .sizes label:nth-of-type(1)'); await page.selectOption('#make [name=site]', 'bay'); await page.fill('#make [name=seed]', '12'); await page.uncheck('#make [value=walls]')
+    check('plans take over the same wishes', /site=bay.*population=2500.*walls=none/.test(await page.getAttribute('#see-plans', 'href')))
+    await rebuilt(() => page.click('#make button[type=submit]'))
+    const invented = await name(), sea = await page.evaluate(() => window.engine.info.sea)
+    check('a town without a name gets one', /^\S+ (Гавань|Бухта|Порт)$/.test(invented) && sea, invented)
+    await page.click('#to-plan'); await ready()
+    check('the plan of the same town opens as a draft', page.url().includes('draft=') && await page.inputValue('#town-name') === invented)
+    await page.screenshot({ path: `${out}/town-name.png` })
+    await page.fill('#town-name', 'Лисья "Гавань"'); await page.press('#town-name', 'Enter'); await ready()
+    await page.reload(); await ready()
+    check('the name stays with the draft', await page.inputValue('#town-name') === 'Лисья "Гавань"')
+    await page.click('#back'); await ready()
+    check('and stands on its card', (await page.locator('.variant .name').first().textContent()) === 'Лисья "Гавань"')
+    await page.locator('.variant').first().click(); await ready()
+    await page.click('#to-3d'); await built()
+    check('and over the town in 3D', await name() === 'Лисья "Гавань"')
+    await page.goto(`${base}plan.html?site=ford&population=2500&from=3&seed=3`); await ready()
+    await page.fill('#town-name', 'Рыбное'); await page.press('#town-name', 'Enter')
+    await page.waitForFunction(() => location.search.includes('draft=')); await ready()
+    check('a variant with a name becomes a draft', await page.inputValue('#town-name') === 'Рыбное')
+    await page.fill('#town-name', ''); await page.press('#town-name', 'Enter'); await ready()
+    await page.waitForFunction(() => document.querySelector('#town-name').value.startsWith('Черновик'))
+    check('an empty name gives the usual one back', true)
+    await page.goto(`${base}?city=lowfair&graphics=simple`); await built()
+    check('a town of watabou has no plan to go to', await name() !== 'Старый Брод' && !await page.isVisible('#to-plan'), await name())
   }),
   scenario('names', async ({ page, built }) => {
     await page.goto(`${base}#${new URLSearchParams({ plan: JSON.stringify({ site: 'ford', population: 4000, seed: 3, walls: 'land', works: true }), name: 'Брод' })}`); await built()
@@ -1049,14 +1088,14 @@ await Promise.all([
     await later()
     check('time runs and stops', Number(now) > 12.1 && await page.inputValue('#hour') === now, now)
 
-    await page.goto(base); await built()
+    await page.goto(`${base}?city=lowfair`); await built()
     check('the browser remembers the graphics', (await state()).effects.mirror && (await state()).effects.corners)
     await page.goto(`${base}?city=blackgrove`); await built()
     await openAll(page)
     check('no tide without a sea', !await row('Размах прилива').isVisible() && await row('Скорость течения').isVisible())
     await page.evaluate(() => localStorage.clear())
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.goto(base); await built()
+    await page.goto(`${base}?city=lowfair`); await built()
     check('less motion is respected', !(await state()).effects.motion && (await state()).effects.clouds)
   }),
   scenario('assistant', async ({ page, name, built, call }) => {
@@ -1131,7 +1170,7 @@ await Promise.all([
         await page.waitForFunction(n => [...document.querySelectorAll('#own .own-model button')].filter(b => b.textContent === 'В библиотеку').length === n, gone)
       }
       const uses = await count(lantern.id)
-      await page.goto(`${base}?graphics=simple`); await built()
+      await page.goto(`${base}?city=lowfair&graphics=simple`); await built()
       check('models: a fresh city has none', await count(lantern.id) === 0 && await lamps() === before)
       await rebuilt(() => page.setInputFiles('#file', path))
       check('models: a file brings them back without the library', await count(lantern.id) === uses && await count(mill.id) === 1 && (await fact())?.id === mill.id && await name() === 'Lowfair')
@@ -1370,12 +1409,12 @@ await Promise.all([
 
       // Another device opens the page by plain http, where a part of the browser is missing.
       await page.addInitScript(() => { Object.defineProperty(crypto, 'randomUUID', { value: undefined }) })
-      await page.goto(base); await built()
+      await page.goto(`${base}?city=lowfair`); await built()
       check('chat: the page opens without a secure connection', await page.locator('#chat textarea').isVisible())
     } finally { for (const town of new Set(made)) await call('tab-e2e-end', 'remove_town', { town }) }
   }),
   live && scenario('live MFCG', async ({ page, name, rebuilt }) => {
-    await page.click('#open-city')
+    await page.click('#open-city'); await page.click('#watabou summary')
     await page.click('#generate .sizes label:nth-of-type(1)')
     await page.fill('#generate [name=seed]', '77')
     await page.fill('#generate [name=name]', 'Старый Брод')

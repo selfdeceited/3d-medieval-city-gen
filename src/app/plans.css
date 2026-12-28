@@ -116,5 +116,8 @@ body.marking #one .picture, body.marking #one .picture * { cursor: crosshair; to
 .shield { color: var(--text); }
 .variant { position: relative; }
 .variant > .shield { position: absolute; right: 12px; bottom: 12px; }
-.crest { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.town-name { display: grid; gap: 4px; flex: 1; min-width: 0; color: var(--muted); font-size: 13px; }
+.town-name input { width: 100%; padding: 4px 8px; margin-left: -9px; font: 400 24px/1.2 var(--display); color: var(--text); text-overflow: ellipsis; background: rgb(255 255 255 / 0.05); border: 1px solid var(--line); border-radius: 6px; cursor: text; }
+.town-name input:hover { border-color: var(--accent); }
+.crest { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; }
 .pair { display: flex; flex-wrap: wrap; gap: 8px; }

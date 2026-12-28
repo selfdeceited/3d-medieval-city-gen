@@ -414,6 +414,7 @@ export function assistantRoutes(desk: Desk): Record<string, Handler> {
         // Without a number it is a draft of the page that Claude is about to work on.
         if (id === undefined) return reply(res, 200, { id: (await desk.towns.add(String(name ?? '').trim().slice(0, 80) || 'Черновик', next)).id })
         await desk.towns.change(String(id), 'правка мышью', async () => next)
+        if (typeof name === 'string' && name.trim()) await desk.towns.rename(String(id), name.trim().slice(0, 80))
         reply(res, 200, {})
       } catch (e) { if (e instanceof TownError || e instanceof BriefError || e instanceof BodyError) reply(res, 400, { error: e.message }); else throw e }
     },

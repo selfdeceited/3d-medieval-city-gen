@@ -15,6 +15,7 @@
       <p id="city-facts"></p>
       <div class="title-buttons">
         <button id="open-city" class="primary" type="button">Другой город</button>
+        <a id="to-plan" class="button" href="/plan.html" title="Название, улицы, стены, замок и районы этого города" hidden>План города</a>
         <button id="save" type="button" title="Карта, настройки и правки в одном файле" disabled>Сохранить</button>
         <button id="export" type="button" title="Модель всего города в формате GLB: для Blender, игровых движков и других программ" disabled>Скачать 3D-модель</button>
       </div>
@@ -56,48 +57,76 @@
         <h2 id="city-dialog-title">Какой город построить?</h2>
         <button type="button" id="close-city">Закрыть</button>
       </div>
-      <form id="generate" novalidate>
-        <h3>Новый город от генератора watabou</h3>
+      <form id="make" novalidate>
+        <h3>Новый город</h3>
         <fieldset class="sizes"><legend>Размер</legend>
-          <label><input type="radio" name="size" value="small" /><span>Малый</span></label>
-          <label><input type="radio" name="size" value="medium" checked /><span>Средний</span></label>
-          <label><input type="radio" name="size" value="large" /><span>Большой</span></label>
+          <label><input type="radio" name="size" value="2500" /><span>Малый</span></label>
+          <label><input type="radio" name="size" value="6000" checked /><span>Средний</span></label>
+          <label><input type="radio" name="size" value="12000" /><span>Большой</span></label>
         </fieldset>
+        <label class="field">Место<select name="site"><option value="">Любое</option></select></label>
         <fieldset class="features"><legend>Что в нём есть</legend>
           <label><input type="checkbox" name="feature" value="walls" checked />Стены</label>
-          <label><input type="checkbox" name="feature" value="citadel" checked />Цитадель</label>
-          <label><input type="checkbox" name="feature" value="plaza" checked />Площадь</label>
-          <label><input type="checkbox" name="feature" value="temple" checked />Храм</label>
-          <label><input type="checkbox" name="feature" value="river" />Река</label>
-          <label><input type="checkbox" name="feature" value="coast" />Море</label>
-          <label><input type="checkbox" name="feature" value="greens" />Парки</label>
+          <label><input type="checkbox" name="feature" value="castle" checked />Замок</label>
+          <label><input type="checkbox" name="feature" value="harbour" checked />Гавань у воды</label>
+          <label title="Монастырь, казармы, крытый рынок, мельницы и другие, если город до них дорос"><input type="checkbox" name="feature" value="works" checked />Большие постройки</label>
         </fieldset>
         <div class="row">
-          <label class="field">Название<input name="name" type="text" maxlength="40" placeholder="Придумает генератор" autocomplete="off" /></label>
+          <label class="field">Название<input name="name" type="text" maxlength="60" placeholder="Придумаем сами" autocomplete="off" /></label>
           <label class="field">Seed<input name="seed" type="text" inputmode="numeric" placeholder="Случайный" autocomplete="off" /></label>
         </div>
-        <button class="primary" type="submit">Создать город</button>
+        <div class="row">
+          <button class="primary" type="submit">Создать город</button>
+          <a class="button" id="see-plans" href="/plan.html">Выбрать из планов</a>
+        </div>
       </form>
       <div class="other">
-        <form id="by-link" novalidate>
-          <h3>По ссылке из генератора</h3>
-          <label class="field">Постоянная ссылка<input name="link" type="url" placeholder="https://watabou.github.io/city-generator/?seed=…" autocomplete="off" /></label>
-          <button type="submit">Открыть ссылку</button>
-        </form>
         <section>
-          <h3>Из файла</h3>
-          <p>В генераторе: правая кнопка, Export, JSON. Сохранённый здесь город открывается так же. Файл можно перетащить прямо в окно.</p>
-          <label class="button">Выбрать файл<input id="file" type="file" accept=".json,application/json" /></label>
-        </section>
-        <section>
-          <h3>Примеры</h3>
-          <div id="samples"></div>
-        </section>
-        <section>
-          <h3>Свой генератор</h3>
-          <p>Пока строит только план: землю, дороги, стены и районы.</p>
+          <h3>Черновики и подробные настройки</h3>
+          <p>На странице планов лежат ваши черновики. Там можно сравнить варианты, подвинуть замок, дороги и стены и назвать город.</p>
           <a class="button" href="/plan.html">Открыть планы</a>
         </section>
+        <section>
+          <h3>Из файла</h3>
+          <p>Сохранённый здесь город или экспорт JSON из генератора watabou. Файл можно перетащить прямо в окно.</p>
+          <label class="button">Выбрать файл<input id="file" type="file" accept=".json,application/json" /></label>
+        </section>
+        <details id="watabou">
+          <summary>Город из генератора watabou</summary>
+          <div>
+          <form id="generate" novalidate>
+            <h3>По признакам</h3>
+            <fieldset class="sizes"><legend>Размер</legend>
+              <label><input type="radio" name="size" value="small" /><span>Малый</span></label>
+              <label><input type="radio" name="size" value="medium" checked /><span>Средний</span></label>
+              <label><input type="radio" name="size" value="large" /><span>Большой</span></label>
+            </fieldset>
+            <fieldset class="features"><legend>Что в нём есть</legend>
+              <label><input type="checkbox" name="feature" value="walls" checked />Стены</label>
+              <label><input type="checkbox" name="feature" value="citadel" checked />Цитадель</label>
+              <label><input type="checkbox" name="feature" value="plaza" checked />Площадь</label>
+              <label><input type="checkbox" name="feature" value="temple" checked />Храм</label>
+              <label><input type="checkbox" name="feature" value="river" />Река</label>
+              <label><input type="checkbox" name="feature" value="coast" />Море</label>
+              <label><input type="checkbox" name="feature" value="greens" />Парки</label>
+            </fieldset>
+            <div class="row">
+              <label class="field">Название<input name="name" type="text" maxlength="40" placeholder="Придумает генератор" autocomplete="off" /></label>
+              <label class="field">Seed<input name="seed" type="text" inputmode="numeric" placeholder="Случайный" autocomplete="off" /></label>
+            </div>
+            <button type="submit">Создать город watabou</button>
+          </form>
+            <form id="by-link" novalidate>
+              <h3>По ссылке</h3>
+              <label class="field">Постоянная ссылка<input name="link" type="url" placeholder="https://watabou.github.io/city-generator/?seed=…" autocomplete="off" /></label>
+              <button type="submit">Открыть ссылку</button>
+            </form>
+            <section>
+              <h3>Примеры</h3>
+              <div id="samples"></div>
+            </section>
+          </div>
+        </details>
       </div>
       <p id="dialog-error" role="alert"></p>
     </dialog>

@@ -23,13 +23,13 @@ const KIND: Record<DistrictKind, string> = { old: 'Старый город', new
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!
 const sheet = $('#sheet'), one = $('#one'), fault = $('#fault')
 
-/** The address holds the whole brief, so a plan can be opened again. `seed` opens one plan, `from` a sheet of them. */
-const query = new URLSearchParams(location.search)
+/** The address holds the whole brief, so a plan can be opened again. The 3D page hands a draft over after the hash: no server has to take an address that long. `seed` opens one plan, `from` a sheet of them. */
+const query = new URLSearchParams(location.hash.startsWith('#draft=') ? location.hash.slice(1) : location.search)
 /** Drafts changed by hand. They live in the browser, and the address of an open one holds all of it. */
-interface Draft { id: number; brief: Brief; /** Number and name of a town of the assistant; its changes go to the server and come from there. */ town?: string; name?: string }
+interface Draft { id: number; brief: Brief; /** Given by the user. */ name?: string; /** Number of a town of the assistant; its changes go to the server and come from there. */ town?: string }
 let drafts: Draft[] = [], open: Draft | null = null, past: Brief[] = [], editor: Editor | null = null, pick: { key: string | null; focus: boolean } = { key: null, focus: false }
-const STORE = 'plan-drafts', KEEP = 12
-try { drafts = (JSON.parse(localStorage.getItem(STORE) ?? '[]') as Draft[]).filter(d => Number.isInteger(d.id)).map(d => ({ id: d.id, brief: readBrief(d.brief), ...(typeof d.town === 'string' ? { town: d.town, name: String(d.name) } : {}) })) } catch { drafts = [] }
+const STORE = 'plan-drafts', KEEP = 12, LONGEST = 60
+try { drafts = (JSON.parse(localStorage.getItem(STORE) ?? '[]') as Draft[]).filter(d => Number.isInteger(d.id)).map(d => ({ id: d.id, brief: readBrief(d.brief), ...(typeof d.name === 'string' && d.name ? { name: d.name } : {}), ...(typeof d.town === 'string' ? { town: d.town } : {}) })) } catch { drafts = [] }
 const same = (a: Brief, b: Brief) => JSON.stringify(a) === JSON.stringify(b)
 function store(): void { try { localStorage.setItem(STORE, JSON.stringify(drafts)) } catch { fault.textContent = 'Браузер не дал сохранить черновик. Его целиком хранит адрес страницы.' } }
 /** Towns that were made from sources. */
@@ -42,12 +42,12 @@ const LISTS = new Set(['pins', 'nuclei', 'widths', 'hills', 'rivers', 'canals', 
 let brief = defaultBrief(), chosen: number | null = null, from = 1 + Math.floor(Math.random() * 9000)
 try {
   const raw: Record<string, unknown> = {}
-  for (const [k, v] of query) if (k !== 'from' && k !== 'draft' && k !== 'town') raw[k] = LISTS.has(k) ? JSON.parse(v) : v === 'true' ? true : v === 'false' ? false : /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v
+  for (const [k, v] of query) if (k !== 'from' && k !== 'draft' && k !== 'town' && k !== 'name') raw[k] = LISTS.has(k) ? JSON.parse(v) : v === 'true' ? true : v === 'false' ? false : /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v
   // A new sheet equips its large ports; an address from before keeps its towns as they were.
   brief = readBrief(location.search.length > 1 ? raw : { ...raw, works: true })
   if (query.has('seed')) chosen = brief.seed
   if (/^\d{1,8}$/.test(query.get('from') ?? '')) from = Number(query.get('from'))
-  if (query.has('draft')) { const b = readBrief(JSON.parse(query.get('draft')!)); open = drafts.find(d => same(d.brief, b)) ?? newDraft(b); chosen = null }
+  if (query.has('draft')) { const b = readBrief(JSON.parse(query.get('draft')!)); const name = query.get('name')?.trim().slice(0, LONGEST); open = drafts.find(d => same(d.brief, b)) ?? newDraft(b, name ? { name } : {}); if (name && !open.name && name !== titleOf(open)) { open.name = name; store() } chosen = null }
 } catch (e) { fault.textContent = e instanceof BriefError ? `Адрес не подходит. ${e.message}` : 'Адрес не подходит: условия записаны с ошибкой.' }
 
 function remember(): void {
@@ -56,7 +56,7 @@ function remember(): void {
   q.set('from', String(from))
   if (chosen !== null) q.set('seed', String(chosen))
   if (open?.town) q.set('town', open.town)
-  else if (open) q.set('draft', JSON.stringify(open.brief))
+  else if (open) { q.set('draft', JSON.stringify(open.brief)); if (open.name) q.set('name', open.name) }
   history.replaceState(null, '', `?${q}`)
 }
 
@@ -160,7 +160,7 @@ function enter(draft: Draft | null, seed: number | null): void {
 }
 async function showOne(mine: number): Promise<void> {
   const name = open ? titleOf(open) : `Вариант ${chosen}`, now = open?.brief ?? { ...brief, seed: chosen! }
-  const back = el('button', { type: 'button', id: 'back', onclick: () => { enter(null, null); sheet.querySelector<HTMLElement>(`[aria-label="${name}"]`)?.focus() } }, 'К вариантам')
+  const back = el('button', { type: 'button', id: 'back', onclick: () => { enter(null, null); sheet.querySelector<HTMLElement>(`[aria-label="${CSS.escape(open ? titleOf(open) : name)}"]`)?.focus() } }, 'К вариантам')
   // The old picture stays while the new plan is being built.
   if (!one.childElementCount) one.replaceChildren(back, el('p', {}, 'Строится…'))
   const a = await ask(now)
@@ -188,7 +188,7 @@ async function showOne(mine: number): Promise<void> {
   // The brief goes after the hash: the address may be long, and no server has to see it.
   const known = townOf(), called = open ? name : known ? known.name : name, go = el('a', { className: 'button primary', id: 'to-3d', href: `/#${new URLSearchParams(open?.town ? { town: open.town } : { plan: JSON.stringify(a.settled), name: called })}` }, 'Открыть в 3D')
   foresee(JSON.stringify(a.settled), called)
-  const about = el('div', { className: 'about' }, steps, el('div', { className: 'crest' }, el('h2', {}, name), shield(a.arms, 64)), go)
+  const about = el('div', { className: 'about' }, steps, el('div', { className: 'crest' }, titled(a, name), shield(a.arms, 64)), go)
   const map = el('div', { className: 'map' }, picture)
   one.replaceChildren(map, about)
   const origin = open?.town ? origins.get(open.town) : undefined
@@ -202,6 +202,23 @@ async function showOne(mine: number): Promise<void> {
   about.append(hand.place,
     ...(a.issues.length ? [el('div', { className: 'issues' }, el('h3', {}, 'Не выполнено'), ...a.issues.map(i => el('p', {}, i.text)))] : []),
     el('dl', {}, ...rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)])), el('h3', {}, 'Точки роста'), centres, el('h3', {}, 'Районы'), list)
+}
+/** The name of the town, to be written over. A variant that gets a name becomes a draft. */
+function titled(a: Shown, name: string): HTMLElement {
+  const box = el('input', { type: 'text', id: 'town-name', value: name, maxLength: LONGEST, autocomplete: 'off', spellcheck: false, title: 'Впишите своё название и нажмите Enter' })
+  box.onkeydown = e => { if (e.key === 'Enter') box.blur(); else if (e.key === 'Escape') { box.value = name; box.blur() } }
+  box.onchange = () => {
+    const to = box.value.trim()
+    if (to === name) return
+    if (!open) { if (!to) { box.value = name; return } open = newDraft(a.settled, { name: to }); chosen = null; past = []; form() } else {
+      // The assistant's town cannot be without a name.
+      if (to) open.name = to; else if (open.town) { box.value = name; return } else delete open.name
+      store()
+      share(open, true)
+    }
+    void show()
+  }
+  return el('label', { className: 'town-name' }, el('span', {}, 'Название города'), box)
 }
 /** Changes the open plan. A variant becomes a draft with the first edit and itself stays on the sheet. */
 async function alter(a: Shown, e: Edit, keep: { key: string | null; known: string[] }): Promise<string | null> {
@@ -361,10 +378,10 @@ function form(): void {
 }
 /** An edit by hand goes to the town of the assistant, so that both see the same one. */
 let sharing: Promise<void> = Promise.resolve()
-function share({ town, brief: b }: Draft): void {
+function share({ town, brief: b, name }: Draft, renamed = false): void {
   if (!town) return
   sharing = sharing.then(async () => {
-    try { const r = await fetch('/api/towns', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: town, brief: b }) }); if (!r.ok) throw new Error((await r.json() as { error: string }).error) } catch (e) { fault.textContent = `Правка осталась только в браузере. ${(e as Error).message}` }
+    try { const r = await fetch('/api/towns', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: town, brief: b, ...(renamed ? { name } : {}) }) }); if (!r.ok) throw new Error((await r.json() as { error: string }).error) } catch (e) { fault.textContent = `Правка осталась только в браузере. ${(e as Error).message}` }
   })
 }
 /** Opens a town of the assistant, or shows what became of the open one. */
@@ -373,7 +390,7 @@ async function follow(id: string): Promise<void> {
     await sharing
     const t = await savedTown(id), b = readBrief(t.brief), d = drafts.find(o => o.town === id)
     if (t.sources) origins.set(id, { sources: t.sources, ...(t.idea ? { idea: t.idea } : {}) })
-    if (open?.town === id) { if (same(open.brief, b)) return; past.push(open.brief) } else past = []
+    if (open?.town === id) { if (same(open.brief, b) && open.name === t.name) return; if (!same(open.brief, b)) past.push(open.brief) } else past = []
     if (d) { d.brief = b; d.name = t.name; store() }
     open = d ?? newDraft(b, { town: id, name: t.name })
     chosen = null

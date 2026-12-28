@@ -215,6 +215,8 @@ describe('towns through MCP', () => {
     const add = (body: object) => fetch(`${base}/api/towns`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), { brief } = await new Towns(folder).get('t1')
     const r = await add({ name: 'Черновик 7', brief }), { id } = await r.json() as { id: string }
     expect(await new Towns(folder).get(id)).toMatchObject({ name: 'Черновик 7', brief, past: [] })
+    expect((await add({ id, name: 'Лисья Гавань', brief })).status).toBe(200)
+    expect(await new Towns(folder).get(id)).toMatchObject({ name: 'Лисья Гавань', brief, past: [] })
     expect((await add({ name: 'x', brief: { site: 'moon' } })).status).toBe(400)
     await call('remove_town', { town: id })
   })

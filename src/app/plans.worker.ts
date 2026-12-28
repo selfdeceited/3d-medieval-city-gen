@@ -17,7 +17,7 @@ export type PlanAnswer = Shown | { key: string; error: string }
 /** `map` asks for the town as the 3D scene reads it, under this name. */
 export interface Job { key: string; brief: Brief; edit?: Edit; map?: string; /** Asks what these marks point at. */ marks?: Mark[] }
 export interface MarksAnswer { key: string; marks: string }
-export type MapAnswer = { map: string; halls?: NonNullable<OwnMap['given']['halls']> } | { error: string }
+export type MapAnswer = { map: string; /** The same plan with every place written down. */ settled: Brief; halls?: NonNullable<OwnMap['given']['halls']> } | { error: string }
 
 function show(key: string, p: Plan): Shown {
   const fabric = weave(p)
@@ -49,7 +49,7 @@ self.onmessage = (e: MessageEvent<Job>) => {
   const { key, brief, edit, map, marks } = e.data
   if (map !== undefined) {
     let made: MapAnswer
-    try { const m = mapOf(buildPlan(brief), map); made = { map: writeMap(m), ...(m.given.halls ? { halls: m.given.halls } : {}) } } catch (error) { console.error(error); made = { error: 'Этот план построить не удалось.' } }
+    try { const p = buildPlan(brief), m = mapOf(p, map); made = { map: writeMap(m), settled: settle(p), ...(m.given.halls ? { halls: m.given.halls } : {}) } } catch (error) { console.error(error); made = { error: 'Этот план построить не удалось.' } }
     self.postMessage(made)
     return
   }

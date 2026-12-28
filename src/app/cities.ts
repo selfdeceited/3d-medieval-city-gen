@@ -2,11 +2,13 @@ import type { TownLook } from '../core/look.ts'
 import { nameFromFile } from '../core/parse.ts'
 import { readProject, type Project } from '../core/project.ts'
 import { checkRequest, parseLink, randomSeed, type CityRequest } from '../core/request.ts'
+import { townName } from '../core/townNames.ts'
+import { SITES } from '../plan/brief.ts'
 import { mapOfPlan } from './ready.ts'
 import type { FetchedCity } from '../server/bridge.ts'
 
 /** `project` holds the saved settings when a project file was opened. */
-export interface Source { name: string; text: string; seed?: number; project?: Project; /** How a town made from sources wants to look. */ look?: TownLook; /** Buildings of its plan, see `Given`. */ halls?: { at: readonly [number, number]; turn: number; model?: string; name?: string }[] }
+export interface Source { name: string; text: string; seed?: number; project?: Project; /** How a town made from sources wants to look. */ look?: TownLook; /** Conditions of a town of our own generator with every place written down, for the plan page. */ plan?: string; /** What the address says after the hash once it is open. */ address?: string; /** Buildings of its plan, see `Given`. */ halls?: { at: readonly [number, number]; turn: number; model?: string; name?: string }[] }
 
 export const SAMPLES = [
   { file: 'blackgrove', title: 'Blackgrove, 58 зданий' },
@@ -29,8 +31,16 @@ export async function fromFile(file: File): Promise<Source> {
 
 /** A town of our own generator, built beside the page. */
 export async function fromPlan(text: string, name: string): Promise<Source> {
-  const { map, halls } = await mapOfPlan(text, name).map
-  return { name, text: map, seed: (JSON.parse(text) as { seed?: number }).seed ?? 1, ...(halls ? { halls } : {}) }
+  const { map, halls, settled } = await mapOfPlan(text, name).map
+  return { name, text: map, plan: JSON.stringify(settled), seed: (JSON.parse(text) as { seed?: number }).seed ?? 1, ...(halls ? { halls } : {}) }
+}
+
+/** The town of the first start: a river, a castle and a market, and small enough to be there soon. */
+export const FIRST = { brief: { site: 'ford', population: 4000, walls: 'land', works: true, seed: 3 }, name: 'Старый Брод' } as const
+/** A new town, which the address then holds. */
+export async function newTown(brief: object, name: string): Promise<Source> {
+  const plan = JSON.stringify(brief)
+  return { ...(await fromPlan(plan, name)), address: new URLSearchParams({ plan, name }).toString() }
 }
 
 /** Asks the local bridge to get a city from the MFCG page. */
@@ -64,6 +74,24 @@ export function cityDialog(open: (s: Promise<Source>) => Promise<unknown>): HTML
     }
   }
 
+  const make = $<HTMLFormElement>('#make'), plans = $<HTMLAnchorElement>('#see-plans')
+  make.querySelector('select')!.append(...SITES.map(([k, t]) => new Option(t, k)))
+  const wanted = () => {
+    const f = new FormData(make), has = f.getAll('feature'), site = String(f.get('site'))
+    return { ...(site ? { site } : {}), population: Number(f.get('size')), walls: has.includes('walls') ? 'land' : 'none', castle: has.includes('castle'), harbour: has.includes('harbour'), ...(has.includes('works') ? { works: true } : {}) }
+  }
+  const lead = () => { plans.href = `/plan.html?${new URLSearchParams(Object.entries(wanted()).map(([k, v]) => [k, String(v)]))}` }
+  make.onchange = lead
+  lead()
+  make.onsubmit = e => {
+    e.preventDefault()
+    const f = new FormData(make), typed = String(f.get('seed')).trim(), name = String(f.get('name')).trim()
+    void run(async () => {
+      if (typed && !/^\d{1,9}$/.test(typed)) throw new Error('Seed это целое число, до девяти цифр.')
+      const seed = typed ? Number(typed) : 1 + Math.floor(Math.random() * 999_999), site = wanted().site ?? SITES[seed % SITES.length]![0]
+      return newTown({ ...wanted(), site, seed }, name || townName(site, seed))
+    }, make.querySelector<HTMLButtonElement>('button[type=submit]')!, 'Строю город…')
+  }
   generate.onsubmit = e => {
     e.preventDefault()
     const f = new FormData(generate), seed = String(f.get('seed')).trim()
