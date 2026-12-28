@@ -8,7 +8,7 @@ import { Attachments } from './sources.ts'
 
 export interface Call { id: string; name: string; title: string; brief: string; args: string; /** Without it the command still runs or was stopped. */ ok?: boolean; result: string }
 export type Said = { who: 'me' | 'claude' | 'fault'; text: string } | { who: 'call'; call: Call; /** Belongs to the answer that is still coming. */ live?: boolean } | { who: 'picture'; src: string }
-interface Kept { chat: string; said: Said[]; /** The sources of the talk and which of them Claude knows. */ sources?: { id: string | null; told: number[] } }
+interface Kept { chat: string; said: Said[]; /** The panel of the talk was open. */ shown?: boolean; /** The sources of the talk and which of them Claude knows. */ sources?: { id: string | null; told: number[] } }
 const STORE = 'claude-chat', KEEP = 80
 
 export interface ChatHost {
@@ -32,29 +32,30 @@ function kept(): Kept {
 export class Talk {
   readonly host: ChatHost
   readonly sources: Attachments
-  readonly state: Store<{ said: readonly Said[]; busy: boolean; /** The answers are in sight. */ open: boolean; help: boolean }>
+  readonly state: Store<{ said: readonly Said[]; busy: boolean; /** The panel is unfolded. */ shown: boolean; /** The answers are in sight. */ open: boolean; help: boolean }>
   private chat: string
   private work: AbortController | null = null
 
   constructor(host: ChatHost) {
-    const { chat, said, sources } = kept()
+    const { chat, said, shown = false, sources } = kept()
     this.host = host
     this.chat = chat
-    this.state = new Store({ said: said as readonly Said[], busy: false, open: said.length > 0, help: false })
+    this.state = new Store({ said: said as readonly Said[], busy: false, shown, open: said.length > 0, help: false })
     this.sources = new Attachments(sources ?? { id: null, told: [] }, () => this.keep())
   }
   get busy(): boolean { return this.state.now.busy }
   open(on: boolean): void { this.state.set({ open: on }) }
+  show(on: boolean): void { this.state.set({ shown: on }); this.keep() }
   explain(on: boolean): void { this.state.set(on ? { help: true, open: false } : { help: false }) }
   /** Files become sources of the talk. */
-  attach(files: readonly File[]): void { void this.sources.files(files) }
+  attach(files: readonly File[]): void { this.show(true); void this.sources.files(files) }
   stop(): void { this.work?.abort() }
   renew(): void { this.chat = uuid(); this.sources.clear(); this.state.set({ said: [], open: false }); this.keep() }
 
   private keep(): void {
     // Pictures are too large to be kept.
     const said = this.state.now.said.filter(s => s.who !== 'picture').slice(-KEEP).map(s => (s.who === 'call' ? { who: s.who, call: s.call } : s))
-    try { sessionStorage.setItem(STORE, JSON.stringify({ chat: this.chat, said, sources: this.sources.kept } satisfies Kept)) } catch { /* the talk lives until the page is closed */ }
+    try { sessionStorage.setItem(STORE, JSON.stringify({ chat: this.chat, said, shown: this.state.now.shown, sources: this.sources.kept } satisfies Kept)) } catch { /* the talk lives until the page is closed */ }
   }
   private add(s: Said): void { this.state.set({ said: [...this.state.now.said, s] }) }
   /** Words go on in the paragraph they began, until a command comes between them. */
@@ -77,7 +78,7 @@ export class Talk {
   async ask(text: string): Promise<void> {
     if (this.busy) { this.open(true); return }
     const { marks } = this.host, mine = (this.work = new AbortController()), fresh = !this.state.now.said.length, drawn = marks.sent ? 0 : marks.list.length
-    this.state.set({ busy: true, help: false, open: true })
+    this.state.set({ busy: true, shown: true, help: false, open: true })
     this.add({ who: 'me', text: drawn ? tr('{0}\n(marks on the screen: {1})', text, drawn) : text })
     this.keep()
     let fault = '', ended = false

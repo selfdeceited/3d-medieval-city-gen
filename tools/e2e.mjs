@@ -23,6 +23,8 @@ const addTool = async (page, kind) => {
   if (!await b.isVisible()) await page.locator('.add [data-stop]').nth(await b.evaluate(e => [...document.querySelectorAll('.flyout')].indexOf(e.closest('.flyout')))).click()
   await b.click()
 }
+/** Unfolds the assistant in the corner of the page. */
+const openAi = async page => { if (await page.getAttribute('#ai', 'aria-expanded') !== 'true') await page.click('#ai') }
 /** Opens a tab of the panel of the city by its name. */
 const openPart = async (page, title) => {
   const at = await page.locator(`.part[data-part="${title}"]`).evaluate(e => ({ page: [...document.querySelectorAll('#panel .page')].indexOf(e.closest('.page')), closed: e.closest('.page').hidden || !!e.closest('.closed') }))
@@ -633,7 +635,7 @@ await Promise.all([
   }),
   scenario('plans', async ({ page }) => {
     const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { await page.evaluate(() => { document.body.dataset.ready = '' }); await action(); await ready() }, cards = () => page.locator('.variant .picture svg').count()
-    await page.click('#open-city'); await page.click('a[href="/plan.html"]')
+    await page.click('#open-city'); await page.click('dialog a[href="/plan.html"]')
     await ready()
     check('the dialog leads to six plans', await cards() === 6)
     const first = await page.locator('.variant .picture').first().innerHTML()
@@ -1056,7 +1058,7 @@ await Promise.all([
   scenario('first start', async ({ page, name, rebuilt, built }) => {
     const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), houses = () => page.evaluate(() => window.engine.info.buildings)
     await page.goto(`${base}?graphics=simple`); await built()
-    check('the first town comes from our own generator', await name() === 'Old Ford' && page.url().includes('plan=') && await page.isVisible('#to-plan'))
+    check('the first town comes from our own generator', await name() === 'Old Ford' && page.url().includes('plan=') && /draft=/.test(await page.getAttribute('#to-plan', 'href')))
     const first = await houses()
     await page.reload(); await built()
     check('the address keeps it', await houses() === first)
@@ -1096,8 +1098,13 @@ await Promise.all([
     check('an empty name gives the usual one back', true)
     await page.goto(`${base}?city=lowfair&graphics=simple`); await built()
     await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(300)
-    check('on a phone the field for words has a line of its own', await page.evaluate(() => { const c = document.querySelector('.chat-line').getBoundingClientRect(), d = document.querySelector('#dock').getBoundingClientRect(); return c.width > 340 && c.bottom <= d.top }))
-    check('a town of watabou has no plan to go to', await name() !== 'Old Ford' && !await page.isVisible('#to-plan'), await name())
+    check('the assistant waits folded in the corner', !await page.isVisible('.chat-line') && await page.evaluate(() => { const a = document.querySelector('#ai').getBoundingClientRect(); return innerWidth - a.right < 20 && innerHeight - a.bottom < 20 }))
+    check('on a phone the buttons fit the screen', await page.evaluate(() => [...document.querySelectorAll('#side button, #side a')].every(e => { const r = e.getBoundingClientRect(); return !r.width || e.closest('.rail') || (r.left >= 0 && r.right <= innerWidth && r.top > 60 && r.bottom <= innerHeight) })))
+    await page.click('#ai')
+    check('and the field for words has a line of its own', await page.evaluate(() => { const c = document.querySelector('.chat-line').getBoundingClientRect(), d = document.querySelector('#actions').getBoundingClientRect(); return c.width > 340 && c.bottom <= d.top && document.querySelector('.chat-line textarea').clientHeight > 30 }))
+    await page.keyboard.press('Escape')
+    check('Esc folds it again', !await page.isVisible('.chat-line') && await page.evaluate(() => document.activeElement.id) === 'ai')
+    check('from a town of watabou the way leads to all plans', await name() !== 'Old Ford' && await page.getAttribute('#to-plan', 'href') === '/plan.html', await name())
   }),
   scenario('names', async ({ page, built }) => {
     await page.goto(`${base}#${new URLSearchParams({ plan: JSON.stringify({ site: 'ford', population: 4000, seed: 3, walls: 'land', works: true }), name: 'Ford' })}`); await built()
@@ -1282,11 +1289,11 @@ await Promise.all([
     try {
       await page.goto(`${base}plan.html`); await page.waitForFunction(() => document.body?.dataset.ready === 'yes', null, { timeout: 40000 })
       const png = Buffer.from(await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 2600; c.height = 1300; const x = c.getContext('2d'); x.fillStyle = '#9cb'; x.fillRect(0, 0, 2600, 1300); x.fillStyle = '#333'; x.fillRect(1200, 550, 200, 200); return c.toDataURL('image/png').split(',')[1] }), 'base64')
-      await page.click('#attach')
+      await openAi(page); await page.click('#attach')
       await page.setInputFiles('.source-add input[type=file]', [{ name: 'map.png', mimeType: 'image/png', buffer: png }, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('A town on a cape, the roofs are blue.') }, { name: 'book.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF') }])
       await cards().nth(1).waitFor()
       check('sources: several files at once, and the unfit one is named', await cards().count() === 2 && /book\.pdf/.test(await page.textContent('.chat-sources .note[role=status]')))
-      await page.focus('#chat textarea')
+      await openAi(page); await page.focus('#chat textarea')
       await page.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', 'A long note about the town. '.repeat(90)); document.querySelector('#chat textarea').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })) })
       await cards().nth(2).waitFor()
       check('sources: a long text that is pasted becomes a source', await page.inputValue('#chat textarea') === '')
@@ -1299,7 +1306,7 @@ await Promise.all([
       await page.waitForFunction(() => /Done/.test(document.querySelector('.chat-log').textContent))
       const id = /collection of sources (s\d+) .*, 3 in all/.exec(asked.about)?.[1]
       check('sources: Claude learns of all of them, and an inner address is refused', !!id && /: 1, 2, 4/.test(asked.about) && /internal network/.test(asked.about), asked.about)
-      await page.reload(); await page.waitForFunction(() => document.querySelector('#attach').dataset.count === '3')
+      await page.reload(); await page.waitForFunction(() => document.querySelector('#attach')?.dataset.count === '3')
       const shown = await call('fit_map', { collection: id, item: 1, fit: { middle: [50, 50], across: 1600 } })
       check('sources: a large picture is made smaller and fitted', !shown.bad && shown.picture?.length > 5000 && /2000 × 1000/.test((await call('look_at_sources', { collection: id, items: [2] })).text))
       await call('note_findings', { collection: id, title: 'Cape', findings: [{ topic: 'Roofs', text: 'Blue.', from: [2], sure: 'source' }, { topic: 'People', text: 'About a thousand.', from: [], sure: 'guess' }] })
@@ -1406,7 +1413,7 @@ await Promise.all([
       await page.evaluate(() => { const s = window.scene, c = window.engine.info.centre, V = (x, y, z) => s.controls.target.clone().set(x, z, -y), g = s.ground(...c); s.lookFrom(V(c[0], c[1] - 60, g + 170), V(c[0], c[1], g), false) })
       await page.waitForTimeout(600)
       const eye = await page.evaluate(() => window.scene.camera.position.toArray().map(Math.round).join())
-      await page.click('.pencil')
+      await openAi(page); await page.click('.pencil')
       await stroke([620, 330], [700, 360], [780, 400])
       await page.waitForTimeout(1000)
       await stroke([560, 250], [560, 251])
@@ -1430,7 +1437,7 @@ await Promise.all([
       await page.goto(`${base}plan.html?town=${made}`)
       await page.waitForFunction(() => document.body?.dataset.ready === 'yes', null, { timeout: 40000 })
       const view = await page.evaluate(() => { const b = document.querySelector('#one .picture svg').getBoundingClientRect(); return [b.x, b.y, b.width] }), at = (u, v) => [view[0] + u * view[2], view[1] + v * view[2]]
-      await page.click('.pencil')
+      await openAi(page); await page.click('.pencil')
       await stroke(at(0.45, 0.45), at(0.5, 0.42), at(0.56, 0.44))
       const plan = await call('look_at_screen')
       check('marks: Claude sees the plan with a mark', !plan.bad && /plan page|page of plans|plans page/i.test(plan.text) && /Mark 1: a line/.test(plan.text) && /near/.test(plan.text) && await ink(plan.picture) > 0.3, `${await ink(plan.picture)} ${plan.text.slice(0, 300)}`)
@@ -1457,7 +1464,7 @@ await Promise.all([
     let play = async () => [{ done: true }]
     await page.route('**/api/claude', async r => { const m = r.request().postDataJSON(); sent.push(m); await r.fulfill({ contentType: 'application/x-ndjson', body: (await play(m)).map(e => JSON.stringify(e) + '\n').join('') }).catch(() => {}) })
     const call = async (tab, tool, args = {}) => { const c = new Client({ name: 'e2e', version: '1' }); await c.connect(new StreamableHTTPClientTransport(new URL(`mcp?tab=${tab}`, base))); const r = await c.callTool({ name: tool, arguments: args }); await c.close(); return r.content.filter(b => b.type === 'text').map(b => b.text).join('\n') }
-    const write = async text => { await page.fill('#chat textarea', text); await page.press('#chat textarea', 'Enter') }, free = () => page.waitForFunction(() => !document.querySelector('#chat').hasAttribute('data-busy'), null, { timeout: 40000 }), last = () => page.locator('.said').last().textContent()
+    const write = async text => { await openAi(page); await page.fill('#chat textarea', text); await page.press('#chat textarea', 'Enter') }, free = () => page.waitForFunction(() => !document.querySelector('#chat').hasAttribute('data-busy'), null, { timeout: 40000 }), last = () => page.locator('.said').last().textContent()
     try {
       await openAll(page)
       await page.click('#kinds [data-kind=tavern]')

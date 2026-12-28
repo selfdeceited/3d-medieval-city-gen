@@ -7,7 +7,7 @@ import { useStore } from '../ui/store.ts'
 import { AttachBar, AttachButton } from './Sources.tsx'
 import type { Call, Said, Talk } from './talk.ts'
 
-const PENCIL = 'M2.5 13.5l.8-3.300L11 2.500l2.500 2.500-7.700 7.700zM9.500 4l2.500 2.500', WRENCH = 'M13.600 4.300l-2.200 2.200-1.900-.400-.400-1.900 2.200-2.200a3.700 3.700 0 0 0-4.800 4.700L2.200 11a1.700 1.700 0 0 0 2.600 2.600l4.200-4.400a3.700 3.700 0 0 0 4.600-4.900z'
+const WRENCH = 'M13.600 4.300l-2.200 2.200-1.900-.400-.400-1.900 2.200-2.200a3.700 3.700 0 0 0-4.800 4.700L2.200 11a1.700 1.700 0 0 0 2.600 2.600l4.200-4.400a3.700 3.700 0 0 0 4.600-4.900z'
 const FLOAT = 'rounded-xl border border-line'
 
 /** `**bold**` and links. Everything becomes text and never markup; a link leads only to pages of this app. */
@@ -70,7 +70,7 @@ function Help({ talk, above, onTake, onClose }: { talk: Talk; above: boolean; on
 
 function PencilButton({ marks }: { marks: Marks }) {
   const { on, offered } = useStore(marks.state)
-  return <button type="button" hidden={!offered} aria-pressed={on} aria-label={tr('Mark on screen')} title={tr('Draw marks over the city. Claude sees them together with the picture')} onClick={() => marks.toggle()} className={cx('pencil flex-none self-stretch rounded-md border px-2.25 py-1.5', on ? 'border-pencil bg-pencil text-white' : 'border-line bg-raised text-chalk hover:border-muted')}><Icon d={PENCIL} size={19} weight={1.4} /></button>
+  return <button type="button" hidden={!offered} aria-pressed={on} aria-label={tr('Mark on screen')} title={tr('Draw marks over the city. Claude sees them together with the picture')} onClick={() => marks.toggle()} className={cx('pencil flex-none self-stretch rounded-md border px-2.25 py-1.5', on ? 'border-pencil bg-pencil text-white' : 'border-line bg-raised text-chalk hover:border-muted')}><Icon d={ICONS.pencil} size={19} weight={1.4} /></button>
 }
 function MarksBar({ marks }: { marks: Marks }) {
   const { on, count, sent } = useStore(marks.state)
@@ -84,8 +84,8 @@ function MarksBar({ marks }: { marks: Marks }) {
 
 /** The field where the user writes what to change, with the answers above it. `above` lets the explanation float over the page. */
 export function Chat({ talk, above = false }: { talk: Talk; above?: boolean }) {
-  const { said, busy, open, help } = useStore(talk.state), { marks } = talk.host, [text, setText] = useState(''), field = useRef<HTMLTextAreaElement>(null), log = useRef<HTMLDivElement>(null), badge = useRef<HTMLButtonElement>(null)
-  useLayoutEffect(() => { const f = field.current!; f.style.height = 'auto'; f.style.height = `${Math.min(f.scrollHeight + 2, 140)}px` }, [text])
+  const { said, busy, shown, open, help } = useStore(talk.state), { marks } = talk.host, [text, setText] = useState(''), field = useRef<HTMLTextAreaElement>(null), log = useRef<HTMLDivElement>(null), badge = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => { const f = field.current!; f.style.height = 'auto'; f.style.height = `${Math.min(f.scrollHeight + 2, 140)}px` }, [text, shown])
   useEffect(() => { if (open) log.current!.scrollTop = log.current!.scrollHeight }, [open, said, busy])
   const send = () => { const t = text.trim(); if (!t) { field.current!.focus(); return } setText(''); void talk.ask(t) }
   const thinking = busy && !said.some(s => s.who === 'call' && s.live && s.call.ok === undefined)
@@ -102,24 +102,24 @@ export function Chat({ talk, above = false }: { talk: Talk; above?: boolean }) {
       <MarksBar marks={marks} />
       <AttachBar sources={talk.sources} />
       <form className={cx('chat-line flex items-end gap-2 bg-ink/94 p-2', FLOAT)} onSubmit={e => { e.preventDefault(); if (busy) talk.stop(); else send() }}>
-        <Button ref={badge} look="spark" size="square" aria-expanded={help} aria-controls="chat-help" title={tr('AI assistant: what it is and how it works')} className="ai flex items-center gap-1.25 self-stretch font-semibold" onClick={() => talk.explain(!help)}><Icon d={ICONS.spark} solid weight={0.6} />AI</Button>
+        <Button ref={badge} look="spark" size="square" aria-expanded={help} aria-controls="chat-help" title={tr('AI assistant: what it is and how it works')} aria-label={tr('AI assistant: what it is and how it works')} className="ai min-w-9 self-stretch font-semibold" onClick={() => talk.explain(!help)}>?</Button>
         <PencilButton marks={marks} />
         <AttachButton sources={talk.sources} />
         <textarea ref={field} rows={1} maxLength={4000} placeholder={tr('What to change?')} aria-label={tr('What to change in the city')} value={text} onChange={e => setText(e.target.value)}
           onPaste={e => { if (talk.sources.paste(e.clipboardData)) e.preventDefault() }} onFocus={() => { talk.explain(false); talk.open(true) }}
           onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (!busy) send() } }}
-          className="max-h-35 min-w-0 flex-1 resize-none rounded-md border border-line bg-well px-2.5 py-1.75 text-chalk [scrollbar-width:thin]" />
+          className="max-h-35 min-h-9 min-w-0 flex-1 resize-none rounded-md border border-line bg-well px-2.5 py-1.75 text-chalk [scrollbar-width:thin]" />
         <Button type="submit" look={busy ? 'plain' : 'primary'} size="square" title={busy ? tr('Stop Claude') : tr('Send')} aria-label={busy ? undefined : tr('Send')} className="self-stretch">{busy ? tr('Stop') : <Icon d={ICONS.send} size={17} weight={1.8} />}</Button>
       </form>
     </>
   )
 }
 
-/** Letters typed in the strip are not commands of the page, and Esc folds what is open. */
+/** Letters typed in the strip are not commands of the page, and Esc folds the explanation, then the whole panel. */
 export function quiet(talk: Talk): (e: { key: string; stopPropagation: () => void }) => void {
   return e => {
     e.stopPropagation()
     if (e.key !== 'Escape') return
-    if (talk.state.now.help) { talk.explain(false); document.querySelector<HTMLElement>('#chat .ai')?.focus() } else { talk.open(false); (document.activeElement as HTMLElement | null)?.blur() }
+    if (talk.state.now.help) { talk.explain(false); document.querySelector<HTMLElement>('#chat .ai')?.focus() } else { talk.show(false); document.querySelector<HTMLElement>('#ai')?.focus() }
   }
 }

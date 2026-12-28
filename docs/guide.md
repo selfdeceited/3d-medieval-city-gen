@@ -24,13 +24,23 @@ The app is a web application that makes up medieval cities and shows them in 3D 
 
 ## Choose the language
 
-The app has nine languages: English, Russian, German, French, Spanish, Portuguese, Polish, Chinese and Japanese. Both the 3D page and the plans page have a list to choose one.
+The app has nine languages: English, Russian, German, French, Spanish, Portuguese, Polish, Chinese and Japanese. Both the 3D page and the plans page have a list with flags to choose one; in 3D it is at the top of the settings.
+
+## Find your way in 3D
+
+Everything is at the right edge, from top to bottom:
+
+- **“Back to plan”** opens the plan of this city. A city without a plan leads to the page of all plans.
+- **Settings**: the language, then the look of the city by sections. A second click on a section hides its settings.
+- **“View”**: the whole city, a walk, photo mode, battle map, names, and the time of day.
+- **“Actions”**: another city, save, download the 3D model.
+- **AI** in the corner opens the assistant. A second click or Esc folds it.
 
 ## Make a city
 
 **“Another city”** creates a new city in the app's own generator: size, place, walls, castle, harbour, name and seed. Without a name, the city names itself. Detailed settings and drafts are on the plans page.
 
-**Name of the city.** “City plan” next to the heading in 3D opens the city's plan, with the “Name of the city” field on the right. Type a name and press Enter: it is saved in the draft and in the address.
+**Name of the city.** “Back to plan” in 3D opens the city's plan, with the “Name of the city” field on the right. Type a name and press Enter: it is saved in the draft and in the address.
 
 ## Open a city from watabou's generator
 
@@ -190,7 +200,7 @@ A city drawn by hand: ink outlines, pale paints, an old sheet. “Old engraving�
 
 ### Names and labels
 
-The button at the bottom shows the names of the city, districts and streets. Cities from the app's own generator get names by themselves: after a bridge, cathedral, castle, earth wall, bank or those who live there. A district can be renamed on the plans page: select the district and type a name. When walking, the compass names the street and district. Turned-on labels also go onto the battle map.
+The “Names” button shows the names of the city, districts and streets. Cities from the app's own generator get names by themselves: after a bridge, cathedral, castle, earth wall, bank or those who live there. A district can be renamed on the plans page: select the district and type a name. When walking, the compass names the street and district. Turned-on labels also go onto the battle map.
 
 ## Edit buildings and objects
 
@@ -210,7 +220,7 @@ In the “Objects” section you can change the total number, each group and eac
 
 ## Change things by words
 
-The “What to change?” field with the AI icon is in 3D and on the plans page, to the right of the bottom bar. The icon explains what it is and how it works. Write “give this house a blue roof” or “add a market across the river”, and Claude does it before your eyes. More in [Claude and MCP](claude-and-mcp.md).
+The AI button in the lower right corner of both pages opens the “What to change?” field. The question mark beside it explains what it is and how it works. Write “give this house a blue roof” or “add a market across the river”, and Claude does it before your eyes. More in [Claude and MCP](claude-and-mcp.md).
 
 ## View and walk the city
 

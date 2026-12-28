@@ -55,14 +55,14 @@ function HallPage({ card, hall }: { card: Card; hall: CityInfo['halls'][number] 
 
 const TABS = [tr('Building'), tr('District'), tr('Objects')]
 /** The card of what is selected in the city. */
-export function CardPanel({ hidden }: { hidden: boolean }) {
+export function CardPanel() {
   const { card } = useCity(), { tab, id, spot, hall: at } = useStore(card.state), info = card.source.info()
   const hall = at === null ? undefined : info?.halls[at], plot = id === null ? undefined : info?.plots[id], fact = id === null ? undefined : card.source.facts().get(id)
   if (!hall && (id === null ? spot === null : !plot || !fact)) return <aside id="card" hidden />
   const kind = hall && titleOf(card.source.edits().halls?.[at!] ?? hall.form), title = hall ? hall.name ?? kind : fact ? fact.model?.title ?? KINDS[card.houseEdit.kind ?? fact.kind].title : placeTitle(spot!)
   const place = hall ? kind : plot && fact ? [info!.districts[plot.district]?.name ?? tr('Outskirts'), fact.floors ? many(fact.floors, '{0} floor|{0} floors') : ''].filter(Boolean).join(', ') : ''
   return (
-    <aside id="card" aria-label={tr('Selected place')} hidden={hidden} className="fixed top-42 left-6 flex max-h-[calc(100vh-326px)] w-75 flex-col rounded-xl border border-line bg-ink/94 max-md:inset-x-2.5 max-md:top-auto max-md:bottom-38 max-md:z-2 max-md:max-h-[52vh] max-md:w-auto">
+    <aside id="card" aria-label={tr('Selected place')} className="pointer-events-auto flex min-h-0 w-75 flex-col rounded-xl border border-line bg-ink/94 max-md:fixed max-md:inset-x-2.5 max-md:bottom-2.5 max-md:z-2 max-md:max-h-[60vh] max-md:w-auto">
       <div className="flex items-center justify-between py-2.5 pr-2.5 pl-4"><h2 className="font-display text-[19px]/[1.2]">{title}</h2><Button id="close-card" size="small" onClick={() => card.close()}>{tr('Close')}</Button></div>
       {place && <Note className="px-4 pb-2.5">{place}</Note>}
       {fact && <div role="group" aria-label={tr('What to change')} className="tabs flex px-4">{TABS.map((t, i) => <Button key={t} look="choice" aria-pressed={i === tab} onClick={() => card.state.set({ tab: i as 0 | 1 | 2 })} className={cx('grow px-1.5!', i > 0 && '-ml-px rounded-l-none', i < 2 && 'rounded-r-none')}>{t}</Button>)}</div>}

@@ -9,8 +9,9 @@ import { drawn, LEVELS, levelOf, type Graphics } from '../graphics.ts'
 import { Button, ButtonLink, cx, Note } from '../ui/controls.tsx'
 import type { ICONS } from '../ui/icons.ts'
 import { Rail, useKept } from '../ui/Rail.tsx'
+import { Tongue } from '../ui/Tongue.tsx'
 import { factor, metres, percent, Row, share } from '../ui/rows.tsx'
-import { usePart, useStore } from '../ui/store.ts'
+import { usePart } from '../ui/store.ts'
 import { GRAPHICS, GROUPS, PEN } from './controls.ts'
 import { useCity } from './host.ts'
 import { Option, Options } from './Option.tsx'
@@ -160,15 +161,19 @@ function EditLine() {
   return <div hidden={!all.length} className="edit-line flex items-center justify-between gap-2.5 border-t border-line px-4 py-2.5"><span>{tr('Changed:')} {all.join(', ')}</span><Button id="drop-edits" className="flex-none" onClick={act.dropEdits}>{tr('Reset edits')}</Button></div>
 }
 
-/** The settings of the city, one page at a time, with a strip of icons beside them. `low` leaves room for the strip of Claude below. */
-export function Panel({ low }: { low: boolean }) {
-  const { page, act } = useCity(), { mode } = useStore(page), [at, go] = useKept('panel', PAGES, innerWidth < 720 ? null : 'style'), root = useRef<HTMLElement>(null)
+export const useSettingsPage = () => useKept('panel', PAGES, innerWidth < 720 ? null : 'style')
+
+/** The settings of the city, one page at a time, with a strip of icons beside them and the language over them. */
+export function Panel({ at, go, className }: { at: string | null; go: (id: string | null) => void; className?: string }) {
+  const { act } = useCity(), root = useRef<HTMLElement>(null)
   useEffect(() => { const size = new ResizeObserver(() => act.resized(root.current!.offsetWidth)); size.observe(root.current!); return () => size.disconnect() }, [act])
   return (
-    <aside ref={root} id="panel" aria-label={tr('Look of the city')} hidden={mode !== 'city'}
-      className={cx('fixed top-4 right-4 flex rounded-xl border border-line bg-ink/94 max-md:inset-x-2.5 max-md:top-auto max-md:bottom-54 max-md:max-h-[46vh] max-md:w-auto max-md:flex-col', low ? 'max-h-[calc(100vh-104px)]' : 'max-h-[calc(100vh-32px)]', at ? 'w-96' : 'closed')}>
-      <div id="panel-body" hidden={!at} className="flex min-h-0 min-w-0 flex-1 flex-col pt-3.5">{PAGES.map(p => <PageView key={p.id} page={p} hidden={p.id !== at} />)}<EditLine /></div>
-      <div className={cx('rail max-md:flex-none md:overflow-y-auto border-line [scrollbar-width:none]', at && 'max-md:border-t md:border-l')}><Rail label={tr('Sections')} stops={PAGES} open={at} onOpen={go} /></div>
+    <aside ref={root} id="panel" aria-label={tr('Look of the city')} className={cx('flex min-h-0 rounded-xl border border-line bg-ink/94 max-md:max-h-[46vh] max-md:w-full md:flex-col', at ? 'w-full flex-col' : 'closed max-md:items-center', className)}>
+      <div className={cx('flex-none', at ? 'border-b border-line p-2' : 'p-1.5 max-md:pr-0 md:pb-0')}><Tongue short={!at} className="max-md:min-h-11.5" /></div>
+      <div className="flex min-h-0 min-w-0 flex-auto max-md:flex-col">
+        <div id="panel-body" hidden={!at} className="flex min-h-0 min-w-0 flex-1 flex-col pt-3.5">{PAGES.map(p => <PageView key={p.id} page={p} hidden={p.id !== at} />)}<EditLine /></div>
+        <div className={cx('rail max-md:flex-none md:overflow-y-auto border-line [scrollbar-width:none]', at && 'max-md:border-t md:border-l')}><Rail label={tr('Sections')} stops={PAGES} open={at} onOpen={go} /></div>
+      </div>
     </aside>
   )
 }

@@ -14,7 +14,7 @@ The build for a web host SHALL consist of plain files with which the generator, 
 - **THEN** all of it works, and only files of the site itself and the counter of its host were requested
 
 ### Requirement: What is missing is explained
-Where the app at home has the field for Claude, the site SHALL say that Claude works in the app at home and lead to the instruction. It MUST NOT show controls that need a server.
+Where the app at home has the field for Claude, the same button in the corner SHALL tell that Claude works in the app at home and lead to the instruction. It MUST NOT show controls that need a server.
 
 #### Scenario: Watabou's generator
 - **WHEN** a visitor opens the section about watabou's generator

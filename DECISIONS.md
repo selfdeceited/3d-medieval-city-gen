@@ -661,6 +661,13 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 485. **The counter gets the address without everything after `?` or `#`.** Plans and the names people type stand there. For the same reason the site sends `Referrer-Policy: strict-origin`.
 486. **The picture for shared links is `public/social.jpg`.** The addresses in the tags are those of the published site; a copy elsewhere has to change them in `index.html` and `plan.html`.
 
+487. **The controls of the 3D page are one column at the right edge.** From the top: back to the plan, the language and the settings, “View”, “Actions”. The title stays alone on the left, and the card of a building opens under it.
+488. **“Back to plan” is always there.** A city without a plan leads to the page of all plans.
+489. **The assistant is folded on both pages, also on the site.** Whether it is open is kept for the tab. It opens by itself for arms made up by AI and for files dropped onto the page.
+490. **The mark inside the open assistant is “?”.** Two buttons called “AI” next to each other were confusing.
+491. **Flags are drawn, not typed.** Windows shows the letters “GB” instead of a flag. English has the British flag, Portuguese the Brazilian one, because the translation is Brazilian.
+492. **A walk, the photo mode and the map keep their strip at the bottom.** The column is away there, so that the city fills the screen.
+
 ## Measurements of the base version
 
 Ashhill, 3780 buildings, 1920×1080, RTX 3050 Ti: 104 frames per second median, 36 in the worst 5%. A change of a setting is visible after 1.1-1.7 s, the longest interface pause is about 0.2 s. The frame rate on integrated graphics was not measured.

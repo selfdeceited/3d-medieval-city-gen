@@ -18,7 +18,7 @@ The pages SHALL be available in English, Russian, German, French, Spanish, Brazi
 - **THEN** the page shows the reason in Japanese, with the names and numbers in it
 
 ### Requirement: Choice of the language
-A page SHALL take the language named in its address, otherwise the one chosen before, otherwise the first language of the browser that is available, otherwise English. Both pages SHALL offer a list of the languages, each called by its own name, and the choice MUST be kept for the next visit.
+A page SHALL take the language named in its address, otherwise the one chosen before, otherwise the first language of the browser that is available, otherwise English. Both pages SHALL offer a list of the languages, each called by its own name, with the flag of the chosen one, and the choice MUST be kept for the next visit.
 
 #### Scenario: A browser with several languages
 - **WHEN** a browser that asks for Dutch and then for European Portuguese opens the page for the first time

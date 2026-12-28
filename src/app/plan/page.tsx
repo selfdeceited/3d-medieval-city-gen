@@ -2,6 +2,7 @@ import { tr } from '../../core/lang.ts'
 import { useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { EditorAnswer, EditorAsk } from '../../core/remote.ts'
+import { AiButton } from '../chat/AiButton.tsx'
 import { Chat, quiet } from '../chat/Chat.tsx'
 import { Talk } from '../chat/talk.ts'
 import { SITE } from '../home.ts'
@@ -66,7 +67,7 @@ function Sheet() {
 }
 
 function PlanPage() {
-  const d = useStore(desk), { busy } = useStore(talk.state), bottom = useRef<HTMLDivElement>(null), keys = quiet(talk)
+  const d = useStore(desk), { busy, shown } = useStore(talk.state), bottom = useRef<HTMLDivElement>(null), keys = quiet(talk)
   // The plan gives way to the answers, so that they never hide what has just changed.
   useEffect(() => { const size = new ResizeObserver(([e]) => document.body.style.setProperty('--chat', `${Math.ceil(e!.contentRect.height)}px`)); size.observe(bottom.current!); return () => size.disconnect() }, [])
   useEffect(() => { if (complete(d.ready)) document.body.dataset.ready = 'yes' }, [d.ready])
@@ -77,11 +78,14 @@ function PlanPage() {
         <Sheet />
         <TownView />
         <p id="fault" role="alert" className="text-bad not-empty:mt-3.5">{d.fault}</p>
-        {/* One strip under the plan: what to add, what to ask for, and other towns. */}
+        {/* One strip under the plan: what to add, what to ask for, other towns, and the assistant in the corner. */}
         <div ref={bottom} className="bottom sticky bottom-0 z-2 mt-auto flex flex-wrap items-end gap-2.5 bg-linear-to-b from-transparent to-ink to-[12px] py-3.5">
           {d.shown && <div id="tools" className="max-md:w-full"><Tools editor={d.shown.editor} /></div>}
-          <section id="chat" aria-label={tr('Change the city with words')} data-busy={busy ? '' : undefined} onKeyDown={keys} className="relative grid max-w-190 min-w-0 flex-[1_1_min(320px,100%)] grid-cols-[minmax(0,1fr)] gap-2">{SITE ? <Elsewhere /> : <Chat talk={talk} above />}</section>
-          <Button id="more" look="primary" size="big" hidden={alone(d) || d.sheet === 'drafts'} title={tr('Other cities for the same conditions, {0} at once', VARIANTS)} onClick={others} className="ml-auto flex items-center gap-2.25"><Icon d={ICONS.dice} size={21} weight={1.5} />{tr('Other variants')}</Button>
+          <section id="chat" hidden={!shown} aria-label={tr('Change the city with words')} data-busy={busy ? '' : undefined} onKeyDown={keys} className="relative grid max-w-190 min-w-0 flex-[1_1_min(320px,100%)] grid-cols-[minmax(0,1fr)] gap-2">{SITE ? <Elsewhere /> : <Chat talk={talk} above />}</section>
+          <div className="ml-auto flex gap-2.5">
+            <Button id="more" look="primary" size="big" hidden={alone(d) || d.sheet === 'drafts'} title={tr('Other cities for the same conditions, {0} at once', VARIANTS)} onClick={others} className="flex items-center gap-2.25"><Icon d={ICONS.dice} size={21} weight={1.5} />{tr('Other variants')}</Button>
+            <AiButton talk={talk} className="min-h-12.5 w-14" />
+          </div>
         </div>
       </main>
     </div>

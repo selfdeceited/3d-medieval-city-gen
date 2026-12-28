@@ -107,7 +107,7 @@ const films = {
   },
   /** A battle map from above, and the picture that links to the project show. */
   async stills() {
-    const save = async (page, name, clip) => { await writeFile(`${out}/${name}.jpg`, await page.screenshot({ type: 'jpeg', quality: 84, clip })); await page.close(); console.log(`${name}.jpg`) }
+    const save = async (page, name, clip) => { await writeFile(name === 'social' ? 'public/social.jpg' : `${out}/${name}.jpg`, await page.screenshot({ type: 'jpeg', quality: 84, clip })); await page.close(); console.log(`${name}.jpg`) }
     const [map, card] = await Promise.all([open(`?hour=12${plan({ ...BAY, population: 3500 }, 'Gull Haven')}`), open(`?bare&hour=17.9&preset=southern${plan(BAY, 'Gull Haven')}`)])
     await map.setViewportSize({ width: 1280, height: 1000 }); await map.click('#table'); await map.waitForFunction(() => window.scene.table); await map.waitForTimeout(3500)
     await card.setViewportSize({ width: 1280, height: 640 })

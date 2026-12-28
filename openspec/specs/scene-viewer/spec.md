@@ -102,3 +102,18 @@ The system SHALL let the user choose a filter of its own for the grid map, show 
 #### Scenario: A map on paper
 - **WHEN** the user chooses “Paper” and saves a picture of the field
 - **THEN** the size of the picture does not change, the edges of the houses are outlined in ink, and the grid lies over the drawing
+
+### Requirement: Controls at the right edge
+The 3D page SHALL have its controls in one column at the right edge, from top to bottom: the way back to the plan, the language, the settings of the look, the ways to view the city, and the actions with it. The buttons for viewing and the actions SHALL have pictures. All of them MUST fit the screen of a phone.
+
+#### Scenario: Back to the plan
+- **WHEN** the open city has a plan and the user presses “Back to plan”
+- **THEN** the plan of this city opens
+
+#### Scenario: A city without a plan
+- **WHEN** the open city comes from a file of watabou's generator
+- **THEN** the same place leads to the page of all plans
+
+#### Scenario: Settings are hidden
+- **WHEN** the user closes the settings
+- **THEN** the ways to view the city and the actions stay in reach

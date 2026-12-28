@@ -1,6 +1,6 @@
 import { tr } from '../../core/lang.ts'
 import { useEffect, useEffectEvent, useId, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from 'react'
-import { SIGNS, type Sign } from './icons.ts'
+import { ICONS, SIGNS, type Sign } from './icons.ts'
 
 export const cx = (...all: (string | false | null | undefined)[]): string => all.filter(Boolean).join(' ')
 type Pair = readonly [value: string, text: string]
@@ -25,13 +25,19 @@ const LOOKS = {
   /** On or off. */
   toggle: 'border-line bg-raised text-chalk hover:border-muted aria-pressed:border-accent aria-pressed:text-accent',
 }
-const SIZES = { small: 'rounded-md px-2.25 py-0.75', medium: 'rounded-md px-3 py-1.75', pill: 'rounded-full px-2.75 py-1', tab: 'rounded-full px-3.75 py-1.5', square: 'rounded-md px-2.25 py-1.75', big: 'min-h-12.5 rounded-xl px-4.5' }
+const SIZES = { small: 'rounded-md px-2.25 py-0.75', medium: 'rounded-md px-3 py-1.75', pill: 'rounded-full px-2.75 py-1', tab: 'rounded-full px-3.75 py-1.5', square: 'rounded-md px-2.25 py-1.75', tile: 'rounded-md px-0.5 py-1.25', big: 'min-h-12.5 rounded-xl px-4.5' }
 interface Face { look?: keyof typeof LOOKS; size?: keyof typeof SIZES }
 const face = (look: keyof typeof LOOKS, size: keyof typeof SIZES, more?: string) => cx('border', LOOKS[look], SIZES[size], more)
 
 export const Button = ({ look = 'plain', size = 'medium', className, ...rest }: ComponentProps<'button'> & Face) =>
   <button type="button" {...rest} className={face(look, size, cx('disabled:cursor-default disabled:opacity-50', className))} />
 export const ButtonLink = ({ look = 'plain', size = 'medium', className, ...rest }: ComponentProps<'a'> & Face) => <a {...rest} className={face(look, size, className)} />
+
+/** A button with a picture before its word. */
+export const Labelled = ({ icon, className, children, ...rest }: ComponentProps<'button'> & Face & { icon: keyof typeof ICONS }) => <Button {...rest} className={cx('flex items-center gap-1.75', className)}><Icon d={ICONS[icon]} size={17} />{children}</Button>
+/** A button with a picture over its word, for rows of equal ones. */
+export const Tile = ({ icon, className, children, ...rest }: ComponentProps<'button'> & Face & { icon: keyof typeof ICONS }) =>
+  <Button size="tile" {...rest} className={cx('grid min-h-13 min-w-0 content-center justify-items-center gap-1 text-center text-[11.5px]/[1.15] hyphens-auto', className)}><Icon d={ICONS[icon]} size={20} />{children}</Button>
 
 export const Note = ({ className, ...rest }: ComponentProps<'p'>) => <p {...rest} className={cx('note text-muted', className)} />
 

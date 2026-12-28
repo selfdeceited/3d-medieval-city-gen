@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom'
 import { CHOICES, type Weather } from '../../core/options.ts'
 import { MOST_SHOTS } from '../../core/project.ts'
 import { BOARD_LIMITS, shotSize, tooLarge, type BoardKey } from '../../core/table.ts'
-import { Button, cx, useSettled, WELL } from '../ui/controls.tsx'
+import { Button, cx, Labelled, useSettled, WELL } from '../ui/controls.tsx'
 import { usePart, useStore } from '../ui/store.ts'
 import { useCity } from './host.ts'
 import { LookTools } from './LookTools.tsx'
@@ -13,12 +13,12 @@ const LINE = 'flex items-center gap-1.75 whitespace-nowrap', TOOLS = 'flex min-w
 export const clock = (h: number): string => { const m = Math.round(h * 60); return `${Math.floor(m / 60) % 24}:${String(m % 60).padStart(2, '0')}` }
 
 /** The hour of the day, and the days that go by themselves. */
-function Time({ wide }: { wide: boolean }) {
+export function Time({ wide = false, bare = false }: { wide?: boolean; /** Fills its line, without its name. */ bare?: boolean }) {
   const { page, act } = useCity(), hour = usePart(page, s => s.hour), running = usePart(page, s => s.running)
   return (
     <>
-      <Button id="run-time" look="toggle" aria-pressed={running} title={tr('Sun, shadows and tide move on their own: a day passes in two minutes')} onClick={act.run}>{tr('Time runs')}</Button>
-      <label className={cx('grid grid-cols-[auto_130px_44px] items-center gap-2.5', wide && 'max-md:flex-[1_0_100%] max-md:grid-cols-[auto_1fr_44px]')}><span>{tr('Time')}</span><input id="hour" type="range" min={0} max={24} step={0.05} value={hour} onInput={e => act.hour(e.currentTarget.valueAsNumber)} /><output id="hour-value" htmlFor="hour" className="tabular-nums">{clock(hour)}</output></label>
+      <Labelled id="run-time" icon={running ? 'pause' : 'play'} look="toggle" className="flex-none" aria-pressed={running} title={tr('Sun, shadows and tide move on their own: a day passes in two minutes')} onClick={act.run}>{tr('Time runs')}</Labelled>
+      <label className={cx('grid items-center gap-2.5', bare ? 'min-w-0 flex-1 grid-cols-[1fr_36px]' : 'grid-cols-[auto_130px_44px]', wide && 'max-md:flex-[1_0_100%] max-md:grid-cols-[auto_1fr_44px]')}>{!bare && <span>{tr('Time')}</span>}<input id="hour" aria-label={bare ? tr('Time') : undefined} type="range" min={0} max={24} step={0.05} value={hour} onInput={e => act.hour(e.currentTarget.valueAsNumber)} /><output id="hour-value" htmlFor="hour" className="tabular-nums">{clock(hour)}</output></label>
     </>
   )
 }
@@ -72,20 +72,20 @@ function TableTools() {
   )
 }
 
-/** The lower strip: ways to look at the city. In the photo mode and over the map it holds their tools. */
+/** The lower strip for a walk, the photo mode and the map, where the panels at the right edge are away. */
 export function Dock() {
-  const { page, photo, table, marks, act } = useCity(), { built, compass } = useStore(page), mode = usePart(page, s => s.mode), still = usePart(photo.state, s => s.still), named = usePart(table.state, s => s.named)
-  const out = mode === 'city' || mode === 'walk', street = mode === 'walk'
+  const { page, photo, table, marks, act } = useCity(), { compass } = useStore(page), mode = usePart(page, s => s.mode), still = usePart(photo.state, s => s.still), named = usePart(table.state, s => s.named), street = mode === 'walk'
   return (
-    <div id="dock" className={cx('dock fixed flex items-center rounded-xl border border-line bg-ink/94 max-md:bottom-2.5', out ? 'bottom-5 left-6 gap-3.5 py-2 pr-3.5 pl-2 max-md:inset-x-2.5 max-md:flex-wrap max-md:gap-2 max-md:p-2' : 'bottom-5 left-1/2 w-max max-w-[calc(100vw-20px)] -translate-x-1/2 flex-wrap justify-center gap-x-3.5 gap-y-2 px-3 py-2 transition-opacity duration-500 motion-reduce:transition-none', still && 'pointer-events-none opacity-0')}>
-      <Button id="overview" hidden={mode !== 'city'} onClick={act.overview}>{tr('Whole city')}</Button>
-      <Button id="walk" hidden={!out} disabled={!built} title={tr('Walk the streets at eye level')} onClick={act.walk}>{street ? tr('End walk') : tr('Walk')}</Button>
-      <Button id="mark" hidden={!street} title={tr('Stop and draw marks for Claude. Key M')} onClick={() => marks.toggle()}>{tr('Mark')}</Button>
-      <Button id="photo" hidden={!out} disabled={!built} title={tr('Full screen without panels, with music. The camera can be locked. Key P')} onClick={() => photo.enter()}>{tr('Photo mode')}</Button>
-      <Button id="table" hidden={!out} disabled={!built} title={tr('A view straight down with a grid, and a picture for a virtual tabletop')} onClick={() => void table.enter()}>{tr('Battle map')}</Button>
-      <Button id="names" hidden={street || mode === 'photo'} look="toggle" aria-pressed={named} title={tr('Name of the city and its districts')} onClick={() => table.name()}>{tr('Names')}</Button>
-      <Button id="toggle-compass" hidden={!street} look="toggle" aria-pressed={compass} title={tr('Compass directions and places around (key C)')} onClick={act.compass}>{tr('Compass')}</Button>
-      <Time wide={out} />
+    <div id="dock" hidden={mode === 'city'} className={cx('dock fixed flex items-center rounded-xl border border-line bg-ink/94 max-md:bottom-2.5', street ? 'bottom-5 left-6 gap-2 py-2 pr-3.5 pl-2 max-md:inset-x-2.5 max-md:flex-wrap max-md:p-2' : 'bottom-5 left-1/2 w-max max-w-[calc(100vw-20px)] -translate-x-1/2 flex-wrap justify-center gap-x-3.5 gap-y-2 px-3 py-2 transition-opacity duration-500 motion-reduce:transition-none', still && 'pointer-events-none opacity-0')}>
+      {street && <>
+        <Labelled id="walk" icon="back" onClick={act.walk}>{tr('End walk')}</Labelled>
+        <Labelled id="mark" icon="pencil" title={tr('Stop and draw marks for Claude. Key M')} onClick={() => marks.toggle()}>{tr('Mark')}</Labelled>
+        <Labelled id="photo" icon="camera" title={tr('Full screen without panels, with music. The camera can be locked. Key P')} onClick={() => photo.enter()}>{tr('Photo mode')}</Labelled>
+        <Labelled id="table" icon="board" title={tr('A view straight down with a grid, and a picture for a virtual tabletop')} onClick={() => void table.enter()}>{tr('Battle map')}</Labelled>
+        <Labelled id="toggle-compass" icon="compass" look="toggle" aria-pressed={compass} title={tr('Compass directions and places around (key C)')} onClick={act.compass}>{tr('Compass')}</Labelled>
+      </>}
+      {mode === 'table' && <Labelled id="names" icon="tag" look="toggle" aria-pressed={named} title={tr('Name of the city and its districts')} onClick={() => table.name()}>{tr('Names')}</Labelled>}
+      {mode !== 'city' && <Time wide={street} />}
       {mode === 'photo' && <PhotoTools />}
       {mode === 'table' && <TableTools />}
     </div>
