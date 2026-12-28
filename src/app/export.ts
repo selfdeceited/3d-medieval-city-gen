@@ -1,3 +1,4 @@
+import type { TreeKind } from '../build/result.ts'
 import { tr } from '../core/lang.ts'
 import * as THREE from 'three'
 import { writeGlb, type GlbMaterial, type GlbNode, type GlbPrimitive, type GlbScene } from '../core/glb.ts'
@@ -95,7 +96,7 @@ export async function cityModel(scene: CityScene, groups: Groups, waterColour: s
   // Trees and things: a shape once, and a place for each.
   const trees: GlbNode[] = [], tint = new THREE.Color(), matrix = new THREE.Matrix4()
   for (const m of s.trees) {
-    const { data, kind } = m.userData as { data: Float32Array; kind: string }, shapes = new Map<number, number>()
+    const { data, kind } = m.userData as { data: Float32Array; kind: TreeKind }, shapes = new Map<number, number>()
     for (let i = 0; i < data.length / 6; i++) {
       const [x, y, z, size, turn, shade] = data.subarray(i * 6, i * 6 + 6) as unknown as [number, number, number, number, number, number]
       // Hidden under a building of the user.
@@ -104,7 +105,7 @@ export async function cityModel(scene: CityScene, groups: Groups, waterColour: s
       const k = Math.min(SHADES - 1, Math.floor(shade * SHADES))
       if (!shapes.has(k)) {
         const material = await book.material(`leaves ${k}`, () => { s.leaves(tint, (k + 0.5) / SHADES); return { name: `leaves ${k + 1}`, roughness: 1, colour: [tint.r, tint.g, tint.b, 1] } })
-        shapes.set(k, book.mesh(`${kind} ${k + 1}`, [book.shape(m.geometry, material, null)]))
+        shapes.set(k, book.mesh(`${kind} ${k + 1}`, [book.shape(s.plant(kind), material, null)]))
       }
       trees.push({ name: kind, mesh: shapes.get(k)!, at: [x, y, z], turn: turned(turn), size })
     }

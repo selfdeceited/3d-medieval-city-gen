@@ -42,9 +42,9 @@ export class Lamplight {
   private readonly material = new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor, side: THREE.DoubleSide,
     uniforms: { box: { value: new THREE.Vector4() }, around: { value: null }, town: { value: new THREE.Vector4() } },
-    vertexShader: `attribute vec4 light; uniform vec4 box; varying vec2 vAt; flat varying vec4 vLight;
+    vertexShader: `attribute vec4 light; uniform vec4 box; varying vec2 vAt; varying vec4 vLight;
       void main() { vLight = light; vAt = light.xy + position.xy * ${REACH.toFixed(1)}; gl_Position = vec4((vAt - box.xy) * box.zw * 2.0 - 1.0, 0.0, 1.0); }`,
-    fragmentShader: `uniform sampler2D around; uniform vec4 town; varying vec2 vAt; flat varying vec4 vLight;
+    fragmentShader: `uniform sampler2D around; uniform vec4 town; varying vec2 vAt; varying vec4 vLight;
       float house(vec2 p) { vec2 uv = (p - town.xy) * town.zw; return any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0))) ? 1.0 : textureLod(around, uv, 0.0).r; }
       void main() {
         vec2 way = vLight.xy - vAt; float d2 = dot(way, way), edge = 1.0 - d2 / ${(REACH * REACH).toFixed(1)};

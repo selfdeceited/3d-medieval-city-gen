@@ -1,8 +1,8 @@
 import type { Pt3 } from '../core/marks.ts'
 import * as THREE from 'three'
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js'
-import { treeGeometry } from '../build/environment/treeGeometry.ts'
-import { LOW, type CityMeshes, type TreeBatch } from '../build/result.ts'
+import { leanGeometry } from '../build/environment/leanGeometry.ts'
+import { LOW, type CityMeshes, type TreeBatch, type TreeKind } from '../build/result.ts'
 import { linear } from '../core/colour.ts'
 import type { GroundGrid } from '../core/ground.ts'
 import type { Reach } from '../core/cuts.ts'
@@ -79,7 +79,9 @@ export class CityScene {
   private chimneys: (readonly [number, number, number])[] = []
   private readonly smokeAt = new THREE.Vector3(Infinity, 0, 0)
   private drawn = 0
-  private thinned = false
+  private readonly grown = new Set<boolean>()
+  private entire = false
+  private readonly leanModels = new Map<TreeKind, THREE.BufferGeometry>()
   private wheels: { group: THREE.Group; axis: THREE.Vector3; speed: number }[] = []
   /** The water rose or sank. */
   onLevel: (() => void) | null = null
@@ -297,19 +299,45 @@ export class CityScene {
     this.dirty = true
   }
 
-  /** Leafy plants wait until their programs are ready; meanwhile the simple ones stand there. */
+  /** New kinds of plants wait until their programs are ready; meanwhile the old ones stand there. */
   private async leaf(fresh = false): Promise<void> {
-    const { plants, grass } = this, want = this.effects.plants && !drawn(this.effects.grade)
-    if (!want) { plants.on = grass.live = false; plants.take([]); this.dirty = true; return }
-    if ((plants.on && !fresh) || !this.city.children.length) return
-    plants.take(this.city.children.filter(o => o.userData.data) as THREE.InstancedMesh[])
-    grass.mesh.material.map = plants.leaves
-    if (!plants.on) {
-      for (const o of [plants.group, grass.mesh]) await this.compile(o)
-      if (!this.effects.plants || drawn(this.effects.grade)) return
+    const { plants, grass } = this, leafy = () => this.effects.plants && !drawn(this.effects.grade), want = leafy()
+    if (!this.city.children.length || (plants.on === want && !fresh)) return
+    const trees = this.city.children.filter(o => o.userData.data) as THREE.InstancedMesh[], lean = this.lean(want)
+    if (fresh) plants.take(trees)
+    if (want) grass.mesh.material.map = plants.leaves
+    // Only the first time of its kind: later the programs are there.
+    if (!this.grown.has(want)) {
+      const probe = trees[0] && new THREE.InstancedMesh(trees[0].geometry, lean, 1)
+      if (probe) { probe.castShadow = probe.receiveShadow = true; probe.setColorAt(0, new THREE.Color()) }
+      for (const o of [...plants.ready(want).slice(0, 2), ...(want ? [grass.mesh] : []), ...(probe ? [probe] : [])]) await this.compile(o)
+      this.grown.add(want)
+      if (leafy() !== want) return
     }
-    plants.on = grass.live = true
+    for (const t of trees) t.material = lean
+    plants.on = grass.live = want
     this.dirty = true
+  }
+
+  /** Material of the lean trees: one that melts into leafy ones, or one for the plain look. */
+  private lean(leafy: boolean): THREE.MeshStandardMaterial {
+    const id = leafy ? 'tree melting' : 'tree'
+    let m = this.materials.get(id)
+    if (!m) { this.materials.set(id, (m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }))); this.lamps.shine(m); this.air.touch(m, 'tree'); this.plants.thin(m, leafy) }
+    return m
+  }
+
+  /** Pictures from right above show every plant with all its facets; elsewhere only the near ones do, in layers of their own. */
+  private whole(on: boolean): void {
+    if (this.entire === on) return
+    this.entire = on
+    for (const o of this.city.children) if (o.userData.data) (o as THREE.InstancedMesh).geometry = on ? this.plants.full(o.userData.kind as TreeKind) : this.leanModel(o.userData.kind as TreeKind)
+  }
+
+  private leanModel(kind: TreeKind): THREE.BufferGeometry {
+    let g = this.leanModels.get(kind)
+    if (!g) this.leanModels.set(kind, (g = geometry(leanGeometry(kind))))
+    return g
   }
 
   /** Tells the grass where the ground is green. */
@@ -566,10 +594,7 @@ export class CityScene {
   }
 
   private trees({ kind, data }: TreeBatch): THREE.InstancedMesh {
-    let material = this.materials.get('tree')
-    if (!material) this.materials.set('tree', (material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })))
-    if (!this.thinned) { this.thinned = true; this.lamps.shine(material); this.air.touch(material, 'tree'); this.plants.thin(material) }
-    const n = data.length / 6, mesh = new THREE.InstancedMesh(geometry(treeGeometry(kind)), material, n)
+    const n = data.length / 6, mesh = new THREE.InstancedMesh(this.entire ? this.plants.full(kind) : this.leanModel(kind), this.lean(this.plants.on), n)
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 0, 1), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color()
     for (let i = 0; i < n; i++) {
       const [x, y, z, k, r, tint] = data.subarray(i * 6, i * 6 + 6) as unknown as [number, number, number, number, number, number]
@@ -646,7 +671,7 @@ export class CityScene {
     const all = this.city.children
     return {
       houses: all.filter(o => o.userData.houses) as THREE.Mesh[], trees: all.filter(o => o.userData.data) as THREE.InstancedMesh[], wheels: this.wheels, land: this.terrain!.parts,
-      geometry, leaves, material: (id: MaterialId) => this.material(id),
+      geometry, leaves, plant: (kind: TreeKind) => this.plants.full(kind), material: (id: MaterialId) => this.material(id),
     }
   }
 
@@ -730,6 +755,7 @@ export class CityScene {
     above.updateProjectionMatrix()
     above.updateMatrixWorld()
     this.plants.show(false)
+    this.whole(close)
     this.grass.mesh.visible = false
     this.light(new THREE.Vector3(x, this.ground(x, y), -y), reach + 25)
     for (const d of this.details) d.mesh.visible = close && Math.hypot(d.centre.x - x, d.centre.z + y) < reach + CELL
@@ -814,7 +840,8 @@ export class CityScene {
       this.things.cull(new THREE.Vector3(eye.x, -eye.z, eye.y))
       this.air.dome.position.copy(eye)
       this.plants.show(true)
-      this.plants.update(eye)
+      this.whole(false)
+      this.plants.update(this.camera)
       this.grass.update(this.controls.target.x, -this.controls.target.z, far, (x, y) => this.ground(x, y))
       this.camera.near = this.onFoot ? 0.12 : Math.max(0.3, far / 200)
       this.camera.updateProjectionMatrix()

@@ -17,7 +17,7 @@ uniform vec3 soil;
 uniform float halfWidth, kerb, wear, snowFrom, waterAt;
 varying vec3 vPlace;
 varying vec3 vFacing;
-flat varying vec3 vEast, vNorth;
+varying vec3 vEast, vNorth;
 vec2 slopeHere;
 float roughHere;
 
@@ -131,7 +131,7 @@ roughHere = mix(roughHere, 0.45, washed);
 diffuseColor.rgb *= colour;
 `
 
-const VERTEX_HEAD = 'varying vec3 vPlace, vFacing;\nflat varying vec3 vEast, vNorth;'
+const VERTEX_HEAD = 'varying vec3 vPlace, vFacing;\nvarying vec3 vEast, vNorth;'
 
 interface MaskTextures { zones: THREE.Texture; around: THREE.Texture }
 export interface RoadTextures { tiles: THREE.DataArrayTexture | null; town: MaskTextures; whole: MaskTextures; all: THREE.Texture[] }

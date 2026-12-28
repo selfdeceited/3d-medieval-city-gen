@@ -11,7 +11,7 @@ import { greenKind } from './graveyard.ts'
 import type { Obstacles } from './obstacles.ts'
 import { yardsOf } from './yards.ts'
 
-const LIMIT = 9000, CHUNK = 960
+const LIMIT = 9000
 /** Patches of reed. They have a number of their own, so that a marsh does not take the trees from the parks. */
 const REEDS = 6000
 /** Trees of the woods with an outline: the same goes for them. */
@@ -161,13 +161,12 @@ export function plantTrees(city: City, ground: Ground, o: StyleOptions, obstacle
   return batched([...[...town, ...thin].slice(0, LIMIT), ...woods.slice(0, WOODS * 1.2), ...reeds, ...fruit, ...flowers], ground, o.seed)
 }
 
-/** Plants of one kind in one cell of the map are drawn at once. */
+/** All plants of one kind are drawn at once: one more call costs the graphics card more than plants outside the picture. */
 function batched(all: readonly Tree[], ground: Ground, seed: number): TreeBatch[] {
-  const batches = new Map<string, { kind: TreeKind; data: number[] }>(), look = new Rng(seed, 79)
+  const batches = new Map<TreeKind, { kind: TreeKind; data: number[] }>(), look = new Rng(seed, 79)
   for (const { kind, at, size, turn } of all) {
-    const key = `${kind}|${Math.floor(at[0] / CHUNK)}|${Math.floor(at[1] / CHUNK)}`
-    let b = batches.get(key)
-    if (!b) batches.set(key, (b = { kind, data: [] }))
+    let b = batches.get(kind)
+    if (!b) batches.set(kind, (b = { kind, data: [] }))
     b.data.push(at[0], at[1], ground.height(...at) - 0.05, size, turn ?? look.range(0, Math.PI * 2), look.next())
   }
   return [...batches.values()].map(b => ({ kind: b.kind, data: Float32Array.from(b.data) }))
