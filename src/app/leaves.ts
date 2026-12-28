@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { ACROSS, CELLS, type Cell } from '../build/environment/leafyGeometry.ts'
+import { ACROSS, CELLS, ROWS, type Cell } from '../build/environment/leafyGeometry.ts'
 import { Rng } from '../core/random.ts'
 
 /** Pixels of one picture. */
@@ -104,11 +104,52 @@ const PAINTS: Record<Cell, Paint> = {
     const g = c.createLinearGradient(0, S * 0.86, 0, S); g.addColorStop(0, 'rgba(50,42,38,0)'); g.addColorStop(1, 'rgba(50,42,38,0.85)'); c.fillStyle = g; c.fillRect(0, S * 0.86, S, S * 0.14)
   },
   plain: (c, r) => { const S = SIDE; c.fillStyle = pale(0.94); c.fillRect(0, 0, S, S); for (let i = 0; i < 260; i++) { c.fillStyle = r.chance(0.5) ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.09)'; c.beginPath(); c.arc(r.range(0, S), r.range(0, S), r.range(4, 14), 0, 7); c.fill() } },
+  // Seeding stalks of a meadow.
+  tall: (c, r) => {
+    const S = SIDE
+    c.lineCap = 'round'
+    for (let i = 0; i < 11; i++) {
+      const x = S * (0.3 + 0.4 * ((i * 0.618) % 1)), lean = (x / S - 0.5) * 1.5 + r.range(-0.1, 0.1), h = S * r.range(0.58, 0.95), k = r.range(0.72, 0.98), ex = x + lean * S * 0.5, ey = S - h
+      c.beginPath(); c.moveTo(x, S); c.quadraticCurveTo(x + lean * S * 0.12, S - h * 0.6, ex, ey); c.lineWidth = 2.2; c.strokeStyle = pale(k * 0.86, 0.6); c.stroke()
+      // A loose ear: narrow at its tip, a little wider in its middle.
+      if (i % 4) for (let t = 0; t < 12; t++) for (const s of [-1, 1]) leaf(c, ex - lean * t * 4 + s * S * 0.012 * Math.sin(Math.PI * (t + 1) / 14), ey + t * 5, lean * 0.6 + s * 0.3, S * 0.026, 0.36, pale(k, 1), pale(k * 0.8, 1))
+    }
+    for (let i = 0; i < 12; i++) { const x = S * r.range(0.28, 0.72); needle(c, x, S, (x / S - 0.5) * 1.6 + r.range(-0.2, 0.2), S * r.range(0.3, 0.6), 4.4, pale(r.range(0.6, 0.85))) }
+  },
+  fern: (c, r) => {
+    const S = SIDE
+    c.lineCap = 'round'
+    for (const [a, l] of [[-1.15, 0.6], [1.12, 0.62], [-0.72, 0.78], [0.7, 0.76], [-0.3, 0.92], [0.28, 0.9]] as const) {
+      const at = (t: number): readonly [number, number] => [S / 2 + Math.sin(a * (0.55 + 0.6 * t)) * S * l * 0.62 * t, S - 3 - Math.cos(a * (0.4 + 0.75 * t)) * S * l * t], k = 0.74 + 0.22 * (1 - Math.abs(a))
+      for (let t = 0.14; t < 1; t += 0.052) { const [x, y] = at(t), [u, v] = at(t + 0.02), way = Math.atan2(u - x, y - v); for (const s of [-1, 1]) leaf(c, x, y, way + s * 1.2, S * 0.17 * l * Math.sin(Math.PI * (0.18 + 0.8 * t)), 0.17, pale(k + r.range(-0.06, 0.06), 0.4), pale(k * 0.8)) }
+      c.beginPath(); c.moveTo(...at(0)); for (let t = 0.1; t < 1; t += 0.1) c.lineTo(...at(t)); c.lineWidth = 2.6; c.strokeStyle = pale(k * 0.78, 1); c.stroke()
+    }
+  },
+  // Broad leaves close to the ground with two spikes of seeds: dock and plantain.
+  herb: (c, r) => {
+    const S = SIDE
+    for (const x of [0.42, 0.6]) { const y = S * r.range(0.12, 0.26); c.beginPath(); c.moveTo(S * 0.5, S); c.quadraticCurveTo(S * (0.5 + (x - 0.5) * 0.4), S * 0.6, S * x, y); c.lineWidth = 3.4; c.strokeStyle = pale(0.72, 1); c.stroke(); c.beginPath(); c.ellipse(S * x, y + S * 0.07, S * 0.022, S * 0.085, (x - 0.5) * 0.8, 0, 7); c.fillStyle = 'rgb(204,156,112)'; c.fill() }
+    for (let i = 0; i < 11; i++) { const a = ((i / 10 - 0.5) * 2.5) * (i % 2 ? 1 : 0.8), k = r.range(0.68, 0.94); leaf(c, S * 0.5 + a * 9, S - 2, a, S * r.range(0.4, 0.62) * (1 - Math.abs(a) * 0.12), r.range(0.24, 0.34), pale(k, 0.2), pale(k * 0.82, 0.6)) }
+  },
+  // Clover, yarrow, hawkbit and bellflowers in the colours they have.
+  wild: (c, r) => {
+    const S = SIDE
+    c.lineCap = 'round'
+    for (let i = 0; i < 12; i++) { const x = S * r.range(0.22, 0.78); needle(c, x, S, (x / S - 0.5) * 1.3, S * r.range(0.25, 0.5), 4, `rgb(${r.int(92, 122)},${r.int(128, 156)},62)`) }
+    for (let i = 0; i < 13; i++) {
+      const x = S * (0.1 + 0.8 * ((i * 0.618) % 1)), y = S * r.range(0.08, 0.5), kind = i % 4
+      c.beginPath(); c.moveTo(S * 0.5 + (x - S * 0.5) * 0.45, S); c.quadraticCurveTo(x, S * 0.7, x, y); c.lineWidth = 2.8; c.strokeStyle = 'rgb(110,140,66)'; c.stroke()
+      if (kind === 0) for (let p = 0; p < 16; p++) leaf(c, x, y + 6, r.range(-1.9, 1.9), S * 0.05, 0.3, p % 2 ? 'rgb(214,120,186)' : 'rgb(188,92,166)', 'rgb(170,80,150)')
+      if (kind === 1) for (let p = 0; p < 15; p++) { c.beginPath(); c.arc(x + r.range(-0.055, 0.055) * S, y + r.range(-0.014, 0.018) * S, 4.6, 0, 7); c.fillStyle = p % 3 ? 'rgb(248,246,236)' : 'rgb(230,224,204)'; c.fill() }
+      if (kind === 2) for (let p = 0; p < 14; p++) leaf(c, x, y, (p / 14) * 6.283, S * 0.045, 0.3, p % 2 ? 'rgb(252,206,38)' : 'rgb(240,184,24)', 'rgb(220,160,20)')
+      if (kind === 3) for (const s of [-1, 1, -1]) leaf(c, x, y + (s + 1) * 8, Math.PI + s * 0.7, S * 0.07, 0.42, 'rgb(142,124,226)', 'rgb(112,94,200)')
+    }
+  },
 }
 
 /** Leaves, needles, petals and bark of all plants on one sheet. */
 export function leafSheet(): THREE.DataTexture {
-  const w = SIDE * ACROSS, h = SIDE * Math.ceil(CELLS.length / ACROSS), out = new Uint8Array(w * h * 4), canvas = document.createElement('canvas')
+  const w = SIDE * ACROSS, h = SIDE * ROWS, out = new Uint8Array(w * h * 4), canvas = document.createElement('canvas')
   canvas.width = canvas.height = SIDE
   const c = canvas.getContext('2d', { willReadFrequently: true })!
   CELLS.forEach((cell, n) => {

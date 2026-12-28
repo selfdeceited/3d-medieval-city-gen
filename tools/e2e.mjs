@@ -1307,11 +1307,11 @@ await Promise.all([
 
     await page.goto(`${base}?city=lowfair`); await built()
     check('the browser remembers the graphics', (await state()).effects.mirror && (await state()).effects.corners)
-    const leafy = () => page.evaluate(() => { const { plants: p, grass } = window.scene; return { on: p.on && p.group.visible && grass.mesh.visible, many: p.group.children.reduce((n, m) => n + m.count, 0) } })
+    const leafy = () => page.evaluate(() => { const { plants: p, grass } = window.scene; return { on: p.on && p.group.visible && grass.meshes[0].visible, rings: grass.meshes.filter(m => m.visible).length, many: p.group.children.reduce((n, m) => n + m.count, 0) } })
     await page.evaluate(() => { const s = window.scene, o = s.city.children.find(o => o.userData.kind === 'broadleaf' || o.userData.kind === 'oak'), [x, y] = o.userData.data, V = s.camera.position.constructor; s.lookFrom(new V(x - 24, s.ground(x, y) + 32, -y + 24), new V(x, s.ground(x, y) + 2, -y), false) })
     await later()
     const grown = await leafy()
-    check('trees have leaves and grass grows on the high level', grown.on && grown.many > 20, JSON.stringify(grown))
+    check('trees have leaves and grass grows on the high level', grown.on && grown.rings === 3 && grown.many > 20, JSON.stringify(grown))
     await page.screenshot({ path: `${out}/leaves.png` })
     await page.goto(`${base}?city=blackgrove`); await built()
     await openAll(page)

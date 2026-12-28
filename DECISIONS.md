@@ -753,6 +753,9 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 566. **A click hits a street only when the plan is close**, 0.6 m in a pixel or less. Further away the same click still means the district.
 567. **Gates only where there is a wall.** The plan counted a passage over an open shore as a gate. The number, the dots and the names now leave such places out; the town itself is laid as before.
 568. **Own names go before generated ones** over the scene, since the user has chosen them.
+569. **Grass lies in three rings**, with 0.36, 0.78 and 1.75 metres between tufts, up to 160 metres instead of 42. One dense field of that size would take about 800,000 tufts; the rings take 96,000. The next ring grows where the one before gets lower, so no edge shows.
+570. **The shader chooses the plant** by the shade of trees, noise and the way to houses. The shade is a grid of 3 metres that travels with the tufts, so no more pictures are read. Crops keep plain grass only.
+571. **One ring moves in a frame.** Moving two at once took up to 6 ms; now the worst step takes about 3 ms. High graphics on foot went from 13.8 to 14.0 ms for a frame, views of roofs and the whole town did not change.
 
 ## Measurements of the base version
 

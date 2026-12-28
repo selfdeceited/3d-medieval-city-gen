@@ -206,6 +206,8 @@ What grows depends on the place: willows by the water, poplars and oaks along th
 
 The “Orchards and vineyards” slider turns a part of the fields into orchards, from none to all. Apples, pears, plums and grapes grow there, in the south oranges and olives. The plan of the city stays the same.
 
+On high graphics, grass grows up to 160 metres around the place you look at, with ferns below the trees, patches of wild flowers and tall grasses in open meadows.
+
 ### Roads
 
 Main roads, streets, the square and country tracks are set separately: cobbles, setts, stone slabs, brick, gravel or earth, their own colour, width of the main roads, wear and kerb. They change at once, without rebuilding.

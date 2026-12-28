@@ -122,7 +122,7 @@ export class CityScene {
     this.glow.fog = false
     this.staging.overrideMaterial = new THREE.MeshBasicMaterial()
     this.root.rotation.x = -Math.PI / 2
-    this.root.add(this.city, this.things.group, this.plants.group, this.grass.mesh)
+    this.root.add(this.city, this.things.group, this.plants.group, this.grass.group)
     this.lamps.shine(this.things.material)
     this.lamps.shine(this.things.signs.mesh.material)
     this.air.touch(this.things.material, 'cloth')
@@ -304,13 +304,13 @@ export class CityScene {
     const { plants, grass } = this, leafy = () => this.effects.plants && !drawn(this.effects.grade), want = leafy()
     if (!this.city.children.length || (plants.on === want && !fresh)) return
     const trees = this.city.children.filter(o => o.userData.data) as THREE.InstancedMesh[], lean = this.lean(want)
-    if (fresh) plants.take(trees)
-    if (want) grass.mesh.material.map = plants.leaves
+    if (fresh) { plants.take(trees); this.shade(trees) }
+    if (want) grass.leaves = plants.leaves
     // Only the first time of its kind: later the programs are there.
     if (!this.grown.has(want)) {
       const probe = trees[0] && new THREE.InstancedMesh(trees[0].geometry, lean, 1)
       if (probe) { probe.castShadow = probe.receiveShadow = true; probe.setColorAt(0, new THREE.Color()) }
-      for (const o of [...plants.ready(want).slice(0, 2), ...(want ? [grass.mesh] : []), ...(probe ? [probe] : [])]) await this.compile(o)
+      for (const o of [...plants.ready(want).slice(0, 2), ...(want ? grass.meshes.slice(0, 1) : []), ...(probe ? [probe] : [])]) await this.compile(o)
       this.grown.add(want)
       if (leafy() !== want) return
     }
@@ -338,6 +338,13 @@ export class CityScene {
     let g = this.leanModels.get(kind)
     if (!g) this.leanModels.set(kind, (g = geometry(leanGeometry(kind))))
     return g
+  }
+
+  /** Tells the grass what grows in the shade. */
+  private shade(trees: readonly THREE.InstancedMesh[]): void {
+    const crowns: number[] = []
+    for (const o of trees) if (!LOW.has(o.userData.kind as TreeKind)) { const d = o.userData.data as Float32Array; for (let i = 0; i < d.length; i += 6) crowns.push(d[i]!, d[i + 1]!, d[i + 3]! * 0.34) }
+    this.grass.under(crowns)
   }
 
   /** Tells the grass where the ground is green. */
@@ -756,7 +763,7 @@ export class CityScene {
     above.updateMatrixWorld()
     this.plants.show(false)
     this.whole(close)
-    this.grass.mesh.visible = false
+    this.grass.hide()
     this.light(new THREE.Vector3(x, this.ground(x, y), -y), reach + 25)
     for (const d of this.details) d.mesh.visible = close && Math.hypot(d.centre.x - x, d.centre.z + y) < reach + CELL
     this.things.cull(new THREE.Vector3(x, y, close ? this.ground(x, y) : HIGH), close ? reach : 0)
@@ -864,7 +871,7 @@ export class CityScene {
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2())
     if (!on) { this.sea.reflect(this.renderer, this.scene, null, size); return }
     this.plants.show(false)
-    const small = [this.grass.mesh, this.air.dome, this.air.drifting, ...this.details.map(d => d.mesh), ...(this.fence ? [this.fence] : [])].filter(o => o.visible)
+    const small = [...this.grass.meshes, this.air.dome, this.air.drifting, ...this.details.map(d => d.mesh), ...(this.fence ? [this.fence] : [])].filter(o => o.visible)
     for (const o of small) o.visible = false
     this.things.mirrored(true)
     this.terrain!.mirrored = true

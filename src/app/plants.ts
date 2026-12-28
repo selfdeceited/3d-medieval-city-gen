@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { leafyGeometry } from '../build/environment/leafyGeometry.ts'
+import { leafyGeometry, ROWS } from '../build/environment/leafyGeometry.ts'
 import { treeGeometry } from '../build/environment/treeGeometry.ts'
 import type { TreeKind } from '../build/result.ts'
 import type { MeshArrays } from '../core/mesh.ts'
@@ -178,7 +178,7 @@ export function leafMaterial(): THREE.MeshStandardMaterial {
   hook(m, 'leaves', s => {
     s.fragmentShader = after(s.fragmentShader.replace('#include <map_fragment>', /* glsl */ `
       #ifdef USE_MAP
-      { vec4 leaf = texture2D(map, vMapUv); vec2 t = vMapUv * 1024.0, x = dFdx(t), y = dFdy(t); leaf.a = min(1.0, leaf.a * (1.0 + 0.24 * max(0.0, 0.5 * log2(max(dot(x, x), dot(y, y)))))); diffuseColor *= leaf; }
+      { vec4 leaf = texture2D(map, vMapUv); vec2 t = vMapUv * vec2(1024.0, ${(256 * ROWS).toFixed(1)}), x = dFdx(t), y = dFdy(t); leaf.a = min(1.0, leaf.a * (1.0 + 0.24 * max(0.0, 0.5 * log2(max(dot(x, x), dot(y, y)))))); diffuseColor *= leaf; }
       #endif`), 'normal_fragment_begin', 'normal = normalize(vNormal); nonPerturbedNormal = normal;')
   })
   return m

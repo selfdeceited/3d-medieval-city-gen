@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { ACROSS, CELLS, leafyGeometry } from '../../src/build/environment/leafyGeometry.ts'
+import { ACROSS, CELLS, ROWS, leafyGeometry } from '../../src/build/environment/leafyGeometry.ts'
 import { treeGeometry } from '../../src/build/environment/treeGeometry.ts'
 import type { TreeKind } from '../../src/build/result.ts'
 
@@ -18,7 +18,7 @@ it.each(KINDS)('grows leaves on a %s within the budget and in the shape of the s
     expect(top(positions) / top(simple.positions)).toBeGreaterThan(0.7); expect(top(positions) / top(simple.positions)).toBeLessThan(1.45)
     expect(wide(positions) / wide(simple.positions)).toBeGreaterThan(0.7); expect(wide(positions) / wide(simple.positions)).toBeLessThan(1.5)
     // Every triangle stays inside one picture of the sheet.
-    const cell = (i: number) => Math.floor(uvs[i * 2]! * ACROSS) + ACROSS * Math.floor(uvs[i * 2 + 1]! * ACROSS)
+    const cell = (i: number) => Math.floor(uvs[i * 2]! * ACROSS) + ACROSS * Math.floor(uvs[i * 2 + 1]! * ROWS)
     for (let t = 0; t < indices.length; t += 3) { const c = cell(indices[t]!); expect(c).toBeLessThan(CELLS.length); if (cell(indices[t + 1]!) !== c || cell(indices[t + 2]!) !== c) expect.fail(`${kind} ${fine}: a triangle crosses pictures`) }
   }
 })

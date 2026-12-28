@@ -5,9 +5,9 @@ import type { Crown, Limb, TreeBuffer } from './foliage.ts'
 import { treeModel } from './treeGeometry.ts'
 
 /** Pictures of leaves and bark on one sheet, four in a row. The page paints them, see app/leaves.ts. */
-export const CELLS = ['round', 'oak', 'small', 'long', 'spruce', 'needles', 'oval', 'narrow', 'blossom', 'palm', 'vine', 'grass', 'flowers', 'bark', 'birch', 'plain'] as const
+export const CELLS = ['round', 'oak', 'small', 'long', 'spruce', 'needles', 'oval', 'narrow', 'blossom', 'palm', 'vine', 'grass', 'flowers', 'bark', 'birch', 'plain', 'tall', 'fern', 'herb', 'wild'] as const
 export type Cell = (typeof CELLS)[number]
-export const ACROSS = 4
+export const ACROSS = 4, ROWS = Math.ceil(CELLS.length / ACROSS)
 /** Empty rim of a picture, so that small copies of the sheet do not run into each other. */
 const RIM = 0.03
 
@@ -26,7 +26,7 @@ class Leafy extends MeshBuffer {
   /** A point of a picture on the sheet. */
   private uv(cell: Cell, u: number, v: number): readonly [number, number] {
     const i = CELLS.indexOf(cell), t = (x: number) => RIM + x * (1 - 2 * RIM)
-    return [((i % ACROSS) + t(u)) / ACROSS, (Math.floor(i / ACROSS) + 1 - t(v)) / ACROSS]
+    return [((i % ACROSS) + t(u)) / ACROSS, (Math.floor(i / ACROSS) + 1 - t(v)) / ROWS]
   }
 
   /** A flat picture that grows from `foot` along `up`; lit as if it were a part of something round with the normals `lit`. */
