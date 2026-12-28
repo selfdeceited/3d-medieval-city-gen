@@ -15,6 +15,8 @@ export class Brush {
   private readonly sink: MeshSink
   private readonly home: Pt
   constructor(sink: MeshSink, home: Pt) { this.sink = sink; this.home = home }
+  /** The same building with a material that the masonry of the city does not replace. */
+  pure(m: MaterialId): Brush { return new Brush(this.sink.swap(m, m), this.home) }
   base(m: MaterialId): MeshBuffer { return (this.bases[m] ??= this.sink.get(m, 'base', this.home)) }
   detail(m: MaterialId): MeshBuffer { return (this.details[m] ??= this.sink.get(m, 'detail', this.home)) }
 }

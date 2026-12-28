@@ -18,7 +18,7 @@ export type Rampart = 'stone' | 'brick' | 'logs' | 'palisade'
 export type TemplePlan = 'twin' | 'west' | 'crossing' | 'hall'
 /** Forms of a castle: a square tower, a round one, ranges around a yard, or a ring of walls within the other. */
 export type CastlePlan = 'keep' | 'donjon' | 'court' | 'shell'
-export type Temple = 'gothic' | 'domed' | 'minarets' | 'tented' | 'stave' | 'pagoda'
+export type Temple = 'gothic' | 'domed' | 'minarets' | 'tented' | 'whitestone' | 'whitecathedral' | 'stave' | 'pagoda'
 export type TowerRoof = 'cone' | 'spire' | 'dome' | 'pagoda' | 'open'
 export type Flora = 'mixed' | 'palms' | 'cypress' | 'bare' | 'taiga' | 'pines' | 'blossom'
 /** Which things stand in the streets besides the usual ones. */
@@ -229,11 +229,13 @@ export const CHOICES = {
   masonry: [['stone', tr('Stone')], ['brick', tr('Brick')], ['plaster', tr('Whitewashed plaster')], ['logs', tr('Logs')]],
   cathedral: [['auto', tr('Every city its own')], ['twin', tr('Two towers')], ['west', tr('One tower')], ['crossing', tr('High middle')], ['hall', tr('One volume')]],
   castle: [['auto', tr('Every city its own')], ['keep', tr('Square tower')], ['donjon', tr('Round tower')], ['court', tr('Palace around a court')], ['shell', tr('Double walls')]],
-  temple: [['gothic', tr('Gothic')], ['domed', tr('Domed with a bell tower')], ['minarets', tr('Domed with minarets')], ['tented', tr('Tent-roofed')], ['stave', tr('Stave churches')], ['pagoda', tr('Pagodas')]],
+  temple: [['gothic', tr('Gothic')], ['domed', tr('Domed with a bell tower')], ['minarets', tr('Domed with minarets')], ['tented', tr('Tent-roofed')], ['whitestone', tr('White stone with onion domes')], ['whitecathedral', tr('White-stone cathedral, tent-roofed churches')], ['stave', tr('Stave churches')], ['pagoda', tr('Pagodas')]],
   flora: [['mixed', tr('Usual##trees')], ['palms', tr('Palms')], ['cypress', tr('Cypresses')], ['bare', tr('Bare')], ['taiga', tr('Birches and spruces')], ['pines', tr('Conifers')], ['blossom', tr('Cherries and bamboo')]],
   goods: [['common', tr('Usual##objects')], ['desert', tr('Desert')], ['islands', tr('Islands')], ['port', tr('Port')], ['gothic', tr('Gothic##style')], ['wooden', tr('Wooden city')], ['fjord', tr('Fjord')], ['mountain', tr('Mountains')], ['east', tr('Far East')]],
   flavour: [['elven', tr('Elven')], ['dwarven', tr('Dwarven')], ['arcane', tr('City of mages')]],
 } as const
+/** What one temple can be; a cathedral alone among wooden churches is a matter of the whole city. */
+export const TEMPLE_STYLES = CHOICES.temple.filter(([k]) => k !== 'whitecathedral')
 
 /** What each paving looks like when nobody chose a colour. */
 export const NATURAL: Record<Paving, string> = { cobble: '#a0958a', setts: '#a8a196', flags: '#c9bfa9', brick: '#b4694b', gravel: '#b3a78f', earth: '#a5835a' }

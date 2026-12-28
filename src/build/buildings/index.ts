@@ -37,7 +37,7 @@ export function buildBuildings(city: City, ground: Ground, options: StyleOptions
     if (h.gone || (only && !only(h.id))) continue
     const kind = kinds[h.id] ?? h.role, brush = new Brush(isLandmark(kind) ? grand : sink, h.centre), edit = edits.houses[h.id], own = edit?.model ? thing(ownKind(edit.model)).model : undefined
     if (own) { facts.set(h.id, drawModelHouse(h, ground, own, brush, kind)); continue }
-    facts.set(h.id, isLandmark(kind) ? drawLandmark(h, ground, landmarkStyle(options, degreeOf(h), city), brush, kind, edit) : drawHouse(h, ground, h.poor ? shack() : styleOf(h.district), brush, kind, edit, room))
+    facts.set(h.id, isLandmark(kind) ? drawLandmark(h, ground, landmarkStyle(edit?.style ? { ...options, landmarks: { ...options.landmarks, temple: edit.style } } : options, degreeOf(h), city), brush, kind, edit) : drawHouse(h, ground, h.poor ? shack() : styleOf(h.district), brush, kind, edit, room))
   }
   return facts
 }

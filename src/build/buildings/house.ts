@@ -5,7 +5,7 @@ import { add, cross, dist, dot, lerp, outward, scale, sub, unit, type Pt, type R
 import type { Ground } from '../../core/ground.ts'
 import { mix, rgb, shade, type MaterialId, type Rgb, type V3 } from '../../core/mesh.ts'
 import type { HouseEdit, WallKind } from '../../core/edits.ts'
-import type { Gables, Openings, RoofCover, RoofType, StyleOptions, TemplePlan, CastlePlan } from '../../core/options.ts'
+import type { Gables, Openings, RoofCover, RoofType, StyleOptions, Temple, TemplePlan, CastlePlan } from '../../core/options.ts'
 import { Rng } from '../../core/random.ts'
 import type { Kind } from '../../core/trades.ts'
 import { STRAW } from '../../core/wards.ts'
@@ -90,7 +90,7 @@ export function entrance(ring: Ring, entry: Doorway | null, ground: Ground, room
 }
 
 /** What the interface shows about a finished building. */
-export interface HouseFact { kind: Kind; /** Form of a church or a castle. */ temple?: TemplePlan; castle?: CastlePlan; floors: number; walls: WallKind; roof: RoofType; cover: RoofCover; openings?: Openings; gables?: Gables; fantasy?: number; wallColour: string; roofColour: string; smoke?: V3; /** Of big buildings only. */ door?: Door; /** Height of the paved ward of a castle. */ deck?: number; /** An own model stands here; `tight` when the plot is too small for it. */ model?: { id: string; title: string; scale: number; tight: boolean } }
+export interface HouseFact { kind: Kind; /** Form of a church or a castle. */ temple?: TemplePlan; style?: Temple; castle?: CastlePlan; floors: number; walls: WallKind; roof: RoofType; cover: RoofCover; openings?: Openings; gables?: Gables; fantasy?: number; wallColour: string; roofColour: string; smoke?: V3; /** Of big buildings only. */ door?: Door; /** Height of the paved ward of a castle. */ deck?: number; /** An own model stands here; `tight` when the plot is too small for it. */ model?: { id: string; title: string; scale: number; tight: boolean } }
 
 export const hex = (c: Rgb): string => '#' + c.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('')
 

@@ -189,6 +189,8 @@ Cogs, carracks and galleys stand at the jetties, the quay and in the roadstead. 
 
 There are twelve styles (half-timbered, southern coast, northern land, stone capital, desert city, white islands, brick port, dark gothic, wooden city, northern fjord, mountain city, Far East) and settings for houses, roofs, facades, the castle and temples, walls, trees and colours. The “Shuffle” button changes the houses but not the plan.
 
+Temples have a style of their own under “Castle and temples”. In the wooden city two of them fit well: “White stone with onion domes” turns every church into white stone, and “White-stone cathedral, tent-roofed churches” leaves the parish churches of logs. The castle and the walls stay of logs either way. The card of a church has “Temple style” for this one building.
+
 ### Fantasy
 
 An elven city, a dwarven one or a city of mages on top of any style. The degree goes from 0 to 100%: first colours, then houses and towers, and finally wonders. A district and a building can have their own degree.

@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { GREENS } from '../core/city.ts'
 import { HALL_FORMS } from '../core/halls.ts'
 import { CHARGES, DIVISIONS, TINCTURES } from '../core/arms.ts'
-import { CHOICES, PRESETS } from '../core/options.ts'
+import { CHOICES, PRESETS, TEMPLE_STYLES } from '../core/options.ts'
 import { MOST_PARTS, SHAPE_NAMES, SKINS } from '../core/models.ts'
 import { THING_KINDS } from '../core/things.ts'
 import { GROUP_TITLES, KINDS } from '../core/trades.ts'
@@ -96,7 +96,7 @@ export const districtSet = z.strictObject({
   workshops: z.number().min(0).max(0.6), shops: z.number().min(0).max(0.6), things: z.number().min(0).max(2).describe('Multiplies things in the streets'),
 })
 export const houseSet = z.strictObject({
-  kind: keys(KINDS), floors: z.int().min(1).max(8), walls: one(CHOICES.walls), roof: one(CHOICES.roof), cover: one(CHOICES.cover), openings: one(CHOICES.openings), gables: one(CHOICES.gables), temple: told(CHOICES.cathedral.slice(1), 'Form of a church or a cathedral'), castle: told(CHOICES.castle.slice(1), 'Form of a castle'), fantasy: share, wallColour: colour, roofColour: colour,
+  kind: keys(KINDS), floors: z.int().min(1).max(8), walls: one(CHOICES.walls), roof: one(CHOICES.roof), cover: one(CHOICES.cover), openings: one(CHOICES.openings), gables: one(CHOICES.gables), temple: told(CHOICES.cathedral.slice(1), 'Form of a church or a cathedral'), style: told(TEMPLE_STYLES, 'Style of this temple instead of the one of the city'), castle: told(CHOICES.castle.slice(1), 'Form of a castle'), fantasy: share, wallColour: colour, roofColour: colour,
   model: z.string().describe('Number of an own model that stands on this plot instead of the house, its front to the street; its size is fitted to the plot. null gives the house back'),
 })
 /** Every field may be left out, and null gives the value back to the level above. */

@@ -17,7 +17,7 @@ const ROOFS = Object.fromEntries(CHOICES.roof) as Record<RoofType, string>
 
 function HousePage({ card, plot, fact }: { card: Card; plot: Plot; fact: HouseFact }) {
   const { hand } = useCity(), edit = card.houseEdit, { model: built } = fact, kind = edit.kind ?? fact.kind, grand = isLandmark(kind), models = card.source.models(), castle = plot.role === 'castle'
-  const shown = HOUSE.filter(({ path: p }) => p === 'kind' || (!built && (p === 'temple' ? fact.temple : p === 'castle' ? fact.castle : !grand || GRAND.has(p))))
+  const shown = HOUSE.filter(({ path: p }) => p === 'kind' || (!built && (p === 'temple' || p === 'style' ? fact.temple : p === 'castle' ? fact.castle : !grand || GRAND.has(p))))
   const note = built ? (built.tight ? tr('The plot is too small for this model, it sticks out over the edges.') : tr('Scaled to fit the plot: {0}%.', Math.round(built.scale * 100)))
     : !grand && edit.roof && edit.roof !== fact.roof && fact.kind === kind ? tr('{0} roof does not fit this outline, so it was built {1}.', ROOFS[edit.roof], low(ROOFS[fact.roof])) : ''
   const [first, ...rest] = shown.map(c => <Row key={c.path} c={c} value={({ ...fact, ...edit } as Record<string, unknown>)[c.path]} changed={c.path in edit} onSet={(k, v) => card.set('houses', k, v)} onClear={k => card.set('houses', k, undefined)} />)

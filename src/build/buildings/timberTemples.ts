@@ -23,11 +23,12 @@ export function tier(site: Site, t: Tier): Roof {
 }
 
 const inside = (ring: Ring, p: Pt): number => ring.reduce((m, a, i) => Math.min(m, cross(unit(sub(ring[(i + 1) % ring.length]!, a)), sub(p, a))), Infinity)
-const free = (site: Site) => (i: number) => site.clear[i]! > 0.9
+export const free = (site: Site) => (i: number) => site.clear[i]! > 0.9
 /** Overhang that no neighbour is in the way of. */
-const reach = (site: Site, wish: number) => site.clear.reduce((m, c) => (c > 0.9 ? Math.min(m, Math.max(0.35, c * 0.42)) : m), wish)
+export const reach = (site: Site, wish: number) => site.clear.reduce((m, c) => (c > 0.9 ? Math.min(m, Math.max(0.35, c * 0.42)) : m), wish)
 
-function cross3(site: Site, at: Pt, z: number, h: number): void {
+/** A cross with two bars on the top of a head. */
+export function cross3(site: Site, at: Pt, z: number, h: number): void {
   const m = site.brush.detail('metal'), c = site.s.metal, w = h * 0.07
   m.box(at, [1, 0], w, w, z - 0.3, z + h, c)
   m.box(at, [1, 0], h * 0.5, w, z + h * 0.62, z + h * 0.7, c, { top: true, bottom: true }); m.box(at, [1, 0], h * 0.26, w, z + h * 0.8, z + h * 0.86, c, { top: true, bottom: true })

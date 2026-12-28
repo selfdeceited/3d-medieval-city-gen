@@ -725,6 +725,12 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 538. **The walls for Foundry take a palisade from its line, not from its model.** Its logs are 30 cm thick, and the cut through the models drops everything thinner than 40 cm as planks.
 539. **More than five choices with icons stand in rows of three.** Six kinds of land did not fit into one row of the panel, and their words ran over each other.
 540. **A place on the plan has the icon of its kind of land.** A tree on an army camp said nothing.
+541. **White-stone churches are a style of temples, not a new city style.** So they fit any city, and old projects with wooden churches look as before. The “Wooden city” still starts with tent-roofed churches of logs.
+542. **There is a mixed choice: a white cathedral among wooden churches.** That is how most old Russian towns looked, and it is the best picture of the three.
+543. **A church can have a style of its own.** The mixed choice is left out there, as it says nothing about one building.
+544. **White stone does not follow the masonry of the city.** In a city of logs the masonry of all big buildings is swapped for logs, and these churches take the real stone past that swap. Town halls and towers behave as in a city with tent-roofed churches.
+545. **The four shapes stay the same:** one tower is a bell tower with a tent, the high middle is gables upon gables or a stone tent, one volume has a wall for bells, two towers are round stair towers. The colours of the domes come from the number of the building, and a roof colour from the card paints all its domes.
+546. **The cube takes the largest rectangle of the plot.** On a crooked plot a low gallery fills the rest, on a straight one the church stands free on a paved platform.
 
 ## Measurements of the base version
 

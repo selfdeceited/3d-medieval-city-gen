@@ -16,6 +16,7 @@ import { crystal } from '../environment/glow.ts'
 import { vault } from '../environment/frame.ts'
 import { castle } from './castles.ts'
 import { domedTemple } from './temples.ts'
+import { whiteTemple } from './whiteTemples.ts'
 import { pagodaTemple, staveTemple, tentedTemple } from './timberTemples.ts'
 import { drawRidge } from './timber.ts'
 import { bend, makeRoof, roofHeight, type Roof, type RoofSpec } from './roof.ts'
@@ -24,6 +25,10 @@ import { drawGables, drawParapet, drawRoof, profileAt, TUCK, type RoofLook } fro
 
 export interface LandmarkStyle { stone: Rgb; roof: Rgb; cover: MaterialId; scale: number; wood: Rgb; windows: boolean; seed: number; rubble: Rgb
   temple: Temple
+  /** Which temples are of white stone with onion domes. The rest of the city is as with tent-roofed ones. */
+  white: 'none' | 'great' | 'all'
+  /** Their walls. */
+  lime: Rgb
   /** Form of all pointed roofs. */
   tops: 'cone' | 'swept' | 'stepped' | 'dome' | 'pagoda'
   /** Built of wood: roofs are shingled. */
@@ -51,10 +56,13 @@ export interface LandmarkStyle { stone: Rgb; roof: Rgb; cover: MaterialId; scale
 /** Reddish roofs are clay, the rest slate. */
 export const coverFor = (roof: Rgb, wooden: boolean): MaterialId => (wooden ? 'shingle' : roof[0] > roof[2] * 1.35 ? 'tile' : 'slate')
 
+/** Limewashed stone. */
+const LIME: Rgb = [238, 233, 220]
+
 export function landmarkStyle(o: StyleOptions, degree = 0, city?: Parameters<typeof armsOf>[0]): LandmarkStyle {
-  const { kind } = o.fantasy, { temple } = o.landmarks, wooden = o.landmarks.masonry === 'logs' || temple === 'stave', look = LOOKS[kind], much = degree * 0.8, roof = mix(rgb(o.landmarks.roofColour), rgb(look.roof), much), stone = mix(rgb(o.landmarks.stoneColour), rgb(look.stone), much)
+  const { kind } = o.fantasy, chosen = o.landmarks.temple, white = chosen === 'whitestone' ? 'all' as const : chosen === 'whitecathedral' ? 'great' as const : 'none' as const, temple = white === 'none' ? chosen : 'tented', wooden = o.landmarks.masonry === 'logs' || temple === 'stave', look = LOOKS[kind], much = degree * 0.8, roof = mix(rgb(o.landmarks.roofColour), rgb(look.roof), much), stone = mix(rgb(o.landmarks.stoneColour), rgb(look.stone), much)
   return {
-    temple, wooden, stockade: o.landmarks.masonry === 'logs', flavour: kind, degree, light: degree > 0 ? rgb(look.light) : null, metal: degree > 0 ? rgb(look.metal) : [214, 176, 88],
+    temple, white, lime: mix(o.landmarks.masonry === 'logs' ? LIME : mix(rgb(o.landmarks.stoneColour), LIME, 0.75), rgb(look.stone), much), wooden, stockade: o.landmarks.masonry === 'logs', flavour: kind, degree, light: degree > 0 ? rgb(look.light) : null, metal: degree > 0 ? rgb(look.metal) : [214, 176, 88],
     tops: kind === 'elven' && degree > 0.25 || kind === 'arcane' && degree > 0.5 ? 'swept' : kind === 'dwarven' && degree > 0.45 ? 'stepped' : temple === 'pagoda' ? 'pagoda' : temple === 'domed' || temple === 'minarets' ? 'dome' : 'cone',
     stone, rubble: shade(stone, 0.88), roof, scale: o.landmarks.heightScale * (kind === 'elven' ? 1 + 0.25 * grown(degree, 0.3, 1) : 1),
     flat: o.buildings.roofs.flat > 0.5, pitch: o.buildings.roofPitch < 36 ? Math.max(0.45, Math.tan((o.buildings.roofPitch * Math.PI) / 180) / Math.tan(Math.PI / 4.6)) : 1,
@@ -66,13 +74,18 @@ export function landmarkStyle(o: StyleOptions, degree = 0, city?: Parameters<typ
 export interface Site { grand: boolean; kind: Flavour; ring: Ring; clear: number[]; floor: number; low: number; ground: Ground; rng: Rng; s: LandmarkStyle; brush: Brush }
 
 export function drawLandmark(h: Building, ground: Ground, base: LandmarkStyle, brush: Brush, kind: Exclude<BuildingRole, 'house'>, edit: HouseEdit = {}): HouseFact {
-  const stone = edit.wallColour ? rgb(edit.wallColour) : base.stone, roof = edit.roofColour ? rgb(edit.roofColour) : base.roof
+  const white = kind !== 'castle' && (base.white === 'all' || (base.white === 'great' && kind === 'cathedral')), stone = edit.wallColour ? rgb(edit.wallColour) : white ? base.lime : base.stone, roof = edit.roofColour ? rgb(edit.roofColour) : base.roof
   const s: LandmarkStyle = { ...base, stone, roof, rubble: shade(stone, 0.88), cover: roof === base.roof ? base.cover : coverFor(roof, base.wooden) }, temple = edit.temple ?? templePlan(s, kind, h.id), fort = edit.castle ?? castlePlan(s)
   const { ring, edges } = tidy(h.ring, h.edges), { min, max } = ground.range(ring)
   const site: Site = { grand: kind !== 'church', kind: s.flavour, ring, clear: edges.map(e => e.clearance), floor: max + 0.5, low: min - 0.6, ground, rng: new Rng(s.seed, h.id, 20), s, brush }
   const foot = safeOffset(ring, i => (site.clear[i]! > 0.9 ? 0.25 : 0)) ?? ring
-  brush.base('masonry').prism(foot, site.low, site.floor, shade(s.stone, 0.78), { top: foot !== ring })
-  if (kind === 'castle') castle(site, fort)
+  ;(white ? brush.pure('masonry') : brush).base('masonry').prism(foot, site.low, site.floor, shade(s.stone, 0.78), { top: foot !== ring })
+  if (white) {
+    // Real stone even in a city of logs.
+    const own = brush.pure('masonry')
+    whiteTemple({ ...site, brush: own }, kind === 'cathedral', temple, edit.roofColour ? roof : null)
+    brush.door = own.door
+  } else if (kind === 'castle') castle(site, fort)
   else if (s.temple === 'tented') tentedTemple(site, kind === 'cathedral', temple)
   else if (s.temple === 'stave') staveTemple(site, kind === 'cathedral', temple)
   else if (s.temple === 'pagoda') pagodaTemple(site, kind === 'cathedral', temple)
@@ -80,7 +93,7 @@ export function drawLandmark(h: Building, ground: Ground, base: LandmarkStyle, b
   else if (kind === 'cathedral') cathedral(site, temple)
   else church(site, temple)
   wonder(site)
-  return { kind, floors: 0, walls: s.wooden ? 'logs' : 'stone', roof: 'gable', cover: s.cover as HouseFact['cover'], wallColour: hex(stone), roofColour: hex(roof), fantasy: s.degree, ...(kind === 'castle' ? { castle: fort } : { temple }), ...(brush.door ? { door: brush.door } : {}), ...(brush.deck === null ? {} : { deck: brush.deck }) }
+  return { kind, floors: 0, walls: s.wooden && !white ? 'logs' : 'stone', roof: 'gable', cover: s.cover as HouseFact['cover'], wallColour: hex(stone), roofColour: hex(roof), fantasy: s.degree, ...(kind === 'castle' ? { castle: fort } : { temple, style: white ? 'whitestone' as const : s.temple }), ...(brush.door ? { door: brush.door } : {}), ...(brush.deck === null ? {} : { deck: brush.deck }) }
 }
 
 /** One of a list by weights and a number that stays the same for a town. */

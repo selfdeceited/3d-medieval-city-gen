@@ -1,5 +1,5 @@
 import { tr } from '../../core/lang.ts'
-import { CHOICES } from '../../core/options.ts'
+import { CHOICES, TEMPLE_STYLES } from '../../core/options.ts'
 import { degreeTitle } from '../../core/fantasy.ts'
 import { GROUP_TITLES, KINDS, type Kind, type KindGroup } from '../../core/trades.ts'
 import { WARDS } from '../../core/wards.ts'
@@ -95,6 +95,7 @@ export const HOUSE: readonly Control[] = [
   { kind: 'choice', path: 'roof', label: tr('Roof shape'), items: CHOICES.roof },
   { kind: 'choice', path: 'cover', label: tr('Roof covering'), items: CHOICES.cover },
   { kind: 'choice', path: 'openings', label: tr('Windows and doors'), items: CHOICES.openings }, { kind: 'choice', path: 'gables', label: tr('Gables'), items: CHOICES.gables },
+  { kind: 'choice', path: 'style', label: tr('Temple style'), items: TEMPLE_STYLES },
   { kind: 'choice', path: 'temple', label: tr('Temple shape'), items: CHOICES.cathedral.slice(1) }, { kind: 'choice', path: 'castle', label: tr('Castle shape'), items: CHOICES.castle.slice(1) },
   { kind: 'slider', path: 'fantasy', label: tr('Fantasy strength'), range: [0, 1], step: 0.05, show: degree },
   { kind: 'colours', path: 'wallColour', label: tr('Wall colour') }, { kind: 'colours', path: 'roofColour', label: tr('Roof colour') },
