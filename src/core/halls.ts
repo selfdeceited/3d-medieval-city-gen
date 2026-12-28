@@ -3,7 +3,7 @@ import { add, dist, lerp, scale, sub, unit, type Pt, type Ring } from './geom.ts
 
 /** Ready looks of a building of the plan that has no model of its own. */
 export const HALL_FORMS = [
-  ['palace', tr('Palace with a forecourt')], ['court', tr('Palace with an inner court')], ['great', tr('Great hall')], ['townhall', tr('Town hall with a tower')], ['manor', tr('Manor')], ['inn', tr('Inn')], ['barracks', tr('Barracks with a parade yard')], ['arsenal', tr('Arsenal')], ['market', tr('Covered market')], ['guild', tr('Guild hall')], ['customs', tr('Customs house')], ['granary', tr('Granary')], ['keep', tr('Fortress##building')], ['temple', tr('Temple')], ['abbey', tr('Monastery with a cloister and a garden')], ['leper', tr('Leper house with a chapel')], ['none', tr('Empty plot')],
+  ['palace', tr('Palace with a forecourt')], ['court', tr('Palace with an inner court')], ['great', tr('Great hall')], ['townhall', tr('Town hall with a tower')], ['manor', tr('Manor')], ['inn', tr('Inn')], ['barracks', tr('Barracks with a parade yard')], ['arsenal', tr('Arsenal')], ['market', tr('Covered market')], ['guild', tr('Guild hall')], ['customs', tr('Customs house')], ['granary', tr('Granary')], ['keep', tr('Fortress##building')], ['temple', tr('Temple')], ['dome', tr('Domed temple')], ['arena', tr('Arena')], ['abbey', tr('Monastery with a cloister and a garden')], ['leper', tr('Leper house with a chapel')], ['none', tr('Empty plot')],
 ] as const
 export type HallForm = (typeof HALL_FORMS)[number][0]
 /** A building of the plan that the scene draws itself. Its front is between the second and the third corner. */
@@ -30,15 +30,20 @@ export const ABBEY = { least: 46, size: [68, 58] } as const
 export const BARRACKS = { least: 34, size: [50, 46] } as const
 /** And for the cabins and the chapel of a leper house. */
 export const LEPER = { least: 28, size: [36, 38] } as const
+/** A round of seats with sand in the middle; more than about twice as long as wide it is a race track. */
+export const ARENA = { least: 30, size: [96, 116] } as const
+/** A round temple under a great dome. */
+export const DOME = { least: 26, size: [64, 64] } as const
 
 const SIZES: Partial<Record<HallForm, readonly [number, number]>> = { arsenal: [17, 38], market: [18, 32], guild: [16, 22], customs: [18, 24], granary: [15, 32] }
 /** Metres from front to back and from side to side, when nobody says. */
-export const sizeOf = (form?: HallForm | null): readonly [number, number] => (form === 'abbey' ? ABBEY.size : form === 'barracks' ? BARRACKS.size : form === 'leper' ? LEPER.size : SIZES[form ?? 'none'] ?? [24, 32])
-/** The least side of a lot with a yard of its own; 0 for all others. */
-export const leastOf = (form?: HallForm | null): number => (form === 'abbey' ? ABBEY.least : form === 'barracks' ? BARRACKS.least : form === 'leper' ? LEPER.least : 0)
+export const sizeOf = (form?: HallForm | null): readonly [number, number] => (form === 'abbey' ? ABBEY.size : form === 'barracks' ? BARRACKS.size : form === 'leper' ? LEPER.size : form === 'arena' ? ARENA.size : form === 'dome' ? DOME.size : SIZES[form ?? 'none'] ?? [24, 32])
+/** The least side of a lot for a look that needs room; 0 for all others. */
+export const leastOf = (form?: HallForm | null): number => (form === 'abbey' ? ABBEY.least : form === 'barracks' ? BARRACKS.least : form === 'leper' ? LEPER.least : form === 'arena' ? ARENA.least : form === 'dome' ? DOME.least : 0)
 
 /** The first word that fits decides. */
 const WORDS: readonly (readonly [HallForm, RegExp])[] = [
+  ['arena', /(^|[\s«"-])арен[аеуы]|амфитеатр|колизе|ипподром|(^|\s)цирк|стадион|ристалищ|\barena|amphithea|colosseum|coliseum|hippodrom|\bcircus\b|kolosseum|rennbahn|amphithéâtre|colisée|\bcirque\b|anfiteatr|coliseo|coliseu|hipódromo|amfiteatr|koloseum|hipodrom|竞技场|斗兽场|圆形剧场|赛马场|闘技場|円形劇場|競技場|競馬場/], ['dome', /купол|ротонд|пантеон|\bdomed?\b|rotunda|pantheon|kuppel|rotunde|\bdôme\b|rotonde|panthéon|cúpula|panteón|panteão|kopuł|panteon|圆顶|万神殿|ドーム|円蓋|万神殿/],
   ['leper', /лепроз|прокаж|leper|lazar(et|house)|lepros|aussätzig|léproserie|trędowat|麻风|ハンセン|癩/],  ['abbey', /монаст|аббат|обител|лавра|приорат|abbey|monaster|priory|convent|kloster|abtei|abbaye|monastère|mosteiro|klasztor|opactwo|修道院|僧院/], ['inn', /трактир|таверн|постоял|подворь|гостин|корчм|харчевн|\binn\b|tavern|hostel|gasthaus|gasthof|herberge|wirtshaus|auberge|posada|taberna|mesón|estalagem|gospoda|karczma|zajazd|客栈|旅店|酒馆|宿屋|旅籠|酒場/], ['temple', /храм|собор|церк|святили|часовн|temple|cathedral|church|shrine|minster|tempel|kirche|münster|kathedrale|église|cathédrale|iglesia|catedral|templo|igreja|kościół|katedra|świątynia|教堂|神庙|寺|神殿|教会|大聖堂/],
   ['customs', /таможн|мытн|customs|zollhaus|zollamt|douane|aduana|alfândega|urząd celny|海关|税関/], ['granary', /амбар|зернохран|житниц|granary|speicher|kornhaus|grenier|granero|celeiro|spichlerz|粮仓|穀倉/], ['market', /крыт\S* рынок|торговы\S* ряд|market ?hall|covered market|markthalle|halle au|halles|mercado cubierto|mercado coberto|hala targowa|室内市场|屋根付き市場/], ['guild', /гильди|цех|guild|gilde|zunft|guilde|corporation|gremio|guilda|gildia|cech|行会|ギルド/],
   ['townhall', /ратуш|магистрат|town ?hall|rathaus|hôtel de ville|mairie|ayuntamiento|câmara municipal|prefeitura|ratusz|市政厅|市庁舎/], ['great', /(^|\s)зал(\s|$)|сенат|great hall|senate|große halle|grande salle|gran salón|grande salão|wielka sala|大厅|大広間/], ['barracks', /казарм|гарнизон|barrack|garrison|kaserne|caserne|cuartel|quartel|koszary|兵营|兵舎/], ['arsenal', /арсенал|оружейн|arsenal|armou?ry|zeughaus|armurerie|armería|zbrojownia|军械库|武器庫/], ['keep', /крепост|цитадел|замок|бастион|castle|fortress|citadel|\bkeep\b|festung|burg|forteresse|citadelle|château fort|fortaleza|castillo|castelo|twierdza|zamek|堡垒|城堡|要塞|城塞/],
@@ -53,12 +58,14 @@ export function formOf({ name = '', size: [deep, wide], form }: { name?: string;
   if (said === 'abbey') return small < ABBEY.least ? 'temple' : said
   if (said === 'leper') return small < LEPER.least ? 'temple' : said
   if (said === 'barracks') return small < BARRACKS.least ? 'arsenal' : said
+  if (said === 'dome') return small < DOME.least ? 'temple' : said
+  if (said === 'arena') return small < ARENA.least ? 'great' : said
   if (form) return form
   if (said === 'palace') return small < 24 ? 'manor' : small >= 40 && seed % 3 === 1 ? 'court' : 'palace'
   if (said) return said
   return small >= 34 ? 'palace' : small >= 26 ? 'townhall' : name && small <= 18 ? 'inn' : 'manor'
 }
-const YARDED: ReadonlySet<HallForm> = new Set(['abbey', 'barracks', 'leper'])
+const YARDED: ReadonlySet<HallForm> = new Set(['abbey', 'barracks', 'leper', 'arena'])
 /** A building with a yard and a garden of its own behind a wall: the plan paves nothing around it, and it may stand outside the town. */
 export const isPrecinct = (h: { name?: string; size: readonly [number, number]; form?: HallForm; model?: string }): boolean => !h.model && YARDED.has(formOf(h, 0))
 export const isAbbey = (h: { name?: string; size: readonly [number, number]; form?: HallForm; model?: string }): boolean => !h.model && formOf(h, 0) === 'abbey'

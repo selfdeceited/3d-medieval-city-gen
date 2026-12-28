@@ -710,6 +710,13 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 
 525. **A main street of the brief that runs on to an own suburb or a village is not cut at the gate.** Only its loose end behind the houses goes away, and only up to a road that goes on from it. Before, the eastern suburb of the traced Nilfgaard had no road to its gate.
 
+526. **The arena is one form with a rule of proportion.** A lot more than 1.9 times as long as wide becomes a race track with a wall in the middle, everything else an oval amphitheatre. A separate kind would only repeat the same settings.
+527. **An arena has two open passages, at the front and at the back.** One can walk through it, and Foundry gets walls with real openings. The seats go on over the passage where there is room to walk under them.
+528. **An arena stands on its own land, like a monastery.** It may be outside the walls, and a road comes to its gate. Where it takes a bite out of the edge of the town, a tongue narrower than 40 m beside it is given up, or the wall would run around it in a hook.
+529. **Arenas and domed temples do not appear by themselves.** Few medieval towns had them, so they come only by hand, by name or from the chat. A building that is already called “Amphitheatre” in a draft and is at least 30 m wide now becomes an arena.
+530. **A building can be 300 m long.** The Dragonpit of King's Landing measures about 230 × 190 m on its map.
+531. **The domed temple has seven towers.** So does the Great Sept on the map, and an odd number leaves the middle of the front free for the porch.
+
 ## Measurements of the base version
 
 Ashhill, 3780 buildings, 1920×1080, RTX 3050 Ti: 104 frames per second median, 36 in the worst 5%. A change of a setting is visible after 1.1-1.7 s, the longest interface pause is about 0.2 s. The frame rate on integrated graphics was not measured.

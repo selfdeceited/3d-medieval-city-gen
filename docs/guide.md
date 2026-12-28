@@ -153,9 +153,11 @@ Cogs, carracks and galleys stand at the jetties, the quay and in the roadstead. 
 
 ## Big buildings and what a city gets by itself
 
-**Palaces and other big buildings.** There are sixteen ready kinds: palace with a forecourt, palace with an inner court, great hall, town hall, manor, inn, fortress, temple, monastery, barracks, arsenal, covered market, guild hall, customs house, granary, leper house. The kind is chosen by itself from the name and size, or by hand on the plans page; neighbouring buildings differ in towers, roofs and stone.
+**Palaces and other big buildings.** There are eighteen ready kinds: palace with a forecourt, palace with an inner court, great hall, town hall, manor, inn, fortress, temple, monastery, barracks, arsenal, covered market, guild hall, customs house, granary, leper house, domed temple, arena. A building can be up to 300 m long. The kind is chosen by itself from the name and size, or by hand on the plans page; neighbouring buildings differ in towers, roofs and stone.
 
 **Monasteries.** A church, a yard with a covered gallery, wings, a gate, vegetable beds, an orchard and a fence. A city of 5,000 inhabitants or more gets a monastery by itself, from 15,000 two. You can move it, remove it or put it outside the city, and the road to its gate is laid by itself.
+
+**Arena and domed temple.** The “Arena” button of the “Buildings” group puts up rows of seats around a floor of sand, with two passages you can walk through, a seat for the lord of the city and flags in the colours of its arms. When it is about twice as long as wide, it is a race track with a wall and turning posts in the middle. It can stand in the city or outside the walls. A domed temple is round, with seven towers and a porch. Neither appears by itself: they are put on the plans page or by words.
 
 **Moats, barracks and arsenal.** Moats by the walls and around the castle are dug into the ground: with water and dams on level ground, dry on a slope, with drawbridges at the gates. Barracks stand around a parade ground, and there are cannons in front of the arsenal. A new city gets them by itself according to its size; on the plans page moats can be chosen or removed.
 

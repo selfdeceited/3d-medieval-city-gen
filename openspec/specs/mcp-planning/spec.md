@@ -160,3 +160,10 @@ The chat SHALL be able to set the fields `suburbs` and `villages` in the conditi
 #### Scenario: A map with villages
 - **WHEN** a city is made from a map that shows villages with names
 - **THEN** they stand in the plan under these names
+
+### Requirement: Arena in the conditions of the chat
+The chat SHALL be able to put buildings with the looks `arena` and `dome`, up to 300 m long.
+
+#### Scenario: A race track on request
+- **WHEN** the chat adds a building with the look `arena` and the size 90 × 240 m
+- **THEN** a race track appears on the plan

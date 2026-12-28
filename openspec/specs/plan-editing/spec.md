@@ -329,3 +329,10 @@ On the plan page one SHALL be able to draw a suburb by points and to place a vil
 #### Scenario: More houses in a village
 - **WHEN** the number of houses of a village is raised
 - **THEN** the village grows along its road, and the city does not change
+
+### Requirement: Buttons of an arena and a domed temple
+Among the buildings there SHALL be buttons for an arena and a domed temple. Each SHALL get a lot of a fitting size, and the plan SHALL show its round outline.
+
+#### Scenario: Put an arena
+- **WHEN** a person presses the arena button and then a place on the plan
+- **THEN** an arena of 96 × 116 m appears there

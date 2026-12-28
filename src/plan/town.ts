@@ -226,10 +226,11 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
   return { stages, axis: along, castle, market, squares, halls: own.halls, walls, towers, gates, waters, rings, owner: today, suburbs: outside && !brief.suburbs ? suburbs(site, withCastle, gates, roads, target - solid(withCastle)).map(shape => ({ shape })) : [] }
 }
 
-/** A monastery is either wholly inside the town, with a street along its wall, or wholly outside. */
+/** A monastery is either wholly inside the town, with a street along its wall, or wholly outside. Beside an arena no narrow tongue of the town stays behind. */
 function aroundPrecincts(town: Shape, rings: readonly Ring[], firm: Shape): Shape {
   let out = town
-  for (const r of rings) { const share = areaOf(common([r], out)) / areaOf([r]); if (share > 0.5) out = pieces(join(out, common(grow([r], 16), firm))).map(p => p[0]!); else if (areaOf(common(grow([r], 14), out)) > 1) out = pieces(cut(out, grow([r], 14))).sort((a, b) => areaOf(b) - areaOf(a)).filter((p, i) => !i || areaOf(p) > 2500).map(p => p[0]!) }
+  const clear = (s: Shape, r: Ring): Shape => (areaOf([r]) < 9000 ? s : cut(s, common(cut(s, grow(grow(s, -20), 20.5)), grow([r], 60))))
+  for (const r of rings) { const share = areaOf(common([r], out)) / areaOf([r]); if (share > 0.5) out = pieces(join(out, common(grow([r], 16), firm))).map(p => p[0]!); else if (areaOf(common(grow([r], 14), out)) > 1) out = pieces(clear(cut(out, grow([r], 14)), r)).sort((a, b) => areaOf(b) - areaOf(a)).filter((p, i) => !i || areaOf(p) > 2500).map(p => p[0]!) }
   return out
 }
 

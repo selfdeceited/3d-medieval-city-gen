@@ -12,6 +12,7 @@ import { drawAbbey } from './abbey.ts'
 import { drawLeper } from './leper.ts'
 import { drawArsenal, drawBarracks } from './military.ts'
 import { drawCustoms, drawGranary, drawGuild, drawMarket } from './commerce.ts'
+import { drawArena, drawDome } from './round.ts'
 import { block, Brush, facade, panel, plan as spot, type Facade } from './brush.ts'
 import { turret } from './castles.ts'
 import { crestLine, drawCornerTurret, drawCrest, drawCupola } from './details.ts'
@@ -45,11 +46,13 @@ export function drawHall({ ring, form, seed }: HallShape, city: City, ground: Gr
   const rng = new Rng(o.seed, IDS + seed, 20), plain = o.landmarks.masonry !== 'stone' || base.degree > 0.3, face = plain ? null : FACES[seed % FACES.length]!, top = plain ? null : ROOFS[(seed >> 1) % ROOFS.length]!
   const stone = face ? mix(base.stone, face, 0.6) : base.stone, roof = top ? mix(base.roof, top, 0.7) : base.roof
   const s: LandmarkStyle = { ...base, stone, roof, rubble: shade(stone, 0.88), cover: top ? coverFor(roof, base.wooden) : base.cover }, { min, max } = ground.range(ring)
-  const site: Site = { grand: true, kind: s.flavour, ring, clear: ring.map(() => 12), floor: max + (form === 'abbey' || form === 'barracks' || form === 'leper' ? 0.35 : form === 'arsenal' || form === 'granary' ? 0.25 : form === 'market' || form === 'customs' || form === 'guild' ? 0.4 : 0.7), low: min - 0.6, ground, rng, s, brush }
+  const site: Site = { grand: true, kind: s.flavour, ring, clear: ring.map(() => 12), floor: max + (form === 'dome' ? 0.75 : form === 'abbey' || form === 'barracks' || form === 'leper' ? 0.35 : form === 'arsenal' || form === 'granary' ? 0.25 : form === 'market' || form === 'customs' || form === 'guild' ? 0.4 : 0.7), low: min - 0.6, ground, rng, s, brush }
   const house = new Mansion(site, lot, seed)
   if (form === 'abbey') { drawAbbey(site, house, abbeyOf(ring, seed), o, (r, id, front, kind, floors) => { drawHouse(building(seed + 5000 * id, r, front), ground, houseStyle(o, 90), new Brush(sink, lot.at), kind, { floors }) }); return }
   if (form === 'barracks') { drawBarracks(site, house, seed); return }
   if (form === 'leper') { drawLeper(site, leperOf(ring, seed), (r, id, front) => { drawHouse(building(seed + 5000 * id, r, front), ground, houseStyle({ ...o, buildings: { ...o.buildings, minFloors: 1, maxFloors: 1, stone: 0, jetty: 0, turrets: 0 } }, 90, 1), new Brush(sink, lot.at), 'house', { floors: 1 }) }); return }
+  if (form === 'arena') { drawArena(site, seed); return }
+  if (form === 'dome') { drawDome(site, house, lot, seed); wonder(site); return }
   if (form === 'arsenal') { drawArsenal(site, house, lot); return }
   if (form === 'granary') { drawGranary(site, house, lot); return }
   if (form === 'market') { drawMarket(site, lot, seed); return }

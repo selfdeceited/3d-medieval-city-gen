@@ -1,9 +1,10 @@
 import { tr } from '../core/lang.ts'
 import { abbeyOf, type Box } from '../core/abbey.ts'
+import { arenaOf, halvesOf, rimOf } from '../core/arena.ts'
 import { barracksOf } from '../core/barracks.ts'
 import { leperOf } from '../core/leper.ts'
 import { Pit } from '../core/quarry.ts'
-import { formOf, hallSeed, isPrecinct } from '../core/halls.ts'
+import { formOf, hallSeed, isPrecinct, Lot } from '../core/halls.ts'
 import { spotOn } from './spans.ts'
 import type { GreenKind } from '../core/city.ts'
 import { add, bounds, centroid, lineDistance, nearestOf, pointInRing, scale, sub, unit, type Pt } from '../core/geom.ts'
@@ -160,6 +161,16 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
     const b = barracksOf(h.ring, hallSeed(p.brief.seed, h.wish))
     path(move(h.ring, true), `fill="#e0d3ac" stroke="#26222b" stroke-width="${f(thick * 0.35)}" class="hall barracks"`)
     path(move(b.wings.map(([u, v]) => b.lot.p(u, v)), true) + move(b.lot.box(...b.gate), true), 'fill="#5a4a63" stroke="#26222b" stroke-width="1"')
+  } else if (formOf(h, h.wish) === 'arena' && !h.model) {
+    const a = arenaOf(h.ring), lines = [0.25, 0.5, 0.75].flatMap(k => halvesOf(a, a.deep * k)).map(l => move(l.map(([u, v]) => a.lot.p(u, v)))).join('')
+    path(move(rimOf(a, -0.5), true), `fill="#e0d3ac" stroke="#26222b" stroke-width="${f(thick * 0.35)}" class="hall arena"`)
+    path(halvesOf(a, 0).map((l, i) => move([...l, ...[...halvesOf(a, a.deep)[i]!].reverse()].map(([u, v]) => a.lot.p(u, v)), true)).join(''), 'fill="#5a4a63" stroke="#26222b" stroke-width="1"')
+    path(lines, 'fill="none" stroke="#8b7a94" stroke-width="1.2"')
+    if (a.spine) path(move(a.spine.map(([u, v]) => a.lot.p(u, v))), 'fill="none" stroke="#5a4a63" stroke-width="4.4"')
+  } else if (formOf(h, h.wish) === 'dome' && !h.model) {
+    const l = new Lot(h.ring), r = Math.min(l.D, l.W) - 0.6
+    path(move(discOf(l.at, r), true), `fill="#5a4a63" stroke="#26222b" stroke-width="${f(thick * 0.25)}" class="hall dome"`)
+    path(move(discOf(l.at, r * 0.47), true) + Array.from({ length: 7 }, (_, i) => { const t = Math.atan2(l.d[1], l.d[0]) + ((i + 0.5) * 2 * Math.PI) / 7; return move(discOf([l.at[0] + Math.cos(t) * r * 0.76, l.at[1] + Math.sin(t) * r * 0.76], r * 0.09), true) }).join(''), 'fill="#83708d" stroke="#26222b" stroke-width="1"')
   } else if (formOf(h, h.wish) === 'leper' && !h.model) {
     const a = leperOf(h.ring, hallSeed(p.brief.seed, h.wish)), rings = (all: readonly Box[]) => all.map(b => move(a.lot.box(...b), true)).join('')
     path(move(h.ring, true), `fill="#c3cf98" stroke="#26222b" stroke-width="${f(thick * 0.3)}" class="hall leper"`)

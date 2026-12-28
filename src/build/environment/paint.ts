@@ -4,6 +4,7 @@ import { mix, rgb, shade, type Rgb } from '../../core/mesh.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import { hash, noise2, Rng } from '../../core/random.ts'
 import { abbeyOf } from '../../core/abbey.ts'
+import { arenaOf, rimOf } from '../../core/arena.ts'
 import { barracksOf } from '../../core/barracks.ts'
 import { leperOf } from '../../core/leper.ts'
 import { freeEnds } from '../../core/streets.ts'
@@ -221,6 +222,15 @@ function abbeys(ctx: Ctx, city: City, lush: Rgb, earth: Rgb, road: Rgb): void {
       const { lot, yard } = barracksOf(h.ring, h.seed), sand = mix(road, [198, 184, 152], 0.45)
       trace(ctx, [h.ring]); ctx.fillStyle = css(mix(earth, road, 0.5)); ctx.fill()
       trace(ctx, [lot.box(yard[0] - 0.5, yard[1] + 1.5, yard[2] - 0.5, yard[3] + 0.5)]); ctx.fillStyle = css(sand); ctx.fill(); soften(ctx, shade(road, 0.9), [[3.2, 0.3], [1.6, 0.4]])
+      continue
+    }
+    if (h.form === 'arena') {
+      const a = arenaOf(h.ring), { lot, gap } = a, sand = mix(road, [214, 192, 146], 0.7)
+      trace(ctx, [rimOf(a, -2.4)]); ctx.fillStyle = css(mix(earth, road, 0.6)); ctx.fill(); soften(ctx, mix(earth, road, 0.6), [[3, 0.3], [1.5, 0.4]])
+      trace(ctx, [rimOf(a, a.deep - 0.6)]); ctx.fillStyle = css(sand); ctx.fill()
+      trace(ctx, [lot.box(-lot.D, lot.D, -gap - 0.3, gap + 0.3)]); ctx.fill()
+      // Where they ran and fought the sand is dark.
+      trace(ctx, [rimOf(a, a.deep + Math.min(6, (Math.min(lot.D, lot.W) - a.deep) * 0.32))]); soften(ctx, shade(sand, 0.86), [[5, 0.25], [2.4, 0.35]])
       continue
     }
     if (h.form === 'leper') {

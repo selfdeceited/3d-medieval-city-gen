@@ -26,7 +26,7 @@ const WORDS: Record<Ward, readonly string[]> = {
 /** They tell of a street and not of a quarter. */
 const OF_STREETS = new Set(['Quiet', 'Long', 'Narrow', 'Slant', 'Old', 'Crooked', 'Stone', 'Scales', 'Far', 'Near'])
 
-const HALLS: Partial<Record<HallForm, string>> = { temple: 'Cathedral', abbey: 'Abbey', townhall: 'Town Hall', barracks: 'Barrack', arsenal: 'Armoury', guild: 'Guild', customs: 'Customs', granary: 'Granary', market: 'Trade', keep: 'Tower' }
+const HALLS: Partial<Record<HallForm, string>> = { temple: 'Cathedral', dome: 'Cathedral', abbey: 'Abbey', townhall: 'Town Hall', barracks: 'Barrack', arsenal: 'Armoury', guild: 'Guild', customs: 'Customs', granary: 'Granary', market: 'Trade', keep: 'Tower' }
 const WINDS = ['East', 'North-east', 'North', 'North-west', 'West', 'South-west', 'South', 'South-east'] as const
 const windOf = (from: Pt, to: Pt): string => WINDS[(Math.round(Math.atan2(to[1] - from[1], to[0] - from[0]) / (Math.PI / 4)) + 8) % 8]!
 const hallsOf = (p: Plan) => p.halls.flatMap(h => { const word = HALLS[formOf(h, h.wish)]; return word ? [{ word, ring: h.ring, at: h.at }] : [] })
