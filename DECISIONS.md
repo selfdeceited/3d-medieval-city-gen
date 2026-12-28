@@ -756,6 +756,11 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 569. **Grass lies in three rings**, with 0.36, 0.78 and 1.75 metres between tufts, up to 160 metres instead of 42. One dense field of that size would take about 800,000 tufts; the rings take 96,000. The next ring grows where the one before gets lower, so no edge shows.
 570. **The shader chooses the plant** by the shade of trees, noise and the way to houses. The shade is a grid of 3 metres that travels with the tufts, so no more pictures are read. Crops keep plain grass only.
 571. **One ring moves in a frame.** Moving two at once took up to 6 ms; now the worst step takes about 3 ms. High graphics on foot went from 13.8 to 14.0 ms for a frame, views of roofs and the whole town did not change.
+572. **A house by its roof line.** `housesAlong` makes outlines from a line and a width: long, bent, or around a yard. A closed line gives two houses, since outlines have no holes, and more than five straight parts are cut in the middle of a part, because the roof is worked out in cubic time.
+573. **Long houses around yards are off by default.** “Long houses around yards” is a share of blocks, 0 at first, so that every address and draft made before gives the same town.
+574. **Houses of one block, one way in.** The passage is on the longest side, 3.6 metres wide and open. A block that is steep (over 13%), under 90 m² of yard, or with a corner sharper than about 50° keeps separate houses.
+575. **Families, not houses.** For the number of people in a house a long one counts as one home for every 95 m².
+576. **More doors only on level ground**, one for 10.5 metres of wall: a stair at each door would block the street. MFCG towns get them on their few long houses too.
 
 ## Measurements of the base version
 

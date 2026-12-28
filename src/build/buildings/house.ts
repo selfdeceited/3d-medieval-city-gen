@@ -218,6 +218,8 @@ export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Bru
   // Nobody buys at a window high above the street.
   const slot = stoop?.way === 'low' ? null : entry?.slot ?? null
   if (door) drawDoor(brush, facade(ring, doorAt), door.x, floor0, stoop!, low, door.width, door.wood, look.frame, plinthColour, look.head)
+  const more = profile.shaft || profile.bareRoof ? [] : furtherDoors(ring, edges, entry, slot, ground, floor0)
+  for (const d of more) { const f = facade(ring, d.edge); drawDoor(brush, f, d.x, floor0, d.stoop, Math.min(floor0, ground.height(...plan(f, d.x, 1))), d.width, door!.wood, look.frame, plinthColour, look.head) }
 
   // A balcony takes the street side of the top floor. Shops keep the first floor free for their signs.
   const bl = rng(STREAM.balcony), balcony = bl.next() < o.balconies && doorAt >= 0 && floors > (use === 'house' ? 1 : 2) && !profile.shaft && edges[doorAt]!.clearance > 3.2
@@ -235,7 +237,7 @@ export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Bru
       if (f.len < 0.7) continue
       const frame = framed && !(stoneBase && k === 0), open: boolean[] = []
       for (let b = 0; b < bays; b++) {
-        const x = (b + 0.5) * w, blocked = k === 0 && i === doorAt && door && Math.abs(x - door.x) < look.width * (look.shutters ? 1 : 0.5) + door.width / 2 + 0.35
+        const x = (b + 0.5) * w, beside = (d: { x: number; width: number }) => Math.abs(x - d.x) < look.width * (look.shutters ? 1 : 0.5) + d.width / 2 + 0.35, blocked = k === 0 && ((i === doorAt && door && beside(door)) || more.some(d => d.edge === i && beside(d)))
         const front = i === doorAt && slot !== null
         const taken = front && (k === 0 ? x + look.width > slot![0] && x - look.width < slot![1] : profile.shaft === true && Math.abs(x - (slot![0] + slot![1]) / 2) < 1 + look.width)
         const has = wr.chance((k ? 0.86 : 0.7) * (profile.windows ?? 1)) && w > 1.75 && !blocked && !taken, lit = wr.chance(0.22), closed = !look.shutters || w > look.width * 2 + 0.45
@@ -245,7 +247,7 @@ export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Bru
         if (has && o.windows && veiled && w > look.width + 0.7) drawLattice(brush, f, x, z + low, look.width, look.height, edges[i]!.clearance > 2.6 ? 0.55 : 0.14, carved)
         else if (has && o.windows && z + low > ground.height(px, py) + 0.15) { if (carved0) drawCarving(brush, f, x, z + low, look.width, look.height, lace); drawWindow(brush, f, x, z + low, closed && !carved0 ? look : { ...look, shutters: null }, lit) }
       }
-      if (frame) drawFrame(brush, f, z, storey, low, open, timber, k === 0 && i === doorAt ? door : null)
+      if (frame) drawFrame(brush, f, z, storey, low, open, timber, k ? [] : [...(i === doorAt && door ? [door] : []), ...more.filter(d => d.edge === i)])
     }
     const p = profiles[i]!, f = facade(top, i), apex = p.reduce((a, q) => (q[1] > a[1] ? q : a), [0, 0] as [number, number])
     if (apex[1] < 1.6) continue
@@ -282,7 +284,7 @@ export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Bru
   smoking()
   if (flat || profile.bareRoof) return fact
   const cr = rng(STREAM.chimney)
-  if (o.chimneys) drawChimneys(brush, roof, eave, cr, h.area > s.medianArea * 1.3 ? 2 : 1, stone ? shade(rubble, 0.92) : mix(plinthColour, [150, 92, 72], 0.55))
+  if (o.chimneys) drawChimneys(brush, roof, eave, cr, chimneysOn(roof, h.area > s.medianArea * 1.3 ? 2 : 1), stone ? shade(rubble, 0.92) : mix(plinthColour, [150, 92, 72], 0.55))
   smoking()
   if (o.windows && roof.rise > 4 && slope > 0.7 && curve < 0.02) dormers(brush, roof, edges.map(e => e.clearance > 3), eave, rng(STREAM.dormer), { ...look, shutters: null }, body, wall, cover, roofColour)
   return fact
@@ -333,6 +335,22 @@ export function doorEdge(ring: Ring, edges: readonly { clearance: number; open: 
   return best
 }
 
+/** Metres of wall for a door of its own. */
+const HOUSEHOLD = 10.5
+/** Long houses hold several families, so their long walls have more doors, wherever the ground lies right before them. */
+export function furtherDoors(ring: Ring, edges: readonly { clearance: number }[], entry: Doorway | null, slot: readonly [number, number] | null, ground: Pick<Ground, 'height'>, floor: number): { edge: number; x: number; width: number; stoop: Stoop }[] {
+  if (!entry) return []
+  return edges.flatMap((e, edge) => {
+    const f = facade(ring, edge), n = Math.floor(f.len / HOUSEHOLD)
+    if (f.len < 1.6 * HOUSEHOLD || e.clearance < 1.9) return []
+    return Array.from({ length: n }, (_, k) => ((k + 0.5) * f.len) / n).flatMap(x => {
+      if (edge === entry.edge && (Math.abs(x - entry.x) < 0.6 * HOUSEHOLD || (slot && x > slot[0] - 1 && x < slot[1] + 1))) return []
+      const width = 1, stoop = stoopOf(f, { x, width }, floor, (u, off) => ground.height(...plan(f, u, off)), e.clearance), rise = floor - ground.height(...plan(f, x, 1))
+      return stoop.way === 'out' && rise > 0.02 && rise < 0.9 ? [{ edge, x, width, stoop }] : []
+    })
+  })
+}
+
 /** Free height under a storey that steps out, with its joists. */
 const HEADROOM = 2.4
 
@@ -354,13 +372,15 @@ function jetty(brush: Brush, lower: Ring, upper: Ring, z: number, wood: Rgb): vo
 const POSTS = 9
 interface Timbering { colour: Rgb; style: number; off: number }
 
-function drawFrame(brush: Brush, f: Facade, z: number, h: number, sill: number, open: readonly boolean[], t: Timbering, door: { x: number; width: number } | null): void {
-  const m = brush.detail('timber'), n = open.length, w = f.len / n, c = t.colour, half = 0.11, clear = (x: number) => !door || Math.abs(x - door.x) > door.width / 2 + 0.3
+function drawFrame(brush: Brush, f: Facade, z: number, h: number, sill: number, open: readonly boolean[], t: Timbering, doors: readonly { x: number; width: number }[]): void {
+  const m = brush.detail('timber'), n = open.length, w = f.len / n, c = t.colour, half = 0.11, clear = (x: number) => doors.every(d => Math.abs(x - d.x) > d.width / 2 + 0.3)
   const beam = (x0: number, z0: number, x1: number, z1: number, width: number) => strip(m, f, x0, z0, x1, z1, width, t.off, c)
   // Kept clear of the wall top, where the eaves slope down through the beam's plane.
   beam(-t.off, z + h - 0.22, f.len + t.off, z + h - 0.22, 0.24)
-  if (door) { beam(-t.off, z + 0.1, door.x - door.width / 2 - 0.14, z + 0.1, 0.2); beam(door.x + door.width / 2 + 0.14, z + 0.1, f.len + t.off, z + 0.1, 0.2) } else beam(-t.off, z + 0.1, f.len + t.off, z + 0.1, 0.2)
-  const rail = z + sill - 0.2, whole = !door
+  let from = -t.off
+  for (const d of [...doors].sort((a, b) => a.x - b.x)) { beam(from, z + 0.1, d.x - d.width / 2 - 0.14, z + 0.1, 0.2); from = d.x + d.width / 2 + 0.14 }
+  beam(from, z + 0.1, f.len + t.off, z + 0.1, 0.2)
+  const rail = z + sill - 0.2, whole = !doors.length
   // One long rail just behind the posts instead of a piece per bay.
   if (whole) strip(m, f, 0, rail, f.len, rail, 0.17, t.off - 0.01, c)
   for (let i = 0; i <= n; i++) {
@@ -369,7 +389,7 @@ function drawFrame(brush: Brush, f: Facade, z: number, h: number, sill: number, 
   }
   for (let i = 0; i < n; i++) {
     const a = i * w + half, b = (i + 1) * w - half, low = z + 0.2, high = z + h - 0.34, mid = rail
-    if (door && door.x + door.width / 2 + 0.2 > a && door.x - door.width / 2 - 0.2 < b) continue
+    if (doors.some(d => d.x + d.width / 2 + 0.2 > a && d.x - d.width / 2 - 0.2 < b)) continue
     if (b - a < 0.7) continue
     if (!whole) beam(a, mid, b, mid, 0.17)
     if (open[i]) { if (t.style === 1) { beam(a, low, b, mid - 0.08, 0.14); beam(a, mid - 0.08, b, low, 0.14) } continue }
@@ -410,12 +430,15 @@ function drawGableFrame(brush: Brush, f: Facade, p: readonly [number, number][],
   if (rails.length > 1 && t.style !== POSTS) { const [a, b] = span(rails[1]!), z = rails[0]!; beam(lerp([a, 0], [b, 0], 0.5)[0] - 1.4, z, a + (b - a) * 0.3, rails[1]!, 0.16); beam((a + b) / 2 + 1.4, z, b - (b - a) * 0.3, rails[1]!, 0.16) }
 }
 
+/** Many families live under a long roof, each at its own hearth. */
+function chimneysOn(roof: Roof, usual: number): number { const l = ridgeOf(roof); return l ? Math.max(usual, Math.min(6, Math.floor(dist([l[0][0], l[0][1]], [l[1][0], l[1][1]]) / 11))) : usual }
+
 function drawChimneys(brush: Brush, roof: Roof, eave: number, r: Rng, count: number, colour: Rgb): void {
   const line = ridgeOf(roof)
   if (!line) return
   const [p, q] = line, d = unit(sub([q[0], q[1]], [p[0], p[1]])), first = r.range(0.14, 0.32)
   for (let k = 0; k < count; k++) {
-    const t = k ? 1 - first * r.range(0.6, 1.1) : first, side = r.range(0.7, 1.3) * (r.chance(0.5) ? 1 : -1), w = r.range(0.75, 1), l = r.range(0.8, 1.4)
+    const t = k > 1 ? (k - 1) / (count - 1) : k ? 1 - first * r.range(0.6, 1.1) : first, side = r.range(0.7, 1.3) * (r.chance(0.5) ? 1 : -1), w = r.range(0.75, 1), l = r.range(0.8, 1.4)
     const at: Pt = [p[0] + (q[0] - p[0]) * t - d[1] * side, p[1] + (q[1] - p[1]) * t + d[0] * side]
     const here = roofHeight(roof, at)
     if (!here) continue

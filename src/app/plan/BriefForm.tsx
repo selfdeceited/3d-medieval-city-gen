@@ -1,7 +1,7 @@
 import { count, tr } from '../../core/lang.ts'
 import { useState, type ReactNode } from 'react'
 import { armsFor, armsInWords, CHARGES, DIVISIONS, TINCTURES, type Arms } from '../../core/arms.ts'
-import { CORES, FABRIC, landOf, MOATS, OUTSKIRTS, RELIEFS, RIVERS, SEAS, SITES, SPANS, WALLS, type Brief, type Land, type Moats, type Outskirts, type Pinned, type Side } from '../../plan/brief.ts'
+import { CORES, COURTS, FABRIC, landOf, MOATS, OUTSKIRTS, RELIEFS, RIVERS, SEAS, SITES, SPANS, WALLS, type Brief, type Land, type Moats, type Outskirts, type Pinned, type Side } from '../../plan/brief.ts'
 import { TOWNS } from '../../plan/towns.ts'
 import { SITE } from '../home.ts'
 import { Button, Icon, Note, Rose, Segments, Select, Slider, Tick, type Segment } from '../ui/controls.tsx'
@@ -28,7 +28,7 @@ function Population({ value, low, high, onMove, onSettle }: { value: number; low
   return <Slider label={tr('Population')} id="population" range={[0, 100]} step={1} value={step} say={(at, moved) => count(moved ? read(at) : value)} onMove={onMove && (at => { setMeant({ step: at, people: read(at) }); onMove(read(at)) })} onSettle={onSettle && (at => onSettle(read(at)))} />
 }
 
-type Weave = Partial<Pick<Brief, 'core' | 'density' | 'houses' | 'lanes' | 'spans'>>
+type Weave = Partial<Pick<Brief, 'core' | 'density' | 'houses' | 'lanes' | 'courts' | 'spans'>>
 /** What fills the blocks. The skeleton stays the same, except for the streets of the old centre. */
 function WeaveFields({ brief: b, go }: { brief: Brief; go: (to: Weave) => unknown }) {
   const slider = (label: string, id: keyof typeof FABRIC) => <Slider label={label} id={id} range={[FABRIC[id][0] * 100, FABRIC[id][1] * 100]} step={5} value={Math.round((b[id] ?? 1) * 100)} say={v => (v === 100 ? tr('usual') : `${v}%`)} onSettle={v => go({ [id]: v / 100 })} />
@@ -36,6 +36,7 @@ function WeaveFields({ brief: b, go }: { brief: Brief; go: (to: Weave) => unknow
     <>
       <Segments label={tr('Old centre')} id="core" items={CENTRE} value={b.core ?? 'lanes'} onPick={v => go({ core: v as Brief['core'] & string })} />
       {slider(tr('Building density'), 'density')}{slider(tr('House size'), 'houses')}{slider(tr('Lane width'), 'lanes')}
+      <Slider label={tr('Long houses around yards')} id="courts" range={[COURTS[0] * 100, COURTS[1] * 100]} step={5} value={Math.round((b.courts ?? 0) * 100)} say={v => (v ? tr('{0}% of blocks', v) : tr('none##courts'))} onSettle={v => go({ courts: v / 100 })} />
       {/* Only canals that still get their bridges by themselves have a step to change. */}
       {b.canals?.some(o => !o.given) && <Slider label={tr('Bridges over canals')} id="spans" range={SPANS} step={20} value={b.spans ?? (b.avenues?.length ? 400 : 160)} say={(v, moved) => (moved || b.spans !== undefined ? tr('every {0} m', v) : b.avenues?.length ? tr('on main streets') : tr('usual##bridges'))} onSettle={spans => go({ spans })} />}
     </>

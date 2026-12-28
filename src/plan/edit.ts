@@ -73,7 +73,7 @@ export type Edit =
   | { do: 'remove'; key: string }
   | { do: 'set'; key: string; to: Change }
   /** The town itself, on the same land. */
-  | { do: 'town'; to: { population?: number; epochs?: number; walls?: Walls; moats?: Moats; outskirts?: Outskirts; arms?: Partial<Arms>; core?: Brief['core']; density?: number; houses?: number; lanes?: number; /** Metres between bridges over canals. */ spans?: number } }
+  | { do: 'town'; to: { population?: number; epochs?: number; walls?: Walls; moats?: Moats; outskirts?: Outskirts; arms?: Partial<Arms>; core?: Brief['core']; density?: number; houses?: number; lanes?: number; courts?: number; /** Metres between bridges over canals. */ spans?: number } }
 
 /** Size of a green that is put on a point, metres. */
 const ROOM: Record<GreenKind, readonly [number, number]> = { park: [80, 110], meadow: [80, 110], cemetery: [80, 110], wood: [170, 230], orchard: [80, 110], tourney: [130, 170], camp: [110, 130] }
@@ -84,11 +84,11 @@ const must = (what: Pinned, at: Pt): Pin => ({ what, at, strength: 'must' })
 
 /** Writes down everything the generator chose. The new brief gives exactly the same plan, and one place can then change without the others. */
 export function settle({ brief, site, anchors, axis, harbours, halls: all, castles: drawn }: Plan): Brief {
-  const { site: preset, facing, population, epochs, walls, seed, sea, river, relief, springs, widths, hills, rivers, canals, seas, isles, core, density, houses, lanes, areas, names, labels, spans, bridges, ways, avenues, outline, squares, greens, ponds, marshes, wharves, moles, ferries, embankments, docks, mills, quarries, forts, castles, suburbs, villages, chains, moats, outskirts } = brief, { market, castle, nuclei, entries } = anchors
+  const { site: preset, facing, population, epochs, walls, seed, sea, river, relief, springs, widths, hills, rivers, canals, seas, isles, core, density, houses, lanes, courts, areas, names, labels, spans, bridges, ways, avenues, outline, squares, greens, ponds, marshes, wharves, moles, ferries, embankments, docks, mills, quarries, forts, castles, suburbs, villages, chains, moats, outskirts } = brief, { market, castle, nuclei, entries } = anchors
   // A building that had to go aside stays where it stands, and as it stands.
   const halls = brief.halls?.map((h, i) => { const now = all.find(o => o.wish === i) ?? drawn.flatMap(c => c.seats).find(o => o.wish === i); return now && dist(now.at, h.at) > 0.01 ? { ...h, at: now.at, turn: now.turn } : h })
   return readBrief({
-    site: preset, facing, population, epochs, walls, seed, sea, river, relief, springs, widths, hills, rivers, canals, seas, core, density, houses, lanes, areas, names, labels, spans, bridges, ways, avenues, outline, squares, halls, greens, ponds, marshes, wharves, moles, ferries, embankments, docks, mills, quarries, forts, castles, suburbs, villages, chains, moats, outskirts, arms: townArms({ brief, site, anchors }), castle: !!castle, harbour: anchors.harbours.length > 0, hand: site.hand, ground: site.ground, axis, roomy: site.roomy || undefined, entries: Math.max(1, Math.min(6, entries.length)),
+    site: preset, facing, population, epochs, walls, seed, sea, river, relief, springs, widths, hills, rivers, canals, seas, core, density, houses, lanes, courts, areas, names, labels, spans, bridges, ways, avenues, outline, squares, halls, greens, ponds, marshes, wharves, moles, ferries, embankments, docks, mills, quarries, forts, castles, suburbs, villages, chains, moats, outskirts, arms: townArms({ brief, site, anchors }), castle: !!castle, harbour: anchors.harbours.length > 0, hand: site.hand, ground: site.ground, axis, roomy: site.roomy || undefined, entries: Math.max(1, Math.min(6, entries.length)),
     nuclei: nuclei.map((n, i) => ({ kind: n.kind, id: n.id, stage: n.stage, share: n.share, ...(i ? { at: n.at } : {}), ...(n.open ? { open: true } : {}), ...(n.name === usual(n.kind) ? {} : { name: n.name }) })),
     ...(isles || site.isles.length ? { isles: site.isles.map(islandOf) } : {}),
     // A harbour without landing stages still draws the town to the shore, but nobody asked for it.

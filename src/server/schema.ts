@@ -9,7 +9,7 @@ import { GROUP_TITLES, KINDS } from '../core/trades.ts'
 import { WARDS } from '../core/wards.ts'
 import { WAY } from '../core/relay.ts'
 import { LIFT, PATCH } from '../core/site.ts'
-import { AVENUE, BRIDGE, CALLED, CANAL, CENTRES, CORES, ENTRIES, EPOCHS, FABRIC, FORT, HALL, HILL, ISLE, MOATS, MOLE, MOST, NUCLEI, OUTSKIRTS, PINNED, POPULATION, RELIEFS, RIVERS, SEAS, SIDES, SITES, SPANS, STREAM, STRENGTHS, VILLAGE, WALLS, YARDS } from '../plan/brief.ts'
+import { AVENUE, BRIDGE, CALLED, CANAL, CENTRES, CORES, ENTRIES, EPOCHS, COURTS, FABRIC, FORT, HALL, HILL, ISLE, MOATS, MOLE, MOST, NUCLEI, OUTSKIRTS, PINNED, POPULATION, RELIEFS, RIVERS, SEAS, SIDES, SITES, SPANS, STREAM, STRENGTHS, VILLAGE, WALLS, YARDS } from '../plan/brief.ts'
 import { KINDS as PLACES } from '../plan/edit.ts'
 
 /** Descriptions are read by the model; the lists come from the rules themselves, so the two cannot disagree. */
@@ -73,7 +73,7 @@ export const conditions = z.strictObject({
   labels: z.array(z.strictObject({ at: point, name: z.string().max(60) })).max(MOST.labels).describe('Names on the land for what is no place of its own: a bay, a ridge, a field. A hill of hills, a building, a green, a bridge and a district have a name themselves'),
   names: z.array(z.strictObject({ of: z.enum(CALLED), at: point, name: z.string().max(60) })).max(MOST.names).describe('Names of streets, gates and squares that a source tells, each with a point on it: the nearest one gets the name, a street within 25 m, a square within 30 m, a gate within 120 m. All others are named by themselves'),
   core: told(CORES, 'Streets of the oldest part'),
-  density: range(FABRIC.density).describe('Share of land under houses, 1 is usual'), houses: range(FABRIC.houses).describe('Size of houses, 1 is usual'), lanes: range(FABRIC.lanes).describe('Width of side streets, 1 is usual'),
+  density: range(FABRIC.density).describe('Share of land under houses, 1 is usual'), houses: range(FABRIC.houses).describe('Size of houses, 1 is usual'), lanes: range(FABRIC.lanes).describe('Width of side streets, 1 is usual'), courts: range(COURTS).describe('Share of blocks that long houses, some with corners, close around a common yard with a way in; 0 is usual, 0.3 to 0.6 suits a rich or planned town. Steep, small and crooked blocks keep separate houses'),
 }).partial()
 
 const where = z.union([point, z.strictObject({ from: z.string().describe('Key of a place or a district, such as market or district:1-3'), side: side.optional(), metres: z.number().min(1).max(5000).optional() })]).describe('A point, or metres to a side of a place')
@@ -87,7 +87,7 @@ export const planEdit = z.discriminatedUnion('do', [
     name: z.string().max(40), stage: whole(EPOCHS), share: z.number().min(0.05).max(5), open: z.boolean(), radius: z.number(), height: range(HILL.height), width: z.number(),
     density: range(FABRIC.density).nullable(), ward: one(WARDS).nullable(), size: hallSize, turn: hallTurn.nullable(), model: hallModel.nullable(), form: hallForm.nullable(), green: one(GREENS), houses: whole(VILLAGE.houses).describe('Of a village: their number'), yards: whole(YARDS).nullable(), bastions: z.boolean(), towers: z.literal('corners').nullable(), bare: z.boolean(),
   }).partial() }).describe('Nuclei: name, stage, share, open. Hill: radius, height, name. Bridge, street, avenue: width, name. River, canal, mole: width. Gate, square, label: name. A street that the town laid itself has a key such as way:120,-45 and only a name. Isle, fort: radius. Hall: name, model, form, size, turn; turn null lets it find its front. Green: name, green (its kind). Citadel: name, yards (null: by its size), bastions, towers (corners, or null for more of them), bare (nothing inside by itself). Suburb: name. Village: name, houses. District: name, density, ward; null (for name an empty string) gives the usual back'),
-  z.strictObject({ do: z.literal('town'), to: z.strictObject({ population: whole(POPULATION), epochs: whole(EPOCHS), walls: one(WALLS), moats: one(MOATS), outskirts: one(OUTSKIRTS), arms, core: one(CORES), density: range(FABRIC.density), houses: range(FABRIC.houses), lanes: range(FABRIC.lanes), spans: range(SPANS) }).partial() }),
+  z.strictObject({ do: z.literal('town'), to: z.strictObject({ population: whole(POPULATION), epochs: whole(EPOCHS), walls: one(WALLS), moats: one(MOATS), outskirts: one(OUTSKIRTS), arms, core: one(CORES), density: range(FABRIC.density), houses: range(FABRIC.houses), lanes: range(FABRIC.lanes), courts: range(COURTS), spans: range(SPANS) }).partial() }),
 ])
 
 

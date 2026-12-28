@@ -170,7 +170,7 @@ function fencesOf(w: Fabric): { pts: Pt[]; stone: boolean }[] {
   }
   for (const l of w.yards) {
     const mine = l.houses.map(h => w.houses[h]!.ring)
-    if (signedArea(l.ring) < 60) continue
+    if (l.closed || signedArea(l.ring) < 60) continue
     // A sharp corner between two streets stays open, or its fence would stand on the crossing.
     const tips = l.ring.filter((_, i) => l.street[i] && l.street.at(i - 1) && cornerOf(l.ring, i) < 1.15)
     l.ring.forEach((a, i) => {

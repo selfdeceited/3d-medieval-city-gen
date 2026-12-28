@@ -1,6 +1,7 @@
 import { dist, lineDistance, signedArea, type Pt, type Ring } from '../core/geom.ts'
 import { Rng } from '../core/random.ts'
 import { layLanes, onStreet, reserved, roomOf, streetsOf, type Block, type Lane } from './blocks.ts'
+import { courtOn } from './courts.ts'
 import { densities, divide, heartOf, middle } from './districts.ts'
 import { boxOf, halve, isWedge, left, slice } from './faces.ts'
 import { makeHouse, makeLots, placeNave, type House, type Lot } from './lots.ts'
@@ -29,10 +30,12 @@ export interface Fabric {
 
 /** A bank steeper than this stays green. */
 const STEEP = 0.45
+/** A long house has one floor, so it needs land more level than this. */
+const EVEN = 0.13
 
 export function weave(p: Plan): Fabric {
   const { brief } = p, usual = { density: brief.density ?? 1, houses: brief.houses ?? 1, seed: brief.seed, room: roomOf(p) }, own = densities(p), { lanes, blocks: all } = layLanes(p), { blocks, closes, naves } = parishes(p, all)
-  const roads = streetsOf(p, lanes.filter(l => l.own)), streets = streetsOf(p, lanes), lots: Lot[] = [], houses: House[] = [...naves]
+  const roads = streetsOf(p, lanes.filter(l => l.own)), streets = streetsOf(p, lanes), lots: Lot[] = [], houses: House[] = [...naves], courts: Yard[] = [], closed = new Set<number>()
   const { grid: g, height } = p.site, tilt = (r: Ring): number => { const [x, y] = middle(r), z = (u: number, v: number) => g.read(height, [x + u, y + v]); return Math.hypot(z(6, 0) - z(-6, 0), z(0, 6) - z(0, -6)) / 12 }
   for (const c of p.castles) houses.unshift({ ring: c.keep, front: -1, role: 'castle', district: '' })
   if (p.castle && !p.castles.length) houses.unshift({ ring: keepOf(p.castle), front: -1, role: 'castle', district: '' })
@@ -40,6 +43,16 @@ export function weave(p: Plan): Fabric {
     // Behind the gates only the road is a street; the backs look at the fields.
     // A density set by hand is the last word; the kind of a district only shifts the usual one.
     const by = BUILT[b.district.ward], habits = { ...usual, density: own.get(b.district) ?? usual.density * by.density, houses: usual.houses * by.houses, ...(b.district.own === 'village' ? { density: own.get(b.district) ?? 1, room: 1.35 } : {}) }, near = b.district.kind === 'suburb' ? (b.district.own ? streets : roads).filter(r => lineDistance(middle(b.ring), r.line) < 120) : null
+    const court = brief.courts && b.district.own !== 'village' && tilt(b.ring) < EVEN ? courtOn(b, brief.courts, habits.houses, brief.seed) : null
+    if (court) {
+      courts.push({ ring: court.yard, street: court.yard.map(() => true), houses: [], old: false, closed: true })
+      closed.add(k)
+      for (const { ring, front, homes } of court.houses) {
+        lots.push({ ring, street: ring.map((_, i) => i < ring.length / 2 - 1), house: houses.length, block: k })
+        houses.push({ ring, front, role: 'house', district: b.district.id, homes })
+      }
+      continue
+    }
     for (const l of makeLots(b, habits, near ? at => onStreet(at, near) : () => true)) {
       const h = tilt(l.ring) > STEEP ? null : makeHouse(l, b, habits)
       lots.push({ ...l, house: h ? houses.length : -1, block: k })
@@ -51,9 +64,9 @@ export function weave(p: Plan): Fabric {
   for (const c of p.camps) for (const h of c.huts) houses.push({ ring: h.ring, front: 1, role: 'house', district: '', hut: true })
   const mine = blocks.map((): Lot[] => [])
   for (const l of lots) mine[l.block]!.push(l)
-  const yards = blocks.flatMap((b, k) => yardsIn(brief.seed, houses, mine[k]!, b.district.kind === 'old'))
-  const afar = new Set(p.districts.filter(d => d.own === 'village').map(d => d.id)), plain = houses.filter(h => h.role === 'house' && !h.back && !h.hut && !afar.has(h.district)).map(h => signedArea(h.ring)).sort((a, b) => a - b), rear = houses.filter(h => h.back), land = blocks.reduce((s, b) => s + signedArea(b.ring), 0)
-  return { lanes, blocks, lots, yards, houses, closes, fields: fieldsOf(p), facts: { houses: plain.length, backs: rear.length, people: brief.population / Math.max(1, plain.length), built: (plain.reduce((a, b) => a + b, 0) + rear.reduce((a, h) => a + signedArea(h.ring), 0)) / Math.max(1, land), size: plain[plain.length >> 1] ?? 0 } }
+  const yards = [...blocks.flatMap((b, k) => (closed.has(k) ? [] : yardsIn(brief.seed, houses, mine[k]!, b.district.kind === 'old'))), ...courts]
+  const afar = new Set(p.districts.filter(d => d.own === 'village').map(d => d.id)), homes = houses.filter(h => h.role === 'house' && !h.back && !h.hut && !afar.has(h.district)), plain = homes.map(h => signedArea(h.ring)).sort((a, b) => a - b), rear = houses.filter(h => h.back), land = blocks.reduce((s, b) => s + signedArea(b.ring), 0)
+  return { lanes, blocks, lots, yards, houses, closes, fields: fieldsOf(p), facts: { houses: plain.length, backs: rear.length, people: brief.population / Math.max(1, homes.reduce((s, h) => s + (h.homes ?? 1), 0)), built: (plain.reduce((a, b) => a + b, 0) + rear.reduce((a, h) => a + signedArea(h.ring), 0)) / Math.max(1, land), size: plain[plain.length >> 1] ?? 0 } }
 }
 
 /** The palace inside the castle wall. */
@@ -152,7 +165,7 @@ export function flaws(p: Plan, w: Fabric): string[] {
     if (signedArea(h.ring) < 20 || h.ring.some(q => !Number.isFinite(q[0]))) out.push(`House too small at ${name(h.ring)}`)
     if (h.role === 'house' && !h.back && h.front < 0) out.push(`House without a way to a street at ${name(h.ring)}`)
   }
-  const homes = w.houses.filter(h => h.role === 'house'), wedges = homes.filter(h => isWedge(h.ring)).length
+  const homes = w.houses.filter(h => h.role === 'house' && !h.homes), wedges = homes.filter(h => isWedge(h.ring)).length
   if (wedges > 0.01 * homes.length + 1) out.push(`Wedge-shaped houses: ${wedges}`)
   const { people, built: share } = w.facts, free = p.brief.density === undefined && p.brief.houses === undefined && p.brief.lanes === undefined && !p.brief.areas
   if (free && (people < 3.5 || people > 11)) out.push(`People per house: ${people.toFixed(1)}`)

@@ -7,7 +7,7 @@ import { areaOf, common, cut, join, pieces, simplify } from './poly.ts'
 
 export type HouseRole = 'house' | 'church' | 'cathedral' | 'castle'
 /** `front` is the number of the wall that faces the street, or -1. */
-export interface House { ring: Ring; front: number; role: HouseRole; district: string; /** Stands in the yard behind another house. */ back?: true; /** A shack before the walls. */ hut?: true }
+export interface House { ring: Ring; front: number; role: HouseRole; district: string; /** Stands in the yard behind another house. */ back?: true; /** A shack before the walls. */ hut?: true; /** Families under a long roof; one when left out. */ homes?: number }
 /** A piece of land with one owner. `street` tells which of its sides lie on a street. */
 export interface Lot { ring: Ring; street: boolean[]; house: number; /** Number of its block. */ block: number }
 

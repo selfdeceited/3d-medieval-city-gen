@@ -68,6 +68,8 @@ Checking hundreds of plans: `node tools/plans.ts cape 40`, random combinations: 
 
 The sliders are “Building density” (from 30 to 200%), “House size” and “Lane width”, and there is a choice of the “Old centre” (“Crooked lanes” or “Straight ancient grid”). The sliders do not move roads or walls.
 
+“Long houses around yards” sets the share of blocks that long, bent houses close around a common yard with a way in. It is 0 at first. Small and steep blocks keep separate houses.
+
 In a draft, density can also be set for a single district: click a district on the plan or in the list; “Same as the city” returns the common value.
 
 The “Open in 3D” button builds the city in the scene; its address can be saved.

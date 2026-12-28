@@ -6,7 +6,7 @@ import type { House, Lot } from './lots.ts'
 import { areaOf, band, common, cut, grow, join, pieces, simplify, type Shape } from './poly.ts'
 
 /** Land behind one fence: the yard of a few neighbours, or a garden in the middle of a block. */
-export interface Yard { ring: Ring; street: boolean[]; /** Numbers of the houses that stand in it; none in a garden. */ houses: number[]; old: boolean }
+export interface Yard { ring: Ring; street: boolean[]; /** Numbers of the houses that stand in it; none in a garden. */ houses: number[]; old: boolean; /** Houses stand around it instead of a fence. */ closed?: true }
 
 /** Metres of a yard behind the house; what lies deeper is a common garden. */
 const DEEP: Pt = [10, 15], BESIDE = 11
