@@ -1,3 +1,4 @@
+import type { Door } from '../../core/foundry.ts'
 import { dist, outward, unit, sub, type Pt, type Ring } from '../../core/geom.ts'
 import { normalise, type MaterialId, type MeshBuffer, type MeshSink, type Rgb, type V3 } from '../../core/mesh.ts'
 
@@ -7,6 +8,10 @@ export class Brush {
   private readonly details: Partial<Record<MaterialId, MeshBuffer>> = {}
   /** Mouths of the chimneys. */
   readonly smoke: V3[] = []
+  /** The great door of a big building. */
+  door: Door | null = null
+  /** Height of the paved ward of a castle; its walls go on below. */
+  deck: number | null = null
   private readonly sink: MeshSink
   private readonly home: Pt
   constructor(sink: MeshSink, home: Pt) { this.sink = sink; this.home = home }

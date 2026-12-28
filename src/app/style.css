@@ -204,6 +204,10 @@ body.walking #names { display: none; }
 body.table #table-tools { min-width: 0; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: center; }
 #table-tools label { display: flex; gap: 7px; align-items: center; white-space: nowrap; }
 #table-tools input[type='number'] { width: 66px; font: inherit; color: var(--text); background: #141b1c; border: 1px solid var(--line); border-radius: 6px; padding: 5px 6px; }
+#table-tools select { font: inherit; color: var(--text); background: #141b1c; border: 1px solid var(--line); border-radius: 6px; padding: 5px 6px; }
+#table-pack { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: center; border-top: 1px solid var(--line); padding-top: 8px; }
+#table-told { color: var(--muted); }
+#table-told:empty { display: none; }
 #table-size { font-variant-numeric: tabular-nums; color: var(--muted); }
 #table-size.bad { color: var(--bad); }
 body.table > :not(#view, #over, .dock, #notice), body.table .dock :is(#overview, #walk, #photo, #table, #mark, #toggle-compass) { display: none !important; }

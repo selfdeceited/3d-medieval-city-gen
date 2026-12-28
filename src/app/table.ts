@@ -3,8 +3,10 @@ import type { Pt3 } from '../core/marks.ts'
 import { across, BOARD_LIMITS, defaultBoard, fitted, quarterNames, roomFor, shotSize, tooLarge, under, type BoardKey, type Label } from '../core/table.ts'
 import { el } from './form.ts'
 import type { CityInfo } from './protocol.ts'
+import type { FoundryWish } from './foundry.ts'
 import type { CityScene } from './scene.ts'
 
+const PACK = 'Сцена для Foundry'
 const NAMED = 'city-upscale-3d names'
 const FIELDS: readonly (readonly [BoardKey, string, number])[] = [['cell', 'Клетка, м', 0.5], ['pixels', 'Пикселей на клетку', 1], ['cols', 'Клеток вширь', 1], ['rows', 'Клеток в высоту', 1], ['turn', 'Поворот, °', 1]]
 /** Pixels of the page on a metre, at most and at least. */
@@ -16,6 +18,8 @@ export interface TableSource {
   onFoot: () => boolean
   changed: (on: boolean) => void
   save: (picture: Blob, end: string) => void
+  /** The board as a scene of Foundry, with a word about what is in it. */
+  pack: (wish: FoundryWish) => Promise<{ file: Blob; told: string }>
   warn: (text: string) => void
 }
 
@@ -26,6 +30,10 @@ export class Table {
   private readonly fields = new Map<BoardKey, HTMLInputElement>()
   private readonly grid = el('input', { type: 'checkbox', checked: true, id: 'table-grid' })
   private readonly size = el('output', { id: 'table-size' })
+  private readonly told = el('output', { id: 'table-told' })
+  private readonly feet = el('select', { id: 'table-units', title: 'Единицы сцены: 5 футов считаются за 1,5 м' }, el('option', { value: 'ft' }, 'футы'), el('option', { value: 'm' }, 'метры'))
+  private readonly parts = ([['doors', 'Двери'], ['lamps', 'Фонари'], ['places', 'Метки']] as const).map(([key, title]) => ({ key, title, input: el('input', { type: 'checkbox', checked: true, id: `table-${key}` }) }))
+  private readonly pack = el('button', { type: 'button', id: 'table-foundry', title: 'Архив: карта, стены, двери и свет для Foundry VTT' }, PACK)
   private readonly shoot = el('button', { type: 'button', id: 'table-shot', className: 'primary' }, 'Сохранить снимок')
   private readonly names: HTMLButtonElement
   private readonly pointers = new Map<number, Pt>()
@@ -51,6 +59,8 @@ export class Table {
     this.grid.onchange = () => { this.drawn = '' }
     root.append(el('label', { className: 'check' }, this.grid, 'Сетка'), this.shoot, this.size, el('button', { type: 'button', id: 'leave-table', title: 'Клавиша Esc', onclick: () => this.leave() }, 'Выйти'))
     this.shoot.onclick = () => void this.picture()
+    root.append(el('div', { id: 'table-pack' }, el('b', {}, 'Foundry'), ...this.parts.map(p => el('label', { className: 'check' }, p.input, p.title)), this.feet, this.pack, this.told))
+    this.pack.onclick = () => void this.foundry()
     try { this.named = localStorage.getItem(NAMED) === '1' } catch { /* storage is closed */ }
     names.onclick = () => { this.named = !this.named; try { localStorage.setItem(NAMED, this.named ? '1' : '0') } catch { /* storage is closed */ } this.label() }
     this.label()
@@ -103,7 +113,7 @@ export class Table {
   /** The whole board on the page, with room for the tools below it. */
   private fit(): void {
     const { cols, rows, cell } = this.board, { clientWidth: w, clientHeight: h } = this.canvas
-    this.scale = Math.max(FAR, Math.min(NEAR, (w * 0.92) / (cols * cell), Math.max(120, h - 280) / (rows * cell)))
+    this.scale = Math.max(FAR, Math.min(NEAR, (w * 0.92) / (cols * cell), Math.max(120, h - 350) / (rows * cell)))
     if (this.source.scene.table) this.look()
   }
   private zoom(by: number): void { this.scale = Math.max(FAR, Math.min(NEAR, this.scale * by)); this.look() }
@@ -119,7 +129,7 @@ export class Table {
     const [w, h] = shotSize(this.board), much = tooLarge(this.board)
     this.size.textContent = much ? `${w}×${h}: слишком много, уменьшите поле или клетку` : `${w}×${h} пикселей`
     this.size.classList.toggle('bad', much)
-    this.shoot.disabled = much || this.busy
+    this.shoot.disabled = this.pack.disabled = much || this.busy
     if (this.source.scene.table) this.look()
   }
 
@@ -139,6 +149,24 @@ export class Table {
     } catch { source.warn('Снимок не получился: видеокарте не хватило памяти. Уменьшите поле или число пикселей на клетку.') } finally {
       this.busy = false
       this.shoot.textContent = 'Сохранить снимок'
+      this.show()
+    }
+  }
+
+  private async foundry(): Promise<void> {
+    if (this.busy) return
+    const { board, source } = this, on = Object.fromEntries(this.parts.map(p => [p.key, p.input.checked])) as Record<'doors' | 'lamps' | 'places', boolean>
+    this.busy = true
+    this.pack.textContent = 'Собираю…'
+    this.told.textContent = ''
+    this.show()
+    try {
+      const { file, told } = await source.pack({ board, units: this.feet.value === 'm' ? 'm' : 'ft', grid: this.grid.checked, ...on })
+      source.save(file, `${board.cols}x${board.rows}.foundry.zip`)
+      this.told.textContent = told
+    } catch (e) { source.warn(`Сцена не получилась: ${(e as Error).message}. Попробуйте уменьшить поле или число пикселей на клетку.`) } finally {
+      this.busy = false
+      this.pack.textContent = PACK
       this.show()
     }
   }

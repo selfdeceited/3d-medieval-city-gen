@@ -1,5 +1,6 @@
 // Walks through the city-source and customization scenarios in real Edge: node tools/e2e.mjs [out-dir] [--live]
 // ONLY=fantasy,land runs the named scenarios. --live also asks the real MFCG page for one small city.
+import { inflateRawSync } from 'node:zlib'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import validator from 'gltf-validator'
@@ -446,8 +447,29 @@ await Promise.all([
     await page.uncheck('#table-grid'); await page.fill('#table-turn', '30'); await page.press('#table-turn', 'Enter'); await page.fill('#table-cols', '20'); await page.press('#table-cols', 'Enter')
     const plain = await shot('board-turned.png'), near = await dots(plain.data, [280, 283])
     check('without the grid, turned and smaller', plain.size.join() === '1400,2100' && near[0] > near[1] * 0.85 && (await at()).turn === 30)
+    // The scene for Foundry comes as a zip: the pictures first, then the scene and the guide.
+    const pack = async () => {
+      const [d] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click('#table-foundry')])
+      await d.saveAs(`${out}/foundry.zip`)
+      await page.waitForFunction(() => document.querySelector('#table-foundry').textContent === 'Сцена для Foundry')
+      const b = await readFile(`${out}/foundry.zip`), files = new Map()
+      for (let at = 0; b.readUInt32LE(at) === 0x04034b50;) { const size = b.readUInt32LE(at + 18), name = at + 30, from = name + b.readUInt16LE(at + 26), body = b.subarray(from, from + size); files.set(b.toString('utf8', name, from), b.readUInt16LE(at + 8) ? inflateRawSync(body) : body); at = from + size }
+      const json = [...files.keys()].find(n => n.endsWith('.json'))
+      return { name: d.suggestedFilename(), files, scene: JSON.parse(files.get(json).toString('utf8')) }
+    }
+    await page.fill('#table-turn', '0'); await page.press('#table-turn', 'Enter'); await page.fill('#table-cols', '40'); await page.press('#table-cols', 'Enter')
+    await page.evaluate(() => { const t = window.table, { plots } = window.engine.info, h = plots.find(p => p.role === 'house' && !p.gone); t.board = { ...t.board, at: h.centre }; t.look() })
+    const made = await pack(), { scene } = made, image = made.files.get(scene.background.src)
+    check('a scene for Foundry with its pictures', made.name.endsWith('40x30.foundry.zip') && made.files.size === 4 && image?.toString('latin1', 8, 12) === 'WEBP' && made.files.has(scene.thumb) && [scene.width, scene.height, scene.grid.size, scene.grid.distance].join() === '2800,2100,70,5', `${[...made.files.keys()]}`)
+    const middle = scene.walls.filter(w => Math.hypot((w.c[0] + w.c[2]) / 2 - 1400, (w.c[1] + w.c[3]) / 2 - 1050) < 1000), doors = scene.walls.filter(w => w.door)
+    check('walls around the house in the middle, with doors', middle.length > 3 && doors.length > 0 && scene.walls.every(w => w.c.every((v, i) => Number.isInteger(v) && v >= 0 && v <= (i % 2 ? 2100 : 2800))), `${scene.walls.length} walls, ${doors.length} doors`)
+    check('the page tells what is in the scene', (await page.textContent('#table-told')).startsWith(`Стен ${scene.walls.length},`))
+    for (const id of ['doors', 'lamps', 'places']) await page.uncheck(`#table-${id}`)
+    await page.selectOption('#table-units', 'm')
+    const bare = (await pack()).scene
+    check('doors, lamps and pins can stay out, and metres can stay', bare.walls.length > 0 && !bare.walls.some(w => w.door && !w.ds) && !bare.lights.length && !bare.notes.length && bare.grid.distance === 1.5 && bare.grid.units === 'm')
     await page.fill('#table-cols', '300'); await page.press('#table-cols', 'Enter')
-    check('a picture that is too large is refused', await page.isDisabled('#table-shot'))
+    check('a picture that is too large is refused', await page.isDisabled('#table-shot') && await page.isDisabled('#table-foundry'))
     await page.locator('#view').focus()
     await page.keyboard.press('Escape')
     await page.waitForTimeout(500)

@@ -1,4 +1,5 @@
 import { buildCity, groupsOf, patchCity, type Built } from '../build/index.ts'
+import { barriersOf } from '../build/barriers.ts'
 import { doorEdge } from '../build/buildings/house.ts'
 import { tidy } from '../build/buildings/plan.ts'
 import { ThingLayer, trunksOf, Ways } from '../build/things/lay.ts'
@@ -36,7 +37,8 @@ self.onmessage = async (e: MessageEvent<Request>) => {
     else if (m.type === 'groups') {
       const groups = current?.last ? groupsOf(current.city, current.last) : []
       send({ type: 'groups', id: m.id, groups }, groups.flatMap(g => ship(g.parts)))
-    } else await build(m)
+    } else if (m.type === 'barriers') send({ type: 'barriers', id: m.id, barriers: current?.last ? barriersOf(current.city, current.last, m.frame) : null })
+    else await build(m)
   } catch (error) {
     if (!(error instanceof CityFormatError)) console.error(error)
     if (m.type !== 'helpers') send({ type: 'failed', id: m.id, message: error instanceof CityFormatError ? error.message : `Не удалось построить город: ${(error as Error).message}` })

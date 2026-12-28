@@ -1,4 +1,5 @@
 import type { PartGroup } from '../build/environment/index.ts'
+import type { Barriers } from '../core/foundry.ts'
 import type { HouseFact } from '../build/buildings/house.ts'
 import type { CityMeshes } from '../build/result.ts'
 import type { BuildingRole } from '../core/city.ts'
@@ -66,6 +67,8 @@ export type Request =
   | { type: 'build'; id: number; options: StyleOptions; edits: Edits; paint: boolean; fresh: boolean; tiled: boolean }
   /** The models of the last build but the houses, sorted for a file. */
   | { type: 'groups'; id: number }
+  /** Walls and doors around a part of the map as the last build has them. */
+  | { type: 'barriers'; id: number; frame: Ring }
 
 export type Response =
   | { type: 'loaded'; id: number; info: CityInfo; grid: Omit<GroundGrid, 'shore'> }
@@ -75,5 +78,6 @@ export type Response =
   /** Ends every build; null when nothing about the things changed. */
   | { type: 'things'; id: number; things: { list: PlacedThing[]; goals: Goal[] } | null; ms: number }
   | { type: 'groups'; id: number; groups: { group: PartGroup; parts: MeshPart[] }[] }
+  | { type: 'barriers'; id: number; barriers: Barriers | null }
   /** Ends a build or a load that went wrong. */
   | { type: 'failed'; id: number; message: string }

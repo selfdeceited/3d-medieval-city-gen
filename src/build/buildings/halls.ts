@@ -16,7 +16,7 @@ import { block, Brush, facade, panel, plan as spot, type Facade } from './brush.
 import { turret } from './castles.ts'
 import { crestLine, drawCornerTurret, drawCrest, drawCupola } from './details.ts'
 import { arcade } from './fittings.ts'
-import { drawHouse, houseStyle } from './house.ts'
+import { drawHouse, houseStyle, type HouseFact } from './house.ts'
 import { band, bays, belltower, coverFor, drawLandmark, hall, landmarkStyle, domeOf, gabled, tip, wonder, type LandmarkStyle, type Site } from './landmarks.ts'
 import { drawArchWindow, drawPortal, drawRose, drawWindow } from './openings.ts'
 
@@ -28,18 +28,19 @@ const TOPS = ['dome', 'spire', 'pavilion', 'twin', 'belfry'] as const, WATER: Rg
 
 /** Buildings of the plan without a model of their own: palaces, town halls, inns. */
 export function buildHalls(city: City, ground: Ground, o: StyleOptions, sink: MeshSink): void {
-  for (const h of city.given?.built ?? []) if (h.ring.every(p => ground.contains(...p))) drawHall(h, city, ground, o, sink)
+  for (const h of city.given?.built ?? []) drawHall(h, city, ground, o, sink)
 }
 
-function drawHall({ ring, form, seed }: HallShape, city: City, ground: Ground, o: StyleOptions, sink: MeshSink): void {
+/** One of them. Tells about its door and ward when it looks like a church or a castle of the map. */
+export function drawHall({ ring, form, seed }: HallShape, city: City, ground: Ground, o: StyleOptions, sink: MeshSink): HouseFact | void {
+  if (!ring.every(p => ground.contains(...p))) return
   const lot = new Lot(ring), grand = o.landmarks.masonry === 'stone' ? sink : sink.swap('masonry', o.landmarks.masonry)
   // On a small plot everything is a house.
   if (form === 'inn' || form === 'manor' || Math.min(lot.D, lot.W) < (form === 'guild' ? 4.5 : 6.5)) { household(lot, form === 'inn' ? form : 'manor', seed, ground, o, new Brush(sink, lot.at)); return }
   const base = landmarkStyle(o, o.fantasy.degree, city), brush = new Brush(grand, lot.at)
   if (form === 'keep' || form === 'temple') {
     // The front has the most air, so the door goes there.
-    drawLandmark({ ...building(seed, ring), edges: ring.map((_, i) => ({ clearance: i === 1 ? 12 : 4.1, open: 1 })) }, ground, base, brush, form === 'keep' ? 'castle' : lot.D + lot.W > 32 ? 'cathedral' : 'church')
-    return
+    return drawLandmark({ ...building(seed, ring), edges: ring.map((_, i) => ({ clearance: i === 1 ? 12 : 4.1, open: 1 })) }, ground, base, brush, form === 'keep' ? 'castle' : lot.D + lot.W > 32 ? 'cathedral' : 'church')
   }
   const rng = new Rng(o.seed, IDS + seed, 20), plain = o.landmarks.masonry !== 'stone' || base.degree > 0.3, face = plain ? null : FACES[seed % FACES.length]!, top = plain ? null : ROOFS[(seed >> 1) % ROOFS.length]!
   const stone = face ? mix(base.stone, face, 0.6) : base.stone, roof = top ? mix(base.roof, top, 0.7) : base.roof

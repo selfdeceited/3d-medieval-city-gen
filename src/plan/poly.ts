@@ -18,6 +18,8 @@ export const join = (...s: Shape[]): Shape => toShape(unionD(toPaths(s.flat()), 
 export const cut = (a: Shape, b: Shape): Shape => toShape(differenceD(toPaths(a), toPaths(b), FillRule.NonZero, 2))
 export const common = (a: Shape, b: Shape): Shape => (apart(a, b) ? [] : toShape(intersectD(toPaths(a), toPaths(b), FillRule.NonZero, 2)))
 export const grow = (a: Shape, by: number): Shape => toShape(inflatePathsD(toPaths(a), by, JoinType.Round, EndType.Polygon, 2, 2, 0.5))
+/** The same with sharp corners, so that growing and shrinking by the same gives the shape back. */
+export const swell = (a: Shape, by: number): Shape => toShape(inflatePathsD(toPaths(a), by, JoinType.Miter, EndType.Polygon, 4, 2, 0))
 /** A strip along a line. */
 export const band = (line: readonly Pt[], width: number, round = false): Shape => toShape(inflatePathsD(toPaths([line]), width / 2, JoinType.Round, round ? EndType.Round : EndType.Butt, 2, 2, 0.5))
 

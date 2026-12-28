@@ -1,4 +1,6 @@
 import type { HouseFact } from '../build/buildings/house.ts'
+import type { Barriers } from '../core/foundry.ts'
+import type { Ring } from '../core/geom.ts'
 import { noEdits, type Edits } from '../core/edits.ts'
 import { defaultOptions, type StyleOptions } from '../core/options.ts'
 import { learnModels } from '../core/things.ts'
@@ -34,6 +36,7 @@ export class Engine {
   private queued = false
   private resting: (() => void)[] = []
   private sorted: ((g: Groups) => void) | null = null
+  private walled: ((b: Barriers | null) => void) | null = null
   private painted = ''
   /** Changes of the streets and houses that the ground has. */
   private streets = ''
@@ -108,7 +111,15 @@ export class Engine {
     return new Promise(ok => { this.sorted = ok; this.post({ type: 'groups', id: this.sequence }) })
   }
 
+  /** What stops people inside a frame on the map, with all edits. */
+  async barriers(frame: Ring): Promise<Barriers> {
+    await this.idle()
+    return new Promise((ok, no) => { this.walled = b => { this.walled = null; if (b) ok(b); else no(new Error('город ещё не построен')) }; this.post({ type: 'barriers', id: this.sequence, frame }) })
+  }
+
   private async receive(m: Response): Promise<void> {
+    if (m.type === 'barriers') { this.walled?.(m.barriers); return }
+    if (m.type === 'failed') this.walled?.(null)
     if (m.type === 'groups') { this.sorted?.(m.groups); this.sorted = null; return }
     if (m.type === 'loaded') {
       if (m.id !== this.loading?.id) return

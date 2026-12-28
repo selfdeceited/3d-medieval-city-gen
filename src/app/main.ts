@@ -18,6 +18,7 @@ import { firstGraphics, keepGraphics } from './graphics.ts'
 import { settingsPanel } from './panel.ts'
 import { OwnModels } from './ownModels.ts'
 import { Photo } from './photo.ts'
+import { packScene } from './foundry.ts'
 import { Table } from './table.ts'
 import { chat } from './chat.ts'
 import { Handwork } from './handwork.ts'
@@ -345,7 +346,7 @@ const photo = new Photo($('#photo-tools'), {
 })
 $('#photo').onclick = () => photo.enter()
 const table = new Table($('#table-tools'), $('#names'), {
-  scene, info: () => engine.info, onFoot: () => walk.active, save: download, warn,
+  scene, info: () => engine.info, onFoot: () => walk.active, save: download, warn, pack: wish => packScene(scene, engine, wish),
   changed: on => { if (on) { if (walk.active) walk.stop(); stopPlacing(); card.close(); scene.mark(null) } inset(); $(on ? '#view' : '#table').focus() },
 })
 $('#table').onclick = () => void table.enter()

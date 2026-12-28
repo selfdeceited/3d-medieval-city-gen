@@ -14,6 +14,7 @@ const box = (ring: Ring, i: number) => ring[(i + ring.length) % ring.length]!
 export function castle(site: Site, plan: CastlePlan): void {
   const { ring, clear, floor, rng, s, brush } = site, k = s.scale, m = brush.base('masonry'), { at: heart, r: room } = innermost(ring)
   const p = new Plan(ring, mainAxis(ring)), deck = floor + (plan === 'shell' ? 8 : plan === 'court' ? 7.5 : 10.5) * k, trim = shade(s.stone, 1.05)
+  brush.deck = deck
   // Lower ward: the whole outline, walled and paved on top.
   ring.forEach((a, i) => m.wall(a, box(ring, i + 1), floor, deck, s.stone))
   terrace(brush, battlements(brush, ring, deck, s.stone, { wall: 1.1, merlon: 0.9, thickness: 0.7, pitch: 2.3, stakes: s.stockade }), deck + 0.05, mix(s.stone, [150, 140, 120], 0.35))

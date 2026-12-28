@@ -15,7 +15,8 @@ import { under } from '../core/table.ts'
 import { waterLevel } from '../core/water.ts'
 import { Air } from './air.ts'
 import { LEVELS, type Graphics } from './graphics.ts'
-import { Lamplight, lightsOf } from './lamplight.ts'
+import { Lamplight, lightsOf, type Light } from './lamplight.ts'
+import { daylight } from './sky.ts'
 import { Pavement, roadTextures } from './pavement.ts'
 import { Post } from './post.ts'
 import type { CityInfo, GroundMaps, RoadData } from './protocol.ts'
@@ -552,6 +553,11 @@ export class CityScene {
     this.resize()
   }
 
+  /** 0 by day, 1 in the dead of night. */
+  get dark(): number { return daylight(this.hour).night }
+  /** Lamps in the streets and on the gates. */
+  get lights(): Light[] { return [...lightsOf(this.things.all), ...(this.info?.lanterns ?? []).map(l => ({ ...l, power: 0.9 }))] }
+
   setHour(hour: number): void {
     this.hour = hour
     this.flood()
@@ -682,12 +688,14 @@ export class CityScene {
   }
 
   /** The city from right above in any size, drawn piece by piece: `w` by `h` metres around `at`, `fine` pixels on a metre. */
-  async tablePicture({ at, turn, w, h, fine }: { at: Pt; turn: number; w: number; h: number; fine: number }): Promise<OffscreenCanvas> {
+  async tablePicture({ at, turn, w, h, fine, day = false }: { at: Pt; turn: number; w: number; h: number; fine: number; /** By daylight, whatever the hour. */ day?: boolean }): Promise<OffscreenCanvas> {
     const SIDE = 1024, W = Math.round(w * fine), H = Math.round(h * fine), canvas = new OffscreenCanvas(W, H), ctx = canvas.getContext('2d')!, half = new Uint16Array(SIDE * SIDE * 4)
     const target = new THREE.WebGLRenderTarget(SIDE, SIDE, { type: THREE.HalfFloatType, samples: 4 }), hidden = [this.air.dome, this.air.drifting, ...(this.fence ? [this.fence] : [])], seen = hidden.map(o => o.visible)
     const bytes = screenBytes(this.renderer.toneMappingExposure)
     // Nothing else is drawn meanwhile, or the light would follow the page.
     this.shooting = true
+    const { hour } = this
+    if (day && (hour < 9 || hour > 16)) this.setHour(14)
     try {
       for (const o of hidden) o.visible = false
       this.sky.intensity = this.air.step(0, false)
@@ -706,7 +714,7 @@ export class CityScene {
       target.dispose()
       hidden.forEach((o, i) => { o.visible = seen[i]! })
       this.shooting = false
-      this.dirty = true
+      this.setHour(hour)
     }
     return canvas
   }

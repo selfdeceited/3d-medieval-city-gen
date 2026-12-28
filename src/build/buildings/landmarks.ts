@@ -80,7 +80,7 @@ export function drawLandmark(h: Building, ground: Ground, base: LandmarkStyle, b
   else if (kind === 'cathedral') cathedral(site, temple)
   else church(site, temple)
   wonder(site)
-  return { kind, floors: 0, walls: s.wooden ? 'logs' : 'stone', roof: 'gable', cover: s.cover as HouseFact['cover'], wallColour: hex(stone), roofColour: hex(roof), fantasy: s.degree, ...(kind === 'castle' ? { castle: fort } : { temple }) }
+  return { kind, floors: 0, walls: s.wooden ? 'logs' : 'stone', roof: 'gable', cover: s.cover as HouseFact['cover'], wallColour: hex(stone), roofColour: hex(roof), fantasy: s.degree, ...(kind === 'castle' ? { castle: fort } : { temple }), ...(brush.door ? { door: brush.door } : {}), ...(brush.deck === null ? {} : { deck: brush.deck }) }
 }
 
 /** One of a list by weights and a number that stays the same for a town. */
@@ -315,8 +315,9 @@ export function frontEdge(site: Site, axis: Pt): number {
 }
 
 export function entrance(site: Site, i: number, width: number, height: number, pointed = true): number {
-  const f = facade(site.ring, i), x = f.len / 2, p = planPoint(f, x, 2)
-  drawPortal(site.brush, f, x, site.floor, Math.min(site.floor, site.ground.height(p[0], p[1])), Math.min(width, f.len * 0.4), height, site.s.stone, site.s.wood, pointed)
+  const f = facade(site.ring, i), x = f.len / 2, p = planPoint(f, x, 2), wide = Math.min(width, f.len * 0.4)
+  site.brush.door = { at: planPoint(f, x), out: f.n, width: wide }
+  drawPortal(site.brush, f, x, site.floor, Math.min(site.floor, site.ground.height(p[0], p[1])), wide, height, site.s.stone, site.s.wood, pointed)
   return x
 }
 
