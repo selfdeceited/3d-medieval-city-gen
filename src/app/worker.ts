@@ -7,7 +7,7 @@ import { pierHalf } from '../build/environment/props.ts'
 import { Frame } from '../build/environment/frame.ts'
 import type { City } from '../core/city.ts'
 import { linear } from '../core/colour.ts'
-import { dist, lerp, outward, sub, unit } from '../core/geom.ts'
+import { centroid, dist, lerp, outward, pointInRing, signedArea, sub, unit, type Pt } from '../core/geom.ts'
 import { flowOf } from '../core/water.ts'
 import { relaid } from '../core/relay.ts'
 import { towersOf } from '../core/site.ts'
@@ -54,7 +54,7 @@ function load(id: number, name: string, text: string): void {
   send({
     type: 'loaded', id, grid: shape,
     info: {
-      name, buildings: city.houses.length, districts: city.districts.map(d => ({ name: d.name, ward: d.ward ?? 'plain' })), extent: city.extent,
+      name, buildings: city.houses.length, districts: city.districts.map(d => { const c = centroid(d.ring), at = pointInRing(c, d.ring) ? c : city.houses.filter(h => pointInRing(h.centre, d.ring)).reduce<Pt>((b, h) => (dist(h.centre, c) < dist(b, c) ? h.centre : b), d.ring[0]!); return { name: d.name, ward: d.ward ?? 'plain', at, area: Math.abs(signedArea(d.ring)) } }), extent: city.extent,
       centre: city.centre, radius: reach[Math.floor(reach.length * 0.95)]! + 20, roadWidth: city.roadWidth, citadel: city.citadel !== null, watch: { bridges: city.bridges.some(b => b.kind === 'draw'), chains: !!city.given?.chains?.length }, lanes: !!city.given, sea: city.water.length > 0, wet: city.water.length > 0 || city.rivers.length > 0, flow,
       plots: current.plots,
       spots: spotsOf(city),

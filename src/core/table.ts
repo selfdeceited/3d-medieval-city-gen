@@ -1,0 +1,57 @@
+import type { Pt } from './geom.ts'
+import { WARD_TITLES, type Ward } from './wards.ts'
+
+/** The part of the map that goes to a virtual table: cells of so many metres, turned by so many degrees around the middle. */
+export interface Board { at: Pt; turn: number; /** Metres in a cell. */ cell: number; /** Pixels in a cell of the picture. */ pixels: number; cols: number; rows: number }
+export const BOARD_LIMITS = { cell: [0.5, 50], pixels: [20, 300], cols: [4, 300], rows: [4, 300], turn: [-180, 180] } as const
+export type BoardKey = keyof typeof BOARD_LIMITS
+/** No picture is longer than this on one side, or larger than that. */
+const SIDE = 12_000, AREA = 100e6
+
+export const defaultBoard = (): Board => ({ at: [0, 0], turn: 0, cell: 1.5, pixels: 70, cols: 40, rows: 30 })
+/** A value as it can be used: within its limits, and whole where only whole ones make sense. */
+export function fitted(key: BoardKey, v: number, was: number): number {
+  const [low, high] = BOARD_LIMITS[key]
+  if (!Number.isFinite(v)) return was
+  const n = Math.max(low, Math.min(high, v))
+  return key === 'cell' ? Math.round(n * 100) / 100 : Math.round(n)
+}
+
+export const shotSize = ({ cols, rows, pixels }: Board): [number, number] => [cols * pixels, rows * pixels]
+export const tooLarge = (b: Board): boolean => { const [w, h] = shotSize(b); return Math.max(w, h) > SIDE || w * h > AREA }
+
+/** Metres to the right of the middle of the board and down from it. */
+export function across({ at, turn }: Pick<Board, 'at' | 'turn'>, [x, y]: Pt): Pt {
+  const a = (turn * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), u = x - at[0], v = y - at[1]
+  return [u * c + v * s, u * s - v * c]
+}
+/** The way back: the map point so far right of the middle and down from it. */
+export function under({ at, turn }: Pick<Board, 'at' | 'turn'>, [r, d]: Pt): Pt {
+  const a = (turn * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a)
+  return [at[0] + r * c + d * s, at[1] + r * s - d * c]
+}
+
+export interface Label { text: string; small?: string; at: Pt; /** The larger is drawn first and keeps its place. */ weight: number }
+/** Numbers that only tell one part of the plan from another are of no use on a map. */
+export const districtTitle = (name: string): string => name.replace(/\s+([a-zа-я]-)?\d+(-\d+)*$/, '').trim()
+
+/** What to write on the quarters. Where many share a name, their character tells more. */
+export function quarterNames(all: readonly { name: string; ward: Ward }[]): { text: string; small?: string }[] {
+  const titles = all.map(d => districtTitle(d.name))
+  return all.map(({ ward }, i) => {
+    const text = titles[i]!, kind = WARD_TITLES[ward]
+    if (ward === 'plain') return { text }
+    return titles.filter(t => t === text).length > 1 ? { text: `${kind} квартал` } : { text, small: kind.toLowerCase() }
+  })
+}
+
+/** Labels that find room, the weightier first. `size` gives the width and the height of one on the picture. */
+export function roomFor<T extends { x: number; y: number; weight: number }>(labels: readonly T[], size: (l: T) => readonly [number, number]): T[] {
+  const taken: [number, number, number, number][] = []
+  return [...labels].sort((a, b) => b.weight - a.weight).filter(l => {
+    const [w, h] = size(l), box: [number, number, number, number] = [l.x - w / 2, l.y - h / 2, l.x + w / 2, l.y + h / 2]
+    if (taken.some(t => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) return false
+    taken.push(box)
+    return true
+  })
+}

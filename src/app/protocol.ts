@@ -24,7 +24,8 @@ export interface Plot { ring: Ring; centre: Pt; door: Pt; front: Pt; district: n
 export interface CityInfo {
   name: string
   buildings: number
-  districts: { name: string; ward: Ward }[]
+  /** `at` is a place well inside, for the name. */
+  districts: { name: string; ward: Ward; at: Pt; area: number }[]
   extent: Box
   centre: Pt
   /** Radius around `centre` that holds the built-up area. */

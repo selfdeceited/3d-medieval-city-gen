@@ -31,6 +31,7 @@ export class Things {
   private readonly bins = new Map<string, Blocker[]>()
   readonly material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })
   private readonly eye = new THREE.Vector3(Infinity, 0, 0)
+  private reach = 0
   private readonly models = new Map<string, { shape: THREE.BufferGeometry; material: THREE.Material }[]>()
   private readonly versions = new WeakMap<Model, number>()
   private version = 0
@@ -136,14 +137,16 @@ export class Things {
   }
 
   /** Picks what is near enough to be drawn. The eye is in map space. */
-  cull(eye: THREE.Vector3): void {
-    if (this.eye.distanceTo(eye) < STEP) return
+  /** `reach` widens every range, for a view from right above. */
+  cull(eye: THREE.Vector3, reach = 0): void {
+    if (this.eye.distanceTo(eye) < STEP && reach === this.reach) return
+    this.reach = reach
     const first = this.eye.x === Infinity, { x, y, z } = eye
     this.eye.copy(eye)
     for (const b of this.batches.values()) {
       if (b.range === Infinity) { if (first) this.fill(b, b.items); continue }
-      const r2 = b.range * b.range, near: number[] = []
-      if (z < b.range + this.top) for (const i of b.items) { const t = this.list[i]!, u = t.x - x, v = t.y - y, w = t.z - z; if (u * u + v * v + w * w < r2) near.push(i) }
+      const r2 = (b.range + reach) ** 2, near: number[] = []
+      if (z < b.range + reach + this.top) for (const i of b.items) { const t = this.list[i]!, u = t.x - x, v = t.y - y, w = t.z - z; if (u * u + v * v + w * w < r2) near.push(i) }
       // Mostly the same things stay in sight; then the buffers stay too.
       if (first || near.length !== b.shown.length || near.some((i, k) => i !== b.shown[k])) this.fill(b, near)
     }

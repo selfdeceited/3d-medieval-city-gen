@@ -11,6 +11,7 @@ import type { Pool } from '../core/land.ts'
 import { lineDistance, pointInRing, type Pt, type Ring } from '../core/geom.ts'
 import { CELL, offsetRing, type MaterialId, type MeshArrays, type MeshPart } from '../core/mesh.ts'
 import { defaultOptions, type StyleOptions } from '../core/options.ts'
+import { under } from '../core/table.ts'
 import { waterLevel } from '../core/water.ts'
 import { Air } from './air.ts'
 import { LEVELS, type Graphics } from './graphics.ts'
@@ -26,6 +27,8 @@ import { surface } from './textures.ts'
 import { Things } from './things.ts'
 
 const DETAIL_RANGE = 620
+/** The view from right above stands so many metres over the sea, higher than any mountain. */
+const HIGH = 3000
 /** Geometry sent to the GPU per frame while a new city is being prepared. */
 const UPLOAD_BYTES = 14e6
 /** Materials nearly every city has. */
@@ -86,6 +89,10 @@ export class CityScene {
   private readonly solids = new WeakMap<THREE.BufferGeometry, Solid>()
   private onFoot = false
   private nailed = false
+  /** Looks straight down without perspective, for a virtual table. */
+  private readonly above = new THREE.OrthographicCamera()
+  private flat: { at: Pt; turn: number; scale: number } | null = null
+  private shooting = false
   /** Called before every frame with the seconds since the last one. */
   onStep: ((seconds: number) => void) | null = null
   onFrame: ((ms: number) => void) | null = null
@@ -359,7 +366,7 @@ export class CityScene {
   set walking(on: boolean) {
     this.onFoot = on
     this.flight = null
-    this.controls.enabled = !on && !this.nailed
+    this.controls.enabled = !on && !this.nailed && !this.flat
     this.camera.fov = on ? 65 : 42
     this.dirty = true
   }
@@ -369,7 +376,7 @@ export class CityScene {
   set fixed(on: boolean) {
     if (on === this.nailed) return
     this.nailed = on
-    this.controls.enabled = !on && !this.onFoot
+    this.controls.enabled = !on && !this.onFoot && !this.flat
     if (!on || this.onFoot) return
     this.flight = null
     const { position } = this.camera, { target } = this.controls, eye = position.clone(), to = target.clone()
@@ -554,9 +561,10 @@ export class CityScene {
   /** Place of a map point on the canvas, in pixels of the page; null behind the eye. */
   project([x, y, z]: Pt3): Pt | null {
     const { clientWidth: w, clientHeight: h } = this.renderer.domElement, v = new THREE.Vector3(x, z, -y)
-    this.camera.updateMatrixWorld()
-    if (v.clone().applyMatrix4(this.camera.matrixWorldInverse).z > -0.1) return null
-    v.project(this.camera)
+    const eye = this.flat ? this.above : this.camera
+    eye.updateMatrixWorld()
+    if (v.clone().applyMatrix4(eye.matrixWorldInverse).z > -0.1) return null
+    v.project(eye)
     return [((v.x + 1) / 2) * w, ((1 - v.y) / 2) * h]
   }
 
@@ -596,8 +604,7 @@ export class CityScene {
     // Meshes of its own, so that the ones on screen stay where they are.
     root.add(...this.terrain!.parts.filter(p => p.part === part).map(p => new THREE.Mesh(p.mesh.geometry, p.mesh.material)))
     stage.add(root, new THREE.AmbientLight('#ffffff', Math.PI))
-    // Linear light of the card to the bytes of a picture.
-    const bytes = Uint8ClampedArray.from({ length: 65536 }, (_, i) => { const v = THREE.DataUtils.fromHalfFloat(i); return v > 0 ? 255 * (v < 0.0031308 ? v * 12.92 : 1.055 * Math.min(1, v) ** (1 / 2.4) - 0.055) : 0 })
+    const bytes = screenBytes(1)
     try {
       for (let y = 0; y < h; y += SIDE) for (let x = 0; x < w; x += SIDE) {
         const x0 = box.x + x / k, top = box.y + box.h - y / k
@@ -614,10 +621,7 @@ export class CityScene {
         this.renderer.setRenderTarget(null)
         ;[u.wetness.value, u.snowing.value, light.value] = was
         await this.renderer.readRenderTargetPixelsAsync(target, 0, 0, SIDE, SIDE, half)
-        const image = new ImageData(SIDE, SIDE), { data } = image
-        // The card counts rows from below.
-        for (let j = 0; j < SIDE; j++) for (let i = 0, a = (SIDE - 1 - j) * SIDE * 4, b = j * SIDE * 4; i < SIDE; i++, a += 4, b += 4) { data[b] = bytes[half[a]!]!; data[b + 1] = bytes[half[a + 1]!]!; data[b + 2] = bytes[half[a + 2]!]!; data[b + 3] = 255 }
-        ctx.putImageData(image, x, y)
+        ctx.putImageData(pictureOf(half, SIDE, bytes), x, y)
       }
     } finally { target.dispose() }
     return canvas
@@ -649,7 +653,66 @@ export class CityScene {
     this.dirty = true
   }
 
+  /** The view from right above: its middle on the map, its turn in degrees and pixels of the page on a metre; null for the usual one. */
+  get table(): { at: Pt; turn: number; scale: number } | null { return this.flat }
+  set table(view: { at: Pt; turn: number; scale: number } | null) {
+    this.flat = view
+    if (view) this.flight = null
+    this.controls.enabled = !view && !this.nailed && !this.onFoot
+    this.air.dome.visible = this.air.drifting.visible = !view
+    this.dirty = true
+  }
+
+  /** Makes the programs for drawing straight to the page ahead of time. */
+  async readyForTable(): Promise<void> { this.renderer.setRenderTarget(null); await this.renderer.compileAsync(this.scene, this.camera) }
+
+  /** Puts the camera, the sun and small things in place for a rectangle of the map, seen from right above. `middle` and `reach` tell what the light has to cover. */
+  private aim(at: Pt, turn: number, w: number, h: number, middle: Pt, reach: number, all: boolean): void {
+    const { above } = this, x = middle[0], y = middle[1], close = all || reach < DETAIL_RANGE
+    Object.assign(above, { left: -w / 2, right: w / 2, top: h / 2, bottom: -h / 2, near: 1, far: HIGH + 1000 })
+    above.position.set(at[0], HIGH, -at[1])
+    above.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), (turn * Math.PI) / 180).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2))
+    above.updateProjectionMatrix()
+    above.updateMatrixWorld()
+    this.light(new THREE.Vector3(x, this.ground(x, y), -y), reach + 25)
+    for (const d of this.details) d.mesh.visible = close && Math.hypot(d.centre.x - x, d.centre.z + y) < reach + CELL
+    this.things.cull(new THREE.Vector3(x, y, close ? this.ground(x, y) : HIGH), close ? reach : 0)
+    this.air.fog.density = 0
+    this.sea.reflect(this.renderer, this.scene, null, new THREE.Vector2())
+  }
+
+  /** The city from right above in any size, drawn piece by piece: `w` by `h` metres around `at`, `fine` pixels on a metre. */
+  async tablePicture({ at, turn, w, h, fine }: { at: Pt; turn: number; w: number; h: number; fine: number }): Promise<OffscreenCanvas> {
+    const SIDE = 1024, W = Math.round(w * fine), H = Math.round(h * fine), canvas = new OffscreenCanvas(W, H), ctx = canvas.getContext('2d')!, half = new Uint16Array(SIDE * SIDE * 4)
+    const target = new THREE.WebGLRenderTarget(SIDE, SIDE, { type: THREE.HalfFloatType, samples: 4 }), hidden = [this.air.dome, this.air.drifting, ...(this.fence ? [this.fence] : [])], seen = hidden.map(o => o.visible)
+    const bytes = screenBytes(this.renderer.toneMappingExposure)
+    // Nothing else is drawn meanwhile, or the light would follow the page.
+    this.shooting = true
+    try {
+      for (const o of hidden) o.visible = false
+      this.sky.intensity = this.air.step(0, false)
+      for (let y = 0; y < H; y += SIDE) for (let x = 0; x < W; x += SIDE) {
+        const mid = under({ at, turn }, [(x + SIDE / 2) / fine - w / 2, (y + SIDE / 2) / fine - h / 2])
+        this.aim(mid, turn, SIDE / fine, SIDE / fine, at, Math.hypot(w, h) / 2, true)
+        this.renderer.shadowMap.needsUpdate = !x && !y
+        this.renderer.setRenderTarget(target)
+        this.renderer.clear()
+        this.renderer.render(this.scene, this.above)
+        this.renderer.setRenderTarget(null)
+        await this.renderer.readRenderTargetPixelsAsync(target, 0, 0, SIDE, SIDE, half)
+        ctx.putImageData(pictureOf(half, SIDE, bytes), x, y)
+      }
+    } finally {
+      target.dispose()
+      hidden.forEach((o, i) => { o.visible = seen[i]! })
+      this.shooting = false
+      this.dirty = true
+    }
+    return canvas
+  }
+
   private frame(now: number): void {
+    if (this.shooting) return
     if (this.flight) {
       const f = this.flight, t = Math.min(1, (now - f.start) / 900), k = 1 - (1 - t) ** 3
       this.camera.position.lerpVectors(f.from, f.to, k)
@@ -658,7 +721,7 @@ export class CityScene {
       if (this.nailed) this.camera.lookAt(this.controls.target)
       this.dirty = true
     }
-    if (!this.onFoot) {
+    if (!this.onFoot && !this.flat) {
       if (!this.nailed) this.controls.update()
       // Never look from inside a mountain.
       const { x, y, z } = this.camera.position, low = this.terrain?.contains(x, -z, 0) ? this.terrain.height(x, -z) + 2 : -Infinity
@@ -669,6 +732,15 @@ export class CityScene {
     if (!this.dirty && !(moving && now - this.drawn > 28)) return
     const eye = this.camera.position, far = eye.distanceTo(this.controls.target), seconds = Math.min(0.1, (now - this.drawn) / 1000)
     this.drawn = now
+    if (this.flat) {
+      const { at, turn, scale } = this.flat, { clientWidth: w, clientHeight: h } = this.renderer.domElement
+      if (this.dirty) { this.dirty = false; this.aim(at, turn, w / scale, h / scale, at, Math.hypot(w, h) / scale / 2, false) }
+      this.sky.intensity = this.air.step(seconds, moving)
+      this.things.float(this.sea.level, this.air.uniforms.airTime.value, 0, (x, y) => this.ground(x, y))
+      this.air.fog.density = 0
+      this.renderer.render(this.scene, this.above)
+      return
+    }
     if (this.dirty) {
       this.dirty = false
       this.light()
@@ -712,8 +784,8 @@ export class CityScene {
     this.air.kindle(on ? this.chimneys.map(c => ({ c, d: far(c) })).filter(o => o.d < 700).sort((a, b) => a.d - b.d).slice(0, 160).map(o => o.c) : [])
   }
 
-  private light(): void {
-    const mood = this.options.night, d = this.air.daylight(this.hour, mood.dark), target = this.controls.target
+  private light(target = this.controls.target, reach = this.camera.position.distanceTo(target) * 1.15): void {
+    const mood = this.options.night, d = this.air.daylight(this.hour, mood.dark)
     this.sun.color.copy(d.sunColour); this.sun.intensity = d.sunIntensity
     // Lamps are lit early under a black sky.
     const dusk = Math.max(d.night, Math.max(0, this.air.overcast - 0.6) * 1.1)
@@ -724,7 +796,7 @@ export class CityScene {
     if (!this.info) return
     // The shadow box follows the view: sharp up close, whole city from afar.
     const e = this.info.extent, whole = Math.hypot(e.maxX - e.minX, e.maxY - e.minY) / 2
-    const r = Math.min(whole, Math.max(90, this.camera.position.distanceTo(target) * 1.15)), s = this.sun.shadow.camera
+    const r = Math.min(whole, Math.max(this.flat || this.shooting ? 30 : 90, reach)), s = this.sun.shadow.camera
     const centre = r >= whole ? new THREE.Vector3((e.minX + e.maxX) / 2, 0, -(e.minY + e.maxY) / 2) : target.clone()
     const step = (r * 2) / 256
     centre.set(Math.round(centre.x / step) * step, Math.round(centre.y / step) * step, Math.round(centre.z / step) * step)
@@ -737,6 +809,15 @@ export class CityScene {
     this.sun.shadow.normalBias = (r / this.sun.shadow.mapSize.x) * 1.5
     this.renderer.shadowMap.needsUpdate = true
   }
+}
+
+/** Linear light of the card, as half floats, to the bytes of a picture. */
+const screenBytes = (exposure: number): Uint8ClampedArray => Uint8ClampedArray.from({ length: 65536 }, (_, i) => { const v = THREE.DataUtils.fromHalfFloat(i) * exposure; return v > 0 ? 255 * (v < 0.0031308 ? v * 12.92 : 1.055 * Math.min(1, v) ** (1 / 2.4) - 0.055) : 0 })
+function pictureOf(half: Uint16Array, side: number, bytes: Uint8ClampedArray): ImageData {
+  const image = new ImageData(side, side), { data } = image
+  // The card counts rows from below.
+  for (let j = 0; j < side; j++) for (let i = 0, a = (side - 1 - j) * side * 4, b = j * side * 4; i < side; i++, a += 4, b += 4) { data[b] = bytes[half[a]!]!; data[b + 1] = bytes[half[a + 1]!]!; data[b + 2] = bytes[half[a + 2]!]!; data[b + 3] = 255 }
+  return image
 }
 
 /** Colour that leaves are multiplied by; `tint` is 0..1. */

@@ -198,9 +198,20 @@ body.walking :is(.title, #panel, #card, #hint, #overview) { display: none; }
 body.walking:not(.marking) #chat:not([data-busy]), body:not(.walking) #mark { display: none; }
 body:has(.marks-bar:not([hidden])) #hint { display: none; }
 body.marking #view { cursor: crosshair; touch-action: none; }
+#over { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+body.walking #names { display: none; }
+#table-tools { display: none; }
+body.table #table-tools { min-width: 0; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: center; }
+#table-tools label { display: flex; gap: 7px; align-items: center; white-space: nowrap; }
+#table-tools input[type='number'] { width: 66px; font: inherit; color: var(--text); background: #141b1c; border: 1px solid var(--line); border-radius: 6px; padding: 5px 6px; }
+#table-size { font-variant-numeric: tabular-nums; color: var(--muted); }
+#table-size.bad { color: var(--bad); }
+body.table > :not(#view, #over, .dock, #notice), body.table .dock :is(#overview, #walk, #photo, #table, #mark, #toggle-compass) { display: none !important; }
+body.table .dock { left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 20px); flex-wrap: wrap; justify-content: center; gap: 8px 14px; padding: 8px 12px; }
+body.table #view { cursor: grab; touch-action: none; }
 #photo-tools { display: none; }
 body.photo #photo-tools { min-width: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
-body.photo > :not(#view, .dock, #notice), body.photo .dock :is(#overview, #walk, #photo, #toggle-compass) { display: none !important; }
+body.photo > :not(#view, .dock, #notice), body.photo .dock :is(#overview, #walk, #photo, #table, #names, #toggle-compass) { display: none !important; }
 body.photo .dock { left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 20px); flex-wrap: wrap; justify-content: center; gap: 8px 14px; padding: 8px; transition: opacity 0.5s; }
 /* Only the city is left in the picture. */
 body.photo.still, body.photo.still #view { cursor: none; }
