@@ -174,7 +174,7 @@ export interface GreenWish { line: Pt[]; kind: GreenKind; name?: string }
 export interface HallWish { at: Pt; /** Metres from front to back and from side to side. */ size: readonly [number, number]; /** Where the front looks, degrees from east to north; by itself it looks over its square or at the nearest main street. */ turn?: number; /** Ready look; without it the name and the size decide. A model goes before it. */ form?: HallForm; /** Own model from the library that stands there in 3D. */ model?: string; name?: string }
 export interface Canal extends Stream { /** Only the bridges of the brief stand over it. */ given?: true }
 export interface Way { line: Pt[]; width: number }
-export interface Area { at: Pt; density?: number; ward?: Ward }
+export interface Area { at: Pt; density?: number; ward?: Ward; /** What the user calls it. */ name?: string }
 export interface Crossing { at: Pt; /** Metres; without it the road decides. */ width?: number; name?: string }
 export const CORES = [['lanes', 'Кривые улочки'], ['grid', 'Прямая античная сетка']] as const
 export const FABRIC = { density: [0.3, 2], houses: [0.7, 1.6], lanes: [0.7, 1.6] } as const
@@ -286,8 +286,9 @@ export function readBrief(v: unknown): Brief {
   })
   const areas = list('areas', MOST.areas)?.map((o, i): Area => {
     const name = `areas[${i}]`, density = number(o, 'density', FABRIC.density, `${name}.density`), ward = among(o, 'ward', WARDS.map(([k]) => k), `${name}.ward`)
-    if (density === undefined && ward === undefined) throw new BriefError(name, 'нужна плотность density или характер ward.')
-    return { at: need(spot(o.at, `${name}.at`), `${name}.at`), ...(density === undefined ? {} : { density }), ...(ward ? { ward } : {}) }
+    if (o.name !== undefined && (typeof o.name !== 'string' || !o.name.trim() || o.name.length > 40)) throw new BriefError(`${name}.name`, 'нужна строка до 40 знаков.')
+    if (density === undefined && ward === undefined && o.name === undefined) throw new BriefError(name, 'нужна плотность density, характер ward или имя name.')
+    return { at: need(spot(o.at, `${name}.at`), `${name}.at`), ...(density === undefined ? {} : { density }), ...(ward ? { ward } : {}), ...(typeof o.name === 'string' ? { name: o.name.trim() } : {}) }
   })
   const bridges = list('bridges', MOST.bridges)?.map((o, i): Crossing => { const width = number(o, 'width', BRIDGE, `bridges[${i}].width`); if (o.name !== undefined && !(typeof o.name === 'string' && o.name.length <= 60)) throw new BriefError(`bridges[${i}].name`, 'нужна строка до 60 знаков.'); return { at: need(spot(o.at, `bridges[${i}].at`), `bridges[${i}].at`), ...(width === undefined ? {} : { width }), ...(o.name ? { name: o.name as string } : {}) } })
   const waysOf = (k: 'ways' | 'avenues' | 'moles', wide: readonly [number, number]) => list(k, MOST[k])?.map((o, i): Way => {

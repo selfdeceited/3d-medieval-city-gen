@@ -2,7 +2,7 @@ import type { PartGroup } from '../build/environment/index.ts'
 import type { Barriers } from '../core/foundry.ts'
 import type { HouseFact } from '../build/buildings/house.ts'
 import type { CityMeshes } from '../build/result.ts'
-import type { BuildingRole } from '../core/city.ts'
+import type { BuildingRole, NamedStreet } from '../core/city.ts'
 import type { Edits } from '../core/edits.ts'
 import type { Box, Pt, Ring } from '../core/geom.ts'
 import type { HallShape } from '../core/halls.ts'
@@ -27,6 +27,8 @@ export interface CityInfo {
   buildings: number
   /** `at` is a place well inside, for the name. */
   districts: { name: string; ward: Ward; at: Pt; area: number }[]
+  /** Named streets, the main ones first; empty where the map knows no names. */
+  streets: readonly NamedStreet[]
   extent: Box
   centre: Pt
   /** Radius around `centre` that holds the built-up area. */

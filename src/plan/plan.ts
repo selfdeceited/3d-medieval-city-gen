@@ -11,6 +11,7 @@ import { layOpen, leaveOpen, openLand, type Green, type Pond } from './greens.ts
 import { ditch, fosse, layMoats, wantsMoats, type Draw, type Moat } from './moats.ts'
 import { layMarsh, LEAST_MARSH, sink, widen, type Marsh } from './marsh.ts'
 import { evenLand, layPlazas, through, type Hall, type Plazas } from './plazas.ts'
+import { nameQuarters } from './names.ts'
 import { straighten } from './passage.ts'
 import { areaOf, band, common, cut, grow, join, lengthOf, pieces, type Shape } from './poly.ts'
 import { findBridges, layRoads, type Bridge, type Ferry, type Road } from './roads.ts'
@@ -151,11 +152,13 @@ export function buildPlan({ works: equipped = false, ...brief }: Brief, /** Hall
   const banks = lines ? layBanks(site, brief, lines, works.docks) : []
   if (banks.some(b => !b.length)) anchors.issues.push({ what: 'embankment', reason: 'рядом с линией нет пологого берега длиннее 20 м.', hard: true })
   const chains = (brief.chains ?? []).flatMap(l => { const c = layChain(site, l, moles, works.forts); if (!c) anchors.issues.push({ what: 'chain', reason: 'между этими точками нет открытой воды от 20 до 420 м.', hard: true }); return c ? [c] : [] })
-  return {
+  const plan: Plan = {
     banks, chains, docks: works.docks, mills: works.mills, quarries: works.quarries, forts: works.forts, moats, draws, inns, camps, equipped,
     brief, site, anchors, axis, roads, bridges, ferries, wharves, moles, quays: quaysOf(site, now, works.mills), nuclei: anchors.nuclei, market, squares, halls, greens, ponds, marsh, castle, castleGate: keep?.gate ?? null, harbours, stages, walls, towers, gates, waters, rings, districts, issues: anchors.issues,
     facts: { population: brief.population, hectares: (areaOf(land) + town.suburbs.reduce((s, o) => s + areaOf(o), 0)) / 1e4, wall: walls.reduce((s, w) => s + lengthOf(w.line), 0), gates: gates.length, districts: districts.length, ...(marsh.dykes.length ? { causeway: marsh.dykes.reduce((s, d) => s + lengthOf(d.line), 0) } : {}), ...(moats.length ? { moat: moats.reduce((s, m) => s + lengthOf(m.line), 0) } : {}), ...(wharves.length ? { jetties: wharves.flat().length + harbours.reduce((s, h) => s + h.piers.length, 0) } : {}) },
   }
+  nameQuarters(plan)
+  return plan
 }
 
 /** Everything that a town builds by itself, the largest first. */

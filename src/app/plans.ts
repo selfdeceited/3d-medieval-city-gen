@@ -174,7 +174,7 @@ async function showOne(mine: number): Promise<void> {
   marks.button.hidden = false
   const ages = ['Первая эпоха', 'Вторая эпоха', 'Третья эпоха'], centres = el('ul', { className: 'centres' }, ...a.nuclei.map(n => el('li', {}, el('span', {}, n.name), el('span', {}, ages[n.stage - 1]!))))
   const list = el('ul', { className: 'districts' }, ...a.districts.map(d => {
-    const b: HTMLButtonElement = el('button', { type: 'button', onclick: () => editor?.choose(b.getAttribute('aria-pressed') === 'true' ? null : `district:${d.id}`) }, el('b', {}, d.id), el('span', {}, swatch(d.ward), WARD_TITLES[d.ward], el('small', {}, KIND[d.kind] + (d.density === null ? '' : `, плотность ${Math.round(d.density * 100)}%`))), el('span', {}, hectares(d.hectares)))
+    const b: HTMLButtonElement = el('button', { type: 'button', onclick: () => editor?.choose(b.getAttribute('aria-pressed') === 'true' ? null : `district:${d.id}`) }, el('b', {}, d.id), el('span', {}, swatch(d.ward), d.name, el('small', {}, WARD_TITLES[d.ward].toLowerCase() + ', ' + KIND[d.kind].toLowerCase() + (d.density === null ? '' : `, плотность ${Math.round(d.density * 100)}%`))), el('span', {}, hectares(d.hectares)))
     b.dataset.id = d.id
     b.setAttribute('aria-pressed', String(pick.key === `district:${d.id}`))
     return el('li', { onmouseenter: () => mark(d.id, true), onmouseleave: () => mark(d.id, false) }, b)

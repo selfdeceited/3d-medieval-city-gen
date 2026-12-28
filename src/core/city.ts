@@ -11,6 +11,8 @@ export type GreenKind = (typeof GREENS)[number][0]
 
 export interface Line { pts: readonly Pt[]; width: number; /** A side lane too narrow for carts. */ foot?: boolean; /** Water dug through the town, with steep banks. */ canal?: boolean }
 
+export interface NamedStreet { name: string; pts: readonly Pt[]; /** A way for carts to a gate, the market or the harbour, or along a former wall. */ main: boolean }
+
 /** Geometry read from an MFCG export. Rings are normalised to counter-clockwise. */
 export interface RawCity {
   name: string
@@ -48,6 +50,8 @@ export interface Given {
   homes: number[]
   /** Side streets. `roads` holds the main ones. */
   lanes: Line[]
+  /** What the streets are called; each as one line inside the town. */
+  streets?: NamedStreet[]
   /** Land of the houses with everything on it, and yards of churches. */
   yards: Ring[]
   closes: Ring[]

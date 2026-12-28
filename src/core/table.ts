@@ -31,7 +31,7 @@ export function under({ at, turn }: Pick<Board, 'at' | 'turn'>, [r, d]: Pt): Pt 
   return [at[0] + r * c + d * s, at[1] + r * s - d * c]
 }
 
-export interface Label { text: string; small?: string; at: Pt; /** The larger is drawn first and keeps its place. */ weight: number }
+export interface Label { text: string; small?: string; at: Pt; /** Radians from the horizon, for a street. */ turn?: number; /** The larger is drawn first and keeps its place. */ weight: number }
 /** Numbers that only tell one part of the plan from another are of no use on a map. */
 export const districtTitle = (name: string): string => name.replace(/\s+([a-zа-я]-)?\d+(-\d+)*$/, '').trim()
 
@@ -54,4 +54,23 @@ export function roomFor<T extends { x: number; y: number; weight: number }>(labe
     taken.push(box)
     return true
   })
+}
+
+/** Where a name of some width goes along a line on the picture: its straightest place, the nearer to the middle the better. Null when the line is too short or too crooked. */
+export function alongLine(line: readonly Pt[], width: number): { x: number; y: number; turn: number } | null {
+  const run = [0]
+  for (let i = 1; i < line.length; i++) run.push(run[i - 1]! + Math.hypot(line[i]![0] - line[i - 1]![0], line[i]![1] - line[i - 1]![1]))
+  const total = run.at(-1) ?? 0
+  if (total < width) return null
+  const at = (s: number): Pt => { let i = 1; while (i < run.length - 1 && run[i]! < s) i++; const l = run[i]! - run[i - 1]!, t = l ? (s - run[i - 1]!) / l : 0; return [line[i - 1]![0] + (line[i]![0] - line[i - 1]![0]) * t, line[i - 1]![1] + (line[i]![1] - line[i - 1]![1]) * t] }
+  let best: { x: number; y: number; turn: number } | null = null, least = Infinity
+  for (let k = 0; k <= 12; k++) {
+    const s = ((total - width) * k) / 12, a = at(s), b = at(s + width), chord = Math.hypot(b[0] - a[0], b[1] - a[1]), bend = 1 - chord / width, score = bend * 8 + Math.abs(k - 6) / 24
+    if (bend > 0.06 || score >= least) continue
+    const m = at(s + width / 2), turn = Math.atan2(b[1] - a[1], b[0] - a[0])
+    least = score
+    // Never upside down.
+    best = { x: (a[0] + b[0]) / 4 + m[0] / 2, y: (a[1] + b[1]) / 4 + m[1] / 2, turn: turn > Math.PI / 2 ? turn - Math.PI : turn <= -Math.PI / 2 ? turn + Math.PI : turn }
+  }
+  return best
 }

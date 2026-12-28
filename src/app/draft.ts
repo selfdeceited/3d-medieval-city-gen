@@ -219,7 +219,9 @@ export function edit({ shown, picture, send, selected, focus }: Host): Editor {
     const who = el('select', { id: 'district-ward' }, el('option', { value: '' }, d.chosen ? 'По месту' : `По месту: ${WARD_TITLES[d.ward].toLowerCase()}`), ...WARDS.map(([k, t]) => el('option', { value: k }, t)))
     who.value = d.chosen ? d.ward : ''
     who.onchange = () => void run({ do: 'set', key, to: { ward: who.value ? (who.value as Ward) : null } }, key)
-    place.replaceChildren(el('h3', {}, `Район ${id}`), el('label', { className: 'field' }, el('span', {}, 'Характер'), who), el('label', { className: 'slider' }, el('span', {}, 'Плотность района'), out, i), el('p', { className: 'note' }, 'Своя плотность не меняется вместе с общей.'),
+    const called = el('input', { type: 'text', id: 'district-name', value: d.name, maxLength: 40, title: 'Пустое поле вернёт имя, которое дал город' })
+    called.onchange = () => void run({ do: 'set', key, to: { name: called.value.trim() } }, key)
+    place.replaceChildren(el('h3', {}, `Район ${id}`), el('label', { className: 'field' }, el('span', {}, 'Название'), called), el('label', { className: 'field' }, el('span', {}, 'Характер'), who), el('label', { className: 'slider' }, el('span', {}, 'Плотность района'), out, i), el('p', { className: 'note' }, 'Своя плотность не меняется вместе с общей.'),
       ...(d.density === null ? [] : [el('button', { type: 'button', id: 'as-town', onclick: () => void run({ do: 'set', key, to: { density: null } }, key) }, 'Как в городе')]))
   }
 

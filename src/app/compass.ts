@@ -1,5 +1,5 @@
 import type { Goal } from '../build/things/guide.ts'
-import { dist, type Pt } from '../core/geom.ts'
+import { dist, lineDistance, type Pt } from '../core/geom.ts'
 import type { CityInfo } from './protocol.ts'
 import { el } from './form.ts'
 
@@ -67,7 +67,8 @@ export class Compass {
     }
     for (const [k, m] of this.marks) m.root.hidden = !shown.has(k)
     const house = this.info.plots.reduce<{ d: number; district: number }>((m, p) => { const d = dist(p.centre, at); return d < m.d ? { d, district: p.district } : m }, { d: 80, district: -1 })
-    this.where.textContent = house.district >= 0 ? `Квартал: ${this.info.districts[house.district]!.name}` : ''
+    const street = this.info.streets.reduce<{ d: number; name: string }>((m, s) => { const d = lineDistance(at, s.pts); return d < m.d ? { d, name: s.name } : m }, { d: 7, name: '' }).name, quarter = house.district >= 0 ? this.info.districts[house.district]!.name : ''
+    this.where.textContent = street ? [street, quarter].filter(Boolean).join(' · ') : quarter && `Квартал: ${quarter}`
   }
 
   set shown(on: boolean) { this.root.hidden = !on; this.seen = '' }

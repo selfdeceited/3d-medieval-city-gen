@@ -15,6 +15,8 @@ export interface District {
   /** Stage of growth and number in it, clockwise from the north; the same brief always gives the same ids. */
   id: string
   kind: DistrictKind
+  /** What people call it; the plan gives it last of all. */
+  name: string
   /** Who lives here; the plan decides it when everything else stands. */
   ward: Ward
   stage: number
@@ -197,10 +199,10 @@ export function makeDistricts(site: Site, town: Town, roads: Road[], anchors: An
   }
   const round = (s: Shape) => { const c = middle(s[0]!), m = anchors.market; return (Math.atan2(c[0] - m[0], c[1] - m[1]) + 2 * Math.PI) % (2 * Math.PI) }
   const ports = new Set(anchors.harbours.map(h => groups.map(g => ({ g, d: edgeDistance(h.at, g.shape) })).sort((a, b) => a.d - b.d)[0]).filter(o => o && o.d < 140).map(o => o!.g))
-  const out = groups.sort((a, b) => a.stage - b.stage || round(a.shape) - round(b.shape)).map((g): District => ({ id: '', ward: 'plain', kind: ports.has(g) ? 'harbour' : g.planned ? 'planned' : g.stage < town.stages.length - 1 ? 'old' : 'new', stage: g.stage, nucleus: g.nucleus, manner: g.manner, shape: g.shape, area: g.area }))
+  const out = groups.sort((a, b) => a.stage - b.stage || round(a.shape) - round(b.shape)).map((g): District => ({ id: '', name: '', ward: 'plain', kind: ports.has(g) ? 'harbour' : g.planned ? 'planned' : g.stage < town.stages.length - 1 ? 'old' : 'new', stage: g.stage, nucleus: g.nucleus, manner: g.manner, shape: g.shape, area: g.area }))
   out.forEach((d, i) => { d.id = `${d.stage + 1}-${out.slice(0, i).filter(o => o.stage === d.stage).length + 1}` })
   const lanes = join(unbuilt, ...roads.map(o => band(o.line, widthOf(o), true)))
-  town.suburbs.map(s => cut(s, lanes)).filter(s => areaOf(s) > 500).sort((a, b) => round(a) - round(b)).forEach((shape, i) => out.push({ id: `s-${i + 1}`, kind: 'suburb', ward: 'plain', stage: town.stages.length, nucleus: nucleusOf(shape), manner: 'usual', shape, area: areaOf(shape) }))
+  town.suburbs.map(s => cut(s, lanes)).filter(s => areaOf(s) > 500).sort((a, b) => round(a) - round(b)).forEach((shape, i) => out.push({ id: `s-${i + 1}`, name: '', kind: 'suburb', ward: 'plain', stage: town.stages.length, nucleus: nucleusOf(shape), manner: 'usual', shape, area: areaOf(shape) }))
   return out
 }
 

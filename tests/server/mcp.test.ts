@@ -93,7 +93,7 @@ describe('towns through MCP', () => {
     expect((await new Towns(folder).get('t1')).brief).toEqual(was)
     const good = await call('change_town', { town: 't1', edits: [{ do: 'set', key: 'district:1-1', to: { ward: 'rich', density: 1.2 } }] })
     expect(good.bad).toBe(false)
-    expect(good.text).toMatch(/district:1-1 {2}богатый \(rich\), задан.*плотность 1,2/)
+    expect(good.text).toMatch(/district:1-1 {2}[^,]+, богатый \(rich\), задан.*плотность 1,2/)
     const back = await call('undo_town', { town: 't1' })
     expect(back.text).toContain('отменено: district:1-1: ')
     expect((await new Towns(folder).get('t1')).brief).toEqual(was)
@@ -101,7 +101,7 @@ describe('towns through MCP', () => {
   })
 
   it('names districts that changed on their own', () => {
-    const d = (id: string, ward: Report['districts'][number]['ward'], at: [number, number], chosen = false): Report['districts'][number] => ({ id, ward, at, chosen, hectares: 4, kind: 'new', density: null })
+    const d = (id: string, ward: Report['districts'][number]['ward'], at: [number, number], chosen = false): Report['districts'][number] => ({ id, name: `Квартал ${id}`, named: false, ward, at, chosen, hectares: 4, kind: 'new', density: null })
     const before = { districts: [d('1-1', 'plain', [0, 0]), d('1-2', 'craft', [300, 0]), d('1-3', 'poor', [600, 0])] }
     expect(shifted(before, before)).toBe('')
     // The first has another key now, the second was asked for, the third is new ground.

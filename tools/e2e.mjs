@@ -660,8 +660,12 @@ await Promise.all([
     check('a district gets its own density', (await page.locator('.districts button').first().textContent()).includes('плотность 200%') && await page.locator('.picture .chosen').count() === 1)
     const quarter = async () => (await page.locator('.districts button').first().textContent()), usual = await page.locator('#district-ward option').first().textContent()
     await changed(() => page.selectOption('#district-ward', 'poor'))
-    check('a district gets other people and keeps its density', usual.startsWith('По месту: ') && (await quarter()).includes('Бедный') && (await quarter()).includes('плотность 200%') && await page.locator('[data-ward=poor]').count() > 0, usual)
+    check('a district gets other people and keeps its density', usual.startsWith('По месту: ') && (await quarter()).includes('бедный') && (await quarter()).includes('плотность 200%') && await page.locator('[data-ward=poor]').count() > 0, usual)
     await changed(() => page.selectOption('#district-ward', ''))
+    await changed(async () => { await page.fill('#district-name', 'Драконий угол'); await page.press('#district-name', 'Enter') })
+    check('a district gets a name of its own', (await quarter()).includes('Драконий угол') && await page.inputValue('#district-name') === 'Драконий угол')
+    await changed(async () => { await page.fill('#district-name', ''); await page.press('#district-name', 'Enter') })
+    check('an empty name gives the usual one back', !(await quarter()).includes('Драконий угол') && (await page.inputValue('#district-name')).length > 3)
     check('its place decides again', (await page.locator('#district-ward option').first().textContent()) === usual)
     await page.screenshot({ path: `${out}/draft-bridge.png` })
     await addTool(page, 'hill')
@@ -981,6 +985,29 @@ await Promise.all([
     check('a saved own city comes back', await count() === shown && await name() === title)
     await page.goto(`${base}?plan=${encodeURIComponent('{"site":"moon"}')}`); await page.waitForSelector('#notice:not([hidden])')
     check('a wrong plan is explained', (await page.textContent('#notice')).includes('moon'))
+  }),
+  scenario('names', async ({ page, built }) => {
+    await page.goto(`${base}#${new URLSearchParams({ plan: JSON.stringify({ site: 'ford', population: 4000, seed: 3, walls: 'land', works: true }), name: 'Брод' })}`); await built()
+    const { streets, districts } = await page.evaluate(() => { const { streets, districts } = window.engine.info; return { streets, districts } }), names = streets.map(s => s.name)
+    check('every street and quarter has a name of its own', names.length > 20 && new Set(names).size === names.length && new Set(districts.map(d => d.name)).size === districts.length, `${names.length}, ${districts.length}`)
+    // Somebody walks in the middle of a main street and reads where they are.
+    const main = streets.find(s => s.main), [a, b] = [main.pts[main.pts.length >> 1], main.pts[(main.pts.length >> 1) - 1]]
+    await page.evaluate(([a, b]) => window.walk.start(a, b, window.engine.info.plots), [a, b])
+    await page.waitForFunction(n => document.querySelector('#compass p').textContent.includes(n), main.name)
+    check('the compass names the street', true, await page.textContent('#compass p'))
+    await page.evaluate(() => window.walk.stop())
+    await page.click('#table'); await page.waitForFunction(() => window.scene.table)
+    for (const [k, v] of Object.entries({ cell: 3, cols: 90, rows: 70, pixels: 20 })) { await page.fill(`#table-${k}`, String(v)); await page.press(`#table-${k}`, 'Enter') }
+    const said = () => page.evaluate(() => { const c = document.querySelector('#over').getContext('2d'), out = [], old = c.fillText; c.fillText = function (t, ...r) { out.push(t); return old.call(this, t, ...r) }; window.table.drawn = ''; window.table.draw(); c.fillText = old; return out })
+    if (!(await said()).length) await page.click('#names')
+    const shown = await said()
+    check('streets and quarters are written on the map', names.filter(n => shown.includes(n)).length > 3 && districts.some(d => shown.includes(d.name)), shown.join(', '))
+    await page.screenshot({ path: `${out}/names-streets.png` })
+    const [d] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click('#table-foundry')]); await d.saveAs(`${out}/names.zip`)
+    const b2 = await readFile(`${out}/names.zip`), files = new Map()
+    for (let at = 0; b2.readUInt32LE(at) === 0x04034b50;) { const size = b2.readUInt32LE(at + 18), name = at + 30, from = name + b2.readUInt16LE(at + 26), body = b2.subarray(from, from + size); files.set(b2.toString('utf8', name, from), b2.readUInt16LE(at + 8) ? inflateRawSync(body) : body); at = from + size }
+    const notes = JSON.parse(files.get([...files.keys()].find(n => n.endsWith('.json'))).toString('utf8')).notes.map(n => n.text)
+    check('and stand in the scene for Foundry', names.filter(n => notes.includes(n)).length > 3 && districts.some(d => notes.includes(d.name)), notes.join(', ').slice(0, 300))
   }),
   scenario('atmosphere', async ({ page, rebuilt, built }) => {
     const hour = h => page.locator('#hour').evaluate((e, h) => { e.value = h; e.dispatchEvent(new Event('input')) }, String(h)), /** Frames are slow while many pages run, so count them as well. */

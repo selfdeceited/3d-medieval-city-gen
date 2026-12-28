@@ -81,7 +81,7 @@ export const planEdit = z.discriminatedUnion('do', [
   z.strictObject({ do: z.literal('set'), key, to: z.strictObject({
     name: z.string().max(40), stage: whole(EPOCHS), share: z.number().min(0.05).max(5), open: z.boolean(), radius: z.number(), height: range(HILL.height), width: z.number(),
     density: range(FABRIC.density).nullable(), ward: one(WARDS).nullable(), size: hallSize, turn: hallTurn.nullable(), model: hallModel.nullable(), form: hallForm.nullable(), green: one(GREENS),
-  }).partial() }).describe('Nuclei: name, stage, share, open. Hill: radius, height. Bridge: width, name. River, canal, street, avenue, mole: width. Isle, fort: radius. Hall: name, model, form, size, turn; turn null lets it find its front. Green: name, green (its kind). District: density, ward; null gives the usual back'),
+  }).partial() }).describe('Nuclei: name, stage, share, open. Hill: radius, height. Bridge: width, name. River, canal, street, avenue, mole: width. Isle, fort: radius. Hall: name, model, form, size, turn; turn null lets it find its front. Green: name, green (its kind). District: name, density, ward; null (for name an empty string) gives the usual back'),
   z.strictObject({ do: z.literal('town'), to: z.strictObject({ population: whole(POPULATION), epochs: whole(EPOCHS), walls: one(WALLS), moats: one(MOATS), outskirts: one(OUTSKIRTS), arms, core: one(CORES), density: range(FABRIC.density), houses: range(FABRIC.houses), lanes: range(FABRIC.lanes), spans: range(SPANS) }).partial() }),
 ])
 

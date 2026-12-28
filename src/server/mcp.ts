@@ -66,7 +66,7 @@ function details(r: Report): string {
   const own = (o: Report['places'][number]) => [o.stage && `эпоха ${o.stage}`, o.share !== undefined && `вес ${n(o.share, 2)}`, o.open && 'без своей стены', o.radius && `радиус ${n(o.radius)} м`, o.height && `высота ${n(o.height)} м`, o.width && `ширина ${n(o.width)} м`, o.size && `${o.size.join(' × ')} м, лицом на ${n(o.turn ?? 0)}°`, o.model && `модель ${o.model}`, o.green && GREENS.find(([k]) => k === o.green)![1].toLowerCase(), o.line && `${o.kind === 'river' ? 'русло' : 'точки'} ${o.line.map((q, i) => ({ q, i })).filter(({ q }) => Math.max(Math.abs(q[0]), Math.abs(q[1])) < r.view).map(({ q, i }) => `${o.key}:${i} ${xy(q)}`).join(' ')}`].filter(Boolean).join(', ')
   return [
     'Места (ключ, название, где, свойства):', ...r.places.map(o => `  ${o.key}  ${o.name}  ${xy(o.at)} ${bearing(market, o.at)}${own(o) ? `; ${own(o)}` : ''}`),
-    'Районы (ключ, характер, площадь, где):', ...r.districts.map(d => `  district:${d.id}  ${WARD_TITLES[d.ward].toLowerCase()} (${d.ward})${d.chosen ? ', задан' : ''}, ${n(d.hectares, 1)} га, ${xy(d.at)} ${bearing(market, d.at)}${d.density === null ? '' : `, плотность ${n(d.density, 2)}`}`),
+    'Районы (ключ, имя, характер, площадь, где):', ...r.districts.map(d => `  district:${d.id}  ${d.name}, ${WARD_TITLES[d.ward].toLowerCase()} (${d.ward})${d.chosen ? ', задан' : ''}, ${n(d.hectares, 1)} га, ${xy(d.at)} ${bearing(market, d.at)}${d.density === null ? '' : `, плотность ${n(d.density, 2)}`}`),
   ].join('\n')
 }
 

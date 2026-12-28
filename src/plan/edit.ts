@@ -193,10 +193,10 @@ function change(p: Plan, e: Edit, b: Brief): unknown {
 
   if (what === 'district') {
     const d = p.districts.find(o => o.id === rest[0]) ?? lost(), to = 'to' in e && e.do === 'set' ? e.to : null
-    if (!to || !Object.keys(to).length || Object.keys(to).some(o => o !== 'density' && o !== 'ward')) throw new EditError('У района можно менять плотность density и характер ward.')
-    const own: { density?: number | null; ward?: Ward | null } = {}, areas = (b.areas ?? []).filter(a => districtAt(p.districts, a.at) !== d || !Object.assign(own, a))
+    if (!to || !Object.keys(to).length || Object.keys(to).some(o => !['density', 'ward', 'name'].includes(o))) throw new EditError('У района можно менять имя name, плотность density и характер ward.')
+    const own: { density?: number | null; ward?: Ward | null; name?: string } = {}, areas = (b.areas ?? []).filter(a => districtAt(p.districts, a.at) !== d || !Object.assign(own, a))
     Object.assign(own, to)
-    const kept = Object.fromEntries(Object.entries({ density: own.density, ward: own.ward }).filter(([, x]) => x !== null && x !== undefined))
+    const kept = Object.fromEntries(Object.entries({ density: own.density, ward: own.ward, name: own.name?.trim() }).filter(([, x]) => x !== null && x !== undefined && x !== ''))
     return { ...b, areas: Object.keys(kept).length ? [...areas, { at: heartOf(d.shape).map(Math.round), ...kept }] : areas }
   }
   if (what === 'bridge' || (e.do === 'add' && e.kind === 'bridge')) {

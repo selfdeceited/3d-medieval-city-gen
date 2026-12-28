@@ -1,6 +1,6 @@
 import type { Pt } from '../core/geom.ts'
 import type { Pt3 } from '../core/marks.ts'
-import { across, BOARD_LIMITS, defaultBoard, fitted, quarterNames, roomFor, shotSize, tooLarge, under, type BoardKey, type Label } from '../core/table.ts'
+import { across, alongLine, BOARD_LIMITS, defaultBoard, fitted, quarterNames, roomFor, shotSize, tooLarge, under, type BoardKey, type Label } from '../core/table.ts'
 import { el } from './form.ts'
 import type { CityInfo } from './protocol.ts'
 import type { FoundryWish } from './foundry.ts'
@@ -144,7 +144,7 @@ export class Table {
     try {
       const canvas = await source.scene.tablePicture({ at: board.at, turn: board.turn, w: cols * cell, h: rows * cell, fine }), ctx = canvas.getContext('2d')!
       if (this.grid.checked) lines(ctx, 0, 0, pixels, cols, rows, Math.max(1, Math.round(pixels / 70)))
-      if (this.named) write(ctx, this.labels().flatMap(l => { const [r, d] = across(board, l.at), x = r * fine + canvas.width / 2, y = d * fine + canvas.height / 2; return x > 0 && y > 0 && x < canvas.width && y < canvas.height ? [{ ...l, x, y }] : [] }), Math.max(1, Math.min(canvas.width, canvas.height) / 900))
+      if (this.named) { const place = (at: Pt): Pt | null => { const [r, d] = across(board, at), x = r * fine + canvas.width / 2, y = d * fine + canvas.height / 2; return x > 0 && y > 0 && x < canvas.width && y < canvas.height ? [x, y] : null }; this.write(ctx, place, place, Math.max(1, Math.min(canvas.width, canvas.height) / 900)) }
       source.save(await canvas.convertToBlob({ type: 'image/png' }), `${cols}x${rows}.png`)
     } catch { source.warn('Снимок не получился: видеокарте не хватило памяти. Уменьшите поле или число пикселей на клетку.') } finally {
       this.busy = false
@@ -176,6 +176,22 @@ export class Table {
     return [{ text: info.name, at: [centre[0], centre[1] + radius * 0.92], weight: Infinity }, ...info.districts.map((d, i): Label => ({ ...names[i]!, at: d.at, weight: d.area }))]
   }
 
+  /** Names of quarters where `place` puts them, and of streets along their lines on the picture. */
+  private write(ctx: Brush, place: (at: Pt) => Pt | null, onGround: (at: Pt) => Pt | null, k: number): void {
+    const quarters = this.labels().flatMap(l => { const p = place(l.at); return p ? [{ ...l, x: p[0], y: p[1] }] : [] })
+    ctx.font = streetFont(k)
+    const streets = this.source.info()!.streets.flatMap(({ name, pts, main }) => {
+      // The longest part that is in sight.
+      let now: Pt[] = [], seen: Pt[] = []
+      const long = (l: readonly Pt[]) => l.reduce((s, p, i) => s + (i ? Math.hypot(p[0] - l[i - 1]![0], p[1] - l[i - 1]![1]) : 0), 0)
+      for (const at of dense(pts)) { const p = onGround(at); if (p) now.push(p); else { if (long(now) > long(seen)) seen = now; now = [] } }
+      if (long(now) > long(seen)) seen = now
+      const spot = alongLine(seen, ctx.measureText(name).width + 12 * k)
+      return spot ? [{ text: name, at: pts[0]!, weight: (main ? 0.5 : 0) + Math.min(0.4, long(seen) / 1e4), ...spot }] : []
+    })
+    write(ctx, [...quarters, ...streets], k)
+  }
+
   /** Called after every frame; draws again only what has moved. */
   draw(): void {
     const { over, canvas, source, board } = this, info = source.info(), { clientWidth: w, clientHeight: h } = canvas, names = this.named && !!info && !source.onFoot(), on = this.active && !!source.scene.table
@@ -195,7 +211,8 @@ export class Table {
     }
     if (names) {
       const { scene } = source
-      write(ctx, this.labels().flatMap(l => { const at: Pt3 = [...l.at, scene.ground(...l.at) + (on ? 0 : 16)], p = scene.project(at); return p && p[0] > 0 && p[1] > 0 && p[0] < w && p[1] < h ? [{ ...l, x: p[0], y: p[1] }] : [] }), 1)
+      const place = (up: number) => (at: Pt): Pt | null => { const q: Pt3 = [...at, scene.ground(...at) + up], p = scene.project(q); return p && p[0] > 0 && p[1] > 0 && p[0] < w && p[1] < h ? [p[0], p[1]] : null }
+      this.write(ctx, place(on ? 0 : 16), place(on ? 0 : 1), 1)
     }
   }
 }
@@ -208,12 +225,21 @@ function lines(ctx: Brush, x: number, y: number, step: number, cols: number, row
   for (let i = 0; i <= cols; i++) ctx.fillRect(x + (i === cols ? W - wide : i * step), y, wide, H)
   for (let j = 0; j <= rows; j++) ctx.fillRect(x, y + (j === rows ? H - wide : j * step), W, wide)
 }
+const streetFont = (k: number) => `italic 500 ${12.5 * k}px Georgia, 'Times New Roman', serif`
+/** Points along a street no more than eight metres apart. */
+const dense = (l: readonly Pt[]): Pt[] => l.flatMap((q, i) => { const p = l[i - 1]; if (!p) return [q]; const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 8)); return Array.from({ length: n }, (_, j): Pt => [p[0] + ((q[0] - p[0]) * (j + 1)) / n, p[1] + ((q[1] - p[1]) * (j + 1)) / n]) })
 function write(ctx: Brush, labels: readonly (Label & { x: number; y: number })[], k: number): void {
-  const font = (l: Label, small = false) => `${small ? 'italic 400' : 600} ${(small ? 12 : l.weight === Infinity ? 26 : 15) * k}px Georgia, 'Times New Roman', serif`
+  const font = (l: Label, small = false) => l.turn !== undefined ? streetFont(k) : `${small ? 'italic 400' : 600} ${(small ? 12 : l.weight === Infinity ? 26 : 15) * k}px Georgia, 'Times New Roman', serif`
   const wide = (l: Label) => { ctx.font = font(l); const a = ctx.measureText(l.text).width; if (!l.small) return a; ctx.font = font(l, true); return Math.max(a, ctx.measureText(l.small).width) }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'
-  for (const l of roomFor(labels, l => [wide(l) + 14 * k, (l.weight === Infinity ? 38 : l.small ? 36 : 22) * k])) for (const [text, small, y] of [[l.text, false, l.small ? l.y - 7 * k : l.y], ...(l.small ? [[l.small, true, l.y + 9 * k] as const] : [])] as const) {
+  for (const l of roomFor(labels, l => { const W = wide(l) + 14 * k, H = (l.weight === Infinity ? 38 : l.small ? 36 : l.turn !== undefined ? 15 : 22) * k, t = l.turn ?? 0, c = Math.abs(Math.cos(t)), s = Math.abs(Math.sin(t)); return [W * c + H * s, W * s + H * c] })) for (const [text, small, y] of [[l.text, false, l.small ? l.y - 7 * k : l.y], ...(l.small ? [[l.small, true, l.y + 9 * k] as const] : [])] as const) {
     ctx.font = font(l, small)
+    if (l.turn !== undefined) {
+      ctx.save(); ctx.translate(l.x, l.y); ctx.rotate(l.turn)
+      ctx.lineWidth = 3.4 * k; ctx.strokeStyle = 'rgb(20 26 27 / 0.8)'; ctx.strokeText(text, 0, 0); ctx.fillStyle = '#f0e3c0'; ctx.fillText(text, 0, 0)
+      ctx.restore()
+      continue
+    }
     ctx.lineWidth = 4 * k; ctx.strokeStyle = 'rgb(20 26 27 / 0.85)'; ctx.strokeText(text, l.x, y)
     ctx.fillStyle = l.weight === Infinity ? '#f7dc93' : '#fbf6e8'; ctx.fillText(text, l.x, y)
   }
