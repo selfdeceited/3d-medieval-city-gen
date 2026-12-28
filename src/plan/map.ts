@@ -8,6 +8,7 @@ import { weave, type Fabric } from './fabric.ts'
 import { cornerOf } from './faces.ts'
 import { RIM, ringsOf } from './greens.ts'
 import { contours } from './field.ts'
+import { clearOfWalls, FLAT, PASSAGE, Run } from './passage.ts'
 import type { Plan } from './plan.ts'
 import { TRAIL } from './outskirts.ts'
 import { areaOf, grow, inShape, pieces, simplify, walkLine } from './poly.ts'
@@ -16,7 +17,7 @@ import { stageOf } from './shore.ts'
 import { spotOn } from './spans.ts'
 
 /** Usual width of a main road, for everything that needs just one number. */
-const ROAD = 8, WALL = 8.8, TOWER = 8, PASSAGE = ROAD / 2 + 1
+const ROAD = 8, WALL = 8.8, TOWER = 8
 const TITLES: Record<DistrictKind, string> = { old: 'Старый город', new: 'Новый город', planned: 'Город по плану', harbour: 'Гавань', suburb: 'Предместье' }
 
 /** Widths of a jetty at an open shore and of the stage where a ferry lands; the 3D builder knows them apart by these. */
@@ -29,6 +30,7 @@ const GAP = 1.8
 
 /** Hands a plan over to the 3D builder: nothing is left to be guessed. */
 export function mapOf(p: Plan, name: string, w: Fabric = weave(p)): OwnMap {
+  const walled = circuitsOf(p)
   const { site } = p, { grid: g } = site, id = new Map(p.districts.map((d, i) => [d.id, i])), greens = p.greens.flatMap(o => ringsOf(grow(o.shape, -RIM)).filter(r => signedArea(r) > 60).map(r => ({ kind: o.kind, name: o.name ?? '', ring: simplify(r, 0.15, true) })))
   const castle = p.castle && p.castleGate && citadelOf(p.castle, p.castleGate), main = p.roads.filter(isMain), land = landOf(p)
   // The border of the map is no shore: the sea goes on far behind it.
@@ -45,9 +47,9 @@ export function mapOf(p: Plan, name: string, w: Fabric = weave(p)): OwnMap {
     given: {
       seed: p.brief.seed, arms: townArms(p),
       roles: w.houses.map(h => h.role), fronts: w.houses.map(h => h.front), homes: w.houses.map(h => id.get(h.district) ?? -1),
-      lanes: [...p.roads.filter(r => !isMain(r)).map(r => ({ pts: r.line, width: WIDTH[r.kind], foot: r.kind === 'lane' })), ...w.lanes.map(l => ({ pts: l.line, width: l.width, foot: !l.apron && (!l.own || l.width < 5) }))],
+      lanes: clearOfWalls([...p.roads.filter(r => !isMain(r)).map(r => ({ pts: r.line, width: WIDTH[r.kind], foot: r.kind === 'lane' })), ...w.lanes.map(l => ({ pts: l.line, width: l.width, foot: !l.apron && (!l.own || l.width < 5) }))], [...(castle ? [castle] : []), ...walled]),
       yards: w.yards.filter(y => signedArea(y.ring) - y.houses.reduce((s, h) => s + signedArea(w.houses[h]!.ring), 0) > 25).map(y => y.ring), closes: w.closes, fences: [...fencesOf(w), ...greens.filter(o => o.kind === 'cemetery').flatMap(o => graveWalls(p, o.ring))],
-      circuits: [...(castle ? [castle] : []), ...circuitsOf(p)], bridges: p.bridges.map(b => ({ path: b.line, width: b.width, kind: 'road' as const, ...bridgeName(p, b.line) })).concat(p.draws.map(d => ({ path: d.line, width: d.width, kind: 'draw' as never }))), piers, ...(p.moats.length ? { moats: p.moats.map(m => ({ pts: m.line, width: m.width })) } : {}), ...(p.quays.length ? { quays: p.quays } : {}), citadel: p.castle, ...(p.halls.length || p.inns.length ? { halls: [...p.halls.map(({ at, turn, model, name }) => ({ at, turn, ...(model ? { model } : {}), ...(name ? { name } : {}) })), ...p.inns.map(({ at, turn }) => ({ at, turn, name: 'Постоялый двор' }))], stands: [...p.halls, ...p.inns].map(h => h.ring), built: [...p.halls.filter(h => !h.model).flatMap(h => { const form = formOf(h, h.wish); return form === 'none' ? [] : [{ ring: h.ring, form, seed: hallSeed(p.brief.seed, h.wish), ...(h.name ? { name: h.name } : {}) }] }), ...p.inns.map((o, i) => ({ ring: o.ring, form: 'inn' as const, seed: hallSeed(p.brief.seed, 60 + i), name: 'Постоялый двор' }))] } : {}), ...(p.quarries.length ? { quarries: p.quarries.map(({ at, out }) => ({ at, out })) } : {}), ...(p.camps.length ? { huts: p.camps.reduce((s, c) => s + c.huts.length, 0), trails: p.camps.flatMap(c => c.paths.map(pts => ({ pts, width: TRAIL }))) } : {}), ...(greens.length ? { greens: greens.map(({ kind, name }) => ({ kind, name })) } : {}), ...(p.ponds.length || p.marsh.pools.length ? { ponds: [...p.ponds.map(o => o.ring), ...p.marsh.pools] } : {}), ...(p.marsh.land.length ? { marshes: ringsOf(p.marsh.land).map(r => simplify(r, 0.6, true)), dykes: p.marsh.dykes.map(d => ({ pts: d.line, width: d.width })) } : {}), ...(p.moles.length ? { moles: p.moles.map(m => ({ pts: m.line, width: m.width })) } : {}), ...(p.banks.flat().length ? { banks: p.banks.flat().map(pts => ({ pts, width: PROMENADE })) } : {}), ...(p.docks.length ? { docks: p.docks.map(({ at, out }) => ({ at, out })) } : {}), ...(p.mills.length ? { mills: p.mills.map(({ at, out }) => ({ at, out })) } : {}), ...(p.forts.length ? { forts: p.forts.map(({ at, out, radius }) => ({ at, out, radius })) } : {}), ...(p.chains.length ? { chains: p.chains.map(c => ({ line: [...c.line], towers: [...c.towers] })) } : {}), centre: p.anchors.market, land,
+      circuits: [...(castle ? [castle] : []), ...walled], bridges: p.bridges.map(b => ({ path: b.line, width: b.width, kind: 'road' as const, ...bridgeName(p, b.line) })).concat(p.draws.map(d => ({ path: d.line, width: d.width, kind: 'draw' as never }))), piers, ...(p.moats.length ? { moats: p.moats.map(m => ({ pts: m.line, width: m.width })) } : {}), ...(p.quays.length ? { quays: p.quays } : {}), citadel: p.castle, ...(p.halls.length || p.inns.length ? { halls: [...p.halls.map(({ at, turn, model, name }) => ({ at, turn, ...(model ? { model } : {}), ...(name ? { name } : {}) })), ...p.inns.map(({ at, turn }) => ({ at, turn, name: 'Постоялый двор' }))], stands: [...p.halls, ...p.inns].map(h => h.ring), built: [...p.halls.filter(h => !h.model).flatMap(h => { const form = formOf(h, h.wish); return form === 'none' ? [] : [{ ring: h.ring, form, seed: hallSeed(p.brief.seed, h.wish), ...(h.name ? { name: h.name } : {}) }] }), ...p.inns.map((o, i) => ({ ring: o.ring, form: 'inn' as const, seed: hallSeed(p.brief.seed, 60 + i), name: 'Постоялый двор' }))] } : {}), ...(p.quarries.length ? { quarries: p.quarries.map(({ at, out }) => ({ at, out })) } : {}), ...(p.camps.length ? { huts: p.camps.reduce((s, c) => s + c.huts.length, 0), trails: p.camps.flatMap(c => c.paths.map(pts => ({ pts, width: TRAIL }))) } : {}), ...(greens.length ? { greens: greens.map(({ kind, name }) => ({ kind, name })) } : {}), ...(p.ponds.length || p.marsh.pools.length ? { ponds: [...p.ponds.map(o => o.ring), ...p.marsh.pools] } : {}), ...(p.marsh.land.length ? { marshes: ringsOf(p.marsh.land).map(r => simplify(r, 0.6, true)), dykes: p.marsh.dykes.map(d => ({ pts: d.line, width: d.width })) } : {}), ...(p.moles.length ? { moles: p.moles.map(m => ({ pts: m.line, width: m.width })) } : {}), ...(p.banks.flat().length ? { banks: p.banks.flat().map(pts => ({ pts, width: PROMENADE })) } : {}), ...(p.docks.length ? { docks: p.docks.map(({ at, out }) => ({ at, out })) } : {}), ...(p.mills.length ? { mills: p.mills.map(({ at, out }) => ({ at, out })) } : {}), ...(p.forts.length ? { forts: p.forts.map(({ at, out, radius }) => ({ at, out, radius })) } : {}), ...(p.chains.length ? { chains: p.chains.map(c => ({ line: [...c.line], towers: [...c.towers] })) } : {}), centre: p.anchors.market, land,
     },
   }
 }
@@ -63,21 +65,6 @@ function landOf({ site: { grid: g, height } }: Plan): OwnMap['given']['land'] {
   const every = Math.max(1, Math.floor(6 / g.cell)), n = Math.floor((g.nx - 1) / every) + 1, heights = new Float32Array(n * n)
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) heights[j * n + i] = height[j * every * g.nx + i * every]!
   return { x0: g.x0, y0: g.y0, cell: g.cell * every, nx: n, ny: n, heights }
-}
-
-/** A line measured by its length. */
-class Run {
-  readonly line: readonly Pt[]
-  readonly at: number[] = [0]
-  constructor(line: readonly Pt[]) { this.line = line; for (let i = 1; i < line.length; i++) this.at.push(this.at[i - 1]! + dist(line[i - 1]!, line[i]!)) }
-  get length(): number { return this.at.at(-1)! }
-  point(s: number): Pt { let i = 1; while (i < this.at.length - 1 && this.at[i]! < s) i++; const a = this.at[i - 1]!, b = this.at[i]!; return lerp(this.line[i - 1]!, this.line[i]!, b > a ? Math.max(0, Math.min(1, (s - a) / (b - a))) : 0) }
-  /** Where the line comes closest to a point, and how close. */
-  near(p: Pt): { s: number; d: number } {
-    let best = { s: 0, d: Infinity }
-    for (let i = 1; i < this.line.length; i++) { const a = this.line[i - 1]!, b = this.line[i]!, l = dist(a, b), t = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / (l * l))) : 0, d = dist(p, lerp(a, b, t)); if (d < best.d) best = { s: this.at[i - 1]! + t * l, d } }
-    return best
-  }
 }
 
 /** Walls as straight pieces between towers, corners and gates. */
@@ -96,7 +83,7 @@ function circuitsOf(p: Plan): WallCircuit[] {
       used.add(o.at)
       const a = run.point(Math.max(0, s - PASSAGE)), b = run.point(Math.min(run.length, s + PASSAGE)), along = unit(sub(b, a)), across: Pt = [along[1], -along[0]], out = inShape(add(o.at, scale(across, 7)), town) ? scale(across, -1) : across
       // A road that meets the wall aslant still goes straight through the gate.
-      const dir = Math.abs(o.out[0] * along[0] + o.out[1] * along[1]) > 0.75 ? out : o.out
+      const dir = Math.abs(o.out[0] * along[0] + o.out[1] * along[1]) > FLAT ? out : o.out
       city.gates.push({ pos: o.at, dir, jambs: [a, b], roadWidth: ROAD })
     }
     const stops: { s: number; tower: boolean }[] = [...run.at.map(s => ({ s, tower: false })), ...p.towers.map(t => run.near(t)).filter(o => o.d < 0.6).map(o => ({ s: o.s, tower: true }))].filter(o => !inside(o.s, o.tower ? 13 : PASSAGE + 1.5)), nodes: typeof stops = []

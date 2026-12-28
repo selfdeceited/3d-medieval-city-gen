@@ -11,6 +11,7 @@ import { layOpen, leaveOpen, openLand, type Green, type Pond } from './greens.ts
 import { ditch, fosse, layMoats, wantsMoats, type Draw, type Moat } from './moats.ts'
 import { layMarsh, LEAST_MARSH, sink, widen, type Marsh } from './marsh.ts'
 import { evenLand, layPlazas, through, type Hall, type Plazas } from './plazas.ts'
+import { straighten } from './passage.ts'
 import { areaOf, band, common, cut, grow, join, lengthOf, pieces, type Shape } from './poly.ts'
 import { findBridges, layRoads, type Bridge, type Ferry, type Road } from './roads.ts'
 import { clearOf, layBanks, layChain, layWorks, pickBanks, roomsOf, type Chain, type Dig, type Dock, type Fort, type Mill } from './port.ts'
@@ -117,6 +118,7 @@ export function buildPlan({ works: equipped = false, ...brief }: Brief, /** Hall
   const sick = town.halls.find(h => h.wish >= known && brief.halls![h.wish]!.form === 'leper' && within(h.ring))
   if (sick) return again(town.halls.filter(h => h !== sick))
   if (planned.pits?.length && works.quarries.some(q => within(q.ring))) return buildPlan({ ...start, works: equipped, quarries: [], ...(brief.halls ? { halls: brief.halls } : {}) }, known, turn + 1)
+  straighten(site, town, roads, rooms)
   crossCanals(site, town, roads, brief, works.mills)
   const wish = wantsMoats(brief, !!town.castle, equipped), shut = join([], ...town.halls.map(h => grow([h.ring], 3)), rooms, ...[...town.squares, ...wild.ponds.map(o => o.ring)].map(r => [r]), ...wild.greens.map(o => o.shape), site.marsh)
   const { moats, draws } = layMoats(site, brief, wish, town, keep?.gate ?? null, roads, shut)

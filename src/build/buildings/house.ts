@@ -1,7 +1,7 @@
 import { armsFor, type Arms } from '../../core/arms.ts'
 import type { Building } from '../../core/city.ts'
 import type { Door } from '../../core/foundry.ts'
-import { cross, dist, dot, lerp, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
+import { add, cross, dist, dot, lerp, outward, scale, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
 import type { Ground } from '../../core/ground.ts'
 import { mix, rgb, shade, type MaterialId, type Rgb, type V3 } from '../../core/mesh.ts'
 import type { HouseEdit, WallKind } from '../../core/edits.ts'
@@ -152,7 +152,9 @@ export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Bru
   const rings: Ring[] = [ring]
   for (let k = 1; k < floors; k++) {
     const step = stone || k > 2 ? 0 : o.jetty, prev = rings[k - 1]!
-    rings.push((step > 0.02 && safeOffset(prev, i => (edges[i]!.clearance > 2.4 ? step : 0))) || prev)
+    // On a slope an upper storey may lie as low as a head over the street: there it does not step out.
+    const clear = (i: number) => { const a = prev[i]!, b = prev[(i + 1) % n]!, out = scale(outward(a, b), 1); return [0, 0.5, 1].every(t => { const p = add(lerp(a, b, t), out); return floor0 + k * storey - ground.height(p[0], p[1]) > HEADROOM }) }
+    rings.push((step > 0.02 && safeOffset(prev, i => (edges[i]!.clearance > 2.4 && clear(i) ? step : 0))) || prev)
   }
   const eave = floor0 + floors * storey
   // A bare stone ground floor under plastered storeys.
@@ -262,7 +264,7 @@ export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Bru
   }
   if (use !== 'house') drawTrade(use, {
     arms: s.arms,
-    front: street, bay, clearance: doorAt >= 0 ? edges[doorAt]!.clearance : 0, upper: rings.map(r => (doorAt >= 0 ? facade(r, doorAt) : null)), slot, door, floor: floor0, storey, floors, eave,
+    front: street, bay, clearance: doorAt >= 0 ? edges[doorAt]!.clearance : 0, room: street && slot ? roomAt(plan(street, (slot[0] + slot[1]) / 2), edges[doorAt]!.clearance) : Infinity, upper: rings.map(r => (doorAt >= 0 ? facade(r, doorAt) : null)), slot, door, floor: floor0, storey, floors, eave,
     roof, top, body, wall, stone: vary(s.stone, new Rng(s.seed, h.id, 30), v), roofColour, cover, windows: o.windows, chimneys: o.chimneys, thickness, profile: doorAt >= 0 ? profiles[doorAt]! : [],
   }, brush, p => ground.height(p[0], p[1]), new Rng(s.seed, h.id, 31))
   const metal = spell?.metal, corner = new Rng(s.seed, h.id, STREAM.turret), towered = corner.next() < Math.max(o.turrets, spell?.turrets ?? 0), spiked = corner.next() < Math.max(o.finials, spell?.finials ?? 0)
@@ -330,6 +332,9 @@ export function doorEdge(ring: Ring, edges: readonly { clearance: number; open: 
   })
   return best
 }
+
+/** Free height under a storey that steps out, with its joists. */
+const HEADROOM = 2.4
 
 function jetty(brush: Brush, lower: Ring, upper: Ring, z: number, wood: Rgb): void {
   const m = brush.base('planks'), d = brush.detail('planks')

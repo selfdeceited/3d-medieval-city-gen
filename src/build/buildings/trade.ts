@@ -24,6 +24,8 @@ export interface Shell {
   bay: number
   /** Free air in front of it. */
   clearance: number
+  /** How much of the street its wares and awnings may take, so that people still pass. */
+  room: number
   /** Of the town. */
   arms: Arms
   /** Part of the front left for the trade, clear of the door. */
@@ -55,7 +57,7 @@ const HIDE: Rgb[] = [[164, 112, 72], [190, 146, 100], [132, 88, 58], [208, 178, 
 export function drawTrade(kind: Kind, s: Shell, brush: Brush, level: Level, r: Rng): void {
   const { front: f, slot, clearance } = s, glow = s.windows ? GLASS_LIT : EMBER
   /** How far things may reach into the street: a third of it, so that carts still pass. */
-  const reach = Math.max(0, Math.min(2.6, clearance * 0.33)), yard = clearance > 3.2
+  const reach = Math.max(0, Math.min(2.6, clearance * 0.33, s.room)), yard = clearance > 3.2
   const spot = (t: number, side: number) => roofSpot(s, t, side), domed = s.roof.type === 'flat'
   const ground = f && slot ? level(plan(f, (slot[0] + slot[1]) / 2, 0.4)) : s.floor
   const x = (t: number) => slot![0] + (slot![1] - slot![0]) * t, width = slot ? slot[1] - slot[0] : 0
