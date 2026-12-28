@@ -5,6 +5,8 @@ import { SETBACK, type Site } from './site.ts'
 
 /** A border traced beside the water means the water: strips up to this wide are built over. */
 const STRIP = 34
+/** Half the width of the bites that are filled beside such a strip. */
+const BITE = 50
 
 /** The land of a town whose border the brief gives. */
 export function drawnTown(site: Site, outline: readonly (readonly Pt[])[]): Shape {
@@ -15,6 +17,11 @@ export function drawnTown(site: Site, outline: readonly (readonly Pt[])[]): Shap
   // Only strips that touch the town, and only on dry land.
   const beside = grow(drawn, 1.5), strips = pieces(cut(common(closed, firm), join(drawn, site.banks))).filter(s => areaOf(common(s, beside)) > 0.5)
   let shape = common(grow(grow(join(drawn, ...strips), 0.6), -0.6), firm)
+  // Where a strip begins or ends the border would jump: a narrow bite beside it is filled, a step becomes a slope.
+  if (strips.length) {
+    const near = grow(strips.flat(), 1.5), bites = pieces(cut(common(grow(grow(shape, BITE), -BITE), firm), shape)).filter(s => areaOf(common(s, near)) > 0.5)
+    if (bites.length) shape = common(grow(grow(join(shape, ...bites), 0.6), -0.6), firm)
+  }
   if (site.canals.length) shape = wholeIsles(site, shape, () => false, true)
   // A river belongs to the town only where it has the town on both sides.
   if (streams.length) {

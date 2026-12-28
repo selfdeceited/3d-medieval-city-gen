@@ -47,6 +47,7 @@ export function faults(p: Plan): string[] {
     for (const w of p.walls) for (const r of open) for (const h of crossings(r.line, w.line)) if (!p.gates.some(o => dist(o.at, h.at) < 46)) out.push(`Road goes through the wall at ${h.at.map(Math.round).join()}`)
     const ends = p.walls.flatMap(w => [w.line[0]!, w.line.at(-1)!]), near = (q: Pt) => g.read(site.sea, q) < 45 || g.read(site.bank, q) < 45 || (!!p.castle && edgeDistance(q, [p.castle]) < 6) || [...p.docks, ...p.mills, ...p.quarries].some(d => edgeDistance(q, [d.ring]) < 14)
     for (const q of ends) if (!near(q) && ends.filter(o => dist(o, q) < 3).length < 2) out.push(`Wall breaks off at ${q.map(Math.round).join()}`)
+    for (const [i, a] of p.walls.entries()) for (const b of p.walls.slice(i + 1)) for (const h of crossings(a.line, b.line)) if ([a.line[0]!, a.line.at(-1)!, b.line[0]!, b.line.at(-1)!].every(q => dist(q, h.at) > 1)) out.push(`Walls cross at ${h.at.map(Math.round).join()}`)
     // An island may need no wall at all.
     if (!p.gates.length && !site.isles.length) out.push('No gates')
     for (const [i, a] of p.gates.entries()) for (const b of p.gates.slice(i + 1)) if (dist(a.at, b.at) < 45) out.push('Gates too close')

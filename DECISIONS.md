@@ -668,6 +668,14 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 491. **Flags are drawn, not typed.** Windows shows the letters “GB” instead of a flag. English has the British flag, Portuguese the Brazilian one, because the translation is Brazilian.
 492. **A walk, the photo mode and the map keep their strip at the bottom.** The column is away there, so that the city fills the screen.
 
+### Maps of other worlds
+
+493. **Three maps of other authors were only a test.** Their pictures and the conditions traced from them stay on this computer and are not in the repository.
+494. **A river that ends just before the sea flows into it.** Before, it went on in a straight line through the sea and over the land behind.
+495. **Narrow bites of a drawn border beside the water are built over, up to 100 m wide.** A border traced from a map runs beside the water at uneven distances, and the wall jumped there in loops. A wider bay stays as drawn.
+496. **The end of a land wall runs down to the water only where no shore wall goes on.** Otherwise the two parts are joined. The general check of plans now finds walls that cross.
+497. **60 buildings, 20 squares and 16 hills instead of 24, 8 and 8.** The map of Nilfgaard names about fifty places. A plan with 60 buildings takes about two seconds.
+
 ## Measurements of the base version
 
 Ashhill, 3780 buildings, 1920×1080, RTX 3050 Ti: 104 frames per second median, 36 in the worst 5%. A change of a setting is visible after 1.1-1.7 s, the longest interface pause is about 0.2 s. The frame rate on integrated graphics was not measured.

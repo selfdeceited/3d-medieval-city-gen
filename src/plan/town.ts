@@ -192,7 +192,13 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
     // An open part never had a wall.
     const inside = nuclei.filter(n => inShape(n.at, [ring]))
     if (inside.length && inside.every(n => n.open)) continue
-    for (const shore of [false, true]) if (!shore || brief.walls === 'full') for (const line of stretches(ring, p => standsAs(p) === (shore ? 'shore' : 'land'), true)) if (lengthOf(line) > 12) walls.push({ line: shore ? line : [...toWater(line[0]!), ...line, ...toWater(line.at(-1)!)], shore })
+    const parts = [false, true].flatMap(shore => (shore && brief.walls !== 'full' ? [] : stretches(ring, p => standsAs(p) === (shore ? 'shore' : 'land'), true).map(line => ({ line, shore }))))
+    /** Where the next part of the same wall begins. */
+    const next = (p: Pt, own: Pt[]): Pt | undefined => parts.filter(o => o.line !== own).flatMap(o => [o.line[0]!, o.line.at(-1)!]).find(q => dist(p, q) < 3)
+    for (const { line, shore } of parts) {
+      const a = next(line[0]!, line), b = next(line.at(-1)!, line)
+      if (lengthOf(line) > 12 || (a && b)) walls.push({ line: shore ? line : [...(a ? [a] : toWater(line[0]!)), ...line, ...(b ? [b] : toWater(line.at(-1)!))], shore })
+    }
     roads.forEach((road, i) => {
       if (!isMain(road)) return
       for (const h of crossings(road.line, ring, true)) {

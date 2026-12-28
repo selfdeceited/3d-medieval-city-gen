@@ -254,7 +254,13 @@ export function through(p: readonly Pt[]): Pt[] {
 function ownRivers(list: NonNullable<Brief['rivers']>, half: number, atSea: (p: Pt) => boolean): River[] {
   return list.map(({ line, width }, i) => {
     const ends = (p: Pt) => Math.max(Math.abs(p[0]), Math.abs(p[1])) > half * 1.02 || atSea(p) || list.some((o, k) => k !== i && lineDistance(p, through(o.line)) < o.width / 2 + width)
-    const on = (p: Pt, q: Pt): Pt[] => (ends(p) ? [] : [add(p, scale(unit([p[0] - q[0], p[1] - q[1]]), 3 * half))])
+    // An end that was drawn a little short of the sea flows into it, not through it and on over the land behind.
+    const on = (p: Pt, q: Pt): Pt[] => {
+      if (ends(p)) return []
+      const d = unit([p[0] - q[0], p[1] - q[1]])
+      for (let t = 5; t < 3 * half; t += 5) if (atSea(add(p, scale(d, t)))) return [add(p, scale(d, t + width))]
+      return [add(p, scale(d, 3 * half))]
+    }
     return { width, line: [...on(line[0]!, line[1]!), ...through(line), ...on(line.at(-1)!, line.at(-2)!)] }
   })
 }
