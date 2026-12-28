@@ -653,7 +653,7 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 478. **The build for the site goes to `dist-site`.** `dist` belongs to the app at home, which may be running from it.
 479. **The site does not connect to the app at home,** though it could with a permission of the browser. A local server open to a public page is a risk nobody needs.
 480. **Vercel publishes, GitHub checks.** No key of the host lies in the repository.
-481. **The link for support is one constant, `SUPPORT` in `src/app/home.ts`, and is off for now.** The Boosty page does not exist yet, and a dead link is worse than none.
+481. **The link for support is one constant, `SUPPORT` in `src/app/home.ts`.** It leads to Boosty and stands in the window “Another city”, on the site also in the lower strip. Without an address the link disappears.
 482. **The pictures of the README are filmed by a script from the app.** After a change of the look they can be made anew with one command.
 483. **Archived changes and data in tests stay in Russian.** The first are history, the second are names that a user could type.
 

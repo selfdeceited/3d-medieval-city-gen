@@ -1,6 +1,6 @@
 # 3D Medieval City Generator
 
-[![CI](https://github.com/selfdeceited/3d-medieval-city-gen/actions/workflows/ci.yml/badge.svg)](https://github.com/selfdeceited/3d-medieval-city-gen/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-7ac7b0.svg)](LICENSE)
+[![CI](https://github.com/selfdeceited/3d-medieval-city-gen/actions/workflows/ci.yml/badge.svg)](https://github.com/selfdeceited/3d-medieval-city-gen/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-7ac7b0.svg)](LICENSE) [![Support on Boosty](https://img.shields.io/badge/support-Boosty-f15f2c.svg)](https://boosty.to/selfdeceited)
 
 A web app that makes up medieval towns and shows them in 3D. Draw the plan, choose the style, walk the streets, take photos, or print a battle map for your next session.
 
@@ -81,7 +81,7 @@ For Vercel, import the repository at [vercel.com/new](https://vercel.com/new): `
 - `src/core`: reading of maps, roles of buildings, terrain. `src/plan`: the generator of plans. `src/build`: models. `src/app`: scene and pages. `src/server`: MCP and the bridge to watabou's generator. `src/words`: translations.
 - `openspec/specs` says what the app must do, [DECISIONS.md](DECISIONS.md) why it is made this way. Archived changes before December 28, 2026 are in Russian.
 
-[CONTRIBUTING.md](CONTRIBUTING.md) tells how to help, also with a translation.
+[CONTRIBUTING.md](CONTRIBUTING.md) tells how to help, also with a translation. If you like the app, you can support it on [Boosty](https://boosty.to/selfdeceited).
 
 ## Thanks and rights
 
