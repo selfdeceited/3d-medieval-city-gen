@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { centroid, dist, type Pt } from '../../src/core/geom.ts'
+import { centroid, dist, lineDistance, type Pt } from '../../src/core/geom.ts'
 import { readMap, writeMap } from '../../src/core/ownMap.ts'
 import { readBrief } from '../../src/plan/brief.ts'
 import { faults } from '../../src/plan/check.ts'
@@ -110,5 +110,66 @@ describe('edits of a castle', () => {
     expect(no(() => applyEdit(drawn, { do: 'add', kind: 'citadel' }))).toContain('outline')
     const m = drawn.anchors.market
     expect(no(() => applyEdit(drawn, { do: 'add', kind: 'citadel', line: ring(m[0], m[1], 100, 6) }))).not.toBe('')
+  })
+})
+
+describe('a castle laid out by the brief', () => {
+  const line: Pt[] = [[-700, 60], [-380, 40], [-300, 220], [-360, 420], [-600, 460], [-740, 300]]
+  const castle = { line, gate: [-340, 130], bare: true, towers: [[-700, 60], [-380, 40], [-300, 220], [-360, 420], [-600, 460], [-740, 300]], walls: [{ line: [[-450, 40], [-440, 200], [-480, 445]], gate: [-444, 130] }, { line: [[-445, 250], [-600, 230], [-725, 210]] }] }
+  const halls = [{ at: [-640, 370], size: [50, 60], form: 'keep', name: 'Holdfast', turn: 300 }, { at: [-540, 130], size: [70, 30], form: 'great', name: 'Throne room', turn: 0 }, { at: [100, 250], size: [30, 40], form: 'inn', name: 'Outside', turn: 270 }]
+  const greens = [{ line: [[-430, 260], [-380, 260], [-380, 340], [-430, 340]], kind: 'park', name: 'Godswood' }, { line: [[150, 100], [230, 100], [230, 180], [150, 180]], kind: 'park' }]
+  const p = make({ seed: 3, population: 20000, castles: [castle], halls, greens }), [c] = p.castles, names = (o: Plan) => o.castles[0]!.lodges.map(l => l.name)
+  it('has the walls, towers, buildings and gardens of the brief and nothing else', () => {
+    expect(p.issues.filter(i => i.hard)).toEqual([])
+    expect(faults(p)).toEqual([])
+    expect(c!.yards).toHaveLength(3)
+    expect(c!.towers).toHaveLength(6)
+    expect(names(p)).toEqual(['Throne room'])
+    expect(dist(centroid(c!.keep), [-640, 370])).toBeLessThan(21)
+    expect(c!.greens.map(g => g.name)).toEqual(['Godswood'])
+    expect(p.halls.map(h => h.name)).toEqual(['Outside'])
+    expect(p.greens).toHaveLength(1)
+    expect(dist(c!.inner[0]!.gate!.at, [-444, 130])).toBeLessThan(4)
+  })
+  it('joins the walls and leads a way through every gate to the keep', () => {
+    for (const w of c!.inner) for (const q of [w.line[0]!, w.line.at(-1)!]) expect(Math.min(...[[...c!.ring, c!.ring[0]!], ...c!.inner.filter(o => o !== w).map(o => o.line)].map(l => lineDistance(q, l)))).toBeLessThan(0.5)
+    for (const g of [c!.gate, ...c!.inner.map(w => w.gate!)]) expect(Math.min(...c!.ways.map(l => lineDistance(g.at, l)))).toBeLessThan(2)
+  })
+  it('builds the rest itself when it may', () => {
+    const more = make({ seed: 3, population: 20000, castles: [{ ...castle, bare: undefined, walls: undefined, towers: 'corners' }], halls, greens })
+    expect(more.castles[0]!.yards.length).toBeGreaterThan(1)
+    expect(names(more).length).toBeGreaterThan(8)
+    expect(names(more)).toContain('Throne room')
+    expect(faults(more)).toEqual([])
+  })
+  it('opens every yard between walls that cross', () => {
+    const x = make({ seed: 3, population: 20000, castles: [{ line, bare: true, walls: [{ line: [[-540, 30], [-480, 460]] }, { line: [[-740, 180], [-290, 260]] }] }] }), [k] = x.castles
+    expect(faults(x)).toEqual([])
+    expect(k!.yards).toHaveLength(4)
+    expect(k!.inner).toHaveLength(4)
+    expect(k!.inner.filter(w => w.gate)).toHaveLength(3)
+  })
+  it('tells what does not fit', () => {
+    const bad = make({ seed: 3, population: 20000, castles: [castle], halls: [{ at: [-380, 150], size: [140, 140], form: 'court', name: 'Too big' }] })
+    expect(bad.issues.some(i => i.hard && i.reason.includes('Too big'))).toBe(true)
+  })
+  const draft = buildPlan(settle(p))
+  it('stays the same when it is settled', () => { expect(drawPlan(draft, { labels: true })).toBe(drawPlan(p, { labels: true })); expect(settle(draft)).toEqual(settle(p)) })
+  it('moves with all that is inside', () => {
+    const { at } = placesOf(draft).find(o => o.key === 'citadel:0')!, next = applyEdit(draft, { do: 'move', key: 'citadel:0', at: [at[0] - 20, at[1] + 10] }), b = next.brief
+    expect(b.castles![0]!.walls![0]!.line[0]![0]).toBeCloseTo(-470, 0)
+    expect(b.halls!.map(h => Math.round(h.at[0]))).toEqual(draft.brief.halls!.map((h, i) => Math.round(h.at[0]) - (i < 2 ? 20 : 0)))
+    expect(b.greens!.map(g => Math.round(g.line[0]![0]))).toEqual([-450, 150])
+  })
+  it('takes one more wall, and loses one', () => {
+    const more = applyEdit(draft, { do: 'add', kind: 'bailey', line: [[-560, 235], [-540, 440]] })
+    expect(placesOf(more).filter(o => o.kind === 'bailey')).toHaveLength(3)
+    expect(more.castles[0]!.yards).toHaveLength(4)
+    expect(applyEdit(draft, { do: 'remove', key: 'bailey:1' }).castles[0]!.yards).toHaveLength(2)
+    expect(no(() => applyEdit(draft, { do: 'add', kind: 'bailey', line: [[100, 0], [200, 0]] }))).toContain('inside a castle')
+  })
+  it('keeps the walls it chose itself when the first own one comes', () => {
+    const auto = make({ seed: 3, population: 20000, castles: [{ line, yards: 2 }] }), next = applyEdit(buildPlan(settle(auto)), { do: 'add', kind: 'bailey', line: [auto.castles[0]!.inner[0]!.line[0]!, auto.castles[0]!.ring[0]!] })
+    expect(next.brief.castles![0]!.walls).toHaveLength(2)
   })
 })

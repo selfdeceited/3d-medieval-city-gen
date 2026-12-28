@@ -126,6 +126,8 @@ Use the “Park” and “Pond” buttons in a draft or the `greens` and `ponds`
 
 Use the “Large castle” button in a draft or the `castles` list in the conditions. Draw the outer wall through several points: yards, inner walls with gates, the keep, stables, stores, a chapel and a way through them come by themselves. The panel sets the name, the number of yards and bastions instead of towers. A city can have four castles. The castle that the city chose itself gets its own outline with one button. A moat is dug only around the main castle.
 
+To repeat a castle you know, lay out its inside too. The “Castle wall” button draws an inner wall through several points; it gets a gate by itself. Buildings and green places that you put inside the outer wall belong to the castle, and a building of the form “Fortress” becomes its keep. In the panel, leave towers only at the corners and tick “Only my own buildings and gardens inside”, so that the castle adds nothing itself. The chat can do all of this too, and it can also place each tower.
+
 ### Marshes and causeways
 
 Use the “Marsh” button in a draft or the `marshes` list in the conditions. A rough outline will do: the city, squares, parks and water stay dry. A marsh has no houses or fields; it has pools and reeds, and main roads cross it on a stone causeway. The length of the causeway is shown in the plan's information.

@@ -3,6 +3,7 @@ import { add, bounds, centroid, dist, lineDistance, pointInRing, scale, signedAr
 import { isPrecinct } from '../core/halls.ts'
 import { leanOf } from '../core/grade.ts'
 import type { Anchors, Issue } from './anchors.ts'
+import { homeOf } from './citadel.ts'
 import type { Brief, HallWish, Way } from './brief.ts'
 import { boxOf } from './faces.ts'
 import { areaOf, band, common, cut, grow, join, pieces, simplify, type Shape } from './poly.ts'
@@ -71,6 +72,8 @@ export function layPlazas(site: Site, brief: Brief, anchors: Anchors, castles: r
   }
   const streets = [...avenues.map(w => band(w.line, w.width + 2, true)), ...roads.filter(r => r.kind !== 'avenue').map(r => band(r.line, widthOf(r), true))]
   for (const [i, h] of (brief.halls ?? []).entries()) {
+    // Inside a drawn castle the castle finds it a place.
+    if (homeOf(anchors.castles, h.at)) continue
     const name = h.name ? tr('“{0}”', h.name) : tr('building {0}', i + 1), turn = h.turn ?? looks(h.at, squares, avenues, anchors.market), far = ASIDE + Math.hypot(...h.size), own = isPrecinct(h)
     const around: Ring = rectOf(h.at, 0, [2 * far, 2 * far]), shut = common(join(taken, ...streets, ...halls.map(o => grow([o.ring], 4)), ...(own ? squares.map(s => grow([s], 6)) : [])), [around]), free = (at: Pt) => { const r = rectOf(at, turn, h.size, 1.5); return r.every(p => site.grid.read(site.sea, p) > 5 && shoreGap(site, p) > 3) && areaOf(common([r], shut)) < 0.5 }
     let at: Pt | null = free(h.at) ? h.at : null

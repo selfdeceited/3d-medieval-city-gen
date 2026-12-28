@@ -23,7 +23,7 @@ export function Tools({ editor }: { editor: Editor }) {
         <section key={id} hidden={group !== id} aria-label={title} className="flyout absolute bottom-[calc(100%+10px)] grid w-[min(306px,calc(100vw-32px))] gap-2.5 rounded-xl border border-line bg-ink px-3.5 pt-3.25 pb-3.5 shadow-float max-md:left-0!">
           <h3 className="font-display text-lg/[1.1]">{title}</h3>
           <div className="grid grid-cols-2 gap-1.5">
-            {list.filter(t => t.kind !== 'keep' || !settled.castle).map(t => (
+            {list.filter(t => (t.kind !== 'keep' || !settled.castle) && (t.kind !== 'bailey' || !!settled.castles)).map(t => (
               <button key={t.key} type="button" title={t.title} data-add={t.key} onClick={() => editor.start(t)} className="flex items-center gap-1.75 rounded-md border border-line bg-raised px-2 py-1.25 text-left hover:border-muted"><Icon d={t.icon ?? ICON[t.kind]} />{t.name}</button>
             ))}
           </div>

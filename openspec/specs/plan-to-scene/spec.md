@@ -220,3 +220,10 @@ The scene SHALL show a castle with an outline with its outer and inner walls, ga
 #### Scenario: Saving
 - **WHEN** a city with such a castle is saved to a file and opened again
 - **THEN** its walls and bastions are the same
+
+### Requirement: The inside of a castle in 3D
+The scene SHALL show inner walls of any shape with their gates and towers, and the buildings and gardens that the brief put into the castle, in their places. A building with its own model SHALL show this model.
+
+#### Scenario: A castle from a map
+- **WHEN** a plan with a castle with bent inner walls, a great hall and gardens is opened in 3D
+- **THEN** the walls, the hall and the gardens stand as on the plan

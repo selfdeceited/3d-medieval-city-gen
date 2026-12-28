@@ -925,6 +925,13 @@ await Promise.all([
     const was = draft().castles[0].line[0], [a, b] = await centre('citadel:0')
     await changed(async () => { await page.mouse.move(a, b); await page.mouse.down(); await page.mouse.move(a + 6, b, { steps: 4 }); await page.mouse.up() })
     check('it moves by its label', draft().castles[0].line[0][0] > was[0] + 4 && Math.abs(draft().castles[0].line[0][1] - was[1]) < 3, `${was} → ${draft().castles[0].line[0]}`)
+    const ring = draft().castles[0].line, mid = (i, j, t = 0.5) => [ring[i][0] + (ring[j][0] - ring[i][0]) * t, ring[i][1] + (ring[j][1] - ring[i][1]) * t]
+    await addTool(page, 'bailey'); await click(...mid(0, 1, 0.4)); await click(...mid(2, 3, 0.4))
+    await changed(() => page.click('#finish'))
+    check('a wall is drawn inside, beside the one that was there', draft().castles[0].walls?.length === 2 && await page.locator('.handle[data-key="bailey:1"]').count() === 1, JSON.stringify(draft().castles[0].walls))
+    await page.click('.handle[data-key="citadel:0"]')
+    await changed(() => page.locator('.place label', { hasText: 'Only my own' }).click())
+    check('and the castle can be left without buildings', draft().castles[0].bare === true && await page.locator('#one .lodge').count() === 0)
     await page.screenshot({ path: `${out}/castles-draft.png` })
     await page.click('#to-3d'); await built()
     const forts = await page.evaluate(() => window.scene.city?.circuits?.filter(c => c.bastions?.length).map(c => c.bastions.length) ?? null)

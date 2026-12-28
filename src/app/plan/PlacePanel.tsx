@@ -32,7 +32,8 @@ const NOTES: Partial<Record<PlaceKind, string>> = {
   mole: tr('The lighthouse stands on the end farther from the shore.'),
   isle: tr('Everything on the island moves with it.'),
   keep: tr('The city chooses the walls of this castle. With an outline of its own it can have any shape, several yards and bastions.'),
-  citadel: tr('Drag the label to move the whole castle. Yards, inner walls and buildings inside are laid by themselves. A moat is dug only around the main castle.'),
+  citadel: tr('Drag the label to move the whole castle. Buildings and parks from the list below the plan can be put inside, and the “Fortress” building becomes the keep. A moat is dug only around the main castle.'),
+  bailey: tr('The ends of the wall join the walls nearby. A gate and a way through it come by themselves.'),
   bridge: tr('The bridge goes to the nearest river or strait by an island. After the first change of bridges, roads cross water only on them.'),
 }
 const WIDTHS: Partial<Record<PlaceKind, Range>> = { street: STREET, avenue: AVENUE, bridge: BRIDGE, canal: CANAL, mole: MOLE }
@@ -71,7 +72,9 @@ function CastleFields({ place: p, wish, set }: { place: Place; wish: CastleWish;
   return (
     <>
       <TextField label={tr('Name')} id="castle-name" value={wish.name ?? ''} maxLength={60} placeholder={p.name} onSettle={name => set({ name })} />
-      <Select label={tr('Yards')} id="castle-yards" items={[['', wish.yards ? tr('By size##yards') : tr('By size: {0}##yards', p.yards!)], ...[1, 2, 3, 4].map(n => [String(n), String(n)] as const)]} value={wish.yards ? String(wish.yards) : ''} onPick={v => set({ yards: v ? Number(v) : null })} />
+      {!wish.walls && <Select label={tr('Yards')} id="castle-yards" items={[['', wish.yards ? tr('By size##yards') : tr('By size: {0}##yards', p.yards!)], ...[1, 2, 3, 4].map(n => [String(n), String(n)] as const)]} value={wish.yards ? String(wish.yards) : ''} onPick={v => set({ yards: v ? Number(v) : null })} />}
+      {!wish.bastions && <Select label={tr('Towers')} id="castle-towers" value={Array.isArray(wish.towers) ? 'own' : wish.towers ?? ''} items={[['', tr('Corners and along the walls')], ['corners', tr('Only at the corners')], ...(Array.isArray(wish.towers) ? [['own', tr('Where the map shows them')] as const] : [])]} onPick={v => (v === 'own' ? undefined : set({ towers: v ? 'corners' : null }))} />}
+      <Tick label={tr('Only my own buildings and gardens inside')} value={!!wish.bare} onPick={bare => set({ bare })} />
       <Tick label={tr('Bastions at the corners instead of towers')} value={!!wish.bastions} onPick={bastions => set({ bastions })} />
     </>
   )

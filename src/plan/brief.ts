@@ -84,9 +84,17 @@ export interface Isle {
   castle?: boolean
 }
 
-/** A castle by its outline, in metres. The first one is the main castle of the town. */
+/** A wall inside a castle, with a gate as near to a point as it can be. */
+export interface BaileyWish { line: Pt[]; gate?: Pt }
+/** A castle by its outline, in metres. Halls and greens of the brief that lie inside belong to it; a hall of the form `keep` is its keep. The first one is the main castle of the town. */
 export interface CastleWish {
   line: Pt[]
+  /** Walls inside, instead of those that its size asks for. Their ends are joined to the walls nearby. */
+  walls?: BaileyWish[]
+  /** Towers only on the corners, or only at these points of its walls; without it also at even distances. */
+  towers?: 'corners' | Pt[]
+  /** Nothing stands inside but the keep and what the brief itself puts there. */
+  bare?: true
   /** Yards one behind the other; without it the size decides. */
   yards?: number
   /** Low arrow-shaped works on the corners instead of towers. */
@@ -196,7 +204,7 @@ export const CORES = [['lanes', tr('Crooked lanes')], ['grid', tr('Straight anci
 export const FABRIC = { density: [0.3, 2], houses: [0.7, 1.6], lanes: [0.7, 1.6] } as const
 
 export const POPULATION = [200, 200000] as const, EPOCHS = [1, 3] as const, ENTRIES = [1, 6] as const, CENTRES = [1, 5] as const
-export const HILL = { radius: [40, 1500], height: [3, 150] } as const, STREAM = [5, 700] as const, CANAL = [5, 60] as const, BRIDGE = [3, 24] as const, SPANS = [60, 800] as const, YARDS = [1, 4] as const, ISLE = [35, 1500] as const, STREET = [1.5, 12] as const, AVENUE = [4, 20] as const, MOLE = [4, 24] as const, FORT = [12, 40] as const, HALL = [5, 140] as const, MOST = { embankments: 12, docks: 4, mills: 12, quarries: 4, forts: 6, castles: 4, chains: 4, wharves: 12, moles: 6, ferries: 4, marshes: 12, greens: 24, ponds: 24, squares: 20, halls: 60, ways: 24, avenues: 40, outline: 6, nuclei: 9, hills: 16, rivers: 4, canals: 16, isles: 6, bridges: 160, areas: 80 } as const
+export const HILL = { radius: [40, 1500], height: [3, 150] } as const, STREAM = [5, 700] as const, CANAL = [5, 60] as const, BRIDGE = [3, 24] as const, SPANS = [60, 800] as const, YARDS = [1, 4] as const, ISLE = [35, 1500] as const, STREET = [1.5, 12] as const, AVENUE = [4, 20] as const, MOLE = [4, 24] as const, FORT = [12, 40] as const, HALL = [5, 140] as const, MOST = { embankments: 12, docks: 4, mills: 12, quarries: 4, forts: 6, castles: 4, baileys: 12, chains: 4, wharves: 12, moles: 6, ferries: 4, marshes: 12, greens: 48, ponds: 24, squares: 20, halls: 60, ways: 24, avenues: 40, outline: 6, nuclei: 9, hills: 16, rivers: 4, canals: 16, isles: 6, bridges: 160, areas: 80 } as const
 /** The dominants of a brief: those of its site, changed where the brief says so. */
 export const landOf = (b: Brief): Land => ({ sea: b.seas?.length ? 'bay' : b.sea ?? LAND[b.site].sea, river: b.seas?.length ? 'none' : b.river ?? LAND[b.site].river, relief: b.relief ?? LAND[b.site].relief, springs: b.springs ?? LAND[b.site].springs })
 export const defaultBrief = (): Brief => ({ site: 'ford', population: 8000, epochs: 2, walls: 'land', castle: true, harbour: true, pins: [], seed: 1 })
@@ -331,10 +339,13 @@ export function readBrief(v: unknown): Brief {
   })
   const castles = list('castles', MOST.castles)?.map((o, i): CastleWish => {
     const name = `castles[${i}]`, yards = whole('yards', YARDS, o, `${name}.yards`), gate = spot(o.gate, `${name}.gate`)
-    for (const k of Object.keys(o)) if (!['line', 'yards', 'bastions', 'gate', 'name'].includes(k)) throw new BriefError(`${name}.${k}`, 'unknown. There are: line, yards, bastions, gate, name.')
-    if (!Array.isArray(o.line) || o.line.length < 3 || o.line.length > 60) throw new BriefError(`${name}.line`, 'from 3 to 60 points of the outline are needed.')
+    for (const k of Object.keys(o)) if (!['line', 'yards', 'bastions', 'gate', 'name', 'walls', 'towers', 'bare'].includes(k)) throw new BriefError(`${name}.${k}`, 'unknown. There are: line, walls, towers, bare, yards, bastions, gate, name.')
     if (o.name !== undefined && !(typeof o.name === 'string' && o.name.length <= 60)) throw new BriefError(`${name}.name`, 'a string of up to 60 characters is needed.')
-    return { line: o.line.map((p, k) => need(spot(p, `${name}.line[${k}]`), `${name}.line[${k}]`)), ...(yards ? { yards } : {}), ...(flag('bastions', o, `${name}.bastions`) ? { bastions: true as const } : {}), ...(gate ? { gate } : {}), ...(o.name ? { name: o.name } : {}) }
+    const points = (l: unknown, at: string, least: number, most: number): Pt[] => { if (!Array.isArray(l) || l.length < least || l.length > most) throw new BriefError(at, `from ${least} to ${most} points are needed.`); return l.map((p, k) => need(spot(p, `${at}[${k}]`), `${at}[${k}]`)) }
+    if (o.walls !== undefined && !(Array.isArray(o.walls) && o.walls.length <= MOST.baileys && o.walls.every(isObject))) throw new BriefError(`${name}.walls`, `a list of walls is needed, no more than ${MOST.baileys}.`)
+    const walls = (o.walls as Json[] | undefined)?.map((w, k): BaileyWish => { const door = spot(w.gate, `${name}.walls[${k}].gate`); return { line: points(w.line, `${name}.walls[${k}].line`, 2, 40), ...(door ? { gate: door } : {}) } })
+    const towers = o.towers === undefined ? undefined : o.towers === 'corners' ? 'corners' as const : points(o.towers, `${name}.towers`, 0, 80)
+    return { line: points(o.line, `${name}.line`, 3, 60), ...(walls?.length ? { walls } : {}), ...(towers ? { towers } : {}), ...(flag('bare', o, `${name}.bare`) ? { bare: true as const } : {}), ...(yards ? { yards } : {}), ...(flag('bastions', o, `${name}.bastions`) ? { bastions: true as const } : {}), ...(gate ? { gate } : {}), ...(o.name ? { name: o.name } : {}) }
   })
   const halls = list('halls', MOST.halls)?.map((o, i): HallWish => {
     const name = `halls[${i}]`, { size, model, name: title } = o

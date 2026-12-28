@@ -64,13 +64,13 @@ function drawCastle(c: Citadel, path: (d: string, attrs: string) => void, thick:
   c.yards.forEach((r, i) => path(move(r, true), `fill="${i === c.yards.length - 1 ? '#efe2bd' : '#e2d3aa'}" class="yard"`))
   for (const r of c.bastions) path(move(r, true), 'fill="#8a7d6b" class="bastion"')
   for (const g of c.greens) path(move(g.ring, true), `fill="${g.kind === 'park' ? '#a3bf78' : '#c3cf92'}" stroke="#6f8050" stroke-width="1"`)
-  path(move(c.way), 'fill="none" stroke="#fffaf0" stroke-width="5" stroke-linejoin="round"')
+  for (const l of c.ways) path(move(l), 'fill="none" stroke="#fffaf0" stroke-width="5" stroke-linejoin="round"')
   path(c.lodges.map(l => move(l.ring, true)).join(''), 'fill="#5a4a63" stroke="#26222b" stroke-width=".8" class="lodge"')
   path(move(c.keep, true), 'fill="#3f3a45" stroke="#26222b" stroke-width="2" class="keep"')
   path(move(c.ring, true), `fill="none" ${line} class="castle"`)
   for (const w of c.inner) path(move(w.line), `fill="none" ${line}`)
   path(c.towers.map(t => move(discOf(t, 5.5), true)).join(''), 'fill="#33302b"')
-  for (const g of [c.gate, ...c.inner.map(w => w.gate)]) { const n: Pt = [-g.out[1] * 4.5, g.out[0] * 4.5]; path([add(g.at, n), sub(g.at, n)].map(q => move(discOf(q, 3.4), true)).join(''), 'fill="#8c2f22"') }
+  for (const g of [c.gate, ...c.inner.flatMap(w => w.gate ?? [])]) { const n: Pt = [-g.out[1] * 4.5, g.out[0] * 4.5]; path([add(g.at, n), sub(g.at, n)].map(q => move(discOf(q, 3.4), true)).join(''), 'fill="#8c2f22"') }
 }
 
 export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {

@@ -2,6 +2,7 @@ import { tr } from '../core/lang.ts'
 import { bounds, lineDistance, pointInRing, signedArea, type Pt, type Ring } from '../core/geom.ts'
 import { riverGap, type Issue } from './anchors.ts'
 import type { Lane } from './blocks.ts'
+import { greenHome } from './citadel.ts'
 import type { Brief, GreenWish, Way } from './brief.ts'
 import type { Plan } from './plan.ts'
 import { largest, type Plazas } from './plazas.ts'
@@ -31,7 +32,7 @@ export const inOpen = ({ greens, ponds }: Pick<Brief, 'greens' | 'ponds'>): ((p:
 }
 
 /** Greens and ponds on dry ground. They give way to everything that is drawn as well: squares, buildings, the castle and main streets. */
-export function layOpen(site: Site, brief: Brief, issues: Issue[], castles: readonly Ring[], { squares, halls, yards }: Plazas, avenues: readonly Way[]): Open {
+export function layOpen(site: Site, brief: Brief, issues: Issue[], castles: readonly Ring[], { squares, halls, yards }: Plazas, avenues: readonly Way[], /** Castles that lay the greens inside them themselves. */ homes: readonly { ring: Ring }[] = []): Open {
   const greens: Green[] = [], ponds: Pond[] = []
   if (!brief.greens && !brief.ponds) return { greens, ponds }
   const taken = join(site.water, site.banks, ...castles.map(r => grow([r], glacis(brief.population))), ...[...squares, ...yards].map(r => [r]), ...halls.map(h => grow([h.ring], 5))), streets = (more: number) => avenues.map(w => band(w.line, w.width + more, true))
@@ -43,6 +44,7 @@ export function layOpen(site: Site, brief: Brief, issues: Issue[], castles: read
   })
   const built = join(taken, ...streets(0))
   brief.greens?.forEach((g, wish) => {
+    if (greenHome(homes, g.line)) return
     const shape = sound(cut(common([facing(g.line)], site.firm), join(built, ...greens.map(o => o.shape))))
     if (shape.length) greens.push({ ...g, wish, shape })
     else issues.push({ what: 'green', reason: tr('{0}there is water, a square, the castle or other greenery in this place.', g.name ? `${tr('“{0}”', g.name)}: ` : ''), hard: true })

@@ -685,6 +685,17 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 504. **A moat is dug only around the main castle.** Other castles stand inside the town more often, where a moat has no room. The panel says so.
 505. **A castle that the brief gives no outline for is built as before.** Plans of old drafts and links do not change: 30 different briefs gave the same picture before and after.
 
+506. **A castle can have its own inner walls, towers, buildings and gardens.** With only an outline the Red Keep had the right size but not its looks: straight walls, fifty equal towers and no gardens.
+507. **Buildings and gardens of a castle stay in the common lists of the brief.** Their place decides that they belong to it: the point of a building inside the wall, more than half of a garden inside. So the list under the plan, the chat and old tools work with them as before.
+508. **Ends of an inner wall reach 28 m to the nearest wall.** A line drawn by hand never ends exactly on a wall. They stop 14 m from the gate of the castle.
+509. **Every inner wall gets one gate.** Where walls cross each other, only those parts have gates that open a yard one could not enter otherwise. Before this, 21 of 80 random castles had a way through a wall or a building; now none of 120 have.
+510. **The keep of the brief decides which yard is the innermost.** Without one it is the yard farthest from the gate that is at least 32 m wide.
+511. **A building in a tight place moves by up to 20 m.** Traced from a picture, buildings often touch a wall by a metre or two. If there is no room even then, the plan says so.
+512. **Ways are found over a fine grid and then pulled straight.** Buildings and the edge of the yard cost much, gardens a little, a way already laid costs less. Two ways through one yard therefore part late.
+513. **The first own wall keeps the walls that the castle had.** They become own walls too, so that drawing one line does not change the rest of the castle.
+514. **“Only my own buildings and gardens inside” is off by default.** An own hall then stands among the usual stables, stores and a chapel.
+515. **Greens in a brief go up to 48.** The Red Keep alone has 15.
+
 ## Measurements of the base version
 
 Ashhill, 3780 buildings, 1920×1080, RTX 3050 Ti: 104 frames per second median, 36 in the worst 5%. A change of a setting is visible after 1.1-1.7 s, the longest interface pause is about 0.2 s. The frame rate on integrated graphics was not measured.
