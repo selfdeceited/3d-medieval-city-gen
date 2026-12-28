@@ -7,7 +7,7 @@ const square = { positions: new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0]), norma
 const scene: GlbScene = {
   images: [], materials: [{ name: 'stone', roughness: 0.9 }, { name: 'water', roughness: 0.1, colour: [0.1, 0.2, 0.3, 0.8] }],
   meshes: [{ name: 'a', primitives: [{ ...square, material: 0 }] }, { name: 'b', primitives: [{ ...square, material: 1 }] }],
-  root: { name: 'Город', turn: [-Math.SQRT1_2, 0, 0, Math.SQRT1_2], children: [{ name: 'buildings', mesh: 0 }, { name: 'trees', children: [{ name: 'tree 1', mesh: 1, at: [4, 5, 6], size: 2 }, { name: 'tree 2', mesh: 1 }] }] },
+  root: { name: 'City', turn: [-Math.SQRT1_2, 0, 0, Math.SQRT1_2], children: [{ name: 'buildings', mesh: 0 }, { name: 'trees', children: [{ name: 'tree 1', mesh: 1, at: [4, 5, 6], size: 2 }, { name: 'tree 2', mesh: 1 }] }] },
 }
 
 describe('a model file', () => {
@@ -20,6 +20,6 @@ describe('a model file', () => {
     const bytes = join(await writeGlb(scene)), view = new DataView(bytes.buffer), json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + view.getUint32(12, true))))
     expect(view.getUint32(8, true)).toBe(bytes.length)
     expect(json.accessors.length).toBe(5)
-    expect(json.nodes.map((n: { name: string }) => n.name)).toEqual(['Город', 'buildings', 'trees', 'tree 1', 'tree 2'])
+    expect(json.nodes.map((n: { name: string }) => n.name)).toEqual(['City', 'buildings', 'trees', 'tree 1', 'tree 2'])
   })
 })

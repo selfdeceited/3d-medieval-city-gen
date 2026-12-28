@@ -43,7 +43,7 @@ export function shapeOf(l: readonly Pt[]): Shape {
   return dist(l[0]!, l.at(-1)!) < 0.28 * around && Math.abs(signedArea(l)) > 0.35 * (around * around) / (4 * Math.PI) ? 'loop' : 'line'
 }
 
-const flightName = (f: Flight, height: Under['height']) => { const m = f.pts[f.pts.length >> 1]!, a = f.pts[0]!, b = f.pts.at(-1)!; return `лестница на улице, середина ${xy(m)}, длина ${Math.round(long(f.pts))} м, подъём ${Math.abs(height(...b) - height(...a)).toFixed(1)} м` }
+const flightName = (f: Flight, height: Under['height']) => { const m = f.pts[f.pts.length >> 1]!, a = f.pts[0]!, b = f.pts.at(-1)!; return `stairs on a street, middle ${xy(m)}, length ${Math.round(long(f.pts))} m, rise ${Math.abs(height(...b) - height(...a)).toFixed(1)} m` }
 /** What lies at a point, the most exact thing first. */
 export function whatIsAt(p: Pt, u: Under): string {
   const said: string[] = [], house = u.houses.findIndex(h => !h.gone && pointInRing(p, h.ring))
@@ -53,12 +53,12 @@ export function whatIsAt(p: Pt, u: Under): string {
   const f = u.flights.find(o => lineDistance(p, o.pts) < o.width / 2 + 0.5)
   if (f) said.push(flightName(f, u.height))
   const ways = u.streets.map((s, i) => ({ s, i, d: lineDistance(p, s.pts) })).sort((a, b) => a.d - b.d), way = ways[0]
-  if (way && way.d < way.s.width / 2 + 0.6) said.push(`${way.i < u.main ? 'главная улица' : way.s.width < 4 ? 'проулок' : 'улица'} шириной ${way.s.width.toFixed(1)} м${blind(p, way.s, u.streets) ? ', здесь тупик' : ''}`)
-  else if (inWater(p, u.water) || u.rivers.some(r => lineDistance(p, r.pts) < r.width / 2)) said.push('вода')
-  else if (house < 0) said.push(`не улица${way ? `, до ближайшей ${way.d.toFixed(0)} м` : ''}`)
+  if (way && way.d < way.s.width / 2 + 0.6) said.push(`${way.i < u.main ? 'main street' : way.s.width < 4 ? 'lane' : 'street'}, ${way.s.width.toFixed(1)} m wide${blind(p, way.s, u.streets) ? ', a dead end here' : ''}`)
+  else if (inWater(p, u.water) || u.rivers.some(r => lineDistance(p, r.pts) < r.width / 2)) said.push('water')
+  else if (house < 0) said.push(`not a street${way ? `, ${way.d.toFixed(0)} m to the nearest one` : ''}`)
   if (house < 0) {
     const door = u.houses.map((h, id) => ({ id, d: h.gone ? Infinity : dist(p, h.door) })).sort((a, b) => a.d - b.d)[0]
-    if (door && door.d < 9) said.push(`рядом дверь: ${u.name(door.id)}`)
+    if (door && door.d < 9) said.push(`a door nearby: ${u.name(door.id)}`)
   }
   return said.join('; ')
 }
@@ -71,26 +71,26 @@ function blind(p: Pt, s: Line, all: readonly Line[]): boolean {
 export function describeMarks(marks: readonly Mark[], u: Under): string {
   return marks.map(({ n, strokes }) => {
     const flat = strokes.map(s => s.map((p): Pt => [p[0], p[1]])).filter(s => s.length).sort((a, b) => long(b) - long(a)), l = flat[0]
-    if (!l) return `Пометка ${n}: мимо земли.`
+    if (!l) return `Mark ${n}: off the land.`
     const shape = shapeOf(l), all = flat.flat(), rows: string[] = []
-    if (shape === 'point') rows.push(`Пометка ${n}: точка ${xy(l[0]!)}, земля ${u.height(...l[0]!).toFixed(1)} м над водой: ${whatIsAt(l[0]!, u)}`)
+    if (shape === 'point') rows.push(`Mark ${n}: a point ${xy(l[0]!)}, the ground is ${u.height(...l[0]!).toFixed(1)} m above the water: ${whatIsAt(l[0]!, u)}`)
     else if (shape === 'loop') {
       const c = centroid(signedArea(l) > 0 ? l : [...l].reverse()), inside = u.houses.map((h, id) => ({ h, id })).filter(({ h }) => !h.gone && pointInRing(centroid(h.ring), l)), b = bounds([l])
-      rows.push(`Пометка ${n}: обведено место, середина ${xy(c)}, размер ${Math.round(b.maxX - b.minX)} × ${Math.round(b.maxY - b.minY)} м. В середине: ${whatIsAt(c, u)}`)
-      if (inside.length) rows.push(`  дома внутри (${inside.length}): ${inside.slice(0, 12).map(o => u.name(o.id)).join('; ')}`)
+      rows.push(`Mark ${n}: a place is circled, middle ${xy(c)}, size ${Math.round(b.maxX - b.minX)} × ${Math.round(b.maxY - b.minY)} m. In the middle: ${whatIsAt(c, u)}`)
+      if (inside.length) rows.push(`  houses inside (${inside.length}): ${inside.slice(0, 12).map(o => u.name(o.id)).join('; ')}`)
       const high = [c, ...course(l, 24)].map(p => u.height(...p)), towers = (u.towers ?? []).filter(t => pointInRing(t.at, l))
-      rows.push(`  высота земли: ${Math.min(...high).toFixed(1)}–${Math.max(...high).toFixed(1)} м над водой, в середине ${high[0]!.toFixed(1)} м; контур ${course(l, 16).slice(0, -1).map(xy).join(' ')}`)
-      if (towers.length) rows.push(`  башни внутри: ${towers.slice(0, 8).map(t => `${towerName(t)} ${xy(t.at)}`).join('; ')}`)
+      rows.push(`  height of the ground: ${Math.min(...high).toFixed(1)}–${Math.max(...high).toFixed(1)} m above the water, ${high[0]!.toFixed(1)} m in the middle; outline ${course(l, 16).slice(0, -1).map(xy).join(' ')}`)
+      if (towers.length) rows.push(`  towers inside: ${towers.slice(0, 8).map(t => `${towerName(t)} ${xy(t.at)}`).join('; ')}`)
       const things = u.things.filter(t => pointInRing([t.x, t.y], l))
-      if (things.length) rows.push(`  предметы внутри: ${things.slice(0, 12).map(t => `${t.title} ${xy([t.x, t.y])}`).join('; ')}`)
+      if (things.length) rows.push(`  things inside: ${things.slice(0, 12).map(t => `${t.title} ${xy([t.x, t.y])}`).join('; ')}`)
     } else {
-      rows.push(`Пометка ${n}: линия ${Math.round(long(l))} м, точки ${course(l, 14).map(xy).join(' ')}`, `  начало: ${whatIsAt(l[0]!, u)}`, `  конец: ${whatIsAt(l.at(-1)!, u)}`)
+      rows.push(`Mark ${n}: a line of ${Math.round(long(l))} m, points ${course(l, 14).map(xy).join(' ')}`, `  start: ${whatIsAt(l[0]!, u)}`, `  end: ${whatIsAt(l.at(-1)!, u)}`)
       const step = course(l, 60), under = u.houses.flatMap((h, id) => (!h.gone && step.some(p => pointInRing(p, h.ring)) ? [id] : [])), cut = u.fences.filter(f => crosses(l, f)).length
-      if (under.length) rows.push(`  линия задевает: ${under.slice(0, 8).map(u.name).join('; ')}`)
-      if (cut) rows.push(`  пересекает заборов: ${cut}`)
+      if (under.length) rows.push(`  the line touches: ${under.slice(0, 8).map(u.name).join('; ')}`)
+      if (cut) rows.push(`  fences crossed: ${cut}`)
     }
     const near = u.flights.filter(f => all.some(p => lineDistance(p, f.pts) < f.width / 2 + 5))
-    if (near.length) rows.push(`  лестницы под пометкой и рядом: ${near.slice(0, 4).map(f => flightName(f, u.height)).join('; ')}`)
+    if (near.length) rows.push(`  stairs under the mark and near it: ${near.slice(0, 4).map(f => flightName(f, u.height)).join('; ')}`)
     return rows.join('\n')
   }).join('\n')
 }

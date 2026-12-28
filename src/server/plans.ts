@@ -18,11 +18,11 @@ export function planned(ask: PlanAsk): Promise<PlanReply> {
     worker = new Worker(new URL('./planner.ts', import.meta.url))
     worker.unref()
     worker.on('message', ({ id, reply }: { id: number; reply: PlanReply }) => { waiting.get(id)?.(reply); waiting.delete(id) })
-    worker.on('error', e => { console.error(e); drop('Построение планов остановилось. Попробуйте ещё раз.') })
+    worker.on('error', e => { console.error(e); drop('Building of plans stopped. Try again.') })
   }
   const id = ++sequence
   return new Promise(ok => {
-    const late = setTimeout(() => drop('План строился слишком долго. Уменьшите город.'), PATIENCE)
+    const late = setTimeout(() => drop('The plan took too long to build. Make the town smaller.'), PATIENCE)
     waiting.set(id, r => { clearTimeout(late); ok(r) })
     worker!.postMessage({ id, ask })
   })

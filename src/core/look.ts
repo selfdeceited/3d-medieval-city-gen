@@ -1,3 +1,4 @@
+import { tr } from './lang.ts'
 import { noEdits, type Edits } from './edits.ts'
 import type { Model } from './models.ts'
 import { defaultOptions, type StyleOptions } from './options.ts'
@@ -16,7 +17,7 @@ export interface TownLook {
 }
 /** Everything that does not depend on what stands where, for a city that is not built yet. Throws a `RestyleError`. */
 export function dressed({ preset, options, swaps, models }: TownLook, radius = 300): { options: StyleOptions; edits: Edits } {
-  const nowhere = (): never => { throw new RestyleError('Город ещё не построен.') }
+  const nowhere = (): never => { throw new RestyleError(tr('The city is not built yet.')) }
   const { options: o, edits } = restyle({ options: defaultOptions(), edits: noEdits() }, { ...(preset ? { preset } : {}), ...(options ? { options } : {}), ...(swaps ? { swaps } : {}), ...(models ? { models } : {}) }, { radius, houses: 0, districts: 0, thingsOf: () => [], blocked: () => null, terrain: nowhere, height: () => 0, flights: () => [] })
   return { options: o, edits }
 }

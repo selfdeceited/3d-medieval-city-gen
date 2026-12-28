@@ -1,3 +1,5 @@
+import { tr } from '../core/lang.ts'
+import { speaking } from './words.ts'
 import type { HouseFact } from '../build/buildings/house.ts'
 import type { Barriers } from '../core/foundry.ts'
 import type { Ring } from '../core/geom.ts'
@@ -17,7 +19,7 @@ export interface Look { options: StyleOptions; edits: Edits }
 
 /** Talks to the build worker. While a build runs, newer options replace the waiting ones. */
 export class Engine {
-  private readonly worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
+  private readonly worker = speaking(new Worker(new URL('./worker.start.ts', import.meta.url), { type: 'module' }))
   private readonly scene: CityScene
   options: StyleOptions
   edits: Edits = noEdits()
@@ -60,12 +62,12 @@ export class Engine {
     })
     this.worker.postMessage({ type: 'helpers', ports } satisfies Request, ports)
     this.worker.onmessage = (e: MessageEvent<Response>) => { this.turn = this.turn.then(() => this.receive(e.data)) }
-    this.worker.onerror = e => { this.busy = false; this.onBusy?.(false); this.rest(); this.onError?.(`Сбой построения: ${e.message}`) }
+    this.worker.onerror = e => { this.busy = false; this.onBusy?.(false); this.rest(); this.onError?.(tr('Building failed: {0}', e.message)) }
   }
 
   /** Rejects with a message for the user; the previous city then stays on screen. */
   load(name: string, text: string, state: Look = { options: this.options, edits: noEdits() }): Promise<CityInfo> {
-    this.loading?.reject(new Error('Загрузка отменена: выбран другой город.'))
+    this.loading?.reject(new Error(tr('Loading was cancelled: another city was chosen.')))
     return new Promise((resolve, reject) => {
       this.loading = { id: ++this.sequence, state, resolve, reject }
       this.post({ type: 'load', id: this.sequence, name, text })
@@ -114,7 +116,7 @@ export class Engine {
   /** What stops people inside a frame on the map, with all edits. */
   async barriers(frame: Ring): Promise<Barriers> {
     await this.idle()
-    return new Promise((ok, no) => { this.walled = b => { this.walled = null; if (b) ok(b); else no(new Error('город ещё не построен')) }; this.post({ type: 'barriers', id: this.sequence, frame }) })
+    return new Promise((ok, no) => { this.walled = b => { this.walled = null; if (b) ok(b); else no(new Error(tr('the city is not built yet'))) }; this.post({ type: 'barriers', id: this.sequence, frame }) })
   }
 
   private async receive(m: Response): Promise<void> {
@@ -154,7 +156,7 @@ export class Engine {
         this.shown = m.id
         if (m.type === 'built') { this.flights = m.flights; this.info!.plots = m.plots; m.plots.forEach((p, id) => { if (p.gone) this.facts.delete(id) }) }
         if (m.type !== 'things') for (const [id, f] of m.facts) this.facts.set(id, f)
-      } catch (e) { this.repeat(); this.onError?.(`Не удалось показать город: ${(e as Error).message}`) }
+      } catch (e) { this.repeat(); this.onError?.(tr('The city could not be shown: {0}', (e as Error).message)) }
     }
     // Things or a failure come last; the models alone do not end a build.
     if (m.type !== 'things' && m.type !== 'failed') return

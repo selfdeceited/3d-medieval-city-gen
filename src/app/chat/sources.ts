@@ -1,3 +1,4 @@
+import { fromServer, tr } from '../../core/lang.ts'
 import { Store } from '../ui/store.ts'
 
 export interface SourceCard { n: number; kind: 'text' | 'picture'; title: string; from?: string; text?: string }
@@ -12,22 +13,22 @@ export const linksIn = (text: string): string[] => [...new Set([...text.matchAll
 
 export async function collection(id: string): Promise<CollectionCard> {
   const r = await fetch(`/api/sources?id=${encodeURIComponent(id)}`), b = await r.json() as CollectionCard & { error?: string }
-  if (!r.ok) throw new Error(b.error ?? 'Источники не открылись.')
+  if (!r.ok) throw new Error((b.error && fromServer(b.error)) ?? tr('The sources did not open.'))
   return b
 }
-const base64 = (b: Blob) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] ?? ''); r.onerror = () => no(new Error('файл не прочитался')); r.readAsDataURL(b) })
+const base64 = (b: Blob) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] ?? ''); r.onerror = () => no(new Error(tr('the file could not be read'))); r.readAsDataURL(b) })
 /** Pictures go to the server no larger than Claude can use. */
 async function packed(f: File): Promise<Item> {
   if (!f.type.startsWith('image/')) return { title: f.name, text: (await f.text()).slice(0, 60_000) }
   let map: ImageBitmap
-  try { map = await createImageBitmap(f) } catch { throw new Error(`${f.name}: картинка не открылась`) }
+  try { map = await createImageBitmap(f) } catch { throw new Error(tr('{0}: the picture did not open', f.name)) }
   const k = Math.min(1, LARGEST / Math.max(map.width, map.height))
   if (k === 1 && f.size < 3e6 && /png|jpe?g|webp/.test(f.type)) return { title: f.name, data: await base64(f) }
   const c = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(map.width * k)), height: Math.max(1, Math.round(map.height * k)) }), ctx = c.getContext('2d')!
   ctx.fillStyle = '#fff'
   ctx.fillRect(0, 0, c.width, c.height)
   ctx.drawImage(map, 0, 0, c.width, c.height)
-  return { title: f.name, data: await base64(await new Promise<Blob>((ok, no) => c.toBlob(b => (b ? ok(b) : no(new Error(`${f.name}: картинка не сжалась`))), 'image/jpeg', 0.9))) }
+  return { title: f.name, data: await base64(await new Promise<Blob>((ok, no) => c.toBlob(b => (b ? ok(b) : no(new Error(tr('{0}: the picture could not be compressed', f.name)))), 'image/jpeg', 0.9))) }
 }
 
 /** The sources that lie with the talk: files, pasted pictures, long texts and links, as many as the user likes. */
@@ -51,14 +52,14 @@ export class Attachments {
   /** Takes addresses that were written by hand; false when there is none. */
   links(text: string): boolean {
     const u = linksIn(text)
-    if (u.length) void this.send(u.map(url => ({ url }))); else this.state.set({ note: 'Вставьте ссылку целиком, с https://' })
+    if (u.length) void this.send(u.map(url => ({ url }))); else this.state.set({ note: tr('Paste the whole link, with https://') })
     return u.length > 0
   }
   async files(all: readonly File[]): Promise<void> {
     if (!all.length) return
     const ready: Item[] = [], faults: string[] = []
     this.state.set({ open: true })
-    for (const f of all) { if (!isSource(f)) { faults.push(`${f.name}: подходят картинки, .txt и .md${/\.pdf$/i.test(f.name) ? '. Страницу PDF приложите снимком экрана' : ''}`); continue } try { ready.push(await packed(f)) } catch (e) { faults.push((e as Error).message) } }
+    for (const f of all) { if (!isSource(f)) { faults.push(tr('{0}: only pictures, .txt and .md work{1}', f.name, /\.pdf$/i.test(f.name) ? tr('. Attach a PDF page as a screenshot') : '')); continue } try { ready.push(await packed(f)) } catch (e) { faults.push((e as Error).message) } }
     // One by one: a dozen large pictures would not fit into one request.
     for (const i of ready) await this.send([i], faults)
     if (!ready.length) this.state.set({ note: faults.join('. ') })
@@ -72,16 +73,16 @@ export class Attachments {
     return true
   }
   send(items: Item[], faults: string[] = []): Promise<void> {
-    this.state.set({ waiting: this.state.now.waiting + 1, open: true, note: 'Читаю…' })
+    this.state.set({ waiting: this.state.now.waiting + 1, open: true, note: tr('Reading…') })
     const mine = this.line.then(async () => {
       const { id } = this.state.now.all
       try {
         const r = await fetch('/api/sources', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...(id ? { collection: id } : {}), items }) }), b = await r.json() as CollectionCard & { faults: string[]; error?: string }
-        if (!r.ok) throw new Error(b.error ?? 'Сервер не принял источник.')
+        if (!r.ok) throw new Error((b.error && fromServer(b.error)) ?? tr('The server did not accept the source.'))
         if (b.id) this.state.set({ all: b })
-        faults.push(...b.faults)
-      } catch (e) { faults.push(e instanceof TypeError ? 'Сервер приложения не отвечает' : (e as Error).message) }
-      this.state.set({ waiting: this.state.now.waiting - 1, note: faults.length ? `Не добавлено. ${faults.join(' ')}` : '' })
+        faults.push(...b.faults.map(fromServer))
+      } catch (e) { faults.push(e instanceof TypeError ? tr('The app server does not answer') : (e as Error).message) }
+      this.state.set({ waiting: this.state.now.waiting - 1, note: faults.length ? tr('Not added. {0}', faults.join(' ')) : '' })
       this.changed()
     })
     this.line = mine
@@ -97,11 +98,11 @@ export class Attachments {
     const known = new Set(this.state.now.all.sources.map(s => s.from)), links = linksIn(text).filter(u => !known.has(u) && new URL(u).host !== location.host)
     if (links.length) await this.send(links.map(url => ({ url }))); else await this.line
     const { all: { id, sources }, note } = this.state.now
-    if (!id || !sources.length) return note ? `Источник прочитать не удалось: ${note}` : ''
+    if (!id || !sources.length) return note ? tr('The source could not be read: {0}', note) : ''
     const fresh = sources.filter(s => !this.told.includes(s.n))
     this.told = sources.map(s => s.n)
     this.state.set({ open: false })
     this.changed()
-    return `К разговору приложена подборка источников ${id}, всего ${sources.length}: ${sources.map(s => `${s.n} (${s.kind === 'picture' ? 'картинка' : 'текст'} «${s.title}»)`).join(', ')}. ${fresh.length ? `Новые, ещё не просмотренные: ${fresh.map(s => s.n).join(', ')}.` : 'Новых нет.'}${note ? ` ${note}` : ''}`
+    return `A collection of sources ${id} is attached to the talk, ${sources.length} in all: ${sources.map(s => `${s.n} (${s.kind === 'picture' ? 'picture' : 'text'} “${s.title}”)`).join(', ')}. ${fresh.length ? `New ones, not looked at yet: ${fresh.map(s => s.n).join(', ')}.` : 'No new ones.'}${note ? ` ${note}` : ''}`
   }
 }

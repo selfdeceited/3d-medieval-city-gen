@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ChatEvent, ChatMessage } from '../../src/core/remote.ts'
-import { briefOf } from '../../src/server/calls.ts'
+import { briefOf } from '../../src/app/chat/calls.ts'
 import { chatRoute, findClaude } from '../../src/server/chat.ts'
 
 /** Stands for Claude Code: writes down how it was called and answers by the first word of the message. */
@@ -49,19 +49,19 @@ const calls = async () => (await readFile(join(folder, 'calls'), 'utf8')).trim()
 
 describe('messages from the editor', () => {
   it('streams words, commands and pictures', async () => {
-    expect(await events(await post({ text: 'строй' }))).toEqual([{ text: 'Строю. ' }, { call: { id: 'a', name: 'make_towns', title: 'Строю варианты' } }, { input: { id: 'a', brief: '«Порт»; вариантов: 2', args: '{\n "name": "Порт",\n "variants": 2\n}' } }, { result: { id: 'a', ok: true, text: 't1' } }, { picture: 'QUJD' }, { text: '\n\n' }, { text: 'Готово.' }, { done: true }])
+    expect(await events(await post({ text: 'строй' }))).toEqual([{ text: 'Строю. ' }, { call: { id: 'a', name: 'make_towns' } }, { input: { id: 'a', name: 'make_towns', input: { name: 'Порт', variants: 2 }, args: '{\n "name": "Порт",\n "variants": 2\n}' } }, { result: { id: 'a', ok: true, text: 't1' } }, { picture: 'QUJD' }, { text: '\n\n' }, { text: 'Готово.' }, { done: true }])
   })
 
   it('says what exactly a command was asked for', () => {
-    expect(briefOf('change_editor', { streets: [{ do: 'lay', line: [[0, 0], [9, 9]] }, { do: 'level', at: [1, 2] }], hour: 18 })).toBe('новая улица; убрать лестницу; 18 ч')
-    expect(briefOf('change_editor', { houses: [{ house: 12, set: { floors: 3, roofColour: null } }] })).toBe('дом #12: floors = 3, roofColour = обычное')
-    expect(briefOf('change_town', { town: 't1', edits: [{ do: 'add', kind: 'street' }, { do: 'set', key: 'river:0', to: { width: 20 } }] })).toBe('добавить: улица; river:0: width = 20')
-    expect(briefOf('change_town', { edits: [{ do: 'add', kind: 'square' }, { do: 'add', kind: 'hall' }] })).toBe('добавить: площадь; добавить: здание')
-    expect(briefOf('change_town', { edits: [{ do: 'add', kind: 'green' }, { do: 'add', kind: 'pond' }] })).toBe('добавить: зелень; добавить: пруд')
-    expect(briefOf('change_town', { edits: [{ do: 'add', kind: 'marsh' }] })).toBe('добавить: болото')
-    expect(briefOf('change_town', { edits: [{ do: 'add', kind: 'wharf' }, { do: 'add', kind: 'mole' }, { do: 'add', kind: 'ferry' }] })).toBe('добавить: причалы; добавить: волнолом; добавить: паром')
-    expect(briefOf('change_town', { edits: Array.from({ length: 6 }, (_, i) => ({ do: 'remove', key: `hill:${i}` })) })).toBe('убрать: hill:0; убрать: hill:1; убрать: hill:2 и ещё 3')
-    expect(briefOf('change_editor', { site: [{ do: 'move', house: 7, by: [5, 0] }, { do: 'land', how: 'raise', at: [0, 0], by: 4 }, { do: 'raze_tower', at: [1, 1] }] })).toBe('передвинуть дом #7; поднять землю на 4 м; убрать башню')
+    expect(briefOf('change_editor', { streets: [{ do: 'lay', line: [[0, 0], [9, 9]] }, { do: 'level', at: [1, 2] }], hour: 18 })).toBe('new street; remove stairs; 18 h')
+    expect(briefOf('change_editor', { houses: [{ house: 12, set: { floors: 3, roofColour: null } }] })).toBe('house #12: floors = 3, roofColour = usual')
+    expect(briefOf('change_town', { town: 't1', edits: [{ do: 'add', kind: 'street' }, { do: 'set', key: 'river:0', to: { width: 20 } }] })).toBe('add: street; river:0: width = 20')
+    expect(briefOf('change_town', { edits: [{ do: 'add', kind: 'square' }, { do: 'add', kind: 'hall' }] })).toBe('add: square; add: building')
+    expect(briefOf('change_town', { edits: [{ do: 'add', kind: 'green' }, { do: 'add', kind: 'pond' }] })).toBe('add: greenery; add: pond')
+    expect(briefOf('change_town', { edits: [{ do: 'add', kind: 'marsh' }] })).toBe('add: marsh')
+    expect(briefOf('change_town', { edits: [{ do: 'add', kind: 'wharf' }, { do: 'add', kind: 'mole' }, { do: 'add', kind: 'ferry' }] })).toBe('add: jetties; add: breakwater; add: ferry')
+    expect(briefOf('change_town', { edits: Array.from({ length: 6 }, (_, i) => ({ do: 'remove', key: `hill:${i}` })) })).toBe('remove: hill:0; remove: hill:1; remove: hill:2 and 3 more')
+    expect(briefOf('change_editor', { site: [{ do: 'move', house: 7, by: [5, 0] }, { do: 'land', how: 'raise', at: [0, 0], by: 4 }, { do: 'raze_tower', at: [1, 1] }] })).toBe('move house #7; raise the ground by 4 m; remove a tower')
     expect(briefOf('look_at_screen', {})).toBe('')
     // The model may send anything.
     for (const odd of [null, 5, 'x', [], { edits: 7 }, { edits: [null, { to: 3 }] }, { houses: [{}], things: [1], options: [] }]) for (const n of ['change_town', 'change_editor', 'show_in_editor', 'find_buildings', 'make_towns']) expect(typeof briefOf(n, odd)).toBe('string')
@@ -109,7 +109,7 @@ describe('messages from the editor', () => {
     expect(fault.error).toContain('/login')
     found = false
     const r = await post({ text: 'раз' })
-    expect([r.status, ((await r.json()) as { error: string }).error]).toEqual([503, expect.stringContaining('Claude Code не найден')])
+    expect([r.status, ((await r.json()) as { error: string }).error]).toEqual([503, expect.stringContaining('Claude Code was not found')])
   })
 
   it('refuses other sites and bad messages', async () => {

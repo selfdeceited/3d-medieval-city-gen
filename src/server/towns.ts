@@ -25,7 +25,7 @@ export class Towns {
   constructor(folder: string) { this.folder = folder }
 
   private file(id: string): string {
-    if (!/^t[1-9]\d{0,5}$/.test(id)) throw new TownError(`Номер города «${id.slice(0, 40)}» не подходит. Он выглядит как t12.`)
+    if (!/^t[1-9]\d{0,5}$/.test(id)) throw new TownError(`The town id “${id.slice(0, 40)}” does not fit. It looks like t12.`)
     return join(this.folder, `${id}.json`)
   }
 
@@ -35,11 +35,11 @@ export class Towns {
   }
 
   async get(id: string): Promise<Town> {
-    const text = await readFile(this.file(id), 'utf8').catch(() => { throw new TownError(`Города ${id} нет. Список даёт list_towns.`) })
+    const text = await readFile(this.file(id), 'utf8').catch(() => { throw new TownError(`There is no town ${id}. list_towns gives the list.`) })
     try {
       const t = JSON.parse(text) as Town
       return { id, name: String(t.name).slice(0, 80), wish: readBrief(t.wish), brief: readBrief(t.brief), past: t.past.map(o => ({ brief: readBrief(o.brief), note: String(o.note) })), ...(typeof t.sources === 'string' ? { sources: t.sources } : {}), ...(typeof t.idea === 'string' ? { idea: t.idea } : {}), ...(typeof t.look === 'object' && t.look ? { look: t.look } : {}) }
-    } catch { throw new TownError(`Файл города ${id} испорчен.`) }
+    } catch { throw new TownError(`The file of the town ${id} is damaged.`) }
   }
 
   private async write(t: Town): Promise<Town> {
@@ -60,7 +60,7 @@ export class Towns {
     return this.turn(async () => {
       await mkdir(this.folder, { recursive: true })
       const ids = await this.ids()
-      if (ids.length >= MOST) throw new TownError(`Городов уже ${MOST}. Удалите ненужные командой remove_town.`)
+      if (ids.length >= MOST) throw new TownError(`There are ${MOST} towns already. Remove those you do not need with remove_town.`)
       for (let n = 1 + Number(ids.at(-1)?.slice(1) ?? 0); ; n++) {
         const t: Town = { id: `t${n}`, name, wish: brief, brief, past: [], ...origin }
         // Another server may have taken the number.
@@ -83,7 +83,7 @@ export class Towns {
   undo(id: string, steps: number): Promise<{ town: Town; undone: string[] }> {
     return this.turn(async () => {
       const t = await this.get(id)
-      if (!t.past.length) throw new TownError(`У города ${id} нет правок, отменять нечего.`)
+      if (!t.past.length) throw new TownError(`The town ${id} has no edits, there is nothing to undo.`)
       const undone = t.past.slice(-steps)
       return { town: await this.write({ ...t, brief: undone[0]!.brief, past: t.past.slice(0, -steps) }), undone: undone.map(o => o.note).reverse() }
     })

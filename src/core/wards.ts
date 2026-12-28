@@ -1,8 +1,9 @@
+import { tr } from './lang.ts'
 import { mix, rgb, type Rgb } from './mesh.ts'
 import type { StyleOptions } from './options.ts'
 
 /** Who lives in a district. It shifts shares and averages: in a real town rich and poor houses stood side by side. */
-export const WARDS = [['plain', 'Обычный'], ['merchant', 'Торговый'], ['craft', 'Ремесленный'], ['rich', 'Богатый'], ['poor', 'Бедный'], ['port', 'Портовый']] as const
+export const WARDS = [['plain', tr('Ordinary')], ['merchant', tr('Merchant##district')], ['craft', tr('Craft##district')], ['rich', tr('Rich##district')], ['poor', tr('Poor##district')], ['port', tr('Port##district')]] as const
 export type Ward = (typeof WARDS)[number][0]
 export const WARD_TITLES = Object.fromEntries(WARDS) as Record<Ward, string>
 export const isWard = (v: unknown): v is Ward => typeof v === 'string' && Object.hasOwn(WARD_TITLES, v)

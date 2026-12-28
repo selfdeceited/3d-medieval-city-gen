@@ -1,3 +1,4 @@
+import { tr } from './lang.ts'
 import { NO_STAIRS, USUAL_STAIRS } from './stairs.ts'
 import type { Flavour } from './fantasy.ts'
 import { THING_KINDS, type UsualKind } from './things.ts'
@@ -212,26 +213,26 @@ export const LIMITS: Record<string, readonly [number, number]> = {
   'landmarks.heightScale': [0.6, 1.8], 'walls.height': [4, 20], 'walls.towerHeight': [6, 32], 'roads.width': [0.6, 1.6], 'roads.wear': [0, 1], 'roads.stairs': [0.08, NO_STAIRS], 'environment.relief': [0, 1], 'land.height': [10, 500], 'land.castle': [0, 80], 'land.steep': [0, 1], 'land.snow': [0, 1], 'weather.power': [0, 1], 'weather.wind': [0, 1], 'water.flow': [0, 2], 'water.waves': [0, 2], 'water.level': [-0.9, 0.9], 'water.tide': [0, 1], 'night.lamps': [0, 2], 'night.dark': [0, 1], 'things.amount': [0, 2], ...Object.fromEntries(THING_KINDS.map(k => [`things.kinds.${k}`, [0, 2] as const])), 'environment.trees': [0, 1],
 }
 export const CHOICES = {
-  roof: [['gable', 'Двускатная'], ['hip', 'Вальмовая'], ['pyramid', 'Шатровая'], ['flat', 'Плоская']],
-  cover: [['tile', 'Черепица'], ['slate', 'Сланец'], ['thatch', 'Солома'], ['shingle', 'Дранка'], ['turf', 'Дёрн']],
-  walls: [['plaster', 'Штукатурка'], ['timber', 'Фахверк'], ['stone', 'Камень'], ['brick', 'Кирпич'], ['planks', 'Доски'], ['logs', 'Сруб']],
-  paving: [['cobble', 'Булыжник'], ['setts', 'Брусчатка'], ['flags', 'Каменные плиты'], ['brick', 'Кирпич ёлочкой'], ['gravel', 'Гравий'], ['earth', 'Утоптанная земля']],
-  land: [['plain', 'Равнина'], ['hill', 'Город на холме'], ['mesa', 'Город на плато'], ['slope', 'Город на склоне'], ['foothill', 'У подножия горы'], ['valley', 'В горной долине']],
-  side: [['auto', 'Выбрать самому'], ['n', 'Север'], ['ne', 'Северо-восток'], ['e', 'Восток'], ['se', 'Юго-восток'], ['s', 'Юг'], ['sw', 'Юго-запад'], ['w', 'Запад'], ['nw', 'Северо-запад']],
-  weather: [['clear', 'Ясно'], ['cloudy', 'Облачно'], ['rain', 'Дождь'], ['storm', 'Гроза'], ['fog', 'Туман'], ['snow', 'Снег']],
-  wind: [['n', 'Север'], ['ne', 'Северо-восток'], ['e', 'Восток'], ['se', 'Юго-восток'], ['s', 'Юг'], ['sw', 'Юго-запад'], ['w', 'Запад'], ['nw', 'Северо-запад']],
-  towerRoof: [['cone', 'Шатёр'], ['spire', 'Острый шпиль'], ['dome', 'Купол'], ['pagoda', 'Ярусы'], ['open', 'Открытая площадка']],
-  openings: [['square', 'Прямоугольные'], ['round', 'Арочные'], ['pointed', 'Стрельчатые']],
-  gables: [['plain', 'Простые'], ['stepped', 'Ступенчатые'], ['bell', 'Фигурные'], ['dragon', 'Драконьи головы']],
-  framing: [['braced', 'С раскосами'], ['posts', 'Только стойки']],
-  rampart: [['stone', 'Камень'], ['brick', 'Кирпич'], ['logs', 'Сруб'], ['palisade', 'Частокол']],
-  masonry: [['stone', 'Камень'], ['brick', 'Кирпич'], ['plaster', 'Белёная штукатурка'], ['logs', 'Сруб']],
-  cathedral: [['auto', 'Свой у каждого города'], ['twin', 'Две башни'], ['west', 'Одна башня'], ['crossing', 'Высокая середина'], ['hall', 'Единый объём']],
-  castle: [['auto', 'Свой у каждого города'], ['keep', 'Квадратная башня'], ['donjon', 'Круглая башня'], ['court', 'Дворец вокруг двора'], ['shell', 'Двойные стены']],
-  temple: [['gothic', 'Готические'], ['domed', 'Купольные с колокольней'], ['minarets', 'Купольные с минаретами'], ['tented', 'Шатровые'], ['stave', 'Ставкирки'], ['pagoda', 'Пагоды']],
-  flora: [['mixed', 'Обычные'], ['palms', 'Пальмы'], ['cypress', 'Кипарисы'], ['bare', 'Голые'], ['taiga', 'Берёзы и ели'], ['pines', 'Хвойные'], ['blossom', 'Вишни и бамбук']],
-  goods: [['common', 'Обычные'], ['desert', 'Пустыня'], ['islands', 'Острова'], ['port', 'Порт'], ['gothic', 'Готика'], ['wooden', 'Деревянный город'], ['fjord', 'Фьорд'], ['mountain', 'Горы'], ['east', 'Дальний Восток']],
-  flavour: [['elven', 'Эльфийский'], ['dwarven', 'Дварфийский'], ['arcane', 'Город магов']],
+  roof: [['gable', tr('Gabled##roof')], ['hip', tr('Hipped##roof')], ['pyramid', tr('Pyramid##roof')], ['flat', tr('Flat##roof')]],
+  cover: [['tile', tr('Tiles')], ['slate', tr('Slate')], ['thatch', tr('Thatch')], ['shingle', tr('Shingles')], ['turf', tr('Turf')]],
+  walls: [['plaster', tr('Plaster')], ['timber', tr('Timber frame')], ['stone', tr('Stone')], ['brick', tr('Brick')], ['planks', tr('Planks')], ['logs', tr('Logs')]],
+  paving: [['cobble', tr('Cobbles')], ['setts', tr('Setts')], ['flags', tr('Stone slabs')], ['brick', tr('Herringbone brick')], ['gravel', tr('Gravel')], ['earth', tr('Trodden earth')]],
+  land: [['plain', tr('Plain')], ['hill', tr('City on a hill')], ['mesa', tr('City on a plateau')], ['slope', tr('City on a slope')], ['foothill', tr('At the foot of a mountain')], ['valley', tr('In a mountain valley')]],
+  side: [['auto', tr('Choose for me')], ['n', tr('North')], ['ne', tr('North-east')], ['e', tr('East')], ['se', tr('South-east')], ['s', tr('South')], ['sw', tr('South-west')], ['w', tr('West')], ['nw', tr('North-west')]],
+  weather: [['clear', tr('Clear')], ['cloudy', tr('Cloudy')], ['rain', tr('Rain')], ['storm', tr('Thunderstorm')], ['fog', tr('Fog')], ['snow', tr('Snow')]],
+  wind: [['n', tr('North')], ['ne', tr('North-east')], ['e', tr('East')], ['se', tr('South-east')], ['s', tr('South')], ['sw', tr('South-west')], ['w', tr('West')], ['nw', tr('North-west')]],
+  towerRoof: [['cone', tr('Pyramid##tower top')], ['spire', tr('Sharp spire')], ['dome', tr('Dome')], ['pagoda', tr('Tiers')], ['open', tr('Open platform')]],
+  openings: [['square', tr('Rectangular')], ['round', tr('Arched')], ['pointed', tr('Pointed')]],
+  gables: [['plain', tr('Plain##gables')], ['stepped', tr('Stepped')], ['bell', tr('Curved')], ['dragon', tr('Dragon heads')]],
+  framing: [['braced', tr('With braces')], ['posts', tr('Posts only')]],
+  rampart: [['stone', tr('Stone')], ['brick', tr('Brick')], ['logs', tr('Logs')], ['palisade', tr('Palisade')]],
+  masonry: [['stone', tr('Stone')], ['brick', tr('Brick')], ['plaster', tr('Whitewashed plaster')], ['logs', tr('Logs')]],
+  cathedral: [['auto', tr('Every city its own')], ['twin', tr('Two towers')], ['west', tr('One tower')], ['crossing', tr('High middle')], ['hall', tr('One volume')]],
+  castle: [['auto', tr('Every city its own')], ['keep', tr('Square tower')], ['donjon', tr('Round tower')], ['court', tr('Palace around a court')], ['shell', tr('Double walls')]],
+  temple: [['gothic', tr('Gothic')], ['domed', tr('Domed with a bell tower')], ['minarets', tr('Domed with minarets')], ['tented', tr('Tent-roofed')], ['stave', tr('Stave churches')], ['pagoda', tr('Pagodas')]],
+  flora: [['mixed', tr('Usual##trees')], ['palms', tr('Palms')], ['cypress', tr('Cypresses')], ['bare', tr('Bare')], ['taiga', tr('Birches and spruces')], ['pines', tr('Conifers')], ['blossom', tr('Cherries and bamboo')]],
+  goods: [['common', tr('Usual##objects')], ['desert', tr('Desert')], ['islands', tr('Islands')], ['port', tr('Port')], ['gothic', tr('Gothic##style')], ['wooden', tr('Wooden city')], ['fjord', tr('Fjord')], ['mountain', tr('Mountains')], ['east', tr('Far East')]],
+  flavour: [['elven', tr('Elven')], ['dwarven', tr('Dwarven')], ['arcane', tr('City of mages')]],
 } as const
 
 /** What each paving looks like when nobody chose a colour. */
@@ -300,9 +301,9 @@ const variant = (over: {
 })
 
 export const PRESETS: readonly Preset[] = [
-  { id: 'half-timbered', title: 'Фахверк', hint: 'Острые черепичные крыши, балки, нависающие этажи', options: halfTimbered },
+  { id: 'half-timbered', title: tr('Half-timbered'), hint: tr('Steep tiled roofs, beams, jettied floors'), options: halfTimbered },
   {
-    id: 'southern', title: 'Южный берег', hint: 'Светлая штукатурка, пологие и плоские крыши',
+    id: 'southern', title: tr('Southern coast'), hint: tr('Light plaster, low and flat roofs'),
     options: variant({
       buildings: {
         maxFloors: 3, centreBias: 0.5, roofs: { gable: 0.35, hip: 0.35, pyramid: 0.02, flat: 0.28 }, roofPitch: 22, timber: 0, stone: 0.3, jetty: 0,
@@ -315,7 +316,7 @@ export const PRESETS: readonly Preset[] = [
     }),
   },
   {
-    id: 'northern', title: 'Северная земля', hint: 'Низкие дома из дерева и камня под соломой',
+    id: 'northern', title: tr('Northern land'), hint: tr('Low houses of wood and stone under thatch'),
     options: variant({
       buildings: {
         maxFloors: 2, centreBias: 0.55, roofs: { gable: 0.6, hip: 0.4, pyramid: 0, flat: 0 }, roofPitch: 52, roofCover: 'thatch', timber: 0.35, stone: 0.45, jetty: 0,
@@ -328,7 +329,7 @@ export const PRESETS: readonly Preset[] = [
     }),
   },
   {
-    id: 'stone-capital', title: 'Каменная столица', hint: 'Высокие каменные дома под сланцем, мощные стены',
+    id: 'stone-capital', title: tr('Stone capital'), hint: tr('Tall stone houses under slate, mighty walls'),
     options: variant({
       buildings: {
         minFloors: 2, maxFloors: 6, centreBias: 0.8, roofs: { gable: 0.4, hip: 0.5, pyramid: 0.1, flat: 0 }, roofPitch: 50, roofCover: 'slate', timber: 0.08, stone: 0.7, jetty: 0,
@@ -341,7 +342,7 @@ export const PRESETS: readonly Preset[] = [
     }),
   },
   {
-    id: 'desert', title: 'Пустынный город', hint: 'Глиняные дома с плоскими крышами, резные решётки, купола и минареты',
+    id: 'desert', title: tr('Desert city'), hint: tr('Clay houses with flat roofs, carved screens, domes and minarets'),
     options: variant({
       buildings: {
         maxFloors: 3, roofs: { gable: 0, hip: 0, pyramid: 0, flat: 1 }, timber: 0, stone: 0.1, jetty: 0, chimneys: false, openings: 'pointed', lattice: 0.4, domes: 0.16, terraces: 0.35,
@@ -354,7 +355,7 @@ export const PRESETS: readonly Preset[] = [
     }),
   },
   {
-    id: 'islands', title: 'Белые острова', hint: 'Белёные кубики домов, синие купола, арки и кипарисы',
+    id: 'islands', title: tr('White islands'), hint: tr('Whitewashed cubes of houses, blue domes, arches and cypresses'),
     options: variant({
       buildings: {
         maxFloors: 2, roofs: { gable: 0, hip: 0.04, pyramid: 0, flat: 0.96 }, roofPitch: 24, timber: 0, stone: 0, jetty: 0, chimneys: false, openings: 'round', domes: 0.14, terraces: 0.3,
@@ -367,7 +368,7 @@ export const PRESETS: readonly Preset[] = [
     }),
   },
   {
-    id: 'brick-port', title: 'Кирпичный порт', hint: 'Высокие узкие дома из кирпича, ступенчатые фронтоны, медные шпили',
+    id: 'brick-port', title: tr('Brick port'), hint: tr('Tall narrow brick houses, stepped gables, copper spires'),
     options: variant({
       buildings: {
         minFloors: 2, maxFloors: 4, roofs: { gable: 0.97, hip: 0.03, pyramid: 0, flat: 0 }, roofPitch: 57, timber: 0.06, stone: 0, brick: 0.82, jetty: 0, openings: 'round', gables: 'stepped', turrets: 0.03,
@@ -380,7 +381,7 @@ export const PRESETS: readonly Preset[] = [
     }),
   },
   {
-    id: 'gothic', title: 'Мрачная готика', hint: 'Тёмный камень, острые крыши, стрельчатые окна, кованые шпили и голые деревья',
+    id: 'gothic', title: tr('Dark gothic'), hint: tr('Dark stone, sharp roofs, pointed windows, iron finials and bare trees'),
     options: variant({
       buildings: {
         minFloors: 2, maxFloors: 5, roofs: { gable: 0.8, hip: 0.08, pyramid: 0.12, flat: 0 }, roofPitch: 64, roofCover: 'slate', timber: 0.45, stone: 0.45, jetty: 0.35, openings: 'pointed', turrets: 0.22, finials: 0.55, roofCurve: 0.25,
@@ -393,7 +394,7 @@ export const PRESETS: readonly Preset[] = [
     }),
   },
   {
-    id: 'wooden', title: 'Деревянный город', hint: 'Срубы с резными наличниками, шатровые храмы, бревенчатые стены и берёзы',
+    id: 'wooden', title: tr('Wooden city'), hint: tr('Log houses with carved window frames, tent-roofed churches, log walls and birches'),
     options: variant({
       buildings: {
         maxFloors: 2, roofs: { gable: 0.8, hip: 0.18, pyramid: 0.02, flat: 0 }, roofPitch: 46, roofCover: 'shingle', timber: 0, stone: 0.03, logs: 0.86, planks: 0.5, base: 0.12, jetty: 0, carving: 0.75, eaves: 0.6,
@@ -406,7 +407,7 @@ export const PRESETS: readonly Preset[] = [
     }),
   },
   {
-    id: 'fjord', title: 'Северный фьорд', hint: 'Дощатые дома под дёрном, драконьи головы, ставкирки, частокол и сосны',
+    id: 'fjord', title: tr('Northern fjord'), hint: tr('Plank houses under turf, dragon heads, stave churches, a palisade and pines'),
     options: variant({
       buildings: {
         maxFloors: 2, centreBias: 0.55, roofs: { gable: 0.97, hip: 0.03, pyramid: 0, flat: 0 }, roofPitch: 42, roofCover: 'turf', gables: 'dragon', timber: 0, stone: 0.08, logs: 0.35, planks: 1, base: 0.3, jetty: 0, eaves: 0.55,
@@ -419,7 +420,7 @@ export const PRESETS: readonly Preset[] = [
     }),
   },
   {
-    id: 'mountain', title: 'Горный город', hint: 'Каменный низ, деревянный верх с балконами, пологие крыши с камнями',
+    id: 'mountain', title: tr('Mountain city'), hint: tr('Stone below, wood with balconies above, low roofs held down by stones'),
     options: variant({
       buildings: {
         minFloors: 2, maxFloors: 4, centreBias: 0.6, roofs: { gable: 0.95, hip: 0.05, pyramid: 0, flat: 0 }, roofPitch: 24, roofCover: 'shingle', timber: 0, stone: 0.12, logs: 0.3, planks: 0.5, base: 0.85, jetty: 0.12, carving: 0.25, balconies: 0.6, eaves: 1.15, roofStones: 0.6,
@@ -432,7 +433,7 @@ export const PRESETS: readonly Preset[] = [
     }),
   },
   {
-    id: 'east', title: 'Дальний Восток', hint: 'Широкие загнутые крыши, белые стены с красными стойками, пагоды, вишни и бамбук',
+    id: 'east', title: tr('Far East'), hint: tr('Wide upturned roofs, white walls with red posts, pagodas, cherries and bamboo'),
     options: variant({
       buildings: {
         maxFloors: 2, roofs: { gable: 0.2, hip: 0.74, pyramid: 0.06, flat: 0 }, roofPitch: 36, roofCover: 'tile', roofCurve: 0.7, corners: 0.8, eaves: 1, timber: 0.72, framing: 'posts', stone: 0.02, planks: 0.55, base: 0, jetty: 0, lattice: 0.25, balconies: 0.15, chimneys: false,

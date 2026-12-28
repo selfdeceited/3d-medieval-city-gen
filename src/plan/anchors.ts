@@ -1,3 +1,4 @@
+import { tr } from '../core/lang.ts'
 import { add, dist, lerp, pointInRing, scale, sub, unit, type Pt } from '../core/geom.ts'
 import { Rng } from '../core/random.ts'
 import { NUCLEI, PINNED, SHARE, sideAngle, type Brief, type NucleusKind, type NucleusWish, type Pin, type Pinned } from './brief.ts'
@@ -69,7 +70,7 @@ export function chooseAnchors(site: Site, brief: Brief): Anchors {
   const pinsOf = (what: Pinned) => brief.pins.filter(p => p.what === what && p.strength !== 'free')
   const fail = (p: Pin, reason: string) => issues.push({ what: p.what, reason, hard: p.strength === 'must' })
   const mine = within(brief), cells: Pt[] = []
-  if (brief.outline && Math.max(...brief.outline.flat().map(p => Math.max(Math.abs(p[0]), Math.abs(p[1])))) > g.half - 3 * g.cell) issues.push({ what: 'outline', reason: 'выходит за край карты, там она обрезана.', hard: true })
+  if (brief.outline && Math.max(...brief.outline.flat().map(p => Math.max(Math.abs(p[0]), Math.abs(p[1])))) > g.half - 3 * g.cell) issues.push({ what: 'outline', reason: tr('it runs over the edge of the map and is cut off there.'), hard: true })
   for (let y = -1.1 * R; y <= 1.1 * R; y += R / 22) for (let x = -1.1 * R; x <= 1.1 * R; x += R / 22) cells.push([x, y])
   const jitter = cells.map(() => r.next()), near = cells.length, wider = new Rng(brief.seed, 19)
   // Over a wide river the heights begin far from the market.
@@ -79,10 +80,10 @@ export function chooseAnchors(site: Site, brief: Brief): Anchors {
     const pin = pinsOf(what)[0] ?? (what === 'market' && brief.squares ? { what, at: heartOf([brief.squares[0]!]), strength: 'should' } as Pin : undefined), half = g.half - room
     if (pin?.at) {
       const p = pin.at
-      if (Math.abs(p[0]) > half || Math.abs(p[1]) > half) fail(pin, 'место за краем карты.')
-      else if (g.read(sea, p) < 0 || riverGap(site, p) < 0) fail(pin, 'там вода.')
-      else if (what === 'market' && roomAt(site, p) < (brief.squares?.some(r => pointInRing(p, r)) ? 12 : room)) fail(pin, `до воды меньше ${Math.round(room)} м, площадь не поместится.`)
-      else if (what === 'market' && !mine(p)) fail(pin, 'место вне границы города.')
+      if (Math.abs(p[0]) > half || Math.abs(p[1]) > half) fail(pin, tr('the place is beyond the edge of the map.'))
+      else if (g.read(sea, p) < 0 || riverGap(site, p) < 0) fail(pin, tr('there is water.'))
+      else if (what === 'market' && roomAt(site, p) < (brief.squares?.some(r => pointInRing(p, r)) ? 12 : room)) fail(pin, tr('the water is less than {0} m away, the square does not fit.', Math.round(room)))
+      else if (what === 'market' && !mine(p)) fail(pin, tr('the place is outside the border of the city.'))
       else return p
     }
     const shut = closed(site, brief, what === 'market' ? NEAR.market : castleRoom(brief.population))
@@ -92,7 +93,7 @@ export function chooseAnchors(site: Site, brief: Brief): Anchors {
       const s = score(p) + jitter[i]! * 0.12 - (mine(p) ? 0 : 50) - (shut(p) ? 20 : 0)
       if (s > top) { top = s; best = p }
     })
-    if (!best && pin?.side) { fail(pin, 'с этой стороны нет подходящей суши.'); cells.forEach((p, i) => { const s = score(p) + jitter[i]! * 0.12; if (s > top) { top = s; best = p } }) }
+    if (!best && pin?.side) { fail(pin, tr('there is no suitable land on this side.')); cells.forEach((p, i) => { const s = score(p) + jitter[i]! * 0.12; if (s > top) { top = s; best = p } }) }
     return best
   }
 
@@ -155,13 +156,13 @@ export function chooseAnchors(site: Site, brief: Brief): Anchors {
     let fit = [...quays]
     if (pin?.at) {
       fit = quays.filter(q => dist(q.at, pin.at!) < 130).sort((a, b) => dist(a.at, pin.at!) - dist(b.at, pin.at!)).slice(0, 1)
-      if (!fit.length) fail(pin, 'рядом нет берега, до воды больше 130 м.')
+      if (!fit.length) fail(pin, tr('there is no shore nearby, the water is more than 130 m away.'))
     } else if (pin?.side) {
       fit = quays.filter(q => dist(q.at, market) <= 1.3 * R && turnBetween(angle(sub(q.at, market)), sideAngle(pin.side!)) < 0.62)
-      if (!fit.length) fail(pin, 'с этой стороны от рынка нет берега.')
-    } else if (!quays.length && hasQuay(site)) issues.push({ what: 'harbour', reason: 'не нашлось пологого берега рядом с городом.', hard: false })
+      if (!fit.length) fail(pin, tr('there is no shore on this side of the market.'))
+    } else if (!quays.length && hasQuay(site)) issues.push({ what: 'harbour', reason: tr('no gentle shore was found near the city.'), hard: false })
     const best = fit.sort((a, b) => b.score - a.score)[0]
-    if (best && harbours.some(h => dist(h.at, best.at) < 90)) fail(pin!, 'слишком близко к другой гавани.')
+    if (best && harbours.some(h => dist(h.at, best.at) < 90)) fail(pin!, tr('too close to another harbour.'))
     else if (best) harbours.push({ at: best.at, out: best.out })
     }
   }
@@ -169,7 +170,7 @@ export function chooseAnchors(site: Site, brief: Brief): Anchors {
   const nuclei = chooseNuclei(site, brief, { market, castle, harbours }, issues)
   const links = linkLands(site, market, nuclei.map(n => n.at), [...(castle ? [castle.at] : []), ...harbours.map(h => add(h.at, scale(h.out, -14)))], harbours.map(h => ({ at: h.at, room: 80 })), brief.bridges), tied = (p: Pt) => links.group[site.shores[g.near(p)]!] === links.group[shore]
   if (links.spots.length) for (const n of nuclei) if (site.shores[g.near(n.at)] !== shore) n.overseas = !tied(n.at)
-  const roots: Nucleus[] = [...nuclei.filter((n, i) => !i || n.overseas), ...links.docks.map((at, i): Nucleus => ({ kind: 'harbour', name: 'Перевоз', at, stage: 1, share: 0, open: true, overseas: true, id: -1 - i }))]
+  const roots: Nucleus[] = [...nuclei.filter((n, i) => !i || n.overseas), ...links.docks.map((at, i): Nucleus => ({ kind: 'harbour', name: tr('Ferry crossing'), at, stage: 1, share: 0, open: true, overseas: true, id: -1 - i }))]
 
   // Roads come from the land border, as far from each other as they can.
   const edge: { p: Pt; a: number; s: number }[] = [], e = g.half - g.cell
@@ -184,7 +185,7 @@ export function chooseAnchors(site: Site, brief: Brief): Anchors {
   used.push(...ways.map(p => angle(sub(p, market))))
   for (const p of pinsOf('entry')) {
     const goal = p.side ? sideAngle(p.side) : angle(sub(p.at!, market)), near = open.filter(o => turnBetween(o.a, goal) < 0.45).sort((a, b) => turnBetween(a.a, goal) - turnBetween(b.a, goal))[0]
-    if (near) take(near); else fail(p, `с этой стороны к городу нет пути по суше.`)
+    if (near) take(near); else fail(p, tr('there is no way to the city by land from this side.'))
   }
   while (entries.length < enough) {
     const gap = (o: { a: number }) => Math.min(Math.PI, ...used.map(a => turnBetween(o.a, a))), best = open.map(o => ({ o, s: Math.min(gap(o), 1.9) + o.s * 1.1 })).filter(({ o }) => gap(o) > 0.5).sort((a, b) => b.s - a.s)[0]
@@ -239,7 +240,7 @@ function chooseNuclei(site: Site, brief: Brief, { market, castle, harbours }: Pi
   const top0 = site.land.relief === 'ridge' ? Math.max(1, ...cells.map(p => g.read(height, p))) : 1
   for (const w of wishes) {
     const wanted = !!brief.nuclei, refuse = (reason: string) => { if (wanted) issues.push({ what: w.kind, reason, hard: true }) }
-    if (w.at) { if (Math.max(Math.abs(w.at[0]), Math.abs(w.at[1])) > g.half - 60) refuse('место за краем карты.'); else if (roomAt(site, w.at) < 25) refuse('там вода или самый берег.'); else if (!mine(w.at)) refuse('место вне границы города.'); else put(w, w.at); continue }
+    if (w.at) { if (Math.max(Math.abs(w.at[0]), Math.abs(w.at[1])) > g.half - 60) refuse(tr('the place is beyond the edge of the map.')); else if (roomAt(site, w.at) < 25) refuse(tr('there is water or the very shore.')); else if (!mine(w.at)) refuse(tr('the place is outside the border of the city.')); else put(w, w.at); continue }
     // Second centres stand anywhere from next door, like the baths of Tbilisi, to the far end of the town, like Vyšehrad.
     const far = 0.36, rim = r.range(0.6, 1.2) * loose, chance = r.next(), away = Math.max(1.6 + 0.8 * chance, (APART[0] + (APART[1] - APART[0]) * chance) * near)
     let best: Pt | null = null, top = -Infinity
@@ -264,10 +265,10 @@ function chooseNuclei(site: Site, brief: Brief, { market, castle, harbours }: Pi
       if (s > top) { top = s; best = p }
     })
     if (best) put(w, best)
-    else refuse(w.kind === 'castle' && !castle ? 'в задании нет замка.' : w.kind === 'harbour' && !harbour ? 'у города нет гавани.' : w.across ? 'за водой нет подходящего места.' : 'не нашлось подходящего места.')
+    else refuse(w.kind === 'castle' && !castle ? tr('the conditions have no castle.') : w.kind === 'harbour' && !harbour ? tr('the city has no harbour.') : w.across ? tr('there is no suitable place across the water.') : tr('no suitable place was found.'))
   }
   return out
 }
 
-const NAMES: Record<string, string> = { ...PINNED, bridge: 'мост', isle: 'остров', outline: 'граница', avenue: 'главная улица', square: 'площадь', hall: 'здание', green: 'зелень', pond: 'пруд', marsh: 'болото', wharf: 'причалы', quarry: 'каменоломня', mole: 'волнолом', ferry: 'паром', embankment: 'набережная', dock: 'верфь', mill: 'мельница', fort: 'форт', chain: 'цепь', moat: 'ров', ...Object.fromEntries(NUCLEI.filter(([k]) => !(k in PINNED))) }
+const NAMES: Record<string, string> = { ...PINNED, bridge: tr('bridge'), isle: tr('island'), outline: tr('border'), avenue: tr('main street'), square: tr('square'), hall: tr('building'), green: tr('greenery'), pond: tr('pond'), marsh: tr('marsh'), wharf: tr('jetties'), quarry: tr('quarry'), mole: tr('breakwater'), ferry: tr('ferry'), embankment: tr('quay'), dock: tr('shipyard'), mill: tr('mill'), fort: tr('fort'), chain: tr('chain'), moat: tr('moat'), ...Object.fromEntries(NUCLEI.filter(([k]) => !(k in PINNED))) }
 export const describeIssue = (i: Issue): string => `${NAMES[i.what]![0]!.toUpperCase()}${NAMES[i.what]!.slice(1)}: ${i.reason}`

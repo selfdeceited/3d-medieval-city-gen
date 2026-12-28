@@ -1,8 +1,9 @@
+import { tr } from './lang.ts'
 import { add, dist, lerp, scale, sub, unit, type Pt, type Ring } from './geom.ts'
 
 /** Ready looks of a building of the plan that has no model of its own. */
 export const HALL_FORMS = [
-  ['palace', 'Дворец с парадным двором'], ['court', 'Дворец с внутренним двором'], ['great', 'Большой зал'], ['townhall', 'Ратуша с башней'], ['manor', 'Усадьба'], ['inn', 'Постоялый двор'], ['barracks', 'Казармы с плацем'], ['arsenal', 'Арсенал'], ['market', 'Крытый рынок'], ['guild', 'Дом гильдии'], ['customs', 'Таможня'], ['granary', 'Зернохранилище'], ['keep', 'Крепость'], ['temple', 'Храм'], ['abbey', 'Монастырь с двором и садом'], ['leper', 'Лепрозорий с часовней'], ['none', 'Пустое место'],
+  ['palace', tr('Palace with a forecourt')], ['court', tr('Palace with an inner court')], ['great', tr('Great hall')], ['townhall', tr('Town hall with a tower')], ['manor', tr('Manor')], ['inn', tr('Inn')], ['barracks', tr('Barracks with a parade yard')], ['arsenal', tr('Arsenal')], ['market', tr('Covered market')], ['guild', tr('Guild hall')], ['customs', tr('Customs house')], ['granary', tr('Granary')], ['keep', tr('Fortress##building')], ['temple', tr('Temple')], ['abbey', tr('Monastery with a cloister and a garden')], ['leper', tr('Leper house with a chapel')], ['none', tr('Empty plot')],
 ] as const
 export type HallForm = (typeof HALL_FORMS)[number][0]
 /** A building of the plan that the scene draws itself. Its front is between the second and the third corner. */
@@ -38,11 +39,13 @@ export const leastOf = (form?: HallForm | null): number => (form === 'abbey' ? A
 
 /** The first word that fits decides. */
 const WORDS: readonly (readonly [HallForm, RegExp])[] = [
-  ['leper', /лепроз|прокаж|leper|lazar(et|house)/],  ['abbey', /монаст|аббат|обител|лавра|приорат|abbey|monaster|priory|convent/], ['inn', /трактир|таверн|постоял|подворь|гостин|корчм|харчевн|\binn\b|tavern|hostel/], ['temple', /храм|собор|церк|святили|часовн|temple|cathedral|church|shrine|minster/],
-  ['customs', /таможн|мытн|customs/], ['granary', /амбар|зернохран|житниц|granary/], ['market', /крыт\S* рынок|торговы\S* ряд|market ?hall|covered market/], ['guild', /гильди|цех|guild/],
-  ['townhall', /ратуш|магистрат|town ?hall/], ['great', /(^|\s)зал(\s|$)|сенат|great hall|senate/], ['barracks', /казарм|гарнизон|barrack|garrison/], ['arsenal', /арсенал|оружейн|arsenal|armou?ry/], ['keep', /крепост|цитадел|замок|бастион|castle|fortress|citadel|\bkeep\b/],
-  ['palace', /двор(ец|ц)|palace|palazzo|château/], ['manor', /усадьб|особняк|вилл|поместь|\bдом\b|manor|villa|mansion/],
+  ['leper', /лепроз|прокаж|leper|lazar(et|house)|lepros|aussätzig|léproserie|trędowat|麻风|ハンセン|癩/],  ['abbey', /монаст|аббат|обител|лавра|приорат|abbey|monaster|priory|convent|kloster|abtei|abbaye|monastère|mosteiro|klasztor|opactwo|修道院|僧院/], ['inn', /трактир|таверн|постоял|подворь|гостин|корчм|харчевн|\binn\b|tavern|hostel|gasthaus|gasthof|herberge|wirtshaus|auberge|posada|taberna|mesón|estalagem|gospoda|karczma|zajazd|客栈|旅店|酒馆|宿屋|旅籠|酒場/], ['temple', /храм|собор|церк|святили|часовн|temple|cathedral|church|shrine|minster|tempel|kirche|münster|kathedrale|église|cathédrale|iglesia|catedral|templo|igreja|kościół|katedra|świątynia|教堂|神庙|寺|神殿|教会|大聖堂/],
+  ['customs', /таможн|мытн|customs|zollhaus|zollamt|douane|aduana|alfândega|urząd celny|海关|税関/], ['granary', /амбар|зернохран|житниц|granary|speicher|kornhaus|grenier|granero|celeiro|spichlerz|粮仓|穀倉/], ['market', /крыт\S* рынок|торговы\S* ряд|market ?hall|covered market|markthalle|halle au|halles|mercado cubierto|mercado coberto|hala targowa|室内市场|屋根付き市場/], ['guild', /гильди|цех|guild|gilde|zunft|guilde|corporation|gremio|guilda|gildia|cech|行会|ギルド/],
+  ['townhall', /ратуш|магистрат|town ?hall|rathaus|hôtel de ville|mairie|ayuntamiento|câmara municipal|prefeitura|ratusz|市政厅|市庁舎/], ['great', /(^|\s)зал(\s|$)|сенат|great hall|senate|große halle|grande salle|gran salón|grande salão|wielka sala|大厅|大広間/], ['barracks', /казарм|гарнизон|barrack|garrison|kaserne|caserne|cuartel|quartel|koszary|兵营|兵舎/], ['arsenal', /арсенал|оружейн|arsenal|armou?ry|zeughaus|armurerie|armería|zbrojownia|军械库|武器庫/], ['keep', /крепост|цитадел|замок|бастион|castle|fortress|citadel|\bkeep\b|festung|burg|forteresse|citadelle|château fort|fortaleza|castillo|castelo|twierdza|zamek|堡垒|城堡|要塞|城塞/],
+  ['palace', /двор(ец|ц)|palace|palazzo|château|palast|palais|palacio|palácio|pałac|宫|宮殿/], ['manor', /усадьб|особняк|вилл|поместь|\bдом\b|manor|villa|mansion|herrenhaus|gutshof|manoir|mansión|casa señorial|solar|mansão|dwór|庄园|館|屋敷/],
 ]
+/** Whether a name tells of a building of this kind, in any language of the app. */
+export const sounds = (name: string | undefined, form: HallForm): boolean => !!name && !!WORDS.find(([k]) => k === form)?.[1].test(name.toLowerCase())
 /** What a building looks like when nobody chose: its name tells, otherwise its size. */
 export function formOf({ name = '', size: [deep, wide], form }: { name?: string; size: readonly [number, number]; form?: HallForm }, seed: number): HallForm {
   const said = form ?? WORDS.find(([, w]) => w.test(name.toLowerCase()))?.[0], small = Math.min(deep, wide)

@@ -1,3 +1,4 @@
+import { tr } from '../../core/lang.ts'
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode, type Ref, type SubmitEvent } from 'react'
 import { checkRequest, parseLink, randomSeed } from '../../core/request.ts'
 import { townName } from '../../core/townNames.ts'
@@ -12,13 +13,13 @@ const Line = ({ label, ...rest }: ComponentProps<'input'> & { label: string }) =
 /** A size of the town, one of three. */
 const Sizes = ({ items, first }: { items: readonly (readonly [value: string | number, text: string])[]; first: string | number }) => (
   <fieldset className="sizes">
-    <legend className="mb-1.5 text-muted">Размер</legend>
+    <legend className="mb-1.5 text-muted">{tr('Size')}</legend>
     <div className="flex">{items.map(([v, text], i) => <label key={v} className="relative cursor-pointer"><input type="radio" name="size" value={v} defaultChecked={v === first} className="peer absolute opacity-0" /><span className={cx('block border border-line px-4.5 py-1.75 peer-checked:border-accent peer-checked:bg-accent peer-checked:text-on-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent', i === 0 ? 'rounded-l-md' : '-ml-px', i === items.length - 1 && 'rounded-r-md')}>{text}</span></label>)}</div>
   </fieldset>
 )
 const Features = ({ items, className }: { items: readonly { value: string; text: string; off?: boolean; title?: string }[]; className: string }) => (
   <fieldset className={cx('features grid gap-x-5.5 gap-y-2.25', className)}>
-    <legend className="mb-1.5 text-muted">Что в нём есть</legend>
+    <legend className="mb-1.5 text-muted">{tr('What it has')}</legend>
     {items.map(({ value, text, off, title }) => <label key={value} title={title} className="flex items-center gap-2"><input type="checkbox" name="feature" value={value} defaultChecked={!off} />{text}</label>)}
   </fieldset>
 )
@@ -34,7 +35,7 @@ function wanted(f: FormData): { site?: string } & Record<string, unknown> {
 const plansOf = (f: FormData) => `/plan.html?${new URLSearchParams(Object.entries(wanted(f)).map(([k, v]) => [k, String(v)]))}`
 async function invented(f: FormData): Promise<Source> {
   const typed = text(f, 'seed')
-  if (typed && !/^\d{1,9}$/.test(typed)) throw new Error('Seed это целое число, до девяти цифр.')
+  if (typed && !/^\d{1,9}$/.test(typed)) throw new Error(tr('A seed is a whole number of up to nine digits.'))
   const seed = typed ? Number(typed) : 1 + Math.floor(Math.random() * 999_999), site = wanted(f).site ?? SITES[seed % SITES.length]![0]
   return newTown({ ...wanted(f), site, seed }, text(f, 'name') || townName(site, seed))
 }
@@ -54,43 +55,43 @@ export function CityDialog({ ref }: { ref: Ref<HTMLDialogElement> }) {
   return (
     <dialog ref={ref} id="city-dialog" aria-labelledby="city-dialog-title" onClose={() => setFault('')} className="m-auto max-h-[calc(100vh-32px)] w-[min(860px,calc(100vw-32px))] max-w-none overflow-auto rounded-xl border border-line bg-ink px-6.5 pt-5.5 pb-6 text-chalk backdrop:bg-[rgb(12_17_18/0.62)]">
       <div ref={box} className="grid grid-cols-[minmax(0,1fr)] gap-x-9 gap-y-5 md:grid-cols-[1.15fr_1fr]">
-        <div className="col-span-full flex items-center justify-between gap-4"><h2 id="city-dialog-title" className="font-display text-3xl/[1.2]">Какой город построить?</h2><Button id="close-city" onClick={() => box.current!.closest('dialog')!.close()}>Закрыть</Button></div>
+        <div className="col-span-full flex items-center justify-between gap-4"><h2 id="city-dialog-title" className="font-display text-3xl/[1.2]">{tr('Which city shall we build?')}</h2><Button id="close-city" onClick={() => box.current!.closest('dialog')!.close()}>{tr('Close')}</Button></div>
         <form ref={make} id="make" noValidate onSubmit={sent('make', invented)} onChange={e => setPlans(plansOf(new FormData(e.currentTarget)))} className="grid content-start justify-items-start gap-3.5">
-          <h3 className={HEAD}>Новый город</h3>
-          <Sizes items={[[2500, 'Малый'], [6000, 'Средний'], [12000, 'Большой']]} first={6000} />
-          <label className="grid w-full gap-1.25 text-muted">Место<select name="site" className={cx('w-full', WELL)}><option value="">Любое</option>{SITES.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
-          <Features className="grid-cols-[repeat(2,auto)]" items={[{ value: 'walls', text: 'Стены' }, { value: 'castle', text: 'Замок' }, { value: 'harbour', text: 'Гавань у воды' }, { value: 'works', text: 'Большие постройки', title: 'Монастырь, казармы, крытый рынок, мельницы и другие, если город до них дорос' }]} />
-          <Row><Line label="Название" name="name" maxLength={60} placeholder="Придумаем сами" /><Line label="Seed" name="seed" inputMode="numeric" placeholder="Случайный" /></Row>
-          <div className="flex flex-wrap items-center gap-3"><Button look="primary" type="submit" disabled={doing === 'make'}>{doing === 'make' ? 'Строю город…' : 'Создать город'}</Button><ButtonLink id="see-plans" href={plans}>Выбрать из планов</ButtonLink></div>
+          <h3 className={HEAD}>{tr('New city')}</h3>
+          <Sizes items={[[2500, tr('Small')], [6000, tr('Medium')], [12000, tr('Large')]]} first={6000} />
+          <label className="grid w-full gap-1.25 text-muted">{tr('Site')}<select name="site" className={cx('w-full', WELL)}><option value="">{tr('Any')}</option>{SITES.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
+          <Features className="grid-cols-[repeat(2,auto)]" items={[{ value: 'walls', text: tr('Walls') }, { value: 'castle', text: tr('Castle') }, { value: 'harbour', text: tr('Harbour by the water') }, { value: 'works', text: tr('Great buildings'), title: tr('A monastery, barracks, a covered market, mills and more, if the town is big enough for them') }]} />
+          <Row><Line label={tr('Name')} name="name" maxLength={60} placeholder={tr('We will make one up')} /><Line label="Seed" name="seed" inputMode="numeric" placeholder={tr('Random')} /></Row>
+          <div className="flex flex-wrap items-center gap-3"><Button look="primary" type="submit" disabled={doing === 'make'}>{doing === 'make' ? tr('Building the city…') : tr('Create city')}</Button><ButtonLink id="see-plans" href={plans}>{tr('Choose from plans')}</ButtonLink></div>
         </form>
         <div className="grid content-start gap-6.5">
           <section className={OTHER}>
-            <h3 className={HEAD}>Черновики и подробные настройки</h3>
-            <p className="text-muted">На странице планов лежат ваши черновики. Там можно сравнить варианты, подвинуть замок, дороги и стены и назвать город.</p>
-            <ButtonLink href="/plan.html">Открыть планы</ButtonLink>
+            <h3 className={HEAD}>{tr('Drafts and detailed settings')}</h3>
+            <p className="text-muted">{tr('Your drafts live on the plan page. There you can compare variants, move the castle, roads and walls, and name the city.')}</p>
+            <ButtonLink href="/plan.html">{tr('Open plans')}</ButtonLink>
           </section>
           <section className={OTHER}>
-            <h3 className={HEAD}>Из файла</h3>
-            <p className="text-muted">Сохранённый здесь город или экспорт JSON из генератора watabou. Файл можно перетащить прямо в окно.</p>
-            <label className="relative cursor-pointer rounded-md border border-line bg-raised px-3 py-1.75 hover:border-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">Выбрать файл<input id="file" type="file" accept=".json,application/json" className="absolute size-px opacity-0" onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void run('file', () => fromFile(file)) }} /></label>
+            <h3 className={HEAD}>{tr('From a file')}</h3>
+            <p className="text-muted">{tr('A city saved here or a JSON export from watabou’s generator. You can also drop the file right on the window.')}</p>
+            <label className="relative cursor-pointer rounded-md border border-line bg-raised px-3 py-1.75 hover:border-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">{tr('Choose file')}<input id="file" type="file" accept=".json,application/json" className="absolute size-px opacity-0" onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void run('file', () => fromFile(file)) }} /></label>
           </section>
           <details id="watabou" className="border-t border-line">
-            <summary className={cx('py-2.5', HEAD)}>Город из генератора watabou</summary>
+            <summary className={cx('py-2.5', HEAD)}>{tr('City from watabou’s generator')}</summary>
             <div className="grid gap-5.5 pt-2">
               <form id="generate" noValidate onSubmit={sent('generate', generated)} className={OTHER}>
-                <h3 className={HEAD}>По признакам</h3>
-                <Sizes items={[['small', 'Малый'], ['medium', 'Средний'], ['large', 'Большой']]} first="medium" />
-                <Features className="grid-cols-[repeat(3,auto)]" items={[{ value: 'walls', text: 'Стены' }, { value: 'citadel', text: 'Цитадель' }, { value: 'plaza', text: 'Площадь' }, { value: 'temple', text: 'Храм' }, { value: 'river', text: 'Река', off: true }, { value: 'coast', text: 'Море', off: true }, { value: 'greens', text: 'Парки', off: true }]} />
-                <Row><Line label="Название" name="name" maxLength={40} placeholder="Придумает генератор" /><Line label="Seed" name="seed" inputMode="numeric" placeholder="Случайный" /></Row>
-                <Button type="submit" disabled={doing === 'generate'}>{doing === 'generate' ? 'Генератор рисует карту…' : 'Создать город watabou'}</Button>
+                <h3 className={HEAD}>{tr('By features')}</h3>
+                <Sizes items={[['small', tr('Small')], ['medium', tr('Medium')], ['large', tr('Large')]]} first="medium" />
+                <Features className="grid-cols-[repeat(3,auto)]" items={[{ value: 'walls', text: tr('Walls') }, { value: 'citadel', text: tr('Citadel') }, { value: 'plaza', text: tr('Plaza') }, { value: 'temple', text: tr('Temple') }, { value: 'river', text: tr('River'), off: true }, { value: 'coast', text: tr('Sea'), off: true }, { value: 'greens', text: tr('Greens'), off: true }]} />
+                <Row><Line label={tr('Name')} name="name" maxLength={40} placeholder={tr('The generator will make one up')} /><Line label="Seed" name="seed" inputMode="numeric" placeholder={tr('Random')} /></Row>
+                <Button type="submit" disabled={doing === 'generate'}>{doing === 'generate' ? tr('The generator is drawing the map…') : tr('Create watabou city')}</Button>
               </form>
               <form id="by-link" noValidate onSubmit={sent('link', async f => fromGenerator(parseLink(text(f, 'link'))))} className={OTHER}>
-                <h3 className={HEAD}>По ссылке</h3>
-                <Line label="Постоянная ссылка" name="link" type="url" placeholder="https://watabou.github.io/city-generator/?seed=…" />
-                <Button type="submit" disabled={doing === 'link'}>{doing === 'link' ? 'Открываю…' : 'Открыть ссылку'}</Button>
+                <h3 className={HEAD}>{tr('By link')}</h3>
+                <Line label={tr('Permanent link')} name="link" type="url" placeholder="https://watabou.github.io/city-generator/?seed=…" />
+                <Button type="submit" disabled={doing === 'link'}>{doing === 'link' ? tr('Opening…') : tr('Open link')}</Button>
               </form>
               <section className={OTHER}>
-                <h3 className={HEAD}>Примеры</h3>
+                <h3 className={HEAD}>{tr('Examples')}</h3>
                 <div id="samples" className="flex flex-wrap gap-2">{SAMPLES.map(s => <Button key={s.file} disabled={doing === s.file} onClick={() => void run(s.file, () => sample(s.file))}>{s.title}</Button>)}</div>
               </section>
             </div>

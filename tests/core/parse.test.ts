@@ -22,14 +22,14 @@ describe('parse', () => {
     expect(city.roadWidth).toBe(8)
   })
   it('explains what is wrong with a foreign file', () => {
-    expect(() => parseCityText('hello', 'x')).toThrow('Файл не является JSON.')
+    expect(() => parseCityText('hello', 'x')).toThrow('The file is not JSON.')
     expect(() => parseCity([], 'x')).toThrow(CityFormatError)
     expect(() => parseCity({ type: 'FeatureCollection', features: [{ type: 'Feature', geometry: {} }] }, 'x')).toThrow('buildings')
     expect(() => parseCity({ features: [{ id: 'buildings', coordinates: [[[['a', 1]]]] }] }, 'x')).toThrow(CityFormatError)
-    expect(() => parseCity({ features: [{ id: 'buildings', coordinates: [] }] }, 'x')).toThrow('ни одного здания')
+    expect(() => parseCity({ features: [{ id: 'buildings', coordinates: [] }] }, 'x')).toThrow('not a single building')
   })
   it('names the city after the file', () => {
     expect(nameFromFile('haunted_field.json')).toBe('Haunted Field')
-    expect(nameFromFile('.json')).toBe('Безымянный город')
+    expect(nameFromFile('.json')).toBe('Nameless city')
   })
 })

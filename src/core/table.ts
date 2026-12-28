@@ -1,3 +1,4 @@
+import { low, tr } from './lang.ts'
 import type { Pt } from './geom.ts'
 import { WARD_TITLES, type Ward } from './wards.ts'
 
@@ -41,7 +42,7 @@ export function quarterNames(all: readonly { name: string; ward: Ward }[]): { te
   return all.map(({ ward }, i) => {
     const text = titles[i]!, kind = WARD_TITLES[ward]
     if (ward === 'plain') return { text }
-    return titles.filter(t => t === text).length > 1 ? { text: `${kind} квартал` } : { text, small: kind.toLowerCase() }
+    return titles.filter(t => t === text).length > 1 ? { text: tr('{0} quarter##kind of people', kind) } : { text, small: low(kind) }
   })
 }
 

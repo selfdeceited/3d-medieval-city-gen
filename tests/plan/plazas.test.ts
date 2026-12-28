@@ -100,11 +100,11 @@ describe('edits of squares and buildings', () => {
     expect(() => applyEdit(p, { do: 'add', kind: 'square', line: rectOf([4000, 0], 0, [50, 70]) as Pt[] })).toThrow(EditError)
   })
   it('puts, turns, resizes and removes a building', () => {
-    const one = applyEdit(p, { do: 'add', kind: 'hall', at: [60, -120], hall: { model: 'temple-x', size: [30, 20], name: 'Храм' } }), key = 'hall:2'
-    expect(placesOf(one).find(o => o.key === key)).toMatchObject({ name: 'Храм', model: 'temple-x', size: [30, 20] })
+    const one = applyEdit(p, { do: 'add', kind: 'hall', at: [60, -120], hall: { model: 'temple-x', size: [30, 20], name: 'Temple' } }), key = 'hall:2'
+    expect(placesOf(one).find(o => o.key === key)).toMatchObject({ name: 'Temple', model: 'temple-x', size: [30, 20] })
     const turned = applyEdit(one, { do: 'set', key, to: { turn: 45, size: [36, 30] } })
     expect(turned.halls[2]).toMatchObject({ turn: 45, size: [36, 30] })
-    expect(applyEdit(turned, { do: 'set', key, to: { turn: null, model: null } }).brief.halls![2]).toEqual({ at: turned.brief.halls![2]!.at, size: [36, 30], name: 'Храм' })
+    expect(applyEdit(turned, { do: 'set', key, to: { turn: null, model: null } }).brief.halls![2]).toEqual({ at: turned.brief.halls![2]!.at, size: [36, 30], name: 'Temple' })
     expect(applyEdit(one, { do: 'remove', key }).halls).toHaveLength(2)
     expect(() => applyEdit(one, { do: 'set', key, to: { width: 5 } })).toThrow(EditError)
     expect(JSON.stringify(buildPlan(settle(one)).market)).toBe(JSON.stringify(one.market))

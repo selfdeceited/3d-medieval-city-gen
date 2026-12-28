@@ -1,3 +1,4 @@
+import { tr } from '../core/lang.ts'
 import { add, dist, lineDistance, nearestOf, pointInRing, scale, unit, type Pt } from '../core/geom.ts'
 import { noise2, Rng } from '../core/random.ts'
 import { hectares, landOf, SHARE, sideAngle, type Brief, type Isle, type Land, type NucleusWish, type Side } from './brief.ts'
@@ -185,25 +186,25 @@ function makeIsles(brief: Brief, land: Land, { R, facing, grid, open, courses: g
       const best = [1.1, 0.9, 0.7].map(k => all.filter(o => o.room > radius * k + CHANNEL)).find(l => l.length) ?? []
       at = best.map(o => o.p).sort((a, b) => cost(a) - cost(b))[0]
       if (!at) at = ways.flatMap(o => o.pts).filter(p => open(p) > radius * 2).sort((a, b) => cost(a) - cost(b))[0]
-      if (!at) { lost.push('рядом нет воды.'); continue }
+      if (!at) { lost.push(tr('there is no water nearby.')); continue }
     }
     if (open(at) < 0) {
       const room = clear(at) - CHANNEL
-      if (room < 0) { lost.push(open(at) > -CHANNEL ? 'до берега меньше 30 м.' : 'слишком близко к другому острову.'); continue }
-      if (Math.max(Math.abs(at[0]), Math.abs(at[1])) > grid.half - 60) { lost.push('место за краем карты.'); continue }
-      if (Math.min(radius, room) < 0.6 * Math.min(radius, 60)) { lost.push('здесь ему тесно.'); continue }
+      if (room < 0) { lost.push(open(at) > -CHANNEL ? tr('the shore is less than 30 m away.') : tr('too close to another island.')); continue }
+      if (Math.max(Math.abs(at[0]), Math.abs(at[1])) > grid.half - 60) { lost.push(tr('the place is beyond the edge of the map.')); continue }
+      if (Math.min(radius, room) < 0.6 * Math.min(radius, 60)) { lost.push(tr('there is too little room for it here.')); continue }
       isles.push({ at, radius, turn, castle: w.castle ?? false, river: -1, arm: -1, land: -1 })
       continue
     }
     const near = courses.map((o, i) => ({ i, d: lineDistance(at!, o.line) })).sort((a, b) => a.d - b.d)[0]
     if (lonely && w.castle) radius = need / AIT[1]
-    if (!near || near.d > courses[near.i]!.width / 2 + 1.2 * radius) { lost.push('рядом нет воды.'); continue }
+    if (!near || near.d > courses[near.i]!.width / 2 + 1.2 * radius) { lost.push(tr('there is no water nearby.')); continue }
     const { width } = courses[near.i]!, { pts, step } = ways[near.i]!, half = radius * AIT[1], reach = radius * AIT[0] + 0.8 * half + width / 2, mid = pts.reduce((b, p, i) => (dist(p, at!) < dist(pts[b]!, at!) ? i : b), 0), from = mid - reach / step, to = mid + reach / step
-    if (width < Math.max(15, 1.6 * grid.cell)) { lost.push('река слишком узкая.'); continue }
-    if (from < 1 || to > pts.length - 2) { lost.push('здесь кончается река.'); continue }
-    if (pts.slice(Math.floor(from), Math.ceil(to) + 1).some(p => open(p) < width)) { lost.push('слишком близко к устью.'); continue }
-    if (courses.some((o, i) => i !== near.i && lineDistance(at!, o.line) < radius * AIT[0] + o.width / 2 + 20)) { lost.push('слишком близко к другой реке.'); continue }
-    if (kept.some(o => o.river === near.i && o.from < to && o.to > from)) { lost.push('слишком близко к другому острову.'); continue }
+    if (width < Math.max(15, 1.6 * grid.cell)) { lost.push(tr('the river is too narrow.')); continue }
+    if (from < 1 || to > pts.length - 2) { lost.push(tr('the river ends here.')); continue }
+    if (pts.slice(Math.floor(from), Math.ceil(to) + 1).some(p => open(p) < width)) { lost.push(tr('too close to the river mouth.')); continue }
+    if (courses.some((o, i) => i !== near.i && lineDistance(at!, o.line) < radius * AIT[0] + o.width / 2 + 20)) { lost.push(tr('too close to another river.')); continue }
+    if (kept.some(o => o.river === near.i && o.from < to && o.to > from)) { lost.push(tr('too close to another island.')); continue }
     const t = tangent(pts, mid), off = (at[0] - pts[mid]![0]) * -t[1] + (at[1] - pts[mid]![1]) * t[0]
     kept.push({ river: near.i, from, to })
     const isle: Holm = { at, radius, turn, castle: w.castle ?? false, river: near.i, arm: -1, land: -1 }

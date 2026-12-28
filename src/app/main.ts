@@ -1,3 +1,4 @@
+import { many, tr } from '../core/lang.ts'
 import { flushSync } from 'react-dom'
 import * as THREE from 'three'
 import { noEdits, type Edits } from '../core/edits.ts'
@@ -20,7 +21,6 @@ import { ThingList, withThing } from './city/things.ts'
 import { Compass } from './compass.ts'
 import { FIRST, fromFile, fromPlan, newTown, sample, type Source } from './cities.ts'
 import { Engine } from './engine.ts'
-import { plural } from '../core/words.ts'
 import { firstGraphics, keepGraphics, lookOf, type Look } from './graphics.ts'
 import { Photo } from './photo.ts'
 import { packScene } from './foundry.ts'
@@ -51,6 +51,8 @@ scene.graphics = graphics
 void scene.warm()
 /** What the page shows around the city. */
 const page = new Store<PageState>(FIRST_PAGE), view = $('#view')
+document.title = tr('3D Medieval City Generator')
+view.setAttribute('aria-label', tr('3D city'))
 const walk = new Walk(scene), compass = new Compass($('#compass'))
 const guide = () => { compass.shown = page.now.mode === 'walk' && page.now.compass }
 /** The buttons of another mode are there at once, so that one of them can get the focus. */
@@ -103,9 +105,9 @@ function address(text: string): void {
   page.set({ plan: town ? `/plan.html?town=${encodeURIComponent(town)}` : plan ? `/plan.html#${new URLSearchParams({ draft: plan, name: source?.name ?? '' })}` : null })
 }
 async function open(next: Promise<Source>, discard = false): Promise<Source> {
-  if (unsaved() && !discard && !confirm('Правки или точки съёмки не сохранены и пропадут. Открыть другой город?')) {
+  if (unsaved() && !discard && !confirm(tr('Edits or saved shots are not saved and will be lost. Open another city?'))) {
     next.catch(() => {})
-    throw new Error('Город не открыт. Сохраните правки кнопкой «Сохранить» и попробуйте снова.')
+    throw new Error(tr('No city is open. Save your edits with the “Save” button and try again.'))
   }
   const s = await next
   // The address names the town it opens, so another town takes its plan away.
@@ -125,7 +127,7 @@ async function open(next: Promise<Source>, discard = false): Promise<Source> {
   const halls = s.project ? [] : (s.halls ?? []).filter(h => h.model)
   if (halls.length) {
     await own.load()
-    const all = new Map(own.all.map(m => [m.id, m])), found = halls.filter(h => all.has(h.model!) || !left.push(`Модели здания «${h.name ?? h.model}» нет в библиотеке, его место осталось пустым.`)), { options, edits } = look
+    const all = new Map(own.all.map(m => [m.id, m])), found = halls.filter(h => all.has(h.model!) || !left.push(tr('The model of “{0}” is not in the library, its place stayed empty.', h.name ?? h.model))), { options, edits } = look
     const things = found.map(({ at: [x, y], turn, model }, i): Thing => ({ kind: ownKind(model!), x, y, turn: (turn * Math.PI) / 180, v: i }))
     if (things.length) look = { options, edits: { ...edits, models: { ...edits.models, ...Object.fromEntries(found.map(h => [h.model!, all.get(h.model!)!])) }, places: { ...edits.places, [FREE_PLACE]: [...(edits.places[FREE_PLACE] ?? []), ...things] } } }
   }
@@ -145,12 +147,12 @@ async function open(next: Promise<Source>, discard = false): Promise<Source> {
   if (dress) { settings.show(engine.options); if (s.look!.hour !== undefined) setHour(s.look!.hour) }
   settings.state.set({ edits: engine.edits, city: info })
   own.refresh()
-  document.title = `${info.name}, объёмный город`
+  document.title = tr('{0}, 3D city', info.name)
   const facts = [
-    plural(info.buildings, 'здание', 'здания', 'зданий'), info.districts.length ? plural(info.districts.length, 'квартал', 'квартала', 'кварталов') : '', s.seed !== undefined ? `seed ${s.seed}` : '',
+    many(info.buildings, '{0} building|{0} buildings'), info.districts.length ? many(info.districts.length, '{0} district|{0} districts') : '', s.seed !== undefined ? `seed ${s.seed}` : '',
   ].filter(Boolean).join(', ')
   page.set({ name: info.name, facts, open: true, warning: '' })
-  if (left.length) warn(`Не всё из вида города встало на место. ${left.join(' ')}`)
+  if (left.length) warn(tr('Some of the city’s look did not fit. {0}', left.join(' ')))
   remote.forget()
   hand.forget()
   marks.toggle(false)
@@ -179,7 +181,7 @@ const settings = new Settings(options, graphics, {
   graphics: g => { scene.graphics = g; keepGraphics(g); look.set(lookOf({ ...g })) },
   dropPlaces: () => {
     if (!Object.keys(engine.edits.places).length) return true
-    if (!confirm('Убрать и те предметы, которые расставлены вручную?')) return false
+    if (!confirm(tr('Also remove the objects that were placed by hand?'))) return false
     changeEdits({ ...engine.edits, places: {} })
     return true
   },
@@ -244,7 +246,7 @@ let placing: { kind: ThingKind; done: (t: Thing) => void } | null = null
 function point(kind: ThingKind, done: (t: Thing) => void): void {
   hand.stop()
   placing = { kind, done }
-  page.set({ prompt: `${thing(kind).title}: щёлкните место в городе` })
+  page.set({ prompt: tr('{0}: click a place in the city', thing(kind).title) })
   document.body.classList.add('placing')
 }
 function endPoint(): void { placing = null; page.set({ prompt: '' }); document.body.classList.remove('placing') }
@@ -252,17 +254,17 @@ function stopPlacing(): void { endPoint(); hand.stop() }
 /** Why a thing cannot stand here. */
 function blocked(kind: ThingKind, [x, y]: Pt, z: number): string | null {
   const ground = scene.ground(x, y), afloat = thing(kind).water ?? false
-  if (engine.info!.plots.some(p => !p.gone && pointInRing([x, y], p.ring))) return 'Здесь стоит здание. Щёлкните свободное место'
-  if (scene.pond(x, y)) return 'Здесь пруд. Щёлкните его берег'
-  if (afloat && ground >= WATER_LEVEL - 0.1) return 'Лодку можно поставить только на воду'
-  return !afloat && ground < scene.level - 0.1 && z < scene.level + 0.15 ? 'Здесь вода. Щёлкните берег, причал или мост' : null
+  if (engine.info!.plots.some(p => !p.gone && pointInRing([x, y], p.ring))) return tr('A building stands here. Click a free place')
+  if (scene.pond(x, y)) return tr('There is a pond here. Click its bank')
+  if (afloat && ground >= WATER_LEVEL - 0.1) return tr('A boat can only be placed on water')
+  return !afloat && ground < scene.level - 0.1 && z < scene.level + 0.15 ? tr('There is water here. Click a bank, a jetty or a bridge') : null
 }
 function putAt({ at: [x, y], z, sight }: NonNullable<ReturnType<CityScene['pick']>>): void {
   const { kind, done } = placing!, { model, half } = thing(kind)
   if (model?.sort === 'building' && !model.floats) {
     // A building looks for room like a house that is moved, and faces the street. The one that is being moved is not in its own way.
     const { edits, info } = engine, put = settleNew(standing(info!.land, edits.streets, edits.site), half, [x, y], undefined, builtIn(edits, things.selected ?? undefined))
-    if ('why' in put) { page.set({ prompt: `Не встаёт: ${put.why}. Щёлкните другое место` }); return }
+    if ('why' in put) { page.set({ prompt: tr('Does not fit: {0}. Click another place', put.why) }); return }
     stopPlacing()
     done({ kind, x: put.at[0], y: put.at[1], turn: (put.turn * Math.PI) / 180, v: Math.floor(Math.random() * 1000) })
     return
@@ -338,8 +340,8 @@ async function saveModel(): Promise<void> {
     const groups = await engine.groups(), model = await (await import('./export.ts')).cityModel(scene, groups, engine.options.environment.waterColour)
     if (engine.info!.name !== name) return
     download(model, 'glb')
-    say(`Модель города сохранена: ${Math.max(1, Math.round(model.size / 2 ** 20))} МБ.`)
-  } catch (e) { warn(`Не удалось сохранить модель: ${(e as Error).message}`) } finally { page.set({ exporting: false }) }
+    say(tr('City model saved: {0} MB.', Math.max(1, Math.round(model.size / 2 ** 20))))
+  } catch (e) { warn(tr('The model could not be saved: {0}', (e as Error).message)) } finally { page.set({ exporting: false }) }
 }
 
 const photo = new Photo({
@@ -362,7 +364,7 @@ function startWalk(): void {
   const { plots, centre } = engine.info!, plot = card.id === null ? null : plots[card.id]!, t = scene.controls.target, middle: Pt = [t.x, -t.z]
   scene.mark(null)
   const near: Pt = plot ? [plot.door[0] + plot.front[0] * 6, plot.door[1] + plot.front[1] * 6] : middle
-  if (!walk.start(near, plot && plot.door, plots) && !walk.start(centre, null, plots)) warn('Рядом нет свободного места для прогулки. Передвиньте вид к улице.')
+  if (!walk.start(near, plot && plot.door, plots) && !walk.start(centre, null, plots)) warn(tr('There is no free ground to walk on nearby. Move the view to a street.'))
 }
 walk.onChange = on => { if (!on) card.close(); show() }
 
@@ -410,7 +412,7 @@ let toldTimer = 0
 function say(told: string): void { page.set({ told }); clearTimeout(toldTimer); toldTimer = window.setTimeout(() => page.set({ told: '' }), 6000) }
 /** Pencil over the city. On foot the walk stands still meanwhile. */
 const marks = new Marks({
-  hint: 'Рисуйте левой кнопкой. Вид двигают правая кнопка и колесо', place: p => scene.project(p), pick: (x, y) => { const h = scene.pick(x, y); return h && [...h.at, h.z] },
+  hint: tr('Draw with the left button. The right button and the wheel move the view'), place: p => scene.project(p), pick: (x, y) => { const h = scene.pick(x, y); return h && [...h.at, h.z] },
   changed: on => {
     document.body.classList.toggle('marking', on)
     if (on) { stopPlacing(); if (document.pointerLockElement) document.exitPointerLock() }
@@ -439,28 +441,28 @@ const hand = new Handwork(view, {
 /** What Claude has to know about the page to understand "this house" and "here". */
 async function about(): Promise<string> {
   const { info, facts } = engine, q = hashed(), t = scene.controls.target
-  if (!info) return 'Страница 3D. Город ещё строится.'
+  if (!info) return 'The 3D page. The city is still being built.'
   let town = q.get('town')
   // A plan that came in the address gets a number, so that its streets can be changed too.
   if (!town && q.has('plan')) { town = await saveTown(info.name, JSON.parse(q.get('plan')!)); address(`town=${town}`) }
   const f = card.id === null ? undefined : facts.get(card.id)
-  return [`Страница 3D. Открыт город «${info.name}»${town ? `, его план: ${town}` : '. Плана у него нет (город из файла или другого генератора): улицы и районы менять нельзя, можно менять вид'}.`,
-    f ? `Выбрано здание #${card.id}: ${KINDS[f.kind].title.toLowerCase()}, район ${info.plots[card.id!]!.district}.` : card.spot ? `Выбрано место ${card.spot}: ${placeTitle(card.spot)}.` : 'Ничего не выбрано.',
+  return [`The 3D page. The open city is “${info.name}”${town ? `, its plan: ${town}` : '. It has no plan (a city from a file or another generator): streets and districts cannot be changed, only the look can'}.`,
+    f ? `Selected building #${card.id}: ${KINDS[f.kind].title.toLowerCase()}, district ${info.plots[card.id!]!.district}.` : card.spot ? `Selected place ${card.spot}: ${placeTitle(card.spot)}.` : 'Nothing is selected.',
     ...(remote.marked() ? [remote.marked()] : []),
-    `Середина вида: [${Math.round(t.x)}, ${Math.round(-t.z)}]. Несохранённые правки: ${unsaved() ? 'есть' : 'нет'}.`].join('\n')
+    `Middle of the view: [${Math.round(t.x)}, ${Math.round(-t.z)}]. Unsaved edits: ${unsaved() ? 'yes' : 'no'}.`].join('\n')
 }
-const talk = new Talk({ about, marks, examples: ['Сделай порт кирпичным', 'Поставь ярмарку на главной площади', 'Осенний вечер с туманом'] })
+const talk = new Talk({ about, marks, examples: [tr('Make the harbour quarter brick'), tr('Put a fair on the main square'), tr('An autumn evening with fog')] })
 mountPage($('#page'), {
   page, settings, things, own, card, hand, photo, table, look, talk, marks,
   act: {
     find: findNext, findThing, putThing, cancel: stopPlacing, openPlace: goTo, placeName,
-    dropEdits: () => { if (confirm('Вернуть все изменённые здания, кварталы и предметы к общим настройкам?')) { changeEdits(noEdits()); card.refresh() } },
+    dropEdits: () => { if (confirm(tr('Return all changed buildings, districts and objects to the general settings?'))) { changeEdits(noEdits()); card.refresh() } },
     overview: () => scene.overview(), walk: () => { if (walk.active) walk.stop(); else startWalk() }, forward: on => { walk.forward = on }, compass: turnCompass,
     hour: setHour, run, save, saveModel: () => void saveModel(), open, resized: w => { if (w) panelWidth = w; inset() },
   },
 })
 Object.assign(window, { scene, engine, walk, photo, table })
-const ofPlan = (q: URLSearchParams) => fromPlan(q.get('plan')!, q.get('name')?.slice(0, 80) || 'Город по плану'), hashed = () => new URLSearchParams(location.hash.slice(1))
+const ofPlan = (q: URLSearchParams) => fromPlan(q.get('plan')!, q.get('name')?.slice(0, 80) || tr('City by plan')), hashed = () => new URLSearchParams(location.hash.slice(1))
 const ofTown = async (id: string) => { const t = await savedTown(id); return worn(fromPlan(JSON.stringify(t.brief), t.name), t.look) }
 const planned = [query, hashed()].find(q => q.has('plan') || q.has('town')), ours = (q: URLSearchParams) => (q.has('town') ? ofTown(q.get('town')!) : ofPlan(q))
 open(planned ? ours(planned) : query.has('city') ? sample(query.get('city')!) : newTown(FIRST.brief, FIRST.name)).catch((e: Error) => warn(e.message))

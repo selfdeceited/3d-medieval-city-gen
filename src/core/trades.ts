@@ -1,3 +1,4 @@
+import { tr } from './lang.ts'
 import type { Building, BuildingRole, City } from './city.ts'
 import { dist, lineDistance, segmentDistance, type Pt } from './geom.ts'
 import type { StyleOptions } from './options.ts'
@@ -13,16 +14,16 @@ export type Kind = BuildingRole | Trade
 export type KindGroup = 'home' | 'workshop' | 'shop' | 'civic' | 'landmark'
 
 export const KINDS: Record<Kind, { title: string; group: KindGroup }> = {
-  house: { title: 'Жилой дом', group: 'home' },
-  smithy: { title: 'Кузница', group: 'workshop' }, carpenter: { title: 'Плотницкая', group: 'workshop' }, pottery: { title: 'Гончарная', group: 'workshop' },
-  weaver: { title: 'Ткацкая и красильня', group: 'workshop' }, tannery: { title: 'Кожевня', group: 'workshop' }, brewery: { title: 'Пивоварня', group: 'workshop' }, mill: { title: 'Мельница', group: 'workshop' },
-  bakery: { title: 'Пекарня', group: 'shop' }, butcher: { title: 'Мясная лавка', group: 'shop' }, grocer: { title: 'Бакалея', group: 'shop' },
-  tailor: { title: 'Портной', group: 'shop' }, apothecary: { title: 'Аптека', group: 'shop' },
-  townhall: { title: 'Ратуша', group: 'civic' }, hospital: { title: 'Больница', group: 'civic' }, school: { title: 'Школа', group: 'civic' }, watch: { title: 'Караульня', group: 'civic' },
-  stable: { title: 'Конюшня', group: 'civic' }, warehouse: { title: 'Склад', group: 'civic' }, bathhouse: { title: 'Баня', group: 'civic' }, tavern: { title: 'Таверна', group: 'civic' },
-  church: { title: 'Приходский храм', group: 'landmark' }, cathedral: { title: 'Собор', group: 'landmark' }, castle: { title: 'Замок', group: 'landmark' },
+  house: { title: tr('Dwelling'), group: 'home' },
+  smithy: { title: tr('Smithy'), group: 'workshop' }, carpenter: { title: tr('Carpentry'), group: 'workshop' }, pottery: { title: tr('Pottery'), group: 'workshop' },
+  weaver: { title: tr('Weaver and dyer'), group: 'workshop' }, tannery: { title: tr('Tannery'), group: 'workshop' }, brewery: { title: tr('Brewery'), group: 'workshop' }, mill: { title: tr('Mill'), group: 'workshop' },
+  bakery: { title: tr('Bakery'), group: 'shop' }, butcher: { title: tr('Butcher'), group: 'shop' }, grocer: { title: tr('Grocer'), group: 'shop' },
+  tailor: { title: tr('Tailor'), group: 'shop' }, apothecary: { title: tr('Apothecary'), group: 'shop' },
+  townhall: { title: tr('Town hall'), group: 'civic' }, hospital: { title: tr('Hospital'), group: 'civic' }, school: { title: tr('School'), group: 'civic' }, watch: { title: tr('Guardhouse'), group: 'civic' },
+  stable: { title: tr('Stables'), group: 'civic' }, warehouse: { title: tr('Warehouse'), group: 'civic' }, bathhouse: { title: tr('Bathhouse'), group: 'civic' }, tavern: { title: tr('Tavern'), group: 'civic' },
+  church: { title: tr('Parish church'), group: 'landmark' }, cathedral: { title: tr('Cathedral'), group: 'landmark' }, castle: { title: tr('Castle'), group: 'landmark' },
 }
-export const GROUP_TITLES: Record<KindGroup, string> = { home: 'Жильё', workshop: 'Мастерские', shop: 'Лавки', civic: 'Общественные здания', landmark: 'Замок и храмы' }
+export const GROUP_TITLES: Record<KindGroup, string> = { home: tr('Homes'), workshop: tr('Workshops'), shop: tr('Shops'), civic: tr('Public buildings'), landmark: tr('Castle and temples') }
 export const isKind = (v: unknown): v is Kind => typeof v === 'string' && Object.hasOwn(KINDS, v)
 export const isLandmark = (k: Kind): k is Exclude<BuildingRole, 'house'> => KINDS[k].group === 'landmark'
 

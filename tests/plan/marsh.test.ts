@@ -79,7 +79,7 @@ describe('marshes of the brief', () => {
   })
   it('is drawn, moved and removed', () => {
     const bare = buildPlan(brief({ outline })), one = applyEdit(bare, { do: 'add', kind: 'marsh', line: box(0, 420, 300, 150) }), mark = placesOf(one).find(o => o.key === 'marsh:0')!
-    expect(mark.name).toBe('Болото 1')
+    expect(mark.name).toBe('Marsh 1')
     const moved = applyEdit(one, { do: 'move', key: 'marsh:0', at: [mark.at[0] + 40, mark.at[1] - 700] })
     expect(moved.brief.marshes![0]!.map(q => Math.round(q[1]))).toEqual(box(40, -280, 300, 150).map(q => q[1]))
     expect(() => applyEdit(one, { do: 'set', key: 'marsh:0', to: { width: 4 } })).toThrow(EditError)

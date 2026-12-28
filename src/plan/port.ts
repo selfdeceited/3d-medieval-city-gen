@@ -1,3 +1,4 @@
+import { tr } from '../core/lang.ts'
 import { DOCK, dockRing, MILL, millRing } from '../core/city.ts'
 import { QUARRY, quarryRing } from '../core/quarry.ts'
 import { isPrecinct } from '../core/halls.ts'
@@ -61,14 +62,14 @@ export function layWorks(site: Site, brief: Brief, issues: Issue[], castle: Ring
       if (dist(p, want) > reach) break
       if (dockAt(p, wish)) return
     }
-    issues.push({ what: 'dock', reason: 'рядом нет ровного свободного берега 46 на 40 м с открытой водой.', hard: true })
+    issues.push({ what: 'dock', reason: tr('there is no level free shore of 46 by 40 m with open water nearby.'), hard: true })
   })
   brief.forts?.forEach((f, wish) => {
     const room = discOf(f.at, f.radius + FORT_ROOM), gap = shoreGap(site, f.at), wet = gap < 0, fail = (reason: string) => issues.push({ what: 'fort', reason, hard: true })
-    if (!room.every(inside)) return fail('место у самого края карты.')
-    if (!free(room)) return fail('на этом месте замок, гавань, площадь, улица, верфь или другое здание.')
+    if (!room.every(inside)) return fail(tr('the place is at the very edge of the map.'))
+    if (!free(room)) return fail(tr('there is the castle, a harbour, a square, a street, a shipyard or another building in this place.'))
     const high = room.filter(q => shoreGap(site, q) > 0).map(q => g.read(site.height, q))
-    if (high.length && Math.max(...high) - Math.min(...high) > 0.6 * f.radius) return fail('слишком крутой склон.')
+    if (high.length && Math.max(...high) - Math.min(...high) > 0.6 * f.radius) return fail(tr('the slope is too steep.'))
     const back = scale(outOf(site, f.at), -1), to = unit(sub(market, f.at)), way = Math.abs(gap) < f.radius + 40 ? back : to, door = add(f.at, scale(way, f.radius + FORT_ROOM + 9))
     forts.push({ ...f, wish, out: way, wet })
     if (shoreGap(site, door) > 12) call(door, add(f.at, scale(way, f.radius + FORT_ROOM - 0.8)))
@@ -81,7 +82,7 @@ export function layWorks(site: Site, brief: Brief, issues: Issue[], castle: Ring
     return true
   }
   brief.mills?.forEach((want, wish) => {
-    if (!banks.filter(p => dist(p.at, want) < ASIDE).sort((a, b) => dist(a.at, want) - dist(b.at, want)).some(p => millAt(p, wish))) issues.push({ what: 'mill', reason: 'рядом нет пологого свободного берега реки или канала шириной 16 м.', hard: true })
+    if (!banks.filter(p => dist(p.at, want) < ASIDE).sort((a, b) => dist(a.at, want) - dist(b.at, want)).some(p => millAt(p, wish))) issues.push({ what: 'mill', reason: tr('there is no gentle free bank of a river or canal 16 m long nearby.'), hard: true })
   })
   const port = pick && !brief.docks && brief.population >= WORKS.dock ? harbours.find(h => atSea(site, h.at)) : undefined
   let picked: Pt | undefined
@@ -110,7 +111,7 @@ export function layWorks(site: Site, brief: Brief, issues: Issue[], castle: Ring
     return false
   }
   brief.quarries?.forEach((want, wish) => {
-    if (![0, 15, 30, 45, 60, 75].some(l => (l ? discOf(want, l, 12) : [want]).some(p => digAt([Math.round(p[0]), Math.round(p[1])], wish)))) issues.push({ what: 'quarry', reason: 'рядом нет сухой свободной земли 78 на 62 м без обрыва.', hard: true })
+    if (![0, 15, 30, 45, 60, 75].some(l => (l ? discOf(want, l, 12) : [want]).some(p => digAt([Math.round(p[0]), Math.round(p[1])], wish)))) issues.push({ what: 'quarry', reason: tr('there is no dry free land of 78 by 62 m without a cliff nearby.'), hard: true })
   })
   if (pick && !brief.quarries && brief.population >= WORKS.quarry) {
     const r = new Rng(brief.seed, 49), home = site.parts[g.near(market)], tilt = (p: Pt) => Math.hypot(g.read(site.height, [p[0] + 25, p[1]]) - g.read(site.height, [p[0] - 25, p[1]]), g.read(site.height, [p[0], p[1] + 25]) - g.read(site.height, [p[0], p[1] - 25])) / 50
@@ -139,7 +140,7 @@ export function pickBanks(site: Site, harbours: readonly { at: Pt }[], town: Sha
 
 /** Without those that a road had to run through, because there was no other way. */
 export function clearOf(works: Works, roads: readonly { line: readonly Pt[] }[], issues: Issue[]): Works {
-  const crossed = (r: Ring) => roads.some(o => walkLine(o.line, 3).some(q => pointInRing(q, r))), kept = <T extends Dock | Fort>(all: T[], what: 'dock' | 'mill' | 'quarry' | 'fort', ring: (o: T) => Ring): T[] => all.filter(o => { const bad = crossed(ring(o)); if (bad) issues.push({ what, reason: 'через это место идёт единственная дорога.', hard: true }); return !bad })
+  const crossed = (r: Ring) => roads.some(o => walkLine(o.line, 3).some(q => pointInRing(q, r))), kept = <T extends Dock | Fort>(all: T[], what: 'dock' | 'mill' | 'quarry' | 'fort', ring: (o: T) => Ring): T[] => all.filter(o => { const bad = crossed(ring(o)); if (bad) issues.push({ what, reason: tr('the only road runs through this place.'), hard: true }); return !bad })
   return { ...works, docks: kept(works.docks, 'dock', o => o.ring), mills: kept(works.mills, 'mill', o => o.ring), quarries: kept(works.quarries, 'quarry', o => o.ring), forts: kept(works.forts, 'fort', o => discOf(o.at, o.radius + FORT_ROOM)) }
 }
 
@@ -184,16 +185,16 @@ export function layChain(site: Site, [from, to]: readonly Pt[], moles: readonly 
 /** Everything wrong with the works, in plain words. */
 export function portFaults(site: Site, { docks, mills = [], quarries = [], forts, banks, chains, walls = [] }: { walls?: readonly { line: readonly Pt[] }[]; docks: readonly Dock[]; mills?: readonly Mill[]; quarries?: readonly Dig[]; forts: readonly Fort[]; banks: readonly (readonly Pt[][])[]; chains: readonly Chain[] }, roads: readonly (readonly Pt[])[], town: readonly Ring[]): string[] {
   const out: string[] = []
-  for (const d of docks) if (shoreGap(site, place(d.at, d.out, -20, 0)) < 3 || shoreGap(site, place(d.at, d.out, 10, 0)) > 0) out.push('Верфь не у воды')
-  for (const d of mills) if (Math.min(shoreGap(site, place(d.at, d.out, 3, 0)), site.grid.read(site.canal, place(d.at, d.out, 3, 0))) > 1) out.push('Мельница не у воды')
-  if (mills.some(d => walls.some(w => walkLine(w.line, 4).some(q => pointInRing(q, d.ring))))) out.push('Стена через мельницу')
-  if (docks.some(d => walls.some(w => walkLine(w.line, 4).some(q => pointInRing(q, d.ring))))) out.push('Стена через верфь')
-  if (quarries.some(d => walls.some(w => walkLine(w.line, 4).some(q => pointInRing(q, d.ring))))) out.push('Стена через каменоломню')
+  for (const d of docks) if (shoreGap(site, place(d.at, d.out, -20, 0)) < 3 || shoreGap(site, place(d.at, d.out, 10, 0)) > 0) out.push('Shipyard away from the water')
+  for (const d of mills) if (Math.min(shoreGap(site, place(d.at, d.out, 3, 0)), site.grid.read(site.canal, place(d.at, d.out, 3, 0))) > 1) out.push('Mill away from the water')
+  if (mills.some(d => walls.some(w => walkLine(w.line, 4).some(q => pointInRing(q, d.ring))))) out.push('Wall through a mill')
+  if (docks.some(d => walls.some(w => walkLine(w.line, 4).some(q => pointInRing(q, d.ring))))) out.push('Wall through a shipyard')
+  if (quarries.some(d => walls.some(w => walkLine(w.line, 4).some(q => pointInRing(q, d.ring))))) out.push('Wall through a quarry')
   // The yard of a quarry is there for the carts; only the pit is closed to roads.
   const pits = quarries.map(q => { const back = YARD + 1, b = QUARRY.wide / 2, a = QUARRY.deep / 2; return ([[-a, -b], [a - back, -b], [a - back, b], [-a, b]] as const).map(([x, y]) => place(q.at, q.out, x, y)) })
-  if ([...roomsOf({ docks, mills, quarries: [], forts }), ...pits].some(r => roads.some(l => walkLine(l, 4).some(q => pointInRing(q, r) && lineDistance(q, r, true) > 1)))) out.push('Дорога через верфь, мельницу, каменоломню или форт')
-  for (const r of roomsOf({ docks, mills, quarries, forts })) { if (town.some(h => h.some(q => pointInRing(q, r) && lineDistance(q, r, true) > 1))) out.push('Дом на верфи, у мельницы, в каменоломне или в форте') }
-  for (const l of banks.flat()) if (walkLine(l, 5).some(p => shoreGap(site, p) > 2.5)) out.push('Набережная на суше')
-  for (const c of chains) if (walkLine(c.line, 5).slice(3, -3).some(p => shoreGap(site, p) > 4)) out.push('Цепь по суше')
+  if ([...roomsOf({ docks, mills, quarries: [], forts }), ...pits].some(r => roads.some(l => walkLine(l, 4).some(q => pointInRing(q, r) && lineDistance(q, r, true) > 1)))) out.push('Road through a shipyard, mill, quarry or fort')
+  for (const r of roomsOf({ docks, mills, quarries, forts })) { if (town.some(h => h.some(q => pointInRing(q, r) && lineDistance(q, r, true) > 1))) out.push('House on a shipyard, by a mill, in a quarry or in a fort') }
+  for (const l of banks.flat()) if (walkLine(l, 5).some(p => shoreGap(site, p) > 2.5)) out.push('Quay on land')
+  for (const c of chains) if (walkLine(c.line, 5).slice(3, -3).some(p => shoreGap(site, p) > 4)) out.push('Chain over land')
   return out
 }

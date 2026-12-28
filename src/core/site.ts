@@ -1,3 +1,4 @@
+import { tr } from './lang.ts'
 import type { City, WallCircuit } from './city.ts'
 import { bounds, centroid, dist, inWater, lerp, lineDistance, pointInRing, type Pt, type Ring } from './geom.ts'
 import type { Terrain } from './relay.ts'
@@ -27,7 +28,7 @@ export function towersOf(city: Pick<City, 'circuits' | 'towerRadius'>): Tower[] 
     ]
   })
 }
-export const towerName = (t: Tower): string => ({ city: 'башня городской стены', citadel: 'башня замковой стены', gate: 'башня у ворот' })[t.of]
+export const towerName = (t: Tower): string => ({ city: tr('tower of the city wall'), citadel: tr('tower of the castle wall'), gate: tr('gate tower') })[t.of]
 export const nearestTower = (at: Pt, towers: readonly Tower[]): { tower: Tower; away: number } | null => towers.map(tower => ({ tower, away: Math.max(0, dist(at, tower.at) - tower.r) })).sort((a, b) => a.away - b.away || dist(at, a.tower.at) - dist(at, b.tower.at))[0] ?? null
 /** The walls without some of their towers. */
 export function without(city: City, gone: readonly Pt[]): City['circuits'] {
@@ -67,14 +68,14 @@ function tester(t: Terrain, id: number, at: Pt, reach: number, others: readonly 
   return ring => {
     const edge = around(ring, 0.7), hits = (l: { pts: readonly Pt[]; width: number }, spare: number) => edge.some(p => lineDistance(p, l.pts) < l.width / 2 + spare) || l.pts.some(p => pointInRing(p, ring))
     const other = houses.find(h => overlap(ring, h.ring))
-    if (other) return `там стоит дом #${other.k}`
-    if (built.some(r => overlap(ring, r))) return 'там стоит другая своя постройка'
-    if (rivers.some(l => hits(l, 0.5)) || (water.length && edge.some(p => inWater(p, water) || water.some(w => lineDistance(p, w, true) < 0.5)))) return 'там вода'
-    if (walls.some(l => hits(l, 0.3)) || towers.some(o => edge.some(p => dist(p, o.at) < o.r + 0.3) || pointInRing(o.at, ring))) return 'там городская стена'
-    if (bridges.some(l => hits(l, 0.5))) return 'там мост'
-    if (yard && edge.some(p => pointInRing(p, yard))) return 'там двор замка'
-    if (streets.some(l => hits(l, -0.25))) return 'там улица'
-    return t.box && edge.some(p => p[0] < t.box!.minX + 2 || p[0] > t.box!.maxX - 2 || p[1] < t.box!.minY + 2 || p[1] > t.box!.maxY - 2) ? 'там край карты' : null
+    if (other) return tr('house #{0} stands there', other.k)
+    if (built.some(r => overlap(ring, r))) return tr('another building of yours stands there')
+    if (rivers.some(l => hits(l, 0.5)) || (water.length && edge.some(p => inWater(p, water) || water.some(w => lineDistance(p, w, true) < 0.5)))) return tr('there is water')
+    if (walls.some(l => hits(l, 0.3)) || towers.some(o => edge.some(p => dist(p, o.at) < o.r + 0.3) || pointInRing(o.at, ring))) return tr('the city wall is there')
+    if (bridges.some(l => hits(l, 0.5))) return tr('a bridge is there')
+    if (yard && edge.some(p => pointInRing(p, yard))) return tr('the castle yard is there')
+    if (streets.some(l => hits(l, -0.25))) return tr('a street is there')
+    return t.box && edge.some(p => p[0] < t.box!.minX + 2 || p[0] > t.box!.maxX - 2 || p[1] < t.box!.minY + 2 || p[1] > t.box!.maxY - 2) ? tr('that is the edge of the map') : null
   }
 }
 

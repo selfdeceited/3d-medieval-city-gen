@@ -1,3 +1,4 @@
+import { tr } from './lang.ts'
 import { add, dist, dot, lerp, outward, scale, sub, unit, type Pt, type Ring } from './geom.ts'
 import { across, shotSize, type Board } from './table.ts'
 import type { Kind } from './trades.ts'
@@ -134,20 +135,8 @@ const ICONS: Partial<Record<Kind, string>> = {
 /** Icons that every Foundry has; ordinary houses get none. */
 export const iconOf = (kind: Kind): string | null => ICONS[kind] ?? null
 
-const LATIN: Record<string, string> = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'c', ч: 'ch', ш: 'sh', щ: 'sch', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya' }
+const LATIN: Record<string, string> = { ł: 'l', ß: 'ss', ø: 'o', æ: 'ae', œ: 'oe', а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'c', ч: 'ch', ш: 'sh', щ: 'sch', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya' }
 /** A name for files that no server stumbles over. */
 export const fileName = (name: string): string => [...name.toLowerCase()].map(c => LATIN[c] ?? c).join('').normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'city'
 
-export const guideOf = (folder: string, scene: string): string => `Как загрузить сцену в Foundry VTT (версии 12–14)
-
-1. Распакуйте архив.
-2. Скопируйте папку «${folder}» в папку Data вашего Foundry.
-   Обычно в Windows это %localappdata%\\FoundryVTT\\Data.
-   Если Foundry на сервере, создайте в его обозревателе файлов папку «${folder}» и загрузите картинки туда.
-3. В Foundry откройте вкладку «Сцены» и создайте пустую сцену.
-4. Нажмите на неё правой кнопкой, выберите «Импортировать данные» (Import Data) и укажите файл «${scene}».
-
-Стены, двери, фонари и метки окажутся на своих местах.
-Дома закрывают то, что за ними, но крыши видны. Ворота города открыты, двери домов закрыты.
-Фонари горят, когда темнота сцены выше 0,35.
-`.replace(/\n/g, '\r\n')
+export const guideOf = (folder: string, scene: string): string => tr('How to import the scene into Foundry VTT (versions 12–14)\n\n1. Unpack the archive.\n2. Copy the folder “{0}” into the Data folder of your Foundry.\n   On Windows it is usually %localappdata%\\FoundryVTT\\Data.\n   If Foundry runs on a server, make the folder “{1}” in its file browser and upload the pictures there.\n3. In Foundry open the Scenes tab and create an empty scene.\n4. Right-click it, choose “Import Data” and pick the file “{2}”.\n\nWalls, doors, lamps and notes will be in their places.\nHouses hide what is behind them, but their roofs are visible. The city gates are open, the doors of houses are closed.\nLamps burn when the darkness of the scene is above 0.35.\n', folder, folder, scene).replace(/\n/g, '\r\n')

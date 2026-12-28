@@ -1,3 +1,4 @@
+import { tr } from '../../core/lang.ts'
 import { createContext, useContext } from 'react'
 import type { ThingKind } from '../../core/things.ts'
 import type { Kind } from '../../core/trades.ts'
@@ -40,7 +41,7 @@ export interface PageState {
   /** A file hangs over the page. */
   dropping: boolean
 }
-export const FIRST_PAGE: PageState = { name: 'Загрузка…', facts: '', plan: null, open: false, exporting: false, built: false, mode: 'city', hour: 15, running: false, compass: true, busy: false, moved: false, warning: '', told: '', prompt: '', dropping: false }
+export const FIRST_PAGE: PageState = { name: tr('Loading…'), facts: '', plan: null, open: false, exporting: false, built: false, mode: 'city', hour: 15, running: false, compass: true, busy: false, moved: false, warning: '', told: '', prompt: '', dropping: false }
 
 /** What the buttons of the page do in the city. */
 export interface Actions {

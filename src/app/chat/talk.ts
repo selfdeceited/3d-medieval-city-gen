@@ -1,7 +1,9 @@
+import { fromServer, tr } from '../../core/lang.ts'
 import type { ChatEvent, ChatMessage } from '../../core/remote.ts'
 import { TAB, uuid } from '../link.ts'
 import type { Marks } from '../marks.ts'
 import { Store } from '../ui/store.ts'
+import { briefOf, titleOf } from './calls.ts'
 import { Attachments } from './sources.ts'
 
 export interface Call { id: string; name: string; title: string; brief: string; args: string; /** Without it the command still runs or was stopped. */ ok?: boolean; result: string }
@@ -64,11 +66,11 @@ export class Talk {
   private call(id: string, news: Partial<Call>): void { this.state.set({ said: this.state.now.said.map(s => (s.who === 'call' && s.live && s.call.id === id ? { ...s, call: { ...s.call, ...news } } : s)) }) }
   private take(e: ChatEvent): { ended: boolean; fault?: string } {
     if ('text' in e) this.words(e.text)
-    else if ('call' in e) this.add({ who: 'call', call: { ...e.call, brief: '', args: '', result: '' }, live: true })
-    else if ('input' in e) this.call(e.input.id, { brief: e.input.brief, args: e.input.args })
+    else if ('call' in e) this.add({ who: 'call', call: { ...e.call, title: titleOf(e.call.name), brief: '', args: '', result: '' }, live: true })
+    else if ('input' in e) this.call(e.input.id, { brief: briefOf(e.input.name, e.input.input), args: e.input.args })
     else if ('result' in e) this.call(e.result.id, { ok: e.result.ok, result: e.result.text })
     else if ('picture' in e) this.add({ who: 'picture', src: `data:image/${e.picture.startsWith('iVBOR') ? 'png' : 'jpeg'};base64,${e.picture}` })
-    else return 'error' in e ? { ended: true, fault: e.error } : { ended: true }
+    else return 'error' in e ? { ended: true, fault: fromServer(e.error) } : { ended: true }
     return { ended: false }
   }
 
@@ -76,7 +78,7 @@ export class Talk {
     if (this.busy) { this.open(true); return }
     const { marks } = this.host, mine = (this.work = new AbortController()), fresh = !this.state.now.said.length, drawn = marks.sent ? 0 : marks.list.length
     this.state.set({ busy: true, help: false, open: true })
-    this.add({ who: 'me', text: drawn ? `${text}\n(пометок на экране: ${drawn})` : text })
+    this.add({ who: 'me', text: drawn ? tr('{0}\n(marks on the screen: {1})', text, drawn) : text })
     this.keep()
     let fault = '', ended = false
     try {
@@ -85,7 +87,7 @@ export class Talk {
       marks.sent = true
       marks.draw()
       const r = await fetch('/api/claude', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: mine.signal })
-      if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? 'Сервер приложения не принял сообщение.')
+      if (!r.ok) throw new Error(fromServer(((await r.json().catch(() => ({}))) as { error?: string }).error ?? 'The app server did not accept the message.'))
       let rest = ''
       const stream = r.body!.pipeThrough(new TextDecoderStream()).getReader()
       for (let p = await stream.read(); !p.done; p = await stream.read()) {
@@ -93,9 +95,9 @@ export class Talk {
         rest = all.pop()!
         for (const l of all) { const got = this.take(JSON.parse(l) as ChatEvent); ended ||= got.ended; fault = got.fault ?? fault }
       }
-      if (!ended) throw new Error('Связь с сервером приложения прервалась.')
+      if (!ended) throw new Error(tr('The connection to the app server was lost.'))
     } catch (e) {
-      fault = mine.signal.aborted ? 'Остановлено. Сделанное осталось, его можно отменить словом «отмени».' : e instanceof TypeError ? 'Сервер приложения не отвечает. Запустите его командой npm start.' : (e as Error).message
+      fault = mine.signal.aborted ? tr('Stopped. What was done stays; write “undo” to take it back.') : e instanceof TypeError ? tr('The app server does not answer. Start it with npm start.') : (e as Error).message
     }
     this.work = null
     this.state.set({ busy: false, said: this.state.now.said.map(s => (s.who === 'call' && s.live ? { who: s.who, call: s.call } : s)) })

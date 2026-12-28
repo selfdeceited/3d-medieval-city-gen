@@ -30,7 +30,7 @@ async function shoot(frames: readonly Frame[]): Promise<Buffer> {
 
 /** Plans side by side as one JPEG, drawn by the hidden browser of the user. Null when there is no browser. */
 export function picture(frames: readonly Frame[]): Promise<Buffer | null> {
-  const mine = line.then(() => shoot(frames)).catch((e: unknown) => { console.error('Картинка плана не получилась:', (e as Error).message); return null })
+  const mine = line.then(() => shoot(frames)).catch((e: unknown) => { console.error('The picture of the plan failed:', (e as Error).message); return null })
   line = mine
   return mine
 }

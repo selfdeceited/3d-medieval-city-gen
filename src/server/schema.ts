@@ -142,7 +142,7 @@ export const fitting = z.strictObject({
   north: z.number().min(-360).max(360).default(0).describe('Where north points in the picture, degrees clockwise from up'),
 })
 export const finding = z.strictObject({
-  topic: z.string().min(1).max(60).describe('What it is about, in Russian: Гавань, Стены, Население, Крыши'), text: z.string().min(1).max(400).describe('In Russian, in own words'),
+  topic: z.string().min(1).max(60).describe('What it is about, in the language of the user: Harbour, Walls, Population, Roofs'), text: z.string().min(1).max(400).describe('In Russian, in own words'),
   from: z.array(sourceNumber).max(24).describe('Numbers of the sources; empty only for a guess'), sure: z.enum(['source', 'guess', 'conflict']).describe('source = they say or show it; guess = nobody says it, you decided; conflict = they disagree, and the text says how and what was chosen'),
 })
 export const buildingKind = keys(KINDS), buildingGroup = keys(GROUP_TITLES)

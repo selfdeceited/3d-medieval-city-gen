@@ -1,3 +1,4 @@
+import { tr } from '../core/lang.ts'
 import { CHARGES, cleanArms, DIVISIONS, TINCTURES, type Arms } from '../core/arms.ts'
 import { GREENS, type GreenKind } from '../core/city.ts'
 import { centroid, pointInRing, signedArea, type Pt } from '../core/geom.ts'
@@ -6,13 +7,13 @@ import { WARDS, type Ward } from '../core/wards.ts'
 
 /** Ready sets of dominants: what made people settle here. Any of them can be changed on its own. */
 export const SITES = [
-  ['plain', 'Равнина на перекрёстке'], ['ford', 'Речная переправа'], ['bay', 'Морская бухта'], ['mouth', 'Гавань у устья реки'], ['cape', 'Мыс с утёсом'], ['straits', 'Пролив и залив'], ['hill', 'Холм'],
-  ['ridges', 'Сходящиеся гребни'], ['twin', 'Два берега широкой реки'], ['gorge', 'Источники под горой'], ['loop', 'Излучина'], ['fork', 'Стрелка двух рек'], ['bowl', 'Котловина с ручьём'], ['isle', 'Остров у берега'], ['ait', 'Остров на реке'],
+  ['plain', tr('Crossroads on a plain')], ['ford', tr('River ford')], ['bay', tr('Sea bay')], ['mouth', tr('Harbour at a river mouth')], ['cape', tr('Cape with a cliff')], ['straits', tr('Strait and inlet')], ['hill', tr('Hill')],
+  ['ridges', tr('Meeting ridges')], ['twin', tr('Two banks of a wide river')], ['gorge', tr('Springs under a mountain')], ['loop', tr('River loop')], ['fork', tr('Fork of two rivers')], ['bowl', tr('Bowl with a stream')], ['isle', tr('Island off the coast')], ['ait', tr('Island in a river')],
 ] as const
 export type SiteKind = (typeof SITES)[number][0]
-export const SEAS = [['none', 'Нет'], ['bay', 'Бухта'], ['cape', 'Мыс'], ['strait', 'Пролив'], ['horn', 'Пролив с заливом'], ['isle', 'Город на острове']] as const
-export const RIVERS = [['none', 'Нет'], ['ford', 'Рядом с городом'], ['wide', 'Широкая'], ['stream', 'Ручей или канал'], ['loop', 'Излучина'], ['fork', 'Слияние двух рек'], ['isle', 'С островом']] as const
-export const RELIEFS = [['flat', 'Равнина'], ['hill', 'Холм'], ['ridge', 'Гребни'], ['heights', 'Высоты за водой'], ['slope', 'Склон у воды'], ['bowl', 'Котловина']] as const
+export const SEAS = [['none', tr('None')], ['bay', tr('Bay')], ['cape', tr('Cape')], ['strait', tr('Strait')], ['horn', tr('Strait with an inlet')], ['isle', tr('City on an island')]] as const
+export const RIVERS = [['none', tr('None')], ['ford', tr('Beside the city')], ['wide', tr('Wide')], ['stream', tr('Stream or canal')], ['loop', tr('Loop')], ['fork', tr('Two rivers meeting')], ['isle', tr('With an island')]] as const
+export const RELIEFS = [['flat', tr('Plain')], ['hill', tr('Hill')], ['ridge', tr('Ridges')], ['heights', tr('Heights across the water')], ['slope', tr('Slope by the water')], ['bowl', tr('Bowl')]] as const
 export interface Land { sea: (typeof SEAS)[number][0]; river: (typeof RIVERS)[number][0]; relief: (typeof RELIEFS)[number][0]; /** Hot or healing springs. */ springs: boolean }
 const LAND: Record<SiteKind, Land> = {
   plain: { sea: 'none', river: 'none', relief: 'flat', springs: false }, ford: { sea: 'none', river: 'ford', relief: 'flat', springs: false }, bay: { sea: 'bay', river: 'none', relief: 'flat', springs: false },
@@ -21,21 +22,23 @@ const LAND: Record<SiteKind, Land> = {
   gorge: { sea: 'none', river: 'ford', relief: 'slope', springs: true }, loop: { sea: 'none', river: 'loop', relief: 'flat', springs: false }, fork: { sea: 'none', river: 'fork', relief: 'flat', springs: false }, bowl: { sea: 'none', river: 'stream', relief: 'bowl', springs: true },
   isle: { sea: 'isle', river: 'none', relief: 'flat', springs: false }, ait: { sea: 'none', river: 'isle', relief: 'flat', springs: false },
 }
-export const SIDES = [['e', 'восток'], ['ne', 'северо-восток'], ['n', 'север'], ['nw', 'северо-запад'], ['w', 'запад'], ['sw', 'юго-запад'], ['s', 'юг'], ['se', 'юго-восток']] as const
+export const SIDES = [['e', tr('east')], ['ne', tr('north-east')], ['n', tr('north')], ['nw', tr('north-west')], ['w', tr('west')], ['sw', tr('south-west')], ['s', tr('south')], ['se', tr('south-east')]] as const
 export type Side = (typeof SIDES)[number][0]
 export const sideAngle = (s: Side): number => (SIDES.findIndex(([k]) => k === s) * Math.PI) / 4
-export const WALLS = [['none', 'Без стен'], ['land', 'С суши'], ['full', 'Со всех сторон']] as const
+export const WALLS = [['none', tr('No walls')], ['land', tr('On the land side')], ['full', tr('On all sides')]] as const
 export type Walls = (typeof WALLS)[number][0]
 /** What stands before the walls. */
-export const OUTSKIRTS = [['none', 'Чистое поле'], ['inns', 'Постоялые дворы'], ['huts', 'Лачуги'], ['all', 'Постоялые дворы и лачуги']] as const
+export const OUTSKIRTS = [['none', tr('Open field')], ['inns', tr('Inns')], ['huts', tr('Shacks')], ['all', tr('Inns and shacks')]] as const
 export type Outskirts = (typeof OUTSKIRTS)[number][0]
 /** Where the ditches are. */
-export const MOATS = [['none', 'Без рвов'], ['castle', 'Вокруг замка'], ['walls', 'У городской стены'], ['all', 'У стены и вокруг замка']] as const
+export const MOATS = [['none', tr('No moats')], ['castle', tr('Around the castle')], ['walls', tr('By the city wall')], ['all', tr('By the wall and around the castle')]] as const
 export type Moats = (typeof MOATS)[number][0]
-export const PINNED = { market: 'рынок', castle: 'замок', harbour: 'гавань', entry: 'въезд' } as const
+export const PINNED = { market: tr('market'), castle: tr('castle'), harbour: tr('harbour'), entry: tr('road in') } as const
 /** Why a part of the town began to grow. */
-export const NUCLEI = [['market', 'Торг'], ['castle', 'Посад у замка'], ['harbour', 'Портовая слобода'], ['springs', 'Квартал у источников'], ['colony', 'Город за водой'], ['abbey', 'Монастырская слобода'], ['planned', 'Новый город по плану']] as const
+export const NUCLEI = [['market', tr('Marketplace')], ['castle', tr('Castle suburb')], ['harbour', tr('Harbour suburb')], ['springs', tr('Springs quarter')], ['colony', tr('Town across the water')], ['abbey', tr('Monastery suburb')], ['planned', tr('Planned new town')]] as const
 export type NucleusKind = (typeof NUCLEI)[number][0]
+/** What a centre is called when nobody named it. */
+export const usual = (kind: NucleusKind): string => NUCLEI.find(([k]) => k === kind)![1]
 export const SHARE: Record<NucleusKind, number> = { market: 1, castle: 0.35, harbour: 0.35, springs: 0.4, colony: 0.4, abbey: 0.22, planned: 0.6 }
 export type Pinned = keyof typeof PINNED
 /** `must` is never given up silently, `should` is a wish, `free` only records a fact. */
@@ -176,7 +179,7 @@ export interface Canal extends Stream { /** Only the bridges of the brief stand 
 export interface Way { line: Pt[]; width: number }
 export interface Area { at: Pt; density?: number; ward?: Ward; /** What the user calls it. */ name?: string }
 export interface Crossing { at: Pt; /** Metres; without it the road decides. */ width?: number; name?: string }
-export const CORES = [['lanes', 'Кривые улочки'], ['grid', 'Прямая античная сетка']] as const
+export const CORES = [['lanes', tr('Crooked lanes')], ['grid', tr('Straight ancient grid')]] as const
 export const FABRIC = { density: [0.3, 2], houses: [0.7, 1.6], lanes: [0.7, 1.6] } as const
 
 export const POPULATION = [200, 200000] as const, EPOCHS = [1, 3] as const, ENTRIES = [1, 6] as const, CENTRES = [1, 5] as const
@@ -187,7 +190,7 @@ export const defaultBrief = (): Brief => ({ site: 'ford', population: 8000, epoc
 
 export class BriefError extends Error {
   readonly field: string
-  constructor(field: string, message: string) { super(`Поле «${field}»: ${message}`); this.field = field }
+  constructor(field: string, message: string) { super(`Field “${field}”: ${message}`); this.field = field }
 }
 
 type Json = Record<string, unknown>
@@ -195,143 +198,143 @@ const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null 
 
 /** Checks a brief from outside. Missing fields get their defaults, wrong ones stop the work with a reason. */
 export function readBrief(v: unknown): Brief {
-  if (!isObject(v)) throw new BriefError('задание', 'нужен объект JSON.')
+  if (!isObject(v)) throw new BriefError('conditions', 'a JSON object is needed.')
   const d = defaultBrief(), known = new Set(['site', 'arms', 'moats', 'outskirts', 'quarries', 'facing', 'population', 'epochs', 'walls', 'castle', 'harbour', 'entries', 'pins', 'seed', 'sea', 'river', 'relief', 'springs', 'centres', 'nuclei', 'widths', 'hills', 'rivers', 'canals', 'seas', 'isles', 'hand', 'ground', 'axis', 'roomy', 'core', 'density', 'houses', 'lanes', 'areas', 'spans', 'bridges', 'ways', 'avenues', 'outline', 'squares', 'halls', 'greens', 'ponds', 'marshes', 'wharves', 'moles', 'ferries', 'embankments', 'docks', 'mills', 'forts', 'chains', 'works'])
-  for (const k of Object.keys(v)) if (!known.has(k)) throw new BriefError(k, `неизвестно. Есть: ${[...known].join(', ')}.`)
+  for (const k of Object.keys(v)) if (!known.has(k)) throw new BriefError(k, `unknown. There are: ${[...known].join(', ')}.`)
   const among = <T extends string>(o: Json, k: string, items: readonly T[], name = k): T | undefined => {
     if (o[k] === undefined) return undefined
-    if (!items.includes(o[k] as T)) throw new BriefError(name, `«${String(o[k])}» не подходит. Можно: ${items.join(', ')}.`)
+    if (!items.includes(o[k] as T)) throw new BriefError(name, `“${String(o[k])}” does not fit. Allowed: ${items.join(', ')}.`)
     return o[k] as T
   }
   const whole = (k: string, [min, max]: readonly [number, number], o: Json = v, name = k): number | undefined => {
     const n = o[k]
     if (n === undefined) return undefined
-    if (typeof n !== 'number' || !Number.isInteger(n) || n < min || n > max) throw new BriefError(name, `нужно целое число от ${min} до ${max}.`)
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < min || n > max) throw new BriefError(name, `a whole number from ${min} to ${max} is needed.`)
     return n
   }
-  const flag = (k: string, o: Json = v, name = k): boolean | undefined => { if (o[k] !== undefined && typeof o[k] !== 'boolean') throw new BriefError(name, 'нужно true или false.'); return o[k] as boolean | undefined }
+  const flag = (k: string, o: Json = v, name = k): boolean | undefined => { if (o[k] !== undefined && typeof o[k] !== 'boolean') throw new BriefError(name, 'true or false is needed.'); return o[k] as boolean | undefined }
   const spot = (at: unknown, name: string): Pt | undefined => {
-    if (at !== undefined && !(Array.isArray(at) && at.length === 2 && at.every(n => typeof n === 'number' && Number.isFinite(n)))) throw new BriefError(name, 'нужны два числа: метры на восток и на север от середины карты.')
+    if (at !== undefined && !(Array.isArray(at) && at.length === 2 && at.every(n => typeof n === 'number' && Number.isFinite(n)))) throw new BriefError(name, 'two numbers are needed: metres east and north of the middle of the map.')
     return at as Pt | undefined
   }
   const number = (o: Json, k: string, [min, max]: readonly [number, number], name = k): number | undefined => {
     const n = o[k]
-    if (n !== undefined && !(typeof n === 'number' && n >= min && n <= max)) throw new BriefError(name, `нужно число от ${min} до ${max}.`)
+    if (n !== undefined && !(typeof n === 'number' && n >= min && n <= max)) throw new BriefError(name, `a number from ${min} to ${max} is needed.`)
     return n as number | undefined
   }
   const list = (k: string, most: number): Json[] | undefined => {
     const l = v[k]
     if (l === undefined) return undefined
-    if (!Array.isArray(l) || l.length > most || !l.every(isObject)) throw new BriefError(k, `нужен список объектов, не больше ${most}.`)
+    if (!Array.isArray(l) || l.length > most || !l.every(isObject)) throw new BriefError(k, `a list of objects is needed, no more than ${most}.`)
     return l
   }
-  const need = <T>(x: T | undefined, name: string): T => { if (x === undefined) throw new BriefError(name, 'не указано.'); return x }
+  const need = <T>(x: T | undefined, name: string): T => { if (x === undefined) throw new BriefError(name, 'missing.'); return x }
   const sides = SIDES.map(([k]) => k)
-  if (v.pins !== undefined && !Array.isArray(v.pins)) throw new BriefError('pins', 'нужен список условий.')
+  if (v.pins !== undefined && !Array.isArray(v.pins)) throw new BriefError('pins', 'a list of conditions is needed.')
   const pins = ((v.pins ?? []) as unknown[]).map((p, i): Pin => {
     const name = `pins[${i}]`
-    if (!isObject(p)) throw new BriefError(name, 'нужен объект.')
+    if (!isObject(p)) throw new BriefError(name, 'an object is needed.')
     const what = among(p, 'what', Object.keys(PINNED) as Pinned[], `${name}.what`), side = among(p, 'side', sides, `${name}.side`), at = spot(p.at, `${name}.at`)
-    if (!what) throw new BriefError(`${name}.what`, `не указано, к чему условие. Можно: ${Object.keys(PINNED).join(', ')}.`)
-    if (!at === !side) throw new BriefError(name, 'нужно одно из двух: at или side.')
+    if (!what) throw new BriefError(`${name}.what`, `it is not said what the condition is for. Allowed: ${Object.keys(PINNED).join(', ')}.`)
+    if (!at === !side) throw new BriefError(name, 'one of the two is needed: at or side.')
     return { what, strength: among(p, 'strength', STRENGTHS, `${name}.strength`) ?? 'must', ...(at ? { at } : {}), ...(side ? { side } : {}), ...(typeof p.source === 'string' ? { source: p.source } : {}) }
   })
-  if (v.nuclei !== undefined && (!Array.isArray(v.nuclei) || !v.nuclei.length || v.nuclei.length > MOST.nuclei)) throw new BriefError('nuclei', `нужен список, от одной до ${MOST.nuclei} точек роста.`)
+  if (v.nuclei !== undefined && (!Array.isArray(v.nuclei) || !v.nuclei.length || v.nuclei.length > MOST.nuclei)) throw new BriefError('nuclei', `a list is needed, from one to ${MOST.nuclei} growth points.`)
   const nuclei = (v.nuclei as unknown[] | undefined)?.map((o, i): NucleusWish => {
     const name = `nuclei[${i}]`
-    if (!isObject(o)) throw new BriefError(name, 'нужен объект.')
-    for (const k of Object.keys(o)) if (!['kind', 'stage', 'share', 'side', 'at', 'across', 'apart', 'open', 'name', 'id'].includes(k)) throw new BriefError(`${name}.${k}`, 'неизвестно. Есть: kind, stage, share, side, at, across, apart, open, name, id.')
+    if (!isObject(o)) throw new BriefError(name, 'an object is needed.')
+    for (const k of Object.keys(o)) if (!['kind', 'stage', 'share', 'side', 'at', 'across', 'apart', 'open', 'name', 'id'].includes(k)) throw new BriefError(`${name}.${k}`, 'unknown. There are: kind, stage, share, side, at, across, apart, open, name, id.')
     const kind = among(o, 'kind', NUCLEI.map(([k]) => k), `${name}.kind`), share = o.share
-    if (!kind) throw new BriefError(`${name}.kind`, `не указан вид. Можно: ${NUCLEI.map(([k]) => k).join(', ')}.`)
-    if (share !== undefined && !(typeof share === 'number' && share >= 0.05 && share <= 5)) throw new BriefError(`${name}.share`, 'нужно число от 0,05 до 5.')
-    if (o.name !== undefined && (typeof o.name !== 'string' || o.name.length > 40)) throw new BriefError(`${name}.name`, 'нужна строка до 40 знаков.')
+    if (!kind) throw new BriefError(`${name}.kind`, `the kind is missing. Allowed: ${NUCLEI.map(([k]) => k).join(', ')}.`)
+    if (share !== undefined && !(typeof share === 'number' && share >= 0.05 && share <= 5)) throw new BriefError(`${name}.share`, 'a number from 0.05 to 5 is needed.')
+    if (o.name !== undefined && (typeof o.name !== 'string' || o.name.length > 40)) throw new BriefError(`${name}.name`, 'a string of up to 40 characters is needed.')
     const all = { stage: whole('stage', EPOCHS, o, `${name}.stage`), share, side: among(o, 'side', sides, `${name}.side`), at: spot(o.at, `${name}.at`), across: flag('across', o, `${name}.across`), apart: flag('apart', o, `${name}.apart`), open: flag('open', o, `${name}.open`), name: o.name, id: whole('id', [0, 10000], o, `${name}.id`) }
     return { kind, ...Object.fromEntries(Object.entries(all).filter(([, x]) => x !== undefined)) }
   })
-  if (nuclei && (nuclei[0]!.at || nuclei[0]!.side)) throw new BriefError('nuclei[0]', 'место главного рынка задаёт условие в pins: { "what": "market" }.')
-  if (nuclei && nuclei[0]!.kind !== 'market') throw new BriefError('nuclei[0].kind', 'первым идёт главный рынок: market.')
+  if (nuclei && (nuclei[0]!.at || nuclei[0]!.side)) throw new BriefError('nuclei[0]', 'the place of the main market is set by a condition in pins: { "what": "market" }.')
+  if (nuclei && nuclei[0]!.kind !== 'market') throw new BriefError('nuclei[0].kind', 'the main market comes first: market.')
   const ids = (nuclei ?? []).map((n, i) => n.id ?? i)
-  if (new Set(ids).size < ids.length) throw new BriefError('nuclei', 'номера id повторяются.')
+  if (new Set(ids).size < ids.length) throw new BriefError('nuclei', 'the ids repeat.')
   const hills = list('hills', MOST.hills)?.map((o, i): Hill => ({ at: need(spot(o.at, `hills[${i}].at`), `hills[${i}].at`), radius: need(number(o, 'radius', HILL.radius, `hills[${i}].radius`), `hills[${i}].radius`), height: need(number(o, 'height', HILL.height, `hills[${i}].height`), `hills[${i}].height`) }))
   const rivers = list('rivers', MOST.rivers)?.map((o, i): Stream => {
     const name = `rivers[${i}]`
-    if (!Array.isArray(o.line) || o.line.length < 2 || o.line.length > 80) throw new BriefError(`${name}.line`, 'нужны от 2 до 80 точек.')
+    if (!Array.isArray(o.line) || o.line.length < 2 || o.line.length > 80) throw new BriefError(`${name}.line`, 'from 2 to 80 points are needed.')
     return { line: o.line.map((p, k) => need(spot(p, `${name}.line[${k}]`), `${name}.line[${k}]`)), width: need(number(o, 'width', STREAM, `${name}.width`), `${name}.width`) }
   })
   const canals = list('canals', MOST.canals)?.map((o, i): Canal => {
     const name = `canals[${i}]`
-    if (!Array.isArray(o.line) || o.line.length < 2 || o.line.length > 80) throw new BriefError(`${name}.line`, 'нужны от 2 до 80 точек.')
+    if (!Array.isArray(o.line) || o.line.length < 2 || o.line.length > 80) throw new BriefError(`${name}.line`, 'from 2 to 80 points are needed.')
     return { line: o.line.map((p, k) => need(spot(p, `${name}.line[${k}]`), `${name}.line[${k}]`)), width: need(number(o, 'width', CANAL, `${name}.width`), `${name}.width`), ...(flag('given', o, `${name}.given`) ? { given: true as const } : {}) }
   })
   const rings = (k: 'seas' | 'outline' | 'squares' | 'ponds' | 'marshes', most: number) => {
-   if (v[k] !== undefined && (!Array.isArray(v[k]) || v[k].length > most)) throw new BriefError(k, `нужен список контуров, не больше ${most}.`)
+   if (v[k] !== undefined && (!Array.isArray(v[k]) || v[k].length > most)) throw new BriefError(k, `a list of outlines is needed, no more than ${most}.`)
    return (v[k] as unknown[] | undefined)?.map((ring, i): Pt[] => {
     const name = `${k}[${i}]`
-    if (!Array.isArray(ring) || ring.length < 3 || ring.length > 120) throw new BriefError(name, 'нужны от 3 до 120 точек контура.')
+    if (!Array.isArray(ring) || ring.length < 3 || ring.length > 120) throw new BriefError(name, 'from 3 to 120 points of the outline are needed.')
     return ring.map((p, k) => need(spot(p, `${name}[${k}]`), `${name}[${k}]`))
    })
   }
   const seas = rings('seas', 4), outline = rings('outline', MOST.outline), squares = rings('squares', MOST.squares), ponds = rings('ponds', MOST.ponds), marshes = rings('marshes', MOST.marshes)
   const greens = list('greens', MOST.greens)?.map((o, i): GreenWish => {
     const name = `greens[${i}]`
-    for (const k of Object.keys(o)) if (!['line', 'kind', 'name'].includes(k)) throw new BriefError(`${name}.${k}`, 'неизвестно. Есть: line, kind, name.')
-    if (!Array.isArray(o.line) || o.line.length < 3 || o.line.length > 120) throw new BriefError(`${name}.line`, 'нужны от 3 до 120 точек контура.')
-    if (o.name !== undefined && !(typeof o.name === 'string' && o.name.length <= 60)) throw new BriefError(`${name}.name`, 'нужна строка до 60 знаков.')
+    for (const k of Object.keys(o)) if (!['line', 'kind', 'name'].includes(k)) throw new BriefError(`${name}.${k}`, 'unknown. There are: line, kind, name.')
+    if (!Array.isArray(o.line) || o.line.length < 3 || o.line.length > 120) throw new BriefError(`${name}.line`, 'from 3 to 120 points of the outline are needed.')
+    if (o.name !== undefined && !(typeof o.name === 'string' && o.name.length <= 60)) throw new BriefError(`${name}.name`, 'a string of up to 60 characters is needed.')
     return { line: o.line.map((p, k) => need(spot(p, `${name}.line[${k}]`), `${name}.line[${k}]`)), kind: among(o, 'kind', GREENS.map(([k]) => k), `${name}.kind`) ?? 'park', ...(o.name ? { name: o.name } : {}) }
   })
   const isles = list('isles', MOST.isles)?.map((o, i): Isle => {
     const name = `isles[${i}]`, all = { at: spot(o.at, `${name}.at`), radius: number(o, 'radius', ISLE, `${name}.radius`), turn: number(o, 'turn', [-10, 10], `${name}.turn`), castle: flag('castle', o, `${name}.castle`) }
-    for (const k of Object.keys(o)) if (!(k in all)) throw new BriefError(`${name}.${k}`, `неизвестно. Есть: ${Object.keys(all).join(', ')}.`)
+    for (const k of Object.keys(o)) if (!(k in all)) throw new BriefError(`${name}.${k}`, `unknown. There are: ${Object.keys(all).join(', ')}.`)
     return Object.fromEntries(Object.entries(all).filter(([, x]) => x !== undefined))
   })
   const areas = list('areas', MOST.areas)?.map((o, i): Area => {
     const name = `areas[${i}]`, density = number(o, 'density', FABRIC.density, `${name}.density`), ward = among(o, 'ward', WARDS.map(([k]) => k), `${name}.ward`)
-    if (o.name !== undefined && (typeof o.name !== 'string' || !o.name.trim() || o.name.length > 40)) throw new BriefError(`${name}.name`, 'нужна строка до 40 знаков.')
-    if (density === undefined && ward === undefined && o.name === undefined) throw new BriefError(name, 'нужна плотность density, характер ward или имя name.')
+    if (o.name !== undefined && (typeof o.name !== 'string' || !o.name.trim() || o.name.length > 40)) throw new BriefError(`${name}.name`, 'a string of up to 40 characters is needed.')
+    if (density === undefined && ward === undefined && o.name === undefined) throw new BriefError(name, 'density, the character ward or name is needed.')
     return { at: need(spot(o.at, `${name}.at`), `${name}.at`), ...(density === undefined ? {} : { density }), ...(ward ? { ward } : {}), ...(typeof o.name === 'string' ? { name: o.name.trim() } : {}) }
   })
-  const bridges = list('bridges', MOST.bridges)?.map((o, i): Crossing => { const width = number(o, 'width', BRIDGE, `bridges[${i}].width`); if (o.name !== undefined && !(typeof o.name === 'string' && o.name.length <= 60)) throw new BriefError(`bridges[${i}].name`, 'нужна строка до 60 знаков.'); return { at: need(spot(o.at, `bridges[${i}].at`), `bridges[${i}].at`), ...(width === undefined ? {} : { width }), ...(o.name ? { name: o.name as string } : {}) } })
+  const bridges = list('bridges', MOST.bridges)?.map((o, i): Crossing => { const width = number(o, 'width', BRIDGE, `bridges[${i}].width`); if (o.name !== undefined && !(typeof o.name === 'string' && o.name.length <= 60)) throw new BriefError(`bridges[${i}].name`, 'a string of up to 60 characters is needed.'); return { at: need(spot(o.at, `bridges[${i}].at`), `bridges[${i}].at`), ...(width === undefined ? {} : { width }), ...(o.name ? { name: o.name as string } : {}) } })
   const waysOf = (k: 'ways' | 'avenues' | 'moles', wide: readonly [number, number]) => list(k, MOST[k])?.map((o, i): Way => {
     const name = `${k}[${i}]`
-    if (!Array.isArray(o.line) || o.line.length < 2 || o.line.length > 80) throw new BriefError(`${name}.line`, 'нужны от 2 до 80 точек.')
+    if (!Array.isArray(o.line) || o.line.length < 2 || o.line.length > 80) throw new BriefError(`${name}.line`, 'from 2 to 80 points are needed.')
     return { line: o.line.map((p, k) => need(spot(p, `${name}.line[${k}]`), `${name}.line[${k}]`)), width: need(number(o, 'width', wide, `${name}.width`), `${name}.width`) }
   }), ways = waysOf('ways', STREET), avenues = waysOf('avenues', AVENUE), moles = waysOf('moles', MOLE)
   const lines = (k: 'wharves' | 'ferries' | 'embankments' | 'chains', least: number, most: number) => {
-    if (v[k] !== undefined && (!Array.isArray(v[k]) || v[k].length > MOST[k])) throw new BriefError(k, `нужен список линий, не больше ${MOST[k]}.`)
+    if (v[k] !== undefined && (!Array.isArray(v[k]) || v[k].length > MOST[k])) throw new BriefError(k, `a list of lines is needed, no more than ${MOST[k]}.`)
     return (v[k] as unknown[] | undefined)?.map((l, i): Pt[] => {
-      if (!Array.isArray(l) || l.length < least || l.length > most) throw new BriefError(`${k}[${i}]`, most === least ? `нужны ровно ${least} точки.` : `нужны от ${least} до ${most} точек.`)
+      if (!Array.isArray(l) || l.length < least || l.length > most) throw new BriefError(`${k}[${i}]`, most === least ? `exactly ${least} points are needed.` : `from ${least} to ${most} points are needed.`)
       return l.map((p, n) => need(spot(p, `${k}[${i}][${n}]`), `${k}[${i}][${n}]`))
     })
   }, wharves = lines('wharves', 2, 80), ferries = lines('ferries', 2, 2), embankments = lines('embankments', 2, 80), chains = lines('chains', 2, 2)
   const spots = (k: 'docks' | 'mills' | 'quarries'): Pt[] | undefined => {
     const l = v[k]
     if (l === undefined) return undefined
-    if (!Array.isArray(l) || l.length > MOST[k]) throw new BriefError(k, `нужен список точек, не больше ${MOST[k]}.`)
+    if (!Array.isArray(l) || l.length > MOST[k]) throw new BriefError(k, `a list of points is needed, no more than ${MOST[k]}.`)
     return l.map((p, i): Pt => need(spot(p, `${k}[${i}]`), `${k}[${i}]`))
   }, docks = spots('docks'), mills = spots('mills'), quarries = spots('quarries')
   const forts = list('forts', MOST.forts)?.map((o, i): FortWish => {
-    for (const k of Object.keys(o)) if (k !== 'at' && k !== 'radius') throw new BriefError(`forts[${i}].${k}`, 'неизвестно. Есть: at, radius.')
+    for (const k of Object.keys(o)) if (k !== 'at' && k !== 'radius') throw new BriefError(`forts[${i}].${k}`, 'unknown. There are: at, radius.')
     return { at: need(spot(o.at, `forts[${i}].at`), `forts[${i}].at`), radius: number(o, 'radius', FORT, `forts[${i}].radius`) ?? 18 }
   })
   const halls = list('halls', MOST.halls)?.map((o, i): HallWish => {
     const name = `halls[${i}]`, { size, model, name: title } = o
-    for (const k of Object.keys(o)) if (!['at', 'size', 'turn', 'model', 'form', 'name'].includes(k)) throw new BriefError(`${name}.${k}`, 'неизвестно. Есть: at, size, turn, model, form, name.')
+    for (const k of Object.keys(o)) if (!['at', 'size', 'turn', 'model', 'form', 'name'].includes(k)) throw new BriefError(`${name}.${k}`, 'unknown. There are: at, size, turn, model, form, name.')
     const form = o.form as HallForm | undefined
-    if (form !== undefined && !HALL_FORMS.some(([k]) => k === form)) throw new BriefError(`${name}.form`, `есть: ${HALL_FORMS.map(([k]) => k).join(', ')}.`)
-    if (!(Array.isArray(size) && size.length === 2 && size.every(n => typeof n === 'number' && n >= HALL[0] && n <= HALL[1]))) throw new BriefError(`${name}.size`, `нужны глубина и ширина, от ${HALL[0]} до ${HALL[1]} м.`)
-    if (model !== undefined && !(typeof model === 'string' && /^[a-z0-9-]{1,48}$/.test(model))) throw new BriefError(`${name}.model`, 'нужен номер своей модели.')
-    if (title !== undefined && !(typeof title === 'string' && title.length <= 60)) throw new BriefError(`${name}.name`, 'нужна строка до 60 знаков.')
+    if (form !== undefined && !HALL_FORMS.some(([k]) => k === form)) throw new BriefError(`${name}.form`, `there are: ${HALL_FORMS.map(([k]) => k).join(', ')}.`)
+    if (!(Array.isArray(size) && size.length === 2 && size.every(n => typeof n === 'number' && n >= HALL[0] && n <= HALL[1]))) throw new BriefError(`${name}.size`, `depth and width are needed, from ${HALL[0]} to ${HALL[1]} m.`)
+    if (model !== undefined && !(typeof model === 'string' && /^[a-z0-9-]{1,48}$/.test(model))) throw new BriefError(`${name}.model`, 'the id of an own model is needed.')
+    if (title !== undefined && !(typeof title === 'string' && title.length <= 60)) throw new BriefError(`${name}.name`, 'a string of up to 60 characters is needed.')
     const turn = number(o, 'turn', [-360, 360], `${name}.turn`)
     return { at: need(spot(o.at, `${name}.at`), `${name}.at`), size: size as unknown as [number, number], ...(turn === undefined ? {} : { turn }), ...(model ? { model } : {}), ...(form ? { form } : {}), ...(title ? { name: title } : {}) }
   })
-  if (v.widths !== undefined && !(Array.isArray(v.widths) && v.widths.length > 0 && v.widths.length < 3 && v.widths.every(n => typeof n === 'number' && n >= STREAM[0] && n <= STREAM[1]))) throw new BriefError('widths', `нужны одно или два числа от ${STREAM[0]} до ${STREAM[1]}: ширина реки и притока в метрах.`)
+  if (v.widths !== undefined && !(Array.isArray(v.widths) && v.widths.length > 0 && v.widths.length < 3 && v.widths.every(n => typeof n === 'number' && n >= STREAM[0] && n <= STREAM[1]))) throw new BriefError('widths', `one or two numbers from ${STREAM[0]} to ${STREAM[1]} are needed: width of the river and of its tributary in metres.`)
   const hand = number(v, 'hand', [-1, 1]), ground = number(v, 'ground', [50, 3000]), axis = number(v, 'axis', [-10, 10]), roomy = typeof v.roomy === 'number' ? number(v, 'roomy', [2, 6]) : flag('roomy')
-  if (hand !== undefined && Math.abs(hand) !== 1) throw new BriefError('hand', 'нужно 1 или -1.')
+  if (hand !== undefined && Math.abs(hand) !== 1) throw new BriefError('hand', '1 or -1 is needed.')
   const core = among(v, 'core', CORES.map(([k]) => k)), density = number(v, 'density', FABRIC.density), houses = number(v, 'houses', FABRIC.houses), lanes = number(v, 'lanes', FABRIC.lanes), spans = number(v, 'spans', SPANS)
   let arms: Partial<Arms> | undefined
   if (v.arms !== undefined) {
-    if (!isObject(v.arms)) throw new BriefError('arms', 'нужен объект с полями field, second, division, charge, ink.')
-    for (const k of Object.keys(v.arms)) if (!['field', 'second', 'division', 'charge', 'ink'].includes(k)) throw new BriefError(`arms.${k}`, 'неизвестно. Есть: field, second, division, charge, ink.')
+    if (!isObject(v.arms)) throw new BriefError('arms', 'an object with the fields field, second, division, charge, ink is needed.')
+    for (const k of Object.keys(v.arms)) if (!['field', 'second', 'division', 'charge', 'ink'].includes(k)) throw new BriefError(`arms.${k}`, 'unknown. There are: field, second, division, charge, ink.')
     for (const [k, list] of [['field', TINCTURES], ['second', TINCTURES], ['ink', TINCTURES], ['division', DIVISIONS], ['charge', CHARGES]] as const) among(v.arms, k, (list as readonly (readonly [string, string])[]).map(([n]) => n), `arms.${k}`)
     arms = cleanArms(v.arms)
   }

@@ -1,3 +1,4 @@
+import { tr } from './lang.ts'
 import type { Arms } from './arms.ts'
 import type { Moat } from './cuts.ts'
 import { quarryRing, type Quarry } from './quarry.ts'
@@ -6,7 +7,7 @@ import type { HallShape } from './halls.ts'
 import type { LandPatch } from './site.ts'
 import type { Ward } from './wards.ts'
 
-export const GREENS = [['park', 'Парк'], ['meadow', 'Луг'], ['cemetery', 'Кладбище']] as const
+export const GREENS = [['park', tr('Park')], ['meadow', tr('Meadow')], ['cemetery', tr('Graveyard')]] as const
 export type GreenKind = (typeof GREENS)[number][0]
 
 export interface Line { pts: readonly Pt[]; width: number; /** A side lane too narrow for carts. */ foot?: boolean; /** Water dug through the town, with steep banks. */ canal?: boolean }

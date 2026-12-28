@@ -63,7 +63,7 @@ describe('main streets and a border from a map', () => {
     expect(areaOf(town)).toBeLessThan(areaOf(land) * 0.97)
   })
   it('says what lies outside the border', () => {
-    expect(buildPlan(brief({ pins: [{ what: 'market', at: [0, 420] }] })).issues.some(i => i.reason.includes('вне границы'))).toBe(true)
+    expect(buildPlan(brief({ pins: [{ what: 'market', at: [0, 420] }] })).issues.some(i => i.reason.includes('outside the border'))).toBe(true)
     expect(() => brief({ outline: [[[0, 0], [1, 1]]] })).toThrow(BriefError)
     expect(() => brief({ avenues: [{ line: [[0, 0], [90, 0]], width: 90 }] })).toThrow(BriefError)
   })

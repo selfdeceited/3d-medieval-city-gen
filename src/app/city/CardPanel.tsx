@@ -1,9 +1,9 @@
+import { low, many, tr } from '../../core/lang.ts'
 import type { HouseFact } from '../../build/buildings/house.ts'
 import { formsFor, titleOf, type HallShape } from '../../core/halls.ts'
 import { CHOICES, type RoofType } from '../../core/options.ts'
 import { placeTitle } from '../../core/things.ts'
 import { isLandmark, KINDS } from '../../core/trades.ts'
-import { plural } from '../../core/words.ts'
 import type { CityInfo, Plot } from '../protocol.ts'
 import { Button, cx, Note, Select } from '../ui/controls.tsx'
 import { Row } from '../ui/rows.tsx'
@@ -18,17 +18,17 @@ const ROOFS = Object.fromEntries(CHOICES.roof) as Record<RoofType, string>
 function HousePage({ card, plot, fact }: { card: Card; plot: Plot; fact: HouseFact }) {
   const { hand } = useCity(), edit = card.houseEdit, { model: built } = fact, kind = edit.kind ?? fact.kind, grand = isLandmark(kind), models = card.source.models(), castle = plot.role === 'castle'
   const shown = HOUSE.filter(({ path: p }) => p === 'kind' || (!built && (p === 'temple' ? fact.temple : p === 'castle' ? fact.castle : !grand || GRAND.has(p))))
-  const note = built ? (built.tight ? 'Участок мал для этой модели, она выходит за его края.' : `Размер подогнан под участок: ${Math.round(built.scale * 100)}%.`)
-    : !grand && edit.roof && edit.roof !== fact.roof && fact.kind === kind ? `${ROOFS[edit.roof]} крыша не ложится на такой контур, построена ${ROOFS[fact.roof].toLowerCase()}.` : ''
+  const note = built ? (built.tight ? tr('The plot is too small for this model, it sticks out over the edges.') : tr('Scaled to fit the plot: {0}%.', Math.round(built.scale * 100)))
+    : !grand && edit.roof && edit.roof !== fact.roof && fact.kind === kind ? tr('{0} roof does not fit this outline, so it was built {1}.', ROOFS[edit.roof], low(ROOFS[fact.roof])) : ''
   const [first, ...rest] = shown.map(c => <Row key={c.path} c={c} value={({ ...fact, ...edit } as Record<string, unknown>)[c.path]} changed={c.path in edit} onSet={(k, v) => card.set('houses', k, v)} onClear={k => card.set('houses', k, undefined)} />)
   return (
     <>
-      {!castle && <div className="tools flex gap-1.5"><Button id="house-move" size="small" className="grow" onClick={() => hand.move(card.id!)}>Передвинуть</Button><Button id="house-home" size="small" className="grow" disabled={!card.source.edits().site?.moved[card.id!]} onClick={() => hand.home(card.id!)}>Вернуть на место</Button></div>}
+      {!castle && <div className="tools flex gap-1.5"><Button id="house-move" size="small" className="grow" onClick={() => hand.move(card.id!)}>{tr('Move')}</Button><Button id="house-home" size="small" className="grow" disabled={!card.source.edits().site?.moved[card.id!]} onClick={() => hand.home(card.id!)}>{tr('Put back')}</Button></div>}
       {first}
-      {!castle && (models.length > 0 || edit.model) && <Select id="house-model" label="Своя модель вместо дома" value={edit.model ?? ''} items={[['', 'Нет'], ...models.map(m => [m.id, m.title] as const)]} onPick={v => card.set('houses', 'model', v || undefined)} />}
+      {!castle && (models.length > 0 || edit.model) && <Select id="house-model" label={tr('Own model instead of the house')} value={edit.model ?? ''} items={[['', tr('None')], ...models.map(m => [m.id, m.title] as const)]} onPick={v => card.set('houses', 'model', v || undefined)} />}
       {rest}
       {note && <Note>{note}</Note>}
-      <Button className="reset" disabled={!Object.keys(edit).length} onClick={() => card.drop('houses')}>Сбросить правки здания</Button>
+      <Button className="reset" disabled={!Object.keys(edit).length} onClick={() => card.drop('houses')}>{tr('Reset this building')}</Button>
     </>
   )
 }
@@ -36,9 +36,9 @@ function DistrictPage({ card }: { card: Card }) {
   const edit = card.districtEdit, values = card.districtValues
   return (
     <>
-      <Note>Действует на все здания квартала, кроме изменённых отдельно.</Note>
+      <Note>{tr('Applies to every building of the district except those changed on their own.')}</Note>
       {DISTRICT.map(c => <Row key={c.path} c={c} value={values[c.path]} changed={c.path in edit} onSet={(k, v) => card.set('districts', k, v === '' ? undefined : v)} onClear={k => card.set('districts', k, undefined)} />)}
-      <Button className="reset" disabled={!Object.keys(edit).length} onClick={() => card.drop('districts')}>Сбросить правки квартала</Button>
+      <Button className="reset" disabled={!Object.keys(edit).length} onClick={() => card.drop('districts')}>{tr('Reset this district')}</Button>
     </>
   )
 }
@@ -46,26 +46,26 @@ function HallPage({ card, hall }: { card: Card; hall: CityInfo['halls'][number] 
   const form = card.source.edits().halls?.[card.hall!]
   return (
     <>
-      <Select id="hall-form" label="Вид здания" value={form ?? hall.form} items={formsFor(hall.ring)} onPick={v => card.reform(v as HallShape['form'])} />
-      <Note>Участок, название и место задаются на странице плана. В списке виды, которым хватает участка.</Note>
-      <Button className="reset" disabled={!form} onClick={() => card.reform()}>Вернуть вид с плана</Button>
+      <Select id="hall-form" label={tr('Look of the building')} value={form ?? hall.form} items={formsFor(hall.ring)} onPick={v => card.reform(v as HallShape['form'])} />
+      <Note>{tr('The plot, name and place are set on the plan page. The list shows the looks this plot has room for.')}</Note>
+      <Button className="reset" disabled={!form} onClick={() => card.reform()}>{tr('Back to the look from the plan')}</Button>
     </>
   )
 }
 
-const TABS = ['Здание', 'Квартал', 'Предметы']
+const TABS = [tr('Building'), tr('District'), tr('Objects')]
 /** The card of what is selected in the city. */
 export function CardPanel({ hidden }: { hidden: boolean }) {
   const { card } = useCity(), { tab, id, spot, hall: at } = useStore(card.state), info = card.source.info()
   const hall = at === null ? undefined : info?.halls[at], plot = id === null ? undefined : info?.plots[id], fact = id === null ? undefined : card.source.facts().get(id)
   if (!hall && (id === null ? spot === null : !plot || !fact)) return <aside id="card" hidden />
   const kind = hall && titleOf(card.source.edits().halls?.[at!] ?? hall.form), title = hall ? hall.name ?? kind : fact ? fact.model?.title ?? KINDS[card.houseEdit.kind ?? fact.kind].title : placeTitle(spot!)
-  const place = hall ? kind : plot && fact ? [info!.districts[plot.district]?.name ?? 'Предместья', fact.floors ? plural(fact.floors, 'этаж', 'этажа', 'этажей') : ''].filter(Boolean).join(', ') : ''
+  const place = hall ? kind : plot && fact ? [info!.districts[plot.district]?.name ?? tr('Outskirts'), fact.floors ? many(fact.floors, '{0} floor|{0} floors') : ''].filter(Boolean).join(', ') : ''
   return (
-    <aside id="card" aria-label="Выбранное место" hidden={hidden} className="fixed top-42 left-6 flex max-h-[calc(100vh-326px)] w-75 flex-col rounded-xl border border-line bg-ink/94 max-md:inset-x-2.5 max-md:top-auto max-md:bottom-38 max-md:z-2 max-md:max-h-[52vh] max-md:w-auto">
-      <div className="flex items-center justify-between py-2.5 pr-2.5 pl-4"><h2 className="font-display text-[19px]/[1.2]">{title}</h2><Button id="close-card" size="small" onClick={() => card.close()}>Закрыть</Button></div>
+    <aside id="card" aria-label={tr('Selected place')} hidden={hidden} className="fixed top-42 left-6 flex max-h-[calc(100vh-326px)] w-75 flex-col rounded-xl border border-line bg-ink/94 max-md:inset-x-2.5 max-md:top-auto max-md:bottom-38 max-md:z-2 max-md:max-h-[52vh] max-md:w-auto">
+      <div className="flex items-center justify-between py-2.5 pr-2.5 pl-4"><h2 className="font-display text-[19px]/[1.2]">{title}</h2><Button id="close-card" size="small" onClick={() => card.close()}>{tr('Close')}</Button></div>
       {place && <Note className="px-4 pb-2.5">{place}</Note>}
-      {fact && <div role="group" aria-label="Что менять" className="tabs flex px-4">{TABS.map((t, i) => <Button key={t} look="choice" aria-pressed={i === tab} onClick={() => card.state.set({ tab: i as 0 | 1 | 2 })} className={cx('grow px-1.5!', i > 0 && '-ml-px rounded-l-none', i < 2 && 'rounded-r-none')}>{t}</Button>)}</div>}
+      {fact && <div role="group" aria-label={tr('What to change')} className="tabs flex px-4">{TABS.map((t, i) => <Button key={t} look="choice" aria-pressed={i === tab} onClick={() => card.state.set({ tab: i as 0 | 1 | 2 })} className={cx('grow px-1.5!', i > 0 && '-ml-px rounded-l-none', i < 2 && 'rounded-r-none')}>{t}</Button>)}</div>}
       <div key={`${id} ${spot} ${at} ${tab}`} className="page grid grid-cols-[minmax(0,1fr)] gap-3 overflow-x-hidden overflow-y-auto px-4 pt-3.5 pb-4 [scrollbar-width:thin]">
         {hall ? <HallPage card={card} hall={hall} /> : !plot || !fact || tab === 2 ? <PlacePage /> : tab === 0 ? <HousePage card={card} plot={plot} fact={fact} /> : <DistrictPage card={card} />}
       </div>

@@ -1,3 +1,5 @@
+import { tr } from './lang.ts'
+
 /** Writes glTF 2.0 in its binary form, only what a city needs. Space is that of the map: z up; the caller turns the root. */
 
 export interface GlbImage { name: string; mime: 'image/png' | 'image/jpeg'; data: Uint8Array }
@@ -116,7 +118,7 @@ export async function writeGlb({ images, materials, meshes, root }: GlbScene, br
     accessors, bufferViews: views, buffers: [{ byteLength: size }],
   }
   const text = new TextEncoder().encode(JSON.stringify(json)), blank = (4 - (text.length % 4)) % 4, whole = 12 + 8 + text.length + blank + 8 + size
-  if (whole > 0xffffffff) throw new Error('Модель больше 4 ГБ, формат GLB такого не допускает.')
+  if (whole > 0xffffffff) throw new Error(tr('The model is larger than 4 GB, the GLB format does not allow that.'))
   const head = new DataView(new ArrayBuffer(20)), tail = new DataView(new ArrayBuffer(8))
   for (const [i, v] of [0x46546c67, 2, whole, text.length + blank, 0x4e4f534a].entries()) head.setUint32(i * 4, v, true)
   tail.setUint32(0, size, true); tail.setUint32(4, 0x004e4942, true)

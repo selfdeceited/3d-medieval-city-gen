@@ -1,3 +1,4 @@
+import { tr } from '../../core/lang.ts'
 import type { HallSet, PlaceKind } from '../../plan/edit.ts'
 import type { ICONS } from '../ui/icons.ts'
 
@@ -17,66 +18,66 @@ export interface Tool { key: string; kind: PlaceKind; name: string; title: strin
 const tool = (kind: PlaceKind, name: string, title: string): Tool => ({ key: kind, kind, name, title })
 /** What can be added, by what one thinks of when looking for it. */
 export const ADD: readonly (readonly [id: string, name: string, title: string, icon: keyof typeof ICONS, tools: readonly Tool[]])[] = [
-  ['parts', 'Части', 'Части города', 'market', [
-    tool('market', 'Рынок', 'Площадь, вокруг которой растёт своя часть города'),
-    tool('castle', 'У замка', 'Часть города у замка'),
-    tool('harbour', 'У гавани', 'Часть города у гавани'),
-    tool('abbey', 'У монастыря', 'Малая слобода, часто на отшибе. Сам монастырь ставится в группе «Здания»'),
-    tool('springs', 'У источников', 'Квартал у бань'),
-    tool('planned', 'Новый город', 'Прямые улицы по плану'),
+  ['parts', tr('Parts'), tr('Parts of the city'), 'market', [
+    tool('market', tr('Market'), tr('A square with a part of the city growing around it')),
+    tool('castle', tr('By the castle'), tr('A part of the city by the castle')),
+    tool('harbour', tr('By the harbour'), tr('A part of the city by the harbour')),
+    tool('abbey', tr('By the monastery'), tr('A small quarter, often apart. The monastery itself is in the “Buildings” group')),
+    tool('springs', tr('By the springs'), tr('A quarter by the baths')),
+    tool('planned', tr('New town'), tr('Straight planned streets')),
   ]],
-  ['ways', 'Улицы', 'Улицы и границы', 'street', [
-    tool('street', 'Улица', 'Ещё одна улочка по нескольким точкам, концы сами примкнут к соседним улицам'),
-    tool('avenue', 'Главная улица', 'По нескольким точкам. Кварталы лягут по ней, через стену встанут ворота, через воду мост'),
-    tool('square', 'Площадь', 'Любой формы, по нескольким точкам. Если рынок внутри, это рыночная площадь'),
-    tool('entry', 'Въезд', 'Дорога с этой стороны'),
-    tool('outline', 'Граница', 'Закрепляет нынешнюю границу города, дальше её точки можно тянуть'),
+  ['ways', tr('Streets'), tr('Streets and borders'), 'street', [
+    tool('street', tr('Street'), tr('One more lane through several points, its ends join the streets nearby')),
+    tool('avenue', tr('Main street'), tr('Through several points. Blocks follow it, a gate is set where it meets the wall, a bridge where it meets water')),
+    tool('square', tr('Square'), tr('Any shape, through several points. If the market is inside, it is the market square')),
+    tool('entry', tr('Road in'), tr('A road from this side')),
+    tool('outline', tr('Border'), tr('Fixes the present border of the city, then its points can be dragged')),
   ]],
-  ['halls', 'Здания', 'Здания', 'house', [
-    tool('hall', 'Здание', 'Дворец, ратуша, постоялый двор или своя модель. Дома и дороги его обходят'),
-    { key: 'monastery', kind: 'hall', name: 'Монастырь', title: 'Церковь, двор с галереей, сад и ограда. Можно и за городом, дорога к воротам придёт сама', icon: 'M1.500 13.500V7.500l3-2.500 3 2.500v1.500h7v4.500zM4.500 5V1.500M3 3h3M10 13.500v-2.250h2v2.250', hall: { form: 'abbey', name: 'Монастырь' } },
-    { key: 'barracks', kind: 'hall', name: 'Казармы', title: 'Три длинных корпуса вокруг плаца, ворота с надвратной башней. Место от 34 на 34 м, дорога к воротам придёт сама', icon: 'M1.500 13.500V4.500h3v6h7v-6h3v9zM8 8.500V1.500l3 1.250-3 1.250', hall: { form: 'barracks', name: 'Казармы' } },
-    { key: 'arsenal', kind: 'hall', name: 'Арсенал', title: 'Длинный склад оружия с большими воротами и пушками перед фасадом', icon: 'M2 9.500l9.500-4 1 2.250-9.500 4zM6 13.500a2 2 0 1 0 0-4a2 2 0 0 0 0 4M12 13h.01M13.500 13h.01M12.750 11.700h.01', hall: { form: 'arsenal', name: 'Арсенал' } },
-    tool('keep', 'Замок', 'Один на город'),
-    { key: 'leper', kind: 'hall', name: 'Лепрозорий', title: 'Часовня и хижины за забором с колоколом у ворот. Место ему за городом у дороги', icon: 'M2 13.500V8.500l2.500-2 2.500 2v5zM9 13.500v-3.500l2.500-1.750 2.500 1.750v3.500zM4.500 6.500v-4M3.250 3.750h2.500', hall: { form: 'leper', name: 'Лепрозорий' } },
+  ['halls', tr('Buildings##tools'), tr('Buildings##tools'), 'house', [
+    tool('hall', tr('Building'), tr('A palace, a town hall, an inn or an own model. Houses and roads go around it')),
+    { key: 'monastery', kind: 'hall', name: tr('Monastery'), title: tr('A church, a cloister, a garden and a wall. It can stand outside the town, a road finds its gate'), icon: 'M1.500 13.500V7.500l3-2.500 3 2.500v1.500h7v4.500zM4.500 5V1.500M3 3h3M10 13.500v-2.250h2v2.250', hall: { form: 'abbey', name: tr('Monastery') } },
+    { key: 'barracks', kind: 'hall', name: tr('Barracks'), title: tr('Three long blocks around a parade yard and a gate with a tower. Takes 34 by 34 m, a road finds the gate'), icon: 'M1.500 13.500V4.500h3v6h7v-6h3v9zM8 8.500V1.500l3 1.250-3 1.250', hall: { form: 'barracks', name: tr('Barracks') } },
+    { key: 'arsenal', kind: 'hall', name: tr('Arsenal'), title: tr('A long armoury with large gates and cannons in front'), icon: 'M2 9.500l9.500-4 1 2.250-9.500 4zM6 13.500a2 2 0 1 0 0-4a2 2 0 0 0 0 4M12 13h.01M13.500 13h.01M12.750 11.700h.01', hall: { form: 'arsenal', name: tr('Arsenal') } },
+    tool('keep', tr('Castle'), tr('One per city')),
+    { key: 'leper', kind: 'hall', name: tr('Leper house'), title: tr('A chapel and huts behind a fence, with a bell at the gate. It belongs outside the town by a road'), icon: 'M2 13.500V8.500l2.500-2 2.500 2v5zM9 13.500v-3.500l2.500-1.750 2.500 1.750v3.500zM4.500 6.500v-4M3.250 3.750h2.500', hall: { form: 'leper', name: tr('Leper house') } },
   ]],
-  ['trade', 'Торговля', 'Торговля и ремесло', 'scales', [
-    { key: 'market-hall', kind: 'hall', name: 'Крытый рынок', title: 'Навес на столбах или зал на арках с прилавками, внутрь можно войти. Лучше всего рядом с площадью', icon: 'M1.500 7L8 2.500 14.500 7zM3 7v6.500M6.350 7v6.500M9.650 7v6.500M13 7v6.500M1.500 13.500h13', hall: { form: 'market', name: 'Крытый рынок' } },
-    { key: 'guild', kind: 'hall', name: 'Дом гильдии', title: 'Высокий дом со ступенчатым фронтоном и гербом ремесла над дверью', icon: 'M3 13.500V7h1.500V5H6V3.250h1.250V2h1.500v1.250H10V5h1.500v2H13v6.500zM6.500 13.500V10.500h3v3M8 6.500v1.500', hall: { form: 'guild', name: 'Дом гильдии' } },
-    { key: 'customs', kind: 'hall', name: 'Таможня', title: 'Дом с башней и большими весами перед входом. Место ей у гавани или у ворот', icon: 'M2 13.500V3h1.250v1h1.250V3h1.250v10.500M5.750 7H14v6.500H2M8 13.500v-3.250h3v3.250', hall: { form: 'customs', name: 'Таможня' } },
-    { key: 'granary', kind: 'hall', name: 'Зернохранилище', title: 'Высокий склад с люками и подъёмной балкой', icon: 'M3 13.500V6l5-4 5 4v7.500zM6.500 13.500v-3h3v3M7 7.500h2M8 2v3', hall: { form: 'granary', name: 'Зернохранилище' } },
-    tool('mill', 'Мельница', 'Водяная мельница с колесом. Найдёт ближайший берег реки или канала, дорога придёт сама'),
-    tool('quarry', 'Каменоломня', 'Карьер уступами, кран и двор каменотёсов. Нужны 78 на 62 м за городом, лучше на склоне; дорога придёт сама'),
+  ['trade', tr('Trade'), tr('Trade and crafts'), 'scales', [
+    { key: 'market-hall', kind: 'hall', name: tr('Covered market'), title: tr('A roof on posts or a hall on arches with stalls, you can walk in. Best next to a square'), icon: 'M1.500 7L8 2.500 14.500 7zM3 7v6.500M6.350 7v6.500M9.650 7v6.500M13 7v6.500M1.500 13.500h13', hall: { form: 'market', name: tr('Covered market') } },
+    { key: 'guild', kind: 'hall', name: tr('Guild hall'), title: tr('A tall house with a stepped gable and the sign of the craft over the door'), icon: 'M3 13.500V7h1.500V5H6V3.250h1.250V2h1.500v1.250H10V5h1.500v2H13v6.500zM6.500 13.500V10.500h3v3M8 6.500v1.500', hall: { form: 'guild', name: tr('Guild hall') } },
+    { key: 'customs', kind: 'hall', name: tr('Customs house'), title: tr('A house with a tower and large scales at the door. Best by the harbour or at a gate'), icon: 'M2 13.500V3h1.250v1h1.250V3h1.250v10.500M5.750 7H14v6.500H2M8 13.500v-3.250h3v3.250', hall: { form: 'customs', name: tr('Customs house') } },
+    { key: 'granary', kind: 'hall', name: tr('Granary'), title: tr('A tall store with hatches and a hoisting beam'), icon: 'M3 13.500V6l5-4 5 4v7.500zM6.500 13.500v-3h3v3M7 7.500h2M8 2v3', hall: { form: 'granary', name: tr('Granary') } },
+    tool('mill', tr('Mill'), tr('A water mill with a wheel. It finds the nearest bank of a river or canal, a road comes to it')),
+    tool('quarry', tr('Quarry'), tr('A stepped pit, a crane and a stonecutters’ yard. Needs 78 by 62 m outside the city, best on a slope; a road comes to it')),
   ]],
-  ['port', 'Порт', 'Порт и берег', 'anchor', [
-    tool('quay', 'Гавань', 'Причалы и дорога к ним, на берегу'),
-    tool('wharf', 'Причалы', 'Проведите линию вдоль берега: малые причалы с лодками встанут по ней сами'),
-    tool('embankment', 'Набережная', 'Проведите линию вдоль берега: встанет каменная стенка с мощёным ходом и лестницами к воде'),
-    tool('dock', 'Верфь', 'Стапель с судном в лесах. Найдёт ближайший ровный берег, дорога придёт сама'),
-    tool('mole', 'Волнолом', 'Каменная насыпь в воде с маяком на конце. От берега по ней можно пройти'),
-    tool('ferry', 'Паром', 'Две точки на разных берегах. К обеим пристаням придут дороги'),
-    tool('fort', 'Форт', 'Круглый форт с пушками, на берегу или в воде'),
-    tool('chain', 'Цепь', 'Две точки по сторонам входа в гавань. На концах встанут башни'),
+  ['port', tr('Port'), tr('Port and shore'), 'anchor', [
+    tool('quay', tr('Harbour'), tr('Jetties and a road to them, on the shore')),
+    tool('wharf', tr('Jetties'), tr('Draw a line along the shore: small jetties with boats line up on it')),
+    tool('embankment', tr('Quay'), tr('Draw a line along the shore: it becomes a stone wall with a paved walk and steps to the water')),
+    tool('dock', tr('Shipyard'), tr('A slipway with a ship in scaffolding. It finds the nearest level shore, a road comes to it')),
+    tool('mole', tr('Breakwater'), tr('A stone bank in the water with a lighthouse at the end. You can walk along it from the shore')),
+    tool('ferry', tr('Ferry'), tr('Two points on different banks. Roads come to both landings')),
+    tool('fort', tr('Fort'), tr('A round fort with cannons, on the shore or in the water')),
+    tool('chain', tr('Chain'), tr('Two points on the sides of the harbour entrance. Towers are built at the ends')),
   ]],
-  ['water', 'Вода', 'Вода и мосты', 'water', [
-    tool('river', 'Река', 'Русло по нескольким точкам'),
-    tool('canal', 'Канал', 'Идёт сквозь город: набережные и мосты встанут сами'),
-    tool('pond', 'Пруд', 'Вода внутри города, по нескольким точкам. Дороги её огибают'),
-    tool('isle', 'Остров', 'В море или посреди реки'),
-    tool('bridge', 'Мост', 'Поперёк реки или пролива у острова, дороги придут к нему сами'),
+  ['water', tr('Water'), tr('Water and bridges'), 'water', [
+    tool('river', tr('River'), tr('A river bed through several points')),
+    tool('canal', tr('Canal'), tr('Runs through the city: embankments and bridges are set along it')),
+    tool('pond', tr('Pond'), tr('Water inside the city, through several points. Roads go around it')),
+    tool('isle', tr('Island'), tr('In the sea or in the middle of a river')),
+    tool('bridge', tr('Bridge'), tr('Across a river or a strait by an island, roads come to it')),
   ]],
-  ['land', 'Природа', 'Рельеф и зелень', 'hill', [
-    tool('hill', 'Холм', 'Высота, которую обходят стены и дороги'),
-    tool('green', 'Парк', 'Парк, луг или кладбище любой формы, по нескольким точкам. Дома его обходят'),
-    tool('marsh', 'Болото', 'Топкая земля вокруг города, по нескольким точкам. Обводить можно грубо: город останется сухим, а дорога пройдёт по дамбе'),
+  ['land', tr('Nature'), tr('Terrain and greenery'), 'hill', [
+    tool('hill', tr('Hill'), tr('High ground that walls and roads go around')),
+    tool('green', tr('Park'), tr('A park, a meadow or a graveyard of any shape, through several points. Houses keep out of it')),
+    tool('marsh', tr('Marsh'), tr('Boggy land around the city, through several points. A rough outline will do: the city stays dry and the road crosses on a causeway')),
   ]],
 ]
 /** What is drawn point by point, in the forms its messages need. */
 export const DRAWN: Partial<Record<PlaceKind, { of: string; what: string; to: string; course: string }>> = {
-  river: { of: 'реки', what: 'реку', to: 'Реке', course: 'русло' }, canal: { of: 'канала', what: 'канал', to: 'Каналу', course: 'канал' }, street: { of: 'улицы', what: 'улицу', to: 'Улице', course: 'улицу' },
-  avenue: { of: 'улицы', what: 'главную улицу', to: 'Улице', course: 'улицу' }, outline: { of: 'границы', what: 'границу', to: 'Границе', course: 'границу' },
-  square: { of: 'площади', what: 'площадь', to: 'Площади', course: 'площадь' },
-  green: { of: 'парка', what: 'парк', to: 'Парку', course: 'парк' }, pond: { of: 'пруда', what: 'пруд', to: 'Пруду', course: 'пруд' }, marsh: { of: 'болота', what: 'болото', to: 'Болоту', course: 'болото' },
-  wharf: { of: 'берега', what: 'причалы', to: 'Причалам', course: 'берег' }, mole: { of: 'волнолома', what: 'волнолом', to: 'Волнолому', course: 'волнолом' }, ferry: { of: 'парома', what: 'паром', to: 'Парому', course: 'путь парома' },
-  embankment: { of: 'берега', what: 'набережную', to: 'Набережной', course: 'берег' }, chain: { of: 'цепи', what: 'цепь', to: 'Цепи', course: 'путь цепи' },
+  river: { of: tr('of the river##points'), what: tr('the river##bend'), to: tr('A river needs##points'), course: tr('the river bed##draw') }, canal: { of: tr('of the canal##points'), what: tr('the canal##bend'), to: tr('A canal needs##points'), course: tr('the canal##draw') }, street: { of: tr('of the street##points'), what: tr('the street##bend'), to: tr('A street needs##points'), course: tr('the street##draw') },
+  avenue: { of: tr('of the street##main, points'), what: tr('the main street##bend'), to: tr('A main street needs##points'), course: tr('the main street##draw') }, outline: { of: tr('of the border##points'), what: tr('the border##bend'), to: tr('A border needs##points'), course: tr('the border##draw') },
+  square: { of: tr('of the square##points'), what: tr('the square##bend'), to: tr('A square needs##points'), course: tr('the square##draw') },
+  green: { of: tr('of the park##points'), what: tr('the park##bend'), to: tr('A park needs##points'), course: tr('the park##draw') }, pond: { of: tr('of the pond##points'), what: tr('the pond##bend'), to: tr('A pond needs##points'), course: tr('the pond##draw') }, marsh: { of: tr('of the marsh##points'), what: tr('the marsh##bend'), to: tr('A marsh needs##points'), course: tr('the marsh##draw') },
+  wharf: { of: tr('of the shore##points'), what: tr('the jetties##bend'), to: tr('Jetties need##points'), course: tr('the shore##draw') }, mole: { of: tr('of the breakwater##points'), what: tr('the breakwater##bend'), to: tr('A breakwater needs##points'), course: tr('the breakwater##draw') }, ferry: { of: tr('of the ferry##points'), what: tr('the ferry##bend'), to: tr('A ferry needs##points'), course: tr('the ferry route##draw') },
+  embankment: { of: tr('of the shore##quay, points'), what: tr('the quay##bend'), to: tr('A quay needs##points'), course: tr('the shore##quay, draw') }, chain: { of: tr('of the chain##points'), what: tr('the chain##bend'), to: tr('A chain needs##points'), course: tr('the line of the chain##draw') },
 }

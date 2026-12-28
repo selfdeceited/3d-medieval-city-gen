@@ -1,4 +1,6 @@
-export const GRADES = [['natural', 'Естественный'], ['warm', 'Тёплый'], ['cold', 'Холодный'], ['film', 'Киношный'], ['ink', 'Старая гравюра'], ['paper', 'Бумага']] as const
+import { tr } from '../core/lang.ts'
+
+export const GRADES = [['natural', tr('Natural')], ['warm', tr('Warm')], ['cold', tr('Cool')], ['film', tr('Cinematic')], ['ink', tr('Old engraving')], ['paper', tr('Paper')]] as const
 export type Grade = (typeof GRADES)[number][0]
 
 /** The filter over the whole picture. */
@@ -36,9 +38,9 @@ export interface Graphics extends Look {
   sharp: boolean
 }
 export const LEVELS = [
-  { id: 'simple', title: 'Простая', hint: 'Без движения, для слабых компьютеров', graphics: { motion: false, clouds: false, corners: false, glow: false, mirror: false, shadows: '2048', sharp: false } },
-  { id: 'normal', title: 'Обычная', hint: 'Движение воды, ветер, облака', graphics: { motion: true, clouds: true, corners: false, glow: false, mirror: false, shadows: '4096', sharp: true } },
-  { id: 'high', title: 'Повышенная', hint: 'Ещё тени в углах, сияние, отражения и чёткие тени. Нужна хорошая видеокарта', graphics: { motion: true, clouds: true, corners: true, glow: true, mirror: true, shadows: '8192', sharp: true } },
+  { id: 'simple', title: tr('Simple'), hint: tr('No motion, for weak computers'), graphics: { motion: false, clouds: false, corners: false, glow: false, mirror: false, shadows: '2048', sharp: false } },
+  { id: 'normal', title: tr('Normal'), hint: tr('Moving water, wind, clouds'), graphics: { motion: true, clouds: true, corners: false, glow: false, mirror: false, shadows: '4096', sharp: true } },
+  { id: 'high', title: tr('High##graphics'), hint: tr('Plus corner shadows, glow, reflections and sharp shadows. Needs a good graphics card'), graphics: { motion: true, clouds: true, corners: true, glow: true, mirror: true, shadows: '8192', sharp: true } },
 ] as const satisfies readonly { id: string; title: string; hint: string; graphics: Omit<Graphics, keyof Look> }[]
 
 const KEY = 'city-upscale-3d graphics'

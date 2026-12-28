@@ -38,8 +38,8 @@ describe('centres', () => {
   })
   it('are exactly those of the brief', () => {
     const p = make({ site: 'ford', epochs: 3, nuclei: [{ kind: 'market' }, { kind: 'abbey', name: 'Скит', side: 'n' }, { kind: 'planned', stage: 3 }, { kind: 'harbour' }], harbour: false })
-    expect(p.nuclei.map(n => [n.name, n.stage])).toEqual([['Торг', 1], ['Скит', 1], ['Новый город по плану', 3]])
-    expect(p.issues).toEqual([{ what: 'harbour', hard: true, reason: 'у города нет гавани.' }])
+    expect(p.nuclei.map(n => [n.name, n.stage])).toEqual([['Marketplace', 1], ['Скит', 1], ['Planned new town', 3]])
+    expect(p.issues).toEqual([{ what: 'harbour', hard: true, reason: 'the city has no harbour.' }])
     expect(make({ site: 'plain', centres: 1 }).nuclei).toHaveLength(1)
     expect(make({ site: 'plain', centres: 4, epochs: 3 }).nuclei).toHaveLength(4)
     expect(() => readBrief({ nuclei: [{ kind: 'abbey' }] })).toThrow(/nuclei\[0\].*market/)

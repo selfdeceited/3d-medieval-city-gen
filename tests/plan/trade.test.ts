@@ -39,7 +39,7 @@ describe('a trading town on a river', () => {
   it('is the same from its draft', () => {
     const q = buildPlan(settle(p))
     expect([q.halls, q.mills, q.roads, q.districts]).toEqual([p.halls, p.mills, p.roads, p.districts])
-    expect(placesOf(p).filter(o => o.kind === 'mill').map(o => o.name)).toEqual(['Мельница 1', 'Мельница 2'])
+    expect(placesOf(p).filter(o => o.kind === 'mill').map(o => o.name)).toEqual(['Mill 1', 'Mill 2'])
   })
   it('comes to the scene with wheels in the water', () => {
     const city = interpret(parseCityText(writeMap(mapOf(p, 'Проба')), 'x'))

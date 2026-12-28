@@ -2,8 +2,9 @@ schema: spec-driven
 skillsScope: project
 
 context: |
-  Artifacts are written in Russian; keep SHALL/MUST and GIVEN/WHEN/THEN in English for the validator.
-  Code, identifiers and code comments are in English; UI text is in Russian.
+  Artifacts and documents are written in English. Changes archived before localization are in Russian and stay as they were.
+  Code, identifiers, comments and the UI texts in the code are in English; src/words holds the other eight languages
+  of the UI. A new UI text needs a translation in every dictionary, tests/core/words.test.ts names the missing ones.
   Input cities come from watabou's Medieval Fantasy City Generator (MFCG). Its source is GPL-3.0:
   never copy or port its code. Exported maps may be used freely.
   Autonomous decisions are logged in DECISIONS.md at the repository root.

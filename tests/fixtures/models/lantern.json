@@ -1,4 +1,4 @@
-{"id":"lantern-0002","title":"Фонарь на кованой дуге","sort":"thing","parts":[
+{"id":"lantern-0002","title":"Lamp on a wrought arc","sort":"thing","parts":[
 {"shape":"tube","radius":0.22,"top":0.16,"high":0.4,"sides":8,"skin":"stone"},
 {"shape":"beam","at":[0,0,0.4],"to":[0,0,2.8],"thick":0.1,"round":true,"skin":"metal"},
 {"shape":"beam","at":[0,0,2.8],"to":[0.35,0,3.1],"thick":0.08,"round":true,"skin":"metal"},

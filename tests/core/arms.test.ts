@@ -21,7 +21,7 @@ describe('arms of a town', () => {
     const a = armsFor(5, {}, { field: 'green', charge: 'ship' })
     expect([a.field, a.charge]).toEqual(['green', 'ship'])
     expect(metal(a.ink)).toBe(true)
-    expect(armsInWords(a)).toMatch(/корабль.*зелёный/)
+    expect(armsInWords(a)).toMatch(/ship.*green/)
   })
   it('take only known words from outside', () => {
     expect(cleanArms({ field: 'red', charge: '<b>', ink: 7, more: 1 })).toEqual({ field: 'red' })

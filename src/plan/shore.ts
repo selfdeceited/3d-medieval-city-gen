@@ -96,8 +96,8 @@ export function layWharves(site: Site, brief: Brief, { piers, ferries, bridges, 
 /** Everything wrong with the shore, in plain words. */
 export function shoreFaults(site: Site, wharves: readonly (readonly Pier[])[], moles: readonly Mole[]): string[] {
   const out: string[] = [], all = wharves.flat(), high = (p: Pt) => site.grid.read(site.height, p)
-  if (all.some(([a, b]) => high(a) < 0 || high(b) >= 0)) out.push('Причал не от берега в воду')
-  if (all.some((a, i) => all.slice(i + 1).some(b => dist(a[0], b[0]) < 90 && walkLine(a, 3).some(p => lineDistance(p, b) < 6)))) out.push('Причалы мешают друг другу')
-  for (const m of moles) { const pts = walkLine(m.line, 3); if (lengthOf(m.line) < 12 || pts.filter(p => shoreGap(site, p) < 0).length < 0.5 * pts.length) out.push('Волнолом на суше') }
+  if (all.some(([a, b]) => high(a) < 0 || high(b) >= 0)) out.push('Jetty not from the shore into the water')
+  if (all.some((a, i) => all.slice(i + 1).some(b => dist(a[0], b[0]) < 90 && walkLine(a, 3).some(p => lineDistance(p, b) < 6)))) out.push('Jetties in each other’s way')
+  for (const m of moles) { const pts = walkLine(m.line, 3); if (lengthOf(m.line) < 12 || pts.filter(p => shoreGap(site, p) < 0).length < 0.5 * pts.length) out.push('Breakwater on land') }
   return out
 }

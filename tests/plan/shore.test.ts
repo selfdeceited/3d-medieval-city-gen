@@ -74,7 +74,7 @@ describe('a breakwater', () => {
 })
 
 describe('a ferry', () => {
-  const nuclei = [{ kind: 'market' }, { kind: 'colony', name: 'Заречье', at: [40, 460], across: true }]
+  const nuclei = [{ kind: 'market' }, { kind: 'colony', name: 'Overriver', at: [40, 460], across: true }]
   it('goes where it is drawn, with roads to both ends', () => {
     const p = buildPlan(brief(strait, { bridges: [], ferries: [ferry], nuclei }))
     sound(p)
@@ -109,7 +109,7 @@ describe('the shore as a whole', () => {
   })
   it('is drawn, changed and removed', () => {
     const bare = buildPlan(brief(strait)), one = applyEdit(applyEdit(applyEdit(bare, { do: 'add', kind: 'wharf', line: [[-200, 140], [0, 140]] }), { do: 'add', kind: 'mole', line: mole.slice(0, 2) }), { do: 'add', kind: 'ferry', line: ferry })
-    expect(placesOf(one).filter(o => ['wharf', 'mole', 'ferry'].includes(o.kind)).map(o => [o.key, o.name])).toEqual([['wharf:0', 'Причалы'], ['mole:0', 'Волнолом'], ['ferry:0', 'Паром']])
+    expect(placesOf(one).filter(o => ['wharf', 'mole', 'ferry'].includes(o.kind)).map(o => [o.key, o.name])).toEqual([['wharf:0', 'Jetties'], ['mole:0', 'Breakwater'], ['ferry:0', 'Ferry']])
     expect(applyEdit(one, { do: 'set', key: 'mole:0', to: { width: 12 } }).moles[0]!.width).toBe(12)
     const moved = applyEdit(one, { do: 'move', key: 'ferry:0:1', at: [120, 310] })
     expect(dist(moved.ferries[0]!.line[1]!, [120, 310])).toBeLessThan(15)

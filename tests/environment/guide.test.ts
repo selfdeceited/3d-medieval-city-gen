@@ -56,14 +56,14 @@ it('names gates by the side of the world and never twice', () => {
   for (const n of ['lowfair', 'blackgrove', 'ashhill']) { const names = gateNames(city(n)).map(g => g.title); expect(new Set(names).size).toBe(names.length) }
   const gate = (x: number, y: number) => ({ pos: [x, y] as Pt, dir: [1, 0] as Pt, jambs: [[0, 0], [0, 0]] as [Pt, Pt], roadWidth: 8 })
   const named = gateNames({ centre: [0, 0], circuits: [{ role: 'city', width: 3, spans: [], towers: [], gates: [gate(100, 5), gate(80, 60), gate(0, 100)] }] })
-  expect(named.map(g => g.title).sort()).toEqual(['Восточные ворота', 'Северные ворота', 'Северо-восточные ворота'])
+  expect(named.map(g => g.title).sort()).toEqual(['East Gate', 'North Gate', 'North-east Gate'])
 })
 
 it('sends people to a house that became a hospital', () => {
-  const { c, built, guide } = of('lowfair'), old = guide.goals.find(g => g.title === 'Больница')?.at.length ?? 0, id = c.houses.find(h => built.kinds[h.id] === 'house')!.id, kinds = built.kinds.slice()
+  const { c, built, guide } = of('lowfair'), old = guide.goals.find(g => g.title === 'Hospital')?.at.length ?? 0, id = c.houses.find(h => built.kinds[h.id] === 'house')!.id, kinds = built.kinds.slice()
   kinds[id] = 'hospital'
   guide.aim(kinds)
-  expect(guide.goals.find(g => g.title === 'Больница')!.at.length).toBe(old + 1)
-  expect(guide.way(c.houses[id]!.centre, 'Больница')!.metres).toBeLessThan(15)
+  expect(guide.goals.find(g => g.title === 'Hospital')!.at.length).toBe(old + 1)
+  expect(guide.way(c.houses[id]!.centre, 'Hospital')!.metres).toBeLessThan(15)
   guide.aim(built.kinds)
 })

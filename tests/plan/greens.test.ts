@@ -70,7 +70,7 @@ describe('changing greens and ponds by hand', () => {
   const p = buildPlan(brief(some))
   it('names them', () => {
     const named = placesOf(p).filter(o => o.kind === 'green' || o.kind === 'pond').map(o => [o.key, o.name])
-    expect(named).toEqual([['green:0', 'Сад у пруда'], ['green:1', 'Кладбище 2'], ['green:2', 'Луг 3'], ['pond:0', 'Пруд 1'], ['pond:1', 'Пруд 2']])
+    expect(named).toEqual([['green:0', 'Сад у пруда'], ['green:1', 'Graveyard 2'], ['green:2', 'Meadow 3'], ['pond:0', 'Pond 1'], ['pond:1', 'Pond 2']])
   })
   it('adds, changes and removes them', () => {
     const drawn = applyEdit(p, { do: 'add', kind: 'green', line: box(60, 160, 30, 30), green: { kind: 'cemetery', name: 'Старое' } })

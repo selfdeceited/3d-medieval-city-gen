@@ -1,3 +1,4 @@
+import { tr } from '../../core/lang.ts'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { Marks } from '../marks.ts'
 import { Button, cx, Icon } from '../ui/controls.tsx'
@@ -26,7 +27,7 @@ const Words = ({ text }: { text: string }) => text.split(/\n{2,}/).filter(t => t
   return <p key={i}>{lines.map((l, k) => <Fragment key={k}>{k > 0 && <br />}{inline(l)}</Fragment>)}</p>
 })
 
-const STATES = { run: ['', 'выполняется', 'size-2.75 animate-spin rounded-full border-2 border-line border-t-accent motion-reduce:animate-none'], ok: ['✓', 'готово', 'text-accent'], bad: ['✕', 'не вышло', 'text-bad'], cut: ['–', 'остановлено', ''] } as const
+const STATES = { run: ['', tr('running'), 'size-2.75 animate-spin rounded-full border-2 border-line border-t-accent motion-reduce:animate-none'], ok: ['✓', tr('done'), 'text-accent'], bad: ['✕', tr('failed'), 'text-bad'], cut: ['–', tr('stopped'), ''] } as const
 /** One command of Claude: a line that opens to what was sent and what came back. */
 function CallLine({ call: { name, title, brief, args, ok, result }, live }: { call: Call; live: boolean }) {
   const now = ok === undefined ? (live ? 'run' : 'cut') : ok ? 'ok' : 'bad', [sign, words, look] = STATES[now], what = brief ? `${title}: ${brief}` : title
@@ -36,31 +37,31 @@ function CallLine({ call: { name, title, brief, args, ok, result }, live }: { ca
       <summary className="flex items-center gap-1.75 rounded-md hover:text-chalk">
         <Icon d={WRENCH} size={14} /><code className="flex-none rounded-sm bg-raised px-1.5 py-px text-xs text-chalk">{name}</code><span className="what min-w-0 truncate" title={what}>{what}</span><span role="img" aria-label={words} className={cx('state flex-none', look)}>{sign}</span>
       </summary>
-      <div className="more mt-1.5 mb-0.5 ml-5.25 grid gap-1">{args && args !== '{}' && part('Запрос', args)}{result && part('Ответ', result)}</div>
+      <div className="more mt-1.5 mb-0.5 ml-5.25 grid gap-1">{args && args !== '{}' && part(tr('Request'), args)}{result && part(tr('Answer'), result)}</div>
     </details>
   )
 }
 function Line({ s }: { s: Said }) {
   if (s.who === 'call') return <CallLine call={s.call} live={!!s.live} />
-  if (s.who === 'picture') return <div className="said claude"><img src={s.src} alt="Картинка от Claude" className="w-[min(100%,560px)] rounded-md" /></div>
+  if (s.who === 'picture') return <div className="said claude"><img src={s.src} alt={tr('Picture from Claude')} className="w-[min(100%,560px)] rounded-md" /></div>
   return <div className={cx('said grid gap-1.5 wrap-anywhere', s.who, s.who === 'me' && 'max-w-[85%] justify-self-end rounded-xl bg-raised px-3 py-1.5', s.who === 'fault' && 'text-bad')}><Words text={s.text} /></div>
 }
 
 /** What stands behind the strip, for those who have never used it. */
 function Help({ talk, above, onTake, onClose }: { talk: Talk; above: boolean; onTake: (text: string) => void; onClose: () => void }) {
-  const { help } = useStore(talk.state), grey = 'text-muted', facts = [['Карандаш', 'Рисуйте прямо поверх города. Каждая пометка получает номер, на него можно сослаться: «1 - убери эту лестницу».'], ['Скрепка', 'Картинки, тексты и ссылки, по которым нужно сделать или поправить город.'], ['Отмена', 'Напишите «отмени».']]
+  const { help } = useStore(talk.state), grey = 'text-muted', facts = [[tr('Pencil'), tr('Draw right over the city. Every mark gets a number you can refer to: “1 - remove these stairs”.')], [tr('Paperclip'), tr('Pictures, texts and links that the city should be made or changed from.')], [tr('Undo'), tr('Write “undo”.')]]
   return (
-    <section id="chat-help" aria-label="Что такое AI-помощник" hidden={!help} className={cx('chat-help grid max-h-[min(70vh,560px)] gap-2.75 overflow-auto bg-ink px-4 pt-3.5 pb-1.5 [scrollbar-width:thin]', FLOAT, above && 'absolute inset-x-0 bottom-[calc(100%+8px)] shadow-float')}>
-      <header className="flex items-center gap-2"><Icon d={ICONS.spark} solid weight={0.6} className="text-accent" /><h3 className="flex-1 font-display text-[19px]/[1.2]">AI-помощник</h3><Button size="small" onClick={onClose}>Закрыть</Button></header>
-      <p>Напишите обычными словами, что изменить в городе. Claude сделает это теми же командами, что и кнопки на странице, и ответит, что получилось.</p>
+    <section id="chat-help" aria-label={tr('What the AI assistant is')} hidden={!help} className={cx('chat-help grid max-h-[min(70vh,560px)] gap-2.75 overflow-auto bg-ink px-4 pt-3.5 pb-1.5 [scrollbar-width:thin]', FLOAT, above && 'absolute inset-x-0 bottom-[calc(100%+8px)] shadow-float')}>
+      <header className="flex items-center gap-2"><Icon d={ICONS.spark} solid weight={0.6} className="text-accent" /><h3 className="flex-1 font-display text-[19px]/[1.2]">{tr('AI assistant')}</h3><Button size="small" onClick={onClose}>{tr('Close')}</Button></header>
+      <p>{tr('Say in plain words what to change in the city. Claude does it with the same commands as the buttons on this page and tells you what came out.')}</p>
       <div className="examples flex flex-wrap gap-1.5">{talk.host.examples.map(t => <Button key={t} size="pill" onClick={() => onTake(t)}>{t}</Button>)}</div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3.5 gap-y-1.5">{facts.map(([name, text]) => <Fragment key={name}><dt className="font-semibold">{name}</dt><dd className={grey}>{text}</dd></Fragment>)}</dl>
       <details className="border-t border-line">
-        <summary className="py-2.5 font-semibold">Как это работает</summary>
+        <summary className="py-2.5 font-semibold">{tr('How it works')}</summary>
         <div className={cx('grid gap-3 pt-0.5 pb-4', grey)}>
-          <p>Сообщение уходит в Anthropic через Claude Code на этом компьютере, по вашей подписке. Вместе с ним идут сведения об открытом городе, выбранном месте и ваши пометки.</p>
-          <p>Город он меняет через MCP: это набор команд, который даёт само приложение. Каждая команда видна строкой в разговоре. К файлам на диске и другим программам доступа у него здесь нет.</p>
-          <p>Нужен установленный Claude Code. Если он ещё не вошёл в учётную запись, запустите claude в терминале и выполните /login.</p>
+          <p>{tr('The message goes to Anthropic through Claude Code on this computer, on your own subscription. It carries details of the open city, the selected place and your marks.')}</p>
+          <p>{tr('Claude changes the city through MCP, a set of commands that this app offers. Every command shows as a line in the conversation. It has no access to your files or other programs here.')}</p>
+          <p>{tr('Claude Code has to be installed. If it is not signed in yet, run claude in a terminal and type /login.')}</p>
         </div>
       </details>
     </section>
@@ -69,14 +70,14 @@ function Help({ talk, above, onTake, onClose }: { talk: Talk; above: boolean; on
 
 function PencilButton({ marks }: { marks: Marks }) {
   const { on, offered } = useStore(marks.state)
-  return <button type="button" hidden={!offered} aria-pressed={on} aria-label="Пометить на экране" title="Нарисовать пометки поверх города. Claude увидит их вместе с картинкой" onClick={() => marks.toggle()} className={cx('pencil flex-none self-stretch rounded-md border px-2.25 py-1.5', on ? 'border-pencil bg-pencil text-white' : 'border-line bg-raised text-chalk hover:border-muted')}><Icon d={PENCIL} size={19} weight={1.4} /></button>
+  return <button type="button" hidden={!offered} aria-pressed={on} aria-label={tr('Mark on screen')} title={tr('Draw marks over the city. Claude sees them together with the picture')} onClick={() => marks.toggle()} className={cx('pencil flex-none self-stretch rounded-md border px-2.25 py-1.5', on ? 'border-pencil bg-pencil text-white' : 'border-line bg-raised text-chalk hover:border-muted')}><Icon d={PENCIL} size={19} weight={1.4} /></button>
 }
 function MarksBar({ marks }: { marks: Marks }) {
   const { on, count, sent } = useStore(marks.state)
   return (
     <div className={cx('marks-bar flex flex-wrap items-center gap-x-2 gap-y-1.5 bg-ink/94 py-1.5 pr-2 pl-3.5', FLOAT)} hidden={!on && !count}>
-      <span className="min-w-50 flex-1 text-muted">{on ? (count && !sent ? `Пометок: ${count}. Напишите ниже, что с ними сделать` : marks.hint) : `Пометок: ${count}${sent ? ', Claude их видел' : ''}`}</span>
-      <Button size="small" onClick={() => marks.dropLast()}>Убрать последнюю</Button><Button size="small" onClick={() => { marks.clear(); marks.toggle(false) }}>Стереть всё</Button>{on && <Button size="small" onClick={() => marks.toggle(false)}>Готово</Button>}
+      <span className="min-w-50 flex-1 text-muted">{on ? (count && !sent ? tr('Marks: {0}. Write below what to do with them', count) : marks.hint) : tr('Marks: {0}{1}', count, sent ? tr(', seen by Claude') : '')}</span>
+      <Button size="small" onClick={() => marks.dropLast()}>{tr('Remove last')}</Button><Button size="small" onClick={() => { marks.clear(); marks.toggle(false) }}>{tr('Clear all')}</Button>{on && <Button size="small" onClick={() => marks.toggle(false)}>{tr('Done')}</Button>}
     </div>
   )
 }
@@ -92,23 +93,23 @@ export function Chat({ talk, above = false }: { talk: Talk; above?: boolean }) {
     <>
       <Help talk={talk} above={above} onTake={t => { talk.explain(false); setText(t); field.current!.focus() }} onClose={() => { talk.explain(false); badge.current!.focus() }} />
       <div className={cx('chat-box overflow-hidden bg-ink/96', FLOAT)} hidden={!open || !said.length}>
-        <div className="flex items-center gap-2 border-b border-line py-1.5 pr-2 pl-3.5 text-muted"><span className="flex-1">Claude, по вашей подписке</span><Button size="small" disabled={busy} onClick={() => { talk.renew(); field.current!.focus() }}>Новый разговор</Button><Button size="small" onClick={() => talk.open(false)}>Скрыть</Button></div>
+        <div className="flex items-center gap-2 border-b border-line py-1.5 pr-2 pl-3.5 text-muted"><span className="flex-1">{tr('Claude, on your subscription')}</span><Button size="small" disabled={busy} onClick={() => { talk.renew(); field.current!.focus() }}>{tr('New conversation')}</Button><Button size="small" onClick={() => talk.open(false)}>{tr('Hide')}</Button></div>
         <div ref={log} aria-live="polite" className="chat-log grid max-h-[min(38vh,340px)] gap-2.5 overflow-auto px-3.5 py-3 [scrollbar-width:thin]">
           {said.map((s, i) => <Line key={i} s={s} />)}
-          {thinking && <p className="step text-muted">Думаю…</p>}
+          {thinking && <p className="step text-muted">{tr('Thinking…')}</p>}
         </div>
       </div>
       <MarksBar marks={marks} />
       <AttachBar sources={talk.sources} />
       <form className={cx('chat-line flex items-end gap-2 bg-ink/94 p-2', FLOAT)} onSubmit={e => { e.preventDefault(); if (busy) talk.stop(); else send() }}>
-        <Button ref={badge} look="spark" size="square" aria-expanded={help} aria-controls="chat-help" title="AI-помощник: что это и как работает" className="ai flex items-center gap-1.25 self-stretch font-semibold" onClick={() => talk.explain(!help)}><Icon d={ICONS.spark} solid weight={0.6} />AI</Button>
+        <Button ref={badge} look="spark" size="square" aria-expanded={help} aria-controls="chat-help" title={tr('AI assistant: what it is and how it works')} className="ai flex items-center gap-1.25 self-stretch font-semibold" onClick={() => talk.explain(!help)}><Icon d={ICONS.spark} solid weight={0.6} />AI</Button>
         <PencilButton marks={marks} />
         <AttachButton sources={talk.sources} />
-        <textarea ref={field} rows={1} maxLength={4000} placeholder="Что изменить?" aria-label="Что изменить в городе" value={text} onChange={e => setText(e.target.value)}
+        <textarea ref={field} rows={1} maxLength={4000} placeholder={tr('What to change?')} aria-label={tr('What to change in the city')} value={text} onChange={e => setText(e.target.value)}
           onPaste={e => { if (talk.sources.paste(e.clipboardData)) e.preventDefault() }} onFocus={() => { talk.explain(false); talk.open(true) }}
           onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (!busy) send() } }}
           className="max-h-35 min-w-0 flex-1 resize-none rounded-md border border-line bg-well px-2.5 py-1.75 text-chalk [scrollbar-width:thin]" />
-        <Button type="submit" look={busy ? 'plain' : 'primary'} size="square" title={busy ? 'Остановить Claude' : 'Отправить'} aria-label={busy ? undefined : 'Отправить'} className="self-stretch">{busy ? 'Стоп' : <Icon d={ICONS.send} size={17} weight={1.8} />}</Button>
+        <Button type="submit" look={busy ? 'plain' : 'primary'} size="square" title={busy ? tr('Stop Claude') : tr('Send')} aria-label={busy ? undefined : tr('Send')} className="self-stretch">{busy ? tr('Stop') : <Icon d={ICONS.send} size={17} weight={1.8} />}</Button>
       </form>
     </>
   )

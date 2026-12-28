@@ -1,3 +1,4 @@
+import { tr } from '../core/lang.ts'
 import { buildCity, groupsOf, patchCity, type Built } from '../build/index.ts'
 import { barriersOf } from '../build/barriers.ts'
 import { doorEdge } from '../build/buildings/house.ts'
@@ -41,7 +42,7 @@ self.onmessage = async (e: MessageEvent<Request>) => {
     else await build(m)
   } catch (error) {
     if (!(error instanceof CityFormatError)) console.error(error)
-    if (m.type !== 'helpers') send({ type: 'failed', id: m.id, message: error instanceof CityFormatError ? error.message : `Не удалось построить город: ${(error as Error).message}` })
+    if (m.type !== 'helpers') send({ type: 'failed', id: m.id, message: error instanceof CityFormatError ? error.message : tr('The city could not be built: {0}', (error as Error).message) })
   }
 }
 
@@ -92,7 +93,7 @@ function ship(parts: MeshPart[]): Transferable[] {
 }
 
 async function build(m: Extract<Request, { type: 'build' }>): Promise<void> {
-  if (!current) throw new Error('город ещё не загружен')
+  if (!current) throw new Error(tr('the city is not loaded yet'))
   // Another city may be loaded while this one waits for its masks.
   const start = performance.now(), mine = current
   await buildModels(m, mine)

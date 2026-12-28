@@ -7,7 +7,7 @@ import { buildPlan } from '../../src/plan/plan.ts'
 const start = buildPlan(readBrief({ site: 'plain', seed: 4, population: 3000 })), [x, y] = start.anchors.market
 const near = (dx: number, dy: number): [number, number] => [Math.round(x + dx), Math.round(y + dy)]
 const simple: Edit[] = [
-  { do: 'add', kind: 'hall', at: near(110, 40), hall: { size: [20, 26], turn: 0.2, name: 'Ратуша' } },
+  { do: 'add', kind: 'hall', at: near(110, 40), hall: { size: [20, 26], turn: 0.2, name: 'Town hall' } },
   { do: 'add', kind: 'green', line: [near(-160, 20), near(-90, 20), near(-90, 90), near(-160, 90)] },
   { do: 'add', kind: 'hall', at: near(-60, -120), hall: { size: [18, 24], turn: 0 } },
   { do: 'set', key: 'hall:0', to: { size: [24, 30] } },

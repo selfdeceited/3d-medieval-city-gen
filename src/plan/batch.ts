@@ -18,8 +18,8 @@ export class BatchError extends EditError {
 export function pointOf(p: Plan, w: Where): Pt {
   if (!('from' in w)) return w
   const base = w.from.startsWith('district:') ? p.districts.filter(d => `district:${d.id}` === w.from).map(d => heartOf(d.shape))[0] : placesOf(p).find(o => o.key === w.from)?.at
-  if (!base) throw new EditError(`Места «${w.from}» нет.`)
-  if (!w.side !== !w.metres) throw new EditError('Сторона side и расстояние metres нужны вместе.')
+  if (!base) throw new EditError(`There is no place “${w.from}”.`)
+  if (!w.side !== !w.metres) throw new EditError('side and metres are needed together.')
   const a = w.side ? sideAngle(w.side) : 0, l = w.metres ?? 0
   return [Math.round((base[0] + Math.cos(a) * l) * 10) / 10, Math.round((base[1] + Math.sin(a) * l) * 10) / 10]
 }

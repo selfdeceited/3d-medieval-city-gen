@@ -1,22 +1,17 @@
+import { tr } from './lang.ts'
 import { Rng } from './random.ts'
 
-/** What a place offers to call a town by, with the gender of the word. */
-const PLACES: Record<string, readonly (readonly [word: string, gender: 'm' | 'f'])[]> = {
-  plain: [['Крест', 'm'], ['Стан', 'm'], ['Поле', 'f'], ['Дол', 'm']], ford: [['Брод', 'm'], ['Мост', 'm'], ['Переправа', 'f']], bay: [['Гавань', 'f'], ['Бухта', 'f'], ['Порт', 'm']], mouth: [['Устье', 'f'], ['Порт', 'm'], ['Гавань', 'f']],
-  cape: [['Мыс', 'm'], ['Утёс', 'm'], ['Маяк', 'm']], straits: [['Пролив', 'm'], ['Порт', 'm'], ['Гавань', 'f']], hill: [['Холм', 'm'], ['Гора', 'f'], ['Град', 'm']], ridges: [['Гребень', 'm'], ['Гора', 'f'], ['Град', 'm']],
-  twin: [['Мост', 'm'], ['Берег', 'm'], ['Переправа', 'f']], gorge: [['Ключ', 'm'], ['Источник', 'm'], ['Гора', 'f']], loop: [['Излучина', 'f'], ['Лука', 'f'], ['Берег', 'm']], fork: [['Стрелка', 'f'], ['Коса', 'f'], ['Берег', 'm']],
-  bowl: [['Дол', 'm'], ['Долина', 'f'], ['Ручей', 'm']], isle: [['Остров', 'm'], ['Гавань', 'f'], ['Порт', 'm']], ait: [['Остров', 'm'], ['Мост', 'm'], ['Берег', 'm']],
+/** What a place offers to call a town by. A dictionary adds the gender to the word, `Крест|m`, and gives the first part in as many forms: masculine, feminine, neuter. */
+const PLACES: Record<string, readonly string[]> = {
+  plain: ['Cross', 'Stead', 'Field', 'Dale'], ford: ['Ford', 'Bridge', 'Crossing'], bay: ['Haven', 'Bay', 'Port'], mouth: ['Mouth', 'Port', 'Haven'],
+  cape: ['Cape', 'Cliff', 'Beacon'], straits: ['Strait', 'Port', 'Haven'], hill: ['Hill', 'Mount', 'Burgh'], ridges: ['Ridge', 'Mount', 'Burgh'],
+  twin: ['Bridge', 'Bank', 'Crossing'], gorge: ['Spring', 'Wells', 'Mount'], loop: ['Bend', 'Bight', 'Bank'], fork: ['Fork', 'Spit', 'Bank'],
+  bowl: ['Dale', 'Vale', 'Brook'], isle: ['Isle', 'Haven', 'Port'], ait: ['Isle', 'Bridge', 'Bank'],
 }
-/** «Устье» and «Поле» take the third form. */
-const NEUTER = new Set(['Устье', 'Поле'])
-const KINDS: readonly (readonly [m: string, f: string, n: string])[] = [
-  ['Белый', 'Белая', 'Белое'], ['Старый', 'Старая', 'Старое'], ['Красный', 'Красная', 'Красное'], ['Тихий', 'Тихая', 'Тихое'], ['Волчий', 'Волчья', 'Волчье'], ['Королевский', 'Королевская', 'Королевское'], ['Каменный', 'Каменная', 'Каменное'],
-  ['Дальний', 'Дальняя', 'Дальнее'], ['Серебряный', 'Серебряная', 'Серебряное'], ['Чёрный', 'Чёрная', 'Чёрное'], ['Медвежий', 'Медвежья', 'Медвежье'], ['Ясный', 'Ясная', 'Ясное'], ['Вороний', 'Воронья', 'Воронье'], ['Золотой', 'Золотая', 'Золотое'],
-  ['Туманный', 'Туманная', 'Туманное'], ['Соколиный', 'Соколиная', 'Соколиное'], ['Дубовый', 'Дубовая', 'Дубовое'], ['Северный', 'Северная', 'Северное'], ['Княжий', 'Княжья', 'Княжье'], ['Вольный', 'Вольная', 'Вольное'],
-]
+const KINDS = ['White', 'Old', 'Red', 'Quiet', 'Wolf', 'King’s', 'Stone', 'Far', 'Silver', 'Black', 'Bear', 'Bright', 'Raven', 'Golden', 'Misty', 'Falcon', 'Oak', 'North', 'Prince’s', 'Free'] as const
 
 /** A name for a town that nobody named: the same for the same place and number. */
 export function townName(site: string, seed: number): string {
-  const r = new Rng(seed, 911, site.length * 31 + site.charCodeAt(0)), [word, gender] = r.pick(PLACES[site] ?? PLACES.plain!), [m, f, n] = r.pick(KINDS)
-  return `${NEUTER.has(word) ? n : gender === 'f' ? f : m} ${word}`
+  const r = new Rng(seed, 911, site.length * 31 + site.charCodeAt(0)), [word = '', gender = 'm'] = tr(`${r.pick(PLACES[site] ?? PLACES.plain!)}##town`).split('|'), [m = '', f = m, n = m] = tr(`${r.pick(KINDS)}##town name`).split('|')
+  return tr('{0} {1}##name of a town', gender === 'n' ? n : gender === 'f' ? f : m, word)
 }

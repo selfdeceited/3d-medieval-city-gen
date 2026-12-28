@@ -1,3 +1,4 @@
+import { tr } from '../../core/lang.ts'
 import type { Edits } from '../../core/edits.ts'
 import { centroid, dist, type Pt } from '../../core/geom.ts'
 import { standing } from '../../core/relay.ts'
@@ -61,10 +62,10 @@ export class Handwork {
   /** The next click belongs to this tool. */
   private get aiming(): boolean { return this.mode?.do === 'move' || this.mode?.do === 'land' }
 
-  move(id: number): void { this.start({ do: 'move', id, turn: undefined }); this.say('Щёлкните, куда поставить дом. Q и E поворачивают') }
+  move(id: number): void { this.start({ do: 'move', id, turn: undefined }); this.say(tr('Click where the house should go. Q and E turn it')) }
   /** Another way to repair the land, or another size. */
   tune(part: Partial<Pick<Shown, 'how' | 'size' | 'lift'>>): void { this.state.set(part); this.preview() }
-  land(): void { this.start({ do: 'land' }); this.say('Щёлкните место, где поправить землю') }
+  land(): void { this.start({ do: 'land' }); this.say(tr('Click the ground you want to change')) }
   /** The tower that was clicked, or one that stood there. */
   find(at: Pt): { tower: Tower; gone: boolean } | null {
     const map = this.host.info()?.land, { streets, site } = this.host.edits()
@@ -76,7 +77,7 @@ export class Handwork {
     const hit = this.find(at)
     if (!hit) return
     this.start({ do: 'tower', ...hit })
-    this.say(hit.gone ? `Здесь стояла ${towerName(hit.tower)}` : capital(towerName(hit.tower)))
+    this.say(hit.gone ? tr('This was a {0}', towerName(hit.tower)) : capital(towerName(hit.tower)))
     this.host.scene.mark(circle(hit.tower.at, hit.tower.r + 0.4))
   }
   /** True when the click was for this tool. */
@@ -118,7 +119,7 @@ export class Handwork {
     const last = this.past.pop()
     if (!last) return
     this.host.put(last.before)
-    this.say('Отменено')
+    this.say(tr('Undone'))
     const m = this.mode
     this.become(m?.do === 'tower' ? { ...m, gone: !m.gone } : m)
   }
@@ -147,8 +148,8 @@ export class Handwork {
     if (m.do === 'land') { scene.mark(circle(at, this.state.now.size), 'ground'); return }
     if (m.do !== 'move') return
     const put = this.aim(m.id, at, m.turn)
-    if ('why' in put) { scene.mark(null); this.say(`Здесь дом не встаёт: ${put.why}`); return }
+    if ('why' in put) { scene.mark(null); this.say(tr('The house does not fit here: {0}', put.why)); return }
     scene.mark(put.ring)
-    this.say('Щёлкните, куда поставить дом. Q и E поворачивают')
+    this.say(tr('Click where the house should go. Q and E turn it'))
   }
 }

@@ -1,3 +1,5 @@
+import { language, tr } from '../core/lang.ts'
+import { speaking } from './words.ts'
 import { BriefError, readBrief, type Brief } from '../plan/brief.ts'
 import type { Job, MapAnswer } from './plans.worker.ts'
 
@@ -36,14 +38,14 @@ export function mapOfPlan(text: string, name: string): Making {
   let worker: Worker | null = null, stopped = false
   const make = async (): Promise<ReadyMap> => {
     let brief: Brief
-    try { brief = readBrief(JSON.parse(text)) } catch (e) { throw new Error(e instanceof BriefError ? `План из адреса не подходит. ${e.message}` : 'План в адресе записан с ошибкой.') }
-    const mark = await code(), key = JSON.stringify([mark, name, brief]), ready = mark === null ? null : await take(key)
+    try { brief = readBrief(JSON.parse(text)) } catch (e) { throw new Error(e instanceof BriefError ? tr('The plan in the address does not work. {0}', e.message) : tr('The plan in the address is broken.')) }
+    const mark = await code(), key = JSON.stringify([mark, language(), name, brief]), ready = mark === null ? null : await take(key)
     if (ready) return ready
     if (stopped) return new Promise(() => {})
-    const own = worker = new Worker(new URL('./plans.worker.ts', import.meta.url), { type: 'module' })
+    const own = worker = speaking(new Worker(new URL('./plans.start.ts', import.meta.url), { type: 'module' }))
     const map = await new Promise<ReadyMap>((ok, no) => {
       own.onmessage = (e: MessageEvent<MapAnswer>) => { own.terminate(); if ('error' in e.data) no(new Error(e.data.error)); else ok(e.data) }
-      own.onerror = e => { own.terminate(); no(new Error(`План построить не удалось: ${e.message}`)) }
+      own.onerror = e => { own.terminate(); no(new Error(tr('The plan could not be built: {0}', e.message))) }
       own.postMessage({ key: '', brief, map: name } satisfies Job)
     })
     if (mark !== null) void put(key, map)

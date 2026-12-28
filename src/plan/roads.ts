@@ -1,3 +1,4 @@
+import { tr } from '../core/lang.ts'
 import { add, cross, dist, dot, lerp, lineDistance, pointInRing, scale, segmentDistance, sub, type Pt, type Ring } from '../core/geom.ts'
 import { marketArea, rootOf, type Anchors, type Issue, type Nucleus } from './anchors.ts'
 import { nets, touch } from './avenues.ts'
@@ -60,7 +61,7 @@ class Gauge {
 /** Least-cost roads over the land. A road already there is cheaper than a new one, so roads that go the same way merge. */
 export function layRoads(site: Site, { castle, harbours, nuclei, entries, roots, links }: Anchors, fort: Ring | null, grid: { /** Radians between its axis and the shore. */ turn: number; reach: number } | null = null, wanted?: readonly Crossing[], { avenues, people, halls = [], soft = [], crossed = [], calls = [] }: { avenues: readonly Way[]; people: number; /** Buildings and ponds that roads go around. */ halls?: readonly Ring[]; /** Greens, which roads cross only to save a long way. */ soft?: Shape; /** Ferries drawn by hand. */ crossed?: readonly (readonly Pt[])[]; /** Places outside the net that a road has to reach. */ calls?: readonly Pt[] } = { avenues: [], people: 0 }): { roads: Road[]; ferries: Ferry[]; /** Parts of the town that no boat reaches. */ cut: number; issues: Issue[]; keep: Castle | null } {
   const { grid: g, height, sea, cliff, bank } = site, paved = new Uint8Array(g.size), wet = site.bank.map(d => (d < 2 ? 1 : 0)), roads: Road[] = [], ferries: Ferry[] = [], widest = Math.max(0, ...site.rivers.map(r => r.width)), ford = site.land.river === 'stream' ? 5 : 26
-  const issues: Issue[] = [], spots = wanted ? wanted.flatMap(w => { const s = spotOn(site, w.at); if (!s) issues.push({ what: 'bridge', reason: 'рядом нет ни реки, ни узкого пролива у острова.', hard: true }); return s ? [s] : [] }) : links.spots, open = site.rivers.filter(o => !shutIn(o)), shut = !open.length ? wet : wet.map((w, k) => (w && open.some(o => lineDistance(g.at(k), o.line) < o.width / 2 + 2) ? 0 : w)), gauge = wanted ? new Gauge(site, spots, shut) : null
+  const issues: Issue[] = [], spots = wanted ? wanted.flatMap(w => { const s = spotOn(site, w.at); if (!s) issues.push({ what: 'bridge', reason: tr('there is neither a river nor a narrow strait by an island nearby.'), hard: true }); return s ? [s] : [] }) : links.spots, open = site.rivers.filter(o => !shutIn(o)), shut = !open.length ? wet : wet.map((w, k) => (w && open.some(o => lineDistance(g.at(k), o.line) < o.width / 2 + 2) ? 0 : w)), gauge = wanted ? new Gauge(site, spots, shut) : null
   const straits = spots.filter(s => s.river < 0), decks = straits.length ? decksOf(site, spots) : null, aloft = (p: Pt, wide = 5) => straits.some(s => onSpot(s, p, wide, 8))
   const about = (off: number) => (p: Pt, r: Ring) => pointInRing(p, r) || lineDistance(p, r, true) < off
   const keep = fort && g.mark([fort], 14, about(14)), built = halls.length ? g.mark(halls, 7, about(7)) : null, green = soft.length ? insideOf(g, soft) : null
@@ -120,7 +121,7 @@ export function layRoads(site: Site, { castle, harbours, nuclei, entries, roots,
     for (const p of walkLine(line, g.cell * 0.5)) paved[g.near(p)] = 1
     return true
   }
-  const cutOff = (ok: boolean, what: Issue['what']) => { if (!ok && gauge) issues.push({ what, reason: 'без моста туда не добраться.', hard: true }) }
+  const cutOff = (ok: boolean, what: Issue['what']) => { if (!ok && gauge) issues.push({ what, reason: tr('it cannot be reached without a bridge.'), hard: true }) }
   const main = nuclei[0]!.at
   /** On an island the way to the boats goes through the wall, right to the water. */
   const quay = (dry: Pt, out: Pt) => { const l = roads.at(-1)?.line; if (site.isles.length && l && dist(l[0]!, dry) < 0.1) l.unshift(add(dry, scale(out, 9))) }
@@ -132,7 +133,7 @@ export function layRoads(site: Site, { castle, harbours, nuclei, entries, roots,
       const goals = [main, ...roads.flatMap(r => walkLine(r.line, 12))], from = net.n.flatMap(w => walkLine(w.line, 12)).filter(p => g.read(bank, p) > 6).map(p => ({ p, d: Math.min(...goals.map(q => dist(p, q))) })).sort((a, b) => a.d - b.d).map(o => o.p)
       // From the nearest point, or, where that one lies on a cliff, from another.
       const way = [0, 0.25, 0.5, 0.75, 0.999].some(t => { const p = from[Math.floor(t * from.length)]; return !!p && lay(p, 'link', (rootOf(site, links, roots, p) ?? nuclei[0]!).at) })
-      if (!way) { issues.push({ what: 'avenue', reason: 'одну из них не связать с рынком, она пропущена.', hard: false }); continue }
+      if (!way) { issues.push({ what: 'avenue', reason: tr('one of them cannot be linked to the market and is left out.'), hard: false }); continue }
     }
     for (const w of net.n) { roads.push({ kind: 'avenue', line: w.line, width: w.width }); for (const p of walkLine(w.line, g.cell * 0.5)) paved[g.near(p)] = 1 }
   }
@@ -152,11 +153,11 @@ export function layRoads(site: Site, { castle, harbours, nuclei, entries, roots,
   const over: (readonly (Nucleus | undefined)[])[] = []
   for (const line of crossed) {
     const f = drawnFerry(site, line), fail = (reason: string) => issues.push({ what: 'ferry', reason, hard: true })
-    if (!f) { fail('между этими точками нет свободной воды, или до берега дальше 130 м.'); continue }
+    if (!f) { fail(tr('there is no free water between these points, or the shore is more than 130 m away.')); continue }
     const ends = f.line.map((p, i) => { const dry = add(p, scale(f.ends[i]!, -16)); return { dry, root: rootOf(site, links, roots, dry), out: f.ends[i]! } })
     // Where nobody lives on the other side, the road goes on to the edge of the map.
     const reached = ends.map(({ dry, root, out }) => { const ok = lay(dry, 'harbour', (root ?? nuclei[0]!).at) || (!root && lay(dry, 'harbour', null)); if (ok) quay(dry, out); return ok })
-    if (!reached.some(Boolean)) { fail('ни к одному из берегов нет дороги.'); continue }
+    if (!reached.some(Boolean)) { fail(tr('there is no road to either bank.')); continue }
     ferries.push(f)
     over.push(ends.map(e => e.root))
   }
@@ -177,7 +178,7 @@ export function layRoads(site: Site, { castle, harbours, nuclei, entries, roots,
     gauge.shut = n
     const joined = ends.map(e => lay(e, 'link', main))
     if (joined.includes(true)) ends.forEach((e, k) => { if (!joined[k] && lay(e, 'link', null)) roads.at(-1)!.line.reverse() })
-    else issues.push({ what: 'bridge', reason: 'к нему не проложить дорогу.', hard: true })
+    else issues.push({ what: 'bridge', reason: tr('a road to it cannot be laid.'), hard: true })
     gauge.shut = -1
     if (joined.includes(true)) roads.push({ kind: 'link', line: joined[0] ? [...ends].reverse() : ends })
     for (const p of walkLine(ends, g.cell * 0.5)) paved[g.near(p)] = 1

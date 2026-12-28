@@ -1,11 +1,12 @@
+import { low, tr } from './lang.ts'
 import { pointInRing } from './geom.ts'
 import type { Rgb } from './mesh.ts'
 import { Rng } from './random.ts'
 
 /** The coat of arms of a town. It is drawn up together with the plan, and gates, towers and public houses wear it. */
-export const TINCTURES = [['red', 'Красный'], ['blue', 'Синий'], ['green', 'Зелёный'], ['purple', 'Пурпурный'], ['black', 'Чёрный'], ['gold', 'Золотой'], ['silver', 'Серебряный']] as const
-export const DIVISIONS = [['plain', 'Одно поле'], ['pale', 'Надвое'], ['quarters', 'Начетверо'], ['bend', 'Наискось'], ['chief', 'С главой'], ['border', 'С каймой']] as const
-export const CHARGES = [['tower', 'Башня'], ['bridge', 'Мост'], ['key', 'Ключ'], ['sword', 'Меч'], ['crown', 'Корона'], ['ship', 'Корабль'], ['anchor', 'Якорь'], ['fish', 'Рыба'], ['wheel', 'Колесо'], ['hammer', 'Молот'], ['sheaf', 'Сноп'], ['tree', 'Дерево'], ['mountain', 'Гора'], ['star', 'Звезда'], ['sun', 'Солнце'], ['moon', 'Месяц']] as const
+export const TINCTURES = [['red', tr('Red')], ['blue', tr('Blue')], ['green', tr('Green')], ['purple', tr('Purple')], ['black', tr('Black')], ['gold', tr('Gold')], ['silver', tr('Silver')]] as const
+export const DIVISIONS = [['plain', tr('Plain field')], ['pale', tr('Halved')], ['quarters', tr('Quartered')], ['bend', tr('Diagonal')], ['chief', tr('With a chief')], ['border', tr('With a border')]] as const
+export const CHARGES = [['tower', tr('Tower')], ['bridge', tr('Bridge')], ['key', tr('Key')], ['sword', tr('Sword')], ['crown', tr('Crown')], ['ship', tr('Ship')], ['anchor', tr('Anchor')], ['fish', tr('Fish')], ['wheel', tr('Wheel')], ['hammer', tr('Hammer')], ['sheaf', tr('Sheaf')], ['tree', tr('Tree')], ['mountain', tr('Mountain')], ['star', tr('Star')], ['sun', tr('Sun')], ['moon', tr('Crescent')]] as const
 export type Tincture = (typeof TINCTURES)[number][0]
 export type Division = (typeof DIVISIONS)[number][0]
 export type Charge = (typeof CHARGES)[number][0]
@@ -94,9 +95,9 @@ export function cleanArms(v: unknown): Partial<Arms> {
   const o = typeof v === 'object' && v !== null ? v as Record<string, unknown> : {}, field = among(TINCTURES, o.field), second = among(TINCTURES, o.second), ink = among(TINCTURES, o.ink), division = among(DIVISIONS, o.division), charge = among(CHARGES, o.charge)
   return { ...(field ? { field } : {}), ...(second ? { second } : {}), ...(division ? { division } : {}), ...(charge ? { charge } : {}), ...(ink ? { ink } : {}) }
 }
-const NAME = <T extends string>(list: readonly (readonly [T, string])[], k: T) => list.find(([n]) => n === k)![1].toLowerCase()
+const NAME = <T extends string>(list: readonly (readonly [T, string])[], k: T) => low(list.find(([n]) => n === k)![1])
 /** In plain words, for people and for the chat. */
-export const armsInWords = (a: Arms): string => `${NAME(CHARGES, a.charge)} (${NAME(TINCTURES, a.ink)}), поле ${NAME(TINCTURES, a.field)}${a.division === 'plain' ? '' : `, ${NAME(DIVISIONS, a.division)}: ${NAME(TINCTURES, a.second)}`}`
+export const armsInWords = (a: Arms): string => tr('{0} ({1}), field {2}{3}', NAME(CHARGES, a.charge), NAME(TINCTURES, a.ink), NAME(TINCTURES, a.field), a.division === 'plain' ? '' : `, ${NAME(DIVISIONS, a.division)}: ${NAME(TINCTURES, a.second)}`)
 
 /** Arms and number of a town. Maps from elsewhere have neither, so theirs follow from what they hold. */
 export const numberOf = (c: { given?: { seed?: number } | undefined; houses: readonly unknown[]; districts: readonly unknown[] }): number => c.given?.seed ?? c.houses.length * 31 + c.districts.length

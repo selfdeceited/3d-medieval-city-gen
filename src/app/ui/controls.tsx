@@ -1,3 +1,4 @@
+import { tr } from '../../core/lang.ts'
 import { useEffect, useEffectEvent, useId, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from 'react'
 import { SIGNS, type Sign } from './icons.ts'
 
@@ -110,7 +111,7 @@ export function Segments({ label, id, value, items, onPick }: PickProps & { item
   )
 }
 
-const WINDS = [['n', 'С', 'Север'], ['ne', 'СВ', 'Северо-восток'], ['e', 'В', 'Восток'], ['se', 'ЮВ', 'Юго-восток'], ['s', 'Ю', 'Юг'], ['sw', 'ЮЗ', 'Юго-запад'], ['w', 'З', 'Запад'], ['nw', 'СЗ', 'Северо-запад']] as const
+const WINDS = [['n', tr('N'), tr('North')], ['ne', tr('NE'), tr('North-east')], ['e', tr('E'), tr('East')], ['se', tr('SE'), tr('South-east')], ['s', tr('S'), tr('South')], ['sw', tr('SW'), tr('South-west')], ['w', tr('W'), tr('West')], ['nw', tr('NW'), tr('North-west')]] as const
 /** A side of the world on a compass. `free` is the choice in the middle that names no side: its value, its word and its meaning. */
 export function Rose({ label, id, value, free, onPick }: PickProps & { free?: readonly [value: string, word: string, title: string] }) {
   const name = useId(), { shown, give } = useHeld(value, onPick), at = WINDS.findIndex(([k]) => k === shown)

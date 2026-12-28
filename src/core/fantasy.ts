@@ -1,3 +1,5 @@
+import { tr } from './lang.ts'
+
 /** Characters of the fairy-tale layer that lies over any city style. */
 export type Flavour = 'elven' | 'dwarven' | 'arcane'
 
@@ -12,4 +14,4 @@ export const LOOKS: Record<Flavour, Look> = {
 export const grown = (degree: number, from: number, to: number): number => Math.max(0, Math.min(1, (degree - from) / (to - from)))
 
 /** What a degree means, for the slider. */
-export const degreeTitle = (d: number): string => (d <= 0 ? 'нет' : d <= 0.3 ? 'намёки' : d <= 0.6 ? 'заметно' : d <= 0.85 ? 'сказка' : 'чудеса')
+export const degreeTitle = (d: number): string => (d <= 0 ? tr('none##fantasy') : d <= 0.3 ? tr('hints##fantasy') : d <= 0.6 ? tr('visible##fantasy') : d <= 0.85 ? tr('fairy tale##fantasy') : tr('wonders##fantasy'))

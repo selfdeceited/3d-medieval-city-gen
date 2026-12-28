@@ -1,3 +1,4 @@
+import { tr } from '../../core/lang.ts'
 import type { Pt } from '../../core/geom.ts'
 import type { Edit, PlaceKind } from '../../plan/edit.ts'
 import type { Shown } from '../plans.worker.ts'
@@ -101,7 +102,7 @@ export class Editor {
     this.course = []
     this.ghost = [0, 0]
     this.picture!.classList.add('adding')
-    const ask = kind === 'chain' ? 'отметьте две точки по сторонам входа в гавань.' : kind === 'ferry' ? 'отметьте две точки на разных берегах.' : this.drawn(kind) ? `отметьте ${d!.course} несколькими точками и нажмите «Проложить ${d!.what}».` : kind === 'isle' ? 'укажите место в море или на реке: мышью или стрелками и Enter.' : 'укажите место на плане: мышью или стрелками и Enter.'
+    const ask = kind === 'chain' ? tr('mark two points on the two sides of the harbour entrance.') : kind === 'ferry' ? tr('mark two points on different banks.') : this.drawn(kind) ? tr('mark {0} with several points and press “Lay {1}”.', d!.course, d!.what) : kind === 'isle' ? tr('point to a place in the sea or on the river: with the mouse, or with the arrows and Enter.') : tr('point to a place on the plan: with the mouse, or with the arrows and Enter.')
     this.state.set({ adding: t, group: null, said: `${t.name}: ${ask}`, bad: false })
     this.draw()
     this.canvas!.setAttribute('tabindex', '0')
@@ -115,19 +116,19 @@ export class Editor {
     this.draw()
   }
   /** What the button for the last point says. */
-  get finishing(): string { const { adding } = this.state.now; return `Проложить ${(adding && DRAWN[adding.kind]?.what) ?? ''}` }
+  get finishing(): string { const { adding } = this.state.now; return tr('Lay {0}', (adding && DRAWN[adding.kind]?.what) ?? '') }
   /** Lays what was drawn point by point. */
   finish(): void {
     const { adding } = this.state.now, line = this.course
     if (!adding) return
     const { kind } = adding
-    if (line.length < (ringed(kind) ? 3 : 2)) { this.state.set({ said: `${DRAWN[kind]!.to} нужны хотя бы ${ringed(kind) ? 'три' : 'две'} точки.`, bad: true }); return }
+    if (line.length < (ringed(kind) ? 3 : 2)) { this.state.set({ said: tr('{0} at least {1} points.', DRAWN[kind]!.to, ringed(kind) ? tr('three') : tr('two')), bad: true }); return }
     this.cancel()
     void this.run({ do: 'add', kind, line }, 'new')
   }
   async run(e: Edit, key: string | null): Promise<boolean> {
     if (this.state.now.busy) return false
-    this.state.set({ busy: true, said: 'Строится…', bad: false })
+    this.state.set({ busy: true, said: tr('Building…'), bad: false })
     const reason = await this.send(e, { key, known: this.shown.places.map(p => p.key) })
     this.state.set({ busy: false })
     if (reason === null) return true
@@ -195,8 +196,8 @@ export class Editor {
       const { of, what } = DRAWN[one.kind]!, line = one.line
       const mid = [...line.slice(1), ...(one.closed ? [line[0]!] : [])].map((q, i): Pt => [(q[0] + line[i]![0]) / 2, (q[1] + line[i]![1]) / 2])
       // A ferry or a chain has two ends and nothing between them.
-      if (one.kind !== 'ferry' && one.kind !== 'chain') mid.forEach((q, i) => { if (visible(q)) layer.append(this.handle(`${one.key}:${i}.5`, q, `Новая точка ${of}`, 'half', [svg('circle', { r: 4 })], () => this.tell(`Потяните точку, чтобы изогнуть ${what}.`), `${one.key}:${i}.5`)) })
-      line.forEach((q, i) => { if (visible(q)) layer.append(this.handle(`${one.key}:${i}`, q, `Точка ${of} ${i + 1}`, 'bend', [svg('circle', { r: 6.5 })], () => this.tell(`Потяните точку, чтобы передвинуть ${what}.`), `${one.key}:${i}`)) })
+      if (one.kind !== 'ferry' && one.kind !== 'chain') mid.forEach((q, i) => { if (visible(q)) layer.append(this.handle(`${one.key}:${i}.5`, q, tr('New point {0}', of), 'half', [svg('circle', { r: 4 })], () => this.tell(tr('Drag the point to bend {0}.', what)), `${one.key}:${i}.5`)) })
+      line.forEach((q, i) => { if (visible(q)) layer.append(this.handle(`${one.key}:${i}`, q, tr('Point {0} {1}', of, i + 1), 'bend', [svg('circle', { r: 6.5 })], () => this.tell(tr('Drag the point to move {0}.', what)), `${one.key}:${i}`)) })
     }
     const sign = (kind: PlaceKind) => [svg('circle', { r: 12 }), svg('path', { d: ICON[kind], transform: 'translate(-8 -8)' })]
     for (const p of places) if (visible(p.mark)) layer.append(this.handle(p.key, p.mark, p.name, p.key === selected ? 'on' : '', sign(p.kind), () => this.choose(p.key), p.line && !whole(p.kind) ? null : p.key))

@@ -1,3 +1,4 @@
+import { fromServer, tr } from '../../core/lang.ts'
 import type { Arms } from '../../core/arms.ts'
 import type { EditorAnswer } from '../../core/remote.ts'
 import { BriefError, defaultBrief, readBrief, type Brief } from '../../plan/brief.ts'
@@ -16,7 +17,7 @@ export const VARIANTS = 6, LONGEST = 60
 const STORE = 'plan-drafts', KEEP = 12
 /** Drafts changed by hand. They live in the browser, and the address of an open one holds all of it. */
 export interface Draft { id: number; brief: Brief; /** Given by the user. */ name?: string; /** Number of a town of the assistant; its changes go to the server and come from there. */ town?: string }
-export const titleOf = (d: Draft): string => d.name ?? `Черновик ${d.id}`
+export const titleOf = (d: Draft): string => d.name ?? tr('Draft {0}', d.id)
 export type Sheet = 'new' | 'drafts'
 /** One picture of the sheet. */
 export interface Card { name: string; brief: Brief; answer?: PlanAnswer; open: () => void }
@@ -57,7 +58,7 @@ export const setBrief = (brief: Brief): void => desk.set({ brief })
 
 function keepDrafts(drafts: readonly Draft[]): void {
   desk.set({ drafts })
-  try { localStorage.setItem(STORE, JSON.stringify(drafts)) } catch { desk.set({ fault: 'Браузер не дал сохранить черновик. Его целиком хранит адрес страницы.' }) }
+  try { localStorage.setItem(STORE, JSON.stringify(drafts)) } catch { desk.set({ fault: tr('The browser did not let the draft be saved. The page address holds all of it.') }) }
 }
 function newDraft(brief: Brief, more: { town?: string; name?: string } = {}): Draft { const d = { id: 1 + Math.max(0, ...now().drafts.map(o => o.id)), brief, ...more }; keepDrafts([...now().drafts, d].slice(-KEEP)); return d }
 function put(d: Draft): Draft { if (now().open?.id === d.id) desk.set({ open: d }); keepDrafts(now().drafts.map(o => (o.id === d.id ? d : o))); return d }
@@ -77,7 +78,7 @@ function readAddress(query: URLSearchParams): void {
     let open = now().drafts.find(d => same(d.brief, b)) ?? newDraft(b, name ? { name } : {})
     if (name && !open.name && name !== titleOf(open)) open = put({ ...open, name })
     desk.set({ open, chosen: null })
-  } catch (e) { desk.set({ fault: e instanceof BriefError ? `Адрес не подходит. ${e.message}` : 'Адрес не подходит: условия записаны с ошибкой.' }) }
+  } catch (e) { desk.set({ fault: e instanceof BriefError ? tr('The address does not work. {0}', e.message) : tr('The address does not work: the conditions in it are broken.') }) }
 }
 function writeAddress(): void {
   const { brief, from, chosen, sheet, open } = now(), q = new URLSearchParams(), d = defaultBrief()
@@ -94,7 +95,7 @@ function writeAddress(): void {
 const paper = () => document.querySelector<SVGElement>('#one .picture > svg')?.getBoundingClientRect()
 /** Pencil over the plan. */
 export const marks: Marks = new Marks({
-  over: e => !!(e.target as Element).closest('.picture'), hint: 'Рисуйте по плану левой кнопкой. Esc заканчивает',
+  over: e => !!(e.target as Element).closest('.picture'), hint: tr('Draw on the plan with the left button. Esc ends it'),
   pick: (x, y) => { const b = paper(), s = now().shown; if (!b || !s) return null; const u = (x - b.left) / b.width, v = (y - b.top) / b.height, { view } = s.plan; return u < 0 || v < 0 || u > 1 || v > 1 ? null : [(2 * u - 1) * view, (1 - 2 * v) * view, 0] },
   place: ([x, y]) => { const b = paper(), s = now().shown; if (!b || !s) return null; const { view } = s.plan; return [b.left + ((x + view) / (2 * view)) * b.width, b.top + ((view - y) / (2 * view)) * b.height] },
   changed: on => document.body.classList.toggle('marking', on),
@@ -109,7 +110,7 @@ function foresee(text: string, name: string): void { pause = window.setTimeout((
 /** The town that the page is about: the open one, or the first one on the sheet. */
 function present(): { name: string; brief: Brief } {
   const { open, chosen, from, brief } = now()
-  return open ? { name: titleOf(open), brief: open.brief } : { name: `Вариант ${chosen ?? from}`, brief: { ...brief, seed: chosen ?? from } }
+  return open ? { name: titleOf(open), brief: open.brief } : { name: tr('Variant {0}', chosen ?? from), brief: { ...brief, seed: chosen ?? from } }
 }
 export async function show(): Promise<void> {
   const mine = ++round
@@ -132,7 +133,7 @@ async function showSheet(mine: number): Promise<void> {
   marks.toggle(false)
   marks.state.set({ offered: false })
   const card = (name: string, b: Brief, open: () => void): Card => ({ name, brief: b, answer: ready(b), open })
-  const cards = sheet === 'drafts' ? [...drafts].reverse().map(d => card(titleOf(d), d.brief, () => enter(d, null))) : Array.from({ length: VARIANTS }, (_, i) => card(`Вариант ${from + i}`, { ...brief, seed: from + i }, () => enter(null, from + i)))
+  const cards = sheet === 'drafts' ? [...drafts].reverse().map(d => card(titleOf(d), d.brief, () => enter(d, null))) : Array.from({ length: VARIANTS }, (_, i) => card(tr('Variant {0}', from + i), { ...brief, seed: from + i }, () => enter(null, from + i)))
   desk.set({ cards, shown: null, failed: '' })
   await Promise.all(cards.map(async (c, i) => { if (c.answer) return; const answer = await ask(c.brief); if (mine === round) desk.set({ cards: now().cards.map((o, k) => (k === i ? { ...o, answer } : o)) }) }))
 }
@@ -217,7 +218,7 @@ let sharing: Promise<void> = Promise.resolve()
 function share({ town, brief, name }: Draft, renamed = false): void {
   if (!town) return
   sharing = sharing.then(async () => {
-    try { const r = await fetch('/api/towns', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: town, brief, ...(renamed ? { name } : {}) }) }); if (!r.ok) throw new Error((await r.json() as { error: string }).error) } catch (e) { desk.set({ fault: `Правка осталась только в браузере. ${(e as Error).message}` }) }
+    try { const r = await fetch('/api/towns', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: town, brief, ...(renamed ? { name } : {}) }) }); if (!r.ok) throw new Error(fromServer((await r.json() as { error: string }).error)) } catch (e) { desk.set({ fault: tr('The edit stayed only in the browser. {0}', (e as Error).message) }) }
   })
 }
 /** Opens a town of the assistant, or shows what became of the open one. */
@@ -237,24 +238,24 @@ export async function about(): Promise<string> {
   const { chosen, brief, from } = now()
   if (!now().open && chosen !== null) {
     const a = await ask({ ...brief, seed: chosen })
-    if (!('error' in a)) { desk.set({ open: newDraft(a.settled, { name: `Вариант ${chosen}` }), chosen: null, past: [] }); await show() }
+    if (!('error' in a)) { desk.set({ open: newDraft(a.settled, { name: tr('Variant {0}', chosen) }), chosen: null, past: [] }); await show() }
   }
   let d = now().open
-  if (!d) return `Страница планов. Показаны варианты с seed от ${from} до ${from + VARIANTS - 1} по условиям ${JSON.stringify(brief)}. Ни один не выбран.`
+  if (!d) return `The plan page. It shows variants with seeds ${from} to ${from + VARIANTS - 1} for the conditions ${JSON.stringify(brief)}. None is chosen.`
   if (!d.town) { d = put({ ...d, town: await saveTown(titleOf(d), d.brief), name: titleOf(d) }); if (now().open?.id === d.id) await show() }
   await sharing
   const key = now().shown?.editor.state.now.selected
-  return [`Страница планов. Открыт город ${d.town} «${titleOf(d)}». ${key ? `Выбрано: ${key}.` : 'Ничего не выбрано.'}`, ...(marks.list.length ? [await marked()] : [])].join('\n')
+  return [`The plan page. The open town is ${d.town} “${titleOf(d)}”. ${key ? `Selected: ${key}.` : 'Nothing is selected.'}`, ...(marks.list.length ? [await marked()] : [])].join('\n')
 }
 async function marked(): Promise<string> {
   const { shown } = now()
-  if (!marks.list.length || !shown) return 'Пометок на экране нет.'
-  return `${marks.sent ? 'Пометки из прошлого сообщения, ещё на экране' : 'Пользователь нарисовал поверх плана пометки'}:\n${await readMarks(shown.plan.settled, marks.list)}`
+  if (!marks.list.length || !shown) return 'There are no marks on the screen.'
+  return `${marks.sent ? 'Marks of the previous message, still on the screen' : 'The user drew marks over the plan'}:\n${await readMarks(shown.plan.settled, marks.list)}`
 }
 /** The plan as it is on the screen, with the marks, for Claude. */
 export async function look(): Promise<EditorAnswer> {
   const { shown } = now()
-  if (!shown) return { text: `${await about()}\nНа экране лист вариантов, пометок нет. Чтобы рисовать, нужно открыть один план.` }
+  if (!shown) return { text: `${await about()}\nThe screen shows the sheet of variants, there are no marks. To draw, one plan has to be open.` }
   const { large, view } = shown.plan, side = 1280, picture = new DOMParser().parseFromString(large, 'image/svg+xml').documentElement, canvas = Object.assign(document.createElement('canvas'), { width: side, height: side }), ctx = canvas.getContext('2d')!, img = new Image()
   const box = picture.getAttribute('viewBox')!.split(/[ ,]+/).map(Number) as [number, number, number, number], seen = lens.part
   picture.setAttribute('viewBox', [box[0] + box[2] * seen.x, box[1] + box[3] * seen.y, box[2] * seen.size, box[3] * seen.size].join(' '))
@@ -267,7 +268,7 @@ export async function look(): Promise<EditorAnswer> {
   ctx.drawImage(img, 0, 0, side, side)
   marks.paint(ctx, ([x, y]) => [((x - x0) / wide) * side, ((y1 - y) / wide) * side], 1.2)
   const text = await about()
-  return { text: `${text}\nКартинка: ${lens.zoom > 1 ? 'часть плана, которую приблизил пользователь, ' : ''}квадрат от [${Math.round(x0)}, ${Math.round(y1 - wide)}] до [${Math.round(x0 + wide)}, ${Math.round(y1)}] м.${marks.list.length ? '' : ' Пометок на экране нет.'}`, image: canvas.toDataURL('image/jpeg', 0.86).split(',')[1]! }
+  return { text: `${text}\nPicture: ${lens.zoom > 1 ? 'the part of the plan that the user has zoomed in on, ' : ''}the square from [${Math.round(x0)}, ${Math.round(y1 - wide)}] to [${Math.round(x0 + wide)}, ${Math.round(y1)}] m.${marks.list.length ? '' : ' There are no marks on the screen.'}`, image: canvas.toDataURL('image/jpeg', 0.86).split(',')[1]! }
 }
 
 /** Shows what the address asks for. */

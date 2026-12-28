@@ -1,3 +1,4 @@
+import { tr } from './lang.ts'
 import { GREENS, type Bridge, type BuildingRole, type Given, type GreenKind, type Line, type RawCity, type WallCircuit } from './city.ts'
 import { armsFor, cleanArms } from './arms.ts'
 import { signedArea, type Pt, type Ring } from './geom.ts'
@@ -20,52 +21,52 @@ export const writeMap = (m: OwnMap): string => JSON.stringify({ ...m, format: MA
 
 /** Reads a map file. `fail` gets the reason in plain words and has to throw. */
 export function readMap(v: unknown, name: string, fail: (reason: string) => never): OwnMap {
-  const need = (ok: boolean, what: string): void => { if (!ok) fail(`Карта города повреждена: ${what}.`) }
-  if (!isObject(v)) return fail('Карта города повреждена.')
-  if (typeof v.version !== 'number' || v.version > MAP_VERSION) fail('Карта сохранена более новой версией приложения.')
-  const own = isObject(v.given) ? v.given : fail('Карта города повреждена: нет раздела given.')
-  const list = (o: Json, k: string): unknown[] => { need(Array.isArray(o[k]), `нет списка ${k}`); return o[k] as unknown[] }
-  const num = (x: unknown, what: string, min = -TOO_FAR, max = TOO_FAR): number => { need(typeof x === 'number' && x >= min && x <= max, `неверное число в ${what}`); return x as number }
-  const at = (p: unknown, what: string): Pt => { need(Array.isArray(p) && p.length === 2, `неверная точка в ${what}`); const q = p as unknown[]; return [num(q[0], what), num(q[1], what)] }
-  const points = (l: unknown, what: string, least: number): Pt[] => { need(Array.isArray(l) && l.length >= least, `мало точек в ${what}`); return (l as unknown[]).map(p => at(p, what)) }
+  const need = (ok: boolean, what: string): void => { if (!ok) fail(tr('The city map is damaged: {0}.', what)) }
+  if (!isObject(v)) return fail(tr('The city map is damaged.'))
+  if (typeof v.version !== 'number' || v.version > MAP_VERSION) fail(tr('The map was saved by a newer version of the app.'))
+  const own = isObject(v.given) ? v.given : fail(tr('The city map is damaged: the section given is missing.'))
+  const list = (o: Json, k: string): unknown[] => { need(Array.isArray(o[k]), `no list ${k}`); return o[k] as unknown[] }
+  const num = (x: unknown, what: string, min = -TOO_FAR, max = TOO_FAR): number => { need(typeof x === 'number' && x >= min && x <= max, `a wrong number in ${what}`); return x as number }
+  const at = (p: unknown, what: string): Pt => { need(Array.isArray(p) && p.length === 2, `a wrong point in ${what}`); const q = p as unknown[]; return [num(q[0], what), num(q[1], what)] }
+  const points = (l: unknown, what: string, least: number): Pt[] => { need(Array.isArray(l) && l.length >= least, `too few points in ${what}`); return (l as unknown[]).map(p => at(p, what)) }
   const named = (o: Json) => (typeof o.name === 'string' && o.name.trim() ? { name: o.name.trim().slice(0, 60) } : {})
   // Outlines are used as they are, or the numbers of their walls would move.
-  const ring = (l: unknown, what: string): Ring => { const r = points(l, what, 3); need(signedArea(r) > 0, `вывернутый контур в ${what}`); return r }
+  const ring = (l: unknown, what: string): Ring => { const r = points(l, what, 3); need(signedArea(r) > 0, `an inside-out outline in ${what}`); return r }
   const rings = (o: Json, k: string): Ring[] => list(o, k).map(r => ring(r, k))
-  const lines = (o: Json, k: string): Line[] => list(o, k).map(l => (isObject(l) ? { pts: points(l.pts, k, 2), width: num(l.width, k, 0, 1000) } : fail(`Карта города повреждена: ${k}.`)))
-  const whole = (o: Json, k: string, n: number, min: number, max: (i: number) => number): number[] => { const l = list(o, k); need(l.length === n, `в ${k} не столько же записей, сколько зданий`); return l.map((x, i) => { need(Number.isInteger(x), k); return num(x, k, min, max(i)) }) }
+  const lines = (o: Json, k: string): Line[] => list(o, k).map(l => (isObject(l) ? { pts: points(l.pts, k, 2), width: num(l.width, k, 0, 1000) } : fail(tr('The city map is damaged: {0}.', k))))
+  const whole = (o: Json, k: string, n: number, min: number, max: (i: number) => number): number[] => { const l = list(o, k); need(l.length === n, `${k} has not as many records as there are buildings`); return l.map((x, i) => { need(Number.isInteger(x), k); return num(x, k, min, max(i)) }) }
   const buildings = rings(v, 'buildings'), n = buildings.length
-  need(n > 0, 'в ней нет зданий')
-  const districts = list(v, 'districts').map(d => (isObject(d) ? { name: String(d.name ?? '').slice(0, 80), ring: ring(d.ring, 'districts'), ...(isWard(d.ward) ? { ward: d.ward } : {}) } : fail('Карта города повреждена: districts.')))
-  const roles = list(own, 'roles').map(r => { need(ROLES.includes(r as BuildingRole), 'неизвестная роль здания'); return r as BuildingRole })
-  need(roles.length === n, 'ролей не столько же, сколько зданий')
-  const land = isObject(own.land) ? own.land : fail('Карта города повреждена: нет высот.'), nx = num(land.nx, 'land', 2, 4000), ny = num(land.ny, 'land', 2, 4000), heights = list(land, 'heights')
-  need(Number.isInteger(nx) && Number.isInteger(ny) && heights.length === nx * ny, 'высот не столько, сколько узлов сетки')
+  need(n > 0, 'it has no buildings')
+  const districts = list(v, 'districts').map(d => (isObject(d) ? { name: String(d.name ?? '').slice(0, 80), ring: ring(d.ring, 'districts'), ...(isWard(d.ward) ? { ward: d.ward } : {}) } : fail(tr('The city map is damaged: districts.'))))
+  const roles = list(own, 'roles').map(r => { need(ROLES.includes(r as BuildingRole), 'an unknown role of a building'); return r as BuildingRole })
+  need(roles.length === n, 'not as many roles as buildings')
+  const land = isObject(own.land) ? own.land : fail(tr('The city map is damaged: no heights.')), nx = num(land.nx, 'land', 2, 4000), ny = num(land.ny, 'land', 2, 4000), heights = list(land, 'heights')
+  need(Number.isInteger(nx) && Number.isInteger(ny) && heights.length === nx * ny, 'not as many heights as grid points')
   const circuits = list(own, 'circuits').map((c): WallCircuit => {
-    if (!isObject(c)) return fail('Карта города повреждена: circuits.')
-    const waters = c.waters === undefined ? [] : list(c, 'waters').map(w => (isObject(w) ? { a: at(w.a, 'waters'), b: at(w.b, 'waters'), width: num(w.width, 'waters', 1, 1000), arches: w.arches === true } : fail('Карта города повреждена: waters.')))
+    if (!isObject(c)) return fail(tr('The city map is damaged: circuits.'))
+    const waters = c.waters === undefined ? [] : list(c, 'waters').map(w => (isObject(w) ? { a: at(w.a, 'waters'), b: at(w.b, 'waters'), width: num(w.width, 'waters', 1, 1000), arches: w.arches === true } : fail(tr('The city map is damaged: waters.'))))
     return {
       ...(waters.length ? { waters } : {}),
       role: c.role === 'citadel' ? 'citadel' : 'city', width: num(c.width, 'circuits', 0.5, 50), towers: list(c, 'towers').map(p => at(p, 'towers')), spans: list(c, 'spans').map(s => { const [a, b] = points(s, 'spans', 2); return [a!, b!] as const }),
-      gates: list(c, 'gates').map(g => { if (!isObject(g)) return fail('Карта города повреждена: gates.'); const [a, b] = points(g.jambs, 'gates', 2); return { pos: at(g.pos, 'gates'), dir: at(g.dir, 'gates'), jambs: [a!, b!] as const, roadWidth: num(g.roadWidth, 'gates', 1, 40) } }),
+      gates: list(c, 'gates').map(g => { if (!isObject(g)) return fail(tr('The city map is damaged: gates.')); const [a, b] = points(g.jambs, 'gates', 2); return { pos: at(g.pos, 'gates'), dir: at(g.dir, 'gates'), jambs: [a!, b!] as const, roadWidth: num(g.roadWidth, 'gates', 1, 40) } }),
     }
   })
-  const bridges = list(own, 'bridges').map((b): Bridge => (isObject(b) ? { path: points(b.path, 'bridges', 2), width: num(b.width, 'bridges', 1, 60), kind: b.kind === 'foot' || b.kind === 'draw' ? b.kind : 'road', ...named(b) } : fail('Карта города повреждена: bridges.')))
+  const bridges = list(own, 'bridges').map((b): Bridge => (isObject(b) ? { path: points(b.path, 'bridges', 2), width: num(b.width, 'bridges', 1, 60), kind: b.kind === 'foot' || b.kind === 'draw' ? b.kind : 'road', ...named(b) } : fail(tr('The city map is damaged: bridges.'))))
   const lanes = lines(own, 'lanes')
   const size = (k: string, d: number) => (v[k] === undefined ? d : num(v[k], k, 0.5, 1000))
   return {
     name, version: String(v.version), roadWidth: size('roadWidth', 8), riverWidth: size('riverWidth', 30), wallThickness: size('wallThickness', 8.8), towerRadius: size('towerRadius', 8),
     roads: lines(v, 'roads'), rivers: lines(v, 'rivers').map((l, i) => { const r = (v.rivers as unknown[])[i]; return isObject(r) && r.canal === true ? { ...l, canal: true } : l }), planks: lines(v, 'planks'), buildings, prisms: rings(v, 'prisms'), squares: rings(v, 'squares'), greens: rings(v, 'greens'), fields: rings(v, 'fields'), trees: list(v, 'trees').map(p => at(p, 'trees')), districts, water: list(v, 'water').map(r => points(r, 'water', 3)),
-    walls: list(v, 'walls').map(w => (isObject(w) ? { ring: ring(w.ring, 'walls'), width: num(w.width, 'walls', 0.5, 50) } : fail('Карта города повреждена: walls.'))),
+    walls: list(v, 'walls').map(w => (isObject(w) ? { ring: ring(w.ring, 'walls'), width: num(w.width, 'walls', 0.5, 50) } : fail(tr('The city map is damaged: walls.')))),
     given: {
       ...(own.seed === undefined ? {} : { seed: Math.round(num(own.seed, 'seed', 0, 2 ** 31)) }), ...(own.arms === undefined ? {} : { arms: armsFor(typeof own.seed === 'number' ? own.seed : 0, {}, cleanArms(own.arms)) }),
-      roles, fronts: whole(own, 'fronts', n, -1, i => buildings[i]!.length - 1), homes: whole(own, 'homes', n, -1, () => districts.length - 1), lanes: list(own, 'lanes').map((l, i) => { const foot = isObject(l) ? l.foot : undefined; return { ...lanes[i]!, ...(typeof foot === 'boolean' ? { foot } : {}) } }), ...(own.streets === undefined ? {} : { streets: list(own, 'streets').map(s => (isObject(s) ? { name: String(s.name ?? '').trim().slice(0, 60), pts: points(s.pts, 'streets', 2), main: s.main === true } : fail('Карта города повреждена: streets.'))).filter(s => s.name) }), yards: rings(own, 'yards'), closes: rings(own, 'closes'),
-      fences: list(own, 'fences').map(f => (isObject(f) ? { pts: points(f.pts, 'fences', 2), stone: f.stone === true } : fail('Карта города повреждена: fences.'))),
-      circuits, bridges, piers: lines(own, 'piers'), ...(own.quays === undefined ? {} : { quays: list(own, 'quays').map(l => points(l, 'quays', 2)) }), ...(own.stands === undefined ? {} : { stands: rings(own, 'stands').filter(r => r.length === 4) }), ...(own.built === undefined ? {} : { built: list(own, 'built').map(h => { need(isObject(h) && h.form !== 'none' && HALL_FORMS.some(([k]) => k === h.form), 'неизвестное здание'); const o = h as Json, r = ring(o.ring, 'built'); return r.length === 4 ? { ring: r, form: o.form as HallShape['form'], seed: num(o.seed, 'built', 0, 1e6), ...named(o) } : fail('Карта города повреждена: built.') }) }), ...(own.greens === undefined ? {} : { greens: list(own, 'greens').map(g => { need(isObject(g) && GREENS.some(([k]) => k === g.kind), 'неизвестная зелень'); return { kind: (g as Json).kind as GreenKind, name: String((g as Json).name ?? '').slice(0, 60) } }) }), ...(own.ponds === undefined ? {} : { ponds: rings(own, 'ponds') }), ...(own.marshes === undefined ? {} : { marshes: rings(own, 'marshes') }), ...(own.dykes === undefined ? {} : { dykes: lines(own, 'dykes') }), ...(own.moles === undefined ? {} : { moles: lines(own, 'moles') }),
-      ...(own.moats === undefined ? {} : { moats: lines(own, 'moats') }), ...(own.banks === undefined ? {} : { banks: lines(own, 'banks') }), ...(own.docks === undefined ? {} : { docks: list(own, 'docks').map(d => (isObject(d) ? { at: at(d.at, 'docks'), out: at(d.out, 'docks') } : fail('Карта города повреждена: docks.'))) }), ...(own.forts === undefined ? {} : { forts: list(own, 'forts').map(d => (isObject(d) ? { at: at(d.at, 'forts'), out: at(d.out, 'forts'), radius: num(d.radius, 'forts', 5, 100) } : fail('Карта города повреждена: forts.'))) }),
-      ...(own.mills === undefined ? {} : { mills: list(own, 'mills').map(d => (isObject(d) ? { at: at(d.at, 'mills'), out: at(d.out, 'mills') } : fail('Карта города повреждена: mills.'))) }),
-      ...(own.quarries === undefined ? {} : { quarries: list(own, 'quarries').map(d => (isObject(d) ? { at: at(d.at, 'quarries'), out: at(d.out, 'quarries') } : fail('Карта города повреждена: quarries.'))) }), ...(own.huts === undefined ? {} : { huts: Math.round(num(own.huts, 'huts', 0, n)) }), ...(own.trails === undefined ? {} : { trails: lines(own, 'trails') }),
-      ...(own.chains === undefined ? {} : { chains: list(own, 'chains').map(c => (isObject(c) ? { line: points(c.line, 'chains', 2), towers: list(c, 'towers').map(t => t === true) } : fail('Карта города повреждена: chains.'))) }), citadel: own.citadel === null ? null : ring(own.citadel, 'citadel'), centre: at(own.centre, 'centre'),
+      roles, fronts: whole(own, 'fronts', n, -1, i => buildings[i]!.length - 1), homes: whole(own, 'homes', n, -1, () => districts.length - 1), lanes: list(own, 'lanes').map((l, i) => { const foot = isObject(l) ? l.foot : undefined; return { ...lanes[i]!, ...(typeof foot === 'boolean' ? { foot } : {}) } }), ...(own.streets === undefined ? {} : { streets: list(own, 'streets').map(s => (isObject(s) ? { name: String(s.name ?? '').trim().slice(0, 60), pts: points(s.pts, 'streets', 2), main: s.main === true } : fail(tr('The city map is damaged: streets.')))).filter(s => s.name) }), yards: rings(own, 'yards'), closes: rings(own, 'closes'),
+      fences: list(own, 'fences').map(f => (isObject(f) ? { pts: points(f.pts, 'fences', 2), stone: f.stone === true } : fail(tr('The city map is damaged: fences.')))),
+      circuits, bridges, piers: lines(own, 'piers'), ...(own.quays === undefined ? {} : { quays: list(own, 'quays').map(l => points(l, 'quays', 2)) }), ...(own.stands === undefined ? {} : { stands: rings(own, 'stands').filter(r => r.length === 4) }), ...(own.built === undefined ? {} : { built: list(own, 'built').map(h => { need(isObject(h) && h.form !== 'none' && HALL_FORMS.some(([k]) => k === h.form), 'an unknown building'); const o = h as Json, r = ring(o.ring, 'built'); return r.length === 4 ? { ring: r, form: o.form as HallShape['form'], seed: num(o.seed, 'built', 0, 1e6), ...named(o) } : fail(tr('The city map is damaged: built.')) }) }), ...(own.greens === undefined ? {} : { greens: list(own, 'greens').map(g => { need(isObject(g) && GREENS.some(([k]) => k === g.kind), 'unknown greenery'); return { kind: (g as Json).kind as GreenKind, name: String((g as Json).name ?? '').slice(0, 60) } }) }), ...(own.ponds === undefined ? {} : { ponds: rings(own, 'ponds') }), ...(own.marshes === undefined ? {} : { marshes: rings(own, 'marshes') }), ...(own.dykes === undefined ? {} : { dykes: lines(own, 'dykes') }), ...(own.moles === undefined ? {} : { moles: lines(own, 'moles') }),
+      ...(own.moats === undefined ? {} : { moats: lines(own, 'moats') }), ...(own.banks === undefined ? {} : { banks: lines(own, 'banks') }), ...(own.docks === undefined ? {} : { docks: list(own, 'docks').map(d => (isObject(d) ? { at: at(d.at, 'docks'), out: at(d.out, 'docks') } : fail(tr('The city map is damaged: docks.')))) }), ...(own.forts === undefined ? {} : { forts: list(own, 'forts').map(d => (isObject(d) ? { at: at(d.at, 'forts'), out: at(d.out, 'forts'), radius: num(d.radius, 'forts', 5, 100) } : fail(tr('The city map is damaged: forts.')))) }),
+      ...(own.mills === undefined ? {} : { mills: list(own, 'mills').map(d => (isObject(d) ? { at: at(d.at, 'mills'), out: at(d.out, 'mills') } : fail(tr('The city map is damaged: mills.')))) }),
+      ...(own.quarries === undefined ? {} : { quarries: list(own, 'quarries').map(d => (isObject(d) ? { at: at(d.at, 'quarries'), out: at(d.out, 'quarries') } : fail(tr('The city map is damaged: quarries.')))) }), ...(own.huts === undefined ? {} : { huts: Math.round(num(own.huts, 'huts', 0, n)) }), ...(own.trails === undefined ? {} : { trails: lines(own, 'trails') }),
+      ...(own.chains === undefined ? {} : { chains: list(own, 'chains').map(c => (isObject(c) ? { line: points(c.line, 'chains', 2), towers: list(c, 'towers').map(t => t === true) } : fail(tr('The city map is damaged: chains.')))) }), citadel: own.citadel === null ? null : ring(own.citadel, 'citadel'), centre: at(own.centre, 'centre'),
       land: { x0: num(land.x0, 'land'), y0: num(land.y0, 'land'), cell: num(land.cell, 'land', 0.5, 200), nx, ny, heights: Float32Array.from(heights, h => num(h, 'heights', -500, 5000)) },
     },
   }

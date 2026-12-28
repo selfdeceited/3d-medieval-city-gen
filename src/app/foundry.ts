@@ -1,3 +1,4 @@
+import { tr } from '../core/lang.ts'
 import { fileName, foundryScene, guideOf, iconOf, type Place, type Units } from '../core/foundry.ts'
 import { dist, lerp, type Pt } from '../core/geom.ts'
 import { titleOf, type HallForm } from '../core/halls.ts'
@@ -28,9 +29,9 @@ export async function packScene(scene: CityScene, engine: Engine, { board, look,
   const name = `${fileName(info.name)}-${cols}x${rows}-${crc32(new TextEncoder().encode(JSON.stringify(board))).toString(36).slice(0, 4)}`, end = picture.type === 'image/webp' ? 'webp' : 'png', path = (tail: string) => `${FOLDER}/${name}${tail}.${end}`
   const made = foundryScene({ name: info.name, board, units, grid, picture: path(''), thumb: path('-small'), night: scene.dark, barriers, doors, lamps: lamps ? scene.lights : [], places: places ? [...placesOf(engine), ...namesOn(engine, board)] : [] })
   const bytes = async (b: Blob) => new Uint8Array(await b.arrayBuffer()), text = (s: string) => new TextEncoder().encode(s)
-  const file = await zip([{ name: path(''), data: await bytes(picture) }, { name: path('-small'), data: await bytes(thumb) }, { name: `${name}.json`, data: text(JSON.stringify(made)) }, { name: 'Как загрузить.txt', data: text('\ufeff' + guideOf(FOLDER, `${name}.json`)) }])
+  const file = await zip([{ name: path(''), data: await bytes(picture) }, { name: path('-small'), data: await bytes(thumb) }, { name: `${name}.json`, data: text(JSON.stringify(made)) }, { name: tr('How to import.txt'), data: text('\ufeff' + guideOf(FOLDER, `${name}.json`)) }])
   const gates = made.walls.filter(v => v.door).length, n = made.walls.length
-  return { file, told: `Стен ${n}, дверей ${gates}, фонарей ${made.lights.length}, меток ${made.notes.length}.${n > MANY ? ' Стен много, Foundry может тормозить: лучше взять поле поменьше.' : ''}` }
+  return { file, told: tr('Walls {0}, doors {1}, lamps {2}, notes {3}.{4}', n, gates, made.lights.length, made.notes.length, n > MANY ? tr(' That is a lot of walls, Foundry may slow down: a smaller board is better.') : '') }
 }
 
 /** Everything but homes gets a pin with its name. */

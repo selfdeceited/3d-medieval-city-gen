@@ -23,9 +23,9 @@ const draw = (h: HallShape) => { const sink = new MeshSink(); buildHalls({ ...ci
 describe('ready looks of the buildings of a plan', () => {
   it('are told from the name, and from the size without one', () => {
     const say = (name: string, size: [number, number] = [50, 60], n = 0) => formOf({ name, size }, n)
-    expect([say('Королевский дворец'), say('Королевский дворец', [50, 60], 1), say('Большой зал Совета'), say('Крепость'), say('Усадьба в парке'), say('Подворье у канала'), say('Трактир «Барсучья нора»'), say('Ратуша'), say('Собор'), say('Монастырь у реки'), say('Монастырь', [30, 40])]).toEqual(['palace', 'court', 'great', 'keep', 'manor', 'inn', 'inn', 'townhall', 'temple', 'abbey', 'temple'])
+    expect([say('Королевский дворец'), say('Королевский дворец', [50, 60], 1), say('Большой зал Совета'), say('Fortress'), say('Усадьба в парке'), say('Подворье у канала'), say('Трактир «Барсучья нора»'), say('Town hall'), say('Cathedral'), say('Монастырь у реки'), say('Monastery', [30, 40])]).toEqual(['palace', 'court', 'great', 'keep', 'manor', 'inn', 'inn', 'townhall', 'temple', 'abbey', 'temple'])
     expect([formOf({ size: [60, 60] }, 0), formOf({ size: [28, 30] }, 0), formOf({ size: [20, 24] }, 0), formOf({ name: 'Серебряный дельфин', size: [14, 18] }, 0)]).toEqual(['palace', 'townhall', 'manor', 'inn'])
-    expect(formOf({ name: 'Ратуша', size: [30, 30], form: 'great' }, 0)).toBe('great')
+    expect(formOf({ name: 'Town hall', size: [30, 30], form: 'great' }, 0)).toBe('great')
   })
   it('stay on their ground in every size, whole and not too heavy', () => {
     const wrong: string[] = []

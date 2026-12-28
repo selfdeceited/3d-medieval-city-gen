@@ -24,10 +24,10 @@ export class Tabs {
   /** `tab` is the page that wants it for itself; without it the page used last is asked. */
   ask(ask: EditorAsk, tab?: string | null): Promise<EditorAnswer> {
     const own = tab ? this.clients.get(tab) : undefined, any = ask.do === 'look', to: [string, Client] | undefined = own && (any || own.page === 'scene') ? [tab!, own] : this.latest(any)
-    if (!to) return Promise.reject(new NoTabError(any ? 'Ни одна страница редактора не открыта.' : 'Страница 3D не открыта.'))
+    if (!to) return Promise.reject(new NoTabError(any ? 'No page of the editor is open.' : 'The 3D page is not open.'))
     const id = ++this.sequence
     return new Promise(ok => {
-      const late = setTimeout(() => this.settle(id, { error: 'Страница 3D не ответила за две минуты.' }), PATIENCE)
+      const late = setTimeout(() => this.settle(id, { error: 'The 3D page did not answer in two minutes.' }), PATIENCE)
       this.waiting.set(id, { tab: to[0], done: a => { clearTimeout(late); ok(a) } })
       this.send(to[1], 'ask', { id, ask })
     })
@@ -47,8 +47,8 @@ export class Tabs {
     if (req.method === 'GET') {
       const foreign = rejectSite(req.headers), q = new URL(req.url ?? '/', 'http://localhost').searchParams, tab = q.get('tab') ?? '', page = q.get('page')
       if (foreign) return reply(res, 403, { error: foreign })
-      if (!/^[\w-]{8,40}$/.test(tab) || (page !== 'scene' && page !== 'plan')) return reply(res, 400, { error: 'Нужны tab и page.' })
-      if (this.clients.size >= 40) return reply(res, 429, { error: 'Слишком много вкладок.' })
+      if (!/^[\w-]{8,40}$/.test(tab) || (page !== 'scene' && page !== 'plan')) return reply(res, 400, { error: 'tab and page are needed.' })
+      if (this.clients.size >= 40) return reply(res, 429, { error: 'Too many tabs.' })
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' })
       res.write(': hello\n\n')
       const beat = setInterval(() => res.write(': \n\n'), 20_000), me: Client = { page, res, at: ++this.clock }
@@ -58,11 +58,11 @@ export class Tabs {
         // The same tab may have come back already.
         if (this.clients.get(tab) !== me) return
         this.clients.delete(tab)
-        for (const [id, w] of this.waiting) if (w.tab === tab) this.settle(id, { error: 'Страница 3D закрылась или перезагрузилась, не ответив.' })
+        for (const [id, w] of this.waiting) if (w.tab === tab) this.settle(id, { error: 'The 3D page was closed or reloaded without an answer.' })
       })
       return
     }
-    if (req.method !== 'POST') return reply(res, 405, { error: 'Нужен GET или POST.' })
+    if (req.method !== 'POST') return reply(res, 405, { error: 'GET or POST is needed.' })
     const foreign = rejectForeign(req.headers)
     if (foreign) return reply(res, 403, { error: foreign })
     try {

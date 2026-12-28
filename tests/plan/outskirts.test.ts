@@ -78,7 +78,7 @@ describe('quarries by hand', () => {
   it('find free land, move and go away', () => {
     const p = applyEdit(buildPlan(plain), { do: 'add', kind: 'quarry', at: [520, 420] })
     expect([p.quarries.length, p.issues.filter(i => i.what === 'quarry')]).toEqual([1, []])
-    expect(placesOf(p).find(o => o.kind === 'quarry')?.name).toBe('Каменоломня')
+    expect(placesOf(p).find(o => o.kind === 'quarry')?.name).toBe('Quarry')
     const w = sound(p)
     expect(w.houses.some(h => pointInRing(h.ring[0]!, p.quarries[0]!.ring))).toBe(false)
     const q = applyEdit(p, { do: 'move', key: 'quarry:0', at: [-520, 420] })

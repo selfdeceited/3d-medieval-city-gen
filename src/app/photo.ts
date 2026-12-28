@@ -1,3 +1,4 @@
+import { tr } from '../core/lang.ts'
 import type { Shot } from '../core/project.ts'
 import { Music } from './music.ts'
 import type { CityScene } from './scene.ts'
@@ -112,7 +113,7 @@ export class Photo {
   async picture(): Promise<void> {
     const { scene, save, warn } = this.source
     this.state.set({ taking: true })
-    try { save(await scene.photograph(), 'png') } catch { warn('Снимок не получился: видеокарте не хватило памяти. Закройте лишние вкладки и попробуйте ещё раз.') } finally { this.state.set({ taking: false }) }
+    try { save(await scene.photograph(), 'png') } catch { warn(tr('The picture failed: the graphics card ran out of memory. Close other tabs and try again.')) } finally { this.state.set({ taking: false }) }
   }
 
   /** Heights are kept above the ground, so a point follows the land when the relief changes. */

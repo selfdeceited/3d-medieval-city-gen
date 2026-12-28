@@ -26,7 +26,7 @@ const cityOf = (raw: object) => { const p = buildPlan(readBrief(raw)); return { 
 const sound = (parts: readonly MeshPart[]) => { for (const m of parts) { expect(m.positions.every(Number.isFinite)).toBe(true); expect(m.uvs.every(Number.isFinite)).toBe(true) } }
 const count = (parts: readonly MeshPart[]) => parts.reduce((n, m) => n + m.indices.length / 3, 0)
 const ford = cityOf({ site: 'ford', population: 4000, seed: 1, epochs: 1, walls: 'land', moats: 'walls', works: true })
-const port = cityOf({ site: 'plain', relief: 'flat', epochs: 1, population: 2500, walls: 'none', castle: false, harbour: false, seed: 5, facing: 'n', seas: [[[-4000, 150], [4000, 150], [4000, 4000], [-4000, 4000]]], forts: [{ at: [190, 230], radius: 18 }], chains: [[[60, 145], [190, 230]]], halls: [{ at: [-40, 40], size: [40, 44], name: 'Старый двор' }] })
+const port = cityOf({ site: 'plain', relief: 'flat', epochs: 1, population: 2500, walls: 'none', castle: false, harbour: false, seed: 5, facing: 'n', seas: [[[-4000, 150], [4000, 150], [4000, 4000], [-4000, 4000]]], forts: [{ at: [190, 230], radius: 18 }], chains: [[[60, 145], [190, 230]]], halls: [{ at: [-40, 40], size: [40, 44], name: 'Old Yard' }] })
 
 describe('names of bridges', () => {
   const at = ford.p.bridges[0]!.line, mid: Pt = [(at[0][0] + at[1][0]) / 2, (at[0][1] + at[1][1]) / 2]
@@ -66,8 +66,8 @@ describe('looks of the big buildings on the 3D page', () => {
     expect(port.city.given!.built![0]!.form).toBe(hall!.form)
   })
   it('wrong numbers and looks are explained', () => {
-    expect(() => restyle(now(), { halls: [{ hall: 7, form: 'arsenal' }] }, scope)).toThrow('Большого здания 7 нет')
-    expect(() => restyle(now(), { halls: [{ hall: 0, form: 'zeppelin' }] }, scope)).toThrow('не подходит')
+    expect(() => restyle(now(), { halls: [{ hall: 7, form: 'arsenal' }] }, scope)).toThrow('no great building 7')
+    expect(() => restyle(now(), { halls: [{ hall: 0, form: 'zeppelin' }] }, scope)).toThrow('does not fit')
     expect(cleanEdits({ halls: { 0: 'zeppelin', x: 'arsenal' } }).halls).toBeUndefined()
   })
 })

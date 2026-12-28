@@ -62,11 +62,11 @@ describe('a scene of Foundry', () => {
     expect(s.walls).toHaveLength(3)
   })
   it('lights lamps in the dark only and marks places', () => {
-    const s = scene({}, { night: 1, lamps: [{ x: 1, y: 1, power: 1 }, { x: 99, y: 0, power: 1 }], places: [{ at: [0, 0], title: 'Таверна', icon: 'tankard' }, { at: [0, 80], title: 'Далеко', icon: 'house' }] })
+    const s = scene({}, { night: 1, lamps: [{ x: 1, y: 1, power: 1 }, { x: 99, y: 0, power: 1 }], places: [{ at: [0, 0], title: 'Tavern', icon: 'tankard' }, { at: [0, 80], title: 'Далеко', icon: 'house' }] })
     expect(s.lights).toHaveLength(1)
     expect(s.lights[0]).toMatchObject({ x: 640, y: 260, config: { dim: 30, bright: 12, darkness: { min: 0.35 } } })
     expect(s.environment).toMatchObject({ darknessLevel: 0.85 })
-    expect(s.notes).toEqual([expect.objectContaining({ text: 'Таверна', x: 600, y: 300, texture: { src: 'icons/svg/tankard.svg' } })])
+    expect(s.notes).toEqual([expect.objectContaining({ text: 'Tavern', x: 600, y: 300, texture: { src: 'icons/svg/tankard.svg' } })])
   })
   it('gives every part an id that Foundry takes', () => {
     const s = scene({ solids: [HOUSE] }), ids = s.walls.map(w => w._id)

@@ -8,7 +8,7 @@ import { readModel } from '../../src/core/models.ts'
 import type { Terrain } from '../../src/core/relay.ts'
 import { districtSet, houseSet } from '../../src/server/schema.ts'
 
-const now = () => ({ options: defaultOptions(), edits: noEdits() }), city = { radius: 300, houses: 100, districts: 5, thingsOf: () => [{ kind: 'barrel' as const, x: 1, y: 2, turn: 0, v: 3 }], blocked: (_: string, [x]: readonly [number, number]) => (x > 500 ? 'здесь вода' : null) }
+const now = () => ({ options: defaultOptions(), edits: noEdits() }), city = { radius: 300, houses: 100, districts: 5, thingsOf: () => [{ kind: 'barrel' as const, x: 1, y: 2, turn: 0, v: 3 }], blocked: (_: string, [x]: readonly [number, number]) => (x > 500 ? 'there is water' : null) }
 const make = (c: Restyle) => restyle(now(), c, city)
 
 describe('strict changes of the look', () => {
@@ -22,8 +22,8 @@ describe('strict changes of the look', () => {
   })
   it.each<[Restyle, string]>([
     [{ options: { 'buildings.roofPitch': 90 } }, '15..65'], [{ options: { 'weather.kind': 'frogs' } }, 'clear|cloudy'], [{ options: { 'buildings.colour': 1 } }, 'buildings.colour'], [{ options: { buildings: {} } }, 'buildings'],
-    [{ houses: [{ house: 100, set: { floors: 2 } }] }, 'Дом 100'], [{ houses: [{ house: 1, set: { floors: 20 } }] }, 'ближайшее возможное 8'], [{ districts: [{ district: 9, set: {} }] }, 'Район 9'], [{ houses: [{ house: 1, set: { legs: 4 } }] }, 'legs'],
-    [{ things: [{ do: 'add', kind: 'dragonfly', at: [0, 0] }] }, 'dragonfly'], [{ things: [{ do: 'add', kind: 'cart', at: [900, 0] }] }, 'здесь вода'], [{ things: [{ do: 'clear', place: '../x' }] }, '../x'], [{ preset: 'x' }, 'half-timbered'], [{}, 'что менять'],
+    [{ houses: [{ house: 100, set: { floors: 2 } }] }, 'House 100'], [{ houses: [{ house: 1, set: { floors: 20 } }] }, 'the nearest possible is 8'], [{ districts: [{ district: 9, set: {} }] }, 'District 9'], [{ houses: [{ house: 1, set: { legs: 4 } }] }, 'legs'],
+    [{ things: [{ do: 'add', kind: 'dragonfly', at: [0, 0] }] }, 'dragonfly'], [{ things: [{ do: 'add', kind: 'cart', at: [900, 0] }] }, 'there is water'], [{ things: [{ do: 'clear', place: '../x' }] }, '../x'], [{ preset: 'x' }, 'half-timbered'], [{}, 'what to change'],
   ])('refuses %j', (c, reason) => {
     expect(() => make(c)).toThrow(RestyleError)
     expect(() => make(c)).toThrow(reason)
@@ -97,11 +97,11 @@ describe('own models in a city', () => {
   it('renews a model that the city has and ignores others', () => {
     const r = make({ models, houses: [{ house: 3, set: { model: 'barn-1' } }] }), high = box('barn-1', 'building', [8, 10, 9])
     expect(restyle(r, { models: { 'barn-1': high } }, city)).toMatchObject({ edits: { models: { 'barn-1': high } } })
-    expect(() => restyle(r, { models: { 'post-1': post } }, city)).toThrow('Не сказано')
+    expect(() => restyle(r, { models: { 'post-1': post } }, city)).toThrow('It is not said')
   })
   it.each<[Restyle, string]>([
-    [{ houses: [{ house: 3, set: { model: 'none-1' } }] }, '«none-1» нет'], [{ things: [{ do: 'add', kind: 'own:constructor', at: [1, 1] }] }, '«constructor» нет'], [{ models, houses: [{ house: 3, set: { model: 'raft-1' } }] }, 'на воде'],
-    [{ models, swaps: [{ kind: 'lamp', model: 'barn-1' }] }, 'слишком велика'], [{ models, swaps: [{ kind: 'lamp', model: 'raft-1' }] }, 'на воде'], [{ models, swaps: [{ kind: 'castle', model: 'post-1' }] }, '«castle» нет'],
+    [{ houses: [{ house: 3, set: { model: 'none-1' } }] }, 'no own model “none-1”'], [{ things: [{ do: 'add', kind: 'own:constructor', at: [1, 1] }] }, 'no own model “constructor”'], [{ models, houses: [{ house: 3, set: { model: 'raft-1' } }] }, 'on water'],
+    [{ models, swaps: [{ kind: 'lamp', model: 'barn-1' }] }, 'too large'], [{ models, swaps: [{ kind: 'lamp', model: 'raft-1' }] }, 'on water'], [{ models, swaps: [{ kind: 'castle', model: 'post-1' }] }, 'no thing “castle”'],
   ])('refuses %j', (c, reason) => { expect(() => make(c)).toThrow(reason) })
   it('puts a building on the nearest free land, facing the street', () => {
     const add = (at: [number, number], from = make({ models, swaps: [{ kind: 'lamp', model: 'post-1' }] })) => restyle(from, { models, things: [{ do: 'add', kind: 'own:barn-1', at }] }, town), one = add([40, -9]), t = one.edits.places.x0!.at(-1)!

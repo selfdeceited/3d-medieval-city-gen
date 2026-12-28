@@ -1,3 +1,4 @@
+import { tr } from '../core/lang.ts'
 import { lookup, type LookupAddress } from 'node:dns'
 import { request as http, type IncomingMessage } from 'node:http'
 import { request as https } from 'node:https'
@@ -15,7 +16,7 @@ outer.addSubnet('2000::', 3, 'ipv6')
 for (const [net, bits] of [['2001::', 23], ['2001:db8::', 32], ['2002::', 16], ['3fff::', 20]] as const) wrapped.addSubnet(net, bits, 'ipv6')
 export const isPublic = (ip: string): boolean => (isIP(ip) === 4 ? !inner.check(ip, 'ipv4') : isIP(ip) === 6 && outer.check(ip, 'ipv6') && !wrapped.check(ip, 'ipv6'))
 
-const closed = 'Этот адрес ведёт во внутреннюю сеть, такие ссылки не читаются.'
+const closed = tr('This address leads into the internal network, such links are not read.')
 /** The check happens where the connection takes its address from, so a name cannot change its mind in between. */
 const guarded: LookupFunction = (host, options, done) => {
   lookup(host, { ...options, all: true }, (e, found) => {
@@ -28,9 +29,9 @@ const guarded: LookupFunction = (host, options, done) => {
 
 export function checkedUrl(raw: string): URL {
   let u: URL
-  try { u = new URL(raw) } catch { throw new FetchError('Это не ссылка.') }
-  if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new FetchError('Ссылка должна начинаться с https://')
-  if (u.port || u.username || u.password) throw new FetchError('Ссылки с портом или паролем не читаются.')
+  try { u = new URL(raw) } catch { throw new FetchError(tr('This is not a link.')) }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new FetchError(tr('The link must start with https://'))
+  if (u.port || u.username || u.password) throw new FetchError(tr('Links with a port or a password are not read.'))
   // A bare address never asks for a lookup.
   const bare = u.hostname.replace(/^\[|\]$/g, '')
   if (isIP(bare) && !isPublic(bare)) throw new FetchError(closed)
@@ -52,18 +53,18 @@ export async function fetchPublic(raw: string): Promise<Fetched> {
     for (let hop = 0; hop <= HOPS; hop++) {
       const r = await once(u, stop), code = r.statusCode ?? 0
       if (code >= 300 && code < 400 && r.headers.location) { r.destroy(); u = checkedUrl(new URL(r.headers.location, u).href); continue }
-      if (code !== 200) { r.destroy(); throw new FetchError(`Сайт ответил кодом ${code}. Сохраните картинку или текст и приложите файлом.`) }
+      if (code !== 200) { r.destroy(); throw new FetchError(tr('The site answered with code {0}. Save the picture or text and attach it as a file.', code)) }
       const parts: Buffer[] = []
       let size = 0
-      for await (const c of r as AsyncIterable<Buffer>) { size += c.length; if (size > MOST) { r.destroy(); throw new FetchError('По ссылке больше 12 МБ.') } parts.push(c) }
+      for await (const c of r as AsyncIterable<Buffer>) { size += c.length; if (size > MOST) { r.destroy(); throw new FetchError(tr('The link holds more than 12 MB.')) } parts.push(c) }
       const [type = '', ...rest] = (r.headers['content-type'] ?? '').toLowerCase().split(';')
       return { url: u.href, type: type.trim(), charset: /charset="?([\w-]+)/.exec(rest.join(';'))?.[1] ?? 'utf-8', body: Buffer.concat(parts) }
     }
   } catch (e) {
     if (e instanceof FetchError) throw e
-    throw new FetchError(stop.aborted ? 'Сайт не ответил за 20 секунд.' : 'Сайт не открылся.')
+    throw new FetchError(stop.aborted ? tr('The site did not answer in 20 seconds.') : tr('The site did not open.'))
   }
-  throw new FetchError('Слишком много переадресаций.')
+  throw new FetchError(tr('Too many redirects.'))
 }
 
 const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', mdash: '—', ndash: '–', laquo: '«', raquo: '»', hellip: '…' }

@@ -1,10 +1,10 @@
+import { many, tr } from '../../core/lang.ts'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { countEdits } from '../../core/edits.ts'
 import { planHills } from '../../core/land.ts'
 import { CHOICES, landRange, PRESETS, type LandShape, type StyleOptions } from '../../core/options.ts'
 import { NO_STAIRS } from '../../core/stairs.ts'
 import { GROUP_TITLES, KINDS, type Kind, type KindGroup } from '../../core/trades.ts'
-import { plural } from '../../core/words.ts'
 import { drawn, LEVELS, levelOf, type Graphics } from '../graphics.ts'
 import { Button, ButtonLink, cx, Note } from '../ui/controls.tsx'
 import type { ICONS } from '../ui/icons.ts'
@@ -31,13 +31,13 @@ function StylePart() {
   const { settings } = useCity(), preset = usePart(settings.state, s => s.preset)
   return (
     <>
-      <div role="group" aria-label="Пресеты" className="presets grid grid-cols-3 gap-1.5">
+      <div role="group" aria-label={tr('Presets')} className="presets grid grid-cols-3 gap-1.5">
         {PRESETS.map(p => <button key={p.id} type="button" aria-pressed={p === preset} onClick={() => settings.preset(p)} className="grid content-start justify-items-center gap-1.25 rounded-md border border-line bg-raised px-0.75 pt-2 pb-1.75 text-[12.5px]/[1.15] hover:border-muted aria-pressed:border-accent aria-pressed:font-semibold aria-pressed:inset-ring aria-pressed:inset-ring-accent"><Home {...p.options} />{p.title}</button>)}
       </div>
       <Note>{preset.hint}</Note>
       <div className="tools flex gap-1.5">
-        <Button className="flex-1" title="Те же улицы, другие дома" onClick={() => settings.shuffle()}>Перемешать</Button>
-        <Button className="flex-1" title="Вернуть значения пресета" onClick={() => settings.reset()}>Сбросить</Button>
+        <Button className="flex-1" title={tr('The same streets, other houses')} onClick={() => settings.shuffle()}>{tr('Shuffle')}</Button>
+        <Button className="flex-1" title={tr('Back to the values of the preset')} onClick={() => settings.reset()}>{tr('Reset')}</Button>
       </div>
     </>
   )
@@ -49,9 +49,9 @@ function TradesPart() {
   const groups = (['workshop', 'shop', 'civic', 'landmark'] as KindGroup[]).map(g => ({ g, list: (Object.keys(KINDS) as Kind[]).filter(k => KINDS[k].group === g && kinds.get(k)) })).filter(x => x.list.length)
   return (
     <>
-      <Options of={GROUPS['Заведения']!} />
+      <Options of={GROUPS['Trades']!} />
       <div id="kinds" className="grid gap-3">
-        <Note>{groups.length ? 'Нажмите, чтобы перейти к зданию' : 'В городе только жилые дома'}</Note>
+        <Note>{groups.length ? tr('Click to go to a building') : tr('The city has only dwellings')}</Note>
         {groups.map(({ g, list }) => (
           <section key={g}>
             <h3 className="mb-1.5 font-semibold">{GROUP_TITLES[g]}</h3>
@@ -67,16 +67,16 @@ function WallsPart() {
   const { settings } = useCity(), { watch } = usePart(settings.state, s => s.city)
   return (
     <>
-      <Options of={GROUPS['Стены и башни']!} />
-      {watch.bridges && <Option c={{ kind: 'check', path: 'watch.bridges', label: 'Подъёмные мосты подняты' }} />}
-      {watch.chains && <Option c={{ kind: 'check', path: 'watch.chains', label: 'Цепь у входа в гавань поднята' }} />}
+      <Options of={GROUPS['Walls and towers']!} />
+      {watch.bridges && <Option c={{ kind: 'check', path: 'watch.bridges', label: tr('Drawbridges raised') }} />}
+      {watch.chains && <Option c={{ kind: 'check', path: 'watch.chains', label: tr('Harbour chain raised') }} />}
     </>
   )
 }
 
 function RoadsPart() {
   const { settings } = useCity(), { lanes } = usePart(settings.state, s => s.city)
-  return <><Options of={GROUPS['Дороги']!} />{lanes && <Option c={{ kind: 'slider', path: 'roads.stairs', label: 'Лестницы на улочках круче', step: 0.02, show: v => (v >= NO_STAIRS ? 'нет' : percent(v)) }} />}</>
+  return <><Options of={GROUPS['Roads']!} />{lanes && <Option c={{ kind: 'slider', path: 'roads.stairs', label: tr('Stairs on lanes steeper than'), step: 0.02, show: v => (v >= NO_STAIRS ? tr('none') : percent(v)) }} />}</>
 }
 
 function LandPart() {
@@ -84,16 +84,16 @@ function LandPart() {
   const has = (...s: LandShape[]) => s.includes(shape)
   return (
     <>
-      {planned && <div className="by-plan grid justify-items-start gap-2.25"><Note>Холмы, реки и берег этого города заданы его планом.</Note>{plan && <ButtonLink href={plan}>Изменить на плане</ButtonLink>}</div>}
+      {planned && <div className="by-plan grid justify-items-start gap-2.25"><Note>{tr('The hills, rivers and coast of this city come from its plan.')}</Note>{plan && <ButtonLink href={plan}>{tr('Change on the plan')}</ButtonLink>}</div>}
       {/* The plan has drawn the hills of its town, so here only mountains around it are left to choose. A shape from an older file stays in sight. */}
-      {planned && !has('hill', 'mesa', 'slope') ? <Option c={{ kind: 'few', path: 'land.shape', label: 'Горы за городом', items: [['plain', 'Нет', 'flat'], ['foothill', 'С одной стороны', 'peak'], ['valley', 'С двух сторон', 'valley']] }} /> : <Option c={{ kind: 'choice', path: 'land.shape', label: 'Местность', items: CHOICES.land }} />}
-      {!has('plain') && <Option c={{ kind: 'slider', path: 'land.height', label: 'Перепад высоты', step: 5, show: metres, range: landRange(shape) }} />}
-      {has('slope', 'foothill') && <Option c={{ kind: 'side', path: 'land.side', label: 'С какой стороны выше', free: ['auto', 'Авто', 'Выберется сама'] }} />}
-      {has('foothill', 'valley') && <Option c={share('land.snow', 'Снег на вершинах')} />}
-      {citadel && <><Option c={{ kind: 'slider', path: 'land.castle', label: 'Холм под замком', step: 1, show: metres }} /><Option c={share('land.steep', 'Крутизна замкового холма')} /></>}
-      <Option c={planned ? { kind: 'slider', path: 'environment.relief', label: 'Высота холмов плана', step: 0.01, show: v => percent(planHills(v)) } : share('environment.relief', 'Мелкие холмы')} />
-      {!citadel && <Note>В этом городе нет цитадели, поэтому холма под замком тоже нет.</Note>}
-      <Button id="mend-land" title="Разгладить, выровнять, поднять или опустить землю в одном месте" onClick={() => hand.land()}>Поправить участок</Button>
+      {planned && !has('hill', 'mesa', 'slope') ? <Option c={{ kind: 'few', path: 'land.shape', label: tr('Mountains beyond the city'), items: [['plain', tr('None'), 'flat'], ['foothill', tr('On one side'), 'peak'], ['valley', tr('On two sides'), 'valley']] }} /> : <Option c={{ kind: 'choice', path: 'land.shape', label: tr('Terrain'), items: CHOICES.land }} />}
+      {!has('plain') && <Option c={{ kind: 'slider', path: 'land.height', label: tr('Height difference'), step: 5, show: metres, range: landRange(shape) }} />}
+      {has('slope', 'foothill') && <Option c={{ kind: 'side', path: 'land.side', label: tr('Which side is higher'), free: ['auto', tr('Auto'), tr('Chosen for you')] }} />}
+      {has('foothill', 'valley') && <Option c={share('land.snow', tr('Snow on the peaks'))} />}
+      {citadel && <><Option c={{ kind: 'slider', path: 'land.castle', label: tr('Castle hill'), step: 1, show: metres }} /><Option c={share('land.steep', tr('Steepness of the castle hill'))} /></>}
+      <Option c={planned ? { kind: 'slider', path: 'environment.relief', label: tr('Height of the plan’s hills'), step: 0.01, show: v => percent(planHills(v)) } : share('environment.relief', tr('Small hills'))} />
+      {!citadel && <Note>{tr('This city has no citadel, so there is no castle hill either.')}</Note>}
+      <Button id="mend-land" title={tr('Smooth, level, raise or lower the ground in one place')} onClick={() => hand.land()}>{tr('Shape the ground')}</Button>
     </>
   )
 }
@@ -103,10 +103,10 @@ function WaterPart() {
   const { settings } = useCity(), { sea, wet, flow } = usePart(settings.state, s => s.city)
   return (
     <>
-      {flow && <Option c={factor('water.flow', 'Скорость течения')} />}
-      {wet && <><Option c={factor('water.waves', 'Волны')} /><Option c={{ kind: 'slider', path: 'water.level', label: 'Уровень воды', step: 0.05, show: signed }} /></>}
-      {sea && <Option c={{ kind: 'slider', path: 'water.tide', label: 'Размах прилива', step: 0.05, show: v => metres(Math.round(v * 200) / 100) }} />}
-      <Note>{sea ? 'Прилив самый высокий в 4 и 16 часов, отлив в 10 и 22.' : wet ? 'Приливы бывают только в городах у моря.' : 'В этом городе нет ни реки, ни моря.'}</Note>
+      {flow && <Option c={factor('water.flow', tr('Current speed'))} />}
+      {wet && <><Option c={factor('water.waves', tr('Waves'))} /><Option c={{ kind: 'slider', path: 'water.level', label: tr('Water level'), step: 0.05, show: signed }} /></>}
+      {sea && <Option c={{ kind: 'slider', path: 'water.tide', label: tr('Tidal range'), step: 0.05, show: v => metres(Math.round(v * 200) / 100) }} />}
+      <Note>{sea ? tr('High tide is at 4:00 and 16:00, low tide at 10:00 and 22:00.') : wet ? tr('Only cities by the sea have tides.') : tr('This city has neither a river nor a sea.')}</Note>
     </>
   )
 }
@@ -116,24 +116,24 @@ function GraphicsPart() {
   const rows = [...GRAPHICS, ...(drawn(graphics.grade) ? PEN : [])]
   return (
     <>
-      <div role="group" aria-label="Качество графики" className="presets grid grid-cols-3 gap-1.5">{LEVELS.map(l => <Button key={l.id} look="choice" className="px-0.5!" aria-pressed={l === level} onClick={() => settings.draw(l.graphics)}>{l.title}</Button>)}</div>
-      <Note>{level?.hint ?? 'Свой набор эффектов'}</Note>
+      <div role="group" aria-label={tr('Graphics quality')} className="presets grid grid-cols-3 gap-1.5">{LEVELS.map(l => <Button key={l.id} look="choice" className="px-0.5!" aria-pressed={l === level} onClick={() => settings.draw(l.graphics)}>{l.title}</Button>)}</div>
+      <Note>{level?.hint ?? tr('Custom set of effects')}</Note>
       {rows.map(c => <Row key={c.path} c={c} value={graphics[c.path as keyof Graphics]} onSet={(path, v) => settings.draw({ [path]: v })} />)}
-      <Note>Хранится на этом компьютере, а не в файле города.</Note>
+      <Note>{tr('Kept on this computer, not in the city file.')}</Note>
     </>
   )
 }
 
 interface Page { id: string; name: string; icon: keyof typeof ICONS; parts: readonly (readonly [title: string, body: ReactNode, id?: string])[] }
-const plain = (title: string) => [title, <Options of={GROUPS[title]!} />] as const
+const plain = (group: string, title: string) => [title, <Options of={GROUPS[group]!} />] as const
 const PAGES: readonly Page[] = [
-  { id: 'style', name: 'Стиль', icon: 'style', parts: [['Стиль', <StylePart />], ['Фэнтези', <><Options of={GROUPS['Фэнтези']!} /><Note>Накладывается на любой стиль. До 30% меняются в основном цвета, до 60% дома и башни, дальше появляются чудеса. Сказочных предметов на улицах тоже становится больше.</Note></>]] },
-  { id: 'houses', name: 'Дома', icon: 'house', parts: [plain('Стены'), plain('Крыши'), plain('Фасады'), ['Заведения', <TradesPart />]] },
-  { id: 'keep', name: 'Крепость', icon: 'keep', parts: [plain('Замок и храмы'), ['Стены и башни', <WallsPart />]] },
-  { id: 'streets', name: 'Улицы', icon: 'street', parts: [['Дороги', <RoadsPart />], ['Предметы', <ThingsPart />], ['Свои модели', <OwnPart />, 'own']] },
-  { id: 'nature', name: 'Природа', icon: 'tree', parts: [['Рельеф', <LandPart />], ['Вода', <WaterPart />], plain('Зелень')] },
-  { id: 'sky', name: 'Небо', icon: 'sky', parts: [plain('Погода'), plain('Ночь')] },
-  { id: 'graphics', name: 'Графика', icon: 'screen', parts: [['Графика', <GraphicsPart />, 'graphics']] },
+  { id: 'style', name: tr('Style'), icon: 'style', parts: [[tr('Style'), <StylePart />], [tr('Fantasy'), <><Options of={GROUPS['Fantasy']!} /><Note>{tr('Goes over any style. Up to 30% mostly the colours change, up to 60% the houses and towers, and beyond that wonders appear. More fairy-tale objects turn up in the streets too.')}</Note></>]] },
+  { id: 'houses', name: tr('Houses'), icon: 'house', parts: [plain('Walls', tr('Walls')), plain('Roofs', tr('Roofs')), plain('Facades', tr('Facades')), [tr('Trades'), <TradesPart />]] },
+  { id: 'keep', name: tr('Fortress'), icon: 'keep', parts: [plain('Castle and temples', tr('Castle and temples')), [tr('Walls and towers'), <WallsPart />]] },
+  { id: 'streets', name: tr('Streets'), icon: 'street', parts: [[tr('Roads'), <RoadsPart />], [tr('Objects'), <ThingsPart />], [tr('Own models'), <OwnPart />, 'own']] },
+  { id: 'nature', name: tr('Nature'), icon: 'tree', parts: [[tr('Terrain##section'), <LandPart />], [tr('Water'), <WaterPart />], plain('Greenery', tr('Greenery'))] },
+  { id: 'sky', name: tr('Sky'), icon: 'sky', parts: [plain('Weather', tr('Weather')), plain('Night', tr('Night'))] },
+  { id: 'graphics', name: tr('Graphics'), icon: 'screen', parts: [[tr('Graphics'), <GraphicsPart />, 'graphics']] },
 ]
 
 /** A page with a tab for each of its parts. */
@@ -152,12 +152,12 @@ function PageView({ page: { name, parts }, hidden }: { page: Page; hidden: boole
 
 /** Tells what was changed by hand, and takes it all back. */
 function EditLine() {
-  const { settings, act } = useCity(), { houses, districts, places, streets, site, swaps, halls } = countEdits(usePart(settings.state, s => s.edits)), fixes = (n: number) => plural(n, 'правка', 'правки', 'правок')
+  const { settings, act } = useCity(), { houses, districts, places, streets, site, swaps, halls } = countEdits(usePart(settings.state, s => s.edits)), fixes = (n: number) => many(n, '{0} edit|{0} edits')
   const all = [
-    houses + halls ? plural(houses + halls, 'здание', 'здания', 'зданий') : '', districts ? plural(districts, 'квартал', 'квартала', 'кварталов') : '', places ? `предметы в ${plural(places, 'месте', 'местах', 'местах')}` : '',
-    streets ? `улицы: ${fixes(streets)}` : '', site ? `место: ${fixes(site)}` : '', swaps ? `замены предметов: ${swaps}` : '',
+    houses + halls ? many(houses + halls, '{0} building|{0} buildings') : '', districts ? many(districts, '{0} district|{0} districts') : '', places ? many(places, 'objects in {0} place|objects in {0} places') : '',
+    streets ? tr('streets: {0}', fixes(streets)) : '', site ? tr('site: {0}', fixes(site)) : '', swaps ? tr('replaced objects: {0}', swaps) : '',
   ].filter(Boolean)
-  return <div hidden={!all.length} className="edit-line flex items-center justify-between gap-2.5 border-t border-line px-4 py-2.5"><span>Изменено: {all.join(', ')}</span><Button id="drop-edits" className="flex-none" onClick={act.dropEdits}>Сбросить правки</Button></div>
+  return <div hidden={!all.length} className="edit-line flex items-center justify-between gap-2.5 border-t border-line px-4 py-2.5"><span>{tr('Changed:')} {all.join(', ')}</span><Button id="drop-edits" className="flex-none" onClick={act.dropEdits}>{tr('Reset edits')}</Button></div>
 }
 
 /** The settings of the city, one page at a time, with a strip of icons beside them. `low` leaves room for the strip of Claude below. */
@@ -165,10 +165,10 @@ export function Panel({ low }: { low: boolean }) {
   const { page, act } = useCity(), { mode } = useStore(page), [at, go] = useKept('panel', PAGES, innerWidth < 720 ? null : 'style'), root = useRef<HTMLElement>(null)
   useEffect(() => { const size = new ResizeObserver(() => act.resized(root.current!.offsetWidth)); size.observe(root.current!); return () => size.disconnect() }, [act])
   return (
-    <aside ref={root} id="panel" aria-label="Вид города" hidden={mode !== 'city'}
+    <aside ref={root} id="panel" aria-label={tr('Look of the city')} hidden={mode !== 'city'}
       className={cx('fixed top-4 right-4 flex rounded-xl border border-line bg-ink/94 max-md:inset-x-2.5 max-md:top-auto max-md:bottom-54 max-md:max-h-[46vh] max-md:w-auto max-md:flex-col', low ? 'max-h-[calc(100vh-104px)]' : 'max-h-[calc(100vh-32px)]', at ? 'w-96' : 'closed')}>
       <div id="panel-body" hidden={!at} className="flex min-h-0 min-w-0 flex-1 flex-col pt-3.5">{PAGES.map(p => <PageView key={p.id} page={p} hidden={p.id !== at} />)}<EditLine /></div>
-      <div className={cx('rail max-md:flex-none md:overflow-y-auto border-line [scrollbar-width:none]', at && 'max-md:border-t md:border-l')}><Rail label="Разделы" stops={PAGES} open={at} onOpen={go} /></div>
+      <div className={cx('rail max-md:flex-none md:overflow-y-auto border-line [scrollbar-width:none]', at && 'max-md:border-t md:border-l')}><Rail label={tr('Sections')} stops={PAGES} open={at} onOpen={go} /></div>
     </aside>
   )
 }

@@ -22,16 +22,16 @@ function body(m: Model): { low: number[]; top: number[]; volume: number } {
 describe('reading models', () => {
   it('names the part and the reason', () => {
     const wrong = (parts: unknown[], more?: object) => { try { model(parts, more) } catch (e) { expect(e).toBeInstanceOf(ModelError); return (e as Error).message } return 'fine' }
-    expect(wrong([{ shape: 'box' }])).toContain('Деталь 1 (box): нет поля size')
-    expect(wrong([{ shape: 'box', size: [1, 1, 1] }, { shape: 'tube', name: 'труба', radius: 1, high: 2, size: [1, 1, 1] }])).toContain('Деталь 2 «труба» (tube): поля «size» нет')
-    expect(wrong([{ shape: 'cat' }])).toContain('Есть: box')
+    expect(wrong([{ shape: 'box' }])).toContain('Part 1 (box): the field size is missing')
+    expect(wrong([{ shape: 'box', size: [1, 1, 1] }, { shape: 'tube', name: 'труба', radius: 1, high: 2, size: [1, 1, 1] }])).toContain('Part 2 “труба” (tube): there is no field “size”')
+    expect(wrong([{ shape: 'cat' }])).toContain('There are: box')
     expect(wrong([{ shape: 'box', size: [1, 1, 1], colour: 'red' }])).toContain('#a0b1c2')
     expect(wrong([{ shape: 'box', size: [1, 1, 1], skin: 'gold' }])).toContain('gold')
-    expect(wrong([{ shape: 'battlements' }])).toContain('size или radius')
-    expect(wrong([{ shape: 'box', size: [40, 1, 1] }])).toContain('слишком велика')
-    expect(wrong([{ shape: 'crate', row: { count: 200, step: [0, 0, 0] }, ring: { count: 200 } }])).toContain('Вместе с повторами')
-    expect(wrong([])).toContain('нет деталей')
-    expect(wrong([{ shape: 'crate' }], { id: '../x' })).toContain('Номер модели')
+    expect(wrong([{ shape: 'battlements' }])).toContain('size or radius')
+    expect(wrong([{ shape: 'box', size: [40, 1, 1] }])).toContain('too large')
+    expect(wrong([{ shape: 'crate', row: { count: 200, step: [0, 0, 0] }, ring: { count: 200 } }])).toContain('With the repeats')
+    expect(wrong([])).toContain('has no parts')
+    expect(wrong([{ shape: 'crate' }], { id: '../x' })).toContain('Id of a model')
   })
   it('leaves out of a file what does not fit', () => {
     const good = examples[0]!
@@ -39,8 +39,8 @@ describe('reading models', () => {
     expect(cleanModels('x')).toEqual({})
   })
   it('tells what hangs in the air', () => {
-    expect(doubts(model([{ shape: 'box', size: [1, 1, 1] }, { shape: 'ball', name: 'шар', at: [0, 0, 1.5], radius: 0.3 }]))[0]).toContain('2 «шар»')
-    expect(doubts(model([{ shape: 'box', at: [0, 0, 1], size: [1, 1, 1] }]))[0]).toContain('висит над землёй')
+    expect(doubts(model([{ shape: 'box', size: [1, 1, 1] }, { shape: 'ball', name: 'шар', at: [0, 0, 1.5], radius: 0.3 }]))[0]).toContain('2 “шар”')
+    expect(doubts(model([{ shape: 'box', at: [0, 0, 1], size: [1, 1, 1] }]))[0]).toContain('hangs')
     for (const m of examples) expect(doubts(m), m.id).toEqual([])
   })
 })

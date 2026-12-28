@@ -127,28 +127,28 @@ function fieldsOf(p: Plan): Ring[] {
 /** Everything that is wrong with the fabric, in plain words. */
 export function flaws(p: Plan, w: Fabric): string[] {
   const out: string[] = [], name = (r: Ring) => middle(r).map(Math.round).join(), shapes = w.houses.map(h => h.ring), whole = shapes.reduce((s, r) => s + signedArea(r), 0), once = areaOf(join(...shapes.map(r => [r])))
-  if (whole - once > 0.0005 * whole + 2) out.push(`Дома накладываются: ${Math.round(whole - once)} м²`)
-  const plain = shapes.filter((_, i) => w.houses[i]!.role !== 'castle').map(r => [r]), built = join(...plain), over = (what: string, s: Shape, most = 3) => { const a = areaOf(common(built, s)); if (a > most) out.push(`Дома ${what}: ${Math.round(a)} м²`) }
-  over('на улицах', join([], ...streetsOf(p, w.lanes).map(l => band(l.line, l.width - 0.3))))
-  over('в воде', p.site.water)
-  over('на площади', join([p.market], ...p.squares.map(s => [s])))
-  if (p.greens.length) over('на зелени', join(...p.greens.map(g => grow(g.shape, -0.3))))
-  if (p.ponds.length) over('в пруду', join(...p.ponds.map(o => [o.ring])))
-  if (p.marsh.land.length) { over('в болоте', p.marsh.land); if (areaOf(common(join([], ...w.fields.map(r => [r])), p.marsh.land)) > 5) out.push('Поля в болоте') }
-  if (p.inns.length) over('на постоялом дворе', join(...p.inns.map(o => [o.ring])))
+  if (whole - once > 0.0005 * whole + 2) out.push(`Houses overlap: ${Math.round(whole - once)} m²`)
+  const plain = shapes.filter((_, i) => w.houses[i]!.role !== 'castle').map(r => [r]), built = join(...plain), over = (what: string, s: Shape, most = 3) => { const a = areaOf(common(built, s)); if (a > most) out.push(`Houses ${what}: ${Math.round(a)} m²`) }
+  over('on streets', join([], ...streetsOf(p, w.lanes).map(l => band(l.line, l.width - 0.3))))
+  over('in the water', p.site.water)
+  over('on the square', join([p.market], ...p.squares.map(s => [s])))
+  if (p.greens.length) over('on greenery', join(...p.greens.map(g => grow(g.shape, -0.3))))
+  if (p.ponds.length) over('in a pond', join(...p.ponds.map(o => [o.ring])))
+  if (p.marsh.land.length) { over('in a marsh', p.marsh.land); if (areaOf(common(join([], ...w.fields.map(r => [r])), p.marsh.land)) > 5) out.push('Fields in a marsh') }
+  if (p.inns.length) over('on an inn', join(...p.inns.map(o => [o.ring])))
   // Slivers of a few centimetres add up in a large town.
-  over('на стене или у ворот', reserved(p), Math.max(12, 0.0001 * whole))
-  if (p.castle) over('в замке', [p.castle])
+  over('on the wall or at a gate', reserved(p), Math.max(12, 0.0001 * whole))
+  if (p.castle) over('in the castle', [p.castle])
   for (const h of w.houses) {
-    if (signedArea(h.ring) < 20 || h.ring.some(q => !Number.isFinite(q[0]))) out.push(`Слишком мал дом у ${name(h.ring)}`)
-    if (h.role === 'house' && !h.back && h.front < 0) out.push(`Дом без выхода на улицу у ${name(h.ring)}`)
+    if (signedArea(h.ring) < 20 || h.ring.some(q => !Number.isFinite(q[0]))) out.push(`House too small at ${name(h.ring)}`)
+    if (h.role === 'house' && !h.back && h.front < 0) out.push(`House without a way to a street at ${name(h.ring)}`)
   }
   const homes = w.houses.filter(h => h.role === 'house'), wedges = homes.filter(h => isWedge(h.ring)).length
-  if (wedges > 0.01 * homes.length + 1) out.push(`Домов клином: ${wedges}`)
+  if (wedges > 0.01 * homes.length + 1) out.push(`Wedge-shaped houses: ${wedges}`)
   const { people, built: share } = w.facts, free = p.brief.density === undefined && p.brief.houses === undefined && p.brief.lanes === undefined && !p.brief.areas
-  if (free && (people < 3.5 || people > 11)) out.push(`На дом ${people.toFixed(1)} жителей`)
-  if (free && (share < 0.17 || share > 0.7)) out.push(`Застроено ${(share * 100).toFixed(0)}% кварталов`)
-  if (p.brief.population >= 3000 && !w.houses.some(h => h.role === 'cathedral')) out.push('Нет собора')
-  if (!w.houses.some(h => h.role === 'church') && p.brief.population >= 3000) out.push('Нет ни одной церкви')
+  if (free && (people < 3.5 || people > 11)) out.push(`People per house: ${people.toFixed(1)}`)
+  if (free && (share < 0.17 || share > 0.7)) out.push(`Built up: ${(share * 100).toFixed(0)}% of the blocks`)
+  if (p.brief.population >= 3000 && !w.houses.some(h => h.role === 'cathedral')) out.push('No cathedral')
+  if (!w.houses.some(h => h.role === 'church') && p.brief.population >= 3000) out.push('Not a single church')
   return out
 }

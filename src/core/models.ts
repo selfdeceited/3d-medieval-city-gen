@@ -71,33 +71,33 @@ export class ModelError extends Error {}
 
 type Json = Record<string, unknown>
 const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v)
-const among = <T extends string>(v: unknown, list: readonly T[], what: string): T => { if (!list.includes(v as T)) throw new ModelError(`${what}: «${String(v).slice(0, 40)}» не бывает. Есть: ${list.join(', ')}.`); return v as T }
+const among = <T extends string>(v: unknown, list: readonly T[], what: string): T => { if (!list.includes(v as T)) throw new ModelError(`${what}: there is no “${String(v).slice(0, 40)}”. There are: ${list.join(', ')}.`); return v as T }
 const round = (v: number) => Math.round(v * 1000) / 1000 + 0
 function num(v: unknown, what: string, min: number, max: number): number {
-  if (typeof v !== 'number' || !Number.isFinite(v)) throw new ModelError(`${what}: нужно число.`)
-  if (v < min || v > max) throw new ModelError(`${what}: ${v} вне пределов ${min}…${max}.`)
+  if (typeof v !== 'number' || !Number.isFinite(v)) throw new ModelError(`${what}: a number is needed.`)
+  if (v < min || v > max) throw new ModelError(`${what}: ${v} is outside the limits ${min}…${max}.`)
   return round(v)
 }
 function nums(v: unknown, what: string, count: number, min: number, max: number): number[] {
-  if (!Array.isArray(v) || v.length !== count) throw new ModelError(`${what}: нужно чисел: ${count}.`)
+  if (!Array.isArray(v) || v.length !== count) throw new ModelError(`${what}: numbers needed: ${count}.`)
   return v.map(x => num(x, what, min, max))
 }
-const colour = (v: unknown, what: string): string => { if (typeof v !== 'string' || !/^#[0-9a-f]{6}$/i.test(v)) throw new ModelError(`${what}: цвет пишется как #a0b1c2.`); return v.toLowerCase() }
+const colour = (v: unknown, what: string): string => { if (typeof v !== 'string' || !/^#[0-9a-f]{6}$/i.test(v)) throw new ModelError(`${what}: a colour is written as #a0b1c2.`); return v.toLowerCase() }
 
 const FAR = 100, SMALL = 0.01
 /** Shape fields: how each is read. Everything not named here is refused, so that a slip is not lost silently. */
 type Read = (v: unknown, what: string) => unknown
-const len: Read = (v, w) => num(v, w, SMALL, FAR), size3: Read = (v, w) => nums(v, w, 3, SMALL, FAR), size2: Read = (v, w) => nums(v, w, 2, SMALL, FAR), spot: Read = (v, w) => nums(v, w, 3, -FAR, FAR), flag: Read = (v, w) => { if (typeof v !== 'boolean') throw new ModelError(`${w}: true или false.`); return v }
+const len: Read = (v, w) => num(v, w, SMALL, FAR), size3: Read = (v, w) => nums(v, w, 3, SMALL, FAR), size2: Read = (v, w) => nums(v, w, 2, SMALL, FAR), spot: Read = (v, w) => nums(v, w, 3, -FAR, FAR), flag: Read = (v, w) => { if (typeof v !== 'boolean') throw new ModelError(`${w}: true or false.`); return v }
 const of = <T extends string>(...list: T[]): Read => (v, w) => among(v, list, w)
 const skin: Read = (v, w) => among(v, Object.keys(SKINS) as Skin[], w)
 const scale: Record<string, Read> = { scale: (v, w) => num(v, w, 0.2, 5) }
-const list = (v: unknown, w: string, min: number, most: number, one: (p: unknown) => unknown) => { if (!Array.isArray(v) || v.length < min || v.length > most) throw new ModelError(`${w}: нужно точек от ${min} до ${most}.`); return v.map(one) }
+const list = (v: unknown, w: string, min: number, most: number, one: (p: unknown) => unknown) => { if (!Array.isArray(v) || v.length < min || v.length > most) throw new ModelError(`${w}: from ${min} to ${most} points are needed.`); return v.map(one) }
 const SHAPES: Record<Shape['shape'], { must: Record<string, Read>; may: Record<string, Read> }> = {
   box: { must: { size: size3 }, may: { taper: (v, w) => num(v, w, 0, 3) } },
   tube: { must: { radius: len, high: len }, may: { top: (v, w) => num(v, w, 0, FAR), sides: (v, w) => Math.round(num(v, w, 3, 24)) } },
   ball: { must: { radius: len }, may: { high: len } },
   dome: { must: { radius: len }, may: { form: of('half', 'pointed', 'onion') } },
-  roof: { must: { size: size3 }, may: { form: of('gable', 'hip', 'shed'), over: (v, w) => num(v, w, 0, 3), ridge: of('x', 'y'), gable: (v, w) => { if (!isObject(v)) throw new ModelError(`${w}: нужны skin и colour.`); return { ...(v.skin === undefined ? {} : { skin: skin(v.skin, w) }), ...(v.colour === undefined ? {} : { colour: colour(v.colour, w) }) } } } },
+  roof: { must: { size: size3 }, may: { form: of('gable', 'hip', 'shed'), over: (v, w) => num(v, w, 0, 3), ridge: of('x', 'y'), gable: (v, w) => { if (!isObject(v)) throw new ModelError(`${w}: skin and colour are needed.`); return { ...(v.skin === undefined ? {} : { skin: skin(v.skin, w) }), ...(v.colour === undefined ? {} : { colour: colour(v.colour, w) }) } } } },
   beam: { must: { to: spot, thick: len }, may: { thin: len, round: flag } },
   slab: { must: { outline: (v, w) => list(v, w, 3, 40, p => nums(p, w, 2, -FAR, FAR)), high: len }, may: {} },
   wheel: { must: { radius: len }, may: { width: len } },
@@ -111,43 +111,43 @@ const SHAPES: Record<Shape['shape'], { must: Record<string, Read>; may: Record<s
 export const SHAPE_NAMES = Object.keys(SHAPES) as Shape['shape'][]
 const angle: Read = (v, w) => num(v, w, -720, 720)
 const COMMON: Record<string, Read> = {
-  name: (v, w) => { if (typeof v !== 'string') throw new ModelError(`${w}: нужен текст.`); return v.trim().slice(0, 60) },
+  name: (v, w) => { if (typeof v !== 'string') throw new ModelError(`${w}: a text is needed.`); return v.trim().slice(0, 60) },
   at: spot, turn: angle, tilt: angle, roll: angle, skin, colour, mirror: of('x', 'y', 'xy'),
-  row: (v, w) => { if (!isObject(v)) throw new ModelError(`${w}: нужны count и step.`); return { count: Math.round(num(v.count, `${w}.count`, 1, 200)), step: spot(v.step, `${w}.step`) } },
+  row: (v, w) => { if (!isObject(v)) throw new ModelError(`${w}: count and step are needed.`); return { count: Math.round(num(v.count, `${w}.count`, 1, 200)), step: spot(v.step, `${w}.step`) } },
   ring: (v, w) => {
-    if (!isObject(v)) throw new ModelError(`${w}: нужен count.`)
+    if (!isObject(v)) throw new ModelError(`${w}: count is needed.`)
     return { count: Math.round(num(v.count, `${w}.count`, 1, 200)), ...(v.axis === undefined ? {} : { axis: among(v.axis, ['x', 'y', 'z'], `${w}.axis`) }), ...(v.centre === undefined ? {} : { centre: spot(v.centre, `${w}.centre`) }), ...(v.span === undefined ? {} : { span: num(v.span, `${w}.span`, -360, 360) }) }
   },
 }
 
 export function readPart(v: unknown, what: string): Part {
-  if (!isObject(v)) throw new ModelError(`${what}: нужен объект с полем shape.`)
-  const { shape, ...rest } = v, kind = among(shape, SHAPE_NAMES, `${what}, shape`), { must, may } = SHAPES[kind], named = typeof v.name === 'string' && v.name ? `${what} «${v.name.slice(0, 40)}»` : what, out: Json = { shape: kind }
-  for (const k of Object.keys(must)) if (rest[k] === undefined) throw new ModelError(`${named} (${kind}): нет поля ${k}.`)
+  if (!isObject(v)) throw new ModelError(`${what}: an object with the field shape is needed.`)
+  const { shape, ...rest } = v, kind = among(shape, SHAPE_NAMES, `${what}, shape`), { must, may } = SHAPES[kind], named = typeof v.name === 'string' && v.name ? `${what} “${v.name.slice(0, 40)}”` : what, out: Json = { shape: kind }
+  for (const k of Object.keys(must)) if (rest[k] === undefined) throw new ModelError(`${named} (${kind}): the field ${k} is missing.`)
   for (const [k, x] of Object.entries(rest)) {
     const read = must[k] ?? may[k] ?? COMMON[k]
-    if (!read) throw new ModelError(`${named} (${kind}): поля «${k.slice(0, 30)}» нет. Есть: ${[...Object.keys(must), ...Object.keys(may), ...Object.keys(COMMON)].join(', ')}.`)
+    if (!read) throw new ModelError(`${named} (${kind}): there is no field “${k.slice(0, 30)}”. There are: ${[...Object.keys(must), ...Object.keys(may), ...Object.keys(COMMON)].join(', ')}.`)
     if (x !== undefined && x !== null) out[k] = read(x, `${named}, ${k}`)
   }
-  if (kind === 'battlements' && !out.size === !out.radius) throw new ModelError(`${named} (battlements): нужно одно из двух, size или radius.`)
+  if (kind === 'battlements' && !out.size === !out.radius) throw new ModelError(`${named} (battlements): one of the two is needed, size or radius.`)
   return out as unknown as Part
 }
 
 /** Takes a model from outside: every field is checked, and a slip is an error with its reason. */
 export function readModel(v: unknown): Model {
-  if (!isObject(v)) throw new ModelError('Модель должна быть объектом.')
-  if (!isModelId(v.id)) throw new ModelError('Номер модели: латинские буквы, цифры и дефисы.')
+  if (!isObject(v)) throw new ModelError('The model must be an object.')
+  if (!isModelId(v.id)) throw new ModelError('Id of a model: Latin letters, digits and hyphens.')
   const title = typeof v.title === 'string' ? v.title.trim().slice(0, 60) : ''
-  if (!title) throw new ModelError('У модели нет названия.')
-  const sort = among(v.sort, ['thing', 'building'], 'Вид модели')
-  if (!Array.isArray(v.parts) || !v.parts.length) throw new ModelError('У модели нет деталей.')
-  if (v.parts.length > MOST_PARTS) throw new ModelError(`Деталей ${v.parts.length}, а можно до ${MOST_PARTS}. Одинаковые задаются через row, ring и mirror.`)
-  const m: Model = { id: v.id, title, sort, ...(v.floats === true ? { floats: true as const } : {}), parts: v.parts.map((p, i) => readPart(p, `Деталь ${i + 1}`)) }
+  if (!title) throw new ModelError('The model has no title.')
+  const sort = among(v.sort, ['thing', 'building'], 'Sort of the model')
+  if (!Array.isArray(v.parts) || !v.parts.length) throw new ModelError('The model has no parts.')
+  if (v.parts.length > MOST_PARTS) throw new ModelError(`${v.parts.length} parts, and up to ${MOST_PARTS} are allowed. Equal ones are made with row, ring and mirror.`)
+  const m: Model = { id: v.id, title, sort, ...(v.floats === true ? { floats: true as const } : {}), parts: v.parts.map((p, i) => readPart(p, `Part ${i + 1}`)) }
   const n = m.parts.reduce((s, p) => s + copiesOf(p), 0)
-  if (n > MOST_COPIES) throw new ModelError(`Вместе с повторами деталей ${n}, а можно до ${MOST_COPIES}.`)
+  if (n > MOST_COPIES) throw new ModelError(`With the repeats there are ${n} parts, and up to ${MOST_COPIES} are allowed.`)
   const { size, low } = measure(m), most = REACH_OF[sort], over = size.findIndex((s, i) => s > most[i]!)
-  if (over >= 0) throw new ModelError(`Модель слишком велика: ${size.map(s => s.toFixed(1)).join(' × ')} м, а ${sort === 'thing' ? 'предмет' : 'здание'} бывает до ${most.join(' × ')} м.`)
-  if (low < -4) throw new ModelError(`Модель уходит под землю на ${(-low).toFixed(1)} м, можно до 4 м.`)
+  if (over >= 0) throw new ModelError(`The model is too large: ${size.map(s => s.toFixed(1)).join(' × ')} m, and a ${sort === 'thing' ? 'thing' : 'building'} may be up to ${most.join(' × ')} m.`)
+  if (low < -4) throw new ModelError(`The model goes ${(-low).toFixed(1)} m under the ground, up to 4 m is allowed.`)
   return m
 }
 /** Models of a file; those that do not fit are left out. */
@@ -253,11 +253,11 @@ function loose(m: Model): number[] {
 
 /** What the maker of a model should look at again. */
 export function doubts(m: Model): string[] {
-  const { low, high } = measure(m), apart = loose(m), name = (n: number) => { const p = m.parts[n - 1]!; return `${n}${p.name ? ` «${p.name}»` : ` (${p.shape})`}` }
+  const { low, high } = measure(m), apart = loose(m), name = (n: number) => { const p = m.parts[n - 1]!; return `${n}${p.name ? ` “${p.name}”` : ` (${p.shape})`}` }
   return [
-    ...(low > 0.05 && !m.floats ? [`Модель висит над землёй на ${low.toFixed(2)} м: её низ должен быть на z = 0.`] : []),
-    ...(apart.length ? [`Не касаются остального и висят в воздухе детали: ${apart.slice(0, 12).map(name).join(', ')}.`] : []),
-    ...(m.sort === 'building' && high < 2.2 ? [`Для здания низко: ${high.toFixed(1)} м.`] : []),
-    ...(m.sort === 'building' && !m.parts.some(p => p.shape === 'door') ? ['У здания нет двери (shape door).'] : []),
+    ...(low > 0.05 && !m.floats ? [`The model hangs ${low.toFixed(2)} m above the ground: its lowest point must be at z = 0.`] : []),
+    ...(apart.length ? [`These parts touch nothing and hang in the air: ${apart.slice(0, 12).map(name).join(', ')}.`] : []),
+    ...(m.sort === 'building' && high < 2.2 ? [`Too low for a building: ${high.toFixed(1)} m.`] : []),
+    ...(m.sort === 'building' && !m.parts.some(p => p.shape === 'door') ? ['The building has no door (shape door).'] : []),
   ]
 }

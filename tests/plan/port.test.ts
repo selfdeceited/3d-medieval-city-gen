@@ -72,7 +72,7 @@ describe('a great port', () => {
   })
   it('stays the same when it is written down', () => { const q = buildPlan(settle(p)); expect([q.docks, q.forts, q.chains, q.banks, q.roads]).toEqual([p.docks, p.forts, p.chains, p.banks, p.roads]) })
   it('goes into the scene and back, with big ships in deep water', () => {
-    const c = interpret(parseCityText(writeMap(mapOf(p, 'Порт')), 'x')), o = defaultOptions(), t = c.town, box = { x0: t.minX, y0: t.minY, w: t.maxX - t.minX, h: t.maxY - t.minY }
+    const c = interpret(parseCityText(writeMap(mapOf(p, 'Port')), 'x')), o = defaultOptions(), t = c.town, box = { x0: t.minX, y0: t.minY, w: t.maxX - t.minX, h: t.maxY - t.minY }
     expect([c.given!.docks!.length, c.given!.forts!.length, c.given!.chains!.length, c.given!.banks!.length]).toEqual([1, 2, 1, 1])
     const { built, trees } = buildCity(c, prepareGround(c), o, noEdits()), layer = new ThingLayer(c, built.ground, new Ways(streetMask(c, box, 1024), box), o)
     o.things.amount = 2
@@ -95,7 +95,7 @@ describe('port works', () => {
     q = applyEdit(q, { do: 'add', kind: 'fort', at: [330, 380] })
     q = applyEdit(q, { do: 'set', key: 'fort:0', to: { radius: 24 } })
     q = applyEdit(q, { do: 'add', kind: 'dock', at: [-330, 280] })
-    expect(placesOf(q).filter(o => ['embankment', 'fort', 'dock'].includes(o.kind)).map(o => o.name)).toEqual(['Набережная', 'Верфь', 'Форт'])
+    expect(placesOf(q).filter(o => ['embankment', 'fort', 'dock'].includes(o.kind)).map(o => o.name)).toEqual(['Quay', 'Shipyard', 'Fort'])
     expect(q.forts[0]!.radius).toBe(24)
     q = applyEdit(q, { do: 'move', key: 'embankment:0:1', at: [190, 185] })
     expect(q.brief.embankments![0]![1]).toEqual([190, 185])

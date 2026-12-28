@@ -642,6 +642,14 @@
 468. **Подписи настроек приглушённые, как на странице планов.** Изменённая настройка выделена цветом, рядом «Вернуть».
 469. **Телефонный вид включается с 720 пикселей, а не с 760.** Граница теперь общая для обеих страниц.
 
+470. **English text is the key of a translation.** The code says what the page says; a note after `##` tells equal words apart.
+471. **The server, MCP and texts for Claude are English only.** One server may serve pages in different languages. Claude still answers in the language of the user.
+472. **Changing the language reloads the page.** Many tables read their texts when they load, and a reload is simpler than keeping all of them alive.
+473. **Made-up names depend on the language of the page.** The same city has Gerberstraße in German and Tanner Street in English. Names given by the user never change.
+474. **French key hints name the keys of an AZERTY keyboard.** The app reads the place of a key, not its letter, so WASD is ZQSD there.
+475. **Seven dictionaries were translated by Claude and not checked by native speakers.** Tests check completeness and forms. Corrections go straight into `src/words`.
+476. **Documents and specs are English from here on.** Archived changes stay in Russian: they are history.
+
 ## Замеры базовой версии
 
 Ashhill, 3780 зданий, 1920×1080, RTX 3050 Ti: 104 кадра в секунду по медиане, 36 в худших 5%. Изменение настройки видно через 1,1-1,7 с, самая длинная пауза интерфейса около 0,2 с. На встроенной графике частота не измерялась.

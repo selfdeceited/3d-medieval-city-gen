@@ -22,7 +22,7 @@ describe('pinned places', () => {
   it('say why they cannot hold', () => {
     const dry = make({ site: 'plain', ...pins({ what: 'harbour', side: 'n' }) })
     expect(dry.harbours).toEqual([])
-    expect(dry.issues).toEqual([{ what: 'harbour', hard: true, reason: expect.stringContaining('берега') }])
+    expect(dry.issues).toEqual([{ what: 'harbour', hard: true, reason: expect.stringContaining('shore') }])
     const sunk = make({ site: 'cape', facing: 'w', ...pins({ what: 'castle', at: [-560, 0] }) })
     expect(sunk.issues.map(i => i.what)).toEqual(['castle'])
     const sea = make({ site: 'cape', facing: 'w', ...pins({ what: 'entry', side: 'w' }) })

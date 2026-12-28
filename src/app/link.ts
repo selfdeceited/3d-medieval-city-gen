@@ -1,3 +1,4 @@
+import { fromServer, tr } from '../core/lang.ts'
 import type { TownLook } from '../core/look.ts'
 
 /** Random, also on a page that another device opened by plain http: `crypto.randomUUID` is missing there. */
@@ -27,12 +28,12 @@ export interface SavedTown { id: string; name: string; brief: unknown; sources?:
 /** Saves a plan of this page as a town that Claude can change; gives its number. */
 export async function saveTown(name: string, brief: unknown): Promise<string> {
   const r = await fetch('/api/towns', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, brief }) }), body = await r.json() as { id?: string; error?: string }
-  if (!r.ok || !body.id) throw new Error(body.error ?? 'План не сохранился на сервере.')
+  if (!r.ok || !body.id) throw new Error((body.error && fromServer(body.error)) ?? tr('The plan was not saved on the server.'))
   return body.id
 }
 export async function savedTown(id: string): Promise<SavedTown> {
   let r: Response, body: Partial<SavedTown> & { error?: string }
-  try { r = await fetch(`/api/towns?id=${encodeURIComponent(id)}`); body = await r.json() as typeof body } catch { throw new Error('Сервер приложения не отвечает. Запустите его командой npm start.') }
-  if (!r.ok || !body.brief) throw new Error(body.error ?? 'Город не найден.')
+  try { r = await fetch(`/api/towns?id=${encodeURIComponent(id)}`); body = await r.json() as typeof body } catch { throw new Error(tr('The app server does not answer. Start it with npm start.')) }
+  if (!r.ok || !body.brief) throw new Error((body.error && fromServer(body.error)) ?? tr('The city was not found.'))
   return body as SavedTown
 }

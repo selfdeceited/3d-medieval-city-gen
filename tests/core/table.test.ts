@@ -20,7 +20,7 @@ it('takes only what can be used', () => {
 })
 it('names lose the numbers of the plan', () => {
   expect(['Новый город 2-11', 'Предместье s-4', 'Гавань 3', 'Old Town'].map(districtTitle)).toEqual(['Новый город', 'Предместье', 'Гавань', 'Old Town'])
-  expect(quarterNames([{ name: 'Новый город 1', ward: 'craft' }, { name: 'Новый город 2', ward: 'plain' }, { name: 'Гавань 3', ward: 'port' }])).toEqual([{ text: 'Ремесленный квартал' }, { text: 'Новый город' }, { text: 'Гавань', small: 'портовый' }])
+  expect(quarterNames([{ name: 'Новый город 1', ward: 'craft' }, { name: 'Новый город 2', ward: 'plain' }, { name: 'Гавань 3', ward: 'port' }])).toEqual([{ text: 'Craft quarter' }, { text: 'Новый город' }, { text: 'Гавань', small: 'port' }])
 })
 it('a lesser label gives way', () => {
   const l = [{ x: 0, y: 0, weight: 1 }, { x: 5, y: 0, weight: 2 }, { x: 50, y: 0, weight: 0 }]

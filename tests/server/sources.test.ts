@@ -13,7 +13,7 @@ describe('links', () => {
   it.each(['127.0.0.1', '10.1.2.3', '100.64.0.1', '169.254.169.254', '172.20.0.1', '192.168.1.1', '0.0.0.0', '224.0.0.1', '::1', '::', 'fe80::1', 'fd00::1', '::ffff:127.0.0.1', '64:ff9b::7f00:1', '2002:7f00:1::', '2001:db8::1'])('%s is inside', ip => { expect(isPublic(ip)).toBe(false) })
   it.each(['8.8.8.8', '172.15.0.1', '2a00:1450:4001::5'])('%s is outside', ip => { expect(isPublic(ip)).toBe(true) })
   it.each(['file:///c:/x', 'http://127.0.0.1/', 'http://[::1]/', 'http://2130706433/', 'http://0x7f.1/', 'https://example.com:8443/', 'https://a:b@example.com/', 'nonsense'])('refuses %s', u => { expect(() => checkedUrl(u)).toThrow(FetchError) })
-  it('refuses a name that leads inside', async () => { await expect(fetchPublic('http://localhost/')).rejects.toThrow('внутреннюю сеть') })
+  it('refuses a name that leads inside', async () => { await expect(fetchPublic('http://localhost/')).rejects.toThrow('the internal network') })
   it('reads the words and the picture of a page', () => {
     const p = readPage('<title>Порт &amp; город</title><meta content="/map.png" property="og:image"><nav>меню</nav><article><script>bad()</script><h1>Гавань</h1><p>Две&nbsp;башни &#8212; у входа</p></article>', 'https://x.org/a/b')
     expect(p).toEqual({ title: 'Порт & город', text: 'Гавань\nДве башни — у входа', picture: 'https://x.org/map.png' })
@@ -26,12 +26,12 @@ describe('a collection', () => {
     'https://x.org/page': { type: 'text/html', body: Buffer.from(`<title>Статья</title><meta property="og:image" content="https://x.org/p.png"><p>${'слово '.repeat(30)}</p>`) },
     'https://x.org/p.png': { type: 'image/png', body: png(300, 200) }, 'https://x.org/doc.pdf': { type: 'application/pdf', body: Buffer.from('%PDF') },
   }
-  beforeAll(async () => { folder = await mkdtemp(join(tmpdir(), 'sources-')); s = new Sources(join(folder, 'in'), async url => { if (!pages[url]) throw new FetchError('Сайт не открылся.'); return { url, charset: 'utf-8', type: '', body: Buffer.alloc(0), ...pages[url] } }) })
+  beforeAll(async () => { folder = await mkdtemp(join(tmpdir(), 'sources-')); s = new Sources(join(folder, 'in'), async url => { if (!pages[url]) throw new FetchError('The site did not open.'); return { url, charset: 'utf-8', type: '', body: Buffer.alloc(0), ...pages[url] } }) })
   afterAll(() => rm(folder, { recursive: true, force: true }))
 
   it('takes many things at once, and what cannot be read does not spoil the rest', async () => {
-    const r = await s.add(null, 'Город', [{ kind: 'text', text: 'Стоит на мысу' }, { kind: 'picture', title: 'карта.png', data: png(800, 600) }, { kind: 'link', url: 'https://x.org/page' }, { kind: 'link', url: 'https://x.org/doc.pdf' }, { kind: 'link', url: 'https://gone.org/' }, { kind: 'picture', title: 'x.png', data: Buffer.from('<svg onload=alert(1)>'.repeat(4)) }])
-    expect(r.collection!.sources.map(o => [o.n, o.kind, o.title])).toEqual([[1, 'text', 'Стоит на мысу'], [2, 'picture', 'карта.png'], [3, 'text', 'Статья'], [4, 'picture', 'Картинка: Статья']])
+    const r = await s.add(null, 'City', [{ kind: 'text', text: 'Стоит на мысу' }, { kind: 'picture', title: 'карта.png', data: png(800, 600) }, { kind: 'link', url: 'https://x.org/page' }, { kind: 'link', url: 'https://x.org/doc.pdf' }, { kind: 'link', url: 'https://gone.org/' }, { kind: 'picture', title: 'x.png', data: Buffer.from('<svg onload=alert(1)>'.repeat(4)) }])
+    expect(r.collection!.sources.map(o => [o.n, o.kind, o.title])).toEqual([[1, 'text', 'Стоит на мысу'], [2, 'picture', 'карта.png'], [3, 'text', 'Статья'], [4, 'picture', 'Picture: Статья']])
     expect(r.faults).toHaveLength(3)
     expect(r.faults.join()).toContain('PDF')
   })
@@ -40,7 +40,7 @@ describe('a collection', () => {
     expect((await s.add('s1', '', [{ kind: 'text', text: 'ещё' }])).added).toEqual([5])
     expect((await s.add(null, '', [{ kind: 'text', text: 'a' }])).collection!.id).toBe('s2')
   })
-  it('stays in its folder', async () => { await expect(s.read('../s1')).rejects.toThrow('не подходит'); await expect(s.read('s77')).rejects.toThrow('нет') })
+  it('stays in its folder', async () => { await expect(s.read('../s1')).rejects.toThrow('does not fit'); await expect(s.read('s77')).rejects.toThrow('was not found') })
   it('begins nothing when there is nothing to keep', async () => { expect((await s.add(null, '', [{ kind: 'link', url: 'https://gone.org/' }])).collection).toBeNull(); expect(await s.ids()).toEqual(['s1', 's2']) })
 })
 

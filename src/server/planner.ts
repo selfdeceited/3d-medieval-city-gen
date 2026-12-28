@@ -32,7 +32,7 @@ export function answer({ brief, edits, plain, part }: PlanAsk): PlanReply {
   } catch (e) {
     if (e instanceof EditError) return { error: e.message, ...(e instanceof BatchError ? { index: e.index } : {}) }
     console.error(e)
-    return { error: 'Этот план построить не удалось. Измените условия или seed.' }
+    return { error: 'This plan could not be built. Change the conditions or the seed.' }
   }
 }
 

@@ -82,7 +82,7 @@ export function chooseOption(o: StyleOptions, path: string, value: unknown, radi
 
 /** Every option with its value and what it may be, for one who cannot see the panel. */
 export function optionTable(o: StyleOptions): { path: string; value: unknown; allowed: string }[] {
-  return leaves(o).map(([path, value]) => ({ path, value, allowed: ENUMS[path]?.map(([k]) => k).join('|') ?? (LIMITS[path] ? LIMITS[path].join('..') : typeof value === 'boolean' ? 'true|false' : Array.isArray(value) ? 'список цветов #rrggbb, до 12' : 'цвет #rrggbb') }))
+  return leaves(o).map(([path, value]) => ({ path, value, allowed: ENUMS[path]?.map(([k]) => k).join('|') ?? (LIMITS[path] ? LIMITS[path].join('..') : typeof value === 'boolean' ? 'true|false' : Array.isArray(value) ? 'a list of colours #rrggbb, up to 12' : 'a colour #rrggbb') }))
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
@@ -100,100 +100,100 @@ function change(now: Look, c: Restyle, city: Scope): Look & { said: string[] } {
   let options = structuredClone(now.options), edits = now.edits
   const offered: Record<string, Model> = { ...edits.models, ...c.models }
   learnModels(c.models)
-  const known = (id: string): Model => { const m = Object.hasOwn(offered, id) ? offered[id] : undefined; if (!m) throw new RestyleError(`Своей модели «${id}» нет. Список даёт list_models.`); return m }
+  const known = (id: string): Model => { const m = Object.hasOwn(offered, id) ? offered[id] : undefined; if (!m) throw new RestyleError(`There is no own model “${id}”. list_models gives the list.`); return m }
   for (const id of c.drop ?? []) {
     const m = known(id), kept = <T>(all: Record<string, T>, stays: (v: T) => boolean) => Object.fromEntries(Object.entries(all).filter(([, v]) => stays(v)))
     edits = { ...edits, places: Object.fromEntries(Object.entries(edits.places).map(([k, l]) => [k, l.filter(t => modelOf(t.kind) !== id)])), swaps: kept(edits.swaps ?? {}, v => v !== id) }
     for (const [house, e] of Object.entries(edits.houses)) if (e.model === id) edits = { ...edits, houses: edited(edits.houses, house, 'model', undefined) }
     delete offered[id]
-    said.push(`своя модель «${m.title}» убрана из города`)
+    said.push(`own model “${m.title}” removed from the city`)
   }
   if (c.preset !== undefined) {
     const p = PRESETS.find(o => o.id === c.preset)
-    if (!p) throw new RestyleError(`Стиля «${c.preset}» нет. Есть: ${PRESETS.map(o => o.id).join(', ')}.`)
+    if (!p) throw new RestyleError(`There is no style “${c.preset}”. There are: ${PRESETS.map(o => o.id).join(', ')}.`)
     options = withPreset(p.options, options)
-    said.push(`стиль «${p.title}»`)
+    said.push(`style “${p.title}”`)
   }
   if (c.options) {
     const table = new Map(optionTable(options).map(r => [r.path, r]))
     for (const [path, value] of Object.entries(c.options)) {
       const row = table.get(path)
-      if (!row) throw new RestyleError(`Настройки «${path}» нет. Все настройки с пределами даёт editor_state с options: true.`)
+      if (!row) throw new RestyleError(`There is no setting “${path}”. editor_state with options: true gives all settings with their limits.`)
       const next = structuredClone(options)
       writeOption(next, path, value)
       const clean = readOption(cleanOptions(next), path)
-      if (!same(clean, value)) throw new RestyleError(`Настройка «${path}»: ${show(value)} не подходит. Можно: ${row.allowed}.`)
+      if (!same(clean, value)) throw new RestyleError(`Setting “${path}”: ${show(value)} does not fit. Allowed: ${row.allowed}.`)
       chooseOption(options, path, value, city.radius, p => p in c.options!)
       said.push(`${path}: ${show(row.value)} → ${show(value)}`)
     }
   }
   const alter = (what: 'houses' | 'districts', id: number, set: Record<string, unknown> | null) => {
-    const name = what === 'houses' ? `Дом ${id}` : `Район ${id}`
-    if (!Number.isInteger(id) || id < (what === 'houses' ? 0 : -1) || id >= city[what]) throw new RestyleError(`${name}: такого нет. ${what === 'houses' ? 'Номера даёт find_buildings' : 'Номера даёт editor_state'}.`)
-    if (!set) { const all = { ...edits[what] }; delete all[id]; edits = { ...edits, [what]: all }; said.push(`${name}: как в городе`); return }
+    const name = what === 'houses' ? `House ${id}` : `District ${id}`
+    if (!Number.isInteger(id) || id < (what === 'houses' ? 0 : -1) || id >= city[what]) throw new RestyleError(`${name}: there is none. ${what === 'houses' ? 'find_buildings gives the numbers' : 'editor_state gives the numbers'}.`)
+    if (!set) { const all = { ...edits[what] }; delete all[id]; edits = { ...edits, [what]: all }; said.push(`${name}: same as the city`); return }
     for (const [field, raw] of Object.entries(set)) {
       const value = raw ?? undefined, before = (edits[what] as Record<string, Record<string, unknown>>)[id]?.[field]
-      if (what === 'houses' && field === 'model' && typeof value === 'string') { const m = known(value); if (m.floats) throw new RestyleError(`Модель «${m.title}» стоит на воде, вместо дома её не поставить.`) } else if (value !== undefined) {
+      if (what === 'houses' && field === 'model' && typeof value === 'string') { const m = known(value); if (m.floats) throw new RestyleError(`The model “${m.title}” stands on water, it cannot replace a house.`) } else if (value !== undefined) {
         const clean = (cleanEdits({ [what]: { [id]: { [field]: value } } })[what][id] as Record<string, unknown> | undefined)?.[field]
-        if (!same(clean, value)) throw new RestyleError(`${name}, поле «${field}»: ${show(value)} не подходит${clean === undefined ? '' : `, ближайшее возможное ${show(clean)}`}.`)
+        if (!same(clean, value)) throw new RestyleError(`${name}, field “${field}”: ${show(value)} does not fit${clean === undefined ? '' : `, the nearest possible is ${show(clean)}`}.`)
       }
       edits = { ...edits, [what]: edited(edits[what] as Record<string, HouseEdit & DistrictEdit>, String(id), field as never, value) }
-      if (what === 'houses' && field === 'model') { said.push(value === undefined ? `${name}: снова обычный дом` : `${name}: вместо него своя модель «${known(value as string).title}»`); continue }
-      said.push(`${name}, ${field}: ${before === undefined ? '' : `${show(before)} → `}${value === undefined ? 'как в городе' : show(value)}`)
+      if (what === 'houses' && field === 'model') { said.push(value === undefined ? `${name}: a usual house again` : `${name}: own model “${known(value as string).title}” in its place`); continue }
+      said.push(`${name}, ${field}: ${before === undefined ? '' : `${show(before)} → `}${value === undefined ? 'same as the city' : show(value)}`)
     }
   }
   for (const { district, set } of c.districts ?? []) alter('districts', district, set)
   for (const { house, set } of c.houses ?? []) alter('houses', house, set)
   for (const { hall, form } of c.halls ?? []) {
     const h = city.halls?.[hall], all = { ...edits.halls }
-    if (!h) throw new RestyleError(`Большого здания ${hall} нет. ${city.halls?.length ? `Номера от 0 до ${city.halls.length - 1} даёт editor_state.` : 'В этом городе их нет вовсе.'}`)
+    if (!h) throw new RestyleError(`There is no great building ${hall}. ${city.halls?.length ? `editor_state gives the numbers from 0 to ${city.halls.length - 1}.` : 'This city has none at all.'}`)
     const fits = formsFor(h.ring), one = fits.find(([k]) => k === form), name = h.name ?? titleOf(h.form)
-    if (form !== null && !one) throw new RestyleError(`«${name}»: вид «${form}» не подходит. На этом участке можно: ${fits.map(([k]) => k).join(', ')}.`)
+    if (form !== null && !one) throw new RestyleError(`“${name}”: the look “${form}” does not fit. This plot has room for: ${fits.map(([k]) => k).join(', ')}.`)
     if (one && one[0] !== h.form) all[hall] = one[0]; else delete all[hall]
     edits = { ...edits, halls: all }
-    said.push(`«${name}»: ${one ? one[1].toLowerCase() : `снова ${titleOf(h.form).toLowerCase()}`}`)
+    said.push(`“${name}”: ${one ? one[1].toLowerCase() : `again ${titleOf(h.form).toLowerCase()}`}`)
   }
   for (const t of c.things ?? []) {
     const place = ('place' in t ? t.place : undefined) ?? FREE_PLACE
-    if (!isPlace(place)) throw new RestyleError(`Места предметов «${place}» нет. У дома 12 это h12.`)
-    if (t.do !== 'reset' && t.kind !== undefined && modelOf(t.kind) !== null) known(modelOf(t.kind)!); else if (t.do !== 'reset' && t.kind !== undefined && !isUsualThing(t.kind)) throw new RestyleError(`Предмета «${t.kind}» нет. Есть: ${THING_KINDS.join(', ')}.`)
+    if (!isPlace(place)) throw new RestyleError(`There is no place of things “${place}”. For house 12 it is h12.`)
+    if (t.do !== 'reset' && t.kind !== undefined && modelOf(t.kind) !== null) known(modelOf(t.kind)!); else if (t.do !== 'reset' && t.kind !== undefined && !isUsualThing(t.kind)) throw new RestyleError(`There is no thing “${t.kind}”. There are: ${THING_KINDS.join(', ')}.`)
     const list = edits.places[place] ?? city.thingsOf(place)
-    if (t.do === 'reset') { const all = { ...edits.places }; delete all[place]; edits = { ...edits, places: all }; said.push(`${place}: предметы по настройкам`); continue }
-    if (t.do === 'clear') { const left = t.kind ? list.filter(o => o.kind !== t.kind) : []; edits = { ...edits, places: { ...edits.places, [place]: [...left] } }; said.push(`${place}: убрано предметов ${list.length - left.length}`); continue }
+    if (t.do === 'reset') { const all = { ...edits.places }; delete all[place]; edits = { ...edits, places: all }; said.push(`${place}: things by the settings`); continue }
+    if (t.do === 'clear') { const left = t.kind ? list.filter(o => o.kind !== t.kind) : []; edits = { ...edits, places: { ...edits.places, [place]: [...left] } }; said.push(`${place}: things removed: ${list.length - left.length}`); continue }
     let at = t.at, turn = t.turn ?? 0, note = ''
     const { model, half, title } = thing(t.kind as ThingKind), name = model ? `${title} (${t.kind})` : t.kind
     if (model?.sort === 'building' && !model.floats && city.terrain) {
       const put = settleNew(standing(city.terrain(), edits.streets, edits.site), half, [at[0], at[1]], t.turn, builtIn(edits))
-      if ('why' in put) throw new RestyleError(`Здание ${name} в точку ${at.join(', ')} не встаёт: ${put.why}, и рядом нет свободного места. Можно назвать другую точку, снести дом (streets raze) или поставить его на участок дома (houses, поле model).`)
+      if ('why' in put) throw new RestyleError(`The building ${name} does not fit at ${at.join(', ')}: ${put.why}, and there is no free place nearby. Name another point, raze a house (streets raze) or put it on the plot of a house (houses, field model).`)
       ;({ at, turn } = put)
-      note = `${put.off > 0.5 ? `, на ${put.off.toFixed(1)} м в стороне от названной точки` : ''}, у ${at.map(v => Math.round(v)).join(', ')}, лицом на ${Math.round((turn + 360) % 360)}°`
-    } else { const reason = city.blocked(t.kind, at); if (reason) throw new RestyleError(`Предмет ${name} в точке ${at.join(', ')}: ${reason}`) }
-    if (list.length >= MOST_THINGS) throw new RestyleError(`${place}: больше ${MOST_THINGS} предметов на одном месте нельзя.`)
+      note = `${put.off > 0.5 ? `, ${put.off.toFixed(1)} m aside from the named point` : ''}, at ${at.map(v => Math.round(v)).join(', ')}, facing ${Math.round((turn + 360) % 360)}°`
+    } else { const reason = city.blocked(t.kind, at); if (reason) throw new RestyleError(`The thing ${name} at ${at.join(', ')}: ${reason}`) }
+    if (list.length >= MOST_THINGS) throw new RestyleError(`${place}: no more than ${MOST_THINGS} things in one place.`)
     const one = { kind: t.kind, x: at[0], y: at[1], turn: (turn * Math.PI) / 180, v: Math.abs(Math.round(at[0] * 7 + at[1] * 13)) % 1000 } as Thing
     edits = { ...edits, places: { ...edits.places, [place]: [...list, one] } }
-    said.push(`${place}: ${model?.sort === 'building' ? 'построено здание' : 'добавлен предмет'} ${name}${note}`)
+    said.push(`${place}: ${model?.sort === 'building' ? 'building built' : 'thing added'} ${name}${note}`)
   }
   for (const { kind, model } of c.swaps ?? []) {
-    if (!isUsualThing(kind)) throw new RestyleError(`Предмета «${kind}» нет. Есть: ${THING_KINDS.join(', ')}.`)
+    if (!isUsualThing(kind)) throw new RestyleError(`There is no thing “${kind}”. There are: ${THING_KINDS.join(', ')}.`)
     const swaps = { ...edits.swaps }
     if (model === null) delete swaps[kind]; else {
       const m = known(model), [deep, long] = thing(ownKind(model)).half
-      if (m.sort === 'building' || Math.max(deep, long) > 4) throw new RestyleError(`Модель «${m.title}» слишком велика, чтобы стоять везде вместо предмета.`)
-      if (!thing(kind).water !== !m.floats) throw new RestyleError(`${thing(kind).title} и «${m.title}»: одно стоит на воде, другое на земле.`)
+      if (m.sort === 'building' || Math.max(deep, long) > 4) throw new RestyleError(`The model “${m.title}” is too large to stand everywhere instead of a thing.`)
+      if (!thing(kind).water !== !m.floats) throw new RestyleError(`${thing(kind).title} and “${m.title}”: one stands on water, the other on land.`)
       swaps[kind as UsualKind] = model
     }
     edits = { ...edits, swaps }
-    said.push(model === null ? `${thing(kind).title}: снова обычный предмет` : `${thing(kind).title}: везде своя модель «${offered[model]!.title}»`)
+    said.push(model === null ? `${thing(kind).title}: the usual thing again` : `${thing(kind).title}: own model “${offered[model]!.title}” everywhere`)
   }
   for (const s of c.streets ?? []) edits = relay(edits, s, city, said)
   for (const s of c.site ?? []) edits = resite(edits, s, city, said)
   // The city keeps what it uses and what it had.
   const uses = modelUses(edits), models = Object.fromEntries(Object.entries(offered).filter(([id]) => uses.has(id) || (now.edits.models && Object.hasOwn(now.edits.models, id))))
-  for (const [id, m] of Object.entries(c.models ?? {})) { const was = now.edits.models?.[id]; if (was && JSON.stringify(was) !== JSON.stringify(m)) said.push(`своя модель «${m.title}» обновлена везде, где стоит`) }
-  if (Object.keys(models).length > MOST_MODELS) throw new RestyleError(`Больше ${MOST_MODELS} своих моделей в одном городе не бывает.`)
+  for (const [id, m] of Object.entries(c.models ?? {})) { const was = now.edits.models?.[id]; if (was && JSON.stringify(was) !== JSON.stringify(m)) said.push(`own model “${m.title}” updated everywhere it stands`) }
+  if (Object.keys(models).length > MOST_MODELS) throw new RestyleError(`A city can have no more than ${MOST_MODELS} own models.`)
   const { models: _m, swaps: _s, halls: _h, ...rest } = edits
   edits = { ...rest, ...(Object.keys(models).length ? { models } : {}), ...(Object.keys(edits.swaps ?? {}).length ? { swaps: edits.swaps! } : {}), ...(Object.keys(edits.halls ?? {}).length ? { halls: edits.halls! } : {}) }
-  if (!said.length) throw new RestyleError('Не сказано, что менять.')
+  if (!said.length) throw new RestyleError('It is not said what to change.')
   return { options, edits, said }
 }
 
@@ -206,15 +206,15 @@ function vacant(land: Terrain, now: Terrain, next: Edits): void {
   then.forEach((h, id) => {
     if (h.gone || (!now.houses[id]!.gone && now.houses[id]!.ring === h.ring)) return
     const other = moved.find(k => k !== id && overlap(then[k]!.ring, h.ring) && !overlap(land.houses[k]!.ring, land.houses[id]!.ring))
-    if (other !== undefined) throw new RestyleError(`Место дома #${id} занял передвинутый дом #${other}. Сначала передвиньте его.`)
+    if (other !== undefined) throw new RestyleError(`The place of house #${id} is taken by the moved house #${other}. Move that one first.`)
   })
 }
 
-const HOW: Record<LandHow, string> = { smooth: 'разглажен', level: 'выровнен', raise: 'поднят', lower: 'опущен' }
+const HOW: Record<LandHow, string> = { smooth: 'smoothed', level: 'levelled', raise: 'raised', lower: 'lowered' }
 /** One change of the place itself: a house, a tower or the land. */
 function resite(edits: Edits, c: SiteChange, city: Scope, said: string[]): Edits {
   const map = city.terrain?.(), was = edits.site ?? noSite()
-  if (!map) throw new RestyleError('Место этого города менять нельзя.')
+  if (!map) throw new RestyleError('The site of this city cannot be changed.')
   const next = (s: Partial<typeof was>, more: Partial<Edits> = {}): Edits => { const site = { ...was, ...s }, { site: _, ...rest } = { ...edits, ...more }; return siteCount(site) ? { ...rest, site } : rest }
   const now = standing(map, edits.streets, was)
   /** What the user put at the house goes with it. */
@@ -224,59 +224,59 @@ function resite(edits: Edits, c: SiteChange, city: Scope, said: string[]): Edits
   }
   if (c.do === 'move' || c.do === 'unmove') {
     const id = c.house, h = now.houses[id], own = map.houses[id]
-    if (!h || !own) throw new RestyleError(`Дома ${id} нет. Номера даёт find_buildings.`)
+    if (!h || !own) throw new RestyleError(`There is no house ${id}. find_buildings gives the numbers.`)
     const old: Moved = was.moved[id] ?? { at: centroid(own.ring), turn: 0 }
     if (c.do === 'unmove') {
-      if (!was.moved[id]) throw new RestyleError(`Дом ${id} и так стоит на своём месте.`)
+      if (!was.moved[id]) throw new RestyleError(`House ${id} stands in its own place already.`)
       const { [id]: _, ...moved } = was.moved, out = next({ moved }, carry(id, old, { at: centroid(own.ring), turn: 0 }))
       vacant(map, now, out)
-      said.push(`дом #${id} вернулся на своё место`)
+      said.push(`house #${id} is back in its place`)
       return out
     }
-    if (h.role === 'castle') throw new RestyleError(`Здание ${id}: замок передвинуть нельзя.`)
-    if (edits.streets?.razed.includes(id)) throw new RestyleError(`Дом ${id} снесён. Сначала верните его: streets rebuild.`)
-    if (!c.to && !c.by && !c.turn) throw new RestyleError(`Дом ${id}: не сказано, куда. Нужны to, by или turn.`)
+    if (h.role === 'castle') throw new RestyleError(`Building ${id}: the castle cannot be moved.`)
+    if (edits.streets?.razed.includes(id)) throw new RestyleError(`House ${id} is razed. Bring it back first: streets rebuild.`)
+    if (!c.to && !c.by && !c.turn) throw new RestyleError(`House ${id}: it is not said where to. to, by or turn is needed.`)
     const from = centroid(h.ring), to: Pt = c.to ? [c.to[0], c.to[1]] : c.by ? [from[0] + c.by[0], from[1] + c.by[1]] : from
     // A turn alone keeps the place, and a place alone finds the turn.
     const put = settle(now, id, old, to, c.turn ?? (c.to || c.by ? undefined : 0), builtIn(edits))
-    if ('why' in put) throw new RestyleError(`Дом ${id} в точку ${place(to)} не встаёт: ${put.why}, и рядом нет свободного места.`)
+    if ('why' in put) throw new RestyleError(`House ${id} does not fit at ${place(to)}: ${put.why}, and there is no free place nearby.`)
     const far = dist(from, put.move.at), turn = Math.round((((put.move.turn - old.turn) % 360) + 540) % 360 - 180)
-    said.push(`дом #${id} ${far < 0.05 ? 'остался на месте' : `передвинут на ${far.toFixed(1)} м, теперь ${place(put.move.at)}`}${turn ? `, повёрнут на ${Math.abs(turn)}° ${turn > 0 ? 'против часовой' : 'по часовой'}` : ''}${put.off > 0.5 ? `; точно в ${place(to)} не встал, это на ${put.off.toFixed(1)} м в стороне` : ''}`)
+    said.push(`house #${id} ${far < 0.05 ? 'stayed in place' : `moved by ${far.toFixed(1)} m, now at ${place(put.move.at)}`}${turn ? `, turned by ${Math.abs(turn)}° ${turn > 0 ? 'anticlockwise' : 'clockwise'}` : ''}${put.off > 0.5 ? `; it did not fit exactly at ${place(to)}, this is ${put.off.toFixed(1)} m aside` : ''}`)
     return next({ moved: { ...was.moved, [id]: put.move } }, carry(id, old, put.move))
   }
   if (c.do === 'raze_tower') {
     const n = nearestTower(c.at, now.towers ?? [])
-    if (!n) throw new RestyleError('В этом городе нет отдельных башен: ни стен, ни ворот.')
-    if (n.away > 5) throw new RestyleError(`Рядом с ${place(c.at)} нет башни. Ближайшая: ${towerName(n.tower)} ${place(n.tower.at)}, до неё ${Math.round(n.away)} м. Башня самого замка или церкви это часть здания.`)
-    said.push(`убрана ${towerName(n.tower)} ${place(n.tower.at)}, стена осталась целой`)
+    if (!n) throw new RestyleError('This city has no separate towers: neither walls nor gates.')
+    if (n.away > 5) throw new RestyleError(`There is no tower near ${place(c.at)}. The nearest one: ${towerName(n.tower)} ${place(n.tower.at)}, ${Math.round(n.away)} m away. A tower of the castle itself or of a church is part of the building.`)
+    said.push(`removed ${towerName(n.tower)} ${place(n.tower.at)}, the wall stayed whole`)
     return next({ towers: [...was.towers, [...n.tower.at]] })
   }
   if (c.do === 'rebuild_tower') {
     const n = nearestTower(c.at, (map.towers ?? []).filter(t => was.towers.some(p => dist(p, t.at) < 0.6)))
-    if (!n || n.away > 12) throw new RestyleError(`Рядом с ${place(c.at)} нет убранной башни.${n ? ` Ближайшая: ${place(n.tower.at)}.` : ''}`)
+    if (!n || n.away > 12) throw new RestyleError(`There is no removed tower near ${place(c.at)}.${n ? ` The nearest one: ${place(n.tower.at)}.` : ''}`)
     const there = now.houses.findIndex(h => !h.gone && (pointInRing(n.tower.at, h.ring) || lineDistance(n.tower.at, h.ring, true) < n.tower.r))
-    if (there >= 0 && was.moved[there]) throw new RestyleError(`Место башни занял передвинутый дом #${there}. Сначала передвиньте его.`)
-    said.push(`${towerName(n.tower)} ${place(n.tower.at)} вернулась`)
+    if (there >= 0 && was.moved[there]) throw new RestyleError(`The place of the tower is taken by the moved house #${there}. Move it first.`)
+    said.push(`${towerName(n.tower)} ${place(n.tower.at)} is back`)
     return next({ towers: was.towers.filter(p => dist(p, n.tower.at) >= 0.6) })
   }
   if (c.do === 'unland') {
     const i = was.land.findLastIndex(p => pointInRing(c.at, p.ring))
-    if (i < 0) throw new RestyleError(`В ${place(c.at)} земля как в городе.`)
-    said.push(`участок земли у ${place(centroid(was.land[i]!.ring))} как был`)
+    if (i < 0) throw new RestyleError(`At ${place(c.at)} the ground is as in the city.`)
+    said.push(`the ground at ${place(centroid(was.land[i]!.ring))} is as it was`)
     return next({ land: was.land.filter((_, k) => k !== i) })
   }
-  if (was.land.length >= MOST_PATCHES) throw new RestyleError(`Больше ${MOST_PATCHES} правок земли в одном городе не бывает.`)
+  if (was.land.length >= MOST_PATCHES) throw new RestyleError(`A city can have no more than ${MOST_PATCHES} ground edits.`)
   const lift = c.how === 'raise' || c.how === 'lower', by = c.by ?? 3
-  if (lift && (by < LIFT[0] || by > LIFT[1])) throw new RestyleError(`Поднять или опустить можно на ${LIFT[0]}–${LIFT[1]} м.`)
-  if (!c.ring && !c.at) throw new RestyleError('Не сказано, где земля: нужны ring или at с radius.')
+  if (lift && (by < LIFT[0] || by > LIFT[1])) throw new RestyleError(`The ground can be raised or lowered by ${LIFT[0]}–${LIFT[1]} m.`)
+  if (!c.ring && !c.at) throw new RestyleError('It is not said where the ground is: ring, or at with radius, is needed.')
   const radius = c.radius ?? 12, two = (v: number) => Math.round(v * 100) / 100 + 0
-  if (!c.ring && (radius < PATCH[0] || radius > PATCH[1])) throw new RestyleError(`Радиус участка: от ${PATCH[0]} до ${PATCH[1]} м.`)
+  if (!c.ring && (radius < PATCH[0] || radius > PATCH[1])) throw new RestyleError(`Radius of the area: from ${PATCH[0]} to ${PATCH[1]} m.`)
   let ring: Pt[] = c.ring ? c.ring.map((p): Pt => [two(p[0]), two(p[1])]) : Array.from({ length: 20 }, (_, i): Pt => [two(c.at![0] + Math.cos((i * Math.PI) / 10) * radius), two(c.at![1] + Math.sin((i * Math.PI) / 10) * radius)])
   if (signedArea(ring) < 0) ring = ring.reverse()
   const b = bounds([ring]), wide = b.maxX - b.minX, deep = b.maxY - b.minY
-  if (ring.length < 3 || signedArea(ring) < 20 || Math.max(wide, deep) > PATCH[1] * 2) throw new RestyleError(`Участок земли: от 20 м² до ${PATCH[1] * 2} м в поперечнике.`)
+  if (ring.length < 3 || signedArea(ring) < 20 || Math.max(wide, deep) > PATCH[1] * 2) throw new RestyleError(`Area of ground: from 20 m² to ${PATCH[1] * 2} m across.`)
   const patch: LandPatch = { ring, how: c.how, ...(lift ? { by } : {}), ...(c.how === 'level' && c.to !== undefined ? { to: c.to } : {}) }, high = city.height ? [centroid(ring), ...ring].map(p => city.height!(...p)) : []
-  said.push(`участок земли ${Math.round(wide)} × ${Math.round(deep)} м у ${place(centroid(ring))} ${HOW[c.how]}${lift ? ` на ${by} м` : patch.to !== undefined ? ` до ${patch.to} м` : ''}${high.length ? `; высота была ${Math.min(...high).toFixed(1)}–${Math.max(...high).toFixed(1)} м над водой` : ''}`)
+  said.push(`area of ground ${Math.round(wide)} × ${Math.round(deep)} m at ${place(centroid(ring))} ${HOW[c.how]}${lift ? ` by ${by} m` : patch.to !== undefined ? ` to ${patch.to} m` : ''}${high.length ? `; its height was ${Math.min(...high).toFixed(1)}–${Math.max(...high).toFixed(1)} m above the water` : ''}`)
   return next({ land: [...was.land, patch] })
 }
 
@@ -284,47 +284,47 @@ const place = (p: Spot) => `[${p.map(Math.round).join(', ')}]`
 /** One change of the streets of a finished map. */
 function relay(edits: Edits, c: StreetChange, city: Scope, said: string[]): Edits {
   const land = city.terrain?.(), was = edits.streets ?? noStreets()
-  if (!land) throw new RestyleError('Улицы этого города менять нельзя.')
+  if (!land) throw new RestyleError('The streets of this city cannot be changed.')
   const now = standing(land, was, edits.site), gone = new Set(now.houses.flatMap((h, id) => (h.gone ? [id] : [])))
   const next = (s: Partial<typeof was>): Edits => { const streets = { ...was, ...s }, { streets: _, ...rest } = edits, out = isUsual(streets) ? rest : { ...rest, streets }; vacant(land, now, out); return out }
-  const houseOf = (id: number) => { const h = land.houses[id]; if (!h) throw new RestyleError(`Дома ${id} нет. Номера даёт find_buildings.`); return h }
+  const houseOf = (id: number) => { const h = land.houses[id]; if (!h) throw new RestyleError(`There is no house ${id}. find_buildings gives the numbers.`); return h }
   if (c.do === 'lay') {
     const width = c.width ?? 3
-    if (width < WAY[0] || width > WAY[1]) throw new RestyleError(`Ширина улицы: от ${WAY[0]} до ${WAY[1]} м.`)
-    if (was.ways.length >= MOST_WAYS) throw new RestyleError(`Больше ${MOST_WAYS} своих улиц в одном городе не бывает.`)
+    if (width < WAY[0] || width > WAY[1]) throw new RestyleError(`Width of a street: from ${WAY[0]} to ${WAY[1]} m.`)
+    if (was.ways.length >= MOST_WAYS) throw new RestyleError(`A city can have no more than ${MOST_WAYS} own streets.`)
     let w: ReturnType<typeof leadWay>
     try { w = leadWay(now, c.line, width) } catch (e) { throw e instanceof WayError ? new RestyleError(e.message) : e }
-    const away = w.loose.map(i => { const p = w.line.at(i ? -1 : 0)!, n = nearestStreet(p, now.streets); return `${i ? 'конец' : 'начало'} ${place(p)} не дошло до улицы${n ? `, до ближайшей ${Math.round(n.away)} м` : ''}` })
-    said.push(`новая улица шириной ${width} м, длиной ${Math.round(w.line.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - w.line[i - 1]![0], p[1] - w.line[i - 1]![1]) : 0), 0))} м, от ${place(w.line[0]!)} до ${place(w.line.at(-1)!)}; ${w.razed.length ? `снесены дома ${w.razed.map(id => `#${id}`).join(', ')}` : 'дома не тронуты'}${away.length ? `; ${away.join('; ')}` : '; оба конца выходят на улицы'}`)
+    const away = w.loose.map(i => { const p = w.line.at(i ? -1 : 0)!, n = nearestStreet(p, now.streets); return `the ${i ? 'end' : 'start'} ${place(p)} did not reach a street${n ? `, ${Math.round(n.away)} m to the nearest one` : ''}` })
+    said.push(`new street ${width} m wide, ${Math.round(w.line.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - w.line[i - 1]![0], p[1] - w.line[i - 1]![1]) : 0), 0))} m long, from ${place(w.line[0]!)} to ${place(w.line.at(-1)!)}; ${w.razed.length ? `razed houses ${w.razed.map(id => `#${id}`).join(', ')}` : 'no houses touched'}${away.length ? `; ${away.join('; ')}` : '; both ends join streets'}`)
     return next({ ways: [...was.ways, { line: w.line, width }] })
   }
   if (c.do === 'close') {
     const n = nearestStreet(c.at, was.ways.map(w => ({ pts: w.line, width: w.width })))
-    if (!n || n.away > 12) throw new RestyleError(`Рядом с ${place(c.at)} нет улицы, проложенной вручную. Улицы самого города здесь убрать нельзя, это делается в плане.`)
-    said.push(`убрана своя улица у ${place(n.at)}, снесённые под неё дома вернулись`)
+    if (!n || n.away > 12) throw new RestyleError(`There is no street laid by hand near ${place(c.at)}. Streets of the city itself cannot be removed here, that is done in the plan.`)
+    said.push(`removed the own street at ${place(n.at)}, the houses razed for it are back`)
     return next({ ways: was.ways.filter(w => w.line !== n.street.pts) })
   }
   if (c.do === 'raze') {
-    if (houseOf(c.house).role !== 'house') throw new RestyleError(`Здание ${c.house}: замок и церкви снести нельзя.`)
-    if (gone.has(c.house)) throw new RestyleError(`Дом ${c.house} уже снесён.`)
-    said.push(`снесён дом #${c.house}`)
+    if (houseOf(c.house).role !== 'house') throw new RestyleError(`Building ${c.house}: the castle and churches cannot be razed.`)
+    if (gone.has(c.house)) throw new RestyleError(`House ${c.house} is razed already.`)
+    said.push(`razed house #${c.house}`)
     return next({ razed: [...was.razed, c.house] })
   }
   if (c.do === 'rebuild') {
     houseOf(c.house)
-    if (!was.razed.includes(c.house)) throw new RestyleError(gone.has(c.house) ? `На месте дома ${c.house} идёт своя улица. Сначала уберите её: close.` : `Дом ${c.house} стоит на месте.`)
-    said.push(`дом #${c.house} вернулся`)
+    if (!was.razed.includes(c.house)) throw new RestyleError(gone.has(c.house) ? `An own street runs where house ${c.house} stood. Remove it first: close.` : `House ${c.house} stands in its place.`)
+    said.push(`house #${c.house} is back`)
     return next({ razed: was.razed.filter(id => id !== c.house) })
   }
   if (c.do === 'level') {
     const all = city.flights?.() ?? [], i = flightAt(c.at, all)
-    if (i === null) throw new RestyleError(`Рядом с ${place(c.at)} нет уличной лестницы. Ступени у двери дома убираются вместе с домом. Где лестницы, говорит look_at_screen.`)
+    if (i === null) throw new RestyleError(`There are no street stairs near ${place(c.at)}. The steps at the door of a house go with the house. look_at_screen tells where stairs are.`)
     const pts = all[i]!.pts
-    said.push(`лестница у ${place(pts[pts.length >> 1]!)} стала ровным подъёмом`)
+    said.push(`the stairs at ${place(pts[pts.length >> 1]!)} became a smooth slope`)
     return next({ plain: [...was.plain, pts[pts.length >> 1]!.map(v => Math.round(v * 100) / 100) as unknown as readonly [number, number]] })
   }
   const back = was.plain.map(p => ({ p, d: Math.hypot(p[0] - c.at[0], p[1] - c.at[1]) })).sort((a, b) => a.d - b.d)[0]
-  if (!back || back.d > 20) throw new RestyleError(`Рядом с ${place(c.at)} нет убранной лестницы.`)
-  said.push(`лестница у ${place(back.p)} вернулась`)
+  if (!back || back.d > 20) throw new RestyleError(`There are no removed stairs near ${place(c.at)}.`)
+  said.push(`the stairs at ${place(back.p)} are back`)
   return next({ plain: was.plain.filter(p => p !== back.p) })
 }

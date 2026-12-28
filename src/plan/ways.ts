@@ -1,3 +1,4 @@
+import { tr } from '../core/lang.ts'
 import { bounds, dist, lerp, lineDistance, pointInRing, type Pt } from '../core/geom.ts'
 import type { Lane } from './blocks.ts'
 import type { Plan } from './plan.ts'
@@ -22,12 +23,12 @@ const walled = (p: Plan) => (q: Pt) => p.walls.some(w => lineDistance(q, w.line)
 /** Why a street cannot go along this line, or null. */
 export function wayFault(p: Plan, line: readonly Pt[]): string | null {
   const { grid: g } = p.site, box = bounds([line])
-  if (Math.max(-box.minX, -box.minY, box.maxX, box.maxY) > g.half) return 'Улица: линия выходит за край карты.'
-  if (lengthOf(line) < SHORT) return 'Улица слишком короткая.'
-  if (p.castle && (line.some(q => pointInRing(q, p.castle!)) || crossings(line, p.castle, true).length)) return 'Улица: сквозь замок её не проложить.'
-  if (p.walls.some(w => crossings(line, w.line).length)) return 'Улица: сквозь городскую стену нельзя, нужны ворота. Их даёт въезд: add entry.'
+  if (Math.max(-box.minX, -box.minY, box.maxX, box.maxY) > g.half) return tr('Street: the line runs over the edge of the map.')
+  if (lengthOf(line) < SHORT) return tr('The street is too short.')
+  if (p.castle && (line.some(q => pointInRing(q, p.castle!)) || crossings(line, p.castle, true).length)) return tr('Street: it cannot go through the castle.')
+  if (p.walls.some(w => crossings(line, w.line).length)) return tr('Street: it cannot go through the city wall, a gate is needed. A road in makes one.')
   const water = wet(p), open = p.site.rivers.filter(o => o.canal && !o.given), dug = (q: Pt) => open.some(o => lineDistance(q, o.line) < o.width / 2 + 2)
-  if (stretches(line, q => water(q) && !dug(q)).some(s => s.length > 1 && lengthOf(s) > 2)) return 'Улица: на пути вода. Сначала добавьте мост, дорога придёт к нему сама.'
+  if (stretches(line, q => water(q) && !dug(q)).some(s => s.length > 1 && lengthOf(s) > 2)) return tr('Street: there is water in the way. Add a bridge first, the road will come to it by itself.')
   return null
 }
 

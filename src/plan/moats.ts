@@ -106,9 +106,9 @@ export function moatFaults(site: Site, { moats, draws }: Ditches, roads: readonl
   const out: string[] = [], name = (p: Pt) => p.map(Math.round).join()
   for (const m of moats) {
     const pts = walkLine(m.line, 4), wet = pts.find(p => shoreGap(site, p) < m.width / 2), stuck = pts.find(p => walls.some(w => lineDistance(p, w.line) < m.width / 2 + 4) || (castle && (pointInRing(p, castle) || lineDistance(p, castle, true) < m.width / 2 + 4)))
-    if (wet) out.push(`Ров в воде у ${name(wet)}`)
-    if (stuck) out.push(`Ров под стеной у ${name(stuck)}`)
-    for (const r of roads) { const bad = walkLine(r.line, 2).find(p => lineDistance(p, m.line) < m.width / 2 - 1 && !draws.some(d => lineDistance(p, d.line) < d.width / 2)); if (bad) { out.push(`Дорога во рву у ${name(bad)}`); break } }
+    if (wet) out.push(`Moat in the water at ${name(wet)}`)
+    if (stuck) out.push(`Moat under the wall at ${name(stuck)}`)
+    for (const r of roads) { const bad = walkLine(r.line, 2).find(p => lineDistance(p, m.line) < m.width / 2 - 1 && !draws.some(d => lineDistance(p, d.line) < d.width / 2)); if (bad) { out.push(`Road in the moat at ${name(bad)}`); break } }
   }
   return out
 }

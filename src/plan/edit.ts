@@ -1,3 +1,4 @@
+import { tr } from '../core/lang.ts'
 import { townArms } from './arms.ts'
 import type { Arms } from '../core/arms.ts'
 import { GREENS, type GreenKind } from '../core/city.ts'
@@ -6,7 +7,7 @@ import { leastOf, sizeOf, type HallForm } from '../core/halls.ts'
 import type { Ward } from '../core/wards.ts'
 import { describeIssue } from './anchors.ts'
 import { ownAvenues } from './avenues.ts'
-import { BriefError, hectares, MOST, NUCLEI, readBrief, type Brief, type Canal, type Crossing, type HallWish, type Moats, type Outskirts, type Hill, type Isle, type NucleusKind, type Pin, type Pinned, type Stream, type Walls, type Way } from './brief.ts'
+import { BriefError, hectares, MOST, NUCLEI, readBrief, usual, type Brief, type Canal, type Crossing, type HallWish, type Moats, type Outskirts, type Hill, type Isle, type Pin, type Pinned, type Stream, type Walls, type Way } from './brief.ts'
 import { districtAt, heartOf } from './districts.ts'
 import { buildPlan, type Plan } from './plan.ts'
 import { areaOf, common, crossings, simplify, soften, walkLine } from './poly.ts'
@@ -64,7 +65,6 @@ export type Edit =
 export class EditError extends Error {}
 
 const must = (what: Pinned, at: Pt): Pin => ({ what, at, strength: 'must' })
-const usual = (kind: NucleusKind) => NUCLEI.find(([k]) => k === kind)![1]
 
 /** Writes down everything the generator chose. The new brief gives exactly the same plan, and one place can then change without the others. */
 export function settle({ brief, site, anchors, axis, harbours, halls: all }: Plan): Brief {
@@ -113,32 +113,32 @@ export function placesOf(p: Plan): Place[] {
   /** An island is held in its middle, or beside whatever stands there. */
   const holdOf = (o: Holm): Pt => { const all = [o.at, ...[0.35, 0.55].flatMap(k => Array.from({ length: 8 }, (_, i): Pt => { const a = o.turn + (i * Math.PI) / 4, l = o.radius * k; return [o.at[0] + Math.cos(a) * l, o.at[1] + Math.sin(a) * l] }))], gap = (q: Pt) => Math.min(...busy.map(b => dist(b, q)), ...nuclei.map(n => dist(n.at, q)), ...(castle ? [dist(castle.at, q)] : [])); return all.find(q => gap(q) > 0.16 * p.site.R) ?? all.sort((a, b) => gap(b) - gap(a))[0]! }
   return [
-    { key: 'market', kind: 'market', name: nuclei[0]!.name === usual('market') ? 'Рынок' : nuclei[0]!.name, at: market, removable: false },
+    { key: 'market', kind: 'market', name: nuclei[0]!.name === usual('market') ? tr('Market') : nuclei[0]!.name, at: market, removable: false },
     ...nuclei.slice(1).map((n): Place => ({ key: `nucleus:${n.id}`, kind: n.kind, name: n.name, at: n.at, removable: true, stage: n.stage, share: n.share, open: n.open })),
-    ...(castle ? [{ key: 'castle', kind: 'keep', name: 'Замок', at: castle.at, removable: true } as Place] : []),
-    ...harbours.map((h, i): Place => ({ key: `harbour:${i}`, kind: 'quay', name: harbours.length > 1 ? `Гавань ${i + 1}` : 'Гавань', at: h.at, removable: true })),
-    ...entries.map((at, i): Place => ({ key: `entry:${i}`, kind: 'entry', name: `Въезд ${i + 1}`, at, removable: entries.length > 1 })),
-    ...(p.brief.hills ?? []).map((h, i): Place => ({ key: `hill:${i}`, kind: 'hill', name: 'Холм', at: h.at, removable: true, radius: h.radius, height: h.height })),
-    ...handles(p).map((r, i): Place => ({ key: `river:${i}`, kind: r.canal ? 'canal' : 'river', name: r.canal ? 'Канал' : 'Река', at: markOf(r.line), removable: true, width: r.width, line: r.line })),
-    ...p.site.isles.map((o, i): Place => ({ key: `isle:${i}`, kind: 'isle', name: p.site.isles.length > 1 ? `Остров ${i + 1}` : 'Остров', at: holdOf(o), removable: true, radius: o.radius })),
-    ...crossingsOf(p).map((o, i, all): Place => ({ key: `bridge:${i}`, kind: 'bridge', name: o.name ?? (all.length > 1 ? `Мост ${i + 1}` : 'Мост'), at: spotOn(p.site, o.at)?.at ?? o.at, removable: true, width: o.width ?? p.bridges.find(b => dist(spotOn(p.site, o.at)?.at ?? o.at, [(b.line[0][0] + b.line[1][0]) / 2, (b.line[0][1] + b.line[1][1]) / 2]) < 30)?.width ?? 8 })),
-    ...(p.brief.ways ?? []).map((o, i, all): Place => ({ key: `street:${i}`, kind: 'street', name: all.length > 1 ? `Улица ${i + 1}` : 'Улица', at: middleOf(o.line), removable: true, width: o.width, line: o.line })),
-    ...(p.brief.avenues ?? []).map((o, i): Place => ({ key: `avenue:${i}`, kind: 'avenue', name: `Главная улица ${i + 1}`, at: markOf(o.line), removable: true, width: o.width, line: o.line })),
-    ...(p.brief.outline ?? []).map((r, i, all): Place => ({ key: `outline:${i}`, kind: 'outline', name: all.length > 1 ? `Граница ${i + 1}` : 'Граница', at: besideTop(r), removable: true, line: r, closed: true })),
-    ...(p.brief.squares ?? []).map((r, i, all): Place => ({ key: `square:${i}`, kind: 'square', name: all.length > 1 ? `Площадь ${i + 1}` : 'Площадь', at: besideTop(r), removable: true, line: r, closed: true })),
-    ...(p.brief.halls ?? []).map((h, i): Place => { const now = p.halls.find(o => o.wish === i); return { key: `hall:${i}`, kind: 'hall', name: h.name ?? `Здание ${i + 1}`, at: now?.at ?? h.at, removable: true, size: h.size, turn: now?.turn ?? h.turn ?? 0, ...(h.form ? { form: h.form } : {}), ...(h.model ? { model: h.model } : {}) } }),
+    ...(castle ? [{ key: 'castle', kind: 'keep', name: tr('Castle'), at: castle.at, removable: true } as Place] : []),
+    ...harbours.map((h, i): Place => ({ key: `harbour:${i}`, kind: 'quay', name: harbours.length > 1 ? tr('Harbour {0}', i + 1) : tr('Harbour'), at: h.at, removable: true })),
+    ...entries.map((at, i): Place => ({ key: `entry:${i}`, kind: 'entry', name: tr('Road in {0}', i + 1), at, removable: entries.length > 1 })),
+    ...(p.brief.hills ?? []).map((h, i): Place => ({ key: `hill:${i}`, kind: 'hill', name: tr('Hill'), at: h.at, removable: true, radius: h.radius, height: h.height })),
+    ...handles(p).map((r, i): Place => ({ key: `river:${i}`, kind: r.canal ? 'canal' : 'river', name: r.canal ? tr('Canal') : tr('River'), at: markOf(r.line), removable: true, width: r.width, line: r.line })),
+    ...p.site.isles.map((o, i): Place => ({ key: `isle:${i}`, kind: 'isle', name: p.site.isles.length > 1 ? tr('Island {0}', i + 1) : tr('Island'), at: holdOf(o), removable: true, radius: o.radius })),
+    ...crossingsOf(p).map((o, i, all): Place => ({ key: `bridge:${i}`, kind: 'bridge', name: o.name ?? (all.length > 1 ? tr('Bridge {0}', i + 1) : tr('Bridge')), at: spotOn(p.site, o.at)?.at ?? o.at, removable: true, width: o.width ?? p.bridges.find(b => dist(spotOn(p.site, o.at)?.at ?? o.at, [(b.line[0][0] + b.line[1][0]) / 2, (b.line[0][1] + b.line[1][1]) / 2]) < 30)?.width ?? 8 })),
+    ...(p.brief.ways ?? []).map((o, i, all): Place => ({ key: `street:${i}`, kind: 'street', name: all.length > 1 ? tr('Street {0}', i + 1) : tr('Street'), at: middleOf(o.line), removable: true, width: o.width, line: o.line })),
+    ...(p.brief.avenues ?? []).map((o, i): Place => ({ key: `avenue:${i}`, kind: 'avenue', name: tr('Main street {0}', i + 1), at: markOf(o.line), removable: true, width: o.width, line: o.line })),
+    ...(p.brief.outline ?? []).map((r, i, all): Place => ({ key: `outline:${i}`, kind: 'outline', name: all.length > 1 ? tr('Border {0}', i + 1) : tr('Border'), at: besideTop(r), removable: true, line: r, closed: true })),
+    ...(p.brief.squares ?? []).map((r, i, all): Place => ({ key: `square:${i}`, kind: 'square', name: all.length > 1 ? tr('Square {0}', i + 1) : tr('Square'), at: besideTop(r), removable: true, line: r, closed: true })),
+    ...(p.brief.halls ?? []).map((h, i): Place => { const now = p.halls.find(o => o.wish === i); return { key: `hall:${i}`, kind: 'hall', name: h.name ?? tr('Building {0}', i + 1), at: now?.at ?? h.at, removable: true, size: h.size, turn: now?.turn ?? h.turn ?? 0, ...(h.form ? { form: h.form } : {}), ...(h.model ? { model: h.model } : {}) } }),
     ...(p.brief.greens ?? []).map((o, i): Place => ({ key: `green:${i}`, kind: 'green', name: o.name ?? `${GREENS.find(([k]) => k === o.kind)![1]} ${i + 1}`, at: besideTop(o.line), removable: true, line: o.line, closed: true, green: o.kind })),
-    ...(p.brief.marshes ?? []).map((r, i): Place => ({ key: `marsh:${i}`, kind: 'marsh', name: `Болото ${i + 1}`, at: besideTop(r), removable: true, line: r, closed: true })),
-    ...(p.brief.wharves ?? []).map((l, i, all): Place => ({ key: `wharf:${i}`, kind: 'wharf', name: all.length > 1 ? `Причалы ${i + 1}` : 'Причалы', at: middleOf(l), removable: true, line: l })),
-    ...(p.brief.moles ?? []).map((o, i, all): Place => ({ key: `mole:${i}`, kind: 'mole', name: all.length > 1 ? `Волнолом ${i + 1}` : 'Волнолом', at: middleOf(o.line), removable: true, width: o.width, line: o.line })),
-    ...p.ferries.map((o, i, all): Place => ({ key: `ferry:${i}`, kind: 'ferry', name: all.length > 1 ? `Паром ${i + 1}` : 'Паром', at: middleOf(o.line), removable: i < drawnFerries(p), line: [...o.line] })),
-    ...(p.brief.embankments ?? []).map((l, i, all): Place => ({ key: `embankment:${i}`, kind: 'embankment', name: all.length > 1 ? `Набережная ${i + 1}` : 'Набережная', at: middleOf(l), removable: true, line: l })),
-    ...(p.brief.docks ?? []).map((at, i, all): Place => ({ key: `dock:${i}`, kind: 'dock', name: all.length > 1 ? `Верфь ${i + 1}` : 'Верфь', at: p.docks.find(d => d.wish === i)?.at ?? at, removable: true })),
-    ...(p.brief.quarries ?? []).map((at, i, all): Place => ({ key: `quarry:${i}`, kind: 'quarry', name: all.length > 1 ? `Каменоломня ${i + 1}` : 'Каменоломня', at: p.quarries.find(d => d.wish === i)?.at ?? at, removable: true })),
-    ...(p.brief.mills ?? []).map((at, i, all): Place => ({ key: `mill:${i}`, kind: 'mill', name: all.length > 1 ? `Мельница ${i + 1}` : 'Мельница', at: p.mills.find(d => d.wish === i)?.at ?? at, removable: true })),
-    ...(p.brief.forts ?? []).map((o, i, all): Place => ({ key: `fort:${i}`, kind: 'fort', name: all.length > 1 ? `Форт ${i + 1}` : 'Форт', at: o.at, removable: true, radius: o.radius })),
-    ...(p.brief.chains ?? []).map((l, i, all): Place => ({ key: `chain:${i}`, kind: 'chain', name: all.length > 1 ? `Цепь ${i + 1}` : 'Цепь', at: middleOf(l), removable: true, line: l })),
-    ...(p.brief.ponds ?? []).map((r, i): Place => ({ key: `pond:${i}`, kind: 'pond', name: `Пруд ${i + 1}`, at: besideTop(r), removable: true, line: r, closed: true })),
+    ...(p.brief.marshes ?? []).map((r, i): Place => ({ key: `marsh:${i}`, kind: 'marsh', name: tr('Marsh {0}', i + 1), at: besideTop(r), removable: true, line: r, closed: true })),
+    ...(p.brief.wharves ?? []).map((l, i, all): Place => ({ key: `wharf:${i}`, kind: 'wharf', name: all.length > 1 ? tr('Jetties {0}', i + 1) : tr('Jetties'), at: middleOf(l), removable: true, line: l })),
+    ...(p.brief.moles ?? []).map((o, i, all): Place => ({ key: `mole:${i}`, kind: 'mole', name: all.length > 1 ? tr('Breakwater {0}', i + 1) : tr('Breakwater'), at: middleOf(o.line), removable: true, width: o.width, line: o.line })),
+    ...p.ferries.map((o, i, all): Place => ({ key: `ferry:${i}`, kind: 'ferry', name: all.length > 1 ? tr('Ferry {0}', i + 1) : tr('Ferry'), at: middleOf(o.line), removable: i < drawnFerries(p), line: [...o.line] })),
+    ...(p.brief.embankments ?? []).map((l, i, all): Place => ({ key: `embankment:${i}`, kind: 'embankment', name: all.length > 1 ? tr('Quay {0}', i + 1) : tr('Quay'), at: middleOf(l), removable: true, line: l })),
+    ...(p.brief.docks ?? []).map((at, i, all): Place => ({ key: `dock:${i}`, kind: 'dock', name: all.length > 1 ? tr('Shipyard {0}', i + 1) : tr('Shipyard'), at: p.docks.find(d => d.wish === i)?.at ?? at, removable: true })),
+    ...(p.brief.quarries ?? []).map((at, i, all): Place => ({ key: `quarry:${i}`, kind: 'quarry', name: all.length > 1 ? tr('Quarry {0}', i + 1) : tr('Quarry'), at: p.quarries.find(d => d.wish === i)?.at ?? at, removable: true })),
+    ...(p.brief.mills ?? []).map((at, i, all): Place => ({ key: `mill:${i}`, kind: 'mill', name: all.length > 1 ? tr('Mill {0}', i + 1) : tr('Mill'), at: p.mills.find(d => d.wish === i)?.at ?? at, removable: true })),
+    ...(p.brief.forts ?? []).map((o, i, all): Place => ({ key: `fort:${i}`, kind: 'fort', name: all.length > 1 ? tr('Fort {0}', i + 1) : tr('Fort'), at: o.at, removable: true, radius: o.radius })),
+    ...(p.brief.chains ?? []).map((l, i, all): Place => ({ key: `chain:${i}`, kind: 'chain', name: all.length > 1 ? tr('Chain {0}', i + 1) : tr('Chain'), at: middleOf(l), removable: true, line: l })),
+    ...(p.brief.ponds ?? []).map((r, i): Place => ({ key: `pond:${i}`, kind: 'pond', name: tr('Pond {0}', i + 1), at: besideTop(r), removable: true, line: r, closed: true })),
   ]
 }
 
@@ -185,15 +185,15 @@ function change(p: Plan, e: Edit, b: Brief): unknown {
   const pins = [...b.pins], nuclei = [...b.nuclei!], hills = [...(b.hills ?? [])], rivers = handles(p).map(r => ({ ...r, line: [...r.line] }))
   const [what, ...rest] = 'key' in e ? e.key.split(':') : [], [i = 0, k] = rest.map(Number)
   const kin = [...rivers]
-  const lost = (): never => { throw new EditError(`Места «${'key' in e ? e.key : ''}» в черновике нет.`) }
+  const lost = (): never => { throw new EditError(`The draft has no place “${'key' in e ? e.key : ''}”.`) }
   const pinAt = (): number => pins.map((o, n) => ({ o, n })).filter(({ o }) => o.what === what)[i]?.n ?? lost(), nucleusAt = (): number => { const n = nuclei.findIndex((o, j) => j > 0 && o.id === i); return n < 0 ? lost() : n }
-  const pinned = what === 'market' || what === 'castle' || what === 'harbour' || what === 'entry', limit = (n: number, most: number, of: string) => { if (n >= most) throw new EditError(`Больше ${most} ${of} в одном черновике не поместится.`) }
+  const pinned = what === 'market' || what === 'castle' || what === 'harbour' || what === 'entry', limit = (n: number, most: number, of: string) => { if (n >= most) throw new EditError(tr('One draft has room for no more than {0} {1}.', most, of)) }
   /** The point where a road from the market through this place leaves the map. */
-  const border = (at: Pt): Pt => { const m = pins[0]!.at!, d: Pt = [at[0] - m[0], at[1] - m[1]], h = p.site.grid.half - p.site.grid.cell, t = Math.min(...[0, 1].map(j => (d[j]! > 0 ? (h - m[j]!) / d[j]! : d[j]! < 0 ? (-h - m[j]!) / d[j]! : Infinity))); if (!Number.isFinite(t)) throw new EditError('Въезд не может стоять на самом рынке.'); return [m[0] + d[0] * t, m[1] + d[1] * t] }
+  const border = (at: Pt): Pt => { const m = pins[0]!.at!, d: Pt = [at[0] - m[0], at[1] - m[1]], h = p.site.grid.half - p.site.grid.cell, t = Math.min(...[0, 1].map(j => (d[j]! > 0 ? (h - m[j]!) / d[j]! : d[j]! < 0 ? (-h - m[j]!) / d[j]! : Infinity))); if (!Number.isFinite(t)) throw new EditError(tr('A road in cannot stand on the market itself.')); return [m[0] + d[0] * t, m[1] + d[1] * t] }
 
   if (what === 'district') {
     const d = p.districts.find(o => o.id === rest[0]) ?? lost(), to = 'to' in e && e.do === 'set' ? e.to : null
-    if (!to || !Object.keys(to).length || Object.keys(to).some(o => !['density', 'ward', 'name'].includes(o))) throw new EditError('У района можно менять имя name, плотность density и характер ward.')
+    if (!to || !Object.keys(to).length || Object.keys(to).some(o => !['density', 'ward', 'name'].includes(o))) throw new EditError('A district can change its name, density and ward.')
     const own: { density?: number | null; ward?: Ward | null; name?: string } = {}, areas = (b.areas ?? []).filter(a => districtAt(p.districts, a.at) !== d || !Object.assign(own, a))
     Object.assign(own, to)
     const kept = Object.fromEntries(Object.entries({ density: own.density, ward: own.ward, name: own.name?.trim() }).filter(([, x]) => x !== null && x !== undefined && x !== ''))
@@ -203,30 +203,30 @@ function change(p: Plan, e: Edit, b: Brief): unknown {
     // From now on only these bridges stand over the canals.
     const fixed = b.canals ? { canals: b.canals.map((o): Canal => ({ ...o, given: true })) } : {}
     const bridges = [...crossingsOf(p)], spot = (at: Pt | undefined, but = -1): Pt => {
-      if (!at) throw new EditError('Нужно место: at.')
+      if (!at) throw new EditError('A place is needed: at.')
       const s = spotOn(p.site, at)
-      if (!s) throw new EditError(Math.max(Math.abs(at[0]), Math.abs(at[1])) > p.site.grid.half - 120 ? 'Мост: место у самого края карты.' : 'Мост: рядом нет ни реки с двумя берегами, ни узкого пролива у острова.')
+      if (!s) throw new EditError(Math.max(Math.abs(at[0]), Math.abs(at[1])) > p.site.grid.half - 120 ? tr('Bridge: the place is at the very edge of the map.') : tr('Bridge: there is neither a river with two banks nor a narrow strait by an island nearby.'))
       const apart = s.river >= 0 && p.site.rivers[s.river]!.canal ? CLOSE : APART
-      if (bridges.some((o, n) => n !== but && dist(spotOn(p.site, o.at)?.at ?? o.at, s.at) < apart)) throw new EditError(`Мост: ближе ${apart} м уже стоит другой.`)
+      if (bridges.some((o, n) => n !== but && dist(spotOn(p.site, o.at)?.at ?? o.at, s.at) < apart)) throw new EditError(tr('Bridge: another one stands closer than {0} m.', apart))
       return s.at
     }
-    if (e.do === 'add') { limit(bridges.length, MOST.bridges, 'мостов'); return { ...b, ...fixed, bridges: [...bridges, { at: spot(e.at) }] } }
+    if (e.do === 'add') { limit(bridges.length, MOST.bridges, tr('bridges##no more than')); return { ...b, ...fixed, bridges: [...bridges, { at: spot(e.at) }] } }
     const old = bridges[i] ?? lost()
     if (e.do === 'remove') bridges.splice(i, 1)
     else if (e.do === 'move') bridges[i] = { ...old, at: spot(e.at, i) }
-    else if (e.do === 'set') { if (Object.keys(e.to).some(o => o !== 'width' && o !== 'name')) throw new EditError('У моста можно менять только ширину и название: width, name.'); const { name = old.name, width = old.width } = e.to; bridges[i] = { at: old.at, ...(width === undefined ? {} : { width }), ...(name?.trim() ? { name: name.trim() } : {}) } }
+    else if (e.do === 'set') { if (Object.keys(e.to).some(o => o !== 'width' && o !== 'name')) throw new EditError('A bridge can change only width and name.'); const { name = old.name, width = old.width } = e.to; bridges[i] = { at: old.at, ...(width === undefined ? {} : { width }), ...(name?.trim() ? { name: name.trim() } : {}) } }
     return { ...b, ...fixed, bridges }
   }
   if (what === 'street' || (e.do === 'add' && e.kind === 'street')) {
     const ways: Way[] = (b.ways ?? []).map(o => ({ ...o, line: [...o.line] })), sound = (line: Pt[]): Pt[] => { const no = wayFault(p, line); if (no) throw new EditError(no); return line }
     if (e.do === 'add') {
-      if (!e.line || e.line.length < 2) throw new EditError('Улице нужны хотя бы две точки: line.')
-      limit(ways.length, MOST.ways, 'своих улиц')
+      if (!e.line || e.line.length < 2) throw new EditError('A street needs at least two points: line.')
+      limit(ways.length, MOST.ways, tr('streets of your own##no more than'))
       return { ...b, ways: [...ways, { line: sound(simplify(e.line, 1)), width: 3.5 }] }
     }
     const old = ways[i] ?? lost()
     if (e.do === 'remove') ways.splice(i, 1)
-    else if (e.do === 'set') { if (Object.keys(e.to).some(o => o !== 'width')) throw new EditError('У улицы можно менять только ширину: width.'); old.width = e.to.width ?? old.width }
+    else if (e.do === 'set') { if (Object.keys(e.to).some(o => o !== 'width')) throw new EditError('A street can change only width.'); old.width = e.to.width ?? old.width }
     else if (e.do === 'move') {
       if (k === undefined) { const m = middleOf(old.line); old.line = old.line.map((q): Pt => [q[0] + e.at[0] - m[0], q[1] + e.at[1] - m[1]]) }
       else if (k % 1 === 0.5 && old.line[k + 0.5]) old.line.splice(k + 0.5, 0, e.at)
@@ -237,118 +237,118 @@ function change(p: Plan, e: Edit, b: Brief): unknown {
     return { ...b, ways }
   }
   if (what === 'avenue' || (e.do === 'add' && e.kind === 'avenue')) {
-    const avenues: Way[] = (b.avenues ?? []).map(o => ({ ...o, line: [...o.line] })), sound = (line: Pt[]): Pt[] => { if (!ownAvenues(p.site, [{ line, width: 8 }], p.castle).length) throw new EditError('Главная улица: по этой линии её не проложить, там вода, замок или край карты, или она короче 30 м.'); return line }
+    const avenues: Way[] = (b.avenues ?? []).map(o => ({ ...o, line: [...o.line] })), sound = (line: Pt[]): Pt[] => { if (!ownAvenues(p.site, [{ line, width: 8 }], p.castle).length) throw new EditError(tr('Main street: it cannot follow this line, there is water, the castle or the edge of the map, or it is shorter than 30 m.')); return line }
     if (e.do === 'add') {
-      if (!e.line || e.line.length < 2) throw new EditError('Главной улице нужны хотя бы две точки: line.')
-      limit(avenues.length, MOST.avenues, 'главных улиц')
+      if (!e.line || e.line.length < 2) throw new EditError('A main street needs at least two points: line.')
+      limit(avenues.length, MOST.avenues, tr('main streets##no more than'))
       return { ...b, avenues: [...avenues, { line: sound(simplify(e.line, 1)), width: 8 }] }
     }
     const old = avenues[i] ?? lost()
     if (e.do === 'remove') avenues.splice(i, 1)
-    else if (e.do === 'set') { if (Object.keys(e.to).some(o => o !== 'width')) throw new EditError('У главной улицы можно менять только ширину: width.'); old.width = e.to.width ?? old.width }
+    else if (e.do === 'set') { if (Object.keys(e.to).some(o => o !== 'width')) throw new EditError('A main street can change only width.'); old.width = e.to.width ?? old.width }
     else if (e.do === 'move') { old.line = bent(old.line, k, e.at, () => markOn(p, e.key), false) ?? lost(); sound(old.line) }
     return { ...b, avenues }
   }
   if (what === 'wharf' || (e.do === 'add' && e.kind === 'wharf')) {
     const wharves = (b.wharves ?? []).map(l => [...l])
     if (e.do === 'add') {
-      if (!e.line || e.line.length < 2) throw new EditError('Причалам нужны хотя бы две точки вдоль берега: line.')
-      limit(wharves.length, MOST.wharves, 'причальных берегов')
+      if (!e.line || e.line.length < 2) throw new EditError('Jetties need at least two points along the shore: line.')
+      limit(wharves.length, MOST.wharves, tr('shores with jetties##no more than'))
       return { ...b, wharves: [...wharves, simplify(e.line, 1)] }
     }
     const old = wharves[i] ?? lost()
     if (e.do === 'remove') wharves.splice(i, 1)
     else if (e.do === 'move') wharves[i] = bent(old, k, e.at, () => markOn(p, e.key), false) ?? lost()
-    else throw new EditError('У причалов меняют только точки и место.')
+    else throw new EditError('Jetties change only their points and place.')
     return { ...b, wharves }
   }
   if (what === 'embankment' || (e.do === 'add' && e.kind === 'embankment')) {
     const embankments = (b.embankments ?? []).map(l => [...l])
     if (e.do === 'add') {
-      if (!e.line || e.line.length < 2) throw new EditError('Набережной нужны хотя бы две точки вдоль берега: line.')
-      limit(embankments.length, MOST.embankments, 'набережных')
+      if (!e.line || e.line.length < 2) throw new EditError('A quay needs at least two points along the shore: line.')
+      limit(embankments.length, MOST.embankments, tr('quays##no more than'))
       return { ...b, embankments: [...embankments, simplify(e.line, 1)] }
     }
     const old = embankments[i] ?? lost()
     if (e.do === 'remove') embankments.splice(i, 1)
     else if (e.do === 'move') embankments[i] = bent(old, k, e.at, () => markOn(p, e.key), false) ?? lost()
-    else throw new EditError('У набережной меняют только точки и место.')
+    else throw new EditError('A quay changes only its points and place.')
     return { ...b, embankments }
   }
   if (what === 'chain' || (e.do === 'add' && e.kind === 'chain')) {
     const chains = (b.chains ?? []).map(l => [...l])
     if (e.do === 'add') {
-      if (!e.line || e.line.length < 2) throw new EditError('Цепи нужны две точки по сторонам входа в гавань: line.')
-      limit(chains.length, MOST.chains, 'цепей')
+      if (!e.line || e.line.length < 2) throw new EditError('A chain needs two points on the sides of the harbour entrance: line.')
+      limit(chains.length, MOST.chains, tr('chains##no more than'))
       return { ...b, chains: [...chains, [e.line[0]!, e.line.at(-1)!]] }
     }
     const old = chains[i] ?? lost()
     if (e.do === 'remove') chains.splice(i, 1)
-    else if (e.do === 'move') { if (k !== undefined && k % 1) throw new EditError('У цепи только два конца.'); chains[i] = bent(old, k, e.at, () => markOn(p, e.key), false) ?? lost() }
-    else throw new EditError('У цепи меняют только концы и место.')
+    else if (e.do === 'move') { if (k !== undefined && k % 1) throw new EditError(tr('A chain has only two ends.')); chains[i] = bent(old, k, e.at, () => markOn(p, e.key), false) ?? lost() }
+    else throw new EditError('A chain changes only its ends and place.')
     return { ...b, chains }
   }
   if (what === 'dock' || (e.do === 'add' && e.kind === 'dock')) {
     const docks = [...(b.docks ?? [])]
-    if (e.do === 'add') { if (!e.at) throw new EditError('Нужно место: at.'); limit(docks.length, MOST.docks, 'верфей'); return { ...b, docks: [...docks, e.at] } }
+    if (e.do === 'add') { if (!e.at) throw new EditError('A place is needed: at.'); limit(docks.length, MOST.docks, tr('shipyards##no more than')); return { ...b, docks: [...docks, e.at] } }
     if (!docks[i]) lost()
     if (e.do === 'remove') docks.splice(i, 1)
     else if (e.do === 'move') docks[i] = e.at
-    else throw new EditError('У верфи меняют только место.')
+    else throw new EditError('A shipyard changes only its place.')
     return { ...b, docks }
   }
   if (what === 'mill' || (e.do === 'add' && e.kind === 'mill')) {
     const mills = [...(b.mills ?? [])]
-    if (e.do === 'add') { if (!e.at) throw new EditError('Нужно место: at.'); limit(mills.length, MOST.mills, 'мельниц'); return { ...b, mills: [...mills, e.at] } }
+    if (e.do === 'add') { if (!e.at) throw new EditError('A place is needed: at.'); limit(mills.length, MOST.mills, tr('mills##no more than')); return { ...b, mills: [...mills, e.at] } }
     if (!mills[i]) lost()
     if (e.do === 'remove') mills.splice(i, 1)
     else if (e.do === 'move') mills[i] = e.at
-    else throw new EditError('У мельницы меняют только место.')
+    else throw new EditError('A mill changes only its place.')
     return { ...b, mills }
   }
   if (what === 'quarry' || (e.do === 'add' && e.kind === 'quarry')) {
     const quarries = [...(b.quarries ?? [])]
-    if (e.do === 'add') { if (!e.at) throw new EditError('Нужно место: at.'); limit(quarries.length, MOST.quarries, 'каменоломен'); return { ...b, quarries: [...quarries, e.at] } }
+    if (e.do === 'add') { if (!e.at) throw new EditError('A place is needed: at.'); limit(quarries.length, MOST.quarries, tr('quarries##no more than')); return { ...b, quarries: [...quarries, e.at] } }
     if (!quarries[i]) lost()
     if (e.do === 'remove') quarries.splice(i, 1)
     else if (e.do === 'move') quarries[i] = e.at
-    else throw new EditError('У каменоломни меняют только место.')
+    else throw new EditError('A quarry changes only its place.')
     return { ...b, quarries }
   }
   if (what === 'fort' || (e.do === 'add' && e.kind === 'fort')) {
     const forts = (b.forts ?? []).map(o => ({ ...o }))
-    if (e.do === 'add') { if (!e.at) throw new EditError('Нужно место: at.'); limit(forts.length, MOST.forts, 'фортов'); return { ...b, forts: [...forts, { at: e.at, radius: 18 }] } }
+    if (e.do === 'add') { if (!e.at) throw new EditError('A place is needed: at.'); limit(forts.length, MOST.forts, tr('forts##no more than')); return { ...b, forts: [...forts, { at: e.at, radius: 18 }] } }
     const old = forts[i] ?? lost()
     if (e.do === 'remove') forts.splice(i, 1)
     else if (e.do === 'move') old.at = e.at
-    else if (e.do === 'set') { if (Object.keys(e.to).some(o => o !== 'radius')) throw new EditError('У форта можно менять только радиус: radius.'); old.radius = e.to.radius ?? old.radius }
+    else if (e.do === 'set') { if (Object.keys(e.to).some(o => o !== 'radius')) throw new EditError('A fort can change only radius.'); old.radius = e.to.radius ?? old.radius }
     return { ...b, forts }
   }
   if (what === 'mole' || (e.do === 'add' && e.kind === 'mole')) {
     const moles: Way[] = (b.moles ?? []).map(o => ({ ...o, line: [...o.line] }))
     if (e.do === 'add') {
-      if (!e.line || e.line.length < 2) throw new EditError('Волнолому нужны хотя бы две точки: line.')
-      limit(moles.length, MOST.moles, 'волноломов')
+      if (!e.line || e.line.length < 2) throw new EditError('A breakwater needs at least two points: line.')
+      limit(moles.length, MOST.moles, tr('breakwaters##no more than'))
       return { ...b, moles: [...moles, { line: simplify(e.line, 1), width: 9 }] }
     }
     const old = moles[i] ?? lost()
     if (e.do === 'remove') moles.splice(i, 1)
-    else if (e.do === 'set') { if (Object.keys(e.to).some(o => o !== 'width')) throw new EditError('У волнолома можно менять только ширину: width.'); old.width = e.to.width ?? old.width }
+    else if (e.do === 'set') { if (Object.keys(e.to).some(o => o !== 'width')) throw new EditError('A breakwater can change only width.'); old.width = e.to.width ?? old.width }
     else if (e.do === 'move') old.line = bent(old.line, k, e.at, () => markOn(p, e.key), false) ?? lost()
     return { ...b, moles }
   }
   if (what === 'ferry' || (e.do === 'add' && e.kind === 'ferry')) {
     const mine = drawnFerries(p), all = p.ferries.map(o => [...o.line])
     if (e.do === 'add') {
-      if (!e.line || e.line.length < 2) throw new EditError('Парому нужны две точки на разных берегах: line.')
-      limit(mine, MOST.ferries, 'паромов')
+      if (!e.line || e.line.length < 2) throw new EditError('A ferry needs two points on different banks: line.')
+      limit(mine, MOST.ferries, tr('ferries##no more than'))
       return { ...b, ferries: [...all.slice(0, mine), [e.line[0]!, e.line.at(-1)!]] }
     }
     const old = all[i] ?? lost()
-    if (e.do === 'remove') { if (i >= mine) throw new EditError('Это единственный путь за воду. Его можно передвинуть или заменить мостом.'); return { ...b, ferries: all.slice(0, mine).filter((_, n) => n !== i) } }
-    if (e.do !== 'move') throw new EditError('У парома меняют только концы и место.')
-    if (k !== undefined && k % 1) throw new EditError('У парома только два конца.')
-    limit(i >= mine ? mine : 0, MOST.ferries, 'паромов')
+    if (e.do === 'remove') { if (i >= mine) throw new EditError(tr('This is the only way across the water. It can be moved or replaced with a bridge.')); return { ...b, ferries: all.slice(0, mine).filter((_, n) => n !== i) } }
+    if (e.do !== 'move') throw new EditError('A ferry changes only its ends and place.')
+    if (k !== undefined && k % 1) throw new EditError(tr('A ferry has only two ends.'))
+    limit(i >= mine ? mine : 0, MOST.ferries, tr('ferries##no more than'))
     const to = bent(old, k, e.at, () => markOn(p, e.key), false) ?? lost()
     // One that the generator chose is written down with its first change.
     return { ...b, ferries: i < mine ? all.slice(0, mine).map((l, n) => (n === i ? to : l)) : [...all.slice(0, mine), to] }
@@ -356,23 +356,23 @@ function change(p: Plan, e: Edit, b: Brief): unknown {
   if (what === 'outline' || (e.do === 'add' && e.kind === 'outline')) {
     const outline = (b.outline ?? []).map(r => [...r])
     if (e.do === 'add') {
-      limit(outline.length, MOST.outline, 'контуров границы')
-      if (e.line && e.line.length < 3) throw new EditError('Границе нужны хотя бы три точки: line.')
-      if (!e.line && outline.length) throw new EditError('Граница уже есть. Тяните её точки или нарисуйте ещё один контур.')
+      limit(outline.length, MOST.outline, tr('border outlines##no more than'))
+      if (e.line && e.line.length < 3) throw new EditError('A border needs at least three points: line.')
+      if (!e.line && outline.length) throw new EditError(tr('There is a border already. Drag its points or draw one more outline.'))
       return { ...b, outline: e.line ? [...outline, simplify(e.line, 1, true)] : borderOf(p.stages.at(-1)!) }
     }
     const old = outline[i] ?? lost()
     if (e.do === 'remove') outline.splice(i, 1)
     else if (e.do === 'move') outline[i] = bent(old, k, e.at, () => markOn(p, e.key), true) ?? lost()
-    else throw new EditError('У границы меняют только точки и место.')
+    else throw new EditError('A border changes only its points and place.')
     return { ...b, outline }
   }
   if (what === 'square' || (e.do === 'add' && e.kind === 'square')) {
     const squares = (b.squares ?? []).map(r => [...r]), halls = (b.halls ?? []).map(h => ({ ...h }))
     if (e.do === 'add') {
-      limit(squares.length, MOST.squares, 'площадей')
-      if (e.line && e.line.length < 3) throw new EditError('Площади нужны хотя бы три точки: line.')
-      if (!e.line && !e.at) throw new EditError('Площади нужен контур line или место at.')
+      limit(squares.length, MOST.squares, tr('squares##no more than'))
+      if (e.line && e.line.length < 3) throw new EditError('A square needs at least three points: line.')
+      if (!e.line && !e.at) throw new EditError('A square needs an outline line or a place at.')
       return { ...b, squares: [...squares, e.line ? simplify(e.line, 1, true) : rectOf(e.at!, 0, [70, 100]).map(q => q.map(Math.round))] }
     }
     const old = squares[i] ?? lost()
@@ -386,15 +386,15 @@ function change(p: Plan, e: Edit, b: Brief): unknown {
         for (const h of halls) if (pointInRing(h.at, old)) h.at = along(h.at)
         return { ...b, squares, ...(halls.length ? { halls } : {}), pins: pins.map(o => (o.what === 'market' && o.at && pointInRing(o.at, old) ? { ...o, at: along(o.at) } : o)), nuclei: nuclei.map(n => (n.at && pointInRing(n.at, old) ? { ...n, at: along(n.at) } : n)) }
       }
-    } else throw new EditError('У площади меняют только точки и место.')
+    } else throw new EditError('A square changes only its points and place.')
     return { ...b, squares }
   }
   if (what === 'hall' || (e.do === 'add' && e.kind === 'hall')) {
-    const halls = (b.halls ?? []).map(h => ({ ...h })), only = (to: object) => { const odd = Object.keys(to).find(o => !['size', 'turn', 'model', 'form', 'name'].includes(o)); if (odd) throw new EditError(`У здания нет свойства ${odd}. Есть: size, turn, model, form, name.`) }
+    const halls = (b.halls ?? []).map(h => ({ ...h })), only = (to: object) => { const odd = Object.keys(to).find(o => !['size', 'turn', 'model', 'form', 'name'].includes(o)); if (odd) throw new EditError(`A building has no property ${odd}. There are: size, turn, model, form, name.`) }
     const dressed = (h: HallWish, to: HallSet): HallWish => { only(to); const { turn, model, form, ...rest } = { ...h, ...to }; if (form && !to.size && !model && Math.min(...rest.size) < leastOf(form)) rest.size = sizeOf(form); return { ...rest, ...(form ? { form } : {}), ...(turn === null || turn === undefined ? {} : { turn }), ...(model ? { model } : {}) } }
     if (e.do === 'add') {
-      if (!e.at) throw new EditError('Нужно место: at.')
-      limit(halls.length, MOST.halls, 'зданий')
+      if (!e.at) throw new EditError('A place is needed: at.')
+      limit(halls.length, MOST.halls, tr('buildings##no more than'))
       return { ...b, halls: [...halls, dressed({ at: e.at, size: sizeOf(e.hall?.form) }, e.hall ?? {})] }
     }
     const old = halls[i] ?? lost()
@@ -406,23 +406,23 @@ function change(p: Plan, e: Edit, b: Brief): unknown {
   if (what === 'marsh' || (e.do === 'add' && e.kind === 'marsh')) {
     const marshes = (b.marshes ?? []).map(r => [...r])
     if (e.do === 'add') {
-      limit(marshes.length, MOST.marshes, 'болот')
-      if (e.line && e.line.length < 3) throw new EditError('Болоту нужны хотя бы три точки: line.')
-      if (!e.line && !e.at) throw new EditError('Болоту нужен контур line или место at.')
+      limit(marshes.length, MOST.marshes, tr('marshes##no more than'))
+      if (e.line && e.line.length < 3) throw new EditError('A marsh needs at least three points: line.')
+      if (!e.line && !e.at) throw new EditError('A marsh needs an outline line or a place at.')
       return { ...b, marshes: [...marshes, e.line ? simplify(e.line, 1, true) : soften(rectOf(e.at!, 0, [240, 320]), 1, true).map((q): Pt => [Math.round(q[0]), Math.round(q[1])])] }
     }
     const old = marshes[i] ?? lost()
     if (e.do === 'remove') marshes.splice(i, 1)
     else if (e.do === 'move') marshes[i] = bent(old, k, e.at, () => markOn(p, e.key), true) ?? lost()
-    else throw new EditError('У болота меняют только точки и место.')
+    else throw new EditError('A marsh changes only its points and place.')
     return { ...b, marshes }
   }
   if (what === 'green' || what === 'pond' || (e.do === 'add' && (e.kind === 'green' || e.kind === 'pond'))) {
     const green = what === 'green' || (e.do === 'add' && e.kind === 'green'), greens = (b.greens ?? []).map(o => ({ ...o })), ponds = (b.ponds ?? []).map(r => [...r]), halls = (b.halls ?? []).map(h => ({ ...h }))
     if (e.do === 'add') {
-      limit(green ? greens.length : ponds.length, green ? MOST.greens : MOST.ponds, green ? 'парков, лугов и кладбищ' : 'прудов')
-      if (e.line && e.line.length < 3) throw new EditError(`${green ? 'Зелени' : 'Пруду'} нужны хотя бы три точки: line.`)
-      if (!e.line && !e.at) throw new EditError(`${green ? 'Зелени' : 'Пруду'} нужен контур line или место at.`)
+      limit(green ? greens.length : ponds.length, green ? MOST.greens : MOST.ponds, green ? tr('parks, meadows and graveyards##no more than') : tr('ponds##no more than'))
+      if (e.line && e.line.length < 3) throw new EditError(`${green ? 'Greenery' : 'A pond'} needs at least three points: line.`)
+      if (!e.line && !e.at) throw new EditError(`${green ? 'Greenery' : 'A pond'} needs an outline line or a place at.`)
       const line = e.line ? simplify(e.line, 0.5, true) : soften(rectOf(e.at!, 0, green ? [80, 110] : [30, 42]), 1, true).map((q): Pt => [Math.round(q[0]), Math.round(q[1])])
       return green ? { ...b, greens: [...greens, { line, kind: e.green?.kind ?? 'park', ...(e.green?.name ? { name: e.green.name } : {}) }] } : { ...b, ponds: [...ponds, line] }
     }
@@ -439,7 +439,7 @@ function change(p: Plan, e: Edit, b: Brief): unknown {
       }
     } else if (e.do === 'set') {
       const odd = Object.keys(e.to).find(o => !green || !['green', 'name'].includes(o))
-      if (odd) throw new EditError(green ? `У зелени нет свойства ${odd}. Есть: green (${GREENS.map(([o]) => o).join(', ')}), name.` : 'У пруда меняют только точки и место.')
+      if (odd) throw new EditError(green ? `Greenery has no property ${odd}. There are: green (${GREENS.map(([o]) => o).join(', ')}), name.` : 'A pond changes only its points and place.')
       const { name = greens[i]!.name, green: kind = greens[i]!.kind } = e.to
       greens[i] = { line: old, kind, ...(name ? { name } : {}) }
     }
@@ -448,13 +448,13 @@ function change(p: Plan, e: Edit, b: Brief): unknown {
   if (what === 'isle' || (e.do === 'add' && e.kind === 'isle')) {
     const old = what === 'isle' ? p.site.isles[i] ?? lost() : null, isles = [...(b.isles ?? [])], sea = (q: Pt) => p.site.grid.read(p.site.sea, q) < 0
     let to: Isle | null = null
-    if (e.do === 'add') { limit(isles.length, MOST.isles, 'островов'); if (!e.at) throw new EditError('Нужно место: at.'); to = { at: e.at, radius: Math.round(Math.max(sea(e.at) ? 60 : 75, 0.24 * p.site.R)), turn: Math.round(p.site.facing * 100) / 100 + (sea(e.at) ? 1.57 : 0) }; isles.push(to) }
+    if (e.do === 'add') { limit(isles.length, MOST.isles, tr('islands##no more than')); if (!e.at) throw new EditError('A place is needed: at.'); to = { at: e.at, radius: Math.round(Math.max(sea(e.at) ? 60 : 75, 0.24 * p.site.R)), turn: Math.round(p.site.facing * 100) / 100 + (sea(e.at) ? 1.57 : 0) }; isles.push(to) }
     else if (e.do === 'move') { const held = placesOf(p).find(o => o.key === e.key)!.at; to = { ...isles[i]!, at: [old!.at[0] + e.at[0] - held[0], old!.at[1] + e.at[1] - held[1]] }; isles[i] = to }
-    else if (e.do === 'set') { if (Object.keys(e.to).some(o => o !== 'radius')) throw new EditError('У острова можно менять только радиус: radius.'); to = { ...isles[i]!, radius: e.to.radius ?? old!.radius }; isles[i] = to }
+    else if (e.do === 'set') { if (Object.keys(e.to).some(o => o !== 'radius')) throw new EditError('An island can change only radius.'); to = { ...isles[i]!, radius: e.to.radius ?? old!.radius }; isles[i] = to }
     else isles.splice(i, 1)
     const land = old && (old.river < 0 ? p.site.shores : p.site.parts), on = (q: Pt) => !!old && old.land >= 0 && land![p.site.grid.near(q)] === old.land
     const standing = (o: Place) => o.kind !== 'river' && o.kind !== 'canal' && o.kind !== 'isle' && o.kind !== 'bridge' && o.kind !== 'street' && o.kind !== 'avenue' && o.kind !== 'outline' && o.kind !== 'square' && o.kind !== 'hall' && o.kind !== 'green' && o.kind !== 'pond' && o.kind !== 'marsh' && o.kind !== 'wharf' && o.kind !== 'mole' && o.kind !== 'ferry' && o.kind !== 'embankment' && o.kind !== 'dock' && o.kind !== 'mill' && o.kind !== 'quarry' && o.kind !== 'fort' && o.kind !== 'chain' && o.kind !== 'hill' && on(o.kind === 'quay' ? inland(p, o.at) : o.at)
-    if (!to) { const left = placesOf(p).filter(standing); if (left.length) throw new EditError(`На острове стоит: ${left.map(o => o.name).join(', ')}. Сначала уберите или передвиньте.`) }
+    if (!to) { const left = placesOf(p).filter(standing); if (left.length) throw new EditError(tr('On the island there are: {0}. Remove or move them first.', left.map(o => o.name).join(', '))) }
     const by: Pt = old && to ? [to.at![0] - old.at[0], to.at![1] - old.at[1]] : [0, 0], along = (q: Pt): Pt => [q[0] + by[0], q[1] + by[1]], next: Brief = { ...b, isles }
     return {
       ...next, bridges: b.bridges && bridgesBeside(p, readBrief(JSON.parse(JSON.stringify(next))), old, to, by),
@@ -473,7 +473,7 @@ function change(p: Plan, e: Edit, b: Brief): unknown {
   }
   /** Back into the brief. The natural river is written down only with a change of its own. */
   const water = (touched: Course) => ({ ...(touched.canal ? {} : { rivers: rivers.filter(o => !o.canal) }), canals: rivers.filter(o => o.canal).map(({ line, width, given }): Canal => ({ line, width, ...(given ? { given } : {}) })) })
-  if (e.do === 'town' && e.to.spans !== undefined && !b.canals?.some(o => !o.given)) throw new EditError(b.canals?.length ? 'Мосты через каналы уже расставлены вручную, шаг на них не действует.' : 'Шаг мостов нужен только городу с каналами.')
+  if (e.do === 'town' && e.to.spans !== undefined && !b.canals?.some(o => !o.given)) throw new EditError(b.canals?.length ? 'The bridges over the canals are set by hand already, the step does not act on them.' : 'The step of bridges is only for a town with canals.')
   if (e.do === 'town') return { ...b, ...e.to, ...(e.to.arms ? { arms: e.to.arms } : {}), ...(e.to.epochs ? { nuclei: nuclei.map(n => ({ ...n, stage: Math.min(n.stage!, e.to.epochs!) })) } : {}) }
   if (e.do === 'move') {
     if (what === 'entry') pins[pinAt()] = must('entry', border(e.at))
@@ -491,8 +491,8 @@ function change(p: Plan, e: Edit, b: Brief): unknown {
     } else lost()
   }
   if (e.do === 'remove') {
-    if (what === 'market') throw new EditError('Без главного рынка города нет. Его можно передвинуть.')
-    if (what === 'entry' && pins.filter(o => o.what === 'entry').length < 2) throw new EditError('Хотя бы один въезд нужен.')
+    if (what === 'market') throw new EditError(tr('There is no city without the main market. It can be moved.'))
+    if (what === 'entry' && pins.filter(o => o.what === 'entry').length < 2) throw new EditError(tr('At least one road in is needed.'))
     if (pinned) pins.splice(pinAt(), 1)
     else if (what === 'nucleus') nuclei.splice(nucleusAt(), 1)
     else if (what === 'hill') hills.splice(hills[i] ? i : lost(), 1)
@@ -501,7 +501,7 @@ function change(p: Plan, e: Edit, b: Brief): unknown {
   }
   if (e.do === 'set') {
     const { name, stage, share, open, radius, height, width } = e.to
-    const only = (allowed: readonly string[]) => { const odd = Object.keys(e.to).find(o => !allowed.includes(o)); if (odd) throw new EditError(`У места «${e.key}» нет свойства ${odd}. Есть: ${allowed.join(', ') || 'никаких'}.`) }
+    const only = (allowed: readonly string[]) => { const odd = Object.keys(e.to).find(o => !allowed.includes(o)); if (odd) throw new EditError(`The place “${e.key}” has no property ${odd}. There are: ${allowed.join(', ') || 'none'}.`) }
     if (what === 'market') { only(['name']); nuclei[0] = { ...nuclei[0]!, name } }
     else if (what === 'nucleus') { only(['name', 'stage', 'share', 'open']); const n = nucleusAt(), old = nuclei[n]!; nuclei[n] = { ...old, name: name ?? old.name, stage: stage ?? old.stage, share: share ?? old.share, open: open ?? old.open } }
     else if (what === 'hill') { only(['radius', 'height']); const h = hills[i] ?? lost(); hills[i] = { ...h, radius: radius ?? h.radius, height: height ?? h.height } }
@@ -509,25 +509,25 @@ function change(p: Plan, e: Edit, b: Brief): unknown {
     else { if (pinned) only([]); lost() }
   }
   if (e.do === 'add') {
-    const { kind } = e, at = (): Pt => { if (!e.at) throw new EditError('Нужно место: at.'); return e.at }
+    const { kind } = e, at = (): Pt => { if (!e.at) throw new EditError('A place is needed: at.'); return e.at }
     if (kind === 'canal') {
-      if (!e.line || e.line.length < 2) throw new EditError('Каналу нужны хотя бы две точки: line.')
+      if (!e.line || e.line.length < 2) throw new EditError('A canal needs at least two points: line.')
       const canals = b.canals ?? []
-      limit(canals.length, MOST.canals, 'каналов')
+      limit(canals.length, MOST.canals, tr('canals##no more than'))
       return { ...b, canals: [...canals, { line: e.line, width: canals.at(-1)?.width ?? 16 }] }
     }
     if (kind === 'river') {
-      if (!e.line || e.line.length < 2) throw new EditError('Реке нужны хотя бы две точки: line.')
-      limit(riversOf(p).length, MOST.rivers, 'рек')
+      if (!e.line || e.line.length < 2) throw new EditError('A river needs at least two points: line.')
+      limit(riversOf(p).length, MOST.rivers, tr('rivers##no more than'))
       rivers.splice(riversOf(p).length, 0, { line: e.line, width: riversOf(p)[0]?.width ?? Math.round(Math.max(18, Math.min(90, 0.09 * p.site.ground))) })
       return { ...b, rivers, ...carried() }
     }
-    if (kind === 'hill') { limit(hills.length, MOST.hills, 'холмов'); hills.push({ at: at(), radius: Math.round(0.4 * p.site.ground), height: Math.round(Math.max(8, Math.min(50, 0.08 * p.site.ground))) } satisfies Hill) }
+    if (kind === 'hill') { limit(hills.length, MOST.hills, tr('hills##no more than')); hills.push({ at: at(), radius: Math.round(0.4 * p.site.ground), height: Math.round(Math.max(8, Math.min(50, 0.08 * p.site.ground))) } satisfies Hill) }
     else if (kind === 'quay') pins.push(must('harbour', at()))
-    else if (kind === 'keep') { if (b.castle) throw new EditError('Замок в городе уже есть. Его можно передвинуть.'); pins.push(must('castle', at())) }
-    else if (kind === 'entry') { limit(pins.filter(o => o.what === 'entry').length, 6, 'въездов'); pins.push(must('entry', border(at()))) }
-    else if (kind !== 'bridge' && kind !== 'isle' && kind !== 'street' && kind !== 'avenue' && kind !== 'outline' && kind !== 'square' && kind !== 'hall' && kind !== 'green' && kind !== 'pond' && kind !== 'marsh' && kind !== 'wharf' && kind !== 'mole' && kind !== 'ferry' && kind !== 'embankment' && kind !== 'dock' && kind !== 'mill' && kind !== 'quarry' && kind !== 'fort' && kind !== 'chain' && NUCLEI.some(([o]) => o === kind)) { limit(nuclei.length, MOST.nuclei, 'точек роста'); nuclei.push({ kind, id: 1 + Math.max(...nuclei.map(n => n.id!)), at: at(), stage: kind === 'planned' ? b.epochs : Math.min(2, b.epochs), share: kind === 'abbey' ? 0.2 : 0.35 }) }
-    else throw new EditError(`Вида «${String(kind)}» нет. Есть: ${KINDS.join(', ')}.`)
+    else if (kind === 'keep') { if (b.castle) throw new EditError(tr('The city already has a castle. It can be moved.')); pins.push(must('castle', at())) }
+    else if (kind === 'entry') { limit(pins.filter(o => o.what === 'entry').length, 6, tr('roads in##no more than')); pins.push(must('entry', border(at()))) }
+    else if (kind !== 'bridge' && kind !== 'isle' && kind !== 'street' && kind !== 'avenue' && kind !== 'outline' && kind !== 'square' && kind !== 'hall' && kind !== 'green' && kind !== 'pond' && kind !== 'marsh' && kind !== 'wharf' && kind !== 'mole' && kind !== 'ferry' && kind !== 'embankment' && kind !== 'dock' && kind !== 'mill' && kind !== 'quarry' && kind !== 'fort' && kind !== 'chain' && NUCLEI.some(([o]) => o === kind)) { limit(nuclei.length, MOST.nuclei, tr('growth points##no more than')); nuclei.push({ kind, id: 1 + Math.max(...nuclei.map(n => n.id!)), at: at(), stage: kind === 'planned' ? b.epochs : Math.min(2, b.epochs), share: kind === 'abbey' ? 0.2 : 0.35 }) }
+    else throw new EditError(`There is no kind “${String(kind)}”. There are: ${KINDS.join(', ')}.`)
   }
   const has = (w: Pinned) => pins.some(o => o.what === w)
   return { ...b, pins, nuclei, castle: has('castle'), harbour: has('harbour'), entries: Math.max(1, Math.min(6, pins.filter(o => o.what === 'entry').length)), ...(hills.length || b.hills ? { hills } : {}) }
@@ -555,9 +555,9 @@ export const applyEdit = (p: Plan, e: Edit): Plan => rebuilt(p, written(p, e))
 /** Builds the changed brief of a plan, if everything has its place in it. */
 export function rebuilt(p: Plan, brief: Brief): Plan {
   const wide = Math.sqrt((hectares(brief.population) * 1e4) / Math.PI) / p.site.ground
-  if (wide > 1.45) throw new EditError('Столько жителей на этой земле не поместится. Для большого города нужен новый вариант.')
+  if (wide > 1.45) throw new EditError(tr('This land has no room for so many people. A large city needs a new variant.'))
   const before = new Set(p.issues.map(describeIssue)), next = buildPlan(brief), bad = [...new Set(next.issues.filter(i => i.hard).map(describeIssue))].filter(t => !before.has(t))
   if (bad.length) throw new EditError(bad.join(' '))
-  if (next.castle && areaOf(common([next.castle], [next.market])) > 1 && !(p.castle && areaOf(common([p.castle], [p.market])) > 1)) throw new EditError('Замок и рынок не помещаются рядом. Раздвиньте их.')
+  if (next.castle && areaOf(common([next.castle], [next.market])) > 1 && !(p.castle && areaOf(common([p.castle], [p.market])) > 1)) throw new EditError(tr('The castle and the market do not fit next to each other. Move them apart.'))
   return next
 }

@@ -1,3 +1,4 @@
+import { tr } from '../core/lang.ts'
 import { add, bounds, centroid, dist, lineDistance, pointInRing, scale, signedArea, sub, unit, type Pt, type Ring } from '../core/geom.ts'
 import { isPrecinct } from '../core/halls.ts'
 import { leanOf } from '../core/grade.ts'
@@ -65,16 +66,16 @@ export function layPlazas(site: Site, brief: Brief, anchors: Anchors, castle: Ri
   const taken = join(site.water, site.banks, castle ? grow([castle], 14) : []), dry = (s: Shape) => cut(common(s, site.firm), taken)
   for (const r of brief.squares ?? []) {
     const ring = largest(cut(dry([facing(r)]), join([], ...squares.map(s => grow([s], 4)))))
-    if (!ring || signedArea(ring) < MIN_SQUARE) tell('square', 'там вода, замок или другая площадь.')
+    if (!ring || signedArea(ring) < MIN_SQUARE) tell('square', tr('there is water, the castle or another square.'))
     else squares.push(simplify(ring, 0.4, true))
   }
   const streets = [...avenues.map(w => band(w.line, w.width + 2, true)), ...roads.filter(r => r.kind !== 'avenue').map(r => band(r.line, widthOf(r), true))]
   for (const [i, h] of (brief.halls ?? []).entries()) {
-    const name = h.name ? `«${h.name}»` : `здание ${i + 1}`, turn = h.turn ?? looks(h.at, squares, avenues, anchors.market), far = ASIDE + Math.hypot(...h.size), own = isPrecinct(h)
+    const name = h.name ? tr('“{0}”', h.name) : tr('building {0}', i + 1), turn = h.turn ?? looks(h.at, squares, avenues, anchors.market), far = ASIDE + Math.hypot(...h.size), own = isPrecinct(h)
     const around: Ring = rectOf(h.at, 0, [2 * far, 2 * far]), shut = common(join(taken, ...streets, ...halls.map(o => grow([o.ring], 4)), ...(own ? squares.map(s => grow([s], 6)) : [])), [around]), free = (at: Pt) => { const r = rectOf(at, turn, h.size, 1.5); return r.every(p => site.grid.read(site.sea, p) > 5 && shoreGap(site, p) > 3) && areaOf(common([r], shut)) < 0.5 }
     let at: Pt | null = free(h.at) ? h.at : null
     for (let l = 3; !at && l <= ASIDE; l += 3) for (let k = 0, n = Math.max(8, Math.round(l * 1.6)); !at && k < n; k++) { const a = (2 * Math.PI * k) / n, p: Pt = [Math.round((h.at[0] + Math.cos(a) * l) * 10) / 10, Math.round((h.at[1] + Math.sin(a) * l) * 10) / 10]; if (free(p)) at = p }
-    if (!at) { tell('hall', `${name}: на этом месте вода, улица, замок или другое здание, и рядом нет свободной земли.`); continue }
+    if (!at) { tell('hall', tr('{0}: there is water, a street, the castle or another building in this place, and no free land nearby.', name)); continue }
     const hall: Hall = { ...h, wish: i, at, turn, ring: rectOf(at, turn, h.size) }, k = squares.findIndex(s => areaOf(common([s], [hall.ring])) > 1)
     halls.push(hall)
     // On the edge of a square the ground reaches around the building. A monastery has grass inside its wall and a small square before its gate.
@@ -93,10 +94,10 @@ export function layPlazas(site: Site, brief: Brief, anchors: Anchors, castle: Ri
 export function inTown({ squares, halls, yards }: Plazas, town: Shape, walls: boolean, issues: Issue[]): Plazas {
   const land = walls ? grow(town, -7) : town, kept = (r: Ring): Ring | null => { const s = common([r], land), a = areaOf(s); return a > signedArea(r) - 0.5 ? r : a > 0.6 * signedArea(r) ? largest(s) : null }
   const own = squares.map(kept), courts = yards.map(kept), all = [...own, ...courts].filter(r => !!r)
-  for (const r of own) if (!r) issues.push({ what: 'square', reason: 'это место вне города.', hard: true })
+  for (const r of own) if (!r) issues.push({ what: 'square', reason: tr('this place is outside the city.'), hard: true })
   return {
     squares: own.filter(r => !!r), yards: courts.filter(r => !!r),
-    halls: halls.filter(h => { const ok = isPrecinct(h) || all.some(r => areaOf(common([h.ring], [r])) > 0.98 * signedArea(h.ring)); if (!ok) issues.push({ what: 'hall', reason: `${h.name ? `«${h.name}»` : `здание ${h.wish + 1}`}: это место вне города.`, hard: true }); return ok }),
+    halls: halls.filter(h => { const ok = isPrecinct(h) || all.some(r => areaOf(common([h.ring], [r])) > 0.98 * signedArea(h.ring)); if (!ok) issues.push({ what: 'hall', reason: tr('{0}: this place is outside the city.', h.name ? tr('“{0}”', h.name) : tr('building {0}', h.wish + 1)), hard: true }); return ok }),
   }
 }
 

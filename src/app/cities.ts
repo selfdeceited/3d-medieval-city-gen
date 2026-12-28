@@ -1,3 +1,4 @@
+import { fromServer, tr } from '../core/lang.ts'
 import type { TownLook } from '../core/look.ts'
 import { nameFromFile } from '../core/parse.ts'
 import { readProject, type Project } from '../core/project.ts'
@@ -9,14 +10,14 @@ import type { FetchedCity } from '../server/bridge.ts'
 export interface Source { name: string; text: string; seed?: number; project?: Project; /** How a town made from sources wants to look. */ look?: TownLook; /** Conditions of a town of our own generator with every place written down, for the plan page. */ plan?: string; /** What the address says after the hash once it is open. */ address?: string; /** Buildings of its plan, see `Given`. */ halls?: { at: readonly [number, number]; turn: number; model?: string; name?: string }[] }
 
 export const SAMPLES = [
-  { file: 'blackgrove', title: 'Blackgrove, 58 зданий' },
-  { file: 'lowfair', title: 'Lowfair, 480 зданий' },
-  { file: 'ashhill', title: 'Ashhill, 3780 зданий' },
+  { file: 'blackgrove', title: tr('Blackgrove, 58 buildings') },
+  { file: 'lowfair', title: tr('Lowfair, 480 buildings') },
+  { file: 'ashhill', title: tr('Ashhill, 3,780 buildings') },
 ]
 
 export async function sample(file: string): Promise<Source> {
   const r = await fetch(`/samples/${file}.json`)
-  if (!r.ok) throw new Error('Пример не найден.')
+  if (!r.ok) throw new Error(tr('The example was not found.'))
   return { name: nameFromFile(file), text: await r.text() }
 }
 
@@ -34,7 +35,7 @@ export async function fromPlan(text: string, name: string): Promise<Source> {
 }
 
 /** The town of the first start: a river, a castle and a market, and small enough to be there soon. */
-export const FIRST = { brief: { site: 'ford', population: 4000, walls: 'land', works: true, seed: 3 }, name: 'Старый Брод' } as const
+export const FIRST = { brief: { site: 'ford', population: 4000, walls: 'land', works: true, seed: 3 }, name: tr('Old Ford') } as const
 /** A new town, which the address then holds. */
 export async function newTown(brief: object, name: string): Promise<Source> {
   const plan = JSON.stringify(brief)
@@ -43,12 +44,12 @@ export async function newTown(brief: object, name: string): Promise<Source> {
 
 /** Asks the local bridge to get a city from the MFCG page. */
 export async function fromGenerator(request: CityRequest): Promise<Source> {
-  const offline = 'Мост к генератору не отвечает. Запустите приложение командой npm start или откройте город из файла.'
+  const offline = tr('The bridge to the generator does not answer. Start the app with npm start or open a city from a file.')
   let response: Response, body: Partial<FetchedCity> & { error?: string }
   try {
     response = await fetch('/api/mfcg', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request) })
     body = await response.json() as typeof body
   } catch { throw new Error(offline) }
-  if (!response.ok || !body.text) throw new Error(body.error ? `${body.error} Файлы и примеры доступны и без генератора.` : offline)
+  if (!response.ok || !body.text) throw new Error(body.error ? tr('{0} Files and examples work without the generator too.', fromServer(body.error)) : offline)
   return { name: request.name ?? nameFromFile(body.file ?? ''), text: body.text, seed: request.seed }
 }

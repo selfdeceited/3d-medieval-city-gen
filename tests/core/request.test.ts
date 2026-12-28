@@ -3,7 +3,7 @@ import { checkRequest, cityLink, parseLink } from '../../src/core/request.ts'
 
 describe('city request', () => {
   it('round-trips through the permalink', () => {
-    const r = { seed: 31337, size: 'large' as const, features: ['walls', 'river'] as ('walls' | 'river')[], name: 'Старый Брод', sea: 0.5 }
+    const r = { seed: 31337, size: 'large' as const, features: ['walls', 'river'] as ('walls' | 'river')[], name: 'Old Ford', sea: 0.5 }
     expect(parseLink(cityLink(r))).toEqual(r)
   })
   it('reads links as the generator writes them', () => {

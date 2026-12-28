@@ -17,6 +17,8 @@ export interface District {
   kind: DistrictKind
   /** What people call it; the plan gives it last of all. */
   name: string
+  /** The word of the street names that this name is made of. */
+  word?: string
   /** Who lives here; the plan decides it when everything else stands. */
   ward: Ward
   stage: number

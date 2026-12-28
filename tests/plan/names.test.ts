@@ -1,16 +1,20 @@
 import { describe, expect, it, test } from 'vitest'
+import { useWords } from '../../src/core/lang.ts'
 import { lineDistance } from '../../src/core/geom.ts'
 import { readMap, writeMap } from '../../src/core/ownMap.ts'
 import { alongLine } from '../../src/core/table.ts'
 import { readBrief, type Brief } from '../../src/plan/brief.ts'
 import { written, type Edit } from '../../src/plan/edit.ts'
 import { mapOf } from '../../src/plan/map.ts'
-import { masculine } from '../../src/plan/names.ts'
+import { called } from '../../src/plan/names.ts'
 import { buildPlan } from '../../src/plan/plan.ts'
 import { inShape } from '../../src/plan/poly.ts'
+import ru from '../../src/words/ru.json' with { type: 'json' }
 
 test('a word fits both a street and a lane', () => {
-  expect(['Садовая', 'Мостовая', 'Рыбацкая', 'Медвежья', 'Дровяная', 'Дальняя'].map(masculine)).toEqual(['Садовый', 'Мостовой', 'Рыбацкий', 'Медвежий', 'Дровяной', 'Дальний'])
+  useWords('ru', ru)
+  try { expect(['{f} Street', '{m} Lane'].map(form => ['Garden', 'Bridge', 'Fisher', 'Bear', 'Firewood', 'Far'].map(w => called(form, w)))).toEqual([['Садовая', 'Мостовая', 'Рыбацкая', 'Медвежья', 'Дровяная', 'Дальняя'].map(w => `${w} улица`), ['Садовый', 'Мостовой', 'Рыбацкий', 'Медвежий', 'Дровяной', 'Дальний'].map(w => `${w} переулок`)]) } finally { useWords('en') }
+  expect(called('{f} Street', 'Garden')).toBe('Garden Street')
 })
 
 const change = (b: Brief, e: Edit): Brief => written(buildPlan(b), e)
@@ -27,7 +31,7 @@ describe('names of a town', () => {
   })
   it('follow from what is there', () => {
     const near = (name: string) => streets.find(s => s.name === name)!
-    expect(lineDistance(plan.castleGate!.at, near('Замковая улица').pts)).toBeLessThan(30)
+    expect(lineDistance(plan.castleGate!.at, near('Castle Street').pts)).toBeLessThan(30)
     const market = streets.filter(s => s.main).some(s => inShape(s.pts[0]!, [plan.market]) || lineDistance(s.pts.at(-1)!, plan.market, true) < 6)
     expect(market).toBe(true)
   })

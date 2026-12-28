@@ -1,3 +1,4 @@
+import { tr } from '../core/lang.ts'
 import type { Pt } from '../core/geom.ts'
 import type { Pt3 } from '../core/marks.ts'
 import { across, alongLine, defaultBoard, fitted, quarterNames, roomFor, tooLarge, under, type Board, type BoardKey, type Label } from '../core/table.ts'
@@ -137,7 +138,7 @@ export class Table {
       if (grid) lines(ctx, 0, 0, pixels, cols, rows, Math.max(1, Math.round(pixels / 70)))
       if (named) { const place = (at: Pt): Pt | null => { const [r, d] = across(board, at), x = r * fine + canvas.width / 2, y = d * fine + canvas.height / 2; return x > 0 && y > 0 && x < canvas.width && y < canvas.height ? [x, y] : null }; this.write(ctx, place, place, Math.max(1, Math.min(canvas.width, canvas.height) / 900)) }
       source.save(await canvas.convertToBlob({ type: 'image/png' }), `${cols}x${rows}.png`)
-    } catch { source.warn('Снимок не получился: видеокарте не хватило памяти. Уменьшите поле или число пикселей на клетку.') } finally {
+    } catch { source.warn(tr('The picture failed: the graphics card ran out of memory. Make the board or the number of pixels per cell smaller.')) } finally {
       this.state.set({ busy: null })
     }
   }
@@ -150,7 +151,7 @@ export class Table {
       const { file, told } = await source.pack({ board, look: this.look.now, units, grid, doors, lamps, places })
       source.save(file, `${board.cols}x${board.rows}.foundry.zip`)
       this.state.set({ told })
-    } catch (e) { source.warn(`Сцена не получилась: ${(e as Error).message}. Попробуйте уменьшить поле или число пикселей на клетку.`) } finally {
+    } catch (e) { source.warn(tr('The scene failed: {0}. Try a smaller board or fewer pixels per cell.', (e as Error).message)) } finally {
       this.state.set({ busy: null })
     }
   }

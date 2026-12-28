@@ -1,3 +1,4 @@
+import { tr } from './lang.ts'
 import { signedArea, type Pt, type Ring } from './geom.ts'
 import type { Line, RawCity } from './city.ts'
 import { isOwnMap, readMap } from './ownMap.ts'
@@ -10,12 +11,12 @@ const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null 
 
 function point(v: unknown, layer: string): Pt {
   if (Array.isArray(v) && Number.isFinite(v[0]) && Number.isFinite(v[1])) return [v[0] as number, v[1] as number]
-  throw new CityFormatError(`Слой «${layer}» содержит некорректные координаты.`)
+  throw new CityFormatError(tr('The layer “{0}” has wrong coordinates.', layer))
 }
 
 function list(v: unknown, layer: string): unknown[] {
   if (Array.isArray(v)) return v
-  throw new CityFormatError(`Слой «${layer}» имеет неожиданную структуру.`)
+  throw new CityFormatError(tr('The layer “{0}” has an unexpected structure.', layer))
 }
 
 /** Drops repeated points and makes the ring counter-clockwise. Returns null when nothing is left of it. */
@@ -34,14 +35,14 @@ function ring(v: unknown, layer: string): Ring | null {
 
 export function parseCityText(text: string, name: string): RawCity {
   let json: unknown
-  try { json = JSON.parse(text) } catch { throw new CityFormatError('Файл не является JSON.') }
+  try { json = JSON.parse(text) } catch { throw new CityFormatError(tr('The file is not JSON.')) }
   return parseCity(json, name)
 }
 
 export function parseCity(json: unknown, name: string): RawCity {
-  const foreign = 'Это не экспорт города MFCG'
+  const foreign = tr('This is not an export of an MFCG city')
   if (isOwnMap(json)) return readMap(json, name, reason => { throw new CityFormatError(reason) })
-  if (!isObject(json) || !Array.isArray(json.features)) throw new CityFormatError(`${foreign}: нет списка features.`)
+  if (!isObject(json) || !Array.isArray(json.features)) throw new CityFormatError(tr('{0}: the list features is missing.', foreign))
   const layers = new Map<string, Json>()
   for (const f of json.features) if (isObject(f) && typeof f.id === 'string') layers.set(f.id, f)
   const polygons = (id: string): Ring[] => {
@@ -59,9 +60,9 @@ export function parseCity(json: unknown, name: string): RawCity {
   const lines = (id: string, width: number): Line[] =>
     geometries(id).map(g => ({ pts: list(g.coordinates, id).map(p => point(p, id)), width: num(g.width, width) })).filter(l => l.pts.length > 1)
 
-  if (!layers.has('buildings')) throw new CityFormatError(`${foreign}: нет слоя зданий «buildings».`)
+  if (!layers.has('buildings')) throw new CityFormatError(tr('{0}: the layer of buildings is missing.', foreign))
   const buildings = polygons('buildings')
-  if (!buildings.length) throw new CityFormatError('В этом экспорте нет ни одного здания.')
+  if (!buildings.length) throw new CityFormatError(tr('This export has not a single building.'))
   const wallThickness = num(values.wallThickness, 8.8)
   return {
     name,
@@ -92,5 +93,5 @@ export function parseCity(json: unknown, name: string): RawCity {
 /** "haunted_field.json" -> "Haunted Field". The export itself has no city name. */
 export function nameFromFile(file: string): string {
   const base = file.replace(/^.*[\\/]/, '').replace(/\.json$/i, '').replace(/[_-]+/g, ' ').trim()
-  return base ? base.replace(/(^|\s)\p{L}/gu, c => c.toUpperCase()) : 'Безымянный город'
+  return base ? base.replace(/(^|\s)\p{L}/gu, c => c.toUpperCase()) : tr('Nameless city')
 }

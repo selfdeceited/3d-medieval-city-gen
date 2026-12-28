@@ -20,7 +20,7 @@ describe('a big town with a monastery of its own', () => {
   const wish = { site: 'plain', population: 8000, seed: 5, epochs: 1, works: true }, p = buildPlan(readBrief(wish))
   it('gets one away from the market, on ground of its own', () => {
     const [a] = abbeys(p)
-    expect([abbeys(p).length, a!.name]).toEqual([1, 'Монастырь'])
+    expect([abbeys(p).length, a!.name]).toEqual([1, 'Monastery'])
     expect(dist(a!.at, p.market.length ? p.market[0]! : [0, 0])).toBeGreaterThan(90)
     const w = sound(p), inside = w.houses.reduce((s, h) => s + areaOf(common([h.ring], [a!.ring])), 0), driven = p.roads.reduce((s, r) => s + areaOf(common([a!.ring], band(r.line, widthOf(r) - 1))), 0)
     expect([inside < 1, driven < 1]).toEqual([true, true])

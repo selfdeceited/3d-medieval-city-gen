@@ -54,8 +54,8 @@ describe('own streets of a plan', () => {
     const w = p.walls[0]!.line, m = w[w.length >> 1]!, c = p.market[0]!, to: Pt = [m[0] + (m[0] - c[0]) * 0.3, m[1] + (m[1] - c[1]) * 0.3]
     expect(() => add(p, [c, to])).toThrow(EditError)
     const r = p.site.rivers[0]!.line, k = r.reduce((b, s, i) => (dist(s, c) < dist(r[b]!, c) ? i : b), 0)
-    expect(() => add(p, [r[k]!, r[Math.min(r.length - 1, k + 4)]!])).toThrow(/вода|стен|замок/)
-    expect(() => add(p, [c, [c[0] + 2, c[1]]])).toThrow(/коротк/)
+    expect(() => add(p, [r[k]!, r[Math.min(r.length - 1, k + 4)]!])).toThrow(/water|wall|castle/)
+    expect(() => add(p, [c, [c[0] + 2, c[1]]])).toThrow(/short/)
     expect(() => applyEdit(p, { do: 'add', kind: 'street' })).toThrow(/line/)
     expect(() => applyEdit(q, { do: 'set', key: 'street:0', to: { stage: 1 } })).toThrow(/width/)
     expect(() => applyEdit(q, { do: 'remove', key: 'street:4' })).toThrow(EditError)

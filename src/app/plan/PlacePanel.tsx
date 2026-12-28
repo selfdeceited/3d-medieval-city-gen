@@ -1,3 +1,4 @@
+import { low, tr } from '../../core/lang.ts'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { GREENS, type GreenKind } from '../../core/city.ts'
 import { formOf, HALL_FORMS, type HallForm } from '../../core/halls.ts'
@@ -13,23 +14,23 @@ import { DRAWN } from './tools.ts'
 
 type Place = Shown['places'][number]
 type Range = readonly [number, number]
-const STAGES: readonly Segment[] = [['1', 'Первая эпоха', 'one'], ['2', 'Вторая эпоха', 'two'], ['3', 'Третья эпоха', 'three']]
+const STAGES: readonly Segment[] = [['1', tr('First era'), 'one'], ['2', tr('Second era'), 'two'], ['3', tr('Third era'), 'three']]
 /** What is worth knowing about a kind of place. */
 const NOTES: Partial<Record<PlaceKind, string>> = {
-  outline: 'Пока граница есть, город занимает землю внутри неё, а население на площадь не влияет.',
-  square: 'За метку площадь двигается целиком, вместе со зданиями на ней и рынком.',
-  green: 'За метку двигается целиком, вместе с прудами и зданиями внутри.',
-  pond: 'За метку пруд двигается целиком.',
-  marsh: 'За метку болото двигается целиком. Город, площади и парки остаются сухими, главные дороги идут через болото по дамбе.',
-  wharf: 'Причалы стоят вдоль берега, где есть место. Гавань, мосты и пристани парома они обходят.',
-  embankment: 'Стенка идёт по самому берегу. Она прерывается у городской стены, верфи и волнолома.',
-  dock: 'Нужен ровный берег 46 на 40 м и открытая вода перед ним.',
-  mill: 'Нужен пологий берег 16 м у реки или канала шире 7 м.',
-  quarry: 'Нужна сухая свободная земля 78 на 62 м. Выезд смотрит вниз по склону или к городу.',
-  chain: 'Конец у форта или у головы волнолома держится за них, в других местах встаёт башня.',
-  mole: 'Маяк стоит на конце, который дальше от берега.',
-  isle: 'Всё, что стоит на острове, двигается вместе с ним.',
-  bridge: 'Мост встаёт на ближайшую реку или пролив у острова. После первой правки мостов дороги переходят воду только по ним.',
+  outline: tr('While there is a border, the city fills the land inside it, and the population does not change its area.'),
+  square: tr('Drag the label to move the whole square, with the buildings and the market on it.'),
+  green: tr('Drag the label to move all of it, with the ponds and buildings inside.'),
+  pond: tr('Drag the label to move the whole pond.'),
+  marsh: tr('Drag the label to move the whole marsh. The town, squares and parks stay dry, main roads cross the marsh on a causeway.'),
+  wharf: tr('Jetties stand along the shore where there is room. They keep clear of the harbour, bridges and ferry landings.'),
+  embankment: tr('The quay follows the shore. It breaks off at the town wall, the shipyard and the breakwater.'),
+  dock: tr('Needs a level shore 46 by 40 m and open water before it.'),
+  mill: tr('Needs a gentle bank 16 m long on a river or canal wider than 7 m.'),
+  quarry: tr('Needs dry free land 78 by 62 m. The way out looks downhill or towards the city.'),
+  chain: tr('An end by a fort or by the head of a breakwater holds on to it, elsewhere a tower is built.'),
+  mole: tr('The lighthouse stands on the end farther from the shore.'),
+  isle: tr('Everything on the island moves with it.'),
+  bridge: tr('The bridge goes to the nearest river or strait by an island. After the first change of bridges, roads cross water only on them.'),
 }
 const WIDTHS: Partial<Record<PlaceKind, Range>> = { street: STREET, avenue: AVENUE, bridge: BRIDGE, canal: CANAL, mole: MOLE }
 
@@ -47,17 +48,17 @@ function Measure({ label, value, range: [min, max], say, onSettle }: { label: st
 function HallFields({ place: p, turned, set }: { place: Place; /** It was turned by hand. */ turned: boolean; set: (to: Change) => unknown }) {
   const [own, setOwn] = useState<Model[] | null>(null), [deep, wide] = p.size!
   useEffect(() => { let here = true; void ownBuildings().then(l => { if (here) setOwn(l) }); return () => { here = false } }, [])
-  const guess = HALL_FORMS.find(([k]) => k === formOf({ name: p.name, size: p.size! }, Number(p.key.split(':')[1])))![1].toLowerCase(), missing = p.model && own && !own.some(m => m.id === p.model)
-  const size = (label: string, value: number, to: (v: number) => Change) => <Slider label={label} range={HALL} step={1} value={Math.round(value)} say={v => `${v} м`} onSettle={v => set(to(v))} />
+  const guess = low(HALL_FORMS.find(([k]) => k === formOf({ name: p.name, size: p.size! }, Number(p.key.split(':')[1])))![1]), missing = p.model && own && !own.some(m => m.id === p.model)
+  const size = (label: string, value: number, to: (v: number) => Change) => <Slider label={label} range={HALL} step={1} value={Math.round(value)} say={v => tr('{0} m', v)} onSettle={v => set(to(v))} />
   return (
     <>
-      <TextField label="Название" value={p.name} maxLength={60} needed onSettle={name => set({ name })} />
-      <Select label="Вид" id="hall-model" value={p.model ?? `form:${p.form ?? ''}`} items={p.model && (!own || missing) ? [[p.model, missing ? `${p.model}, нет в библиотеке` : p.model]] : []}
-        groups={[{ title: 'Готовый вид', items: [['form:', `Само по названию: ${guess}`], ...HALL_FORMS.map(([k, t]) => [`form:${k}`, t] as const)] }, ...(own?.length ? [{ title: 'Свои модели', items: own.map(m => [m.id, m.title] as const) }] : [])]}
+      <TextField label={tr('Name')} value={p.name} maxLength={60} needed onSettle={name => set({ name })} />
+      <Select label={tr('Kind')} id="hall-model" value={p.model ?? `form:${p.form ?? ''}`} items={p.model && (!own || missing) ? [[p.model, missing ? tr('{0}, not in the library', p.model) : p.model]] : []}
+        groups={[{ title: tr('Ready look'), items: [['form:', tr('By the name: {0}', guess)], ...HALL_FORMS.map(([k, t]) => [`form:${k}`, t] as const)] }, ...(own?.length ? [{ title: tr('Own models'), items: own.map(m => [m.id, m.title] as const) }] : [])]}
         onPick={v => { const m = own?.find(o => o.id === v); return set(m ? { model: m.id, size: footOf(m), name: m.title } : { model: null, form: (v.slice(5) || null) as HallForm | null }) }} />
-      {!p.model && <>{size('Глубина', deep, v => ({ size: [v, wide] }))}{size('Ширина', wide, v => ({ size: [deep, v] }))}</>}
-      <Slider label="Поворот" range={[0, 359]} step={1} value={Math.round(p.turn!)} say={v => `${v}°`} onSettle={turn => set({ turn })} />
-      {turned ? <Button id="hall-front" className="justify-self-start" onClick={() => set({ turn: null })}>Повернуть само</Button> : <Note>Здание само смотрит на площадь или на ближайшую главную улицу.</Note>}
+      {!p.model && <>{size(tr('Depth'), deep, v => ({ size: [v, wide] }))}{size(tr('Width'), wide, v => ({ size: [deep, v] }))}</>}
+      <Slider label={tr('Rotation')} range={[0, 359]} step={1} value={Math.round(p.turn!)} say={v => `${v}°`} onSettle={turn => set({ turn })} />
+      {turned ? <Button id="hall-front" className="justify-self-start" onClick={() => set({ turn: null })}>{tr('Turn by itself')}</Button> : <Note>{tr('The building faces the square or the nearest main street by itself.')}</Note>}
     </>
   )
 }
@@ -69,39 +70,39 @@ function DistrictFields({ editor, id }: { editor: Editor; id: string }) {
   const key = `district:${id}`, set = (to: Change) => editor.run({ do: 'set', key, to }, key)
   return (
     <>
-      <h3 className="font-semibold">Район {id}</h3>
-      <TextField label="Название" id="district-name" value={d.name} maxLength={40} title="Пустое поле вернёт имя, которое дал город" onSettle={name => set({ name })} />
-      <Select label="Характер" id="district-ward" items={[['', d.chosen ? 'По месту' : `По месту: ${WARD_TITLES[d.ward].toLowerCase()}`], ...WARDS]} value={d.chosen ? d.ward : ''} onPick={v => set({ ward: v ? (v as Ward) : null })} />
-      <Slider label="Плотность района" id="district-density" range={[FABRIC.density[0] * 100, FABRIC.density[1] * 100]} step={5} value={Math.round((d.density ?? settled.density ?? 1) * 100)} say={(v, moved) => (moved || d.density !== null ? `${v}%` : `${v}%, как в городе`)} onSettle={v => set({ density: v / 100 })} />
-      <Note>Своя плотность не меняется вместе с общей.</Note>
-      {d.density !== null && <Button id="as-town" className="justify-self-start" onClick={() => set({ density: null })}>Как в городе</Button>}
+      <h3 className="font-semibold">{tr('District##plan')} {id}</h3>
+      <TextField label={tr('Name')} id="district-name" value={d.name} maxLength={40} title={tr('An empty field brings back the name that the city gave')} onSettle={name => set({ name })} />
+      <Select label={tr('Character')} id="district-ward" items={[['', d.chosen ? tr('By place') : tr('By place: {0}', low(WARD_TITLES[d.ward]))], ...WARDS]} value={d.chosen ? d.ward : ''} onPick={v => set({ ward: v ? (v as Ward) : null })} />
+      <Slider label={tr('District density')} id="district-density" range={[FABRIC.density[0] * 100, FABRIC.density[1] * 100]} step={5} value={Math.round((d.density ?? settled.density ?? 1) * 100)} say={(v, moved) => (moved || d.density !== null ? `${v}%` : tr('{0}%, same as the city', v))} onSettle={v => set({ density: v / 100 })} />
+      <Note>{tr('An own density does not change with the general one.')}</Note>
+      {d.density !== null && <Button id="as-town" className="justify-self-start" onClick={() => set({ density: null })}>{tr('Same as the city')}</Button>}
     </>
   )
 }
 
 function PlaceFields({ editor, place: p }: { editor: Editor; place: Place }) {
-  const { settled, view } = editor.shown, set = (to: Change) => editor.run({ do: 'set', key: p.key, to }, p.key), index = Number(p.key.split(':')[1]), { kind } = p, metres = (v: number) => `${v} м`, notes: ReactNode[] = []
+  const { settled, view } = editor.shown, set = (to: Change) => editor.run({ do: 'set', key: p.key, to }, p.key), index = Number(p.key.split(':')[1]), { kind } = p, metres = (v: number) => tr('{0} m', v), notes: ReactNode[] = []
   const note = (text: string | undefined) => { if (text) notes.push(<Note key={text}>{text}</Note>) }
-  if (kind === 'ferry') note(`Тяните концы парома вдоль берегов. К обеим пристаням придут дороги.${p.removable ? '' : ' Другого пути за воду нет, поэтому его можно только передвинуть.'}`)
-  else if (p.line) note(`Тяните точки ${kind === 'river' ? 'русла' : DRAWN[kind]!.of}. Малые точки между ними добавляют новый изгиб.`)
+  if (kind === 'ferry') note(tr('Drag the ends of the ferry along the banks. Roads will come to both landings.{0}', p.removable ? '' : tr(' There is no other way across the water, so it can only be moved.')))
+  else if (p.line) note(tr('Drag the points {0}. The small points between them add a new bend.', kind === 'river' ? tr('of the river##bed') : DRAWN[kind]!.of))
   note(NOTES[kind])
-  if (p.key === 'market') note('Главный рынок можно передвинуть, но не удалить.')
+  if (p.key === 'market') note(tr('The main market can be moved but not removed.'))
   return (
     <>
       <h3 className="font-semibold">{p.name}</h3>
-      {p.green && <TextField label="Название" value={settled.greens?.[index]?.name ?? ''} maxLength={40} placeholder={p.name} onSettle={name => set({ name })} />}
-      {p.green && <Segments label="Что здесь" id="green-kind" items={GREENS.map(([k, t]) => [k, t, ({ park: 'park', meadow: 'meadow', cemetery: 'grave' } as const)[k]])} value={p.green} onPick={v => set({ green: v as GreenKind })} />}
-      {kind === 'bridge' && <TextField label="Название" id="bridge-name" value={settled.bridges?.[index]?.name ?? ''} maxLength={60} placeholder={p.name} onSettle={name => set({ name })} />}
-      {(kind === 'market' || p.key.startsWith('nucleus')) && <TextField label="Название" value={p.name} maxLength={40} needed onSettle={name => set({ name })} />}
-      {p.stage !== undefined && settled.epochs > 1 && <Segments label="Когда появилось" id="stage" items={STAGES.slice(0, settled.epochs)} value={String(p.stage)} onPick={v => set({ stage: Number(v) })} />}
-      {p.share !== undefined && <Measure label="Вес рядом с главным рынком" value={p.share} range={[0.05, 3]} say={v => `${Math.round(v * 100)}%`} onSettle={share => set({ share })} />}
-      {p.open !== undefined && settled.walls !== 'none' && <Tick label="Без своей стены, если стоит отдельно" value={p.open} onPick={open => set({ open })} />}
-      {p.height !== undefined && <Measure label="Высота" value={p.height} range={HILL.height} say={metres} onSettle={height => set({ height })} />}
-      {p.radius !== undefined && <Measure label="Радиус" value={p.radius} range={[kind === 'isle' ? ISLE[0] : HILL.radius[0], Math.max(p.radius, Math.min(HILL.radius[1], Math.round(view)))]} say={metres} onSettle={radius => set({ radius })} />}
-      {p.width !== undefined && <Measure label="Ширина" value={p.width} range={WIDTHS[kind] ?? [STREAM[0], Math.max(p.width, Math.min(STREAM[1], Math.round(view * 0.5)))]} say={metres} onSettle={width => set({ width })} />}
+      {p.green && <TextField label={tr('Name')} value={settled.greens?.[index]?.name ?? ''} maxLength={40} placeholder={p.name} onSettle={name => set({ name })} />}
+      {p.green && <Segments label={tr('What is here')} id="green-kind" items={GREENS.map(([k, t]) => [k, t, ({ park: 'park', meadow: 'meadow', cemetery: 'grave' } as const)[k]])} value={p.green} onPick={v => set({ green: v as GreenKind })} />}
+      {kind === 'bridge' && <TextField label={tr('Name')} id="bridge-name" value={settled.bridges?.[index]?.name ?? ''} maxLength={60} placeholder={p.name} onSettle={name => set({ name })} />}
+      {(kind === 'market' || p.key.startsWith('nucleus')) && <TextField label={tr('Name')} value={p.name} maxLength={40} needed onSettle={name => set({ name })} />}
+      {p.stage !== undefined && settled.epochs > 1 && <Segments label={tr('When it appeared')} id="stage" items={STAGES.slice(0, settled.epochs)} value={String(p.stage)} onPick={v => set({ stage: Number(v) })} />}
+      {p.share !== undefined && <Measure label={tr('Weight next to the main market')} value={p.share} range={[0.05, 3]} say={v => `${Math.round(v * 100)}%`} onSettle={share => set({ share })} />}
+      {p.open !== undefined && settled.walls !== 'none' && <Tick label={tr('No wall of its own when it stands apart')} value={p.open} onPick={open => set({ open })} />}
+      {p.height !== undefined && <Measure label={tr('Height')} value={p.height} range={HILL.height} say={metres} onSettle={height => set({ height })} />}
+      {p.radius !== undefined && <Measure label={tr('Radius')} value={p.radius} range={[kind === 'isle' ? ISLE[0] : HILL.radius[0], Math.max(p.radius, Math.min(HILL.radius[1], Math.round(view)))]} say={metres} onSettle={radius => set({ radius })} />}
+      {p.width !== undefined && <Measure label={tr('Width')} value={p.width} range={WIDTHS[kind] ?? [STREAM[0], Math.max(p.width, Math.min(STREAM[1], Math.round(view * 0.5)))]} say={metres} onSettle={width => set({ width })} />}
       {kind === 'hall' && <HallFields place={p} turned={settled.halls?.[index]?.turn !== undefined} set={set} />}
       {notes}
-      {p.removable && <Button id="remove" className="justify-self-start" onClick={() => editor.remove(p.key)}>Удалить</Button>}
+      {p.removable && <Button id="remove" className="justify-self-start" onClick={() => editor.remove(p.key)}>{tr('Remove##plan')}</Button>}
     </>
   )
 }
@@ -113,7 +114,7 @@ export function PlacePanel({ editor }: { editor: Editor }) {
   useEffect(() => { if (editor.focus && districtOf(editor.state.now.selected)) root.current!.querySelector('input')?.focus({ preventScroll: true }) }, [editor])
   return (
     <section ref={root} className="place grid w-full gap-2.5 border-b border-line pb-3.5">
-      {id ? <DistrictFields key={id} editor={editor} id={id} /> : place ? <PlaceFields key={place.key} editor={editor} place={place} /> : <Note>Метки на плане можно перетаскивать. Нажмите на метку, чтобы изменить её или удалить. Щелчок по району открывает его характер и плотность.</Note>}
+      {id ? <DistrictFields key={id} editor={editor} id={id} /> : place ? <PlaceFields key={place.key} editor={editor} place={place} /> : <Note>{tr('Labels on the plan can be dragged. Click a label to change or remove it. Click a district to see its character and density.')}</Note>}
     </section>
   )
 }

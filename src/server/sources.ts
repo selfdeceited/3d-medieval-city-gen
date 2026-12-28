@@ -1,3 +1,4 @@
+import { tr } from '../core/lang.ts'
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fetchPublic, readPage } from './fetching.ts'
@@ -47,13 +48,13 @@ export class Sources {
   constructor(folder: string, get = fetchPublic) { this.folder = folder; this.get = get }
 
   private home(id: string): string {
-    if (!/^s[1-9]\d{0,5}$/.test(id)) throw new SourceError(`Номер подборки «${id.slice(0, 40)}» не подходит. Он выглядит как s3.`)
+    if (!/^s[1-9]\d{0,5}$/.test(id)) throw new SourceError(`The collection id “${id.slice(0, 40)}” does not fit. It looks like s3.`)
     return join(this.folder, id)
   }
   async ids(): Promise<string[]> { return (await readdir(this.folder).catch(() => [] as string[])).filter(f => /^s[1-9]\d{0,5}$/.test(f)).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1))) }
   async read(id: string): Promise<Collection> {
-    const text = await readFile(join(this.home(id), 'case.json'), 'utf8').catch(() => { throw new SourceError(`Подборки ${id} нет.`) })
-    try { return { ...(JSON.parse(text) as Collection), id } } catch { throw new SourceError(`Файл подборки ${id} испорчен.`) }
+    const text = await readFile(join(this.home(id), 'case.json'), 'utf8').catch(() => { throw new SourceError(tr('The collection {0} was not found.', id)) })
+    try { return { ...(JSON.parse(text) as Collection), id } } catch { throw new SourceError(`The file of the collection ${id} is damaged.`) }
   }
   private async write(c: Collection): Promise<Collection> {
     const file = join(this.home(c.id), 'case.json'), part = `${file}.${process.pid}.part`
@@ -69,42 +70,42 @@ export class Sources {
     if (g.kind !== 'link') return [g]
     const r = await this.get(g.url), name = nameOf(r.url)
     if (pictureOf(r.body)) return [{ kind: 'picture', title: name, data: r.body, from: r.url }]
-    if (!/^text\/(html|plain|markdown)$|xhtml/.test(r.type)) throw new SourceError(`По ссылке ${r.type === 'application/pdf' ? 'PDF' : 'не текст и не картинка'}. Приложите нужную страницу картинкой.`)
+    if (!/^text\/(html|plain|markdown)$|xhtml/.test(r.type)) throw new SourceError(tr('The link leads to {0}. Attach the page you need as a picture.', r.type === 'application/pdf' ? 'PDF' : tr('neither text nor a picture')))
     let words: string
     try { words = new TextDecoder(r.charset).decode(r.body) } catch { words = r.body.toString('utf8') }
     if (r.type.startsWith('text/') && r.type !== 'text/html') return [{ kind: 'text', title: name, text: words, from: r.url }]
     const page = readPage(words, r.url), all: Exclude<Given, { kind: 'link' }>[] = []
     if (page.text.length > 80) all.push({ kind: 'text', title: page.title || name, text: page.text, from: r.url })
-    if (page.picture) try { const p = await this.get(page.picture); if (pictureOf(p.body)) all.push({ kind: 'picture', title: `Картинка: ${page.title || name}`, data: p.body, from: p.url }) } catch { /* the words are enough */ }
-    if (!all.length) throw new SourceError('На странице нет ни текста, ни картинки: видимо, она собирается программой. Приложите снимок экрана.')
+    if (page.picture) try { const p = await this.get(page.picture); if (pictureOf(p.body)) all.push({ kind: 'picture', title: tr('Picture: {0}', page.title || name), data: p.body, from: p.url }) } catch { /* the words are enough */ }
+    if (!all.length) throw new SourceError(tr('The page has neither text nor a picture: it seems to be built by a script. Attach a screenshot.'))
     return all
   }
 
   /** Adds what can be read and says what cannot. Without a number a new collection begins. */
   async add(id: string | null, title: string, given: readonly Given[]): Promise<{ collection: Collection | null; added: number[]; faults: string[] }> {
     const faults: string[] = [], fine: Exclude<Given, { kind: 'link' }>[] = []
-    for (const r of await Promise.all(given.map(g => this.unpack(g).catch((e: unknown) => { faults.push(`${g.kind === 'link' ? g.url.slice(0, 120) : g.title ?? 'Файл'}: ${(e as Error).message}`); return [] })))) fine.push(...r)
+    for (const r of await Promise.all(given.map(g => this.unpack(g).catch((e: unknown) => { faults.push(`${g.kind === 'link' ? g.url.slice(0, 120) : g.title ?? tr('File')}: ${(e as Error).message}`); return [] })))) fine.push(...r)
     const ready = fine.flatMap((g): { source: Omit<Source, 'n' | 'file'>; data?: Buffer; ext?: string }[] => {
       const from = g.from ? { from: g.from } : {}, title = short(g.title ?? '', 120)
       if (g.kind === 'text') {
         const text = g.text.replaceAll('\0', '').trim().slice(0, LETTERS)
-        if (!text) { faults.push(`${title || 'Текст'}: пусто.`); return [] }
+        if (!text) { faults.push(tr('{0}: empty.', title || tr('Text'))); return [] }
         return [{ source: { kind: 'text', title: title || short(text, 50), ...from, text } }]
       }
       const p = pictureOf(g.data)
-      if (!p || p.size[0] < 16 || p.size[1] < 16 || p.size[0] * p.size[1] > 80e6) { faults.push(`${title || 'Файл'}: ${p ? 'размер картинки не подходит' : 'это не PNG, JPEG, WebP или GIF'}.`); return [] }
-      return [{ source: { kind: 'picture', title: title || 'Картинка', ...from, size: p.size }, data: g.data, ext: p.ext }]
+      if (!p || p.size[0] < 16 || p.size[1] < 16 || p.size[0] * p.size[1] > 80e6) { faults.push(`${title || tr('File')}: ${p ? tr('the size of the picture does not fit') : tr('this is not PNG, JPEG, WebP or GIF')}.`); return [] }
+      return [{ source: { kind: 'picture', title: title || tr('Picture'), ...from, size: p.size }, data: g.data, ext: p.ext }]
     })
     return this.turn(async () => {
       if (!ready.length) return { collection: id ? await this.read(id) : null, added: [], faults }
       let c: Collection
       if (id) c = await this.read(id); else {
         await mkdir(this.folder, { recursive: true })
-        for (let k = 1 + Number((await this.ids()).at(-1)?.slice(1) ?? 0); ; k++) try { await mkdir(this.home(`s${k}`)); c = { id: `s${k}`, title: short(title, 80) || `Подборка ${k}`, next: 1, sources: [], findings: [] }; break } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e }
+        for (let k = 1 + Number((await this.ids()).at(-1)?.slice(1) ?? 0); ; k++) try { await mkdir(this.home(`s${k}`)); c = { id: `s${k}`, title: short(title, 80) || tr('Collection {0}', k), next: 1, sources: [], findings: [] }; break } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e }
       }
       const added: number[] = []
       for (const r of ready) {
-        if (c.sources.length >= MOST) { faults.push(`В подборке уже ${MOST} источника, остальные не добавлены.`); break }
+        if (c.sources.length >= MOST) { faults.push(tr('The collection already has {0} sources, the others were not added.', MOST)); break }
         const n = c.next, file = r.data ? `${n}.${r.ext}` : null
         if (file) await writeFile(join(this.home(c.id), file), r.data!)
         c = { ...c, next: n + 1, sources: [...c.sources, { n, ...r.source, ...(file ? { file } : {}) }] }
@@ -116,10 +117,10 @@ export class Sources {
   /** Takes a source out; its picture stays in the folder. */
   remove(id: string, n: number): Promise<Collection> { return this.change(id, c => ({ ...c, sources: c.sources.filter(s => s.n !== n) })) }
 
-  source(c: Collection, n: number): Source { const s = c.sources.find(o => o.n === n); if (!s) throw new SourceError(`Источника ${n} в подборке ${c.id} нет. Есть: ${c.sources.map(o => o.n).join(', ')}.`); return s }
+  source(c: Collection, n: number): Source { const s = c.sources.find(o => o.n === n); if (!s) throw new SourceError(`There is no source ${n} in the collection ${c.id}. There are: ${c.sources.map(o => o.n).join(', ')}.`); return s }
   async picture(c: Collection, n: number): Promise<{ source: Source; type: string; data: Buffer }> {
     const s = this.source(c, n), ext = /^\d+\.(png|gif|webp|jpg)$/.exec(s.file ?? '')?.[1]
-    if (!ext) throw new SourceError(`Источник ${n} не картинка.`)
-    return { source: s, type: TYPES[ext]!, data: await readFile(join(this.home(c.id), s.file!)).catch(() => { throw new SourceError(`Файл источника ${n} пропал.`) }) }
+    if (!ext) throw new SourceError(`Source ${n} is not a picture.`)
+    return { source: s, type: TYPES[ext]!, data: await readFile(join(this.home(c.id), s.file!)).catch(() => { throw new SourceError(`The file of source ${n} is missing.`) }) }
   }
 }

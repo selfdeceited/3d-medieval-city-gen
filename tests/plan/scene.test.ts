@@ -24,12 +24,12 @@ describe('our own map', () => {
   })
   it('names what is wrong in a broken file', () => {
     const broken = (f: (m: any) => void) => () => { const m = JSON.parse(ford.text); f(m); parseCityText(JSON.stringify(m), 'Проба') }
-    expect(broken(m => { m.version = 99 })).toThrow(/новой версией/)
+    expect(broken(m => { m.version = 99 })).toThrow(/newer version/)
     expect(broken(m => { delete m.given })).toThrow(/given/)
-    expect(broken(m => { m.given.roles.pop() })).toThrow(/ролей/)
+    expect(broken(m => { m.given.roles.pop() })).toThrow(/roles/)
     expect(broken(m => { m.given.fronts[1] = 500 })).toThrow(/fronts/)
     expect(broken(m => { m.buildings[0] = [[0, 0], [1, null], [1, 1]] })).toThrow(/buildings/)
-    expect(broken(m => { m.given.land.heights.pop() })).toThrow(/высот/)
+    expect(broken(m => { m.given.land.heights.pop() })).toThrow(/heights/)
   })
   it('lives in a project, and an edited house stays the same', () => {
     const edits = noEdits(), project = readProject(writeProject({ name: 'Проба', map: ford.text, options: defaultOptions(), edits, hour: 12 } as Parameters<typeof writeProject>[0]))!

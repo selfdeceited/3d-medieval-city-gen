@@ -1,3 +1,4 @@
+import { tr } from '../core/lang.ts'
 import { abbeyOf, type Box } from '../core/abbey.ts'
 import { barracksOf } from '../core/barracks.ts'
 import { leperOf } from '../core/leper.ts'
@@ -174,8 +175,8 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
     const low: Pt = [0, -thick * 9]
     // Where a name has been written, no name of a building goes over it.
     const taken: { at: Pt; half: number }[] = [], tall = thick * 4.4, room = (q: Pt, s: string) => ({ at: q, half: s.length * thick * 1.1 + thick }), named = (q: Pt, s: string) => { taken.push(room(q, s)); text(q, s) }
-    if (c) named(add(c, low), 'Замок')
-    named(add(centroid(p.market), low), 'Рынок')
+    if (c) named(add(c, low), tr('Castle'))
+    named(add(centroid(p.market), low), tr('Market'))
     for (const n of p.nuclei.slice(1)) named(add(n.at, low), n.name)
     for (const h of p.halls) if (h.name && !p.nuclei.some(n => n.name === h.name)) {
       const off = thick * 5 + Math.hypot(...h.size) / 2, wide = room(h.at, h.name).half + Math.hypot(...h.size) / 2, spot = ([[0, -off], [0, off], [wide, 0], [-wide, 0], [0, -off - tall], [0, off + tall]] as Pt[]).map(v => add(h.at, v)).find(q => taken.every(o => Math.abs(o.at[1] - q[1]) > tall || Math.abs(o.at[0] - q[0]) > o.half + room(q, h.name!).half))
@@ -183,11 +184,11 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
     }
     for (const o of p.brief.bridges ?? []) if (o.name) text(add(spotOn(p.site, o.at)?.at ?? o.at, [0, -thick * 5]), o.name)
     for (const o of p.greens) if (o.name) { const dry = p.ponds.length ? cut(o.shape, grow(p.ponds.map(q => q.ring), 12)) : o.shape; text(heartOf(areaOf(dry) > 400 ? dry : o.shape), o.name, 'class="green-name"') }
-    for (const h of p.harbours) text(add(h.at, scale(h.out, thick * 19)), 'Гавань')
+    for (const h of p.harbours) text(add(h.at, scale(h.out, thick * 19)), tr('Harbour'))
     out.push('</g>')
     const bar = [50, 100, 200, 500, 1000].find(v => v > h * 0.28) ?? 1000, x = -h * 0.95, y = h * 0.95
-    out.push(`<g stroke="#33302b" stroke-width="${f(thick * 0.4)}"><path d="M${f(x)} ${f(y - thick)}v${f(thick)}h${bar}v${f(-thick)}" fill="none"/></g><text x="${f(x + bar / 2)}" y="${f(y - thick * 2.4)}" font-size="${size}" text-anchor="middle" fill="#33302b" font-family="Constantia, Georgia, serif">${bar} м</text>`)
-    out.push(`<g transform="translate(${f(h * 0.9)} ${f(h * 0.93)})" fill="#33302b"><path d="M0 ${f(-thick * 5)}L${f(thick * 1.6)} ${f(thick * 2)}L0 ${f(thick * 0.6)}L${f(-thick * 1.6)} ${f(thick * 2)}Z"/><text y="${f(-thick * 7.5)}" font-size="${size}" text-anchor="middle" dominant-baseline="central" font-family="Constantia, Georgia, serif">С</text></g>`)
+    out.push(`<g stroke="#33302b" stroke-width="${f(thick * 0.4)}"><path d="M${f(x)} ${f(y - thick)}v${f(thick)}h${bar}v${f(-thick)}" fill="none"/></g><text x="${f(x + bar / 2)}" y="${f(y - thick * 2.4)}" font-size="${size}" text-anchor="middle" fill="#33302b" font-family="Constantia, Georgia, serif">${tr('{0} m', bar)}</text>`)
+    out.push(`<g transform="translate(${f(h * 0.9)} ${f(h * 0.93)})" fill="#33302b"><path d="M0 ${f(-thick * 5)}L${f(thick * 1.6)} ${f(thick * 2)}L0 ${f(thick * 0.6)}L${f(-thick * 1.6)} ${f(thick * 2)}Z"/><text y="${f(-thick * 7.5)}" font-size="${size}" text-anchor="middle" dominant-baseline="central" font-family="Constantia, Georgia, serif">${tr('N')}</text></g>`)
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${f(-h)} ${f(-h)} ${f(2 * h)} ${f(2 * h)}">${out.join('')}</svg>`
 }

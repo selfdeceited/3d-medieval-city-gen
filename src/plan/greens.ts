@@ -1,3 +1,4 @@
+import { tr } from '../core/lang.ts'
 import { bounds, lineDistance, pointInRing, signedArea, type Pt, type Ring } from '../core/geom.ts'
 import { riverGap, type Issue } from './anchors.ts'
 import type { Lane } from './blocks.ts'
@@ -37,14 +38,14 @@ export function layOpen(site: Site, brief: Brief, issues: Issue[], castle: Ring 
   const beside = join(grow(taken, 2), ...streets(2 * BANK))
   brief.ponds?.forEach((r, wish) => {
     const ring = largest(cut(common([facing(r)], site.firm), join(beside, ...ponds.map(o => grow([o.ring], 3)))))
-    if (!ring || signedArea(ring) < LEAST.pond) issues.push({ what: 'pond', reason: 'на этом месте уже есть вода, улица или здание.', hard: true })
+    if (!ring || signedArea(ring) < LEAST.pond) issues.push({ what: 'pond', reason: tr('there is already water, a street or a building in this place.'), hard: true })
     else ponds.push({ wish, ring: soften(simplify(ring, 0.4, true), 2, true) })
   })
   const built = join(taken, ...streets(0))
   brief.greens?.forEach((g, wish) => {
     const shape = sound(cut(common([facing(g.line)], site.firm), join(built, ...greens.map(o => o.shape))))
     if (shape.length) greens.push({ ...g, wish, shape })
-    else issues.push({ what: 'green', reason: `${g.name ? `«${g.name}»: ` : ''}на этом месте вода, площадь, замок или другая зелень.`, hard: true })
+    else issues.push({ what: 'green', reason: tr('{0}there is water, a square, the castle or other greenery in this place.', g.name ? `${tr('“{0}”', g.name)}: ` : ''), hard: true })
   })
   return { greens, ponds }
 }
@@ -56,8 +57,8 @@ export function leaveOpen({ greens, ponds }: Open, brief: Brief, town: Town, roa
   const built = join([town.market], ...town.squares.map(s => [s]), ...town.walls.map(w => band(w.line, 13, true)), ...town.gates.map(g => band([[g.at[0] - 0.1, g.at[1]], [g.at[0] + 0.1, g.at[1]]], 28, true)), town.castle ? grow([town.castle], glacis(brief.population)) : [])
   const land = join(built, ...by.map(r => band(r.line, widthOf(r), true))), wide = join(grow(built, BANK), ...by.map(r => band(r.line, widthOf(r) + 2 * BANK, true)))
   return {
-    greens: greens.flatMap(g => { const shape = sound(cut(g.shape, land)); if (!shape.length) issues.push({ what: 'green', reason: `${g.name ? `«${g.name}»: ` : ''}всю её заняли улицы и площади.`, hard: true }); return shape.length ? [{ ...g, shape }] : [] }),
-    ponds: ponds.flatMap(o => { const left = cut([o.ring], wide), ring = areaOf(left) > signedArea(o.ring) - 1 ? o.ring : largest(left); if (!ring || signedArea(ring) < LEAST.pond) { issues.push({ what: 'pond', reason: 'его место заняли улицы и площади.', hard: true }); return [] } return [{ ...o, ring }] }),
+    greens: greens.flatMap(g => { const shape = sound(cut(g.shape, land)); if (!shape.length) issues.push({ what: 'green', reason: tr('{0}streets and squares took all of it.', g.name ? `${tr('“{0}”', g.name)}: ` : ''), hard: true }); return shape.length ? [{ ...g, shape }] : [] }),
+    ponds: ponds.flatMap(o => { const left = cut([o.ring], wide), ring = areaOf(left) > signedArea(o.ring) - 1 ? o.ring : largest(left); if (!ring || signedArea(ring) < LEAST.pond) { issues.push({ what: 'pond', reason: tr('streets and squares took its place.'), hard: true }); return [] } return [{ ...o, ring }] }),
   }
 }
 

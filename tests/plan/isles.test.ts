@@ -46,7 +46,7 @@ describe('islands', () => {
     }
   })
   it('say why there is no place for them', () => {
-    expect(make({ site: 'plain', seed: 2, isles: [{ at: [0, 0] }] }).issues).toContainEqual({ what: 'isle', reason: 'рядом нет воды.', hard: true })
+    expect(make({ site: 'plain', seed: 2, isles: [{ at: [0, 0] }] }).issues).toContainEqual({ what: 'isle', reason: 'there is no water nearby.', hard: true })
     expect(() => readBrief({ isles: [{ size: 3 }] })).toThrow(/isles\[0\]\.size/)
   })
   it('can be added, moved with everything on them, resized and removed', () => {
@@ -66,7 +66,7 @@ describe('islands', () => {
     expect(landAt(c, c.anchors.castle!.at)).toBe(c.site.isles[0]!.land)
     expect(others(c)).toEqual(others(p))
     expect(applyEdit(c, { do: 'set', key: 'isle:0', to: { radius: 140 } }).site.isles[0]!.radius).toBe(140)
-    expect(() => applyEdit(c, { do: 'remove', key: 'isle:0' })).toThrow(/На острове стоит: Замок/)
+    expect(() => applyEdit(c, { do: 'remove', key: 'isle:0' })).toThrow(/On the island there are: Castle/)
     expect(text(applyEdit(a, { do: 'remove', key: 'isle:0' }))).toBe(text(p))
   })
   it('stay dry land inside the sea of a saved map', () => {

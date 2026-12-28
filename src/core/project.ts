@@ -1,3 +1,4 @@
+import { tr } from './lang.ts'
 import type { DistrictEdit, Edits, HouseEdit } from './edits.ts'
 import { CHOICES, defaultOptions, LIMITS, type CastlePlan, type StyleOptions, type TemplePlan } from './options.ts'
 import { CityFormatError } from './parse.ts'
@@ -45,9 +46,9 @@ export function readProject(text: string): Project | null {
   let j: unknown
   try { j = JSON.parse(text) } catch { return null }
   if (!isObject(j) || j.format !== FORMAT) return null
-  if (typeof j.version !== 'number' || j.version > VERSION) throw new CityFormatError('Проект сохранён более новой версией приложения.')
-  if (!isObject(j.map)) throw new CityFormatError('В файле проекта нет карты города.')
-  const p: Project = { name: typeof j.name === 'string' && j.name.trim() ? j.name.slice(0, 80) : 'Город', map: JSON.stringify(j.map), options: cleanOptions(j.options), edits: cleanEdits(j.edits) }
+  if (typeof j.version !== 'number' || j.version > VERSION) throw new CityFormatError(tr('The project was saved by a newer version of the app.'))
+  if (!isObject(j.map)) throw new CityFormatError(tr('The project file has no city map.'))
+  const p: Project = { name: typeof j.name === 'string' && j.name.trim() ? j.name.slice(0, 80) : tr('City'), map: JSON.stringify(j.map), options: cleanOptions(j.options), edits: cleanEdits(j.edits) }
   const seed = number(j.seed, 0, Number.MAX_SAFE_INTEGER), hour = number(j.hour, 0, 24)
   if (seed !== undefined) p.seed = seed
   if (hour !== undefined) p.hour = hour

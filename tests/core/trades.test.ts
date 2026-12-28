@@ -88,8 +88,8 @@ describe('project file', () => {
   it('leaves other files alone and explains broken ones', () => {
     expect(readProject(map)).toBeNull()
     expect(readProject('oops')).toBeNull()
-    expect(() => readProject('{"format":"city-upscale-3d","version":1}')).toThrow(/нет карты/)
-    expect(() => readProject('{"format":"city-upscale-3d","version":9,"map":{}}')).toThrow(/новой версией/)
+    expect(() => readProject('{"format":"city-upscale-3d","version":1}')).toThrow(/no city map/)
+    expect(() => readProject('{"format":"city-upscale-3d","version":9,"map":{}}')).toThrow(/newer version/)
   })
   it('replaces bad values', () => {
     const o = cleanOptions({ seed: 'x', buildings: { maxFloors: 1e9, roofCover: 'gold', wallColours: ['red'], windows: 1 }, trades: null })

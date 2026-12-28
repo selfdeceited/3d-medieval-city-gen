@@ -39,14 +39,14 @@ describe('a place for a house', () => {
     expect('move' in kept && kept.move.turn).toBe(0)
   })
   it('is never in a river or behind a wall', () => {
-    expect(settle(town({ rivers: [{ pts: [[-90, 60], [90, 60]], width: 60 }] }), 0, undefined, [0, 60])).toEqual({ why: 'там вода' })
+    expect(settle(town({ rivers: [{ pts: [[-90, 60], [90, 60]], width: 60 }] }), 0, undefined, [0, 60])).toEqual({ why: 'there is water' })
     const put = settle(town({ walls: [{ pts: [[-90, 30], [90, 30]], width: 3 }] }), 0, undefined, [0, 30])
     expect('off' in put && put.off).toBeGreaterThan(5)
   })
 })
 
 describe('changes of the place', () => {
-  const plan = buildPlan(readBrief({ site: 'ford', population: 1800, seed: 5 })), city = interpret(mapOf(plan, 'Место')), grid = prepareGround(city), o = defaultOptions(), ground = new Ground(city, grid, o)
+  const plan = buildPlan(readBrief({ site: 'ford', population: 1800, seed: 5 })), city = interpret(mapOf(plan, 'Site')), grid = prepareGround(city), o = defaultOptions(), ground = new Ground(city, grid, o)
   const terrain = (): Terrain => ({ streets: [...city.roads, ...city.given!.lanes], houses: city.houses, walls: city.circuits.flatMap(c => c.spans.map(s => ({ pts: s, width: c.width }))), rivers: city.rivers, water: city.water, bridges: city.bridges.map(b => ({ pts: b.path, width: b.width })), citadel: city.citadel, towers: towersOf(city), box: city.extent })
   const scope = { radius: 300, houses: city.houses.length, districts: 3, thingsOf: () => [], blocked: () => null, terrain, height: (x: number, y: number) => ground.height(x, y) }
   const make = (edits: Edits, ...site: SiteChange[]) => restyle({ options: o, edits }, { site }, scope), made = (e: Edits) => relaid(city, e.streets, e.site)
@@ -67,16 +67,16 @@ describe('changes of the place', () => {
     expect(dist([back.places[`h${id}`]![0]!.x, back.places[`h${id}`]![0]!.y], a.centre)).toBeCloseTo(5, 1)
   })
   it('refuse what cannot be, and say why', () => {
-    expect(() => make(noEdits(), { do: 'move', house: 99999, by: [1, 1] })).toThrow('нет')
-    expect(() => make(noEdits(), { do: 'move', house: id })).toThrow('куда')
-    expect(() => make(noEdits(), { do: 'raze_tower', at: [city.extent.minX, city.extent.minY] })).toThrow('Ближайшая')
-    expect(() => make(noEdits(), { do: 'land', how: 'raise', at: [0, 0], by: 900 })).toThrow('Поднять')
-    expect(() => make(noEdits(), { do: 'unland', at: [0, 0] })).toThrow('как в городе')
+    expect(() => make(noEdits(), { do: 'move', house: 99999, by: [1, 1] })).toThrow('no house')
+    expect(() => make(noEdits(), { do: 'move', house: id })).toThrow('where to')
+    expect(() => make(noEdits(), { do: 'raze_tower', at: [city.extent.minX, city.extent.minY] })).toThrow('The nearest')
+    expect(() => make(noEdits(), { do: 'land', how: 'raise', at: [0, 0], by: 900 })).toThrow('raised')
+    expect(() => make(noEdits(), { do: 'unland', at: [0, 0] })).toThrow('as in the city')
   })
   it('keep the old place free only until it is taken', () => {
     const gone = make(noEdits(), { do: 'move', house: id, to: far.centre }).edits, b = city.houses.find(h => h.id !== id && h.role === 'house' && dist(h.centre, a.centre) < 40)!
     const other = make(gone, { do: 'move', house: b.id, to: a.centre, turn: 0 }).edits
-    if (overlap(made(other).houses[b.id]!.ring, a.ring)) expect(() => make(other, { do: 'unmove', house: id })).toThrow('занял')
+    if (overlap(made(other).houses[b.id]!.ring, a.ring)) expect(() => make(other, { do: 'unmove', house: id })).toThrow('is taken')
   })
   it('raise, level and smooth the land, but not the water', () => {
     const at = far.centre, up = new Ground(made(make(noEdits(), { do: 'land', how: 'raise', at, radius: 20, by: 5 }).edits), grid, o)
@@ -105,6 +105,6 @@ describe('changes of the place', () => {
   })
   it('are named under a mark', () => {
     const under = { streets: [], main: 0, houses: [], name: () => '', flights: [], height: () => 0, things: [], fences: [], rivers: [], water: [], towers: [{ at: [10, 10], r: 3, of: 'city' }] } satisfies Under
-    expect(whatIsAt([12, 10], under)).toContain('башня городской стены [10.0, 10.0]')
+    expect(whatIsAt([12, 10], under)).toContain('tower of the city wall [10.0, 10.0]')
   })
 })

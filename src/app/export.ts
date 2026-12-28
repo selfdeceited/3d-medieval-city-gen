@@ -1,3 +1,4 @@
+import { tr } from '../core/lang.ts'
 import * as THREE from 'three'
 import { writeGlb, type GlbMaterial, type GlbNode, type GlbPrimitive, type GlbScene } from '../core/glb.ts'
 import { thing } from '../core/things.ts'
@@ -19,7 +20,7 @@ class Book {
 
   async image(name: string, from: HTMLCanvasElement | OffscreenCanvas, mime: 'image/png' | 'image/jpeg'): Promise<number> {
     const blob = 'convertToBlob' in from ? await from.convertToBlob({ type: mime, quality: 0.88 }) : await new Promise<Blob | null>(ok => from.toBlob(ok, mime, 0.9))
-    if (!blob) throw new Error(`Не удалось сохранить картинку «${name}».`)
+    if (!blob) throw new Error(tr('The picture “{0}” could not be saved.', name))
     return this.scene.images.push({ name, mime, data: new Uint8Array(await blob.arrayBuffer()) }) - 1
   }
 

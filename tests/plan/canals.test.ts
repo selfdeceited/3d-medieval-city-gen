@@ -39,7 +39,7 @@ describe('canals', () => {
     const bare = buildPlan(brief({ canals: undefined })), c = { width: 16, line: [[-500, -120], [0, -130], [500, -110]] as Pt[] }, one = applyEdit(bare, { do: 'add', kind: 'canal', line: c.line })
     expect(one.brief.rivers).toBeUndefined()
     expect(one.bridges.length).toBeGreaterThan(3)
-    expect(placesOf(one).find(o => o.key === 'river:0')).toMatchObject({ kind: 'canal', name: 'Канал', width: 16 })
+    expect(placesOf(one).find(o => o.key === 'river:0')).toMatchObject({ kind: 'canal', name: 'Canal', width: 16 })
     const thin = applyEdit(one, { do: 'set', key: 'river:0', to: { width: 9 } })
     expect(thin.brief.canals![0]!.width).toBe(9)
     expect(applyEdit(thin, { do: 'move', key: 'river:0:1', at: [0, -150] }).brief.canals![0]!.line[1]).toEqual([0, -150])
@@ -71,7 +71,7 @@ describe('canals', () => {
     expect(joined(fewer)).toBe(true)
     expect(buildPlan(settle(more)).bridges).toEqual(more.bridges)
     const by = applyEdit(p, { do: 'remove', key: 'bridge:1' })
-    expect(() => applyEdit(by, { do: 'town', to: { spans: 80 } })).toThrow('вручную')
+    expect(() => applyEdit(by, { do: 'town', to: { spans: 80 } })).toThrow('by hand')
     expect(() => brief({ spans: 10 })).toThrow('spans')
   }, 60_000)
   it('carry the name of a bridge', () => {
@@ -79,7 +79,7 @@ describe('canals', () => {
     expect(one.name).toBe('Мост Цветов')
     expect(q.bridges.length).toBeGreaterThan(0.85 * p.bridges.length)
     expect(drawPlan(q, { labels: true })).toContain('Мост Цветов')
-    expect(placesOf(applyEdit(q, { do: 'set', key: 'bridge:0', to: { name: '' } })).find(o => o.key === 'bridge:0')!.name).toBe('Мост 1')
+    expect(placesOf(applyEdit(q, { do: 'set', key: 'bridge:0', to: { name: '' } })).find(o => o.key === 'bridge:0')!.name).toBe('Bridge 1')
   }, 60_000)
   it('keep their stone banks in a saved map', () => {
     const m = mapOf(p, 'x'), back = readMap(JSON.parse(writeMap(m)), 'x', r => { throw new Error(r) })
@@ -87,7 +87,7 @@ describe('canals', () => {
     expect(back.rivers.filter(r => r.canal).length).toBe(5)
   })
   it('refuse nonsense', () => {
-    expect(() => brief({ canals: [{ line: [[0, 0]], width: 10 }] })).toThrow('от 2 до 80')
+    expect(() => brief({ canals: [{ line: [[0, 0]], width: 10 }] })).toThrow('from 2 to 80')
     expect(() => brief({ canals: [{ line: [[0, 0], [9, 9]], width: 90 }] })).toThrow('canals[0].width')
   })
 })

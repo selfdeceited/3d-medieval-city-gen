@@ -1,3 +1,4 @@
+import { tr } from './lang.ts'
 import type { Building, City, Line } from './city.ts'
 import type { Edits } from './edits.ts'
 import { reformed } from './halls.ts'
@@ -70,10 +71,10 @@ const SNAP = 16, MARGIN = 16
 /** Lays a street along a line drawn by hand: joined to the streets at its ends, around houses where a small detour does it. */
 export function leadWay(t: Terrain, drawn: readonly Pt[], width: number): OwnWay & { razed: number[]; /** Ends that reach no street, with the distance to the nearest one. */ loose: number[] } {
   const rough = drawn.filter((p, i) => !i || dist(p, drawn[i - 1]!) > 0.5), loose: number[] = []
-  if (rough.length < 2) throw new WayError('Улице нужны хотя бы две разные точки.')
-  if (lengthOf(rough) > LONGEST) throw new WayError(`Улица длиннее ${LONGEST} м. Проложите её по частям.`)
+  if (rough.length < 2) throw new WayError(tr('A street needs at least two different points.'))
+  if (lengthOf(rough) > LONGEST) throw new WayError(tr('The street is longer than {0} m. Lay it in parts.', LONGEST))
   const ends = [rough[0]!, rough.at(-1)!].map((p, i) => { const n = nearestStreet(p, t.streets); if (!n || n.away > SNAP) { loose.push(i); return p } return n.at }), guide = thin([ends[0]!, ...rough.slice(1, -1), ends[1]!], 0.6)
-  if (dist(ends[0]!, ends[1]!) < 4 && lengthOf(guide) < 12) throw new WayError('Оба конца попали в одно место той же улицы. Ведите линию дальше.')
+  if (dist(ends[0]!, ends[1]!) < 4 && lengthOf(guide) < 12) throw new WayError(tr('Both ends came to one place of the same street. Draw the line farther.'))
   const line = find(t, guide, width / 2), own: OwnWay = { line, width }, razed = housesOn(own, t.houses)
   return { ...own, razed, loose }
 }
@@ -109,7 +110,7 @@ function find(t: Terrain, guide: readonly Pt[], half: number): Pt[] {
       if (sum < done[n]! - 1e-4) { done[n] = sum; back[n] = k; heap.push(n, sum + dist(p, aim)) }
     }
   }
-  if (done[to] === Infinity) throw new WayError('Так улицу не провести: на пути вода, городская стена, замок или церковь. Обойдите их или ведите линию через ворота или мост.')
+  if (done[to] === Infinity) throw new WayError(tr('A street cannot go here: there is water, the city wall, the castle or a church in the way. Go around them, or lead the line through a gate or a bridge.'))
   const raw: Pt[] = []
   for (let k = to; k >= 0; k = back[k]!) raw.push(at(k))
   raw.reverse()
@@ -117,7 +118,7 @@ function find(t: Terrain, guide: readonly Pt[], half: number): Pt[] {
   raw[raw.length - 1] = guide.at(-1)!
   // What runs along a street that is there already is no new street.
   const on = (p: Pt) => t.streets.some(s => lineDistance(p, s.pts) < 1.2), a = raw.findIndex(p => !on(p)), z = raw.findLastIndex(p => !on(p))
-  if (a < 0) throw new WayError('Здесь уже есть улица.')
+  if (a < 0) throw new WayError(tr('There is a street here already.'))
   if (a > 1) raw.splice(0, a - 1)
   if (z < raw.length - 2 + (a > 1 ? a - 1 : 0)) raw.length -= raw.length - 2 - (z - (a > 1 ? a - 1 : 0))
   for (const i of [0, raw.length - 1]) { const n = nearestStreet(raw[i]!, t.streets); if (n && n.away < 1.3) raw[i] = n.at }
