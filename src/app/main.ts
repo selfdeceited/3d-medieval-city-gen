@@ -14,7 +14,7 @@ import { Compass } from './compass.ts'
 import { cityDialog, FIRST, fromFile, fromPlan, newTown, sample, type Source } from './cities.ts'
 import { Engine } from './engine.ts'
 import { plural } from './form.ts'
-import { firstGraphics, keepGraphics } from './graphics.ts'
+import { firstGraphics, keepGraphics, lookOf, type Look } from './graphics.ts'
 import { settingsPanel } from './panel.ts'
 import { OwnModels } from './ownModels.ts'
 import { Photo } from './photo.ts'
@@ -30,6 +30,7 @@ import { restyle } from '../core/restyle.ts'
 import { Remote } from './remote.ts'
 import { CityScene } from './scene.ts'
 import { ThingList } from './thingList.ts'
+import { Store } from './ui/store.ts'
 import { Walk } from './walk.ts'
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!
@@ -169,9 +170,11 @@ const panel = $('#panel')
 let ready = false
 /** The city stands in the middle of what the panel leaves free. A function, since the panel asks for it while it is being made. */
 function inset(): void { scene.setInset(walk.active || photo.active || table.active || query.has('bare') || innerWidth < 900 ? 0 : panel.offsetWidth + 16) }
+/** The filter of the picture, for the panel and for the photo mode. */
+const look = new Store<Look>(lookOf({ ...graphics }))
 const panelView = settingsPanel(panel, options, {
   resized: () => { if (ready) inset() },
-  graphics, setGraphics: g => { scene.graphics = g; keepGraphics(g) },
+  graphics, setGraphics: g => { scene.graphics = g; keepGraphics(g); look.set(lookOf({ ...g })) },
   changed: o => engine.restyle(o), find: findNext,
   findThing, openPlace: goTo, placeName,
   putThing, own: own.root,
@@ -350,9 +353,10 @@ cityDialog(open)
 $('#overview').onclick = () => scene.overview()
 
 const photo = new Photo($('#photo-tools'), {
-  scene, walk, weather: () => engine.options.weather.kind, setWeather: w => panelView.set('weather.kind', w),
+  scene, walk, look, save: download, warn, weather: () => engine.options.weather.kind, setWeather: w => panelView.set('weather.kind', w),
   changed: on => { if (on) { stopPlacing(); card.close() } showCompass(); inset(); if (!on) $('#photo').focus() },
 })
+look.watch(() => panelView.look(look.now))
 $('#photo').onclick = () => photo.enter()
 const table = new Table($('#table-tools'), $('#names'), {
   scene, info: () => engine.info, onFoot: () => walk.active, save: download, warn, pack: wish => packScene(scene, engine, wish),

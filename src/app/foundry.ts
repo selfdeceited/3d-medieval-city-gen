@@ -5,9 +5,10 @@ import { across, districtTitle, under, type Board } from '../core/table.ts'
 import { KINDS } from '../core/trades.ts'
 import { crc32, zip } from '../core/zip.ts'
 import type { Engine } from './engine.ts'
+import type { Look } from './graphics.ts'
 import type { CityScene } from './scene.ts'
 
-export interface FoundryWish { board: Board; units: Units; grid: boolean; doors: boolean; lamps: boolean; places: boolean }
+export interface FoundryWish { board: Board; look: Look; units: Units; grid: boolean; doors: boolean; lamps: boolean; places: boolean }
 
 /** Folder of the pictures inside the data folder of Foundry. */
 const FOLDER = 'city3d'
@@ -16,11 +17,11 @@ const MANY = 6000
 
 const HALL_ICONS: Partial<Record<HallForm, string>> = { inn: 'tankard', barracks: 'sword', arsenal: 'sword', market: 'coins', guild: 'hanging-sign', customs: 'coins', granary: 'barrel', keep: 'castle', temple: 'temple', abbey: 'temple', leper: 'heal', manor: 'house', townhall: 'city' }
 
-export async function packScene(scene: CityScene, engine: Engine, { board, units, grid, doors, lamps, places }: FoundryWish): Promise<{ file: Blob; told: string }> {
+export async function packScene(scene: CityScene, engine: Engine, { board, look, units, grid, doors, lamps, places }: FoundryWish): Promise<{ file: Blob; told: string }> {
   // Another part of the same city gets another name, or its picture would take the place of this one.
   const { cols, rows, cell, pixels } = board, w = cols * cell, h = rows * cell, info = engine.info!
   const barriers = await engine.barriers(([[-1, 1], [1, 1], [1, -1], [-1, -1]] as const).map(([x, y]) => under(board, [(x * w) / 2, (y * h) / 2])))
-  const canvas = await scene.tablePicture({ at: board.at, turn: board.turn, w, h, fine: pixels / cell, day: true }), small = new OffscreenCanvas(300, 200), k = Math.max(300 / canvas.width, 200 / canvas.height)
+  const canvas = await scene.tablePicture({ at: board.at, turn: board.turn, w, h, fine: pixels / cell, look, day: true }), small = new OffscreenCanvas(300, 200), k = Math.max(300 / canvas.width, 200 / canvas.height)
   small.getContext('2d')!.drawImage(canvas, 150 - (canvas.width * k) / 2, 100 - (canvas.height * k) / 2, canvas.width * k, canvas.height * k)
   // A browser that cannot write WebP gives PNG instead.
   const [picture, thumb] = await Promise.all([canvas.convertToBlob({ type: 'image/webp', quality: 0.88 }), small.convertToBlob({ type: 'image/webp', quality: 0.8 })])

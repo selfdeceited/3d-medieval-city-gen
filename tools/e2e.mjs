@@ -37,11 +37,22 @@ const openField = async (page, field) => {
   const id = await page.locator(field).evaluate(e => { const p = e.closest('.fields[hidden]'); return p ? [...document.querySelectorAll('#brief > .fields')].indexOf(p) : -1 })
   if (id >= 0) await page.locator('#plan-rail button').nth(id).click()
 }
+/** What a saved picture is like: its size, the share of dark pixels, the colour of its rim, and how much a step of `piece` columns stands out from the ones beside it. */
+const measure = (page, png, piece = 0) => page.evaluate(async ([data, piece]) => {
+  const i = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob()), { width: w, height: h } = i, c = new OffscreenCanvas(w, h), g = c.getContext('2d', { willReadFrequently: true })
+  g.drawImage(i, 0, 0)
+  const d = g.getImageData(0, 0, w, h).data, rim = [0, 0, 0], thin = Math.round(h * 0.006), step = x => { let s = 0; for (let y = 0; y < h; y++) for (let k = 0; k < 3; k++) s += Math.abs(d[(y * w + x) * 4 + k] - d[(y * w + x - 1) * 4 + k]); return s }
+  let dark = 0, seam = 0
+  for (let a = 0; a < d.length; a += 4) if (d[a] * 0.3 + d[a + 1] * 0.59 + d[a + 2] * 0.11 < 60) dark++
+  for (let a = 0; a < thin * w * 4; a += 4) for (let k = 0; k < 3; k++) rim[k] += d[a + k] / (thin * w)
+  if (piece) for (let x = piece; x < w; x += piece) seam = Math.max(seam, step(x) / ([-3, -2, -1, 1, 2, 3].reduce((s, o) => s + step(x + o), 0) / 6))
+  return { w, h, dark: dark / (w * h), rim: rim.map(Math.round), seam }
+}, [png.toString('base64'), piece])
 async function scenario(name, run) {
   if (process.env.ONLY && !process.env.ONLY.split(',').includes(name)) return
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } }), errors = []
   page.on('pageerror', e => errors.push(e.message))
-  page.on('console', m => { if (m.type() === 'error' && !/status of 5\d\d/.test(m.text())) errors.push(m.text().slice(0, 300)) })
+  page.on('console', m => { if (m.type() === 'error' && !/status of 5\d\d/.test(m.text())) errors.push(`${m.text().slice(0, 300)} ${m.location().url.slice(0, 160)}`) })
   // Three scenarios talk to the server, each to its own page.
   let tab = ''
   page.on('request', q => { tab = /\/api\/editor\?tab=([\w-]+)/.exec(q.url())?.[1] ?? tab })
@@ -462,7 +473,7 @@ await Promise.all([
       return { name: d.suggestedFilename(), files, scene: JSON.parse(files.get(json).toString('utf8')) }
     }
     await page.fill('#table-turn', '0'); await page.press('#table-turn', 'Enter'); await page.fill('#table-cols', '40'); await page.press('#table-cols', 'Enter')
-    await page.evaluate(() => { const t = window.table, { plots } = window.engine.info, h = plots.find(p => p.role === 'house' && !p.gone); t.board = { ...t.board, at: h.centre }; t.look() })
+    await page.evaluate(() => { const t = window.table, { plots } = window.engine.info, h = plots.find(p => p.role === 'house' && !p.gone); t.board = { ...t.board, at: h.centre }; t.place() })
     const made = await pack(), { scene } = made, image = made.files.get(scene.background.src)
     check('a scene for Foundry with its pictures', made.name.endsWith('40x30.foundry.zip') && made.files.size === 4 && image?.toString('latin1', 8, 12) === 'WEBP' && made.files.has(scene.thumb) && [scene.width, scene.height, scene.grid.size, scene.grid.distance].join() === '2800,2100,70,5', `${[...made.files.keys()]}`)
     const middle = scene.walls.filter(w => Math.hypot((w.c[0] + w.c[2]) / 2 - 1400, (w.c[1] + w.c[3]) / 2 - 1050) < 1000), doors = scene.walls.filter(w => w.door)
@@ -472,6 +483,19 @@ await Promise.all([
     await page.selectOption('#table-units', 'm')
     const bare = (await pack()).scene
     check('doors, lamps and pins can stay out, and metres can stay', bare.walls.length > 0 && !bare.walls.some(w => w.door && !w.ds) && !bare.lights.length && !bare.notes.length && bare.grid.distance === 1.5 && bare.grid.units === 'm')
+    // The same map drawn by hand; it is made of pieces, and they must not show.
+    await page.fill('#table-cell', '3'); await page.press('#table-cell', 'Enter')
+    await page.selectOption('#table-grade', 'paper'); await page.fill('#table-lines', '0')
+    const paint = await measure(page, Buffer.from((await shot('board-paint.png')).data, 'base64'))
+    await page.fill('#table-lines', '1')
+    await page.waitForTimeout(400)
+    await page.screenshot({ path: `${out}/table-paper.png` })
+    const late = Date.now()
+    const sheet = await shot('board-paper.png'), took = Date.now() - late, seen3 = await measure(page, Buffer.from(sheet.data, 'base64'), 960)
+    check('a map on paper has ink and a brown rim', sheet.size.join() === '2800,2100' && seen3.dark > paint.dark + 0.005 && seen3.rim[0] > seen3.rim[2] + 40, `${paint.dark.toFixed(3)} / ${seen3.dark.toFixed(3)}, ${seen3.rim}, ${took} ms`)
+    check('no seams between the pieces', seen3.seam < 1.6, seen3.seam.toFixed(2))
+    const drawn = (await pack()).files, kept = await page.evaluate(() => localStorage.getItem('city-upscale-3d map look'))
+    check('the scene for Foundry takes the filter too, and it is remembered', [...drawn.keys()].some(n => n.endsWith('.webp')) && JSON.parse(kept).grade === 'paper' && await page.evaluate(() => window.scene.effects.grade === 'natural'))
     await page.fill('#table-cols', '300'); await page.press('#table-cols', 'Enter')
     check('a picture that is too large is refused', await page.isDisabled('#table-shot') && await page.isDisabled('#table-foundry'))
     await page.locator('#view').focus()
@@ -574,7 +598,24 @@ await Promise.all([
     await page.click('#photo')
     await page.waitForTimeout(200)
     check('works in a window', !await full() && !await page.isVisible('#panel') && await page.isVisible('#leave-photo'))
+    // The pen: dark pixels along the edges of things, in the picture that is saved.
+    const wake = async () => { await page.mouse.move(690, 300); await page.mouse.move(700, 310); await page.waitForTimeout(600) }
+    const picture = async file => { await wake(); const [d] = await Promise.all([page.waitForEvent('download'), page.click('#photo-shot')]); await d.saveAs(`${out}/${file}`); return measure(page, await readFile(`${out}/${file}`)) }
+    await page.evaluate(() => { window.scene.overview(false) })
+    const bare = await picture('photo-plain.png')
+    await wake(); await page.selectOption('#photo-grade', 'paper'); await page.fill('#photo-lines', '0')
+    const faint = await picture('photo-paint.png')
+    await wake(); await page.fill('#photo-lines', '1.5')
+    const strong = await picture('photo-paper.png')
+    check('a photo is a large picture without the tools', bare.w >= 3840 && Math.abs(bare.w / bare.h - 1600 / 900) < 0.01, `${bare.w}×${bare.h}`)
+    check('the paper filter draws dark edges, as strong as is asked', strong.dark > faint.dark + 0.03, [faint, strong].map(v => v.dark.toFixed(3)).join(' / '))
+    check('an old sheet has a brown rim', strong.rim[0] > strong.rim[2] + 40, `${strong.rim}`)
+    await wake(); await page.uncheck('#photo-worn')
+    const clean = await picture('photo-new.png')
+    check('and a new one has none', clean.rim[0] - clean.rim[2] < strong.rim[0] - strong.rim[2] - 25, `${clean.rim}`)
+    await page.screenshot({ path: `${out}/photo-filter.png` })
     await page.keyboard.press('Escape')
+    check('the panel shows the same filter', await page.evaluate(() => { const s = [...document.querySelectorAll('#graphics select')].find(e => [...e.options].some(o => o.value === 'paper')); return s.value === 'paper' && !document.querySelector('#graphics input[type=range]').closest('label').hidden && document.querySelector('#graphics input[type=range]').value === '1.5' }))
     check('Esc ends it there too', await page.isVisible('#panel'))
     if (!base.includes(':5173')) return
     const heard = await page.evaluate(async () => {

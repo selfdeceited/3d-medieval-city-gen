@@ -1,8 +1,11 @@
 import { CHOICES, type Weather } from '../core/options.ts'
 import { MOST_SHOTS, type Shot } from '../core/project.ts'
 import { el } from './form.ts'
+import type { Look } from './graphics.ts'
+import { lookTools } from './LookTools.tsx'
 import { Music } from './music.ts'
 import type { CityScene } from './scene.ts'
+import type { Store } from './ui/store.ts'
 import type { Walk } from './walk.ts'
 
 /** Without a move of the mouse the controls leave the picture after this many milliseconds. */
@@ -17,6 +20,9 @@ export interface PhotoSource {
   weather: () => Weather
   setWeather: (w: Weather) => void
   changed: (on: boolean) => void
+  look: Store<Look>
+  save: (picture: Blob, end: string) => void
+  warn: (text: string) => void
 }
 
 /** Nothing but the city on the whole screen, with a camera that can be nailed to its place. */
@@ -25,6 +31,7 @@ export class Photo {
   private readonly dock: HTMLElement
   private readonly music = new Music()
   private readonly weather = el('select', {}, ...CHOICES.weather.map(([value, text]) => el('option', { value }, text)))
+  private readonly take = el('button', { type: 'button', id: 'photo-shot', className: 'primary', title: 'Картинка PNG без кнопок, не меньше 3840 пикселей по длинной стороне' }, 'Сохранить снимок')
   private readonly save = el('button', { type: 'button', id: 'keep-shot' }, 'Сохранить точку')
   private readonly hold = el('button', { type: 'button', id: 'fix-camera' })
   private readonly list = el('span', { id: 'shots', role: 'group', ariaLabel: 'Точки съёмки' })
@@ -44,8 +51,9 @@ export class Photo {
     this.source = source
     this.dock = root.closest<HTMLElement>('.dock')!
     const leave = el('button', { type: 'button', id: 'leave-photo', title: 'Клавиша Esc' }, 'Выйти')
-    root.append(el('label', { className: 'sky' }, el('span', {}, 'Погода'), this.weather), this.hold, this.save, this.list, this.drop, this.sound, leave)
+    root.append(el('label', { className: 'sky' }, el('span', {}, 'Погода'), this.weather), lookTools(source.look, 'photo'), this.take, this.hold, this.save, this.list, this.drop, this.sound, leave)
     this.weather.onchange = () => source.setWeather(this.weather.value as Weather)
+    this.take.onclick = () => void this.picture()
     this.save.onclick = () => { this.shots = [...this.shots, this.here()]; this.current = this.shots.length - 1; this.fix(true); this.list.querySelectorAll('button')[this.current]?.focus() }
     this.hold.onclick = () => { this.fix(!source.scene.fixed) }
     this.drop.onclick = () => { this.shots = this.shots.filter((_, i) => i !== this.current); this.current = -1; this.show(); this.hold.focus() }
@@ -110,6 +118,12 @@ export class Photo {
     // A point at eye level may have put the user on the street; the overview returns.
     if (walk.active && !this.onFoot) walk.stop()
     this.source.changed(false)
+  }
+
+  private async picture(): Promise<void> {
+    const { scene, save, warn } = this.source
+    this.take.disabled = true
+    try { save(await scene.photograph(), 'png') } catch { warn('Снимок не получился: видеокарте не хватило памяти. Закройте лишние вкладки и попробуйте ещё раз.') } finally { this.take.disabled = false }
   }
 
   /** Heights are kept above the ground, so a point follows the land when the relief changes. */

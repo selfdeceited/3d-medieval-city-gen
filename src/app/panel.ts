@@ -7,7 +7,7 @@ import { degreeTitle } from '../core/fantasy.ts'
 import { GROUP_TITLES, KINDS, type Kind, type KindGroup } from '../core/trades.ts'
 import { thingPanel, type ThingActions } from './thingPanel.ts'
 import type { ThingKind } from '../core/things.ts'
-import { GRADES, LEVELS, levelOf, type Graphics } from './graphics.ts'
+import { drawn, GRADES, LEVELS, levelOf, type Graphics, type Look } from './graphics.ts'
 import { planHills } from '../core/land.ts'
 import { ICONS, Rail, svg } from './rail.ts'
 import { el, factor, Form, metres, percent, plural, share, type Control } from './form.ts'
@@ -134,6 +134,8 @@ export interface Panel {
   /** Number of buildings of each kind in the city now. */
   count: (kinds: ReadonlyMap<Kind, number>, things: ReadonlyMap<ThingKind, number>) => void
   edits: (e: Edits) => void
+  /** Another filter was chosen in the photo mode. */
+  look: (l: Look) => void
   /** Sets one option from outside the panel. */
   set: (path: string, value: unknown) => void
 }
@@ -176,14 +178,15 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
   // Belongs to this computer, so it has a form of its own and is not reset with the city.
   let graphics = firstGraphics
   const look = new Form({ get: path => graphics[path as keyof Graphics], set: (path, value) => { graphics = { ...graphics, [path]: value }; showGraphics(); setGraphics(graphics) } })
-  const levels = LEVELS.map(l => el('button', { type: 'button', onclick: () => { graphics = { ...l.graphics, grade: graphics.grade }; showGraphics(); setGraphics(graphics) } }, l.title)), levelHint = el('p', { className: 'note' })
-  const showGraphics = () => { const now = levelOf(graphics); levels.forEach((b, i) => b.setAttribute('aria-pressed', String(LEVELS[i] === now))); levelHint.textContent = now?.hint ?? 'Свой набор эффектов'; look.refresh() }
+  const levels = LEVELS.map(l => el('button', { type: 'button', onclick: () => { graphics = { ...graphics, ...l.graphics }; showGraphics(); setGraphics(graphics) } }, l.title)), levelHint = el('p', { className: 'note' })
+  const showGraphics = () => { const now = levelOf(graphics); levels.forEach((b, i) => b.setAttribute('aria-pressed', String(LEVELS[i] === now))); levelHint.textContent = now?.hint ?? 'Свой набор эффектов'; look.refresh(); penRows.forEach(r => { r.hidden = !drawn(graphics.grade) }) }
   const graphicsRows = ([
     { kind: 'check', path: 'motion', label: 'Движение: вода, ветер, осадки' }, { kind: 'check', path: 'clouds', label: 'Облака и их тени' },
     { kind: 'check', path: 'corners', label: 'Мягкие тени в углах' }, { kind: 'check', path: 'glow', label: 'Сияние и лучи солнца' }, { kind: 'check', path: 'mirror', label: 'Город отражается в воде' },
     { kind: 'few', path: 'shadows', label: 'Чёткость теней', items: [['2048', 'Низкая', 'coarse'], ['4096', 'Средняя', 'middle'], ['8192', 'Высокая', 'fine']] }, { kind: 'check', path: 'sharp', label: 'Полная чёткость экрана' },
-    { kind: 'choice', path: 'grade', label: 'Цвет картинки', items: GRADES },
+    { kind: 'choice', path: 'grade', label: 'Фильтр картинки', items: GRADES },
   ] as Control[]).map(c => look.control(c))
+  const penRows = ([{ kind: 'slider', path: 'lines', label: 'Контур', step: 0.05, range: [0, 1.5], show: percent }, { kind: 'check', path: 'worn', label: 'Старые края листа' }] as Control[]).map(c => look.control(c))
   const extra: Record<string, () => (Node | string)[]> = {
     roads: () => [stairs],
     walls: () => [draws, chains],
@@ -207,7 +210,7 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
     ['streets', 'Улицы', 'street', [group('Дороги'), group('Предметы'), ['Свои модели', [act.own], 'own']]],
     ['nature', 'Природа', 'tree', [group('Рельеф'), group('Вода'), group('Зелень')]],
     ['sky', 'Небо', 'sky', [group('Погода'), group('Ночь')]],
-    ['graphics', 'Графика', 'screen', [['Графика', [el('div', { className: 'presets', role: 'group', ariaLabel: 'Качество графики' }, ...levels), levelHint, ...graphicsRows, el('p', { className: 'note' }, 'Хранится на этом компьютере, а не в файле города.')], 'graphics']]],
+    ['graphics', 'Графика', 'screen', [['Графика', [el('div', { className: 'presets', role: 'group', ariaLabel: 'Качество графики' }, ...levels), levelHint, ...graphicsRows, ...penRows, el('p', { className: 'note' }, 'Хранится на этом компьютере, а не в файле города.')], 'graphics']]],
   ] as [string, string, keyof typeof ICONS, Part[]][]).map(([id, name, icon, parts]) => {
     const shown = parts.map(([title, nodes, key]) => { const e = el('div', { className: 'part' }, ...nodes); e.dataset.part = title; if (key) e.id = key; return e })
     const chips = parts.map(([title], i) => el('button', { type: 'button', onclick: () => pick(i) }, title)), body = el('div', { className: 'page-body' }, ...shown)
@@ -223,6 +226,7 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
   return {
     plan: href => { if (href) { toPlan.href = href; byPlan.append(toPlan) } else toPlan.remove() },
     city: info => { ({ citadel, planned, radius } = info); wet = { sea: info.sea, wet: info.wet, flow: !!info.flow }; stairs.hidden = !info.lanes; draws.hidden = !info.watch.bridges; chains.hidden = !info.watch.chains; showLand(); showWater() },
+    look: l => { if ((Object.keys(l) as (keyof Look)[]).every(k => graphics[k] === l[k])) return; graphics = { ...graphics, ...l }; showGraphics(); setGraphics(graphics) },
     set: (path, value) => { writeOption(options, path, value); form.refresh(); emit() },
     show: o => { options = structuredClone(o); preset = presetOf(o) ?? preset; refresh() },
     count: (kinds, placed) => {

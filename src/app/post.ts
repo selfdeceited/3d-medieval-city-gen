@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { GRADES, type Graphics } from './graphics.ts'
+import { drawn, GRADES, type Graphics, type Look } from './graphics.ts'
+import { paperShader } from './paper.ts'
 
 const VERTEX = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }'
 const LEVELS = 6
@@ -46,7 +47,7 @@ void main() {
   gl_FragColor = vec4(sum / 24.0 * sun.z, 1.0);
 }`
 const FINISH = /* glsl */ `
-varying vec2 vUv; uniform sampler2D source, corners, glow, beams; uniform vec2 texel; uniform float cornersOn, glowOn, exposure, fogged; uniform int grade;
+varying vec2 vUv; uniform sampler2D source, corners, glow, beams; uniform vec2 texel; uniform vec4 page; uniform float cornersOn, glowOn, exposure, fogged; uniform int grade;
 ${DEPTH}
 void main() {
   vec3 c = texture2D(source, vUv).rgb;
@@ -66,8 +67,7 @@ void main() {
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   if (grade == 1) c *= vec3(1.07, 1.0, 0.86);
   if (grade == 2) c = mix(vec3(l), c, 0.88) * vec3(0.9, 1.0, 1.12);
-  if (grade == 3) { c = mix(vec3(l), c, 1.08); c = mix(c * vec3(0.84, 1.0, 1.12), c * vec3(1.1, 1.0, 0.88), smoothstep(0.02, 0.45, l)); c = mix(c, c * c * (3.0 - 2.0 * c), 0.35); c *= 1.0 - 0.3 * pow(length(vUv - 0.5) * 1.35, 3.0); }
-  if (grade == 4) c = mix(vec3(0.02, 0.012, 0.006), vec3(0.93, 0.84, 0.66), pow(clamp(l * 1.1, 0.0, 1.0), 0.85));
+  if (grade == 3) { c = mix(vec3(l), c, 1.08); c = mix(c * vec3(0.84, 1.0, 1.12), c * vec3(1.1, 1.0, 0.88), smoothstep(0.02, 0.45, l)); c = mix(c, c * c * (3.0 - 2.0 * c), 0.35); c *= 1.0 - 0.3 * pow(length((gl_FragCoord.xy + page.xy) / page.zw - 0.5) * 1.35, 3.0); }
   c = clamp(c, 0.0, 1.0);
   c = mix(c * 12.92, 1.055 * pow(c, vec3(0.41666)) - 0.055, step(0.0031308, c));
   gl_FragColor = vec4(c + (fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584)))) - 0.5) / 255.0, 1.0);
@@ -75,7 +75,10 @@ void main() {
 
 const float = (w: number, h: number, more: THREE.RenderTargetOptions = {}) => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, ...more })
 
-/** Finishing touches on the whole picture: shade in corners, shine, sunbeams and colour. */
+/** A sheet the picture lies on, in pixels: where the first pixel of this piece is, the size of the whole and the width of the pen. */
+export interface Sheet { x: number; y: number; w: number; h: number; line: number }
+
+/** Finishing touches on the whole picture: shade in corners, shine, sunbeams, colour and the pen of a draughtsman. */
 export class Post {
   private readonly renderer: THREE.WebGLRenderer
   private readonly screen = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)))
@@ -83,11 +86,13 @@ export class Post {
   private readonly scene = new THREE.Scene()
   private picture: THREE.WebGLRenderTarget | null = null
   private targets: { corners: THREE.WebGLRenderTarget; beams: THREE.WebGLRenderTarget; glow: THREE.WebGLRenderTarget[] } | null = null
-  private readonly passes = Object.fromEntries(Object.entries({ corners: CORNERS, down: DOWN, up: UP, beams: BEAMS, finish: FINISH }).map(([k, fragmentShader]) => [k, new THREE.ShaderMaterial({
+  /** The finished picture, before it is drawn by hand. */
+  private clean: THREE.WebGLRenderTarget | null = null
+  private readonly passes = Object.fromEntries(Object.entries({ corners: CORNERS, down: DOWN, up: UP, beams: BEAMS, finish: FINISH, paper: paperShader(DEPTH) }).map(([k, fragmentShader]) => [k, new THREE.ShaderMaterial({
     vertexShader: VERTEX, fragmentShader, depthTest: false, depthWrite: false, toneMapped: false,
     ...(k === 'up' ? { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor } : {}),
-    uniforms: Object.fromEntries(['source', 'depth', 'corners', 'glow', 'beams', 'texel', 'unproject', 'reversed', 'radius', 'zoom', 'first', 'sun', 'shape', 'cornersOn', 'glowOn', 'exposure', 'fogged', 'grade'].map(n => [n, { value: null as unknown }])),
-  })])) as unknown as Record<'corners' | 'down' | 'up' | 'beams' | 'finish', THREE.ShaderMaterial>
+    uniforms: Object.fromEntries(['source', 'depth', 'corners', 'glow', 'beams', 'texel', 'unproject', 'reversed', 'radius', 'zoom', 'first', 'sun', 'shape', 'cornersOn', 'glowOn', 'exposure', 'fogged', 'grade', 'page', 'line', 'lines', 'worn'].map(n => [n, { value: null as unknown }])),
+  })])) as unknown as Record<'corners' | 'down' | 'up' | 'beams' | 'finish' | 'paper', THREE.ShaderMaterial>
 
   constructor(renderer: THREE.WebGLRenderer) {
     this.renderer = renderer
@@ -110,7 +115,8 @@ export class Post {
     this.picture?.depthTexture?.dispose()
     this.picture?.dispose()
     if (this.targets) for (const t of [this.targets.corners, this.targets.beams, ...this.targets.glow]) t.dispose()
-    this.picture = this.targets = null
+    this.clean?.dispose()
+    this.picture = this.targets = this.clean = null
   }
 
   private run(name: keyof Post['passes'], to: THREE.WebGLRenderTarget | null, values: Record<string, unknown>): void {
@@ -128,7 +134,17 @@ export class Post {
     return this.picture!
   }
 
-  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, g: Graphics, { radius, fog, sun }: { radius: number; fog: number; sun: { way: THREE.Vector3; power: number } }): void {
+  /** Colour and pen for a picture that is ready in `from`, which keeps its depth. Without `to` it goes to the screen. */
+  finish(from: THREE.WebGLRenderTarget, camera: THREE.Camera, look: Look, fog: number, sheet: Sheet, to: THREE.WebGLRenderTarget | null = null, more: Record<string, unknown> = { cornersOn: 0, glowOn: 0 }): void {
+    const { width, height } = from, pen = drawn(look.grade), grade = GRADES.findIndex(([k]) => k === look.grade)
+    const all = { depth: from.depthTexture, unproject: camera.projectionMatrixInverse, reversed: this.renderer.capabilities.reversedDepthBuffer ? 1 : 0, texel: new THREE.Vector2(1 / width, 1 / height), fogged: fog, grade, page: new THREE.Vector4(sheet.x, sheet.y, sheet.w, sheet.h) }
+    if (pen && (this.clean?.width !== width || this.clean.height !== height)) { this.clean?.dispose(); this.clean = new THREE.WebGLRenderTarget(width, height, { depthBuffer: false }) }
+    this.run('finish', pen ? this.clean : to, { ...all, source: from.texture, exposure: this.renderer.toneMappingExposure, ...more })
+    if (pen) this.run('paper', to, { ...all, source: this.clean!.texture, line: sheet.line, lines: look.lines, worn: look.worn ? 1 : 0 })
+  }
+
+  /** `sheet` is the part of the screen that will be a picture; without it the whole screen is. */
+  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera | THREE.OrthographicCamera, g: Graphics, { radius, fog, sun, sheet }: { radius: number; fog: number; sun: { way: THREE.Vector3; power: number }; sheet?: Sheet }): void {
     const { renderer: r } = this, size = r.getDrawingBufferSize(new THREE.Vector2()), clear = r.autoClear
     this.fit(size.x, size.y)
     const picture = this.picture!, { corners, beams, glow } = this.targets!, texel = new THREE.Vector2(1 / size.x, 1 / size.y)
@@ -146,6 +162,6 @@ export class Post {
       const way = sun.way.clone().transformDirection(camera.matrixWorldInverse), ahead = way.z < -0.05, p = way.multiplyScalar(camera.far * 0.5).applyMatrix4(camera.projectionMatrix)
       this.run('beams', beams, { ...depth, source, sun: new THREE.Vector3(p.x / 2 + 0.5, p.y / 2 + 0.5, ahead ? sun.power * Math.max(0, 1 - Math.max(Math.abs(p.x), Math.abs(p.y)) / 1.9) : 0), shape: new THREE.Vector2(size.x / size.y, 1) })
     }
-    this.run('finish', null, { ...depth, source, corners: corners.texture, glow: glow[0]!.texture, beams: beams.texture, texel, cornersOn: g.corners ? 1 : 0, glowOn: g.glow ? 1 : 0, exposure: r.toneMappingExposure, fogged: fog, grade: GRADES.findIndex(([k]) => k === g.grade) })
+    this.finish(picture, camera, g, fog, sheet ?? { x: 0, y: 0, w: size.x, h: size.y, line: Math.max(1, size.y / 800) }, null, { corners: corners.texture, glow: glow[0]!.texture, beams: beams.texture, cornersOn: g.corners ? 1 : 0, glowOn: g.glow ? 1 : 0 })
   }
 }
