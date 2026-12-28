@@ -19,7 +19,8 @@ export interface Row { at: Pt; turn: number }
 
 /** Which fields are planted: the share of them, those near the town first. More never moves the ones there already. */
 export function plantedFields(city: City, share: number, seed: number): ReadonlySet<number> {
-  if (share <= 0 || !city.fields.length) return new Set()
+  // On a drawn map a field is a field.
+  if (share <= 0 || !city.fields.length || city.given?.drawn) return new Set()
   const far = city.fields.map(f => dist(centroid(f), city.centre)), most = Math.max(...far), least = Math.min(...far)
   const by = far.map((d, i) => ({ i, at: new Rng(seed, 87, i).next() * 0.65 + ((d - least) / Math.max(1, most - least)) * 0.35 })).sort((a, b) => a.at - b.at)
   return new Set(by.slice(0, Math.round(share * by.length)).map(o => o.i))

@@ -385,7 +385,7 @@ export class CityScene {
     this.air.set(options.weather, this.effects.clouds)
     this.sea.style(options, this.air.rain)
     this.flood()
-    this.pavement.style(options, this.info?.roadWidth ?? 8)
+    this.pavement.style(options, this.info?.roadWidth ?? 8, this.info?.cliffs === true)
     this.grass.style(this.pavement.halfWidth, this.pavement.snowFrom)
     this.dirty = true
   }

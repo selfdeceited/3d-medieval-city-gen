@@ -38,14 +38,18 @@ export const THINGS = {
   boards: spec('craft', tr('Stack of planks'), 0.6, 1.7), sawhorse: spec('craft', tr('Sawhorse with a saw'), 0.5, 0.9), pots: spec('craft', tr('Pots'), 0.5, 1), bricks: spec('craft', tr('Bricks'), 0.45, 0.7), vat: spec('craft', tr('Vat'), 0.7, 0.7, 0, { variants: 4 }), hides: spec('craft', tr('Hides on a frame'), 0.35, 1.15), cauldron: spec('craft', tr('Cauldron over a fire'), 0.7, 0.7),
 
   trough: spec('yard', tr('Water trough'), 0.38, 1.1), haystack: spec('yard', tr('Haystack'), 1, 1, 1), laundry: spec('yard', tr('Washing on a line'), 0.3, 2, 1, { variants: 3 }), block: spec('yard', tr('Chopping block with an axe'), 0.5, 0.65), coop: spec('yard', tr('Chicken coop'), 0.75, 1.1), hives: spec('yard', tr('Beehives'), 0.4, 1.2),
+  well: spec('yard', tr('Well'), 1.25, 1.25, 1),
   bed: spec('yard', tr('Garden bed'), 0.7, 1.6, 0, { flat: true, variants: 2 }), outhouse: spec('yard', tr('Privy'), 0.7, 0.7, 1), dung: spec('yard', tr('Dung heap'), 0.8, 0.9), kennel: spec('yard', tr('Kennel'), 0.55, 0.55), tub: spec('yard', tr('Tub of flowers'), 0.35, 0.35, 0, { variants: 3 }),
 
   bench: spec('street', tr('Bench'), 0.28, 0.95), table: spec('street', tr('Table with benches'), 0.95, 1), lamp: spec('street', tr('Lamp'), 0.2, 0.2, 1), signpost: spec('street', tr('Signpost'), 0.3, 0.3, 1), board: spec('street', tr('Notice board'), 0.3, 1), stall: spec('street', tr('Market stall'), 1.6, 2, 2, { variants: 5 }),
   produce: spec('street', tr('Trays of goods'), 0.5, 1.3, 0, { variants: 2 }), hitch: spec('street', tr('Hitching post'), 0.25, 1.4), pillory: spec('street', tr('Pillory'), 1.05, 1.05, 1), graves: spec('street', tr('Gravestones'), 0.9, 1.3), shrine: spec('street', tr('Wayside cross'), 0.5, 0.5, 1),
 
-  brazier: spec('guard', tr('Brazier'), 0.4, 0.4), weapons: spec('guard', tr('Weapon rack'), 0.35, 1), target: spec('guard', tr('Archery target'), 0.5, 0.6), barricade: spec('guard', tr('Chevaux-de-frise'), 0.65, 1.4, 1),
+  bunting: spec('street', tr('String of flags'), 0.2, 4, 1, { flat: true, variants: 3 }), statue: spec('street', tr('Statue of an angel'), 0.75, 0.75, 1),
+
+  brazier: spec('guard', tr('Brazier'), 0.4, 0.4), weapons: spec('guard', tr('Weapon rack'), 0.35, 1), target: spec('guard', tr('Archery target'), 0.5, 0.6), barricade: spec('guard', tr('Chevaux-de-frise'), 0.65, 1.4, 1), ballista: spec('guard', tr('Ballista'), 1.15, 1.4, 1),
 
   scarecrow: spec('country', tr('Scarecrow'), 0.4, 0.7, 1), sheaves: spec('country', tr('Sheaves'), 0.9, 1.1, 1), plough: spec('country', tr('Plough'), 0.5, 1.2), milestone: spec('country', tr('Boundary stone'), 0.3, 0.3), tent: spec('country', tr('Tent'), 1.6, 1.6, 2, { variants: 3 }), campfire: spec('country', tr('Campfire'), 0.75, 0.75),
+  horse: spec('country', tr('Horse'), 0.42, 1.2, 1, { variants: 4 }), ox: spec('country', tr('Ox'), 0.48, 1.2, 1, { variants: 3 }), sheep: spec('country', tr('Sheep'), 0.32, 0.6, 0, { variants: 2 }), pig: spec('country', tr('Pig'), 0.3, 0.65, 0, { variants: 2 }),
 
   // Of one style or tale; they take the places of ordinary things, see build/things/local.ts.
   jar: spec('south', tr('Large jar'), 0.38, 0.38, 0, { variants: 4 }), amphorae: spec('south', tr('Amphorae'), 0.8, 0.95), rugs: spec('south', tr('Carpets on a pole'), 0.3, 1.9, 1, { variants: 3 }), lowtable: spec('south', tr('Low table with cushions'), 0.9, 0.95), camel: spec('south', tr('Camel'), 0.6, 1.25, 1, { variants: 2 }),

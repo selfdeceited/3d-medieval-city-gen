@@ -5,6 +5,7 @@ import { quarryRing, type Quarry } from './quarry.ts'
 import type { Box, Pt, Ring } from './geom.ts'
 import type { HallShape } from './halls.ts'
 import type { Make } from './makes.ts'
+import type { Thing } from './things.ts'
 import type { LandPatch } from './site.ts'
 import type { Ward } from './wards.ts'
 
@@ -13,7 +14,7 @@ export type GreenKind = (typeof GREENS)[number][0]
 /** Laid out from a gate, so a road has to come to them. */
 export const GATED: ReadonlySet<GreenKind> = new Set(['tourney', 'camp'])
 
-export interface Line { pts: readonly Pt[]; width: number; /** A side lane too narrow for carts. */ foot?: boolean; /** Water dug through the town, with steep banks. */ canal?: boolean }
+export interface Line { pts: readonly Pt[]; width: number; /** A side lane too narrow for carts. */ foot?: boolean; /** Water dug through the town, with steep banks. */ canal?: boolean; /** A jetty that stands in the water with both ends. */ over?: true }
 
 export interface NamedStreet { name: string; pts: readonly Pt[]; /** A way for carts to a gate, the market or the harbour, or along a former wall. */ main: boolean; /** The user chose the name. */ own?: true }
 
@@ -56,6 +57,11 @@ export interface Given {
   makes?: Make[]
   /** The part of the land that somebody drew to the last tree and barrel: nothing comes there by chance. Its cliffs stay sharp. */
   drawn?: Ring
+  /** Things that the author put on the map, in lists of neighbours. Each is a place that the user can change. */
+  things?: Thing[][]
+  /** Drawn bushes and dead trees; `trees` holds the living ones. */
+  bushes?: Pt[]
+  snags?: Pt[]
   /** Side streets. `roads` holds the main ones. */
   lanes: Line[]
   /** What the streets are called; each as one line inside the town. */

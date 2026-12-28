@@ -46,7 +46,9 @@ Everything is at the right edge, from top to bottom:
 
 Open the `.mommap` file with the “Choose file” button in the “Another city” window, or drop it on the window. Every house, also those of quarters and roads, stands where it was drawn, with a roof of its kind: tiles, shingles, straw. Walls, palisades, gates, bridges, water, fields and trees are taken from the map too.
 
-Raised plots become terraces, with cliffs where the map has them, and stairs climb them. One unit of height is 1.5 metres; the relief slider in the land settings changes that for the whole city. After opening, the city can be edited and saved like any other.
+Raised plots become terraces, with cliffs where the map has them, and stairs climb them. One unit of height is 1.5 metres; the relief slider in the land settings changes that for the whole city. Stalls, tents, goods, carts, boats, ships, wells, cattle, bushes and flags stand where they were drawn, and ruined houses are ruins. The program adds nothing of its own to squares, jetties, shores and fields of such a map. People, birds, furniture and other small things are left out.
+
+After opening, the city can be edited and saved like any other. Click a thing to move or remove it. Any change to a ruin builds the house up again.
 
 ## Open a city from watabou's generator
 

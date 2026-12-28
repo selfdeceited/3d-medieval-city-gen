@@ -14,7 +14,7 @@ uniform float metres[${LAYERS.length}];
 uniform int kinds[4];
 uniform vec3 tints[4];
 uniform vec3 soil;
-uniform float halfWidth, kerb, wear, snowFrom, waterAt;
+uniform float halfWidth, kerb, wear, snowFrom, waterAt, banks;
 varying vec3 vPlace;
 varying vec3 vFacing;
 varying vec3 vEast, vNorth;
@@ -59,7 +59,7 @@ if (rocky > 0.0) {
   colour = mix(colour, vec3(0.25, 0.225, 0.195) * (0.5 + 0.62 * cliff.a + 0.42 * crack + 0.07 * beds), rocky);
   slopeHere = mix(slopeHere, ((cliff.rg * 255.0 - 128.0) / 127.0) * ${SLOPE} * 1.6, rocky);
   // In town such a bank is faced with rough stones.
-  float faced = rocky * town;
+  float faced = rocky * town * banks;
   if (faced > 0.0) {
     vec3 by = pow(abs(facing), vec3(6.0)), at = vPlace / metres[${RUBBLE}];
     by /= by.x + by.y + by.z;
@@ -167,7 +167,7 @@ export class Pavement {
   private readonly shared = {
     tiles: { value: null as THREE.DataArrayTexture | null }, metres: { value: layerMetres },
     kinds: { value: [0, 0, 0, 0] }, tints: { value: [0, 1, 2, 3].map(() => new THREE.Color()) }, soil: { value: new THREE.Color() },
-    halfWidth: { value: 4 }, kerb: { value: 1 }, wear: { value: 0.4 }, snowFrom: { value: 1e6 }, waterAt: { value: WATER_LEVEL },
+    halfWidth: { value: 4 }, kerb: { value: 1 }, wear: { value: 0.4 }, snowFrom: { value: 1e6 }, waterAt: { value: WATER_LEVEL }, banks: { value: 1 },
   }
   private readonly masks = { town: { zones: { value: null as THREE.Texture | null }, around: { value: null as THREE.Texture | null } }, all: { zones: { value: null as THREE.Texture | null }, around: { value: null as THREE.Texture | null } } }
 
@@ -187,8 +187,10 @@ export class Pavement {
     for (const [to, from] of [[this.masks.town, town], [this.masks.all, whole]] as const) for (const k of ['zones', 'around'] as const) { to[k].value?.dispose(); to[k].value = from[k] }
   }
 
-  style({ roads, environment, land }: StyleOptions, roadWidth: number): void {
+  /** With `cliffs` steep land in the town stays bare rock. */
+  style({ roads, environment, land }: StyleOptions, roadWidth: number, cliffs = false): void {
     const u = this.shared
+    u.banks.value = cliffs ? 0 : 1
     ;(['main', 'street', 'square', 'country'] as const).forEach((z, i) => { u.kinds.value[i] = LAYERS.indexOf(roads[z]); u.tints.value[i]!.set(roads[`${z}Colour`]) })
     u.soil.value.set(environment.roadColour).lerp(new THREE.Color('#6d5639'), 0.5)
     u.halfWidth.value = (roadWidth * roads.width) / 2

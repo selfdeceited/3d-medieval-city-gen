@@ -36,6 +36,8 @@ export interface CityInfo {
   /** Radius around `centre` that holds the built-up area. */
   radius: number
   roadWidth: number
+  /** Steep land in the town is bare rock, not a bank faced with stones. */
+  cliffs?: true
   citadel: boolean
   /** It has drawbridges, and chains across a harbour. */
   watch: { bridges: boolean; chains: boolean }

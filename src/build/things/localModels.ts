@@ -19,7 +19,7 @@ const leaves = (k: Kit, z: number, r: number, count: number, tones: readonly Rgb
 
 interface Beast { legs: number; body: number; long: number; coat: Rgb; neck: number; reach: number; head: number; width?: number }
 /** Four-legged animal that looks along +y. */
-function beast(k: Kit, b: Beast): V3 {
+export function beast(k: Kit, b: Beast): V3 {
   const { legs, body: r, long, coat, width = 1 } = b, dark = shade(coat, 0.82), z = legs + r * 0.8, h = long / 2
   k.plain(() => {
     k.bar([0, -h, z], [0, -h * 0.4, z], r * 0.72, r * width, coat, 8); k.bar([0, -h * 0.4, z], [0, h * 0.5, z], r * width, r * 0.96 * width, coat, 8, null); k.bar([0, h * 0.5, z], [0, h, z + r * 0.12], r * 0.96 * width, r * 0.62, coat, 8)

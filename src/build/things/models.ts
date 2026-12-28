@@ -3,7 +3,7 @@ import type { UsualKind } from '../../core/things.ts'
 import { CANVAS, CLOTHS, IRON, TIMBER, TIMBER_DARK } from '../environment/palette.ts'
 import { Kit } from './kit.ts'
 import { barge, carrack, cog, galley } from './ships.ts'
-import { LOCAL_MODELS } from './localModels.ts'
+import { beast, LOCAL_MODELS } from './localModels.ts'
 
 const WOOD = shade(TIMBER, 1.2), PALE: Rgb = [196, 156, 104], HAY: Rgb = [210, 176, 92], ROPE: Rgb = [198, 178, 134], STONE: Rgb = [166, 160, 148], WATER: Rgb = [84, 122, 134], SOIL: Rgb = [104, 78, 54], LEAF: Rgb = [96, 132, 62], FIRE: Rgb = [255, 158, 66]
 const FRUIT: Rgb[] = [[186, 58, 44], [222, 160, 58], [118, 150, 66], [206, 106, 50], [146, 84, 120]], HULLS: Rgb[] = [TIMBER, shade(TIMBER, 1.3), [92, 104, 108], [150, 84, 60]], FLOWERS: Rgb[] = [[198, 64, 72], [226, 180, 72], [142, 104, 176]]
@@ -176,6 +176,13 @@ const MODELS: Record<UsualKind, (k: Kit, v: number) => void> = {
   outhouse: k => { k.box(-0.55, 0.55, -0.55, 0.55, -0.15, 1.95, WOOD); const c: Rgb = [132, 102, 76], p: V3[] = [[0.78, -0.72, 1.95], [0.78, 0.72, 1.95], [-0.72, 0.72, 2.35], [-0.72, -0.72, 2.35]]; k.poly(p, c); k.poly(p.map(([x, y, z]): V3 => [x, y, z - 0.07]).reverse(), TIMBER_DARK); for (const s of [-1, 1]) k.poly(s > 0 ? [[0.55, 0.55, 1.95], [-0.55, 0.55, 1.95], [-0.55, 0.55, 2.28]] : [[-0.55, -0.55, 1.95], [0.55, -0.55, 1.95], [-0.55, -0.55, 2.28]], WOOD); k.poly([[-0.55, 0.55, 1.95], [-0.55, -0.55, 1.95], [-0.55, -0.55, 2.28], [-0.55, 0.55, 2.28]], WOOD); k.box(0.55, 0.59, -0.36, 0.36, 0.05, 1.75, shade(TIMBER, 0.9), true); k.plain(() => k.poly([[0.6, -0.09, 1.4], [0.6, 0.09, 1.4], [0.6, 0, 1.58]], [30, 26, 24])) },
   dung: k => { k.heap(0, -0.05, 0.78, 0.6, [96, 74, 50]); k.plain(() => { for (let i = 0; i < 7; i++) k.beam([Math.cos(i) * 0.5, Math.sin(i) * 0.5, 0.28], [Math.cos(i + 0.5) * 0.62, Math.sin(i + 0.5) * 0.62, 0.22], 0.04, HAY) }); k.beam([0.2, 0.75, 0], [0, 0.25, 1.35], 0.045, PALE) },
   kennel: k => { k.box(-0.42, 0.42, -0.36, 0.36, -0.05, 0.55, WOOD); k.at(0, 0, Math.PI / 2, () => k.roof(0.48, 0.5, 0.52, 0.34, [128, 74, 56])); for (const s of [1, -1]) k.poly(s > 0 ? [[0.42, -0.36, 0.55], [0.42, 0.36, 0.55], [0.42, 0, 0.82]] : [[-0.42, 0.36, 0.55], [-0.42, -0.36, 0.55], [-0.42, 0, 0.82]], WOOD); k.plain(() => k.poly([[0.43, -0.16, 0], [0.43, 0.16, 0], [0.43, 0.16, 0.35], [0.43, 0, 0.47], [0.43, -0.16, 0.35]], [36, 30, 26])) },
+  well: k => {
+    k.plain(() => { k.tube(0, 0, 1.2, -0.4, 1.2, 0.08, shade(STONE, 0.9), 10); k.tube(0, 0, 0.86, 0.08, 0.82, 0.88, STONE, 10, null); k.rim(0, 0, 0.88, 0.6, 0.9, shade(STONE, 1.1), 10); k.hollow(0, 0, 0.6, 0.42, 0.9, shade(STONE, 0.6), WATER, 10) })
+    for (const y of [-0.96, 0.96]) k.box(-0.08, 0.08, y - 0.08, y + 0.08, 0, 2.3, WOOD)
+    k.bar([0, -1.05, 1.6], [0, 1.05, 1.6], 0.1, 0.1, TIMBER_DARK, 7); k.beam([0, 1.05, 1.6], [0.28, 1.05, 1.6], 0.05, TIMBER_DARK); k.beam([0.28, 1.05, 1.6], [0.28, 1.25, 1.6], 0.05, TIMBER_DARK)
+    k.plain(() => k.beam([0, 0, 1.55], [0, 0, 1.2], 0.035, ROPE)); k.tube(0, 0, 0.13, 0.95, 0.17, 1.24, WOOD, 8, shade(WOOD, 0.6)); k.roof(0.95, 1.2, 2.2, 0.75, [142, 78, 58])
+    for (const s of [-1, 1]) k.poly(s > 0 ? [[0.8, 0.96, 2.3], [-0.8, 0.96, 2.3], [0, 0.96, 2.92]] : [[-0.8, -0.96, 2.3], [0.8, -0.96, 2.3], [0, -0.96, 2.92]], WOOD)
+  },
   tub: (k, v) => { k.tube(0, 0, 0.25, -0.05, 0.31, 0.42, WOOD, 9, null); k.plain(() => { k.tube(0, 0, 0.3, 0.12, 0.29, 0.18, IRON, 9, null); k.rim(0, 0, 0.3, 0, 0.4, SOIL, 9); for (let i = 0; i < 7; i++) { const a = i * 2.4, r = i ? 0.18 : 0; k.tube(Math.cos(a) * r, Math.sin(a) * r, 0.13, 0.38, 0.04, 0.68 + (i % 3) * 0.06, i % 2 ? LEAF : at(FLOWERS, v), 5) } }) },
 
   // ---- streets ----
@@ -206,6 +213,29 @@ const MODELS: Record<UsualKind, (k: Kit, v: number) => void> = {
   brazier: k => { k.plain(() => { for (const a of [0.5, 2.6, 4.7]) k.beam([Math.cos(a) * 0.34, Math.sin(a) * 0.34, -0.05], [Math.cos(a) * 0.12, Math.sin(a) * 0.12, 0.75], 0.05, IRON); k.tube(0, 0, 0.16, 0.7, 0.32, 0.95, IRON, 9, [70, 44, 36]) }); flames(k, 0.92, 0.2) },
   weapons: k => { for (const y of [-0.9, 0.9]) { k.beam([-0.25, y, -0.1], [-0.05, y, 1.3], 0.09, TIMBER_DARK); k.beam([0.25, y, -0.1], [-0.05, y, 1.1], 0.07, TIMBER_DARK) } for (const z of [0.45, 1.15]) k.beam([0, -0.98, z], [0, 0.98, z], 0.08); for (let i = 0; i < 5; i++) { const y = -0.72 + i * 0.32; k.beam([0.28, y, 0], [0, y, 2.15], 0.045, PALE); k.plain(() => k.bar([0, y, 2.12], [-0.05, y, 2.45], 0.06, 0.005, [186, 190, 196], 4)) } k.plain(() => { for (const [y, c] of [[-0.5, CLOTHS[1]!], [0.45, CLOTHS[0]!]] as const) { k.bar([0.12, y, 0.62], [0.17, y, 0.64], 0.3, 0.3, c, 10); k.bar([0.17, y, 0.64], [0.22, y, 0.66], 0.08, 0.05, IRON, 7) } }) },
   target: k => { for (const y of [-0.4, 0.4]) k.beam([0.1, y, 0], [-0.12, y * 0.3, 1.75], 0.07); k.beam([-0.5, 0, 0], [-0.12, 0, 1.6], 0.07); k.plain(() => { k.bar([0, 0, 1.1], [0.16, 0, 1.13], 0.55, 0.55, HAY, 12); ([[0.42, CLOTHS[0]!], [0.27, CANVAS], [0.12, CLOTHS[0]!]] as const).forEach(([r, c], i) => k.bar([0.15, 0, 1.13], [0.17 + i * 0.008, 0, 1.133], r, r, c, 12)) }); k.beam([0.12, 0.1, 1.2], [0.75, 0.16, 1.32], 0.02, PALE) },
+  bunting: (k, v) => {
+    const at_ = (y: number) => 2.9 + (y / 3.9) ** 2 * 0.75
+    for (const y of [-3.95, 3.95]) k.beam([0, y, -0.3], [0, y, 3.8], 0.1)
+    k.plain(() => { for (let i = 0; i < 10; i++) { const a = -3.9 + i * 0.78, b = a + 0.78; k.beam([0, a, at_(a)], [0, b, at_(b)], 0.03, ROPE) } })
+    k.hang(3.6, () => { for (let i = 0; i < 15; i++) { const y = -3.64 + i * 0.52, z = at_(y); k.sheet([[0, y - 0.17, z], [0, y, z - 0.46], [0, y + 0.17, z]], at([...CLOTHS, CANVAS], i + v)) } })
+  },
+  /** A winged figure with folded hands on a pedestal. */
+  statue: k => k.plain(() => {
+    const c = shade(STONE, 1.16)
+    k.box(-0.68, 0.68, -0.68, 0.68, -0.3, 0.3, shade(STONE, 0.92)); k.box(-0.5, 0.5, -0.5, 0.5, 0.3, 1.25, STONE); k.box(-0.6, 0.6, -0.6, 0.6, 1.25, 1.42, c, true)
+    k.tube(0, 0, 0.36, 1.42, 0.2, 2.5, c, 9, null); k.tube(0, 0, 0.2, 2.5, 0.26, 3, c, 9, null); k.tube(0, 0, 0.26, 3, 0.09, 3.15, c, 9); k.tube(0, 0, 0.1, 3.12, 0.15, 3.3, c, 8, null); k.tube(0, 0, 0.15, 3.3, 0.06, 3.46, c, 8)
+    for (const s of [-1, 1]) {
+      k.bar([0, s * 0.27, 2.95], [0.26, s * 0.24, 2.6], 0.08, 0.07, c, 6); k.bar([0.26, s * 0.24, 2.6], [0.34, s * 0.02, 2.82], 0.07, 0.05, c, 6)
+      const w: V3[] = [[-0.16, s * 0.08, 3], [-0.34, s * 0.55, 3.7], [-0.4, s * 0.82, 3.55], [-0.38, s * 0.72, 2.7], [-0.26, s * 0.4, 1.95], [-0.18, s * 0.1, 2.3]]
+      k.poly(w, c); k.poly(w.slice().reverse(), shade(c, 0.9))
+    }
+  }),
+  ballista: k => {
+    for (const s of [-1, 1]) { k.beam([-0.5 * s, -0.9, 0], [0, 0, 0.95], 0.13, WOOD); k.beam([0.5 * s, 0.75, 0], [0, 0.1, 0.95], 0.13, WOOD) }
+    k.box(-0.13, 0.13, -1.3, 1.2, 0.95, 1.13, WOOD, true); k.box(-0.42, 0.42, 0.68, 0.9, 0.9, 1.42, TIMBER_DARK, true)
+    for (const s of [-1, 1]) { k.bar([s * 0.36, 0.8, 1.2], [s * 1.08, 0.42, 1.2], 0.07, 0.04, WOOD, 6); k.plain(() => { k.bar([s * 0.36, 0.8, 0.98], [s * 0.36, 0.8, 1.4], 0.1, 0.1, ROPE, 7); k.beam([s * 1.08, 0.42, 1.2], [0, -0.75, 1.2], 0.025, ROPE) }) }
+    k.bar([0, -0.75, 1.2], [0, 1.15, 1.2], 0.035, 0.035, PALE, 6); k.plain(() => k.bar([0, 1.1, 1.2], [0, 1.36, 1.2], 0.08, 0.005, IRON, 5)); k.at(0, -1.05, Math.PI / 2, () => { for (const s of [-0.24, 0.24]) k.wheel(0, s, 0.22, 1.04, 0.05) })
+  },
   barricade: k => { k.bar([0, -1.35, 0.55], [0, 1.35, 0.55], 0.1, 0.1, TIMBER, 7); for (let i = 0; i < 7; i++) { const y = -1.15 + i * 0.38, s = i % 2 ? 1 : -1; k.bar([-0.6 * s, y, 0], [0, y, 0.55], 0.055, 0.055, WOOD, 5); k.bar([0, y, 0.55], [0.6 * s, y, 1.1], 0.055, 0.005, WOOD, 5) } },
 
   // ---- country ----
@@ -218,6 +248,22 @@ const MODELS: Record<UsualKind, (k: Kit, v: number) => void> = {
     for (const x of [-l, l]) k.beam([x, 0, -0.1], [x, 0, h + 0.12], 0.08); k.beam([-l, 0, h], [l, 0, h], 0.07)
     for (const s of [-1, 1]) { k.sheet([[-l, s * w, 0], [l, s * w, 0], [l, 0, h], [-l, 0, h]], c); k.sheet([[l, s * w, 0], [l, s * 0.42, 0], [l, 0, h]], shade(c, 1.05)); k.plain(() => { for (const x of [-l, l]) k.beam([x, s * w * 0.9, 0.2], [x * 1.08, s * (w + 0.25), 0], 0.03, ROPE) }) }
     k.sheet([[-l, -w, 0], [-l, w, 0], [-l, 0, h]], shade(c, 0.95)); k.plain(() => k.poly([[-l + 0.2, -0.8, 0.02], [l - 0.9, -0.8, 0.02], [l - 0.9, 0.8, 0.02], [-l + 0.2, 0.8, 0.02]], [120, 92, 66]))
+  },
+  horse: (k, v) => {
+    const c = at([[122, 82, 54], [84, 62, 48], [176, 158, 134], [148, 104, 66]] as Rgb[], v), top = beast(k, { legs: 0.82, body: 0.32, long: 1.5, coat: c, neck: 0.62, reach: 0.3, head: 0.4 }), mane = shade(c, 0.5)
+    k.plain(() => { k.bar([0, 0.62, 1.28], [0, top[1] - 0.12, top[2] + 0.1], 0.1, 0.07, mane, 5); k.bar([0, -0.76, 1.2], [0, -0.98, 0.55], 0.08, 0.04, mane, 6) })
+  },
+  ox: (k, v) => {
+    const c = at([[148, 104, 72], [206, 186, 158], [92, 74, 62]] as Rgb[], v), top = beast(k, { legs: 0.6, body: 0.42, long: 1.6, coat: c, neck: 0.18, reach: 0.18, head: 0.42 })
+    k.plain(() => { for (const s of [-1, 1]) { k.bar([s * 0.1, top[1] - 0.02, top[2] + 0.1], [s * 0.36, top[1], top[2] + 0.18], 0.045, 0.035, CANVAS, 5); k.bar([s * 0.36, top[1], top[2] + 0.18], [s * 0.42, top[1] + 0.05, top[2] + 0.38], 0.035, 0.008, CANVAS, 5) } })
+  },
+  sheep: (k, v) => {
+    const c: Rgb = v ? [96, 84, 76] : [228, 220, 204]
+    beast(k, { legs: 0.3, body: 0.27, long: 0.72, coat: c, neck: 0.16, reach: 0.12, head: 0.2, width: 1.15 })
+  },
+  pig: (k, v) => {
+    const c: Rgb = v ? [120, 96, 84] : [218, 164, 148], top = beast(k, { legs: 0.2, body: 0.24, long: 0.92, coat: c, neck: 0.02, reach: 0.04, head: 0.26 })
+    k.plain(() => k.bar([0, top[1] + 0.2, top[2] - 0.08], [0, top[1] + 0.32, top[2] - 0.12], 0.07, 0.08, shade(c, 0.9), 7))
   },
   campfire: k => { k.plain(() => { for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.2832; k.tube(Math.cos(a) * 0.55, Math.sin(a) * 0.55, 0.15, -0.05, 0.08, 0.16, shade(STONE, 0.75 + (i % 3) * 0.1), 5) } }); for (const a of [0.2, 1.3, 2.3]) k.bar([-Math.cos(a) * 0.38, -Math.sin(a) * 0.38, 0.05], [Math.cos(a) * 0.3, Math.sin(a) * 0.3, 0.2], 0.07, 0.06, [66, 50, 40], 5); flames(k, 0.08, 0.2) },
 }

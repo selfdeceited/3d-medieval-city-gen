@@ -770,6 +770,15 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 583. **Islands.** The sea of a drawing is one outline over which paving is laid. Paving, walls and houses in the sea get dry land with a margin of 4–5 metres. The sea goes on behind the frame only if it ends within 45 metres of it.
 584. **Thatch and shingles of one house have a colour of their own**, also when the user picks them in a tiled town. Before, such a roof was thatch in the colour of tiles.
 585. **Trees of a drawing stand where they are drawn**, on the edge of a road too; only a house, a wall or water takes their place. No others are added inside the drawing.
+586. **Things of a drawn map are places of their own**, `x1000` and on, one for every square of 60 metres. So the user can move and remove them with the tools that already exist, and a file keeps only what was changed.
+587. **What is left out**: people, birds, furniture, dishes, carpets, single beams, scaffolds, loose stones, everything under a roof. There are no models for these, or they are too small to be seen.
+588. **Names in the file say little**, so a kind of crate with a certain letter is always crates, another barrels or sacks. Carts whose name ends in two letters are without an animal; this is a guess.
+589. **One treadwheel crane, hoists around it.** Drawn cranes are small and stand in groups, ours is a building of 6 metres; within 45 metres of one the others are light hoists.
+590. **Our ships keep their size.** Drawn ones have a scale of their own; the nearest of our models is taken: boat 6, sailing boat 8, cog 23, carrack 37 metres.
+591. **A ruin is a house until it is changed.** Any change of the user builds it up again, so no separate switch is needed.
+592. **Cliffs of a drawn map are bare rock.** In our own towns a steep bank between houses is faced with stones, but the author of a drawing asked for a cliff.
+593. **No orchards on drawn fields.** The share of orchards in the settings does not touch them.
+594. **Bent jetties are cut into straight parts.** The sea end of one is the shore end of the next, and a part wholly over the water has no slope.
 
 ## Measurements of the base version
 

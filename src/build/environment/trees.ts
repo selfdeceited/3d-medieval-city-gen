@@ -90,6 +90,9 @@ export function plantTrees(city: City, ground: Ground, o: StyleOptions, obstacle
 
   city.trees.forEach((at, i) => { const r = new Rng(o.seed, 71, i); plant(town, leafy(r, 0.15), at, r.range(4.5, 8), 'park') })
 
+  city.given?.bushes?.forEach((at, i) => plant(town, 'bush', at, new Rng(o.seed, 72, i).range(1.3, 2.2), 'park'))
+  city.given?.snags?.forEach((at, i) => plant(town, 'bare', at, new Rng(o.seed, 73, i).range(3.8, 6), 'park'))
+
   // Fruit trees of the monasteries: a number of their own, on places that nothing else takes.
   for (const h of city.given?.built ?? []) if (h.form === 'abbey') { const a = abbeyOf(h.ring, h.seed), r = new Rng(o.seed, 86, h.seed); for (const t of a.trees) { const at = a.lot.p(...t), size = r.range(3.6, 5); if (ground.contains(...at)) town.push({ kind: crop({ ring: [], vines: false, sort: new Rng(o.seed, 91, Math.round(at[0] * 10), Math.round(at[1] * 10)).next() }, o.environment.flora), at, size }) } }
 

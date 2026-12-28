@@ -2,6 +2,7 @@ import type { Building, City } from '../../core/city.ts'
 import { districtLook, wardIn, type Edits } from '../../core/edits.ts'
 import { add, bounds, closer, centroid, inWater, dist, lerp, lineDistance, outward, pointInRing, rowsOf, scale, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
 import { WATER_LEVEL, type Ground } from '../../core/ground.ts'
+import { isRuin } from '../../core/makes.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import { hash, Rng } from '../../core/random.ts'
 import { PER_METRE, type MaskBox, type StreetMask } from '../../core/streets.ts'
@@ -18,7 +19,7 @@ import { LOW } from '../result.ts'
 import { AISLE, greenKind } from '../environment/graveyard.ts'
 import { obstaclesOf, type Obstacles } from '../environment/obstacles.ts'
 import { topOf } from '../environment/quays.ts'
-import { DECK, isLanding, pierHalf, pierLine, SHELTER } from '../environment/props.ts'
+import { DECK, footOf, isLanding, pierHalf, pierLine, SHELTER } from '../environment/props.ts'
 import type { TreeBatch } from '../result.ts'
 import { localKind } from './local.ts'
 import { AT_BUILDING, AT_HOME, COUNTER, GATED, RURAL, type Zone } from './rules.ts'
@@ -37,6 +38,8 @@ const TRIES = 7
 const LIGHT = 9
 /** Least distance between two crossings with a signpost. */
 const CROSSINGS = 62
+/** Number of the first list of things that came with the map; free things of the user are under 0. */
+const DRAWN = 1000
 const angle = (d: Pt) => Math.atan2(d[1], d[0])
 
 /** Tells streets from closed yards. Nothing outside the mask is a street. */
@@ -134,7 +137,7 @@ export class ThingLayer {
     this.seed = options.seed
     this.wider = Math.max(0, (city.roadWidth * (options.roads.width - 1)) / 2)
     this.obstacles = obstaclesOf(city)
-    this.decks = city.piers.map(p => { const [land, sea] = pierLine(p, ground); return { f: new Frame(land, sub(sea, land)), length: dist(land, sea), half: pierHalf(p), z0: ground.height(...land) + 0.12 } })
+    this.decks = city.piers.map(p => { const [land, sea] = pierLine(p, ground); return { f: new Frame(land, sub(sea, land)), length: dist(land, sea), half: pierHalf(p), z0: footOf(p, land, ground) } })
     const reached = fairway(city, ground), planted = plantedFields(city, options.environment.orchards, options.seed)
     /** Ships with masts lie only where they could sail to; beyond a low bridge and far from the sea there are barges. */
     const real = (c: Candidate): Candidate => (!TALL.has(c.kind) || reached([c.x, c.y]) ? (!city.water.length && (c.kind === 'carrack' || c.kind === 'galley') ? { ...c, kind: 'cog' } : c) : { ...c, kind: c.kind === 'ship' ? 'boat' : 'barge' })
@@ -159,10 +162,16 @@ export class ThingLayer {
     const put = (place: string, t: Thing) => { out.push({ kind: t.kind, x: t.x, y: t.y, turn: t.turn, v: t.v, ...(t.up === undefined ? {} : { up: t.up }), place, z: this.level(t) }) }
     const razed = new Set(this.city.houses.filter(h => h.gone).map(h => `h${h.id}`))
     for (const [place, list] of Object.entries(edits.places)) if (!razed.has(place)) for (const t of list) { put(place, t); for (const c of circlesOf(t)) room.take(c, place) }
+    // What the author of a drawn map put there. The sliders thin it out, and a place changed by the user is taken from the changes.
+    const { things = [] } = this.city.given ?? {}
+    things.forEach((list, i) => {
+      const place = `x${DRAWN + i}`
+      if (!(place in edits.places)) list.forEach((t, k) => { if (new Rng(this.seed, 220, i, k).next() < amount * (of[t.kind as UsualKind] ?? 1)) { put(place, t); for (const c of circlesOf(t)) room.take(c, place) } })
+    })
     for (const t of trees) room.take(t, 'tree')
     const wards = new Map<number, Ward>(), wardOf = (d: number): Ward => { let w = wards.get(d); if (!w) wards.set(d, (w = options.buildings.wards ? wardIn(this.city, d, edits) : 'plain')); return w }
     const thingsIn = (d: number): number => districtLook(options, wardOf(d), edits.districts[d]).things
-    const houses = this.city.houses.filter(h => !h.gone).map(h => ({ h, ...this.house(h, kinds[h.id] ?? h.role, wardOf(h.district)) }))
+    const houses = this.city.houses.filter(h => !h.gone).map(h => ({ h, ...(isRuin(this.city.given?.makes?.[h.id]) && !edits.houses[h.id] ? { items: [], door: null } : this.house(h, kinds[h.id] ?? h.role, wardOf(h.district))) }))
     for (const { door } of houses) if (door) room.take(door, 'door')
     const fill = (place: string, items: readonly Candidate[], factor: number, degree = city) => {
       if (place in edits.places) return
@@ -183,7 +192,8 @@ export class ThingLayer {
         put(place, t)
       }
     }
-    const [near, rest] = [this.open.filter(([p]) => 'psgwet'.includes(p[0]!)), this.open.filter(([p]) => !'psgwet'.includes(p[0]!))]
+    // Squares, jetties, shores and fields of a drawn map have only what was drawn there.
+    const open = things.length ? this.open.filter(([p]) => !'psbcfk'.includes(p[0]!)) : this.open, [near, rest] = [open.filter(([p]) => 'psgwet'.includes(p[0]!)), open.filter(([p]) => !'psgwet'.includes(p[0]!))]
     for (const [place, items] of near) fill(place, items, amount)
     for (const { h, items } of houses) fill(`h${h.id}`, items, amount * thingsIn(h.district), edits.houses[h.id]?.fantasy ?? edits.districts[h.district]?.fantasy ?? city)
     for (const [place, items] of rest) fill(place, items, amount)

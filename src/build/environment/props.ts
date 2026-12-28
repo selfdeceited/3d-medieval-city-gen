@@ -71,9 +71,14 @@ export const SHELTER = { from: 6.5, to: 12, wide: 2.4 } as const
 /** Shore end first, moved inland until it touches dry ground. */
 export function pierLine(pier: Line, ground: Ground): readonly [Pt, Pt] {
   const [p, q] = [pier.pts[0]!, pier.pts.at(-1)!], [land, sea] = ground.shore(...p) >= ground.shore(...q) ? [p, q] : [q, p], back = unit(sub(land, sea))
+  // A part of a jetty that lies wholly over the water stays where it is.
+  if (pier.over) return [land, sea]
   for (let t = 0; t < 14; t += 0.5) { const k = add(land, scale(back, t)); if (ground.height(...k) > -0.12) return [k, sea] }
   return [land, sea]
 }
+
+/** Height of the shore end: on the ground, or level with the rest when it stands in the water. */
+export const footOf = (pier: Line, land: Pt, ground: Ground): number => (pier.over ? DECK : ground.height(...land) + 0.12)
 
 /** A roof on posts for those who wait for the ferry, along one side of the landing. */
 function shelter(pier: Line, ground: Ground, o: StyleOptions, sink: MeshSink): void {
@@ -92,7 +97,7 @@ function shelter(pier: Line, ground: Ground, o: StyleOptions, sink: MeshSink): v
 
 function jetty(pier: Line, ground: Ground, sink: MeshSink): void {
   const [land, sea] = pierLine(pier, ground), L = dist(land, sea), f = new Frame(land, sub(sea, land)), half = pierHalf(pier)
-  const boards = sink.get('planks', 'base', land), wood = sink.get('timber', 'base', land), small = sink.get('timber', 'detail', land), z0 = ground.height(...land) + 0.12, z1 = DECK
+  const boards = sink.get('planks', 'base', land), wood = sink.get('timber', 'base', land), small = sink.get('timber', 'detail', land), z0 = footOf(pier, land, ground), z1 = DECK
   const deck = (x: number) => z0 + (z1 - z0) * Math.min(1, x / 4), tone = shade(TIMBER, 1.3), dir = f.dir
   for (const [a, b] of [[0, 4], [4, L]] as const) {
     boards.quad(f.p(a, -half, deck(a)), f.p(b, -half, deck(b)), f.p(b, half, deck(b)), f.p(a, half, deck(a)), tone, [dir[0], dir[1], 0])

@@ -8,11 +8,14 @@ import { chromium } from 'playwright-core'
 import { readBrief } from '../src/plan/brief.ts'
 import { greenRings } from '../src/plan/greens.ts'
 import { buildPlan } from '../src/plan/plan.ts'
+import { town as drawnTown } from '../tests/kings/drawing.ts'
 
 const live = process.argv.includes('--live'), out = process.argv.slice(2).find(a => !a.startsWith('--')) ?? 'artifacts/e2e', base = process.env.APP_URL ?? 'http://127.0.0.1:5173/'
 const folder = out
 await mkdir(out, { recursive: true })
 await writeFile(`${out}/bad.json`, 'not json')
+await writeFile(`${out}/drawn_town.mommap`, drawnTown())
+await writeFile(`${out}/cut.mommap`, drawnTown().slice(0, 900))
 await writeFile(`${out}/foreign.json`, JSON.stringify({ type: 'FeatureCollection', features: [] }))
 const browser = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] })
 const failures = []
@@ -86,13 +89,15 @@ await Promise.all([
     check('a sample opens by its address', await name() === 'Lowfair')
     await page.click('#open-city')
     await page.screenshot({ path: `${out}/dialog.png` })
-    for (const [file, text] of [['bad.json', 'is not JSON'], ['foreign.json', 'not an export']]) {
+    for (const [file, text] of [['bad.json', 'is not JSON'], ['foreign.json', 'not an export'], ['cut.mommap', 'is damaged']]) {
       await page.setInputFiles('#file', `${out}/${file}`)
       await page.waitForFunction(t => document.querySelector('#dialog-error').textContent.includes(t), text)
       check(`${file} is explained, the old city stays`, await name() === 'Lowfair')
     }
     await rebuilt(() => page.setInputFiles('#file', 'tests/fixtures/haunted_field.json'))
     check('a file opens', await name() === 'Haunted Field' && !(await page.evaluate(() => document.querySelector('#city-dialog').open)))
+    await rebuilt(() => page.setInputFiles('#file', `${out}/drawn_town.mommap`))
+    check('a map of Canvas of Kings opens', await name() === 'Drawn Town')
     await page.click('#open-city'); await page.click('#watabou summary')
     await rebuilt(() => page.click('#samples button:first-child'))
     check('a sample opens', await name() === 'Blackgrove')
