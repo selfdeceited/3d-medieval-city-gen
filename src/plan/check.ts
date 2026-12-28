@@ -13,6 +13,7 @@ import { openLand } from './greens.ts'
 import { through } from './plazas.ts'
 import { nearestOn } from './spans.ts'
 import { lonely } from './canals.ts'
+import { villageFaults } from './villages.ts'
 import { hasQuay, shoreGap } from './site.ts'
 
 /** Everything that is wrong with a plan, in plain words. An empty list means a sound skeleton. */
@@ -20,7 +21,7 @@ export function faults(p: Plan): string[] {
   const out: string[] = [], { site, brief, roads } = p, { grid: g } = site, now = p.stages.at(-1) ?? []
   if (!now.length) return ['No town']
   const norm = hectares(brief.population), off = p.facts.hectares / norm
-  if (!brief.outline && (off < 0.75 || off > 1.25)) out.push(`Area ${p.facts.hectares.toFixed(0)} ha instead of ${norm.toFixed(0)}`)
+  if (!brief.outline && !brief.suburbs && (off < 0.75 || off > 1.25)) out.push(`Area ${p.facts.hectares.toFixed(0)} ha instead of ${norm.toFixed(0)}`)
   const trade = roads.filter(r => r.kind === 'trade')
   // Over a marsh a main street out to the edge of the map is a way in as well.
   const ways = trade.length + (site.bog ? roads.filter(r => r.kind === 'avenue' && [r.line[0]!, r.line.at(-1)!].some(q => Math.max(Math.abs(q[0]), Math.abs(q[1])) > site.grid.half - 60)).length : 0)
@@ -77,7 +78,7 @@ export function faults(p: Plan): string[] {
     for (const r of roads) if (r !== way && walkLine(r.line, 4).some(q => inShape(q, [p.castle!]) && edgeDistance(q, [p.castle!]) > 1)) { out.push(`Street inside the castle: ${r.kind}`); break }
     if (p.walls.some(w => edgeOf([gate.at[0] + gate.out[0] * 8, gate.at[1] + gate.out[1] * 8], w.line) < 9)) out.push('Town wall at the castle gate')
   }
-  out.push(...castleFaults(p))
+  out.push(...castleFaults(p), ...villageFaults(site, p.suburbs, p.villages, now))
   if (areaOf(common([market], site.water)) > 1) out.push('Market in the water')
   if (brief.harbour && hasQuay(site) && !p.harbours.length && !p.issues.some(i => i.what === 'harbour')) out.push('No harbour')
   if (p.harbours.some(h => !h.piers.length)) out.push('Harbour without jetties')

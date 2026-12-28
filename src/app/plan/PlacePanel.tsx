@@ -4,7 +4,7 @@ import { GREENS, type GreenKind } from '../../core/city.ts'
 import { formOf, HALL_FORMS, type HallForm } from '../../core/halls.ts'
 import { footOf, type Model } from '../../core/models.ts'
 import { WARDS, WARD_TITLES, type Ward } from '../../core/wards.ts'
-import { AVENUE, BRIDGE, CANAL, FABRIC, HALL, HILL, ISLE, MOLE, STREAM, STREET, type CastleWish } from '../../plan/brief.ts'
+import { AVENUE, BRIDGE, CANAL, FABRIC, HALL, HILL, ISLE, MOLE, STREAM, STREET, VILLAGE, type CastleWish } from '../../plan/brief.ts'
 import type { Change, PlaceKind } from '../../plan/edit.ts'
 import { library } from '../home.ts'
 import type { Shown } from '../plans.worker.ts'
@@ -28,6 +28,8 @@ const NOTES: Partial<Record<PlaceKind, string>> = {
   dock: tr('Needs a level shore 46 by 40 m and open water before it.'),
   mill: tr('Needs a gentle bank 16 m long on a river or canal wider than 7 m.'),
   quarry: tr('Needs dry free land 78 by 62 m. The way out looks downhill or towards the city.'),
+  suburb: tr('Drag the label to move the whole suburb. The city, water and other buildings are cut out of it. Its density is set by a click on its houses.'),
+  village: tr('Drag the label along a road or into the fields: a road comes to it. It stands at least 60 m away from the city.'),
   chain: tr('An end by a fort or by the head of a breakwater holds on to it, elsewhere a tower is built.'),
   mole: tr('The lighthouse stands on the end farther from the shore.'),
   isle: tr('Everything on the island moves with it.'),
@@ -92,6 +94,7 @@ function DistrictFields({ editor, id }: { editor: Editor; id: string }) {
       <Select label={tr('Character')} id="district-ward" items={[['', d.chosen ? tr('By place') : tr('By place: {0}', low(WARD_TITLES[d.ward]))], ...WARDS]} value={d.chosen ? d.ward : ''} onPick={v => set({ ward: v ? (v as Ward) : null })} />
       <Slider label={tr('District density')} id="district-density" range={[FABRIC.density[0] * 100, FABRIC.density[1] * 100]} step={5} value={Math.round((d.density ?? settled.density ?? 1) * 100)} say={(v, moved) => (moved || d.density !== null ? `${v}%` : tr('{0}%, same as the city', v))} onSettle={v => set({ density: v / 100 })} />
       <Note>{tr('An own density does not change with the general one.')}</Note>
+      {d.kind === 'suburb' && !settled.suburbs && <Button id="suburb-outline" className="justify-self-start" title={tr('All suburbs of the city get outlines, and then each can be moved, changed or removed')} onClick={() => editor.run({ do: 'add', kind: 'suburb' }, 'suburb:0')}>{tr('Give suburbs their own outlines')}</Button>}
       {d.density !== null && <Button id="as-town" className="justify-self-start" onClick={() => set({ density: null })}>{tr('Same as the city')}</Button>}
     </>
   )
@@ -117,6 +120,8 @@ function PlaceFields({ editor, place: p }: { editor: Editor; place: Place }) {
       {p.height !== undefined && <Measure label={tr('Height')} value={p.height} range={HILL.height} say={metres} onSettle={height => set({ height })} />}
       {p.radius !== undefined && <Measure label={tr('Radius')} value={p.radius} range={[kind === 'isle' ? ISLE[0] : HILL.radius[0], Math.max(p.radius, Math.min(HILL.radius[1], Math.round(view)))]} say={metres} onSettle={radius => set({ radius })} />}
       {p.width !== undefined && <Measure label={tr('Width')} value={p.width} range={WIDTHS[kind] ?? [STREAM[0], Math.max(p.width, Math.min(STREAM[1], Math.round(view * 0.5)))]} say={metres} onSettle={width => set({ width })} />}
+      {(kind === 'suburb' || kind === 'village') && <TextField label={tr('Name')} id="outer-name" value={(kind === 'suburb' ? settled.suburbs : settled.villages)?.[index]?.name ?? ''} maxLength={40} placeholder={p.name} onSettle={name => set({ name })} />}
+      {p.houses !== undefined && <Slider label={tr('Houses##village')} id="village-houses" range={VILLAGE.houses} step={1} value={p.houses} say={v => tr('about {0}', v)} onSettle={houses => set({ houses })} />}
       {kind === 'citadel' && <CastleFields place={p} wish={settled.castles![index]!} set={set} />}
       {kind === 'keep' && <Button id="castle-outline" className="justify-self-start" onClick={() => editor.run({ do: 'add', kind: 'citadel' }, 'citadel:0')}>{tr('Draw its own outline')}</Button>}
       {kind === 'hall' && <HallFields place={p} turned={settled.halls?.[index]?.turn !== undefined} set={set} />}

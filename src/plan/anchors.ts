@@ -11,7 +11,7 @@ import { APART, castleRadius, castleRoom, extents, glacis, hasQuay, marshNear, N
 import { decksOf, linkLands, type Links } from './spans.ts'
 
 /** A condition of the brief that could not be met. */
-export interface Issue { what: Pinned | NucleusKind | 'bridge' | 'isle' | 'outline' | 'avenue' | 'square' | 'hall' | 'green' | 'pond' | 'marsh' | 'wharf' | 'mole' | 'ferry' | 'embankment' | 'dock' | 'mill' | 'quarry' | 'fort' | 'chain' | 'moat'; reason: string; /** False for a wish. */ hard: boolean }
+export interface Issue { what: Pinned | NucleusKind | 'bridge' | 'isle' | 'outline' | 'avenue' | 'square' | 'hall' | 'green' | 'pond' | 'marsh' | 'wharf' | 'mole' | 'ferry' | 'embankment' | 'dock' | 'mill' | 'quarry' | 'fort' | 'chain' | 'moat' | 'suburb' | 'village'; reason: string; /** False for a wish. */ hard: boolean }
 /** A place the town grows from. */
 export interface Nucleus {
   kind: NucleusKind
@@ -277,5 +277,5 @@ function chooseNuclei(site: Site, brief: Brief, { market, castle, castles, harbo
   return out
 }
 
-const NAMES: Record<string, string> = { ...PINNED, bridge: tr('bridge'), isle: tr('island'), outline: tr('border'), avenue: tr('main street'), square: tr('square'), hall: tr('building'), green: tr('greenery'), pond: tr('pond'), marsh: tr('marsh'), wharf: tr('jetties'), quarry: tr('quarry'), mole: tr('breakwater'), ferry: tr('ferry'), embankment: tr('quay'), dock: tr('shipyard'), mill: tr('mill'), fort: tr('fort'), chain: tr('chain'), moat: tr('moat'), ...Object.fromEntries(NUCLEI.filter(([k]) => !(k in PINNED))) }
+const NAMES: Record<string, string> = { ...PINNED, bridge: tr('bridge'), isle: tr('island'), outline: tr('border'), avenue: tr('main street'), square: tr('square'), hall: tr('building'), green: tr('greenery'), pond: tr('pond'), marsh: tr('marsh'), wharf: tr('jetties'), quarry: tr('quarry'), mole: tr('breakwater'), ferry: tr('ferry'), embankment: tr('quay'), dock: tr('shipyard'), mill: tr('mill'), fort: tr('fort'), chain: tr('chain'), moat: tr('moat'), suburb: tr('suburb'), village: tr('village'), ...Object.fromEntries(NUCLEI.filter(([k]) => !(k in PINNED))) }
 export const describeIssue = (i: Issue): string => `${NAMES[i.what]![0]!.toUpperCase()}${NAMES[i.what]!.slice(1)}: ${i.reason}`

@@ -15,7 +15,7 @@ import { ownWards } from './wards.ts'
 /** What can be said about a plan without a picture. The plan page and the MCP server tell the same. */
 export interface Report {
   facts: Plan['facts'] & Fabric['facts']
-  districts: { id: string; name: string; /** Named by the user. */ named: boolean; kind: DistrictKind; hectares: number; /** Its own one, or null when it follows the town. */ density: number | null; ward: Ward; /** Set by hand and not by its place. */ chosen: boolean; /** A point well inside it. */ at: Place['at'] }[]
+  districts: { id: string; name: string; /** Named by the user. */ named: boolean; kind: DistrictKind | 'village'; hectares: number; /** Its own one, or null when it follows the town. */ density: number | null; ward: Ward; /** Set by hand and not by its place. */ chosen: boolean; /** A point well inside it. */ at: Place['at'] }[]
   nuclei: { name: string; stage: number }[]
   issues: { text: string; hard: boolean }[]
   /** The same plan with every place written down, ready to be edited. */
@@ -37,7 +37,7 @@ export function report(p: Plan, fabric: Fabric): Report {
   })
   return {
     facts: { ...p.facts, ...fabric.facts },
-    districts: p.districts.map(d => ({ id: d.id, name: d.name, named: names.has(d), kind: d.kind, hectares: d.area / 1e4, density: own.get(d) ?? null, ward: d.ward, chosen: chosen.has(d), at: heartOf(d.shape) })),
+    districts: p.districts.map(d => ({ id: d.id, name: d.name, named: names.has(d), kind: d.own === 'village' ? 'village' : d.kind, hectares: d.area / 1e4, density: own.get(d) ?? null, ward: d.ward, chosen: chosen.has(d), at: heartOf(d.shape) })),
     nuclei: p.nuclei.map((n, i) => ({ name: i ? n.name : places[0]!.name, stage: n.stage })), issues: p.issues.map(i => ({ text: describeIssue(i), hard: i.hard })), settled: settle(p), places, view, arms: townArms(p), blazon: armsInWords(townArms(p)),
   }
 }

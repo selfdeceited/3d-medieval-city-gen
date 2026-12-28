@@ -163,6 +163,8 @@ Cogs, carracks and galleys stand at the jetties, the quay and in the roadstead. 
 
 **Surroundings.** Inns and shacks of the poor stand outside the gates; away from the city are a leper house with a chapel and a quarry that you can go down into. A new city gets them by itself according to its size; the “Outside the gates” choice is in the “Fortress” section.
 
+**Suburbs and villages.** Houses before the gates come by themselves. On the plans page the “Suburb” button of the “Parts” group draws one of any shape, by points, and the panel of a suburb that came by itself turns all of them into outlines. A village takes a click in the fields: a road comes to it, and it has yards, a church and a name; the number of houses is set in its panel. A new city of 1,500 people or more gets one to three villages by itself. When a city is made from a map, the suburbs and villages of the map are traced too.
+
 **Arms.** On the “Arms” tab the coat of arms is shown large, and the “Make one up with AI” button asks Claude for a new one, with or without your wish. Each city gets its own arms already on the plan: they hang on the gates, the towers and the town hall. The field, division of the shield, figure and colours are changed in the “Arms” section or by words.
 
 **Different cathedrals and castles.** Four kinds of cathedral and four kinds of castle. The city chooses them itself, and the kind can be set in the buildings section and in the building card. Big buildings follow the style of the city.

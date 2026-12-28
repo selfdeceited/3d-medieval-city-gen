@@ -1,7 +1,7 @@
 import { dist, lineDistance, signedArea, type Pt, type Ring } from '../core/geom.ts'
 import { Rng } from '../core/random.ts'
 import { layLanes, onStreet, reserved, roomOf, streetsOf, type Block, type Lane } from './blocks.ts'
-import { densities, divide, middle } from './districts.ts'
+import { densities, divide, heartOf, middle } from './districts.ts'
 import { boxOf, halve, isWedge, left, slice } from './faces.ts'
 import { makeHouse, makeLots, placeNave, type House, type Lot } from './lots.ts'
 import { ditch } from './moats.ts'
@@ -10,6 +10,7 @@ import type { Plan } from './plan.ts'
 import { roomsOf } from './port.ts'
 import { areaOf, band, common, cut, edgeDistance, grow, join, pieces, simplify, type Shape } from './poly.ts'
 import { BUILT } from './wards.ts'
+import { villageAt } from './villages.ts'
 import { yardsIn, type Yard } from './yards.ts'
 
 /** What fills the skeleton of a town. */
@@ -31,14 +32,14 @@ const STEEP = 0.45
 
 export function weave(p: Plan): Fabric {
   const { brief } = p, usual = { density: brief.density ?? 1, houses: brief.houses ?? 1, seed: brief.seed, room: roomOf(p) }, own = densities(p), { lanes, blocks: all } = layLanes(p), { blocks, closes, naves } = parishes(p, all)
-  const roads = streetsOf(p, lanes.filter(l => l.own)), lots: Lot[] = [], houses: House[] = [...naves]
+  const roads = streetsOf(p, lanes.filter(l => l.own)), streets = streetsOf(p, lanes), lots: Lot[] = [], houses: House[] = [...naves]
   const { grid: g, height } = p.site, tilt = (r: Ring): number => { const [x, y] = middle(r), z = (u: number, v: number) => g.read(height, [x + u, y + v]); return Math.hypot(z(6, 0) - z(-6, 0), z(0, 6) - z(0, -6)) / 12 }
   for (const c of p.castles) houses.unshift({ ring: c.keep, front: -1, role: 'castle', district: '' })
   if (p.castle && !p.castles.length) houses.unshift({ ring: keepOf(p.castle), front: -1, role: 'castle', district: '' })
   for (const [k, b] of blocks.entries()) {
     // Behind the gates only the road is a street; the backs look at the fields.
     // A density set by hand is the last word; the kind of a district only shifts the usual one.
-    const by = BUILT[b.district.ward], habits = { ...usual, density: own.get(b.district) ?? usual.density * by.density, houses: usual.houses * by.houses }, near = b.district.kind === 'suburb' ? roads.filter(r => lineDistance(middle(b.ring), r.line) < 120) : null
+    const by = BUILT[b.district.ward], habits = { ...usual, density: own.get(b.district) ?? usual.density * by.density, houses: usual.houses * by.houses, ...(b.district.own === 'village' ? { density: own.get(b.district) ?? 1, room: 1.35 } : {}) }, near = b.district.kind === 'suburb' ? (b.district.own ? streets : roads).filter(r => lineDistance(middle(b.ring), r.line) < 120) : null
     for (const l of makeLots(b, habits, near ? at => onStreet(at, near) : () => true)) {
       const h = tilt(l.ring) > STEEP ? null : makeHouse(l, b, habits)
       lots.push({ ...l, house: h ? houses.length : -1, block: k })
@@ -51,7 +52,7 @@ export function weave(p: Plan): Fabric {
   const mine = blocks.map((): Lot[] => [])
   for (const l of lots) mine[l.block]!.push(l)
   const yards = blocks.flatMap((b, k) => yardsIn(brief.seed, houses, mine[k]!, b.district.kind === 'old'))
-  const plain = houses.filter(h => h.role === 'house' && !h.back && !h.hut).map(h => signedArea(h.ring)).sort((a, b) => a - b), rear = houses.filter(h => h.back), land = blocks.reduce((s, b) => s + signedArea(b.ring), 0)
+  const afar = new Set(p.districts.filter(d => d.own === 'village').map(d => d.id)), plain = houses.filter(h => h.role === 'house' && !h.back && !h.hut && !afar.has(h.district)).map(h => signedArea(h.ring)).sort((a, b) => a - b), rear = houses.filter(h => h.back), land = blocks.reduce((s, b) => s + signedArea(b.ring), 0)
   return { lanes, blocks, lots, yards, houses, closes, fields: fieldsOf(p), facts: { houses: plain.length, backs: rear.length, people: brief.population / Math.max(1, plain.length), built: (plain.reduce((a, b) => a + b, 0) + rear.reduce((a, h) => a + signedArea(h.ring), 0)) / Math.max(1, land), size: plain[plain.length >> 1] ?? 0 } }
 }
 
@@ -94,6 +95,13 @@ function parishes(p: Plan, all: readonly Block[]): { blocks: Block[]; closes: Ri
     if (wanted <= 0) break
     const free = blocks.filter(b => b.district === d && signedArea(b.ring) > 650 && naves.every(o => dist(middle(o.ring), middle(b.ring)) > 95)).sort((a, b) => dist(middle(a.ring), at) - dist(middle(b.ring), at))
     for (const b of free.slice(0, 4)) if (build(b, 'church', r.range(25, 32) * small, r.range(11, 13.5) * small)) { wanted--; break }
+  }
+  // A village and a large suburb have a church of their own.
+  for (const d of p.districts) {
+    const v = d.own === 'village' ? villageAt(p.villages, heartOf(d.shape)) : undefined
+    if (!d.own || (d.own === 'village' ? (v?.houses ?? 0) < 12 : d.area < 25_000)) continue
+    const c = v?.at ?? heartOf(d.shape), k = d.own === 'village' ? 0.72 : 0.85
+    for (const b of blocks.filter(b => b.district === d && signedArea(b.ring) > 650).sort((a, b) => edgeDistance(c, [a.ring]) - edgeDistance(c, [b.ring])).slice(0, 5)) if (build(b, 'church', 27 * k, 12 * k)) break
   }
   return { blocks, closes, naves }
 }

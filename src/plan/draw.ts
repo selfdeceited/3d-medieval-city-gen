@@ -32,8 +32,10 @@ const tint = ({ stage, kind }: District, stages: number) => (kind === 'old' && s
 
 export interface DrawOptions { /** Numbers of districts, scale bar and names. */ labels: boolean; /** Streets and houses. */ fabric?: Fabric }
 
+/** How far from the middle a shape goes, to any side of the map. */
+const reach = (s: Shape): number => Math.max(0, ...s.flat().map(q => Math.max(Math.abs(q[0]), Math.abs(q[1]))))
 /** Half of the side of the picture, in metres. */
-export const viewOf = ({ site, stages }: Plan): number => Math.min(site.grid.half - 4, Math.max(site.R * 1.95 + 60, 1.12 * Math.max(...(stages.at(-1) ?? []).flat().map(q => Math.max(Math.abs(q[0]), Math.abs(q[1]))))))
+export const viewOf = ({ site, stages, suburbs, villages }: Plan): number => Math.min(site.grid.half - 4, Math.max(site.R * 1.95 + 60, 1.12 * reach(stages.at(-1) ?? []), ...[...suburbs.filter(o => o.wish !== undefined), ...villages].map(o => 1.05 * reach(o.shape) + 30)))
 
 /** Flights of stairs in the side streets, as the scene will have them. */
 export function flightsOn(p: Plan, fabric: Fabric): Flight[] {
@@ -202,6 +204,8 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
     }
     for (const o of p.brief.bridges ?? []) if (o.name) text(add(spotOn(p.site, o.at)?.at ?? o.at, [0, -thick * 5]), o.name)
     for (const o of p.greens) if (o.name) { const dry = p.ponds.length ? cut(o.shape, grow(p.ponds.map(q => q.ring), 12)) : o.shape; text(heartOf(areaOf(dry) > 400 ? dry : o.shape), o.name, 'class="green-name"') }
+    // Below the houses; over them lies the number of the district.
+    for (const d of p.districts) if (d.own === 'village' || (d.own && p.suburbs.some(o => o.name === d.name))) named([heartOf(d.shape)[0], Math.min(...d.shape.flat().map(q => q[1])) - thick * 4], d.name)
     for (const h of p.harbours) text(add(h.at, scale(h.out, thick * 19)), tr('Harbour'))
     out.push('</g>')
     const bar = [50, 100, 200, 500, 1000].find(v => v > h * 0.28) ?? 1000, x = -h * 0.95, y = h * 0.95

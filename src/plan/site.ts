@@ -99,6 +99,15 @@ export function extents(brief: Brief): [number, number] {
   const share = (n: NucleusWish, i: number) => n.share ?? (i ? SHARE[n.kind] : 1), all = brief.nuclei ?? [], sum = all.reduce((s, n, i) => s + share(n, i), 0) || 1, off = all.slice(1).flatMap((n, i) => (n.apart ? [share(n, i + 1)] : []))
   return [Math.sqrt((sum - off.reduce((a, b) => a + b, 0)) / sum), Math.sqrt(Math.max(0, ...off) / sum)]
 }
+/** The usual half of the map: so many radii of the town, and so many metres of land around. */
+const HALF = 2.1, AROUND = 180
+/** Land for suburbs and villages that lie further out than the usual map. A draft keeps the map it was made on. */
+function roomAround(brief: Brief, town: number): number | undefined {
+  const usual = roomFor(brief), outer = brief.ground ? [] : [...(brief.suburbs ?? []).flatMap(o => o.line), ...(brief.villages ?? []).map(o => o.at)]
+  if (!outer.length) return usual
+  const need = (Math.max(...outer.map(p => Math.max(Math.abs(p[0]), Math.abs(p[1])))) + 100 - AROUND) / town
+  return need > (usual ?? HALF) ? Math.min(6, need) : usual
+}
 /** Half of the map in radii of the town when some part stands apart: the farthest place of the largest one has to fit. */
 function roomFor(brief: Brief): number | undefined {
   if (brief.roomy) return brief.roomy === true ? 3 : brief.roomy
@@ -112,7 +121,7 @@ function roomFor(brief: Brief): number | undefined {
 
 /** Every place is made in its own axes: u towards the sea or down the river, v to the left. The three parts, sea, rivers and relief, know nothing about each other. */
 export function makeSite(brief: Brief): Site {
-  const { seed } = brief, wanted = landOf(brief), town = Math.sqrt((hectares(brief.population) * 1e4) / Math.PI), R = brief.ground ?? town, roomy = roomFor(brief), grid = new Grid(R * (roomy ?? 2.1) + 180, Math.max(3.5, Math.min(18, R / 60)))
+  const { seed } = brief, wanted = landOf(brief), town = Math.sqrt((hectares(brief.population) * 1e4) / Math.PI), R = brief.ground ?? town, roomy = roomAround(brief, town), grid = new Grid(R * (roomy ?? HALF) + AROUND, Math.max(3.5, Math.min(18, R / 60)))
   const r = new Rng(seed, 1), facing = brief.facing ? sideAngle(brief.facing) : r.range(0, Math.PI * 2), c = Math.cos(facing), s = Math.sin(facing), flip = brief.hand ?? handOf(brief, wanted, facing) ?? (r.chance(0.5) ? 1 : -1), tall = Math.min(1, R / 420)
   const own = (x: number, y: number): Pt => [x * c + y * s, y * c - x * s], world = ([u, v]: Pt): Pt => [u * c - v * s, u * s + v * c]
   const n = (u: number, v: number, size: number, k: number) => noise2(u / size + 50, v / size + 50, seed * 7 + k) * 2 - 1

@@ -9,12 +9,16 @@ import { between, isMain, WIDTH, widthOf, type Road } from './roads.ts'
 import { SETBACK, type Site } from './site.ts'
 import { nearestOn } from './spans.ts'
 import type { Town } from './town.ts'
+import type { Village } from './villages.ts'
+import { townName } from '../core/townNames.ts'
 
 export type DistrictKind = 'old' | 'new' | 'planned' | 'harbour' | 'suburb'
 export interface District {
   /** Stage of growth and number in it, clockwise from the north; the same brief always gives the same ids. */
   id: string
   kind: DistrictKind
+  /** Outside the town: drawn by hand, or a village. Its blocks have lanes between them, which the houses at a road before a gate do not need. */
+  own?: 'suburb' | 'village'
   /** What people call it; the plan gives it last of all. */
   name: string
   /** The word of the street names that this name is made of. */
@@ -159,7 +163,7 @@ function apart(line: readonly Pt[], roads: readonly (readonly Pt[])[]): Pt[][] {
 }
 
 /** Cuts the town into districts along roads, walls and water. New streets divide what is too big; they are added to `roads`. */
-export function makeDistricts(site: Site, town: Town, roads: Road[], anchors: Anchors, brief: Brief, unbuilt: Shape = []): District[] {
+export function makeDistricts(site: Site, town: Town, roads: Road[], anchors: Anchors, brief: Brief, unbuilt: Shape = [], villages: readonly Village[] = []): District[] {
   const { seed, core, bridges } = brief
   const now = town.stages.at(-1) ?? [], { nuclei } = anchors, main = roads.filter(isMain).map(r => r.line)
   // The street goes on to the next wall or road, further than the old wall did.
@@ -204,7 +208,9 @@ export function makeDistricts(site: Site, town: Town, roads: Road[], anchors: An
   const out = groups.sort((a, b) => a.stage - b.stage || round(a.shape) - round(b.shape)).map((g): District => ({ id: '', name: '', ward: 'plain', kind: ports.has(g) ? 'harbour' : g.planned ? 'planned' : g.stage < town.stages.length - 1 ? 'old' : 'new', stage: g.stage, nucleus: g.nucleus, manner: g.manner, shape: g.shape, area: g.area }))
   out.forEach((d, i) => { d.id = `${d.stage + 1}-${out.slice(0, i).filter(o => o.stage === d.stage).length + 1}` })
   const lanes = join(unbuilt, ...roads.map(o => band(o.line, widthOf(o), true)))
-  town.suburbs.map(s => cut(s, lanes)).filter(s => areaOf(s) > 500).sort((a, b) => round(a) - round(b)).forEach((shape, i) => out.push({ id: `s-${i + 1}`, name: '', kind: 'suburb', ward: 'plain', stage: town.stages.length, nucleus: nucleusOf(shape), manner: 'usual', shape, area: areaOf(shape) }))
+  const outer = (all: readonly { shape: Shape; name?: string; own?: 'suburb' | 'village' }[], id: string) => all.map(o => ({ ...o, shape: cut(o.shape, lanes) })).filter(o => areaOf(o.shape) > 500).sort((a, b) => round(a.shape) - round(b.shape)).forEach(({ shape, name = '', own }, i) => out.push({ id: `${id}-${i + 1}`, name, kind: 'suburb', ...(own ? { own } : {}), ward: 'plain', stage: town.stages.length, nucleus: nucleusOf(shape), manner: 'usual', shape, area: areaOf(shape) }))
+  outer(town.suburbs.map(o => ({ shape: o.shape, ...(o.name ? { name: o.name } : {}), ...(o.wish === undefined ? {} : { own: 'suburb' as const }) })), 's')
+  outer(villages.map(v => ({ shape: v.shape, name: v.name ?? townName('plain', brief.seed * 7 + v.wish * 131 + 5), own: 'village' as const })), 'v')
   return out
 }
 

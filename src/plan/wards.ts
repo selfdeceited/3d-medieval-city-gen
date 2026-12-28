@@ -36,7 +36,7 @@ export function wardsOf({ site, brief, districts, market, castle, gates, harbour
       port: port ? 1.6 : 0,
     }
     const best = (Object.keys(score) as Ward[]).reduce((a, b) => (score[b] > score[a] ? b : a))
-    out.set(d, own.get(d) ?? (i === first && side[i]! > 0 ? 'merchant' : best))
+    out.set(d, own.get(d) ?? (d.own === 'village' ? 'plain' : i === first && side[i]! > 0 ? 'merchant' : best))
   })
   return out
 }

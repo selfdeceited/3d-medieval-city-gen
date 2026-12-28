@@ -4,11 +4,11 @@ import { divide, middle, open, stretch, toilOn, type District, type Manner } fro
 import { halve } from './faces.ts'
 import { forecourt } from './castle.ts'
 import type { Plan } from './plan.ts'
-import { areaOf, band, cut, grow, join, pieces, simplify, soften, type Shape } from './poly.ts'
+import { areaOf, band, cut, edgeDistance, grow, inShape, join, pieces, simplify, soften, type Shape } from './poly.ts'
 import { CHAIN_ROOM, discOf, roomsOf } from './port.ts'
 import { rims } from './greens.ts'
 import { ditch } from './moats.ts'
-import { widthOf } from './roads.ts'
+import { isMain, widthOf } from './roads.ts'
 import { ownWays } from './ways.ts'
 import { glacis } from './site.ts'
 
@@ -42,7 +42,7 @@ export function nearness(p: Plan): (at: Pt) => number {
 }
 
 /** Small towns have fewer people on a hectare, so their lots are wider. */
-export const roomOf = (p: Plan): number => Math.max(0.97, Math.min(1.5, ((130 * p.facts.hectares) / p.brief.population) ** 0.9))
+export const roomOf = (p: Plan): number => Math.max(0.97, Math.min(1.5, ((130 * (p.facts.hectares - p.suburbs.reduce((s, o) => s + (o.wish === undefined ? 0 : areaOf(o.shape) / 1e4), 0))) / p.brief.population) ** 0.9))
 
 const laneWidth = (m: Manner): number => (m === 'crooked' ? 3 : m === 'usual' ? 4.4 : 4.8)
 
@@ -81,6 +81,19 @@ export function layLanes(p: Plan): { lanes: Lane[]; blocks: Block[] } {
   return { lanes: [...laid.lanes, ...aprons], blocks }
 }
 
+/** Where a road ends inside a village, a lane goes on to the fields. Else one block would lie around the end like a horseshoe. */
+function tails(p: Plan, shape: Shape, width: number): Lane[] {
+  return p.roads.filter(isMain).flatMap((r): Lane[] => ([r.line, [...r.line].reverse()] as const).flatMap((l): Lane[] => {
+    const [a, b] = [l.at(-1)!, l.at(-2)!], long = dist(a, b)
+    if (long < 0.5 || edgeDistance(a, shape) > widthOf(r) + 2 || p.roads.some(o => o !== r && lineDistance(a, o.line) < 1)) return []
+    const u: Pt = [(a[0] - b[0]) / long, (a[1] - b[1]) / long], at = (t: number): Pt => [a[0] + u[0] * t, a[1] + u[1] * t], first = [4, 8, 12].find(t => inShape(at(t), shape))
+    if (!first) return []
+    let far = first
+    while (far < 200 && inShape(at(far + 4), shape)) far += 4
+    return [{ line: [a, at(far + 5)], width }]
+  }))
+}
+
 function cutLanes(p: Plan): { lanes: Lane[]; blocks: Block[] } {
   const { brief } = p, busy = nearness(p), taken = reserved(p), lanes: Lane[] = [], blocks: Block[] = [], size = brief.houses ?? 1, spare = brief.lanes ?? 1
   const roomy = roomOf(p), toil = toilOn(p.site)
@@ -88,7 +101,7 @@ function cutLanes(p: Plan): { lanes: Lane[]; blocks: Block[] } {
   for (const d of p.districts) {
     const age = d.kind === 'suburb' ? 0 : p.stages.length - 1 - d.stage, width = laneWidth(d.manner) * spare, suburb = d.kind === 'suburb'
     const goal = (at: Pt): number => (typeof d.manner === 'object' ? 0.8 * d.manner.across * d.manner.along : (d.manner === 'crooked' ? 2700 : 5200 - 1500 * busy(at)) * (size * roomy) ** 0.8)
-    const own: Lane[] = [], whole = pieces(cut(d.shape, taken)).filter(s => areaOf(s) > 30)
+    const own: Lane[] = d.own === 'village' ? tails(p, d.shape, width) : [], whole = pieces(cut(d.shape, own.length ? join(taken, ...own.map(l => band(l.line, l.width, true))) : taken)).filter(s => areaOf(s) > 30)
     for (const part of whole) {
       const queue: Shape[] = [part]
       while (queue.length) {
@@ -100,7 +113,7 @@ function cutLanes(p: Plan): { lanes: Lane[]; blocks: Block[] } {
           continue
         }
         const ring = f[0]!, c = middle(ring), area = signedArea(ring)
-        if (suburb || area < 1.65 * goal(c)) continue
+        if ((suburb && !d.own) || area < 1.65 * goal(c)) continue
         const way = divide(ring, new Rng(brief.seed, 21, Math.round(c[0]), Math.round(c[1])), d.manner, quick, toil)
         if (!way) continue
         const line = soften(simplify(way, 0.5), 1)

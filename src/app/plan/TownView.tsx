@@ -13,7 +13,7 @@ import type { Editor } from './editor.ts'
 import { districtOf } from './editor.ts'
 import { PlacePanel } from './PlacePanel.tsx'
 
-const KIND: Record<DistrictKind, string> = { old: tr('Old town'), new: tr('New town'), planned: tr('Planned city'), harbour: tr('Harbour'), suburb: tr('Suburb') }
+const KIND: Record<DistrictKind | 'village', string> = { old: tr('Old town'), new: tr('New town'), planned: tr('Planned city'), harbour: tr('Harbour'), suburb: tr('Suburb'), village: tr('Village') }
 const AGES = [tr('First era'), tr('Second era'), tr('Third era')]
 const tens = (v: number) => count(v, 1), round = (v: number) => count(Math.round(v))
 const hectares = (v: number) => tr('{0} ha', v < 10 ? tens(v) : Math.round(v))

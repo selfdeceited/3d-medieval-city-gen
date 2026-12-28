@@ -1,6 +1,7 @@
+import type { Suburb } from './villages.ts'
 import { isPrecinct } from '../core/halls.ts'
 import { towersAlong } from './towers.ts'
-import { add, centroid as middle, dist, lerp, lineDistance, nearestOf, scale, unit, type Pt, type Ring } from '../core/geom.ts'
+import { add, centroid as middle, dist, lerp, lineDistance, pointInRing, nearestOf, scale, unit, type Pt, type Ring } from '../core/geom.ts'
 import { noise2, Rng } from '../core/random.ts'
 import { marketArea, riverGap, type Anchors, type Nucleus, type Quay } from './anchors.ts'
 import { hectares, type Brief } from './brief.ts'
@@ -35,7 +36,7 @@ export interface Town {
   waters: WaterGate[]
   /** Streets on the line of former walls. */
   rings: Pt[][]
-  suburbs: Shape[]
+  suburbs: Suburb[]
   /** Number of the nucleus each cell of the map belongs to. */
   owner: Uint8Array
 }
@@ -160,7 +161,7 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
     return drawn ? pieces(all).map(p => p[0]!) : ownParts(all, last)
   }, now)
   const settled = aroundPrecincts(besideStreets(whole, roads, firm), plazas.halls.filter(isPrecinct).map(h => h.ring), firm)
-  trim(site, roads, settled, brief.walls !== 'none')
+  trim(site, roads, settled, brief.walls !== 'none', brief)
   const { town: withCastle, waters } = brief.walls === 'none' ? { town: settled, waters: [] } : overRivers(site, settled, roads, castle)
   // The owners of the land today, not of an older stage counted later.
   const today = owner.slice(), stages: Shape[] = [withCastle]
@@ -222,7 +223,7 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
     // The former wall became a street. Where it meets the new one, or the shore, there was nothing to rebuild.
     for (const s of stages.slice(0, -1)) for (const old of s) for (const line of stretches(old, p => !onShore(p) && riverGap(site, p) > SETBACK + 3 && !atCastle(p) && edgeDistance(p, withCastle) > 45 && lineDistance(p, market, true) > 14 && !wanted.some(r => inShape(p, [r]) || lineDistance(p, r, true) < 14) && !rings.some(o => lineDistance(p, o) < 40), true)) if (lengthOf(line) >= Math.min(110, 0.28 * R)) rings.push(line)
   }
-  return { stages, axis: along, castle, market, squares, halls: own.halls, walls, towers, gates, waters, rings, owner: today, suburbs: outside ? suburbs(site, withCastle, gates, roads, target - solid(withCastle)) : [] }
+  return { stages, axis: along, castle, market, squares, halls: own.halls, walls, towers, gates, waters, rings, owner: today, suburbs: outside && !brief.suburbs ? suburbs(site, withCastle, gates, roads, target - solid(withCastle)).map(shape => ({ shape })) : [] }
 }
 
 /** A monastery is either wholly inside the town, with a street along its wall, or wholly outside. */
@@ -239,17 +240,26 @@ function besideStreets(town: Shape, roads: readonly Road[], firm: Shape): Shape 
   if (!strips.length) return town
   return pieces(common(grow(grow(join(town, common(join(...strips), grow(town, 36))), 0.6), -0.6), firm)).map(p => p[0]!).filter(r => areaOf(common([r], town)) > 1)
 }
-/** Main streets end with the town or in front of its gate, unless another road goes on from there or they leave the map. */
-function trim({ grid: g, bank }: Site, roads: readonly Road[], town: Shape, walls: boolean): void {
+/** Main streets end with the town or in front of its gate, unless another road goes on from there, they leave the map or lead to a suburb or a village of the brief. */
+function trim({ grid: g, bank }: Site, roads: readonly Road[], town: Shape, walls: boolean, { suburbs = [], villages = [] }: Brief): void {
+  const land = suburbs.map(o => o.line), homes = (p: Pt) => land.some(l => pointInRing(p, l)) || villages.some(o => dist(o.at, p) < 60)
   const out: Pt[] = []
   for (const r of roads) {
     if (r.kind !== 'avenue') continue
     for (const last of [false, true]) {
       const line = last ? [...r.line].reverse() : r.line, pts = walkLine(line, 3), first = pts.findIndex(p => inShape(p, town))
       if (first < 1 || Math.max(Math.abs(pts[0]![0]), Math.abs(pts[0]![1])) > g.half - 40) continue
+      const joins = (p: Pt) => roads.some(o => o !== r && (lineDistance(p, o.line) < 1.6 || Math.min(dist(o.line[0]!, p), dist(o.line.at(-1)!, p)) < 2.5))
+      const beyond = pts.findIndex((p, i) => i < first && homes(p))
+      if (beyond >= 0) {
+        // The end in the fields behind the houses goes away as well, up to a road that goes on from it.
+        const on = pts.findIndex((p, i) => i < beyond && joins(p)), from = on < 0 ? beyond : on
+        if (from > 1) { const rest = simplify(pts.slice(from), 0.2); r.line = last ? rest.reverse() : rest }
+        continue
+      }
       // The strip of a river inside the town is no place to end either.
       const sound = (p: Pt) => g.read(bank, p) > 4, dry = pts.findIndex((p, i) => i >= first && sound(p)), home = dry < 0 ? pts.length : dry
-      const met = pts.findIndex((p, i) => i < home && roads.some(o => o !== r && (lineDistance(p, o.line) < 1.6 || Math.min(dist(o.line[0]!, p), dist(o.line.at(-1)!, p)) < 2.5)))
+      const met = pts.findIndex((p, i) => i < home && joins(p))
       // Streets that meet on a bridge keep the bridge.
       let from = met < 0 ? home : Math.max(0, pts.findLastIndex((p, i) => i <= met && sound(p)))
       // A street drawn on past a walled border leaves through a gate, with a piece of road before it.

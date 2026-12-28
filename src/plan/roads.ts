@@ -8,6 +8,7 @@ import { gateTo } from './citadel.ts'
 import { insideOf, travel } from './field.ts'
 import { crossings, lengthOf, simplify, soften, walkLine, type Shape } from './poly.ts'
 import { drawnFerry } from './shore.ts'
+import { NEAR } from './villages.ts'
 import { shoreGap, type River, type Site } from './site.ts'
 import { decksOf, endsOf, nearestOn, onSpot, passes, spotOn, tickOf, type Spot } from './spans.ts'
 
@@ -60,7 +61,7 @@ class Gauge {
 }
 
 /** Least-cost roads over the land. A road already there is cheaper than a new one, so roads that go the same way merge. */
-export function layRoads(site: Site, { castle, castles, harbours, nuclei, entries, roots, links }: Anchors, fort: Ring | null, grid: { /** Radians between its axis and the shore. */ turn: number; reach: number } | null = null, wanted?: readonly Crossing[], { avenues, people, halls = [], soft = [], crossed = [], calls = [] }: { avenues: readonly Way[]; people: number; /** Buildings and ponds that roads go around. */ halls?: readonly Ring[]; /** Greens, which roads cross only to save a long way. */ soft?: Shape; /** Ferries drawn by hand. */ crossed?: readonly (readonly Pt[])[]; /** Places outside the net that a road has to reach. */ calls?: readonly Pt[] } = { avenues: [], people: 0 }): { roads: Road[]; ferries: Ferry[]; /** Parts of the town that no boat reaches. */ cut: number; issues: Issue[]; keep: Castle | null } {
+export function layRoads(site: Site, { castle, castles, harbours, nuclei, entries, roots, links }: Anchors, fort: Ring | null, grid: { /** Radians between its axis and the shore. */ turn: number; reach: number } | null = null, wanted?: readonly Crossing[], { avenues, people, halls = [], soft = [], crossed = [], calls = [], homes = [] }: { avenues: readonly Way[]; people: number; /** Buildings and ponds that roads go around. */ halls?: readonly Ring[]; /** Greens, which roads cross only to save a long way. */ soft?: Shape; /** Ferries drawn by hand. */ crossed?: readonly (readonly Pt[])[]; /** Places outside the net that a road has to reach. */ calls?: readonly Pt[]; /** Villages and suburbs, which get a road only if none passes. */ homes?: readonly { at: Pt; /** A road that touches this land is enough. */ land?: Ring }[] } = { avenues: [], people: 0 }): { roads: Road[]; ferries: Ferry[]; /** Parts of the town that no boat reaches. */ cut: number; issues: Issue[]; keep: Castle | null } {
   const { grid: g, height, sea, cliff, bank } = site, paved = new Uint8Array(g.size), wet = site.bank.map(d => (d < 2 ? 1 : 0)), roads: Road[] = [], ferries: Ferry[] = [], widest = Math.max(0, ...site.rivers.map(r => r.width)), ford = site.land.river === 'stream' ? 5 : 26
   const issues: Issue[] = [], spots = wanted ? wanted.flatMap(w => { const s = spotOn(site, w.at); if (!s) issues.push({ what: 'bridge', reason: tr('there is neither a river nor a narrow strait by an island nearby.'), hard: true }); return s ? [s] : [] }) : links.spots, open = site.rivers.filter(o => !shutIn(o)), shut = !open.length ? wet : wet.map((w, k) => (w && open.some(o => lineDistance(g.at(k), o.line) < o.width / 2 + 2) ? 0 : w)), gauge = wanted ? new Gauge(site, spots, shut) : null
   const straits = spots.filter(s => s.river < 0), decks = straits.length ? decksOf(site, spots) : null, aloft = (p: Pt, wide = 5) => straits.some(s => onSpot(s, p, wide, 8))
@@ -153,6 +154,7 @@ export function layRoads(site: Site, { castle, castles, harbours, nuclei, entrie
     for (const p of walkLine(roads.find(r => r.kind === 'castle')!.line.slice(1), g.cell * 0.5)) paved[g.near(p)] = 1
   }
   for (const p of calls) lay(p, 'harbour', (rootOf(site, links, roots, p) ?? nuclei[0]!).at)
+  for (const { at: p, land } of homes) if (!roads.some(r => (land ? walkLine(r.line, 8).some(q => pointInRing(q, land)) : lineDistance(p, r.line) < NEAR))) lay(p, 'harbour', (rootOf(site, links, roots, p) ?? nuclei[0]!).at)
   const over: (readonly (Nucleus | undefined)[])[] = []
   for (const line of crossed) {
     const f = drawnFerry(site, line), fail = (reason: string) => issues.push({ what: 'ferry', reason, hard: true })

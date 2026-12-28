@@ -696,6 +696,20 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 514. **“Only my own buildings and gardens inside” is off by default.** An own hall then stands among the usual stables, stores and a chapel.
 515. **Greens in a brief go up to 48.** The Red Keep alone has 15.
 
+## Suburbs and villages
+
+516. **Villages are districts of the kind “suburb” with a mark.** Everything that works with districts (inhabitants, density, names, yards, 3D) works with them without a second path.
+517. **The outline of a suburb is rough on purpose.** The town, water, walls, forts and great buildings are cut out of it, so one can trace a map without following every wall.
+518. **The first drawn suburb writes down the others.** As long as a draft has no list, suburbs come by themselves; with a list only the list counts. Without this rule the first own suburb would have wiped out all the rest.
+519. **The number of houses of a village is approximate.** Land is taken along the road for 1,150 m² a house, a bit less for small villages. In 14 towns a wish of 12 gave 10 to 14 houses, 20 gave 16 to 22, 40 mostly 39 to 51.
+520. **A lane goes on from the end of a road in a village.** Without it all the land became one block around the end of the road, and some villages stayed empty.
+521. **Villages stand at least 60 m from the town**, the ones that come by themselves at least 130 m from it and 120 m from suburbs. Closer than that it reads as a suburb.
+522. **New towns with large works get villages by themselves** from 1,500 people, at most three. Towns without this condition and saved drafts are as before. Towns with a traced border get none: there the map decides.
+523. **The picture of the plan shows all villages.** A far village makes the town smaller in the picture, but a village nobody sees is worse. The map itself widens only for a new town; a draft keeps its map.
+524. **Houses of villages do not count as houses of the town.** The number of people per house would otherwise shift.
+
+525. **A main street of the brief that runs on to an own suburb or a village is not cut at the gate.** Only its loose end behind the houses goes away, and only up to a road that goes on from it. Before, the eastern suburb of the traced Nilfgaard had no road to its gate.
+
 ## Measurements of the base version
 
 Ashhill, 3780 buildings, 1920×1080, RTX 3050 Ti: 104 frames per second median, 36 in the worst 5%. A change of a setting is visible after 1.1-1.7 s, the longest interface pause is about 0.2 s. The frame rate on integrated graphics was not measured.

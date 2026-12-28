@@ -44,7 +44,10 @@ export function ownNames(districts: readonly District[], areas: Plan['brief']['a
 
 /** Calls every quarter after what makes it different: a place in it, the river before it, its height, or the people who live there. No name comes twice. */
 export function nameQuarters(p: Plan): void {
-  const { site, brief: { seed }, districts } = p, own = ownNames(districts, p.brief.areas), used = new Set(own.values()), market = p.anchors.market, halls = hallsOf(p), hearts = new Map(districts.map(d => [d, heartOf(d.shape)]))
+  const { site, brief: { seed }, districts } = p, own = ownNames(districts, p.brief.areas), used = new Set<string>(), market = p.anchors.market, halls = hallsOf(p), hearts = new Map(districts.map(d => [d, heartOf(d.shape)]))
+  // A suburb or a village has its name from the brief.
+  for (const d of districts) if (d.name && !own.has(d)) own.set(d, d.name)
+  for (const name of own.values()) used.add(name)
   const height = (d: District) => site.grid.read(site.height, hearts.get(d)!), rest = districts.filter(d => !own.has(d)), wish: { d: District; rank: number; name: string; word?: string }[] = [], ask = (d: District, rank: number, ...names: string[]) => names.forEach((name, i) => wish.push({ d, rank: rank + i / 50, name })), askOf = (d: District, rank: number, form: string, of: readonly string[]) => of.forEach((word, i) => wish.push({ d, rank: rank + i / 50, name: called(form, word), word }))
   const byHeight = districts.filter(d => d.kind !== 'suburb').sort((a, b) => height(a) - height(b)), low = byHeight[0], high = byHeight.at(-1)
   const usual = new Set<string>(NUCLEI.map(([, t]) => t)), courses = site.rivers.filter(r => !r.canal)
@@ -83,7 +86,7 @@ const LEAST = { main: 40, ring: 40, street: 45, lane: 45 } as const, COUNTED = 9
 
 /** Names of the streets inside the town, the main ones first. Pieces that go on straight into each other are one street. */
 export function nameStreets(p: Plan, lanes: readonly Lane[]): NamedStreet[] {
-  const { site, brief: { seed } } = p, town = [...(p.stages.at(-1) ?? []), ...p.districts.filter(d => d.kind === 'suburb').flatMap(d => d.shape)], market = p.anchors.market, halls = hallsOf(p)
+  const { site, brief: { seed } } = p, town = [...(p.stages.at(-1) ?? []), ...p.districts.filter(d => d.kind === 'suburb' && d.own !== 'village').flatMap(d => d.shape)], market = p.anchors.market, halls = hallsOf(p)
   const inside = (line: readonly Pt[]) => stretches(line, q => town.some(r => inShape(q, [r])) && !inShape(q, [p.market]))
   const ways: Way[] = [
     ...p.roads.flatMap(r => inside(r.line).map((pts): Way => ({ pts, kind: isMain(r) ? 'main' : r.kind === 'ring' ? 'ring' : r.kind === 'lane' ? 'lane' : 'street', ...(r.kind === 'castle' ? { castle: true } : {}), ...(r.kind === 'harbour' ? { harbour: true } : {}) }))),
