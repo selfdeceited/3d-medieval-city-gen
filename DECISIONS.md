@@ -761,6 +761,15 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 574. **Houses of one block, one way in.** The passage is on the longest side, 3.6 metres wide and open. A block that is steep (over 13%), under 90 m² of yard, or with a corner sharper than about 50° keeps separate houses.
 575. **Families, not houses.** For the number of people in a house a long one counts as one home for every 95 m².
 576. **More doors only on level ground**, one for 10.5 metres of wall: a stair at each door would block the street. MFCG towns get them on their few long houses too.
+577. **Maps of Canvas of Kings become maps of our own.** The converter writes the same format as our generator, so editing, saving, export and Foundry work without knowing where the map came from. The file is read in the browser and is not sent anywhere.
+578. **5 metres across and 1.5 metres of height for a unit.** The first comes from the size of houses and roads, the second is an estimate by eye: a usual step of 3–5 units then is a cliff of 5–8 metres. The relief setting changes it.
+579. **Only raised plots lift the land.** Roads, walls and houses have heights too, but in both maps we had they only tell what is drawn over what.
+580. **Sizes of roofs were measured on finished pictures**, because the file has only the name of a kind and its scale. Kinds that were not on the pictures get 8 × 6.5 metres. Workshop buildings are known by words in their titles, and their sizes are estimates.
+581. **Houses drawn over one another.** Two alike become one bent house, up to 10 corners and 900 m²; otherwise the smaller one ends at the wall of the larger, and one that is more than 72% covered goes. Towers keep their ground.
+582. **Floors by roof**: straw 1, shingles 2, tiles 3, an inn 3, a tower 4–5. The drawing says nothing about them.
+583. **Islands.** The sea of a drawing is one outline over which paving is laid. Paving, walls and houses in the sea get dry land with a margin of 4–5 metres. The sea goes on behind the frame only if it ends within 45 metres of it.
+584. **Thatch and shingles of one house have a colour of their own**, also when the user picks them in a tiled town. Before, such a roof was thatch in the colour of tiles.
+585. **Trees of a drawing stand where they are drawn**, on the edge of a road too; only a house, a wall or water takes their place. No others are added inside the drawing.
 
 ## Measurements of the base version
 

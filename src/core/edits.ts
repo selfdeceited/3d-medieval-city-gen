@@ -4,6 +4,7 @@ import type { Model } from './models.ts'
 import type { CastlePlan, Gables, Openings, RoofCover, RoofType, StyleOptions, Temple, TemplePlan } from './options.ts'
 import type { StreetEdits } from './relay.ts'
 import { siteCount, type SiteEdits } from './site.ts'
+import { lookOf } from './makes.ts'
 import { modelOf, type Thing, type UsualKind } from './things.ts'
 import { assignKinds, type DistrictTrades, type Kind } from './trades.ts'
 import { wardLook, type Ward, type WardLook } from './wards.ts'
@@ -88,6 +89,7 @@ export function kindsOf(city: City, o: StyleOptions, edits: Edits): Kind[] {
     return t
   }
   const kinds = assignKinds(city, o.seed, o.trades, tradesOf)
+  city.given?.makes?.forEach((m, id) => { const own = lookOf(m, 0).kind; if (own) kinds[id] = own })
   for (const [id, e] of Object.entries(edits.houses)) if (e.kind && Number(id) in kinds) kinds[Number(id)] = e.kind
   return kinds
 }

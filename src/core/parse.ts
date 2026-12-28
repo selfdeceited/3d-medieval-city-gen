@@ -92,6 +92,6 @@ export function parseCity(json: unknown, name: string): RawCity {
 
 /** "haunted_field.json" -> "Haunted Field". The export itself has no city name. */
 export function nameFromFile(file: string): string {
-  const base = file.replace(/^.*[\\/]/, '').replace(/\.json$/i, '').replace(/[_-]+/g, ' ').trim()
+  const base = file.replace(/^.*[\\/]/, '').replace(/\.(json|mommap)$/i, '').replace(/[_-]+/g, ' ').trim()
   return base ? base.replace(/(^|\s)\p{L}/gu, c => c.toUpperCase()) : tr('Nameless city')
 }

@@ -74,8 +74,8 @@ export function CityDialog({ ref }: { ref: Ref<HTMLDialogElement> }) {
           </section>
           <section className={OTHER}>
             <h3 className={HEAD}>{tr('From a file')}</h3>
-            <p className="text-muted">{tr('A city saved here or a JSON export from watabou’s generator. You can also drop the file right on the window.')}</p>
-            <label className="relative cursor-pointer rounded-md border border-line bg-raised px-3 py-1.75 hover:border-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">{tr('Choose file')}<input id="file" type="file" accept=".json,application/json" className="absolute size-px opacity-0" onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void run('file', () => fromFile(file)) }} /></label>
+            <p className="text-muted">{tr('A city saved here, a JSON export from watabou’s generator or a .mommap map from Canvas of Kings. You can also drop the file right on the window.')}</p>
+            <label className="relative cursor-pointer rounded-md border border-line bg-raised px-3 py-1.75 hover:border-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">{tr('Choose file')}<input id="file" type="file" accept=".json,.mommap,application/json" className="absolute size-px opacity-0" onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void run('file', () => fromFile(file)) }} /></label>
           </section>
           <details id="watabou" className="border-t border-line">
             <summary className={cx('py-2.5', HEAD)}>{tr('City from watabou’s generator')}</summary>

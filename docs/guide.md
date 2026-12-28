@@ -42,6 +42,12 @@ Everything is at the right edge, from top to bottom:
 
 **Name of the city.** “Back to plan” in 3D opens the city's plan, with the “Name of the city” field on the right. Type a name and press Enter: it is saved in the draft and in the address.
 
+## Open a map from Canvas of Kings
+
+Open the `.mommap` file with the “Choose file” button in the “Another city” window, or drop it on the window. Every house, also those of quarters and roads, stands where it was drawn, with a roof of its kind: tiles, shingles, straw. Walls, palisades, gates, bridges, water, fields and trees are taken from the map too.
+
+Raised plots become terraces, with cliffs where the map has them, and stairs climb them. One unit of height is 1.5 metres; the relief slider in the land settings changes that for the whole city. After opening, the city can be edited and saved like any other.
+
 ## Open a city from watabou's generator
 
 This is a collapsed section in the “Another city” window. Open a city by its features (“By features”), by a permanent link (“By link”) or from three examples (“Examples”). A JSON file (in the generator: right button, Export, JSON) opens with the “Choose file” button.

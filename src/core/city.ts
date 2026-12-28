@@ -4,6 +4,7 @@ import type { Moat } from './cuts.ts'
 import { quarryRing, type Quarry } from './quarry.ts'
 import type { Box, Pt, Ring } from './geom.ts'
 import type { HallShape } from './halls.ts'
+import type { Make } from './makes.ts'
 import type { LandPatch } from './site.ts'
 import type { Ward } from './wards.ts'
 
@@ -51,6 +52,10 @@ export interface Given {
   roles: BuildingRole[]
   fronts: number[]
   homes: number[]
+  /** By building, on maps drawn in other programs: what kind of a house it is. */
+  makes?: Make[]
+  /** The part of the land that somebody drew to the last tree and barrel: nothing comes there by chance. Its cliffs stay sharp. */
+  drawn?: Ring
   /** Side streets. `roads` holds the main ones. */
   lanes: Line[]
   /** What the streets are called; each as one line inside the town. */
@@ -181,6 +186,8 @@ export interface WallCircuit {
   /** Radius of the towers where the usual one does not fit. */
   slim?: number
   gates: Gate[]
+  /** A palisade, whatever the walls of the town are made of. */
+  wood?: true
   /** Only own maps know them. */
   waters?: WaterGate[]
   /** Corners of the wall that are filled with earth up to the walk, with the wall around them. */

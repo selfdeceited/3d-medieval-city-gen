@@ -32,7 +32,8 @@ const TOP_RISE = 9
 
 /** Independent random streams, so that one option never shifts another choice. */
 const STREAM = { floors: 1, kind: 2, colour: 3, roof: 4, windows: 5, frame: 6, chimney: 7, door: 8, dormer: 9, brick: 12, lattice: 13, top: 14, turret: 15, wood: 16, carve: 17, balcony: 18, straw: 19 } as const
-const STRAWS = STRAW.map(rgb)
+/** Straw and wooden shingles keep their own colour among tiled roofs. */
+const STRAWS = STRAW.map(rgb), SHINGLES = ['#7d6a55', '#6e5f50', '#8a7359', '#74695c'].map(rgb)
 
 export interface HouseStyle {
   /** Of the town; its public houses show them. */
@@ -130,7 +131,7 @@ export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Bru
   // The city slider still removes every beam, except from a house whose owner asked for them.
   const framed = !stone && !planked && !logs && (edit.walls ? edit.walls === 'timber' : spell?.plain ? false : profile.walls === 'timber' ? o.timber > 0 : profile.walls !== 'plaster' && timberRoll < o.timber)
   const tint = rng(STREAM.colour), v = o.colourVariation
-  const ownPlaster = vary(tint.pick(s.walls), tint, v), ownRoof = vary(tint.pick(straw ? STRAWS : s.roofs), tint, v), dyed = profile.tint ? mix(ownPlaster, profile.tint, 0.5) : ownPlaster
+  const ownPlaster = vary(tint.pick(s.walls), tint, v), ownRoof = vary(tint.pick(straw || (edit.cover === 'thatch' && o.roofCover !== 'thatch') ? STRAWS : edit.cover === 'shingle' && o.roofCover !== 'shingle' ? SHINGLES : s.roofs), tint, v), dyed = profile.tint ? mix(ownPlaster, profile.tint, 0.5) : ownPlaster
   const toned = edit.walls === 'logs' ? mix(dyed, [158, 116, 76], 0.7) : boards ? mix(dyed, [128, 98, 70], 0.72) : (logs || boarded) && Math.min(...dyed) > 135 ? mix(dyed, logs ? [150, 108, 70] : [132, 96, 66], 0.72) : dyed
   const plaster = edit.wallColour ? rgb(edit.wallColour) : spell ? spell.wall(toned) : toned, roofColour = edit.roofColour ? rgb(edit.roofColour) : spell ? spell.roof(ownRoof) : ownRoof
   const ownRubble = vary(mix(s.stone, ownPlaster, 0.35), tint, v), fired = brick ? vary(br.pick(s.bricks), br, v) : ownRubble

@@ -115,7 +115,7 @@ function padsOf(city: City, cell: number, streets: Paved, leans: Paved['leans'],
   const set = (s: { z: number } | null): { level?: number } => (s ? { level: s.z } : {}), inside = (h: Building) => top !== undefined && pointInRing(h.centre, city.citadel!)
   return [
     ...city.houses.filter(h => !h.gone).map((h): Pad => ({ ring: h.ring, ...(h.role === 'house' ? { hold: 0.95, skirt: Math.max(3, cell * 0.8), house: true } : { hold: 1, skirt: 6 }), ...(inside(h) ? { level: top! } : set(beside(frontOf(h), BY))) })),
-    ...city.squares.map((ring, i): Pad => ({ ring, hold: 1, skirt: 9, ...(eased.squares[i] ? { level: eased.squares[i] } : leans[i] ? { level: leans[i] } : set(beside([centroid(ring), ...ring], 2))) })),
+    ...city.squares.map((ring, i): Pad => ({ ring, hold: 1, skirt: city.given?.drawn ? 1 : 9, ...(eased.squares[i] ? { level: eased.squares[i] } : leans[i] ? { level: leans[i] } : set(beside([centroid(ring), ...ring], 2))) })),
     // Level ground below a building of the plan, as high as the square before its door.
     ...(city.given?.stands ?? []).map((ring, i): Pad => { if (eased.lots[i] !== undefined) return { ring, hold: 1, skirt: 6, first: true, level: eased.lots[i] }; const front = lerp(ring[1]!, ring[2]!, 0.5), on = city.squares.findIndex(s => pointInRing(front, s)); return { ring, hold: 1, skirt: 6, first: true, ...(leans[on] ? { level: leans[on]!(front) } : set(beside(on >= 0 ? [front, centroid(city.squares[on]!), ...city.squares[on]!] : [front], on >= 0 ? 2 : BY * 2))) } }),
     ...city.circuits.flatMap(c => c.gates).map((g): Pad => ({ ring: circle(g.pos, g.roadWidth / 2 + 6), hold: 1, skirt: 12, ...set(streets.at(g.pos, 2)) })),
@@ -159,6 +159,8 @@ function ease(heights: Float32Array, grid: GroundGrid, city: City, firm: (k: num
   }
   const castle = (p: Pt) => !!city.citadel && pointInRing(p, city.citadel), taken = (own: Ring) => (p: Pt) => castle(p) || city.squares.some(s => s !== own && pointInRing(p, s)) || lots.some(l => l.ring !== own && pointInRing(p, l.ring))
   const out: Eased = { squares: planes.map(() => undefined), lots: [] }
+  // A paved terrace of a drawn map ends at its cliff.
+  if (city.given?.drawn) return out
   // A narrow square along the edge of a level lot lies on its level: leaning beside it, it would end in a wall.
   const along = (s: { ring: Ring }) => lots.findIndex(l => l.on !== s && s.ring.every(p => lineDistance(p, l.ring, true) < ALONG))
   const put = (s: { ring: Ring; level: (p: Pt) => number }, own: (p: Pt) => number) => { s.level = own; done.push(s); if (lay(s.ring, own, taken(s.ring))) out.squares[planes.indexOf(s)] = own }
@@ -207,7 +209,7 @@ function terrace(heights: Float32Array, grid: GroundGrid, city: City, firm: (k: 
     heights[k]! += (s.z - heights[k]!) * w * dry(k)
     if (w > 0.5) { most[k] = 1; fixed[k] = 1 } else most[k] = Math.max(most[k]!, w)
   }
-  stretch(heights, grid, most, fixed)
+  if (!city.given?.drawn) stretch(heights, grid, most, fixed)
   // The bed beside it must not draw dry land below the water.
   for (let k = 0; k < heights.length; k++) if (shore[k]! >= 1 && heights[k]! < 0) heights[k] = 0
 }

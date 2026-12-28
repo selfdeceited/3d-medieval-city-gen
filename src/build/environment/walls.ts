@@ -50,6 +50,12 @@ function straighter(l: Pt[], by: number): Pt[] {
 const HEAD = 0.75
 
 export function buildWalls(city: City, ground: Ground, o: StyleOptions, all: MeshSink): void {
+  // Palisades of a drawn map stay palisades beside walls of stone.
+  if (city.circuits.some(c => c.wood) && o.walls.material !== 'palisade') {
+    buildWalls({ ...city, circuits: city.circuits.filter(c => !c.wood) }, ground, o, all)
+    buildWalls({ ...city, circuits: city.circuits.filter(c => c.wood) }, ground, { ...o, walls: { ...o.walls, material: 'palisade', height: o.walls.height * 0.62, towerHeight: o.walls.towerHeight * 0.68 } }, all)
+    return
+  }
   const { material } = o.walls, wood = material === 'logs' || material === 'palisade', sink = material === 'stone' ? all : all.swap('masonry', wood ? 'logs' : material), sides = towerSides(o)
   const c = wallColours(o, armsOf(city)), towers = city.circuits.flatMap(k => k.towers.map(at => ({ at, r: wallShape(city, k, o).towerRadius })))
   const gates = city.circuits.flatMap(k => k.gates.map(g => ({ g, r: wallShape(city, k, o).gateRadius }))), stops = (p: Pt) => towers.some(q => dist(q.at, p) < 1) || gates.some(({ g }) => g.jambs.some(j => dist(j, p) < 0.5))

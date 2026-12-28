@@ -2,6 +2,7 @@ import { armsOf } from '../../core/arms.ts'
 import type { City } from '../../core/city.ts'
 import { districtLook, kindsOf, noEdits, wardIn, type Edits } from '../../core/edits.ts'
 import type { Ground } from '../../core/ground.ts'
+import { editOf } from '../../core/makes.ts'
 import type { MeshSink } from '../../core/mesh.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import { ownKind, thing } from '../../core/things.ts'
@@ -35,7 +36,7 @@ export function buildBuildings(city: City, ground: Ground, options: StyleOptions
   const room = roomBefore(city)
   for (const h of city.houses) {
     if (h.gone || (only && !only(h.id))) continue
-    const kind = kinds[h.id] ?? h.role, brush = new Brush(isLandmark(kind) ? grand : sink, h.centre), edit = edits.houses[h.id], own = edit?.model ? thing(ownKind(edit.model)).model : undefined
+    const kind = kinds[h.id] ?? h.role, brush = new Brush(isLandmark(kind) ? grand : sink, h.centre), edit = editOf(city, h.id, edits), own = edit?.model ? thing(ownKind(edit.model)).model : undefined
     if (own) { facts.set(h.id, drawModelHouse(h, ground, own, brush, kind)); continue }
     facts.set(h.id, isLandmark(kind) ? drawLandmark(h, ground, landmarkStyle(edit?.style ? { ...options, landmarks: { ...options.landmarks, temple: edit.style } } : options, degreeOf(h), city), brush, kind, edit) : drawHouse(h, ground, h.poor ? shack() : styleOf(h.district), brush, kind, edit, room))
   }

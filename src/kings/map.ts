@@ -1,0 +1,130 @@
+import { tr } from '../core/lang.ts'
+import type { Bridge, Gate, Line, WallCircuit } from '../core/city.ts'
+import { bounds, centroid, dist, lineDistance, pointInRing, scale, signedArea, sub, unit, type Box, type Pt, type Ring } from '../core/geom.ts'
+import type { Ward } from '../core/wards.ts'
+import type { OwnMap } from '../core/ownMap.ts'
+import { Run } from '../plan/passage.ts'
+import { areaOf, common, crossings, cut, grow, join, lengthOf, simplify, walkLine, type Shape } from '../plan/poly.ts'
+import { frontOf, houses, lookup } from './houses.ts'
+import { KingsError, readKings, RISE, UNIT, type Kings, type Path } from './read.ts'
+
+/** Land without a terrace, metres above the water. */
+const SHORE = 1.6
+/** Land around the drawing that is shown as well, and the grid of heights, metres. */
+const AROUND = 240, CELL = 3
+/** Half of the opening for a gate. */
+const PASSAGE = 5
+
+/** Water that ends this near to the border of the drawing was meant to go on, metres. */
+const BRIM = 45
+
+const counter = (r: readonly Pt[]): Ring => (signedArea(r) < 0 ? [...r].reverse() : r)
+const boxRing = (b: Box): Ring => [[b.minX, b.minY], [b.maxX, b.minY], [b.maxX, b.maxY], [b.minX, b.maxY]]
+const grown = (b: Box, by: number): Box => ({ minX: b.minX - by, minY: b.minY - by, maxX: b.maxX + by, maxY: b.maxY + by })
+const widthOf = (p: Path, usual: number): number => { const own = p.knots.flatMap(k => (k.width ? [k.width] : [])); return (own.length ? own.reduce((a, b) => a + b, 0) / own.length : p.width ?? usual) * UNIT }
+
+/** Land raised in steps: the highest plot over a point wins, as it does on the drawing. */
+interface Terrace { ring: Ring; z: number; cliffs: boolean }
+function terraces({ paths }: Kings): Terrace[] {
+  return paths.filter(p => p.closed && p.up > 0.2 && !/^(ocean|lake|wall|roof)/.test(p.kind) && !/^stone_wall|^palisade|^fence|^road/.test(p.kind)).map(p => ({ ring: counter(p.line), z: p.up * RISE, cliffs: p.cliffs })).filter(t => t.ring.length > 2 && signedArea(t.ring) > 220)
+}
+const smooth = (t: number) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x) }
+/** Heights over the water. A plot with cliffs ends at once, one without them over a dozen metres. */
+function landOf(k: Kings, box: Box, stairs: readonly Stair[]): OwnMap['given']['land'] {
+  const all = terraces(k).map(t => ({ ...t, box: grown(bounds([t.ring]), 14) })), x0 = box.minX, y0 = box.minY, nx = Math.ceil((box.maxX - x0) / CELL) + 1, ny = Math.ceil((box.maxY - y0) / CELL) + 1, heights = new Float32Array(nx * ny).fill(SHORE)
+  for (const { ring, z, cliffs, box: b } of all) for (let j = Math.max(0, Math.ceil((b.minY - y0) / CELL)); j < ny && y0 + j * CELL <= b.maxY; j++) for (let i = Math.max(0, Math.ceil((b.minX - x0) / CELL)); i < nx && x0 + i * CELL <= b.maxX; i++) {
+    const p: Pt = [x0 + i * CELL, y0 + j * CELL], in_ = pointInRing(p, ring), n = j * nx + i, h = in_ ? z : cliffs ? 0 : z * smooth(1 - lineDistance(p, ring, true) / 13)
+    if (SHORE + h > heights[n]!) heights[n] = SHORE + h
+  }
+  // Stairs are cut into the edge of a terrace: between their ends the land rises evenly.
+  const bare = heights.slice(), at = (p: Pt) => bare[Math.max(0, Math.min(ny - 1, Math.round((p[1] - y0) / CELL))) * nx + Math.max(0, Math.min(nx - 1, Math.round((p[0] - x0) / CELL)))]!
+  for (const s of stairs) {
+    const run = new Run(s.line), a = at(s.line[0]!), b = at(s.line.at(-1)!), reach = s.width / 2 + CELL * 0.7, c = grown(bounds([s.line]), reach)
+    if (Math.abs(a - b) < 1) continue
+    for (let j = Math.max(0, Math.ceil((c.minY - y0) / CELL)); j < ny && y0 + j * CELL <= c.maxY; j++) for (let i = Math.max(0, Math.ceil((c.minX - x0) / CELL)); i < nx && x0 + i * CELL <= c.maxX; i++) {
+      const { s: along, d } = run.near([x0 + i * CELL, y0 + j * CELL])
+      if (d < reach) heights[j * nx + i] = a + ((b - a) * along) / run.length
+    }
+  }
+  return { x0, y0, cell: CELL, nx, ny, heights }
+}
+
+/** Paving, walls and houses laid over the sea stand on an island of their own. */
+function dryIn(sea: Shape, k: Kings, homes: readonly Ring[]): Ring[] {
+  if (!sea.length) return []
+  const paved = k.paths.filter(p => p.closed && p.line.length > 2 && /^(stones|paving_stones|market|stone_wall)/.test(p.kind)).map(p => grow([counter(p.line)], 4)), over = [...paved, ...homes.map(h => grow([h], 5))].map(s => common(s, sea)).filter(s => areaOf(s) > 12)
+  return over.length ? cut(sea, simplifyAll(grow(join(...over), 0.5))).filter(r => r.length > 2 && Math.abs(signedArea(r)) > 80) : [...sea]
+}
+const simplifyAll = (s: Shape): Shape => s.map(r => simplify(r, 0.6, true)).filter(r => r.length > 2)
+
+interface Stair { line: Pt[]; width: number }
+/** Stairs, made long enough for the step that they climb: on the drawing they are often a mere sign. */
+function stairsOf(k: Kings): Stair[] {
+  const all = terraces(k), at = (p: Pt) => Math.max(0, ...all.filter(t => pointInRing(p, t.ring)).map(t => t.z))
+  return k.paths.filter(p => p.kind.startsWith('stairs')).map(p => {
+    const width = Math.max(2.4, Math.min(12, widthOf(p, 0.55))), a = p.line[0]!, b = p.line.at(-1)!, d = unit(sub(b, a)), step = Math.max(...walkLine(p.line, 2).map(at), at([b[0] + d[0] * 4, b[1] + d[1] * 4]), at([a[0] - d[0] * 4, a[1] - d[1] * 4])) - Math.min(at([a[0] - d[0] * 4, a[1] - d[1] * 4]), at([b[0] + d[0] * 4, b[1] + d[1] * 4])), want = step * 1.35 + 4, more = Math.max(0, want - lengthOf(p.line)) / 2
+    return { width, line: more > 0.5 ? [[a[0] - d[0] * more, a[1] - d[1] * more], ...p.line, [b[0] + d[0] * more, b[1] + d[1] * more]] : p.line }
+  })
+}
+
+/** Lines with sharp ends and tiny steps make poor streets. */
+const eased = (l: readonly Pt[]): Pt[] => simplify(l, 0.35).filter((p, i, all) => !i || dist(p, all[i - 1]!) > 0.1)
+
+const TOWER: Record<string, number> = { stone_wall_1: 4.2, stone_wall_2: 4.75, stone_wall_3: 3.6, stone_wall_4: 3.1, palisade_1: 2.6, palisade_2: 2.6 }
+/** Walls and palisades with their towers, and gates where a road goes through. */
+function circuitsOf(k: Kings, ways: readonly Line[]): WallCircuit[] {
+  return k.paths.filter(p => /^(stone_wall|palisade)_|^roof_stone_wall/.test(p.kind)).flatMap((p): WallCircuit[] => {
+    const wood = p.kind.startsWith('palisade'), pts = [...p.line]
+    if (pts.length < 2 || lengthOf(pts, p.closed) < 5) return []
+    // A closed one starts far from any road, so that no gate falls on the seam.
+    if (p.closed) { const free = pts.map(q => Math.min(1e6, ...ways.map(w => lineDistance(q, w.pts)))), i = free.indexOf(Math.max(...free)); pts.push(...pts.splice(0, i)); pts.push(pts[0]!) }
+    const run = new Run(pts), radius = TOWER[p.kind], around = signedArea(p.line), small = p.closed && Math.abs(around) < 9000, out: WallCircuit = { role: small && !wood ? 'citadel' : 'city', width: wood ? 5 : small ? 5.8 : 7, spans: [], towers: [], gates: [], ...(radius ? { slim: radius } : {}), ...(wood ? { wood: true as const } : {}) }
+    const cuts: { s: number; gate: Gate }[] = []
+    for (const w of ways) for (const h of crossings(run.line, w.pts)) {
+      const i = Math.floor(h.a), s = run.at[i]! + (h.a - i) * (run.at[i + 1]! - run.at[i]!)
+      if (s < PASSAGE + 1 || s > run.length - PASSAGE - 1 || cuts.some(c => Math.abs(c.s - s) < 2 * PASSAGE + 8)) continue
+      const a = run.point(s - PASSAGE), b = run.point(s + PASSAGE), along = unit(sub(b, a)), off: Pt = [along[1], -along[0]], pos = run.point(s), test: Pt = [pos[0] + off[0] * 6, pos[1] + off[1] * 6]
+      cuts.push({ s, gate: { pos, dir: p.closed && pointInRing(test, p.line) ? scale(off, -1) : off, jambs: [a, b], roadWidth: Math.max(4, Math.min(7, w.width)) } })
+    }
+    out.gates = cuts.map(c => c.gate)
+    const inside = (s: number, by: number) => cuts.some(c => Math.abs(c.s - s) < by)
+    if (radius) for (const q of p.knots) if (q.tower) { const { s, d } = run.near(q.at); if (d < 1 && !inside(s, PASSAGE + radius + 3) && out.towers.every(t => dist(t, q.at) > radius * 1.6)) out.towers.push(q.at) }
+    const stops = [...run.at, ...cuts.flatMap(c => [c.s - PASSAGE, c.s + PASSAGE])].filter(s => !inside(s, PASSAGE - 0.1)).sort((a, b) => a - b)
+    for (let i = 1; i < stops.length; i++) { const a = stops[i - 1]!, b = stops[i]!; if (b - a > 0.4 && !inside((a + b) / 2, PASSAGE - 0.1)) out.spans.push([run.point(a), run.point(b)]) }
+    return out.spans.length ? [out] : []
+  })
+}
+
+const WARDS: Record<string, readonly [string, Ward]> = { craftmen: [tr('Craftsmen’s quarter'), 'craft'], merchants: [tr('Merchants’ quarter'), 'merchant'], farmers: [tr('Farmers’ quarter'), 'plain'] }
+
+/** Turns a map of Canvas of Kings into a map of ours, with every house, wall and tree where its author put it. */
+export function mapOfKings(text: string, name: string): OwnMap {
+  const k = readKings(text), homes = houses(k), of = (test: RegExp) => k.paths.filter(p => test.test(p.kind))
+  if (!homes.length) throw new KingsError(tr('There are no houses on this map.'))
+  const trees = k.items.filter(o => /^tree_|^fir tree|^dead tree/.test(o.kind)).map(o => o.at)
+  // The drawing ends where its last houses, roads and trees are: the sea and lone birds go further.
+  const drawn = grown(bounds([...homes.map(h => h.ring), ...of(/^(road|stone_wall|palisade|fence|quay|bridge|forest|field)/).map(p => p.line), ...(trees.length ? [trees] : [])]), 12), land = grown(drawn, AROUND)
+  // The border of the drawing is no shore: water that reaches it goes on far behind it. A bay that ends before it stays a bay.
+  const edge = (v: number, lo: number, hi: number, least: number, most: number) => (v <= lo + 0.05 && lo <= least + BRIM ? lo - 6000 : v >= hi - 0.05 && hi >= most - BRIM ? hi + 6000 : v)
+  const open = of(/^ocean/).filter(p => p.closed && p.line.length > 2).flatMap(p => { const own = bounds([p.line]), b: Box = { minX: Math.max(drawn.minX, own.minX), minY: Math.max(drawn.minY, own.minY), maxX: Math.min(drawn.maxX, own.maxX), maxY: Math.min(drawn.maxY, own.maxY) }; return common([counter(p.line)], [boxRing(b)]).map(r => simplify(r, 0.8, true).map(([x, y]): Pt => [edge(x, b.minX, b.maxX, drawn.minX, drawn.maxX), edge(y, b.minY, b.maxY, drawn.minY, drawn.maxY)])) }).filter(r => r.length > 2), seas = dryIn(open, k, homes.map(h => h.ring))
+  const lakes = of(/^lake/).filter(p => p.closed && p.line.length > 2).map(p => simplify(counter(p.line), 0.6, true))
+  const rivers: Line[] = of(/^river/).filter(p => p.line.length > 1).map(p => ({ pts: eased(p.line), width: Math.max(4, Math.min(120, widthOf(p, 3))) }))
+  const stairs = stairsOf(k), roads = of(/^road/).filter(p => p.line.length > 1 && lengthOf(p.line) > 3).map(p => ({ pts: eased(p.line), width: Math.max(2.6, Math.min(16, widthOf(p, 0.9))) })).filter(l => l.pts.length > 1)
+  const main = (l: Line) => lengthOf(l.pts) > 90 || l.width > 6.4, highs = roads.filter(main), lanes = [...roads.filter(l => !main(l)).map(l => ({ ...l, foot: l.width < 3.6 })), ...stairs.map(s => ({ pts: eased(s.line), width: s.width, foot: true }))].filter(l => l.pts.length > 1)
+  const squares = of(/^(stones|paving_stones|market)$/).filter(p => p.closed).map(p => simplify(counter(p.line), 0.4, true)).filter(r => r.length > 2 && signedArea(r) > 60)
+  const quarters = k.paths.filter(p => p.closed && WARDS[p.kind]).map(p => ({ name: WARDS[p.kind]![0], ward: WARDS[p.kind]![1], ring: counter(p.line) }))
+  const all = lookup(homes.map(h => h.ring)), streets = [...roads, ...squares.map(r => ({ pts: [...r, r[0]!], width: 0 }))].map(l => ({ ...l, box: grown(bounds([l.pts]), 40) }))
+  const way = (p: Pt) => streets.reduce((m, l) => (p[0] > l.box.minX && p[0] < l.box.maxX && p[1] > l.box.minY && p[1] < l.box.maxY ? Math.min(m, lineDistance(p, l.pts) - l.width / 2) : m), Infinity)
+  const market = of(/^market/)[0], town = homes.map(h => centroid(h.ring)), median = (i: 0 | 1) => town.map(c => c[i]).sort((a, b) => a - b)[town.length >> 1]!, centre: Pt = market ? centroid(market.line) : [median(0), median(1)]
+  const bridges: Bridge[] = of(/^bridge/).filter(p => p.line.length > 1 && lengthOf(p.line) > 3).map(p => { const a = p.line[0]!, b = p.line.at(-1)!, d = unit(sub(b, a)); return { path: [[a[0] - d[0] * 2, a[1] - d[1] * 2], ...p.line.slice(1, -1), [b[0] + d[0] * 2, b[1] + d[1] * 2]], width: Math.max(3.5, Math.min(14, widthOf(p, 1.1))), kind: 'road' } })
+  const piers: Line[] = of(/^quay/).filter(p => p.line.length > 1).map(p => ({ pts: eased(p.line), width: Math.max(2.4, Math.min(12, widthOf(p, 0.7))) }))
+  const walls = circuitsOf(k, [...roads, ...stairs.map(s => ({ pts: s.line, width: s.width }))]), rings = of(/^stone_wall/).filter(p => p.closed && Math.abs(signedArea(p.line)) > 9000).map(p => ({ ring: counter(p.line), width: 7 }))
+  return {
+    name, version: '', roadWidth: 6, riverWidth: Math.max(5, ...rivers.map(r => r.width)), wallThickness: 7, towerRadius: 6.4,
+    roads: highs, walls: rings, rivers, planks: piers, buildings: homes.map(h => h.ring), prisms: [], squares, greens: [], fields: of(/^field/).filter(p => p.closed && !trees.some(t => pointInRing(t, p.line))).map(p => simplify(counter(p.line), 0.6, true)).filter(r => r.length > 2 && signedArea(r) > 60), trees, districts: quarters, water: seas,
+    given: {
+      roles: homes.map(() => 'house'), fronts: homes.map(h => frontOf(h.ring, all, way)), homes: town.map(c => quarters.findIndex(q => pointInRing(c, q.ring))), makes: homes.map(h => h.make), drawn: boxRing(drawn),
+      lanes, yards: [], closes: [], fences: of(/^(fence|hedge)/).filter(p => p.line.length > 1).map(p => ({ pts: p.closed ? [...p.line, p.line[0]!] : p.line, stone: false })), circuits: walls, bridges, piers, citadel: null, ...(lakes.length ? { ponds: lakes } : {}), centre, land: landOf(k, land, stairs),
+    },
+  }
+}

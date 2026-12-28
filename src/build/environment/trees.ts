@@ -72,11 +72,13 @@ export function plantTrees(city: City, ground: Ground, o: StyleOptions, obstacle
   const density = Math.max(0, Math.min(1, o.environment.trees)), town: Tree[] = [], country: Tree[] = []
   const fruit = fruitTrees(city, ground, o, obstacles, taken)
   if (density === 0) return batched(fruit, ground, o.seed)
-  const walls = city.walls.map(w => w.ring), inside = (p: Pt) => walls.some(w => pointInRing(p, w)), parks = city.greens
+  // Where every tree was drawn, none grows by chance.
+  const { drawn } = city.given ?? {}, walls = [...city.walls.map(w => w.ring), ...(drawn ? [drawn] : [])], inside = (p: Pt) => walls.some(w => pointInRing(p, w)), parks = city.greens
   /** Shrinks the crown to the free space and gives up when it gets too small. */
   const plant = (list: Tree[], kind: TreeKind, at: Pt, size: number, where: Where): boolean => {
     if (!ground.contains(...at) || ground.slope(...at) > 0.95) return false
     if (taken.some(p => dist(p.at, at) < p.r + 1.5)) return false
+    if (drawn && list === town && obstacles.bare(at)) { list.push({ kind: species(kind, at, o.environment, o.seed, where), at, size }); return true }
     const least = kind === 'bush' ? 1.4 : 3.4
     for (let s = size; ; s *= 0.75) {
       const k = Math.max(s, least)
@@ -117,7 +119,7 @@ export function plantTrees(city: City, ground: Ground, o: StyleOptions, obstacle
     }
   })
 
-  yardsOf(city, obstacles).forEach((yard, i) => {
+  if (!drawn) yardsOf(city, obstacles).forEach((yard, i) => {
     const r = new Rng(o.seed, 73, i), kind = r.chance(0.35) ? 'bush' as const : leafy(r, 0.1)
     if (r.chance(density * 0.75)) plant(town, kind, yard.at, kind === 'bush' ? r.range(1.6, 2.8) : Math.min(r.range(4.5, 8), yard.radius * 1.7), 'yard')
   })

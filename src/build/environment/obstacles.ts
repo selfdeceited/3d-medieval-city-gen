@@ -39,6 +39,8 @@ export class Obstacles {
   private readonly rivers = new SegmentIndex(48)
   private readonly halves: number[]
   private readonly widest: number
+  /** Middles of walls and palisades. */
+  private readonly walls = new SegmentIndex(24)
   private readonly posts: { at: Pt; r: number }[]
   private readonly city: City
 
@@ -54,6 +56,7 @@ export class Obstacles {
     const line = (pts: readonly Pt[], half: number) => { const owner = this.extra.push(half) - 1; for (let i = 0; i + 1 < pts.length; i++) this.lines.add(pts[i]!, pts[i + 1]!, owner) }
     for (const r of city.roads) line(r.pts, r.width / 2 + 0.5)
     this.roads = this.extra.length
+    for (const c of city.circuits) for (const [a, b] of c.spans) this.walls.add(a, b, 0)
     for (const c of city.circuits) for (const s of [...c.spans, ...(c.waters ?? []).map(w => [w.a, w.b])]) line(s, c.width / 2)
     for (const b of [...city.bridges.map(b => ({ pts: b.path, width: b.width })), ...city.planks]) line(b.pts, b.width / 2 + 0.6)
     for (const l of city.given?.lanes ?? city.own ?? []) line(l.pts, l.width / 2 - 0.4)
@@ -103,6 +106,9 @@ export class Obstacles {
     if (!allow.squares && this.city.squares.some(s => pointInRing(p, s))) return false
     return this.dry(p, r + 0.5)
   }
+
+  /** True where a tree of the drawing can stand: outside houses, walls and water. Roads and yards are no reason to leave it out. */
+  bare(p: Pt): boolean { return !this.houses.find(p) && !this.houseEdges.within(p, 0.9) && !this.walls.within(p, 3) && this.dry(p, 0.4) }
 
   /** True in a pond or a ditch. */
   still(p: Pt): boolean { return !!this.ponds.find(p) || this.inMoat(p, 0) }
