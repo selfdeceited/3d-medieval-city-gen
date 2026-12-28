@@ -10,7 +10,7 @@ import { library } from '../home.ts'
 import type { Shown } from '../plans.worker.ts'
 import { Button, Note, Segments, Select, Slider, TextField, Tick, type Segment } from '../ui/controls.tsx'
 import { useStore } from '../ui/store.ts'
-import { districtOf, type Editor } from './editor.ts'
+import { districtOf, isWay, type Editor } from './editor.ts'
 import { wordsOf } from './tools.ts'
 
 type Place = Shown['places'][number]
@@ -24,6 +24,8 @@ const GROUNDS: Partial<Record<GreenKind, string>> = {
   camp: tr('Rows of tents behind a palisade, the commander in the middle. A road comes to the gate. Smaller than 40 by 40 m, it has only tents.'),
 }
 const NOTES: Partial<Record<PlaceKind, string>> = {
+  gate: tr('A gate stands where a main road meets the wall and moves with them. Its name goes on the signposts in the streets.'),
+  label: tr('The name shows on the plan and over the scene in 3D. Nothing is built here.'),
   outline: tr('While there is a border, the city fills the land inside it, and the population does not change its area.'),
   square: tr('Drag the label to move the whole square, with the buildings and the market on it.'),
   green: tr('Drag the label to move all of it, with the ponds and buildings inside.'),
@@ -106,6 +108,19 @@ function DistrictFields({ editor, id }: { editor: Editor; id: string }) {
   )
 }
 
+/** A street that the town laid itself has only its name to change. */
+function StreetFields({ editor, id }: { editor: Editor; id: string }) {
+  const s = editor.shown.streets.find(o => o.key === id)
+  if (!s) return null
+  return (
+    <>
+      <h3 className="font-semibold">{s.main ? tr('Main street') : tr('Street')}</h3>
+      <TextField label={tr('Name')} id="street-name" value={s.name} maxLength={40} title={tr('An empty field brings back the name that the city gave')} onSettle={name => editor.run({ do: 'set', key: id, to: { name } }, id)} />
+      <Note>{tr('The name is written on the plan, and in 3D over the scene and in the compass.')}</Note>
+    </>
+  )
+}
+
 function PlaceFields({ editor, place: p }: { editor: Editor; place: Place }) {
   const { settled, view } = editor.shown, set = (to: Change) => editor.run({ do: 'set', key: p.key, to }, p.key), index = Number(p.key.split(':')[1]), { kind } = p, metres = (v: number) => tr('{0} m', v), notes: ReactNode[] = []
   const note = (text: string | undefined) => { if (text) notes.push(<Note key={text}>{text}</Note>) }
@@ -118,6 +133,7 @@ function PlaceFields({ editor, place: p }: { editor: Editor; place: Place }) {
       <h3 className="font-semibold">{p.name}</h3>
       {p.green && <TextField label={tr('Name')} value={settled.greens?.[index]?.name ?? ''} maxLength={40} placeholder={p.name} onSettle={name => set({ name })} />}
       {p.green && <Segments label={tr('What is here')} id="green-kind" items={GREENS.map(([k, t]) => [k, t, ({ park: 'park', meadow: 'meadow', cemetery: 'grave', wood: 'wood', orchard: 'fruit', tourney: 'lance', camp: 'tents' } as const)[k]])} value={p.green} onPick={v => set({ green: v as GreenKind })} />}
+      {p.called !== undefined && <TextField label={tr('Name')} id="place-name" value={p.called} maxLength={40} placeholder={p.name} needed={kind === 'label'} onSettle={name => set({ name })} />}
       {kind === 'bridge' && <TextField label={tr('Name')} id="bridge-name" value={settled.bridges?.[index]?.name ?? ''} maxLength={60} placeholder={p.name} onSettle={name => set({ name })} />}
       {(kind === 'market' || p.key.startsWith('nucleus')) && <TextField label={tr('Name')} value={p.name} maxLength={40} needed onSettle={name => set({ name })} />}
       {p.stage !== undefined && settled.epochs > 1 && <Segments label={tr('When it appeared')} id="stage" items={STAGES.slice(0, settled.epochs)} value={String(p.stage)} onPick={v => set({ stage: Number(v) })} />}
@@ -139,12 +155,12 @@ function PlaceFields({ editor, place: p }: { editor: Editor; place: Place }) {
 
 /** Controls of the selected place or district. */
 export function PlacePanel({ editor }: { editor: Editor }) {
-  const { selected } = useStore(editor.state), root = useRef<HTMLElement>(null), id = districtOf(selected), place = editor.shown.places.find(p => p.key === selected)
+  const { selected } = useStore(editor.state), root = useRef<HTMLElement>(null), id = districtOf(selected), place = editor.shown.places.find(p => p.key === selected), street = isWay(selected) ? selected : null
   // After an edit the focus goes on where it was; the handles of places take care of themselves.
-  useEffect(() => { if (editor.focus && districtOf(editor.state.now.selected)) root.current!.querySelector('input')?.focus({ preventScroll: true }) }, [editor])
+  useEffect(() => { const now = editor.state.now.selected; if (editor.focus && (districtOf(now) || isWay(now))) root.current!.querySelector('input')?.focus({ preventScroll: true }) }, [editor])
   return (
     <section ref={root} className="place grid w-full gap-2.5 border-b border-line pb-3.5">
-      {id ? <DistrictFields key={id} editor={editor} id={id} /> : place ? <PlaceFields key={place.key} editor={editor} place={place} /> : <Note>{tr('Labels on the plan can be dragged. Click a label to change or remove it. Click a district to see its character and density.')}</Note>}
+      {id ? <DistrictFields key={id} editor={editor} id={id} /> : street ? <StreetFields key={street} editor={editor} id={street} /> : place ? <PlaceFields key={place.key} editor={editor} place={place} /> : <Note>{tr('Labels on the plan can be dragged. Click a label to change or remove it. Click a district to see its character and density. Zoom in and click a street to name it.')}</Note>}
     </section>
   )
 }

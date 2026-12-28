@@ -14,7 +14,7 @@ export const GATED: ReadonlySet<GreenKind> = new Set(['tourney', 'camp'])
 
 export interface Line { pts: readonly Pt[]; width: number; /** A side lane too narrow for carts. */ foot?: boolean; /** Water dug through the town, with steep banks. */ canal?: boolean }
 
-export interface NamedStreet { name: string; pts: readonly Pt[]; /** A way for carts to a gate, the market or the harbour, or along a former wall. */ main: boolean }
+export interface NamedStreet { name: string; pts: readonly Pt[]; /** A way for carts to a gate, the market or the harbour, or along a former wall. */ main: boolean; /** The user chose the name. */ own?: true }
 
 /** Geometry read from an MFCG export. Rings are normalised to counter-clockwise. */
 export interface RawCity {
@@ -55,6 +55,10 @@ export interface Given {
   lanes: Line[]
   /** What the streets are called; each as one line inside the town. */
   streets?: NamedStreet[]
+  /** Names of the `squares` of the map, empty where one has none. */
+  titles?: string[]
+  /** Hills and other parts of the land that the user named. */
+  labels?: { at: Pt; name: string }[]
   /** Land of the houses with everything on it, and yards of churches. */
   yards: Ring[]
   closes: Ring[]
@@ -151,6 +155,8 @@ export interface Gate {
   dir: Pt
   /** Ends of the wall on both sides of the passage. The passage between them is free. */
   jambs: readonly [Pt, Pt]
+  /** What the user calls it. */
+  name?: string
   roadWidth: number
   /** Sides without a tower: 1 is to the left of `dir`. */
   bare?: (1 | -1)[]

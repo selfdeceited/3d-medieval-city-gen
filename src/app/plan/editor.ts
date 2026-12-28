@@ -1,6 +1,6 @@
 import { tr } from '../../core/lang.ts'
 import type { GreenKind } from '../../core/city.ts'
-import type { Pt } from '../../core/geom.ts'
+import { lineDistance, type Pt } from '../../core/geom.ts'
 import type { Edit, PlaceKind } from '../../plan/edit.ts'
 import type { Shown } from '../plans.worker.ts'
 import { Store } from '../ui/store.ts'
@@ -18,11 +18,16 @@ export interface Host {
 }
 /** Rings that their mark moves as one. */
 const whole = (k: PlaceKind) => k === 'square' || k === 'green' || k === 'pond' || k === 'marsh' || k === 'citadel' || k === 'suburb'
+/** They stand where the town puts them. */
+const fixed = (k: PlaceKind) => k === 'gate'
 /** Drawn as a ring. */
 const ringed = (k: PlaceKind) => k === 'outline' || whole(k)
 const ARROWS: Record<string, readonly [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }
 /** The district that a key like `district:1-3` names. */
 export const districtOf = (key: string | null): string | null => (key?.startsWith('district:') ? key.slice(9) : null)
+
+/** The street that a key like `way:120,-45` names. */
+export const isWay = (key: string | null): key is string => !!key?.startsWith('way:')
 
 let serial = 0
 /** Edits one plan by hand. It draws and moves the handles over the picture; the components around it watch its state. */
@@ -60,8 +65,8 @@ export class Editor {
       const { adding, selected } = this.state.now
       if (adding) { this.here(this.point(e)); return }
       if ((e.target as Element).closest('.handle')) return
-      const d = quarterAt(e)
-      if (d || selected) this.choose(d && `district:${d}` !== selected ? `district:${d}` : null)
+      const d = quarterAt(e), at = d ? `district:${d}` : null, street = this.streetAt(e)
+      if (street || at || selected) this.choose([street, at].find(k => k !== selected && k) ?? null)
     }, on)
     document.addEventListener('keydown', e => {
       const { adding, group } = this.state.now
@@ -88,6 +93,18 @@ export class Editor {
     this.lit()
     this.draw()
     if (key) this.hold(key)
+  }
+  /** The street under the pointer, once the plan is close enough to hit one and not the district around it. */
+  private streetAt(e: MouseEvent): string | null {
+    if (this.unit > 0.6) return null
+    const at = this.point(e), best = this.shown.streets.map(s => ({ s, d: lineDistance(at, s.pts) })).sort((a, b) => a.d - b.d)[0]
+    return best && best.d < Math.max(2.5, 5 * this.unit) ? best.s.key : null
+  }
+  /** Draws a street over the plan, or takes the drawing away. */
+  trace(key: string | null): void {
+    this.layer.parentNode?.querySelector('.traced')?.remove()
+    const s = this.shown.streets.find(o => o.key === (key ?? this.state.now.selected))
+    if (s) this.layer.before(svg('path', { d: `M${s.pts.map(q => `${q[0]} ${-q[1]}`).join('L')}`, class: 'traced', 'stroke-width': Math.max(5, 5 * this.unit) }))
   }
   /** Shows where a district lies. */
   mark(district: string, on: boolean): void { this.canvas?.querySelector(`[data-district="${district}"]`)?.classList.toggle('marked', on) }
@@ -154,6 +171,7 @@ export class Editor {
   private lit(): void {
     const id = districtOf(this.state.now.selected)
     this.canvas!.querySelectorAll<SVGElement>('[data-district]').forEach(e => e.classList.toggle('chosen', e.dataset.district === id))
+    this.trace(null)
   }
   private here(at: Pt): void {
     const { kind, hall } = this.state.now.adding!
@@ -192,6 +210,10 @@ export class Editor {
     const visible = (p: Pt) => Math.max(Math.abs(p[0]), Math.abs(p[1])) < view * 0.985
     const held = layer.contains(document.activeElement) ? document.activeElement!.getAttribute('data-key') : null
     layer.replaceChildren()
+    const sign = ({ kind, green }: { kind: PlaceKind; green?: GreenKind }) => [svg('circle', { r: 12 }), svg('path', { d: iconOf(kind, green), transform: 'translate(-8 -8)' })]
+    const put = (all: typeof places) => { for (const p of all) if (visible(p.mark)) layer.append(this.handle(p.key, p.mark, p.name, p.key === selected ? 'on' : '', sign(p), () => this.choose(p.key), (p.line && !whole(p.kind)) || fixed(p.kind) ? null : p.key)) }
+    // A gate stands on the border, so it lies below the points that are dragged.
+    put(places.filter(p => fixed(p.kind)))
     const one = places.find(p => p.key === selected)
     if (one?.line) {
       const { of, what } = wordsOf(one.kind, one.green)!, line = one.line
@@ -200,8 +222,7 @@ export class Editor {
       if (one.kind !== 'ferry' && one.kind !== 'chain') mid.forEach((q, i) => { if (visible(q)) layer.append(this.handle(`${one.key}:${i}.5`, q, tr('New point {0}', of), 'half', [svg('circle', { r: 4 })], () => this.tell(tr('Drag the point to bend {0}.', what)), `${one.key}:${i}.5`)) })
       line.forEach((q, i) => { if (visible(q)) layer.append(this.handle(`${one.key}:${i}`, q, tr('Point {0} {1}', of, i + 1), 'bend', [svg('circle', { r: 6.5 })], () => this.tell(tr('Drag the point to move {0}.', what)), `${one.key}:${i}`)) })
     }
-    const sign = ({ kind, green }: { kind: PlaceKind; green?: GreenKind }) => [svg('circle', { r: 12 }), svg('path', { d: iconOf(kind, green), transform: 'translate(-8 -8)' })]
-    for (const p of places) if (visible(p.mark)) layer.append(this.handle(p.key, p.mark, p.name, p.key === selected ? 'on' : '', sign(p), () => this.choose(p.key), p.line && !whole(p.kind) ? null : p.key))
+    put(places.filter(p => !fixed(p.kind)))
     if (adding) {
       if (this.course.length) layer.append(svg('path', { d: `M${[...this.course, this.ghost].map(q => `${q[0]} ${-q[1]}`).join('L')}`, class: 'course', 'stroke-width': 5 * this.unit }))
       const g = svg('g', { class: 'handle ghost' }, ...sign(adding))

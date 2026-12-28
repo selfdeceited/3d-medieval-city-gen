@@ -1,5 +1,6 @@
 import { tr } from '../../core/lang.ts'
 import { GREENS, type City } from '../../core/city.ts'
+import { gateNames } from '../../core/gates.ts'
 import { centroid, dist, lerp, lineDistance, type Pt, type Ring } from '../../core/geom.ts'
 import type { Ground } from '../../core/ground.ts'
 import type { MaskBox } from '../../core/streets.ts'
@@ -17,8 +18,6 @@ const NAMED: Partial<Record<Kind, readonly [title: string, weight: number]>> = {
   castle: [tr('Castle'), 2.6], cathedral: [tr('Cathedral'), 2.2], townhall: [tr('Town hall'), 1.7], hospital: [tr('Hospital'), 1.4], school: [tr('School'), 1.2], church: [tr('Temple'), 1], bathhouse: [tr('Bathhouse'), 0.9],
   tavern: [tr('Tavern'), 0.8], stable: [tr('Stables'), 0.6], watch: [tr('Guardhouse'), 0.6], mill: [tr('Mill'), 0.6], smithy: [tr('Smithy'), 0.5],
 }
-const WINDS = [tr('East##gate'), tr('North-east##gate'), tr('North##gate'), tr('North-west##gate'), tr('West##gate'), tr('South-west##gate'), tr('South##gate'), tr('South-east##gate')] as const
-const CARDINAL = [0, 2, 4, 6]
 /** Boards on one post, and metres walked before the direction is taken. */
 const BOARDS = 4, AHEAD = 16
 /** A goal this near is in sight already. */
@@ -28,25 +27,13 @@ const STREET = 10, OPEN = 24
 
 const winding = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
 
-/** City gates by side of the world, each with its own name as far as eight winds allow. */
-export function gateNames(city: Pick<City, 'circuits' | 'centre'>): { title: string; at: Pt }[] {
-  const gates = city.circuits.filter(c => c.role === 'city').flatMap(c => c.gates), turn = (p: Pt) => Math.atan2(p[1] - city.centre[1], p[0] - city.centre[0]), used = new Set<number>()
-  const off = (g: { pos: Pt }, k: number) => winding(turn(g.pos), (k * Math.PI) / 4)
-  const best = (g: { pos: Pt }, among: readonly number[]) => among.reduce((m, k) => (off(g, k) < off(g, m) ? k : m))
-  // Gates that look straight at a side of the world choose first.
-  return gates.slice().sort((a, b) => off(a, best(a, CARDINAL)) - off(b, best(b, CARDINAL))).map(g => {
-    const side = best(g, CARDINAL), free = [0, 1, 2, 3, 4, 5, 6, 7].filter(k => !used.has(k)), k = used.has(side) ? (free.length ? best(g, free) : side) : side
-    used.add(k)
-    return { title: tr('{0} Gate##side of the world', WINDS[k]), at: g.pos }
-  })
-}
-
 function aimsOf(city: City, kinds: readonly Kind[]): Aim[] {
   const out = new Map<string, Aim>(), add = (title: string, weight: number, at: Pt, ring: Ring) => { const a = out.get(title); if (a) { a.at.push(at); a.rings.push(ring) } else out.set(title, { title, weight, at: [at], rings: [ring] }) }
-  for (const s of city.squares) add(tr('Square'), 1.9, centroid(s), s)
+  city.squares.forEach((s, i) => add(city.given?.titles?.[i] || tr('Square'), 1.9, centroid(s), s))
   for (const g of gateNames(city)) add(g.title, 1.3, g.at, [g.at])
   for (const p of city.piers) add(tr('Jetties'), 1.6, p.pts[0]!, [...p.pts])
   for (const b of city.bridges) if (b.name) add(b.name, 1.2, lerp(b.path[0]!, b.path.at(-1)!, 0.5), [...b.path])
+  for (const l of city.given?.labels ?? []) add(l.name, 1.2, l.at, [l.at])
   city.greens.forEach((g, i) => { const o = city.given?.greens?.[i]; add(o?.name || GREENS.find(([k]) => k === (o?.kind ?? 'park'))![1], 0.9, centroid(g), g) })
   for (const h of city.houses) if (!h.gone) { const n = NAMED[kinds[h.id] ?? h.role]; if (n) add(n[0], n[1], h.centre, h.ring) }
   return [...out.values()]

@@ -229,7 +229,7 @@ A city drawn by hand: ink outlines, pale paints, an old sheet. “Old engraving�
 
 ### Names and labels
 
-The “Names” button shows the names of the city, districts and streets. Cities from the app's own generator get names by themselves: after a bridge, cathedral, castle, earth wall, bank or those who live there. A district can be renamed on the plans page: select the district and type a name. When walking, the compass names the street and district. Turned-on labels also go onto the battle map.
+The “Names” button shows the names of the city, districts and streets. Cities from the app's own generator get names by themselves: after a bridge, cathedral, castle, earth wall, bank or those who live there. A district, a gate, a street, a square or a hill can be renamed on the plans page: select it and type a name; an empty field brings the usual one back. Streets are listed in the “Streets” tab, and on a plan zoomed in a click on a street chooses it. “Name on the map” in the “Nature” group names any other place, such as a bay or a heath. Own names go before the others in 3D and stand on signposts, in the compass and in notes for Foundry. When walking, the compass names the street and district. Turned-on labels also go onto the battle map.
 
 ## Edit buildings and objects
 

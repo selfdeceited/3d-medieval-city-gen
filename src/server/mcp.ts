@@ -62,11 +62,15 @@ function bearing(from: readonly [number, number], to: readonly [number, number])
   const x = to[0] - from[0], y = to[1] - from[1], d = Math.hypot(x, y)
   return d < 15 ? 'in the middle' : `${n(Math.round(d / 10) * 10)} m from the market, ${SIDES[(Math.round((Math.atan2(y, x) * 4) / Math.PI) + 8) % 8]![1]}`
 }
+/** So many streets are told; a large town has hundreds. */
+const STREETS = 40
+const listed = (all: Report['streets']) => [...all].sort((a, b) => Number(b.own) - Number(a.own) || Number(b.main) - Number(a.main)).slice(0, STREETS)
 function details(r: Report): string {
   const market = r.places[0]!.at, xy = (p: readonly [number, number]) => `[${p.map(Math.round).join(', ')}]`
   const own = (o: Report['places'][number]) => [o.stage && `era ${o.stage}`, o.share !== undefined && `weight ${n(o.share, 2)}`, o.open && 'no wall of its own', o.radius && `radius ${n(o.radius)} m`, o.height && `height ${n(o.height)} m`, o.width && `width ${n(o.width)} m`, o.size && `${o.size.join(' × ')} m, facing ${n(o.turn ?? 0)}°`, o.houses && `about ${o.houses} houses`, o.model && `model ${o.model}`, o.green && GREENS.find(([k]) => k === o.green)![1].toLowerCase(), o.line && `${o.kind === 'river' ? 'bed' : 'points'} ${o.line.map((q, i) => ({ q, i })).filter(({ q }) => Math.max(Math.abs(q[0]), Math.abs(q[1])) < r.view).map(({ q, i }) => `${o.key}:${i} ${xy(q)}`).join(' ')}`].filter(Boolean).join(', ')
   return [
     'Places (key, name, where, properties):', ...r.places.map(o => `  ${o.key}  ${o.name}  ${xy(o.at)} ${bearing(market, o.at)}${own(o) ? `; ${own(o)}` : ''}`),
+    'Streets (key, name): the main ones and those with a name of the user first', ...listed(r.streets).map(s => `  ${s.key}  ${s.name}${s.main ? ', main' : ''}${s.own ? ', named by the user' : ''}`), ...(r.streets.length > STREETS ? [`  and ${r.streets.length - STREETS} more; marks of the user on the plan tell their keys`] : []),
     'Districts (key, name, character, area, where):', ...r.districts.map(d => `  district:${d.id}  ${d.name}, ${WARD_TITLES[d.ward].toLowerCase()} (${d.ward})${d.chosen ? ', set' : ''}, ${n(d.hectares, 1)} ha, ${xy(d.at)} ${bearing(market, d.at)}${d.density === null ? '' : `, density ${n(d.density, 2)}`}`),
   ].join('\n')
 }

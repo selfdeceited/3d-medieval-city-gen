@@ -57,7 +57,7 @@ function load(id: number, name: string, text: string): void {
   send({
     type: 'loaded', id, grid: shape,
     info: {
-      name, buildings: city.houses.length, districts: city.districts.map(d => { const c = centroid(d.ring), at = pointInRing(c, d.ring) ? c : city.houses.filter(h => pointInRing(h.centre, d.ring)).reduce<Pt>((b, h) => (dist(h.centre, c) < dist(b, c) ? h.centre : b), d.ring[0]!); return { name: d.name, ward: d.ward ?? 'plain', at, area: Math.abs(signedArea(d.ring)) } }), extent: city.extent, streets: city.given?.streets ?? [],
+      name, buildings: city.houses.length, districts: city.districts.map(d => { const c = centroid(d.ring), at = pointInRing(c, d.ring) ? c : city.houses.filter(h => pointInRing(h.centre, d.ring)).reduce<Pt>((b, h) => (dist(h.centre, c) < dist(b, c) ? h.centre : b), d.ring[0]!); return { name: d.name, ward: d.ward ?? 'plain', at, area: Math.abs(signedArea(d.ring)) } }), extent: city.extent, streets: city.given?.streets ?? [], labels: labelsOf(city),
       centre: city.centre, radius: reach[Math.floor(reach.length * 0.95)]! + 20, roadWidth: city.roadWidth, citadel: city.citadel !== null, planned: !!city.given?.land, watch: { bridges: city.bridges.some(b => b.kind === 'draw'), chains: !!city.given?.chains?.length }, lanes: !!city.given, sea: city.water.length > 0, wet: city.water.length > 0 || city.rivers.length > 0, flow,
       plots: current.plots,
       spots: spotsOf(city),
@@ -76,6 +76,15 @@ const plotsOf = (city: City): Plot[] => city.houses.map(h => {
   const { ring, edges } = tidy(h.ring, h.edges), k = Math.max(0, doorEdge(ring, edges)), a = ring[k]!, b = ring[(k + 1) % ring.length]!
   return { ring: h.ring, centre: h.centre, door: lerp(a, b, 0.5), front: outward(a, b), district: h.district, role: h.role, ...(h.gone ? { gone: true } : {}) }
 })
+
+/** Gates, squares and parts of the land that have names of their own. */
+function labelsOf({ circuits, squares, given }: City): CityInfo['labels'] {
+  return [
+    ...circuits.filter(c => c.role === 'city').flatMap(c => c.gates).flatMap(g => (g.name ? [{ name: g.name, at: g.pos, of: 'gate' as const }] : [])),
+    ...squares.flatMap((r, i) => { const name = given?.titles?.[i]; return name ? [{ name, at: centroid(r), of: 'square' as const }] : [] }),
+    ...(given?.labels ?? []).map(l => ({ ...l, of: 'land' as const })),
+  ]
+}
 
 function spotsOf(city: City): CityInfo['spots'] {
   const box = (f: Frame, x0: number, x1: number, half: number) => [f.pt(x0, -half), f.pt(x1, -half), f.pt(x1, half), f.pt(x0, half)]

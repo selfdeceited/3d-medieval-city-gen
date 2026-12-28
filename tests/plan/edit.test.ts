@@ -10,7 +10,8 @@ import { walkLine } from '../../src/plan/poly.ts'
 const make = (b: object) => { const p = buildPlan(readBrief({ population: 3000, ...b })); return buildPlan(settle(p)) }
 const at = (p: Plan, key: string): Pt => placesOf(p).find(o => o.key === key)!.at
 /** Keys of places that are not where they were. */
-const moved = (a: Plan, b: Plan) => placesOf(b).filter(o => { const old = placesOf(a).find(q => q.key === o.key); return old && !o.line && dist(old.at, o.at) > 0.01 }).map(o => o.key)
+/** A gate stands where the road meets the wall, so it goes with them. */
+const moved = (a: Plan, b: Plan) => placesOf(b).filter(o => { const old = placesOf(a).find(q => q.key === o.key); return old && !o.line && o.kind !== 'gate' && dist(old.at, o.at) > 0.01 }).map(o => o.key)
 
 describe('a settled draft', () => {
   it.each<object>([{ site: 'mouth', seed: 3, epochs: 3 }, { site: 'straits', seed: 2, population: 6000 }, { site: 'loop', seed: 5, walls: 'full' }, { site: 'bowl', seed: 8, centres: 4, epochs: 3 }, { site: 'ford', seed: 4, nuclei: [{ kind: 'market' }, { kind: 'planned', apart: true, side: 'n' }] }])('is the same town: %j', b => {

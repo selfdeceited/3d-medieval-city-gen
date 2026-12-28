@@ -1,12 +1,13 @@
 import { tr } from '../core/lang.ts'
 import type { NamedStreet } from '../core/city.ts'
-import { dist, dot, lineDistance, lerp, sub, unit, type Pt } from '../core/geom.ts'
+import { namesOfGates } from '../core/gates.ts'
+import { centroid, dist, dot, lineDistance, lerp, sub, unit, type Pt } from '../core/geom.ts'
 import { formOf, type HallForm } from '../core/halls.ts'
 import { Rng } from '../core/random.ts'
 import type { Ward } from '../core/wards.ts'
 import { riverGap } from './anchors.ts'
 import type { Lane } from './blocks.ts'
-import { NUCLEI } from './brief.ts'
+import { NUCLEI, usual as usualName, type Called } from './brief.ts'
 import { districtAt, heartOf, type District } from './districts.ts'
 import type { Plan } from './plan.ts'
 import { crossings, edgeDistance, inShape, lengthOf, simplify, stretches, walkLine } from './poly.ts'
@@ -80,12 +81,41 @@ export function nameQuarters(p: Plan): void {
   for (const d of districts) if (!named.has(d)) { let k = 2; while (used.has(tr('New Yards {0}', k))) k++; used.add(d.name = tr('New Yards {0}', k)) }
 }
 
+/** Metres between the point that the brief keeps and the thing it names: walls move further than lanes when a town changes. */
+const NEAR = { gate: 120, square: 30, street: 25 } as const
+/** Gives every name to the nearest thing, the closest pairs first. Nothing gets two names, and a name whose thing is gone waits for it. */
+function claimed(names: readonly Called[], of: Called['of'], n: number, away: (i: number, at: Pt) => number): Map<number, Called> {
+  const out = new Map<number, Called>(), given = new Set<Called>()
+  const pairs = names.filter(c => c.of === of).flatMap(c => Array.from({ length: n }, (_, i) => ({ c, i, d: away(i, c.at) }))).filter(o => o.d < NEAR[of]).sort((a, b) => a.d - b.d)
+  for (const { c, i } of pairs) if (!out.has(i) && !given.has(c)) { out.set(i, c); given.add(c) }
+  return out
+}
+/** Gates in a wall. Where a road leaves the town over an open shore there is a passage and nothing to name. */
+export const gatesOf = (p: Pick<Plan, 'gates' | 'walls'>): Plan['gates'] => p.gates.filter(g => p.walls.some(w => lineDistance(g.at, w.line) < 1.5))
+export const gateCalls = (gates: Plan['gates'], brief: Plan['brief']): Map<number, Called> => claimed(brief.names ?? [], 'gate', gates.length, (i, at) => dist(gates[i]!.at, at))
+/** Names of the gates as the signs in the streets have them; `own` came from the user. */
+export function callGates(p: Plan): { name: string; own: boolean; at: Pt }[] {
+  const gates = gatesOf(p), own = gateCalls(gates, p.brief)
+  return namesOfGates(gates.map((g, i) => ({ pos: g.at, ...(own.has(i) ? { name: own.get(i)!.name } : {}) })), p.anchors.market).map((name, i) => ({ name, own: own.has(i), at: gates[i]!.at }))
+}
+const gapTo = (r: readonly Pt[], at: Pt): number => (inShape(at, [r]) ? 0 : edgeDistance(at, [r]))
+export const squareCalls = (brief: Plan['brief'], squares: readonly (readonly Pt[])[]): Map<number, Called> => claimed(brief.names ?? [], 'square', squares.length, (i, at) => gapTo(squares[i]!, at) + dist(centroid(squares[i]!), at) / 1000)
+/** Names of the market square and of all others, empty where nobody gave one. A market with a name of its own gives it to its square. */
+export function callSquares(p: Plan): string[] {
+  const all = [p.market, ...p.squares], own = squareCalls(p.brief, all)
+  return all.map((r, i) => own.get(i)?.name ?? p.nuclei.find((n, k) => n.name !== usualName(n.kind) && (k ? n.kind === 'market' && inShape(n.at, [r]) : !i))?.name ?? '')
+}
+/** Hills and other places on the land with a name. */
+export const labelsOf = ({ hills = [], labels = [] }: Plan['brief']): { at: Pt; name: string }[] => [...hills.flatMap(h => (h.name ? [{ at: h.at, name: h.name }] : [])), ...labels]
+
+/** A street of the plan: `key` names it in edits. */
+export interface PlanStreet extends Omit<NamedStreet, 'own'> { key: string; at: Pt; own: boolean }
 interface Way { pts: Pt[]; kind: 'main' | 'ring' | 'street' | 'lane'; castle?: true; harbour?: true }
 /** Shorter ones have no name of their own. */
 const LEAST = { main: 40, ring: 40, street: 45, lane: 45 } as const, COUNTED = 90
 
 /** Names of the streets inside the town, the main ones first. Pieces that go on straight into each other are one street. */
-export function nameStreets(p: Plan, lanes: readonly Lane[]): NamedStreet[] {
+export function nameStreets(p: Plan, lanes: readonly Lane[]): PlanStreet[] {
   const { site, brief: { seed } } = p, town = [...(p.stages.at(-1) ?? []), ...p.districts.filter(d => d.kind === 'suburb' && d.own !== 'village').flatMap(d => d.shape)], market = p.anchors.market, halls = hallsOf(p)
   const inside = (line: readonly Pt[]) => stretches(line, q => town.some(r => inShape(q, [r])) && !inShape(q, [p.market]))
   const ways: Way[] = [
@@ -93,8 +123,13 @@ export function nameStreets(p: Plan, lanes: readonly Lane[]): NamedStreet[] {
     ...lanes.filter(l => !l.apron).map((l): Way => ({ pts: l.line, kind: l.width >= 5 ? 'street' : 'lane' })),
   ].filter(w => w.pts.length > 1)
   const order = { main: 0, ring: 1, street: 2, lane: 3 }, streets = joined(ways).map(w => ({ ...w, long: lengthOf(w.pts) })).filter(w => w.long >= LEAST[w.kind]).sort((a, b) => order[a.kind] - order[b.kind] || b.long - a.long), used = new Set<string>()
-  return streets.flatMap((w): NamedStreet[] => {
-    const steps = walkLine(w.pts, 6), mid = steps[steps.length >> 1]!, d = districtAt(p.districts, mid), z = steps.map(q => site.grid.read(site.height, q)), slope = Math.abs(z.at(-1)! - z[0]!) / w.long, words: string[] = []
+  // A drawn street carries its name itself.
+  const { names = [], ways: drawn = [], avenues = [] } = p.brief, calls = claimed([...names, ...[...drawn, ...avenues].flatMap((o): Called[] => (o.name ? [{ of: 'street', at: middle(o.line), name: o.name }] : []))], 'street', streets.length, (i, at) => lineDistance(at, streets[i]!.pts))
+  for (const c of calls.values()) used.add(c.name)
+  return streets.flatMap((w, i): PlanStreet[] => {
+    const steps = walkLine(w.pts, 6), mid = steps[steps.length >> 1]!, d = districtAt(p.districts, mid), z = steps.map(q => site.grid.read(site.height, q)), slope = Math.abs(z.at(-1)! - z[0]!) / w.long, words: string[] = [], mine = calls.get(i)
+    const known = (at: Pt) => ({ key: wayKey(mine && names.includes(mine) ? mine.at : at), at, own: !!mine })
+    if (mine) return [{ name: mine.name, main: w.kind === 'main' || w.kind === 'ring', pts: simplify(w.pts, 0.5), ...known(mid) }]
     const beside = (gap: (q: Pt) => number, room: number) => steps.filter(q => { const g = gap(q); return g > 0 && g < room }).length > 0.7 * steps.length
     if (w.kind === 'ring') words.push('Rampart')
     if (w.castle) words.push('Castle')
@@ -113,9 +148,13 @@ export function nameStreets(p: Plan, lanes: readonly Lane[]): NamedStreet[] {
     if (!name && w.long < COUNTED) return []
     for (let k = 2; !name; k++) name = [...own, ...WORDS.plain].map(x => tr(form === '{f} Street' ? '{1} {0}##numbered street' : '{1} {0}##numbered lane', k, call(x))).find(x => !used.has(x))
     used.add(name)
-    return [{ name, main: w.kind === 'main' || w.kind === 'ring', pts: simplify(w.pts, 0.5) }]
+    return [{ name, main: w.kind === 'main' || w.kind === 'ring', pts: simplify(w.pts, 0.5), ...known(mid) }]
   })
 }
+
+const middle = (l: readonly Pt[]): Pt => { const all = walkLine(l, 2); return all[all.length >> 1]! }
+/** A street is known by a point on it: its middle, or the point that its name is kept with. */
+export const wayKey = (at: Pt): string => `way:${at.map(v => Math.round(v * 10) / 10).join(',')}`
 
 /** Joins ways of one sort that go on in the same direction. */
 function joined(ways: readonly Way[]): Way[] {

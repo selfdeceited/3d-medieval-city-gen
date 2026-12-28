@@ -39,7 +39,7 @@ interface Desk {
   fault: string
   /** Of the open town, or of the first one on the sheet. */
   arms: { name: string; arms: Arms } | null
-  page: 'story' | 'parts'
+  page: 'story' | 'parts' | 'ways'
   /** The card the user comes back to. */
   returned: string | null
   /** The last of the asked pictures that is complete. */

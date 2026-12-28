@@ -14,6 +14,7 @@ export const ICON: Record<PlaceKind, string> = {
   embankment: 'M1.500 5h13M1.500 8h13M5 5v3M9.500 5v3M3 8v3h2v2h2M1.500 13.500c1.300-1.300 2.700 1.300 4 0s2.700 1.300 4 0 2.700 1.300 4 0', dock: 'M2 9.500h12l-2 3.500H4.500zM4.500 9.500V5M7 9.500V4M9.500 9.500V4M12 9.500V5M1.500 14.500h13', mill: 'M2 13.500V7l3.500-3L9 7v6.500zM12 13.500a2.500 2.500 0 1 0 0-5a2.500 2.500 0 0 0 0 5M12 7.500v7M8.750 11h6.500M4.500 13.500V10.500h2v3', quarry: 'M1.500 13.500h4v-3h3v-3h3v-3h3M2.500 7.500l4-4M4 2.500c2 0 3.500 1 4.500 2.500M9 13.500h5.500v-3', fort: 'M2 13.500h12M3 13.500V8.500h1.500V10H6V8.500h4V10h1.500V8.500H13v5M6 8.500V4h1.300v1h1.400V4H10v4.500', chain: 'M1.500 13V5h3v8M11.500 13V5h3v8M4.500 7c1.500 4 5.500 4 7 0M1.500 5V3.500h3V5M11.500 5V3.500h3V5',
   citadel: 'M1.500 7V3.500h2V5h1.500V3.500M5 5h6M11 3.500V5h1.500V3.500h2V7M2.500 7v6.500h11V7M1.500 7h3M11.500 7h3M6 13.500V9.500h4v4M6.500 9.500V7.500h3v2',
   bailey: 'M1.500 13V5.500h2.200v1.700h2V5.500h4.600v1.700h2V5.500h2.200V13zM6.300 13v-2.500a1.700 1.700 0 0 1 3.400 0V13',
+  gate: 'M2 13.500V4h2V2.500h2V4h4V2.500h2V4h2v9.500h-3.500V10a2.500 2.500 0 0 0-5 0v3.500z', label: 'M2.500 2.500H8l6 6L8.500 14l-6-6zM5.300 5.300h.01',
   suburb: 'M1.500 13.500h5M2 13.500V10l2-1.750L6 10v3.500M8 13.500h6.500M8.500 13.500V9.250L11.250 7 14 9.250v4.250M10.500 13.500V11h1.500v2.500M1.500 5V2.500h1.750V4H5V2.500h1.750V4H8.500V2.500h1.750V5z',
   village: 'M1 13.500h14M2 13.500V9.500l2.500-2.250L7 9.500v4M9.500 13.500V6l1.750-4L13 6v7.500M9.500 8H13M4.500 13.500V11M14.500 13.500V11',
   marsh: 'M1.500 12.500h13M4.500 12.500V7M3 12.500L2 8.500M6 12.500l1-3.500M11 12.500V4M9.500 12.500L8.500 7M12.500 12.500l1-4.500M11 4V2.500',
@@ -84,6 +85,7 @@ export const ADD: readonly (readonly [id: string, name: string, title: string, i
     { key: 'orchard', kind: 'green', name: tr('Orchard'), title: tr('Fruit trees in even rows, through several points. Houses keep out of it'), icon: 'M8 13.500V9.500M8 9.500a4 4 0 1 0 0-8a4 4 0 0 0 0 8M1.500 13.500h13M6.200 4.700h.01M9.500 4h.01M8.700 7h.01', green: 'orchard' },
     { key: 'tourney', kind: 'green', name: tr('Tourney ground'), title: tr('Lists with stands and tents of the knights on a meadow, through several points. Best outside the town, a road comes to it'), icon: 'M2 13.500L12.500 3M12.500 3l1.500-1.500M4.500 9l2.500 2.500M14 13.500L9.750 9.250M7.500 7L2 1.500M2 3.750V1.500h2.250', green: 'tourney' },
     { key: 'camp', kind: 'green', name: tr('Army camp'), title: tr('Rows of tents behind a palisade with a gate and watchtowers, through several points. Best outside the town, a road comes to the gate'), icon: 'M1.500 13.500L6 4.500l4.500 9zM6 13.500V9.500M6 4.500V2l2.250.75L6 3.500M9 9l1.750-2.500 3.750 7H10.500', green: 'camp' },
+    tool('label', tr('Name on the map'), tr('For a hill, a bay, a field: any place that has no name of its own yet')),
     tool('marsh', tr('Marsh'), tr('Boggy land around the city, through several points. A rough outline will do: the city stays dry and the road crosses on a causeway')),
   ]],
 ]

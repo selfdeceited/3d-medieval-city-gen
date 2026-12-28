@@ -158,21 +158,21 @@ export class Table {
 
   private labels(): Label[] {
     const info = this.source.info()!, { centre, radius } = info, names = quarterNames(info.districts)
-    return [{ text: info.name, at: [centre[0], centre[1] + radius * 0.92], weight: Infinity }, ...info.districts.map((d, i): Label => ({ ...names[i]!, at: d.at, weight: d.area }))]
+    return [{ text: info.name, at: [centre[0], centre[1] + radius * 0.92], weight: Infinity }, ...info.districts.map((d, i): Label => ({ ...names[i]!, at: d.at, weight: d.area })), ...info.labels.map((l): Label => ({ text: l.name, at: l.at, weight: OWN }))]
   }
 
   /** Names of quarters where `place` puts them, and of streets along their lines on the picture. */
   private write(ctx: Brush, place: (at: Pt) => Pt | null, onGround: (at: Pt) => Pt | null, k: number): void {
     const quarters = this.labels().flatMap(l => { const p = place(l.at); return p ? [{ ...l, x: p[0], y: p[1] }] : [] })
     ctx.font = streetFont(k)
-    const streets = this.source.info()!.streets.flatMap(({ name, pts, main }) => {
+    const streets = this.source.info()!.streets.flatMap(({ name, pts, main, own }) => {
       // The longest part that is in sight.
       let now: Pt[] = [], seen: Pt[] = []
       const long = (l: readonly Pt[]) => l.reduce((s, p, i) => s + (i ? Math.hypot(p[0] - l[i - 1]![0], p[1] - l[i - 1]![1]) : 0), 0)
       for (const at of dense(pts)) { const p = onGround(at); if (p) now.push(p); else { if (long(now) > long(seen)) seen = now; now = [] } }
       if (long(now) > long(seen)) seen = now
       const spot = alongLine(seen, ctx.measureText(name).width + 12 * k)
-      return spot ? [{ text: name, at: pts[0]!, weight: (main ? 0.5 : 0) + Math.min(0.4, long(seen) / 1e4), ...spot }] : []
+      return spot ? [{ text: name, at: pts[0]!, weight: (own ? OWN - 1 : main ? 0.5 : 0) + Math.min(0.4, long(seen) / 1e4), ...spot }] : []
     })
     write(ctx, [...quarters, ...streets], k)
   }
@@ -210,6 +210,8 @@ function lines(ctx: Brush, x: number, y: number, step: number, cols: number, row
   for (let i = 0; i <= cols; i++) ctx.fillRect(x + (i === cols ? W - wide : i * step), y, wide, H)
   for (let j = 0; j <= rows; j++) ctx.fillRect(x, y + (j === rows ? H - wide : j * step), W, wide)
 }
+/** Names that the user chose go before all but the name of the city. */
+const OWN = 1e9
 const streetFont = (k: number) => `italic 500 ${12.5 * k}px Georgia, 'Times New Roman', serif`
 /** Points along a street no more than eight metres apart. */
 const dense = (l: readonly Pt[]): Pt[] => l.flatMap((q, i) => { const p = l[i - 1]; if (!p) return [q]; const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 8)); return Array.from({ length: n }, (_, j): Pt => [p[0] + ((q[0] - p[0]) * (j + 1)) / n, p[1] + ((q[1] - p[1]) * (j + 1)) / n]) })

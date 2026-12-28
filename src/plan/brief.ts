@@ -69,7 +69,7 @@ export interface NucleusWish {
   id?: number
 }
 /** A height added to the land. */
-export interface Hill { at: Pt; /** Metres from the top to the foot. */ radius: number; height: number }
+export interface Hill { at: Pt; /** Metres from the top to the foot. */ radius: number; height: number; name?: string }
 /** A river through these points. Ends that stop on dry land go on to the edge of the map. */
 export interface Stream { line: Pt[]; width: number }
 /** Land with water all around it, in the sea or in a river. */
@@ -150,6 +150,8 @@ export interface Brief extends Partial<Land> {
   lanes?: number
   /** Districts with a density or inhabitants of their own. A district is known by a point inside it, because numbers change with every edit. */
   areas?: Area[]
+  names?: Called[]
+  labels?: Label[]
   /** Metres along a canal between the bridges that come by themselves. */
   spans?: number
   /** The only places where roads cross rivers. Without the list roads choose for themselves; an empty one means no bridges. */
@@ -204,14 +206,19 @@ export interface Brief extends Partial<Land> {
 export interface GreenWish { line: Pt[]; kind: GreenKind; name?: string }
 export interface HallWish { at: Pt; /** Metres from front to back and from side to side. */ size: readonly [number, number]; /** Where the front looks, degrees from east to north; by itself it looks over its square or at the nearest main street. */ turn?: number; /** Ready look; without it the name and the size decide. A model goes before it. */ form?: HallForm; /** Own model from the library that stands there in 3D. */ model?: string; name?: string }
 export interface Canal extends Stream { /** Only the bridges of the brief stand over it. */ given?: true }
-export interface Way { line: Pt[]; width: number }
+export interface Way { line: Pt[]; width: number; name?: string }
+/** What the user calls a street, a gate or a square. It is known by a point on it, because numbers change with every edit. */
+export interface Called { of: (typeof CALLED)[number]; at: Pt; name: string }
+export const CALLED = ['street', 'gate', 'square'] as const
+/** A name on the map for anything that is no place of its own: a bay, a ridge, a field. */
+export interface Label { at: Pt; name: string }
 export interface Area { at: Pt; density?: number; ward?: Ward; /** What the user calls it. */ name?: string }
 export interface Crossing { at: Pt; /** Metres; without it the road decides. */ width?: number; name?: string }
 export const CORES = [['lanes', tr('Crooked lanes')], ['grid', tr('Straight ancient grid')]] as const
 export const FABRIC = { density: [0.3, 2], houses: [0.7, 1.6], lanes: [0.7, 1.6] } as const
 
 export const POPULATION = [200, 200000] as const, EPOCHS = [1, 3] as const, ENTRIES = [1, 6] as const, CENTRES = [1, 5] as const
-export const HILL = { radius: [40, 1500], height: [3, 150] } as const, STREAM = [5, 700] as const, CANAL = [5, 60] as const, BRIDGE = [3, 24] as const, SPANS = [60, 800] as const, YARDS = [1, 4] as const, ISLE = [35, 1500] as const, VILLAGE = { houses: [4, 80], usual: 16 } as const, STREET = [1.5, 12] as const, AVENUE = [4, 20] as const, MOLE = [4, 24] as const, FORT = [12, 40] as const, HALL = [5, 300] as const, MOST = { embankments: 12, docks: 4, mills: 12, quarries: 4, forts: 6, castles: 4, baileys: 12, suburbs: 24, villages: 12, chains: 4, wharves: 12, moles: 6, ferries: 4, marshes: 12, greens: 48, ponds: 24, squares: 20, halls: 60, ways: 24, avenues: 40, outline: 6, nuclei: 9, hills: 16, rivers: 4, canals: 16, isles: 6, bridges: 160, areas: 80 } as const
+export const HILL = { radius: [40, 1500], height: [3, 150] } as const, STREAM = [5, 700] as const, CANAL = [5, 60] as const, BRIDGE = [3, 24] as const, SPANS = [60, 800] as const, YARDS = [1, 4] as const, ISLE = [35, 1500] as const, VILLAGE = { houses: [4, 80], usual: 16 } as const, STREET = [1.5, 12] as const, AVENUE = [4, 20] as const, MOLE = [4, 24] as const, FORT = [12, 40] as const, HALL = [5, 300] as const, MOST = { embankments: 12, docks: 4, mills: 12, quarries: 4, forts: 6, castles: 4, baileys: 12, suburbs: 24, villages: 12, chains: 4, wharves: 12, moles: 6, ferries: 4, marshes: 12, greens: 48, ponds: 24, squares: 20, halls: 60, ways: 24, avenues: 40, outline: 6, nuclei: 9, hills: 16, rivers: 4, canals: 16, isles: 6, bridges: 160, areas: 80, names: 160, labels: 40 } as const
 /** The dominants of a brief: those of its site, changed where the brief says so. */
 export const landOf = (b: Brief): Land => ({ sea: b.seas?.length ? 'bay' : b.sea ?? LAND[b.site].sea, river: b.seas?.length ? 'none' : b.river ?? LAND[b.site].river, relief: b.relief ?? LAND[b.site].relief, springs: b.springs ?? LAND[b.site].springs })
 export const defaultBrief = (): Brief => ({ site: 'ford', population: 8000, epochs: 2, walls: 'land', castle: true, harbour: true, pins: [], seed: 1 })
@@ -227,7 +234,7 @@ const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null 
 /** Checks a brief from outside. Missing fields get their defaults, wrong ones stop the work with a reason. */
 export function readBrief(v: unknown): Brief {
   if (!isObject(v)) throw new BriefError('conditions', 'a JSON object is needed.')
-  const d = defaultBrief(), known = new Set(['site', 'arms', 'moats', 'outskirts', 'quarries', 'facing', 'population', 'epochs', 'walls', 'castle', 'harbour', 'entries', 'pins', 'seed', 'sea', 'river', 'relief', 'springs', 'centres', 'nuclei', 'widths', 'hills', 'rivers', 'canals', 'seas', 'isles', 'hand', 'ground', 'axis', 'roomy', 'core', 'density', 'houses', 'lanes', 'areas', 'spans', 'bridges', 'ways', 'avenues', 'outline', 'squares', 'halls', 'greens', 'ponds', 'marshes', 'wharves', 'moles', 'ferries', 'embankments', 'docks', 'mills', 'forts', 'castles', 'suburbs', 'villages', 'chains', 'works'])
+  const d = defaultBrief(), known = new Set(['site', 'arms', 'moats', 'outskirts', 'quarries', 'facing', 'population', 'epochs', 'walls', 'castle', 'harbour', 'entries', 'pins', 'seed', 'sea', 'river', 'relief', 'springs', 'centres', 'nuclei', 'widths', 'hills', 'rivers', 'canals', 'seas', 'isles', 'hand', 'ground', 'axis', 'roomy', 'core', 'density', 'houses', 'lanes', 'areas', 'names', 'labels', 'spans', 'bridges', 'ways', 'avenues', 'outline', 'squares', 'halls', 'greens', 'ponds', 'marshes', 'wharves', 'moles', 'ferries', 'embankments', 'docks', 'mills', 'forts', 'castles', 'suburbs', 'villages', 'chains', 'works'])
   for (const k of Object.keys(v)) if (!known.has(k)) throw new BriefError(k, `unknown. There are: ${[...known].join(', ')}.`)
   const among = <T extends string>(o: Json, k: string, items: readonly T[], name = k): T | undefined => {
     if (o[k] === undefined) return undefined
@@ -283,7 +290,9 @@ export function readBrief(v: unknown): Brief {
   if (nuclei && nuclei[0]!.kind !== 'market') throw new BriefError('nuclei[0].kind', 'the main market comes first: market.')
   const ids = (nuclei ?? []).map((n, i) => n.id ?? i)
   if (new Set(ids).size < ids.length) throw new BriefError('nuclei', 'the ids repeat.')
-  const hills = list('hills', MOST.hills)?.map((o, i): Hill => ({ at: need(spot(o.at, `hills[${i}].at`), `hills[${i}].at`), radius: need(number(o, 'radius', HILL.radius, `hills[${i}].radius`), `hills[${i}].radius`), height: need(number(o, 'height', HILL.height, `hills[${i}].height`), `hills[${i}].height`) }))
+  /** A name that may be left out, or an error. */
+  const title = (o: Json, name: string): { name?: string } => { if (o.name === undefined) return {}; if (typeof o.name !== 'string' || !o.name.trim() || o.name.length > 60) throw new BriefError(`${name}.name`, 'a string of up to 60 characters is needed.'); return { name: o.name.trim() } }
+  const hills = list('hills', MOST.hills)?.map((o, i): Hill => ({ at: need(spot(o.at, `hills[${i}].at`), `hills[${i}].at`), radius: need(number(o, 'radius', HILL.radius, `hills[${i}].radius`), `hills[${i}].radius`), height: need(number(o, 'height', HILL.height, `hills[${i}].height`), `hills[${i}].height`), ...title(o, `hills[${i}]`) }))
   const rivers = list('rivers', MOST.rivers)?.map((o, i): Stream => {
     const name = `rivers[${i}]`
     if (!Array.isArray(o.line) || o.line.length < 2 || o.line.length > 80) throw new BriefError(`${name}.line`, 'from 2 to 80 points are needed.')
@@ -333,11 +342,13 @@ export function readBrief(v: unknown): Brief {
     if (density === undefined && ward === undefined && o.name === undefined) throw new BriefError(name, 'density, the character ward or name is needed.')
     return { at: need(spot(o.at, `${name}.at`), `${name}.at`), ...(density === undefined ? {} : { density }), ...(ward ? { ward } : {}), ...(typeof o.name === 'string' ? { name: o.name.trim() } : {}) }
   })
+  const names = list('names', MOST.names)?.map((o, i): Called => ({ of: need(among(o, 'of', CALLED, `names[${i}].of`), `names[${i}].of`), at: need(spot(o.at, `names[${i}].at`), `names[${i}].at`), name: need(title(o, `names[${i}]`).name, `names[${i}].name`) }))
+  const labels = list('labels', MOST.labels)?.map((o, i): Label => ({ at: need(spot(o.at, `labels[${i}].at`), `labels[${i}].at`), name: need(title(o, `labels[${i}]`).name, `labels[${i}].name`) }))
   const bridges = list('bridges', MOST.bridges)?.map((o, i): Crossing => { const width = number(o, 'width', BRIDGE, `bridges[${i}].width`); if (o.name !== undefined && !(typeof o.name === 'string' && o.name.length <= 60)) throw new BriefError(`bridges[${i}].name`, 'a string of up to 60 characters is needed.'); return { at: need(spot(o.at, `bridges[${i}].at`), `bridges[${i}].at`), ...(width === undefined ? {} : { width }), ...(o.name ? { name: o.name as string } : {}) } })
   const waysOf = (k: 'ways' | 'avenues' | 'moles', wide: readonly [number, number]) => list(k, MOST[k])?.map((o, i): Way => {
     const name = `${k}[${i}]`
     if (!Array.isArray(o.line) || o.line.length < 2 || o.line.length > 80) throw new BriefError(`${name}.line`, 'from 2 to 80 points are needed.')
-    return { line: o.line.map((p, k) => need(spot(p, `${name}.line[${k}]`), `${name}.line[${k}]`)), width: need(number(o, 'width', wide, `${name}.width`), `${name}.width`) }
+    return { line: o.line.map((p, k) => need(spot(p, `${name}.line[${k}]`), `${name}.line[${k}]`)), width: need(number(o, 'width', wide, `${name}.width`), `${name}.width`), ...title(o, name) }
   }), ways = waysOf('ways', STREET), avenues = waysOf('avenues', AVENUE), moles = waysOf('moles', MOLE)
   const lines = (k: 'wharves' | 'ferries' | 'embankments' | 'chains', least: number, most: number) => {
     if (v[k] !== undefined && (!Array.isArray(v[k]) || v[k].length > MOST[k])) throw new BriefError(k, `a list of lines is needed, no more than ${MOST[k]}.`)
@@ -396,7 +407,7 @@ export function readBrief(v: unknown): Brief {
     ...(facing ? { facing } : {}), ...(entries ? { entries } : {}), ...(centres ? { centres } : {}), ...(nuclei ? { nuclei } : {}),
     ...(sea ? { sea } : {}), ...(river ? { river } : {}), ...(relief ? { relief } : {}), ...(springs !== undefined ? { springs } : {}),
     ...(v.widths ? { widths: v.widths as number[] } : {}), ...(hills ? { hills } : {}), ...(rivers ? { rivers } : {}), ...(canals?.length ? { canals } : {}), ...(seas?.length ? { seas } : {}), ...(isles ? { isles } : {}), ...(hand ? { hand: hand as 1 | -1 } : {}), ...(ground ? { ground } : {}), ...(axis !== undefined ? { axis } : {}), ...(roomy ? { roomy } : {}),
-    ...(core ? { core } : {}), ...(density !== undefined ? { density } : {}), ...(houses !== undefined ? { houses } : {}), ...(lanes !== undefined ? { lanes } : {}), ...(areas?.length ? { areas } : {}), ...(spans !== undefined ? { spans } : {}), ...(bridges ? { bridges } : {}), ...(ways?.length ? { ways } : {}), ...(avenues?.length ? { avenues } : {}), ...(outline?.length ? { outline } : {}), ...(squares?.length ? { squares } : {}), ...(halls?.length ? { halls } : {}), ...(greens?.length ? { greens } : {}), ...(ponds?.length ? { ponds } : {}), ...(marshes?.length ? { marshes } : {}), ...(wharves?.length ? { wharves } : {}), ...(moles?.length ? { moles } : {}), ...(ferries?.length ? { ferries } : {}), ...(embankments?.length ? { embankments } : {}), ...(docks?.length ? { docks } : {}), ...(mills?.length ? { mills } : {}), ...(quarries?.length ? { quarries } : {}), ...(forts?.length ? { forts } : {}), ...(castles?.length ? { castles } : {}), ...(suburbs ? { suburbs } : {}), ...(villages ? { villages } : {}), ...(chains?.length ? { chains } : {}), ...(flag('works') ? { works: true } : {}),
+    ...(core ? { core } : {}), ...(density !== undefined ? { density } : {}), ...(houses !== undefined ? { houses } : {}), ...(lanes !== undefined ? { lanes } : {}), ...(areas?.length ? { areas } : {}), ...(names?.length ? { names } : {}), ...(labels?.length ? { labels } : {}), ...(spans !== undefined ? { spans } : {}), ...(bridges ? { bridges } : {}), ...(ways?.length ? { ways } : {}), ...(avenues?.length ? { avenues } : {}), ...(outline?.length ? { outline } : {}), ...(squares?.length ? { squares } : {}), ...(halls?.length ? { halls } : {}), ...(greens?.length ? { greens } : {}), ...(ponds?.length ? { ponds } : {}), ...(marshes?.length ? { marshes } : {}), ...(wharves?.length ? { wharves } : {}), ...(moles?.length ? { moles } : {}), ...(ferries?.length ? { ferries } : {}), ...(embankments?.length ? { embankments } : {}), ...(docks?.length ? { docks } : {}), ...(mills?.length ? { mills } : {}), ...(quarries?.length ? { quarries } : {}), ...(forts?.length ? { forts } : {}), ...(castles?.length ? { castles } : {}), ...(suburbs ? { suburbs } : {}), ...(villages ? { villages } : {}), ...(chains?.length ? { chains } : {}), ...(flag('works') ? { works: true } : {}),
   }
 }
 

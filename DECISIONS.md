@@ -746,6 +746,13 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 559. **Lean models in the distance on every level.** The new species and orchards had made a frame more than twice as long even with normal graphics. Now a plant far away has 10 to 114 points instead of up to 1700; the full model with its facets stands only within 260 m. Files and the close view for a virtual table still get the full models. Crowns of both models share their corners, so the change is hard to see.
 560. **No `flat` values in shaders.** On Windows the browser draws through Direct3D 11 and sends every triangle with a `flat varying` through a geometry shader. Without them in the trees and in the ground a frame over a town of 5000 people takes 12 ms instead of 54 with normal graphics (24 before the orchards) and 17 ms instead of 69 with high graphics (28 before), measured on an integrated AMD chip. A test keeps them out.
 561. **One batch for a kind of plant.** Cells of 960 m made four times as many draw calls and hid almost nothing.
+562. **Own names by a point.** Gates and laid streets have no lasting number, so the brief keeps what is named, a point on it and the name. The nearest thing within a limit takes it: 25 m for streets, 30 m for squares, 120 m for gates, because walls move further than lanes.
+563. **Drawn things hold their names themselves.** A drawn street, a main street and a hill have a `name` field, so it moves and goes away with them. Squares are bare rings in old drafts, so their names stay in the common list and are written anew after every edit of a square.
+564. **Key of a street is a point on it** (`way:120,-45`). It survives edits elsewhere, and the assistant can name twenty streets in one batch with one build.
+565. **A label for everything else.** Natural hills, bays and heaths are no places of the plan. Instead of detecting them, a name can be put on any point.
+566. **A click hits a street only when the plan is close**, 0.6 m in a pixel or less. Further away the same click still means the district.
+567. **Gates only where there is a wall.** The plan counted a passage over an open shore as a gate. The number, the dots and the names now leave such places out; the town itself is laid as before.
+568. **Own names go before generated ones** over the scene, since the user has chosen them.
 
 ## Measurements of the base version
 

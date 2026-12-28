@@ -7,8 +7,9 @@ import { leastOf, sizeOf, type HallForm } from '../core/halls.ts'
 import type { Ward } from '../core/wards.ts'
 import { describeIssue } from './anchors.ts'
 import { ownAvenues } from './avenues.ts'
-import { BriefError, hectares, MOST, NUCLEI, readBrief, usual, VILLAGE, type Brief, type Canal, type CastleWish, type Crossing, type HallWish, type Moats, type Outskirts, type Hill, type Isle, type Pin, type Pinned, type Stream, type SuburbWish, type Walls, type Way } from './brief.ts'
+import { BriefError, hectares, MOST, NUCLEI, readBrief, usual, VILLAGE, type Brief, type Called, type Canal, type CastleWish, type Crossing, type HallWish, type Moats, type Outskirts, type Hill, type Isle, type Pin, type Pinned, type Stream, type SuburbWish, type Walls, type Way } from './brief.ts'
 import { districtAt, heartOf } from './districts.ts'
+import { callGates, gateCalls, gatesOf, squareCalls } from './names.ts'
 import { buildPlan, type Plan } from './plan.ts'
 import { areaOf, common, crossings, pieces, simplify, soften, walkLine } from './poly.ts'
 import { isMain } from './roads.ts'
@@ -22,15 +23,18 @@ import { wayFault } from './ways.ts'
 /** The walls of all castles. */
 const fortsOf = (p: Plan) => [...(p.castle ? [p.castle] : []), ...p.castles.slice(1).map(c => c.ring)]
 /** Everything that can be added to a draft. */
-export const KINDS = [...NUCLEI.map(([k]) => k), 'quay', 'keep', 'entry', 'hill', 'river', 'canal', 'isle', 'bridge', 'street', 'avenue', 'outline', 'square', 'hall', 'green', 'pond', 'marsh', 'wharf', 'mole', 'ferry', 'embankment', 'dock', 'mill', 'quarry', 'fort', 'chain', 'citadel', 'bailey', 'suburb', 'village'] as const
-export type PlaceKind = (typeof KINDS)[number]
+export const KINDS = [...NUCLEI.map(([k]) => k), 'quay', 'keep', 'entry', 'hill', 'river', 'canal', 'isle', 'bridge', 'street', 'avenue', 'outline', 'square', 'hall', 'green', 'pond', 'marsh', 'wharf', 'mole', 'ferry', 'embankment', 'dock', 'mill', 'quarry', 'fort', 'chain', 'citadel', 'bailey', 'suburb', 'village', 'label'] as const
+/** Gates come by themselves; they can only be named. */
+export type PlaceKind = (typeof KINDS)[number] | 'gate'
 
 /** Something on a draft that can be moved, changed or removed. */
 export interface Place {
-  /** Names the place in edits: `market`, `castle`, `harbour:0`, `entry:2`, `nucleus:3`, `hill:0`, `river:0`, `isle:0`, `bridge:0`, `street:0`, `avenue:0`, `outline:0`, `square:0`, `hall:0`, `green:0`, `pond:0`, `marsh:0`, `wharf:0`, `mole:0`, `ferry:0`, `embankment:0`, `dock:0`, `mill:0`, `fort:0`, `chain:0`, `citadel:0`. A castle with an outline of its own is a `citadel`; without one it is `castle`. `bailey:0` is a wall inside a castle; they are counted through all castles. `suburb:0` is a suburb with an outline of its own, `village:0` a village. */
+  /** Names the place in edits: `market`, `castle`, `harbour:0`, `entry:2`, `nucleus:3`, `hill:0`, `river:0`, `isle:0`, `bridge:0`, `street:0`, `avenue:0`, `outline:0`, `square:0`, `hall:0`, `green:0`, `pond:0`, `marsh:0`, `wharf:0`, `mole:0`, `ferry:0`, `embankment:0`, `dock:0`, `mill:0`, `fort:0`, `chain:0`, `citadel:0`. A castle with an outline of its own is a `citadel`; without one it is `castle`. `bailey:0` is a wall inside a castle; they are counted through all castles. `suburb:0` is a suburb with an outline of its own, `village:0` a village. `gate:0` is a gate of the town wall, `label:0` a name on the land. A street that the town laid itself is no place; it is named by `way:120,-45`, a point on it. */
   key: string
   kind: PlaceKind
   name: string
+  /** What the user called it, empty while the name comes from the town. Only on a place that has such a name. */
+  called?: string
   at: Pt
   removable: boolean
   stage?: number
@@ -65,7 +69,7 @@ export interface HallSet { size?: readonly [number, number]; /** Null: it finds 
 export interface Change extends HallSet { /** Of a village: how many. */ houses?: number; green?: GreenKind; name?: string; stage?: number; share?: number; open?: boolean; radius?: number; height?: number; width?: number; /** Of a castle with an outline; null lets its size decide. */ yards?: number | null; bastions?: boolean; /** Null: also at even distances. */ towers?: 'corners' | null; bare?: boolean; /** Of a district, `district:1-3`; null gives back the one of the town. */ density?: number | null; /** Who lives in a district; null lets its place decide. */ ward?: Ward | null }
 export type Edit =
   | { do: 'move'; key: string; at: Pt }
-  | { do: 'add'; kind: PlaceKind; at?: Pt; /** For a river, a street or a border. A border without it is the one the town has now. */ line?: Pt[]; /** For a building. */ hall?: HallSet; /** For a green; without it a park. */ green?: { kind?: GreenKind; name?: string } }
+  | { do: 'add'; kind: PlaceKind; at?: Pt; /** For a river, a street or a border. A border without it is the one the town has now. */ line?: Pt[]; /** For a building. */ hall?: HallSet; /** For a green; without it a park. */ green?: { kind?: GreenKind; name?: string }; /** For a name on the land. */ name?: string }
   | { do: 'remove'; key: string }
   | { do: 'set'; key: string; to: Change }
   /** The town itself, on the same land. */
@@ -80,11 +84,11 @@ const must = (what: Pinned, at: Pt): Pin => ({ what, at, strength: 'must' })
 
 /** Writes down everything the generator chose. The new brief gives exactly the same plan, and one place can then change without the others. */
 export function settle({ brief, site, anchors, axis, harbours, halls: all, castles: drawn }: Plan): Brief {
-  const { site: preset, facing, population, epochs, walls, seed, sea, river, relief, springs, widths, hills, rivers, canals, seas, isles, core, density, houses, lanes, areas, spans, bridges, ways, avenues, outline, squares, greens, ponds, marshes, wharves, moles, ferries, embankments, docks, mills, quarries, forts, castles, suburbs, villages, chains, moats, outskirts } = brief, { market, castle, nuclei, entries } = anchors
+  const { site: preset, facing, population, epochs, walls, seed, sea, river, relief, springs, widths, hills, rivers, canals, seas, isles, core, density, houses, lanes, areas, names, labels, spans, bridges, ways, avenues, outline, squares, greens, ponds, marshes, wharves, moles, ferries, embankments, docks, mills, quarries, forts, castles, suburbs, villages, chains, moats, outskirts } = brief, { market, castle, nuclei, entries } = anchors
   // A building that had to go aside stays where it stands, and as it stands.
   const halls = brief.halls?.map((h, i) => { const now = all.find(o => o.wish === i) ?? drawn.flatMap(c => c.seats).find(o => o.wish === i); return now && dist(now.at, h.at) > 0.01 ? { ...h, at: now.at, turn: now.turn } : h })
   return readBrief({
-    site: preset, facing, population, epochs, walls, seed, sea, river, relief, springs, widths, hills, rivers, canals, seas, core, density, houses, lanes, areas, spans, bridges, ways, avenues, outline, squares, halls, greens, ponds, marshes, wharves, moles, ferries, embankments, docks, mills, quarries, forts, castles, suburbs, villages, chains, moats, outskirts, arms: townArms({ brief, site, anchors }), castle: !!castle, harbour: anchors.harbours.length > 0, hand: site.hand, ground: site.ground, axis, roomy: site.roomy || undefined, entries: Math.max(1, Math.min(6, entries.length)),
+    site: preset, facing, population, epochs, walls, seed, sea, river, relief, springs, widths, hills, rivers, canals, seas, core, density, houses, lanes, areas, names, labels, spans, bridges, ways, avenues, outline, squares, halls, greens, ponds, marshes, wharves, moles, ferries, embankments, docks, mills, quarries, forts, castles, suburbs, villages, chains, moats, outskirts, arms: townArms({ brief, site, anchors }), castle: !!castle, harbour: anchors.harbours.length > 0, hand: site.hand, ground: site.ground, axis, roomy: site.roomy || undefined, entries: Math.max(1, Math.min(6, entries.length)),
     nuclei: nuclei.map((n, i) => ({ kind: n.kind, id: n.id, stage: n.stage, share: n.share, ...(i ? { at: n.at } : {}), ...(n.open ? { open: true } : {}), ...(n.name === usual(n.kind) ? {} : { name: n.name }) })),
     ...(isles || site.isles.length ? { isles: site.isles.map(islandOf) } : {}),
     // A harbour without landing stages still draws the town to the shore, but nobody asked for it.
@@ -119,7 +123,7 @@ const CLOSE = 30
 
 /** Places of a plan in the order of the settled brief. */
 export function placesOf(p: Plan): Place[] {
-  const { nuclei, castle, harbours, entries, market } = p.anchors, busy = [market, ...harbours.map(h => h.at), ...crossingsOf(p).map(o => o.at)], clear = 0.22 * p.site.R
+  const { nuclei, castle, harbours, entries, market } = p.anchors, busy = [market, ...harbours.map(h => h.at), ...crossingsOf(p).map(o => o.at)], clear = 0.22 * p.site.R, titles = squareCalls(p.brief, p.brief.squares ?? [])
   /** The river is held where nothing else is, as near to the town as possible. */
   const markOf = (line: readonly Pt[]): Pt => { const all = walkLine(line, 20).sort((a, b) => dist(a, market) - dist(b, market)); return all.find(q => busy.every(o => dist(o, q) > clear)) ?? all[0]! }
   /** An island is held in its middle, or beside whatever stands there. */
@@ -132,14 +136,14 @@ export function placesOf(p: Plan): Place[] {
     ...baileysOf(p.brief).map(({ line }, i): Place => ({ key: `bailey:${i}`, kind: 'bailey', name: tr('Castle wall {0}', i + 1), at: middleOf(line), removable: true, line: [...line] })),
     ...harbours.map((h, i): Place => ({ key: `harbour:${i}`, kind: 'quay', name: harbours.length > 1 ? tr('Harbour {0}', i + 1) : tr('Harbour'), at: h.at, removable: true })),
     ...entries.map((at, i): Place => ({ key: `entry:${i}`, kind: 'entry', name: tr('Road in {0}', i + 1), at, removable: entries.length > 1 })),
-    ...(p.brief.hills ?? []).map((h, i): Place => ({ key: `hill:${i}`, kind: 'hill', name: tr('Hill'), at: h.at, removable: true, radius: h.radius, height: h.height })),
+    ...(p.brief.hills ?? []).map((h, i): Place => ({ key: `hill:${i}`, kind: 'hill', name: h.name ?? tr('Hill'), called: h.name ?? '', at: h.at, removable: true, radius: h.radius, height: h.height })),
     ...handles(p).map((r, i): Place => ({ key: `river:${i}`, kind: r.canal ? 'canal' : 'river', name: r.canal ? tr('Canal') : tr('River'), at: markOf(r.line), removable: true, width: r.width, line: r.line })),
     ...p.site.isles.map((o, i): Place => ({ key: `isle:${i}`, kind: 'isle', name: p.site.isles.length > 1 ? tr('Island {0}', i + 1) : tr('Island'), at: holdOf(o), removable: true, radius: o.radius })),
     ...crossingsOf(p).map((o, i, all): Place => ({ key: `bridge:${i}`, kind: 'bridge', name: o.name ?? (all.length > 1 ? tr('Bridge {0}', i + 1) : tr('Bridge')), at: spotOn(p.site, o.at)?.at ?? o.at, removable: true, width: o.width ?? p.bridges.find(b => dist(spotOn(p.site, o.at)?.at ?? o.at, [(b.line[0][0] + b.line[1][0]) / 2, (b.line[0][1] + b.line[1][1]) / 2]) < 30)?.width ?? 8 })),
-    ...(p.brief.ways ?? []).map((o, i, all): Place => ({ key: `street:${i}`, kind: 'street', name: all.length > 1 ? tr('Street {0}', i + 1) : tr('Street'), at: middleOf(o.line), removable: true, width: o.width, line: o.line })),
-    ...(p.brief.avenues ?? []).map((o, i): Place => ({ key: `avenue:${i}`, kind: 'avenue', name: tr('Main street {0}', i + 1), at: markOf(o.line), removable: true, width: o.width, line: o.line })),
+    ...(p.brief.ways ?? []).map((o, i, all): Place => ({ key: `street:${i}`, kind: 'street', name: o.name ?? (all.length > 1 ? tr('Street {0}', i + 1) : tr('Street')), called: o.name ?? '', at: middleOf(o.line), removable: true, width: o.width, line: o.line })),
+    ...(p.brief.avenues ?? []).map((o, i): Place => ({ key: `avenue:${i}`, kind: 'avenue', name: o.name ?? tr('Main street {0}', i + 1), called: o.name ?? '', at: markOf(o.line), removable: true, width: o.width, line: o.line })),
     ...(p.brief.outline ?? []).map((r, i, all): Place => ({ key: `outline:${i}`, kind: 'outline', name: all.length > 1 ? tr('Border {0}', i + 1) : tr('Border'), at: besideTop(r), removable: true, line: r, closed: true })),
-    ...(p.brief.squares ?? []).map((r, i, all): Place => ({ key: `square:${i}`, kind: 'square', name: all.length > 1 ? tr('Square {0}', i + 1) : tr('Square'), at: besideTop(r), removable: true, line: r, closed: true })),
+    ...(p.brief.squares ?? []).map((r, i, all): Place => ({ key: `square:${i}`, kind: 'square', name: titles.get(i)?.name ?? (all.length > 1 ? tr('Square {0}', i + 1) : tr('Square')), called: titles.get(i)?.name ?? '', at: besideTop(r), removable: true, line: r, closed: true })),
     ...(p.brief.halls ?? []).map((h, i): Place => { const now = p.halls.find(o => o.wish === i), inside = p.castles.flatMap(c => c.seats).find(o => o.wish === i); return { key: `hall:${i}`, kind: 'hall', name: h.name ?? tr('Building {0}', i + 1), at: now?.at ?? inside?.at ?? h.at, removable: true, size: h.size, turn: now?.turn ?? inside?.turn ?? h.turn ?? 0, ...(h.form ? { form: h.form } : {}), ...(h.model ? { model: h.model } : {}) } }),
     ...(p.brief.greens ?? []).map((o, i): Place => ({ key: `green:${i}`, kind: 'green', name: o.name ?? `${GREENS.find(([k]) => k === o.kind)![1]} ${i + 1}`, at: besideTop(o.line), removable: true, line: o.line, closed: true, green: o.kind })),
     ...(p.brief.marshes ?? []).map((r, i): Place => ({ key: `marsh:${i}`, kind: 'marsh', name: tr('Marsh {0}', i + 1), at: besideTop(r), removable: true, line: r, closed: true })),
@@ -154,8 +158,21 @@ export function placesOf(p: Plan): Place[] {
     ...(p.brief.chains ?? []).map((l, i, all): Place => ({ key: `chain:${i}`, kind: 'chain', name: all.length > 1 ? tr('Chain {0}', i + 1) : tr('Chain'), at: middleOf(l), removable: true, line: l })),
     ...(p.brief.suburbs ?? []).map((o, i, all): Place => ({ key: `suburb:${i}`, kind: 'suburb', name: o.name ?? (all.length > 1 ? tr('Suburb {0}', i + 1) : tr('Suburb')), at: besideTop(o.line), removable: true, line: o.line, closed: true })),
     ...(p.brief.villages ?? []).map((o, i, all): Place => ({ key: `village:${i}`, kind: 'village', name: o.name ?? villageName(p, i) ?? (all.length > 1 ? tr('Village {0}', i + 1) : tr('Village')), at: p.villages.find(v => v.wish === i)?.at ?? o.at, removable: true, houses: o.houses ?? VILLAGE.usual })),
+    ...callGates(p).map(({ name, own, at }, i): Place => ({ key: `gate:${i}`, kind: 'gate', name, called: own ? name : '', at, removable: false })),
+    ...(p.brief.labels ?? []).map((o, i): Place => ({ key: `label:${i}`, kind: 'label', name: o.name, called: o.name, at: o.at, removable: true })),
     ...(p.brief.ponds ?? []).map((r, i): Place => ({ key: `pond:${i}`, kind: 'pond', name: tr('Pond {0}', i + 1), at: besideTop(r), removable: true, line: r, closed: true })),
   ]
+}
+
+/** The brief with another name, or none, at a point; `was` tells the names that it replaces. */
+function recalled(b: Brief, of: Called['of'], at: Pt, name: string | undefined, was: (c: Called) => boolean): Brief {
+  const names = (b.names ?? []).filter(c => c.of !== of || !was(c)), said = name?.trim()
+  return { ...b, names: said ? [...names, { of, at: [Math.round(at[0] * 10) / 10, Math.round(at[1] * 10) / 10], name: said }] : names }
+}
+/** Names of squares by their numbers, written anew after the squares have changed. */
+function resquared(b: Brief, squares: readonly Pt[][], titles: readonly (string | undefined)[]): Brief {
+  const lost = new Set(squareCalls(b, b.squares ?? []).values()), names = [...(b.names ?? []).filter(c => !lost.has(c)), ...titles.flatMap((name, i): Called[] => (name ? [{ of: 'square', at: centroid(squares[i]!).map(v => Math.round(v * 10) / 10) as unknown as Pt, name }] : []))]
+  return { ...b, squares: squares.map(r => [...r]), names }
 }
 
 /** The name the generator gave to a village. */
@@ -203,6 +220,8 @@ function bent(line: readonly Pt[], k: number | undefined, to: Pt, by: Pt | (() =
   return line[k] ? line.map((q, n) => (n === k ? to : q)) : null
 }
 
+const redone = (o: Way, { width, name }: Change): void => { o.width = width ?? o.width; if (name !== undefined) { if (name.trim()) o.name = name.trim(); else delete o.name } }
+
 /** Changes a settled brief. Knows nothing about the land: whether the result can stand is seen when it is built. `b` may already hold earlier simple edits that `p` does not show yet. */
 function change(p: Plan, e: Edit, b: Brief): unknown {
   const pins = [...b.pins], nuclei = [...b.nuclei!], hills = [...(b.hills ?? [])], rivers = handles(p).map(r => ({ ...r, line: [...r.line] }))
@@ -221,6 +240,33 @@ function change(p: Plan, e: Edit, b: Brief): unknown {
     Object.assign(own, to)
     const kept = Object.fromEntries(Object.entries({ density: own.density, ward: own.ward, name: own.name?.trim() }).filter(([, x]) => x !== null && x !== undefined && x !== ''))
     return { ...b, areas: Object.keys(kept).length ? [...areas, { at: heartOf(d.shape).map(Math.round), ...kept }] : areas }
+  }
+  const onlyName = (to: Change, more: readonly string[] = []) => { const odd = Object.keys(to).find(o => o !== 'name' && !more.includes(o)); if (odd) throw new EditError(`The place “${'key' in e ? e.key : ''}” has no property ${odd}. There are: ${['name', ...more].join(', ')}.`) }
+  if (what === 'gate') {
+    const gates = gatesOf(p), g = gates[i] ?? lost(), old = gateCalls(gates, b).get(i)
+    if (e.do !== 'set') throw new EditError('A gate stands where a main road meets the wall; it can only be named. Move the road or the border.')
+    onlyName(e.to)
+    return recalled(b, 'gate', g.at, e.to.name, c => c === old)
+  }
+  if (what === 'way') {
+    const at = (rest[0] ?? '').split(',').map(Number)
+    if (at.length !== 2 || !at.every(Number.isFinite)) lost()
+    if (e.do !== 'set') throw new EditError('A street that the town laid itself can only be named. Draw one of your own instead: street or avenue.')
+    onlyName(e.to)
+    return recalled(b, 'street', at as unknown as Pt, e.to.name, c => dist(c.at, at as unknown as Pt) < 0.2)
+  }
+  if (what === 'label' || (e.do === 'add' && e.kind === 'label')) {
+    const labels = [...(b.labels ?? [])]
+    if (e.do === 'add') {
+      if (!e.at) throw new EditError('A place is needed: at.')
+      limit(labels.length, MOST.labels, tr('names on the map##no more than'))
+      return { ...b, labels: [...labels, { at: e.at, name: e.name?.trim() || tr('New name') }] }
+    }
+    const old = labels[i] ?? lost()
+    if (e.do === 'remove') labels.splice(i, 1)
+    else if (e.do === 'move') labels[i] = { ...old, at: e.at }
+    else if (e.do === 'set') { onlyName(e.to); labels[i] = { ...old, name: e.to.name?.trim() || old.name } }
+    return { ...b, labels }
   }
   if (what === 'bridge' || (e.do === 'add' && e.kind === 'bridge')) {
     // From now on only these bridges stand over the canals.
@@ -249,7 +295,7 @@ function change(p: Plan, e: Edit, b: Brief): unknown {
     }
     const old = ways[i] ?? lost()
     if (e.do === 'remove') ways.splice(i, 1)
-    else if (e.do === 'set') { if (Object.keys(e.to).some(o => o !== 'width')) throw new EditError('A street can change only width.'); old.width = e.to.width ?? old.width }
+    else if (e.do === 'set') { onlyName(e.to, ['width']); redone(old, e.to) }
     else if (e.do === 'move') {
       if (k === undefined) { const m = middleOf(old.line); old.line = old.line.map((q): Pt => [q[0] + e.at[0] - m[0], q[1] + e.at[1] - m[1]]) }
       else if (k % 1 === 0.5 && old.line[k + 0.5]) old.line.splice(k + 0.5, 0, e.at)
@@ -268,7 +314,7 @@ function change(p: Plan, e: Edit, b: Brief): unknown {
     }
     const old = avenues[i] ?? lost()
     if (e.do === 'remove') avenues.splice(i, 1)
-    else if (e.do === 'set') { if (Object.keys(e.to).some(o => o !== 'width')) throw new EditError('A main street can change only width.'); old.width = e.to.width ?? old.width }
+    else if (e.do === 'set') { onlyName(e.to, ['width']); redone(old, e.to) }
     else if (e.do === 'move') { old.line = bent(old.line, k, e.at, () => markOn(p, e.key), false) ?? lost(); sound(old.line) }
     return { ...b, avenues }
   }
@@ -473,7 +519,7 @@ function change(p: Plan, e: Edit, b: Brief): unknown {
     return { ...b, outline }
   }
   if (what === 'square' || (e.do === 'add' && e.kind === 'square')) {
-    const squares = (b.squares ?? []).map(r => [...r]), halls = (b.halls ?? []).map(h => ({ ...h }))
+    const squares = (b.squares ?? []).map(r => [...r]), calls = squareCalls(b, squares), titles = squares.map((_, n) => calls.get(n)?.name), halls = (b.halls ?? []).map(h => ({ ...h }))
     if (e.do === 'add') {
       limit(squares.length, MOST.squares, tr('squares##no more than'))
       if (e.line && e.line.length < 3) throw new EditError('A square needs at least three points: line.')
@@ -481,7 +527,7 @@ function change(p: Plan, e: Edit, b: Brief): unknown {
       return { ...b, squares: [...squares, e.line ? simplify(e.line, 1, true) : rectOf(e.at!, 0, [70, 100]).map(q => q.map(Math.round))] }
     }
     const old = squares[i] ?? lost()
-    if (e.do === 'remove') squares.splice(i, 1)
+    if (e.do === 'remove') { squares.splice(i, 1); titles.splice(i, 1) }
     else if (e.do === 'move') {
       const mark = markOn(p, e.key)
       squares[i] = bent(old, k, e.at, mark, true) ?? lost()
@@ -489,10 +535,10 @@ function change(p: Plan, e: Edit, b: Brief): unknown {
         // What stands on the square goes with it.
         const along = (q: Pt): Pt => [q[0] + e.at[0] - mark[0], q[1] + e.at[1] - mark[1]]
         for (const h of halls) if (pointInRing(h.at, old)) h.at = along(h.at)
-        return { ...b, squares, ...(halls.length ? { halls } : {}), pins: pins.map(o => (o.what === 'market' && o.at && pointInRing(o.at, old) ? { ...o, at: along(o.at) } : o)), nuclei: nuclei.map(n => (n.at && pointInRing(n.at, old) ? { ...n, at: along(n.at) } : n)) }
+        return { ...resquared(b, squares, titles), ...(halls.length ? { halls } : {}), pins: pins.map(o => (o.what === 'market' && o.at && pointInRing(o.at, old) ? { ...o, at: along(o.at) } : o)), nuclei: nuclei.map(n => (n.at && pointInRing(n.at, old) ? { ...n, at: along(n.at) } : n)) }
       }
-    } else throw new EditError('A square changes only its points and place.')
-    return { ...b, squares }
+    } else if (e.do === 'set') { onlyName(e.to); titles[i] = e.to.name?.trim() }
+    return resquared(b, squares, titles)
   }
   if (what === 'hall' || (e.do === 'add' && e.kind === 'hall')) {
     const halls = (b.halls ?? []).map(h => ({ ...h })), only = (to: object) => { const odd = Object.keys(to).find(o => !['size', 'turn', 'model', 'form', 'name'].includes(o)); if (odd) throw new EditError(`A building has no property ${odd}. There are: size, turn, model, form, name.`) }
@@ -558,7 +604,7 @@ function change(p: Plan, e: Edit, b: Brief): unknown {
     else if (e.do === 'set') { if (Object.keys(e.to).some(o => o !== 'radius')) throw new EditError('An island can change only radius.'); to = { ...isles[i]!, radius: e.to.radius ?? old!.radius }; isles[i] = to }
     else isles.splice(i, 1)
     const land = old && (old.river < 0 ? p.site.shores : p.site.parts), on = (q: Pt) => !!old && old.land >= 0 && land![p.site.grid.near(q)] === old.land
-    const standing = (o: Place) => o.kind !== 'river' && o.kind !== 'canal' && o.kind !== 'isle' && o.kind !== 'bridge' && o.kind !== 'street' && o.kind !== 'avenue' && o.kind !== 'outline' && o.kind !== 'square' && o.kind !== 'hall' && o.kind !== 'green' && o.kind !== 'pond' && o.kind !== 'marsh' && o.kind !== 'wharf' && o.kind !== 'mole' && o.kind !== 'ferry' && o.kind !== 'embankment' && o.kind !== 'dock' && o.kind !== 'mill' && o.kind !== 'quarry' && o.kind !== 'fort' && o.kind !== 'chain' && o.kind !== 'bailey' && o.kind !== 'suburb' && o.kind !== 'village' && o.kind !== 'hill' && on(o.kind === 'quay' ? inland(p, o.at) : o.kind === 'citadel' ? centroid(o.line!) : o.at)
+    const standing = (o: Place) => o.kind !== 'gate' && o.kind !== 'label' && o.kind !== 'river' && o.kind !== 'canal' && o.kind !== 'isle' && o.kind !== 'bridge' && o.kind !== 'street' && o.kind !== 'avenue' && o.kind !== 'outline' && o.kind !== 'square' && o.kind !== 'hall' && o.kind !== 'green' && o.kind !== 'pond' && o.kind !== 'marsh' && o.kind !== 'wharf' && o.kind !== 'mole' && o.kind !== 'ferry' && o.kind !== 'embankment' && o.kind !== 'dock' && o.kind !== 'mill' && o.kind !== 'quarry' && o.kind !== 'fort' && o.kind !== 'chain' && o.kind !== 'bailey' && o.kind !== 'suburb' && o.kind !== 'village' && o.kind !== 'hill' && on(o.kind === 'quay' ? inland(p, o.at) : o.kind === 'citadel' ? centroid(o.line!) : o.at)
     if (!to) { const left = placesOf(p).filter(standing); if (left.length) throw new EditError(tr('On the island there are: {0}. Remove or move them first.', left.map(o => o.name).join(', '))) }
     const by: Pt = old && to ? [to.at![0] - old.at[0], to.at![1] - old.at[1]] : [0, 0], along = (q: Pt): Pt => [q[0] + by[0], q[1] + by[1]], next: Brief = { ...b, isles }
     return {
@@ -610,7 +656,7 @@ function change(p: Plan, e: Edit, b: Brief): unknown {
     const only = (allowed: readonly string[]) => { const odd = Object.keys(e.to).find(o => !allowed.includes(o)); if (odd) throw new EditError(`The place “${e.key}” has no property ${odd}. There are: ${allowed.join(', ') || 'none'}.`) }
     if (what === 'market') { only(['name']); nuclei[0] = { ...nuclei[0]!, name } }
     else if (what === 'nucleus') { only(['name', 'stage', 'share', 'open']); const n = nucleusAt(), old = nuclei[n]!; nuclei[n] = { ...old, name: name ?? old.name, stage: stage ?? old.stage, share: share ?? old.share, open: open ?? old.open } }
-    else if (what === 'hill') { only(['radius', 'height']); const h = hills[i] ?? lost(); hills[i] = { ...h, radius: radius ?? h.radius, height: height ?? h.height } }
+    else if (what === 'hill') { only(['radius', 'height', 'name']); const { name: called = '', ...h } = hills[i] ?? lost(), said = (name ?? called).trim(); hills[i] = { ...h, ...(said ? { name: said } : {}), radius: radius ?? h.radius, height: height ?? h.height } }
     else if (what === 'river') { only(['width']); const r = rivers[i] ?? lost(); rivers[i] = { ...r, width: width ?? r.width }; return { ...b, ...water(r), ...carried() } }
     else { if (pinned) only([]); lost() }
   }
@@ -632,7 +678,7 @@ function change(p: Plan, e: Edit, b: Brief): unknown {
     else if (kind === 'quay') pins.push(must('harbour', at()))
     else if (kind === 'keep') { if (b.castle) throw new EditError(tr('The city already has a castle. It can be moved.')); pins.push(must('castle', at())) }
     else if (kind === 'entry') { limit(pins.filter(o => o.what === 'entry').length, 6, tr('roads in##no more than')); pins.push(must('entry', border(at()))) }
-    else if (kind !== 'bridge' && kind !== 'isle' && kind !== 'street' && kind !== 'avenue' && kind !== 'outline' && kind !== 'square' && kind !== 'hall' && kind !== 'green' && kind !== 'pond' && kind !== 'marsh' && kind !== 'wharf' && kind !== 'mole' && kind !== 'ferry' && kind !== 'embankment' && kind !== 'dock' && kind !== 'mill' && kind !== 'quarry' && kind !== 'fort' && kind !== 'chain' && kind !== 'citadel' && kind !== 'bailey' && kind !== 'suburb' && kind !== 'village' && NUCLEI.some(([o]) => o === kind)) { limit(nuclei.length, MOST.nuclei, tr('growth points##no more than')); nuclei.push({ kind, id: 1 + Math.max(...nuclei.map(n => n.id!)), at: at(), stage: kind === 'planned' ? b.epochs : Math.min(2, b.epochs), share: kind === 'abbey' ? 0.2 : 0.35 }) }
+    else if (kind !== 'bridge' && kind !== 'isle' && kind !== 'street' && kind !== 'avenue' && kind !== 'outline' && kind !== 'square' && kind !== 'hall' && kind !== 'green' && kind !== 'pond' && kind !== 'marsh' && kind !== 'wharf' && kind !== 'mole' && kind !== 'ferry' && kind !== 'embankment' && kind !== 'dock' && kind !== 'mill' && kind !== 'quarry' && kind !== 'fort' && kind !== 'chain' && kind !== 'citadel' && kind !== 'bailey' && kind !== 'suburb' && kind !== 'village' && kind !== 'label' && kind !== 'gate' && NUCLEI.some(([o]) => o === kind)) { limit(nuclei.length, MOST.nuclei, tr('growth points##no more than')); nuclei.push({ kind, id: 1 + Math.max(...nuclei.map(n => n.id!)), at: at(), stage: kind === 'planned' ? b.epochs : Math.min(2, b.epochs), share: kind === 'abbey' ? 0.2 : 0.35 }) }
     else throw new EditError(`There is no kind “${String(kind)}”. There are: ${KINDS.join(', ')}.`)
   }
   const has = (w: Pinned) => pins.some(o => o.what === w)
@@ -640,14 +686,14 @@ function change(p: Plan, e: Edit, b: Brief): unknown {
 }
 
 /** Things that only a list of the brief knows about: an edit of one asks nothing of a plan built after the edits before it. */
-const LISTED: readonly string[] = ['hall', 'square', 'green', 'pond', 'marsh', 'wharf', 'embankment', 'mole', 'dock', 'mill', 'quarry', 'fort', 'chain', 'avenue', 'outline', 'citadel', 'bailey', 'suburb', 'village'] satisfies PlaceKind[]
+const LISTED: readonly string[] = ['hall', 'square', 'green', 'pond', 'marsh', 'wharf', 'embankment', 'mole', 'dock', 'mill', 'quarry', 'fort', 'chain', 'avenue', 'outline', 'citadel', 'bailey', 'suburb', 'village', 'gate', 'label', 'way'] satisfies (PlaceKind | 'way')[]
 /** Whether an edit can be written down before the ones ahead of it are built. */
 export function isSimple(e: Edit): boolean {
   if (e.do === 'town') return false
   if (e.do === 'add') return LISTED.includes(e.kind) && (e.kind !== 'outline' || !!e.line) && e.kind !== 'citadel' && e.kind !== 'bailey' && e.kind !== 'suburb'
   const [what, , k] = e.key.split(':')
   // A whole line moves by its mark, and the mark is on the plan.
-  return LISTED.includes(what!) && (e.do !== 'move' || k !== undefined || what === 'hall' || what === 'dock' || what === 'mill' || what === 'quarry' || what === 'fort' || what === 'village')
+  return LISTED.includes(what!) && (e.do !== 'move' || k !== undefined || what === 'hall' || what === 'dock' || what === 'mill' || what === 'quarry' || what === 'fort' || what === 'village' || what === 'label')
 }
 
 /** The brief after an edit, not built yet. Checked like a brief from outside; empty fields are as good as none. */

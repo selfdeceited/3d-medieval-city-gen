@@ -20,6 +20,7 @@ import { heartOf, type District } from './districts.ts'
 import type { Fabric } from './fabric.ts'
 import { greenRings } from './greens.ts'
 import { contours } from './field.ts'
+import { callGates, callSquares, gatesOf, labelsOf, nameStreets } from './names.ts'
 import type { Plan } from './plan.ts'
 import { discOf } from './port.ts'
 import { areaOf, cut, edgeDistance, grow, inShape, simplify, walkLine, type Shape } from './poly.ts'
@@ -232,7 +233,7 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
   }
   const dot = (q: Pt, r: number, c: string) => out.push(`<circle cx="${f(q[0])}" cy="${f(-q[1])}" r="${f(r)}" fill="${c}"/>`)
   for (const t of p.towers) dot(t, thick * 0.95, '#33302b')
-  for (const o of p.gates) { const n: Pt = [-o.out[1], o.out[0]]; for (const s of [-1, 1]) dot(add(o.at, scale(n, s * (WIDTH.trade / 2 + thick * 0.6))), thick * 1.25, '#8c2f22') }
+  for (const o of gatesOf(p)) { const n: Pt = [-o.out[1], o.out[0]]; for (const s of [-1, 1]) dot(add(o.at, scale(n, s * (WIDTH.trade / 2 + thick * 0.6))), thick * 1.25, '#8c2f22') }
   for (const n of p.nuclei.slice(1)) out.push(n.kind === 'springs' ? `<g fill="none" stroke="#2f6f86" stroke-width="${f(thick * 0.5)}">${[-1, 0, 1].map(k => `<path d="M${f(n.at[0] + k * thick * 1.5)} ${f(-n.at[1] + thick * 1.6)}q${f(-thick)} ${f(-thick)} 0 ${f(-thick * 1.6)}t0 ${f(-thick * 1.6)}"/>`).join('')}</g>` : `<circle cx="${f(n.at[0])}" cy="${f(-n.at[1])}" r="${f(thick * 1.5)}" fill="#fffaf0" stroke="#7c6547" stroke-width="${f(thick * 0.5)}"/>`)
   if (labels) {
     const size = f(thick * 4.2), text = (q: Pt, s: string, extra = '') => out.push(`<text x="${f(q[0])}" y="${f(-q[1])}" font-size="${size}" text-anchor="middle" dominant-baseline="central" ${extra}>${s.replace(/[&<>]/g, c => `&#${c.charCodeAt(0)};`)}</text>`)
@@ -245,11 +246,20 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
     const taken: { at: Pt; half: number }[] = [], tall = thick * 4.4, room = (q: Pt, s: string) => ({ at: q, half: s.length * thick * 1.1 + thick }), named = (q: Pt, s: string) => { taken.push(room(q, s)); text(q, s) }
     if (c && !p.castles.length) named(add(c, low), tr('Castle'))
     for (const o of p.castles) named(add(centroid(o.keep), low), o.name ?? tr('Castle'))
-    named(add(centroid(p.market), low), tr('Market'))
+    const titles = callSquares(p)
+    named(add(centroid(p.market), low), titles[0] || tr('Market'))
     for (const n of p.nuclei.slice(1)) named(add(n.at, low), n.name)
     for (const h of p.halls) if (h.name && !p.nuclei.some(n => n.name === h.name)) {
       const off = thick * 5 + Math.hypot(...h.size) / 2, wide = room(h.at, h.name).half + Math.hypot(...h.size) / 2, spot = ([[0, -off], [0, off], [wide, 0], [-wide, 0], [0, -off - tall], [0, off + tall]] as Pt[]).map(v => add(h.at, v)).find(q => taken.every(o => Math.abs(o.at[1] - q[1]) > tall || Math.abs(o.at[0] - q[0]) > o.half + room(q, h.name!).half))
       if (spot) named(spot, h.name)
+    }
+    p.squares.forEach((r, i) => { if (titles[i + 1]) named(centroid(r), titles[i + 1]!) })
+    callGates(p).forEach(({ name, own, at }) => { if (own) named(add(at, low), name) })
+    for (const o of labelsOf(p.brief)) named(add(o.at, low), o.name)
+    // Names of streets that the user chose lie along them; those of the generator would cover the plan.
+    if (fabric && (p.brief.names?.some(c => c.of === 'street') || [...(p.brief.ways ?? []), ...(p.brief.avenues ?? [])].some(o => o.name))) for (const s of nameStreets(p, fabric.lanes)) if (s.own) {
+      const all = walkLine(s.pts, 4), k = all.length >> 1, a = all[Math.max(0, k - 3)]!, b = all[Math.min(all.length - 1, k + 3)]!, turn = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI, up = turn > 90 ? turn - 180 : turn < -90 ? turn + 180 : turn
+      text(all[k]!, s.name, `class="street-name" transform="rotate(${f(-up)} ${f(all[k]![0])} ${f(-all[k]![1])})"`)
     }
     for (const o of p.brief.bridges ?? []) if (o.name) text(add(spotOn(p.site, o.at)?.at ?? o.at, [0, -thick * 5]), o.name)
     for (const o of p.greens) if (o.name) { const dry = p.ponds.length ? cut(o.shape, grow(p.ponds.map(q => q.ring), 12)) : o.shape; text(heartOf(areaOf(dry) > 400 ? dry : o.shape), o.name, 'class="green-name"') }

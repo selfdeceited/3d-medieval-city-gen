@@ -29,6 +29,8 @@ export interface CityInfo {
   districts: { name: string; ward: Ward; at: Pt; area: number }[]
   /** Named streets, the main ones first; empty where the map knows no names. */
   streets: readonly NamedStreet[]
+  /** Names given by the user to gates, squares and parts of the land. */
+  labels: readonly { name: string; at: Pt; of: 'gate' | 'square' | 'land' }[]
   extent: Box
   centre: Pt
   /** Radius around `centre` that holds the built-up area. */

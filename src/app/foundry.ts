@@ -52,7 +52,8 @@ function namesOn({ info }: Engine, board: Board): Place[] {
     // Beside a door and not on a roof, where the pins of the trades are.
     return [{ at: own.reduce((a, b) => (dist(b.door, middle) < dist(a.door, middle) ? b : a)).door, title: districtTitle(d.name), icon: 'village' }]
   })
-  return [...quarters, ...ways]
+  const icons = { gate: 'door-exit', square: 'city', land: 'mountain' } as const, own = info!.labels.filter(l => seen(l.at)).map((l): Place => ({ at: l.at, title: l.name, icon: icons[l.of] }))
+  return [...quarters, ...own, ...ways]
 }
 function walked(l: readonly Pt[], step: number): Pt[] {
   return l.flatMap((q, i) => { const p = l[i - 1]; if (!p) return [q]; const n = Math.max(1, Math.round(dist(p, q) / step)); return Array.from({ length: n }, (_, k) => lerp(p, q, (k + 1) / n)) })

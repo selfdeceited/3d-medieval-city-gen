@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildCity } from '../../src/build/index.ts'
-import { gateNames, Guide } from '../../src/build/things/guide.ts'
+import { gateNames } from '../../src/core/gates.ts'
+import { Guide } from '../../src/build/things/guide.ts'
 import { ThingLayer, trunksOf, Ways } from '../../src/build/things/lay.ts'
 import { noEdits } from '../../src/core/edits.ts'
 import { dist, type Pt } from '../../src/core/geom.ts'

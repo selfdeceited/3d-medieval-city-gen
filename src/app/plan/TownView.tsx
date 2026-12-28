@@ -10,7 +10,7 @@ import { Shield } from '../ui/Shield.tsx'
 import { useStore } from '../ui/store.ts'
 import { back, calledIn3D, desk, dropDraft, lens, LONGEST, marks, origins, rename, titleOf, undo, type Draft } from './desk.ts'
 import type { Editor } from './editor.ts'
-import { districtOf } from './editor.ts'
+import { districtOf, isWay } from './editor.ts'
 import { PlacePanel } from './PlacePanel.tsx'
 
 const KIND: Record<DistrictKind | 'village', string> = { old: tr('Old town'), new: tr('New town'), planned: tr('Planned city'), harbour: tr('Harbour'), suburb: tr('Suburb'), village: tr('Village') }
@@ -102,6 +102,22 @@ function Districts({ plan, editor }: { plan: Shown; editor: Editor }) {
   )
 }
 
+/** Streets with names, the main ones first. */
+function Streets({ plan, editor }: { plan: Shown; editor: Editor }) {
+  const { selected } = useStore(editor.state)
+  return (
+    <ul className="streets w-full">
+      {plan.streets.map(s => (
+        <li key={s.key} className="-mx-1.5" onMouseEnter={() => editor.trace(s.key)} onMouseLeave={() => editor.trace(null)}>
+          <button type="button" data-way={s.key} aria-pressed={selected === s.key} onClick={() => editor.choose(selected === s.key ? null : s.key)} className="flex w-full items-baseline justify-between gap-2 rounded-md px-1.5 py-1 text-left hover:bg-raised aria-pressed:bg-accent aria-pressed:text-on-accent">
+            <span className={s.main ? 'font-semibold' : undefined}>{s.name}</span>{s.own && <small className="flex-none text-xs opacity-75">{tr('own name')}</small>}
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function Steps({ open, name }: { open: Draft | null; name: string }) {
   const { past } = useStore(desk), drop = (d: Draft) => { if (confirm(tr('Delete “{0}”? It can only be brought back by a saved address.', name))) dropDraft(d) }
   return (
@@ -114,8 +130,8 @@ function Steps({ open, name }: { open: Draft | null; name: string }) {
 
 /** The open town: its picture, what is told of it, and its districts. A chosen district opens their page. */
 function Town({ plan, editor }: { plan: Shown; editor: Editor }) {
-  const { open, chosen, page, ready } = useStore(desk), { selected } = useStore(editor.state), quarter = districtOf(selected) !== null, name = open ? titleOf(open) : tr('Variant {0}', chosen), origin = open?.town ? origins.get(open.town) : undefined
-  useLayoutEffect(() => { if (quarter) desk.set({ page: 'parts' }) }, [quarter, selected, editor])
+  const { open, chosen, page, ready } = useStore(desk), { selected } = useStore(editor.state), quarter = districtOf(selected) !== null, way = isWay(selected), name = open ? titleOf(open) : tr('Variant {0}', chosen), origin = open?.town ? origins.get(open.town) : undefined
+  useLayoutEffect(() => { if (quarter) desk.set({ page: 'parts' }); else if (way) desk.set({ page: 'ways' }) }, [quarter, way, selected, editor])
   // The brief goes after the hash: the address may be long, and no server has to see it.
   const there = new URLSearchParams(open?.town ? { town: open.town } : { plan: JSON.stringify(plan.settled), name: calledIn3D() })
   const tab = (id: typeof page, text: ReactNode) => <Button look="chip" size="tab" data-tab={id} aria-pressed={page === id} onClick={() => desk.set({ page: id })}>{text}</Button>, story = 'story grid w-full justify-items-start gap-3.5', place = <PlacePanel editor={editor} />
@@ -126,10 +142,11 @@ function Town({ plan, editor }: { plan: Shown; editor: Editor }) {
         <Steps open={open} name={name} />
         <div className="flex w-full items-center justify-between gap-3"><TownName name={name} /><Shield arms={plan.arms} height={64} className="flex-none" /></div>
         <ButtonLink id="to-3d" look="primary" href={`/#${there}`}>{tr('Open in 3D')}</ButtonLink>
-        {!quarter && place}
-        <div role="group" aria-label={tr('About the city')} className="flex flex-wrap gap-1.25">{tab('story', tr('Description'))}{tab('parts', tr('Districts, {0}', plan.districts.length))}</div>
+        {!quarter && !way && place}
+        <div role="group" aria-label={tr('About the city')} className="flex flex-wrap gap-1.25">{tab('story', tr('Description'))}{tab('parts', tr('Districts, {0}', plan.districts.length))}{tab('ways', tr('Streets, {0}', plan.streets.length))}</div>
         <section className={story} hidden={page !== 'story'}>{origin && <Origin id={origin.sources} idea={origin.idea} news={ready} />}<Story plan={plan} /></section>
         <section className={story} hidden={page !== 'parts'}>{quarter && place}<Districts plan={plan} editor={editor} /></section>
+        <section className={story} hidden={page !== 'ways'}>{way && place}<Streets plan={plan} editor={editor} /></section>
       </div>
     </>
   )

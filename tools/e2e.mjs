@@ -1226,6 +1226,45 @@ await Promise.all([
     const notes = JSON.parse(files.get([...files.keys()].find(n => n.endsWith('.json'))).toString('utf8')).notes.map(n => n.text)
     check('and stand in the scene for Foundry', names.filter(n => notes.includes(n)).length > 3 && districts.some(d => notes.includes(d.name)), notes.join(', ').slice(0, 300))
   }),
+  scenario('own-names', async ({ page, built }) => {
+    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { await page.evaluate(() => { document.body.dataset.ready = '' }); await action(); await ready() }, call = async (id, name) => changed(async () => { await page.fill(id, name); await page.press(id, 'Enter') })
+    const written = () => page.locator('#one .picture > svg text').allTextContents(), handles = () => page.locator('.handle').evaluateAll(all => all.map(e => e.dataset.key))
+    await page.goto(`${base}plan.html?site=ford&population=4000`); await ready()
+    await changed(() => page.locator('.variant').first().click())
+    await page.click('[data-tab=ways]')
+    const row = page.locator('.streets button').first(), given = (await row.textContent()).trim()
+    check('streets are listed', await page.locator('.streets li').count() > 15, given)
+    await row.click()
+    check('a chosen street is drawn over the plan', await page.locator('.traced').count() === 1 && await page.inputValue('#street-name') === given)
+    await call('#street-name', 'King’s Way')
+    check('a street gets a name of its own', (await row.textContent()).startsWith('King’s Way') && (await written()).includes('King’s Way') && await page.inputValue('#street-name') === 'King’s Way')
+    const gate = (await handles()).find(k => k?.startsWith('gate:'))
+    await page.locator(`.handle[data-key="${gate}"]`).press('Enter')
+    check('a gate has a name before anyone gives it one', / Gate$/.test(await page.getAttribute('#place-name', 'placeholder')) && !await page.locator('#remove').count(), await page.getAttribute('#place-name', 'placeholder'))
+    await call('#place-name', 'Lion Gate')
+    await addTool(page, 'label')
+    const box = await page.locator('#one .picture').boundingBox()
+    await changed(() => page.mouse.click(box.x + box.width * 0.16, box.y + box.height * 0.2))
+    check('a new name waits for its words', await page.inputValue('#place-name') === 'New name')
+    await call('#place-name', 'Crow Heath')
+    const now = await written()
+    check('and written there', ['King’s Way', 'Lion Gate', 'Crow Heath'].every(n => now.includes(n)), now.filter(t => /[a-z]/.test(t)).join(', '))
+    await page.screenshot({ path: `${out}/own-names-plan.png` })
+    // Close to the plan a street can be hit itself.
+    const mid = [box.x + box.width / 2, box.y + box.height / 2]
+    await page.mouse.move(...mid); for (let i = 0; i < 8; i++) await page.mouse.wheel(0, -240)
+    let hit = null
+    for (let i = 0; i < 80 && !hit; i++) { await page.mouse.click(mid[0] - 150 + (i % 10) * 33, mid[1] - 120 + Math.floor(i / 10) * 33); if (await page.locator('#street-name').count()) hit = await page.inputValue('#street-name') }
+    check('a click on a street close by chooses it', !!hit, hit)
+    await page.screenshot({ path: `${out}/own-names-near.png` })
+    await page.click('#to-3d'); await built()
+    const info = await page.evaluate(() => ({ labels: window.engine.info.labels.map(l => l.name), streets: window.engine.info.streets.map(s => s.name), goals: window.engine.goals.map(g => g.title) }))
+    check('the names come into 3D', info.labels.includes('Lion Gate') && info.labels.includes('Crow Heath') && info.streets.includes('King’s Way') && info.goals.includes('Lion Gate'), info.labels.join(', '))
+    await page.click('#names'); await page.waitForTimeout(500)
+    const over = await page.evaluate(() => { const c = document.querySelector('#over').getContext('2d'), out = [], old = c.fillText; c.fillText = function (t, ...r) { out.push(t); return old.call(this, t, ...r) }; window.table.drawn = ''; window.table.draw(); c.fillText = old; return out })
+    check('and stand over the scene before all others', ['Lion Gate', 'Crow Heath', 'King’s Way'].every(n => over.includes(n)), over.join(', '))
+    await page.screenshot({ path: `${out}/own-names-3d.png` })
+  }),
   scenario('atmosphere', async ({ page, rebuilt, built }) => {
     const hour = h => page.locator('#hour').evaluate((e, h) => { e.value = h; e.dispatchEvent(new Event('input', { bubbles: true })) }, String(h)), /** Frames are slow while many pages run, so count them as well. */
       later = async () => { await page.waitForTimeout(300); await page.evaluate(async () => { for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame) }) }
