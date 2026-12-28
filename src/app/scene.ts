@@ -14,10 +14,12 @@ import { defaultOptions, type StyleOptions } from '../core/options.ts'
 import { under } from '../core/table.ts'
 import { waterLevel } from '../core/water.ts'
 import { Air } from './air.ts'
-import { LEVELS, PLAIN, type Graphics, type Look } from './graphics.ts'
+import { Grass } from './grass.ts'
+import { drawn, LEVELS, PLAIN, type Graphics, type Look } from './graphics.ts'
 import { Lamplight, lightsOf, type Light } from './lamplight.ts'
 import { daylight } from './sky.ts'
 import { Pavement, roadTextures } from './pavement.ts'
+import { Plants } from './plants.ts'
 import { Post, type Sheet } from './post.ts'
 import type { CityInfo, GroundMaps, RoadData } from './protocol.ts'
 import { outlineOf, thing, type PlacedThing } from '../core/things.ts'
@@ -68,6 +70,8 @@ export class CityScene {
   private readonly lamps = new Lamplight()
   private readonly air = new Air()
   private readonly sea = new Sea(this.air)
+  private readonly plants = new Plants(geometry, this.air.uniforms.sunWay, m => { this.lamps.shine(m); this.air.touch(m, 'tree') })
+  private readonly grass = new Grass(m => { this.lamps.shine(m); this.air.touch(m, 'grass') })
   private readonly post: Post
   private options = defaultOptions()
   private effects: Graphics = { ...PLAIN, ...LEVELS[1].graphics }
@@ -75,6 +79,7 @@ export class CityScene {
   private chimneys: (readonly [number, number, number])[] = []
   private readonly smokeAt = new THREE.Vector3(Infinity, 0, 0)
   private drawn = 0
+  private thinned = false
   private wheels: { group: THREE.Group; axis: THREE.Vector3; speed: number }[] = []
   /** The water rose or sank. */
   onLevel: (() => void) | null = null
@@ -115,7 +120,7 @@ export class CityScene {
     this.glow.fog = false
     this.staging.overrideMaterial = new THREE.MeshBasicMaterial()
     this.root.rotation.x = -Math.PI / 2
-    this.root.add(this.city, this.things.group)
+    this.root.add(this.city, this.things.group, this.plants.group, this.grass.mesh)
     this.lamps.shine(this.things.material)
     this.lamps.shine(this.things.signs.mesh.material)
     this.air.touch(this.things.material, 'cloth')
@@ -284,9 +289,33 @@ export class CityScene {
     this.city = city
     this.trunkList = meshes.trees.flatMap(t => (LOW.has(t.kind) ? [] : Array.from({ length: t.data.length / 6 }, (_, i) => ({ x: t.data[i * 6]!, y: t.data[i * 6 + 1]!, r: (t.kind === 'giant' ? 0.08 : 0.05) * t.data[i * 6 + 3]! }))))
     this.root.add(city)
+    this.lawn()
+    await this.leaf(true)
+    if (stale()) return
     this.details = details
     this.wheels = wheels
     this.dirty = true
+  }
+
+  /** Leafy plants wait until their programs are ready; meanwhile the simple ones stand there. */
+  private async leaf(fresh = false): Promise<void> {
+    const { plants, grass } = this, want = this.effects.plants && !drawn(this.effects.grade)
+    if (!want) { plants.on = grass.live = false; plants.take([]); this.dirty = true; return }
+    if ((plants.on && !fresh) || !this.city.children.length) return
+    plants.take(this.city.children.filter(o => o.userData.data) as THREE.InstancedMesh[])
+    grass.mesh.material.map = plants.leaves
+    if (!plants.on) {
+      for (const o of [plants.group, grass.mesh]) await this.compile(o)
+      if (!this.effects.plants || drawn(this.effects.grade)) return
+    }
+    plants.on = grass.live = true
+    this.dirty = true
+  }
+
+  /** Tells the grass where the ground is green. */
+  private lawn(): void {
+    const { town, all } = this.pavement.zones, maps = this.groundMaps, t = this.town, s = this.terrain?.box
+    if (maps && s) this.grass.lay({ town: { map: maps.town, ...town, box: [t.x, t.y, t.w, t.h] }, all: { map: maps.all, ...all, box: s } })
   }
 
   /** Which way the water runs at a point, with its speed. */
@@ -322,6 +351,7 @@ export class CityScene {
     this.sea.style(options, this.air.rain)
     this.flood()
     this.pavement.style(options, this.info?.roadWidth ?? 8)
+    this.grass.style(this.pavement.halfWidth, this.pavement.snowFrom)
     this.dirty = true
   }
 
@@ -339,6 +369,7 @@ export class CityScene {
     if (!Post.wanted(g) && !this.flat) this.post.free()
     this.air.set(this.options.weather, g.clouds)
     this.smokeAt.x = Infinity
+    void this.leaf()
     this.resize()
   }
 
@@ -531,13 +562,13 @@ export class CityScene {
       }
       o.userData.cleared = key
     })
+    this.plants.renew()
   }
 
   private trees({ kind, data }: TreeBatch): THREE.InstancedMesh {
     let material = this.materials.get('tree')
     if (!material) this.materials.set('tree', (material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })))
-    this.lamps.shine(material)
-    this.air.touch(material, 'tree')
+    if (!this.thinned) { this.thinned = true; this.lamps.shine(material); this.air.touch(material, 'tree'); this.plants.thin(material) }
     const n = data.length / 6, mesh = new THREE.InstancedMesh(geometry(treeGeometry(kind)), material, n)
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 0, 1), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color()
     for (let i = 0; i < n; i++) {
@@ -698,6 +729,8 @@ export class CityScene {
     above.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), (turn * Math.PI) / 180).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2))
     above.updateProjectionMatrix()
     above.updateMatrixWorld()
+    this.plants.show(false)
+    this.grass.mesh.visible = false
     this.light(new THREE.Vector3(x, this.ground(x, y), -y), reach + 25)
     for (const d of this.details) d.mesh.visible = close && Math.hypot(d.centre.x - x, d.centre.z + y) < reach + CELL
     this.things.cull(new THREE.Vector3(x, y, close ? this.ground(x, y) : HIGH), close ? reach : 0)
@@ -780,6 +813,9 @@ export class CityScene {
       for (const d of this.details) d.mesh.visible = Math.hypot(d.centre.x - eye.x, eye.y, d.centre.z - eye.z) < DETAIL_RANGE + CELL / 2
       this.things.cull(new THREE.Vector3(eye.x, -eye.z, eye.y))
       this.air.dome.position.copy(eye)
+      this.plants.show(true)
+      this.plants.update(eye)
+      this.grass.update(this.controls.target.x, -this.controls.target.z, far, (x, y) => this.ground(x, y))
       this.camera.near = this.onFoot ? 0.12 : Math.max(0.3, far / 200)
       this.camera.updateProjectionMatrix()
       this.air.look(far, this.onFoot)
@@ -800,7 +836,8 @@ export class CityScene {
   private reflect(on: boolean): void {
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2())
     if (!on) { this.sea.reflect(this.renderer, this.scene, null, size); return }
-    const small = [this.air.dome, this.air.drifting, ...this.details.map(d => d.mesh), ...(this.fence ? [this.fence] : [])].filter(o => o.visible)
+    this.plants.show(false)
+    const small = [this.grass.mesh, this.air.dome, this.air.drifting, ...this.details.map(d => d.mesh), ...(this.fence ? [this.fence] : [])].filter(o => o.visible)
     for (const o of small) o.visible = false
     this.things.mirrored(true)
     this.terrain!.mirrored = true
@@ -808,6 +845,7 @@ export class CityScene {
     this.terrain!.mirrored = false
     this.things.mirrored(false)
     for (const o of small) o.visible = true
+    this.plants.show(true)
   }
 
   /** Every fourth chimney or so smokes; only the near ones are drawn. */

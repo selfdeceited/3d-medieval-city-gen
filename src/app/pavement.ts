@@ -175,6 +175,11 @@ export class Pavement {
   get around(): THREE.Texture | null { return this.masks.town.around.value }
   get tiled(): boolean { return this.shared.tiles.value !== null }
 
+  /** What tells roads from grass. */
+  get zones() { const { town, all } = this.masks; return { town: { zones: town.zones.value, around: town.around.value }, all: { zones: all.zones.value, around: all.around.value } } }
+  get halfWidth(): number { return this.shared.halfWidth.value }
+  get snowFrom(): number { return this.shared.snowFrom.value }
+
   set level(z: number) { this.shared.waterAt.value = z }
 
   use({ tiles, town, whole }: RoadTextures): void {

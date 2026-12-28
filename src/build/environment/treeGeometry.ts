@@ -1,11 +1,13 @@
-import { MeshBuffer, circle, mix, normalise, shade, type MeshArrays, type Rgb, type V3 } from '../../core/mesh.ts'
+import { circle, mix, normalise, shade, type MeshArrays, type Rgb, type V3 } from '../../core/mesh.ts'
 import { Rng } from '../../core/random.ts'
 import type { TreeKind } from '../result.ts'
-import { blob, frond, fruits, ringed, skirt, trunk } from './foliage.ts'
+import { blob, frond, fruits, ringed, skirt, TreeBuffer, trunk } from './foliage.ts'
 
 /** One tree about 1 unit wide and standing on z = 0; instances scale it in metres. */
-export function treeGeometry(kind: TreeKind): MeshArrays {
-  const b = new MeshBuffer()
+export const treeGeometry = (kind: TreeKind): MeshArrays => treeModel(kind).finish()
+
+export function treeModel(kind: TreeKind): TreeBuffer {
+  const b = new TreeBuffer()
   if (kind === 'broadleaf') {
     trunk(b, 0.075, 0.05, 0.5, 6)
     const dark: Rgb = [70, 104, 48], light: Rgb = [142, 172, 82]
@@ -157,5 +159,5 @@ export function treeGeometry(kind: TreeKind): MeshArrays {
     if (kind === 'berry') fruits(b, [0.02, 0, 0.26], [0.4, 0.38, 0.33], 16, 0.027, 14, [196, 40, 44], [150, 32, 60])
     if (kind === 'bloom') { fruits(b, [0.02, 0, 0.27], [0.4, 0.38, 0.33], 16, 0.05, 15, [244, 226, 232], [224, 138, 172]); fruits(b, [0.22, -0.2, 0.18], [0.24, 0.26, 0.2], 6, 0.045, 16, [244, 226, 232], [224, 138, 172]) }
   }
-  return b.finish()
+  return b
 }

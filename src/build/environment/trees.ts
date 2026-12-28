@@ -179,7 +179,7 @@ function fruitTrees(city: City, ground: Ground, o: StyleOptions, obstacles: Obst
   for (const one of orchards) {
     const kind = crop(one, o.environment.flora), low = one.vines
     for (const { at, turn } of rowsIn(one, gaps[low ? 'vines' : 'trees'])) {
-      const r = new Rng(o.seed, 92, Math.round(at[0] * 10), Math.round(at[1] * 10)), size = low ? (kind === 'vine' ? 3.6 : r.range(1.7, 2.2)) : r.range(4.1, 5.3), p: Pt = low ? at : [at[0] + r.range(-0.35, 0.35), at[1] + r.range(-0.35, 0.35)]
+      const r = new Rng(o.seed, 92, Math.round(at[0] * 10), Math.round(at[1] * 10)), large = low ? r.range(1.7, 2.2) : r.range(4.1, 5.3), size = kind === 'vine' ? 3.6 : large, p: Pt = low ? at : [at[0] + r.range(-0.35, 0.35), at[1] + r.range(-0.35, 0.35)]
       if (r.chance(0.03) || !ground.contains(...p) || ground.slope(...p) > 0.8 || taken.some(q => dist(q.at, p) < q.r + 1.5) || !obstacles.free(p, 1.4)) continue
       fruit.push({ kind, at: p, size, ...(low ? { turn: turn + (r.chance(0.5) ? Math.PI : 0) } : {}) })
     }

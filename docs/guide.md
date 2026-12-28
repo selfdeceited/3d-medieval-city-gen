@@ -217,7 +217,7 @@ Main roads, streets, the square and country tracks are set separately: cobbles, 
 
 ### Graphics
 
-Simple, normal or high (shadows in corners, glow, reflections in water, sharp shadows), separate effects and the colour of the picture. The choice is kept in the browser. An address with `?graphics=simple`, `normal` or `high` sets the level at once.
+Simple, normal or high (trees with leaves and bark, grass, shadows in corners, glow, reflections in water, sharp shadows), separate effects and the colour of the picture. The choice is kept in the browser. An address with `?graphics=simple`, `normal` or `high` sets the level at once.
 
 ### Night
 

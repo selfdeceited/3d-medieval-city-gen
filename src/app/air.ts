@@ -53,7 +53,7 @@ uniform float wetness, snowing, cloudShade;
 varying vec3 vAirAt;
 `
 /** Snow lies on what looks up, rain darkens and polishes it. */
-const SURFACE = (ground: boolean) => /* glsl */ `
+const SURFACE = (ground: boolean, green: boolean) => /* glsl */ `
 vec3 airN = inverseTransformDirection(normal, viewMatrix), airFlat = inverseTransformDirection(nonPerturbedNormal, viewMatrix);
 if (snowing > 0.0) {
   float patchy = texture2D(airNoise, vAirAt.xz / 23.0).r * 0.6 + texture2D(airNoise, vAirAt.xz / 5.0).r * 0.4;
@@ -74,7 +74,7 @@ if (wetness > 0.0) {
   float grazing = pow(1.0 - clamp(dot(toEye, shineN), 0.0, 1.0), 5.0);
   vec3 bounce = reflect(-toEye, shineN);
   bounce.y = abs(bounce.y);
-  float shine = (0.03 + 0.97 * grazing) * (drenched * 0.25 + pool * 0.6);
+  float shine = (0.03 + 0.97 * grazing) * (drenched * ${green ? '0.06' : '0.25'} + pool * 0.6);
   diffuseColor.rgb *= 1.0 - shine;
   totalEmissiveRadiance += plainSky(bounce) * shine * mix(0.9, 0.55, clouded);
 }
@@ -91,6 +91,8 @@ export const AIR_VERTEX = 'vec4 airAt = vec4(transformed, 1.0);\n#ifdef USE_INST
 /** Things that move: shaders in map space, where wind.xy is the way of the wind and wind.z its strength. */
 const MOVES = {
   still: '',
+  /** Grass sways by itself. */
+  grass: '',
   hover: 'transformed.z += sin(airTime * 0.8 + uv.x) * uv.y;',
   tree: /* glsl */ `
 #ifdef USE_INSTANCING
@@ -263,7 +265,7 @@ export class Air {
     hook(m, `air ${move}${ground ? ' ground' : ''}`, s => {
       Object.assign(s.uniforms, this.uniforms)
       s.vertexShader = after(after(after(s.vertexShader, 'common', 'uniform float airTime;\nuniform vec3 wind;\nvarying vec3 vAirAt;'), 'begin_vertex', MOVES[move]), 'project_vertex', AIR_VERTEX)
-      s.fragmentShader = after(before(after(s.fragmentShader, 'common', SURFACE_HEAD), 'lights_physical_fragment', SURFACE(ground)), 'lights_fragment_end', CLOUD_SHADE)
+      s.fragmentShader = after(before(after(s.fragmentShader, 'common', SURFACE_HEAD), 'lights_physical_fragment', SURFACE(ground, move === 'tree' || move === 'grass')), 'lights_fragment_end', CLOUD_SHADE)
     })
   }
 

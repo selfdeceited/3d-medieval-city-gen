@@ -58,6 +58,9 @@ export class Terrain {
     this.water = [sheet, add(new THREE.BufferGeometry(), water), ...(pools.length ? [add(ponds(shape, pools), water)] : []), ...(reaches.some(r => r.water !== null) ? [add(moats(reaches), water)] : [])]
   }
 
+  /** The whole slab on the map: its corner and its size. */
+  get box(): readonly [number, number, number, number] { const { x0, y0, cell, nx, ny } = this.shape; return [x0, y0, (nx - 1) * cell, (ny - 1) * cell] }
+
   /** Raises or lowers the water. */
   flood(level: number): void {
     if (Math.abs(level - this.level) < 0.004) return

@@ -80,7 +80,7 @@ export const GROUPS: Readonly<Record<string, readonly Control[]>> = {
 /** Of the picture; they belong to this computer. */
 export const GRAPHICS: readonly Control[] = [
   { kind: 'check', path: 'motion', label: tr('Motion: water, wind, rain') }, { kind: 'check', path: 'clouds', label: tr('Clouds and their shadows') },
-  { kind: 'check', path: 'corners', label: tr('Soft shadows in corners') }, { kind: 'check', path: 'glow', label: tr('Glow and sun rays') }, { kind: 'check', path: 'mirror', label: tr('City reflected in the water') },
+  { kind: 'check', path: 'corners', label: tr('Soft shadows in corners') }, { kind: 'check', path: 'glow', label: tr('Glow and sun rays') }, { kind: 'check', path: 'mirror', label: tr('City reflected in the water') }, { kind: 'check', path: 'plants', label: tr('Leafy trees and grass') },
   { kind: 'few', path: 'shadows', label: tr('Shadow sharpness'), items: [['2048', tr('Low'), 'coarse'], ['4096', tr('Medium##shadows'), 'middle'], ['8192', tr('High'), 'fine']] }, { kind: 'check', path: 'sharp', label: tr('Full screen resolution') },
   { kind: 'choice', path: 'grade', label: tr('Picture filter'), items: GRADES },
 ]

@@ -111,7 +111,7 @@ describe('greens and ponds in 3D', () => {
     }
   })
   it('plants by what the land is, never in the water', () => {
-    const p = buildPlan(brief(some)), { city, ground, o } = cityOf(p), obstacles = obstaclesOf(city), at = plantTrees(city, ground, o, obstacles).flatMap(t => Array.from({ length: t.data.length / 6 }, (_, i): Pt => [t.data[i * 6]!, t.data[i * 6 + 1]!]))
+    const p = buildPlan(brief(some)), { city, ground, o } = cityOf(p), obstacles = obstaclesOf(city), at = plantTrees(city, ground, o, obstacles).filter(t => t.kind !== 'flowers').flatMap(t => Array.from({ length: t.data.length / 6 }, (_, i): Pt => [t.data[i * 6]!, t.data[i * 6 + 1]!]))
     for (const r of city.given!.ponds!) expect(at.some(q => pointInRing(q, r))).toBe(false)
     const thick = city.greens.map(r => at.filter(q => pointInRing(q, r)).length / signedArea(r))
     expect(thick[0]!).toBeGreaterThan(2 * thick[1]!)

@@ -32,15 +32,17 @@ export interface Graphics extends Look {
   glow: boolean
   /** The city is mirrored in the water. */
   mirror: boolean
+  /** Trees near the eye have leaves and twigs, and grass grows. */
+  plants: boolean
   /** Pixels of the shadow map per side. */
   shadows: '2048' | '4096' | '8192'
   /** Full sharpness of dense screens. */
   sharp: boolean
 }
 export const LEVELS = [
-  { id: 'simple', title: tr('Simple'), hint: tr('No motion, for weak computers'), graphics: { motion: false, clouds: false, corners: false, glow: false, mirror: false, shadows: '2048', sharp: false } },
-  { id: 'normal', title: tr('Normal'), hint: tr('Moving water, wind, clouds'), graphics: { motion: true, clouds: true, corners: false, glow: false, mirror: false, shadows: '4096', sharp: true } },
-  { id: 'high', title: tr('High##graphics'), hint: tr('Plus corner shadows, glow, reflections and sharp shadows. Needs a good graphics card'), graphics: { motion: true, clouds: true, corners: true, glow: true, mirror: true, shadows: '8192', sharp: true } },
+  { id: 'simple', title: tr('Simple'), hint: tr('No motion, for weak computers'), graphics: { motion: false, clouds: false, corners: false, glow: false, mirror: false, plants: false, shadows: '2048', sharp: false } },
+  { id: 'normal', title: tr('Normal'), hint: tr('Moving water, wind, clouds'), graphics: { motion: true, clouds: true, corners: false, glow: false, mirror: false, plants: false, shadows: '4096', sharp: true } },
+  { id: 'high', title: tr('High##graphics'), hint: tr('Plus leafy trees and grass, corner shadows, glow, reflections and sharp shadows. Needs a good graphics card'), graphics: { motion: true, clouds: true, corners: true, glow: true, mirror: true, plants: true, shadows: '8192', sharp: true } },
 ] as const satisfies readonly { id: string; title: string; hint: string; graphics: Omit<Graphics, keyof Look> }[]
 
 const KEY = 'city-upscale-3d graphics'
@@ -56,6 +58,8 @@ export function firstGraphics(asked: string | null): Graphics {
     for (const [k, v] of Object.entries(base)) if (typeof kept[k] === typeof v) (base as unknown as Record<string, unknown>)[k] = kept[k]
     Object.assign(base, lookOf(kept))
     if (!['2048', '4096', '8192'].includes(base.shadows)) base.shadows = '4096'
+    // Whoever chose the high level before there were leaves gets them too.
+    if (kept.plants === undefined && levelOf({ ...base, plants: true })) base.plants = true
   } catch { /* nothing remembered, or storage is closed */ }
   return base
 }
