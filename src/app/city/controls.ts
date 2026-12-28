@@ -72,7 +72,7 @@ export const GROUPS: Readonly<Record<string, readonly Control[]>> = {
   ],
   Night: [factor('night.lamps', tr('Light of lamps and fires')), share('night.dark', tr('Darkness'))],
   Greenery: [
-    share('environment.trees', tr('Trees')), { kind: 'choice', path: 'environment.flora', label: tr('Kind of trees'), items: CHOICES.flora },
+    share('environment.trees', tr('Trees')), share('environment.orchards', tr('Orchards and vineyards')), { kind: 'choice', path: 'environment.flora', label: tr('Kind of trees'), items: CHOICES.flora },
     { kind: 'colours', path: 'environment.grassColour', label: tr('Grass') }, { kind: 'colours', path: 'environment.fieldColours', label: tr('Fields') },
     { kind: 'colours', path: 'environment.roadColour', label: tr('Bare ground') }, { kind: 'colours', path: 'environment.waterColour', label: tr('Water') },
   ],

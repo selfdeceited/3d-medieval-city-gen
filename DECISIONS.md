@@ -731,6 +731,11 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 544. **White stone does not follow the masonry of the city.** In a city of logs the masonry of all big buildings is swapped for logs, and these churches take the real stone past that swap. Town halls and towers behave as in a city with tent-roofed churches.
 545. **The four shapes stay the same:** one tower is a bell tower with a tent, the high middle is gables upon gables or a stone tent, one volume has a wall for bells, two towers are round stair towers. The colours of the domes come from the number of the building, and a roof colour from the card paints all its domes.
 546. **The cube takes the largest rectangle of the plot.** On a crooked plot a low gallery fills the rest, on a straight one the church stands free on a paved platform.
+547. **Порода по месту, а не по случаю.** Дикие деревья стоят там же, где стояли, меняется только вид: ивы у воды, тополя и дубы вдоль дорог, плодовые во дворах, в лесу рощи из одной породы. Для выбора взят отдельный поток случайных чисел.
+548. **Сады вместо части полей.** Какие поля засажены, решает настройка города, а не план: старые планы и карты Watabou тоже получают сады и не меняются. Ближние к городу поля засаживаются раньше; при большей доле прежние сады остаются. По умолчанию 30%, в южных стилях больше, в суровых меньше.
+549. **Сады, лоза и цветы считаются отдельно.** Не больше 3000 плодовых деревьев, 4000 кусков лозы и 2200 пятен цветов; если земли больше, ряды стоят шире. Деревья города от этого не редеют.
+550. **Плоды по климату.** Среди пальм и кипарисов апельсины и оливы, на Дальнем Востоке вишни и чайные кусты, на севере вместо лозы ягодники. Земля под садом рисуется одинаково, поэтому смена вида деревьев не перерисовывает землю.
+551. **Без деревьев — без садов.** В старых файлах, где деревья выключены совсем, доля садов тоже ноль: так готовят карту для виртуального стола. Ползунки независимы, сады можно включить и без диких деревьев.
 
 ## Measurements of the base version
 

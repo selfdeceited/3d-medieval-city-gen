@@ -1,6 +1,9 @@
 import type { MeshPart, Wheel } from '../core/mesh.ts'
 
 export type TreeKind = 'broadleaf' | 'conifer' | 'bush' | 'palm' | 'cypress' | 'bare' | 'giant' | 'birch' | 'cherry' | 'bamboo' | 'reed'
+  | 'oak' | 'rowan' | 'poplar' | 'willow' | 'pine' | 'apple' | 'pear' | 'plum' | 'citrus' | 'olive' | 'berry' | 'bloom' | 'vine' | 'flowers'
+/** Plants without a trunk to bump into. */
+export const LOW: ReadonlySet<TreeKind> = new Set(['bush', 'berry', 'bloom', 'reed', 'vine', 'flowers'])
 
 export interface TreeBatch {
   kind: TreeKind

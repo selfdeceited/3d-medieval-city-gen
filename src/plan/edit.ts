@@ -72,7 +72,7 @@ export type Edit =
   | { do: 'town'; to: { population?: number; epochs?: number; walls?: Walls; moats?: Moats; outskirts?: Outskirts; arms?: Partial<Arms>; core?: Brief['core']; density?: number; houses?: number; lanes?: number; /** Metres between bridges over canals. */ spans?: number } }
 
 /** Size of a green that is put on a point, metres. */
-const ROOM: Record<GreenKind, readonly [number, number]> = { park: [80, 110], meadow: [80, 110], cemetery: [80, 110], wood: [170, 230], tourney: [130, 170], camp: [110, 130] }
+const ROOM: Record<GreenKind, readonly [number, number]> = { park: [80, 110], meadow: [80, 110], cemetery: [80, 110], wood: [170, 230], orchard: [80, 110], tourney: [130, 170], camp: [110, 130] }
 /** An edit that makes no sense or leaves something without a place. */
 export class EditError extends Error {}
 

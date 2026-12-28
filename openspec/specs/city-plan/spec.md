@@ -279,7 +279,7 @@ The brief SHALL accept up to 60 buildings with a place, size, rotation, name and
 - **THEN** the building is not on the plan, and the report says why
 
 ### Requirement: Greenery on the plan
-The brief SHALL accept up to 48 outlines of greenery and open ground: park, meadow, cemetery, woodland, tournament ground or army camp, with or without a name. On them there MUST be no houses or yards. Squares, buildings, the castle, walls and roads SHALL cut their place out of them. An outline that lies mostly inside a castle with an outline SHALL become a garden of this castle. The population of the city SHALL not depend on the area of greenery if it was given as a number.
+The brief SHALL accept up to 48 outlines of greenery and open ground: park, meadow, cemetery, woodland, orchard, tournament ground or army camp, with or without a name. On them there MUST be no houses or yards. Squares, buildings, the castle, walls and roads SHALL cut their place out of them. An outline that lies mostly inside a castle with an outline SHALL become a garden of this castle. The population of the city SHALL not depend on the area of greenery if it was given as a number.
 
 #### Scenario: Park by a square
 - **WHEN** the outline of a park is drawn roughly and runs into a square and a main street

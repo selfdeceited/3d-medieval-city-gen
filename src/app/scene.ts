@@ -2,7 +2,7 @@ import type { Pt3 } from '../core/marks.ts'
 import * as THREE from 'three'
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js'
 import { treeGeometry } from '../build/environment/treeGeometry.ts'
-import type { CityMeshes, TreeBatch } from '../build/result.ts'
+import { LOW, type CityMeshes, type TreeBatch } from '../build/result.ts'
 import { linear } from '../core/colour.ts'
 import type { GroundGrid } from '../core/ground.ts'
 import type { Reach } from '../core/cuts.ts'
@@ -282,7 +282,7 @@ export class CityScene {
     this.root.remove(this.city)
     release(this.city)
     this.city = city
-    this.trunkList = meshes.trees.flatMap(t => (t.kind === 'bush' || t.kind === 'reed' ? [] : Array.from({ length: t.data.length / 6 }, (_, i) => ({ x: t.data[i * 6]!, y: t.data[i * 6 + 1]!, r: (t.kind === 'giant' ? 0.08 : 0.05) * t.data[i * 6 + 3]! }))))
+    this.trunkList = meshes.trees.flatMap(t => (LOW.has(t.kind) ? [] : Array.from({ length: t.data.length / 6 }, (_, i) => ({ x: t.data[i * 6]!, y: t.data[i * 6 + 1]!, r: (t.kind === 'giant' ? 0.08 : 0.05) * t.data[i * 6 + 3]! }))))
     this.root.add(city)
     this.details = details
     this.wheels = wheels

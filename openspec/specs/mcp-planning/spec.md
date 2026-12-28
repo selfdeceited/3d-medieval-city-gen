@@ -64,7 +64,7 @@ The conditions and edits SHALL accept a building with the number of a model from
 - **THEN** the plan leaves ground of its size for it
 
 ### Requirement: Greenery and ponds through MCP
-The conditions and edits SHALL accept greenery of every kind, woodland, tournament grounds and army camps included, and ponds, and the information about the plan SHALL name their keys, kind, name and size.
+The conditions and edits SHALL accept greenery of every kind, woodland, orchards, tournament grounds and army camps included, and ponds, and the information about the plan SHALL name their keys, kind, name and size.
 
 #### Scenario: A graveyard on request
 - **WHEN** an edit adds greenery of the kind “graveyard” by points

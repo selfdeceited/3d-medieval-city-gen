@@ -1,6 +1,6 @@
 import type { Building, City } from '../../core/city.ts'
 import { districtLook, wardIn, type Edits } from '../../core/edits.ts'
-import { add, bounds, closer, centroid, inWater, dist, lerp, lineDistance, outward, pointInRing, scale, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
+import { add, bounds, closer, centroid, inWater, dist, lerp, lineDistance, outward, pointInRing, rowsOf, scale, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
 import { WATER_LEVEL, type Ground } from '../../core/ground.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import { hash, Rng } from '../../core/random.ts'
@@ -13,7 +13,9 @@ import { roomBefore } from '../buildings/stoop.ts'
 import { tidy } from '../buildings/plan.ts'
 import { Frame } from '../environment/frame.ts'
 import { campIn, tourneyIn, type Item } from '../../core/grounds.ts'
-import { AISLE, greenKind, rowsOf } from '../environment/graveyard.ts'
+import { plantedFields } from '../../core/orchards.ts'
+import { LOW } from '../result.ts'
+import { AISLE, greenKind } from '../environment/graveyard.ts'
 import { obstaclesOf, type Obstacles } from '../environment/obstacles.ts'
 import { topOf } from '../environment/quays.ts'
 import { DECK, isLanding, pierHalf, pierLine, SHELTER } from '../environment/props.ts'
@@ -133,7 +135,7 @@ export class ThingLayer {
     this.wider = Math.max(0, (city.roadWidth * (options.roads.width - 1)) / 2)
     this.obstacles = obstaclesOf(city)
     this.decks = city.piers.map(p => { const [land, sea] = pierLine(p, ground); return { f: new Frame(land, sub(sea, land)), length: dist(land, sea), half: pierHalf(p), z0: ground.height(...land) + 0.12 } })
-    const reached = fairway(city, ground)
+    const reached = fairway(city, ground), planted = plantedFields(city, options.environment.orchards, options.seed)
     /** Ships with masts lie only where they could sail to; beyond a low bridge and far from the sea there are barges. */
     const real = (c: Candidate): Candidate => (!TALL.has(c.kind) || reached([c.x, c.y]) ? (!city.water.length && (c.kind === 'carrack' || c.kind === 'galley') ? { ...c, kind: 'cog' } : c) : { ...c, kind: c.kind === 'ship' ? 'boat' : 'barge' })
     this.open = ([
@@ -146,7 +148,7 @@ export class ThingLayer {
       ...this.shores(),
       ...city.roads.flatMap((_, i) => this.road(i)),
       ...city.greens.map((g, i): [string, Candidate[]] => [`k${i}`, this.park(g, i)]),
-      ...city.fields.map((f, i): [string, Candidate[]] => [`f${i}`, this.field(f, i)]),
+      ...city.fields.map((f, i): [string, Candidate[]] => [`f${i}`, this.field(f, i, planted.has(i))]),
     ] as [string, Candidate[]][]).map(([place, items]) => [place, items.map(real)])
   }
 
@@ -458,17 +460,18 @@ export class ThingLayer {
   private park(ring: Ring, id: number): Candidate[] {
     const kind = greenKind(this.city, id)
     if (kind === 'camp' || kind === 'tourney') return this.pitched((campIn(this.city, id) ?? tourneyIn(this.city, id))!.items, id)
-    if (kind !== 'park') return kind === 'meadow' || kind === 'wood' ? this.meadow(ring, id) : this.graveyard(ring, id)
+    if (kind !== 'park') return kind === 'orchard' ? this.field(ring, id + 100000, true) : kind === 'meadow' || kind === 'wood' ? this.meadow(ring, id) : this.graveyard(ring, id)
     const c = centroid(ring), corner = new Corner(o => pointInRing(o.at, ring) && this.land(o), this.seed, id, 206), size = Math.min(4, ring.reduce((s, p) => s + dist(p, c), 0) / ring.length / 14)
     const any = (r: Rng): Spot => { const k = r.int(0, ring.length - 1), at = lerp(c, lerp(ring[k]!, ring[(k + 1) % ring.length]!, r.next()), r.range(0.2, 0.9)); return { at, turn: angle(sub(c, at)) } }
     for (const [k, n] of [['bench', 2], ['tub', 1], ['lamp', 1], ['hives', 0.4], ['target', 0.3], ['board', 0.2]] as const) corner.add(k, n * size, any)
     return corner.items
   }
 
-  private field(ring: Ring, id: number): Candidate[] {
+  private field(ring: Ring, id: number, planted = false): Candidate[] {
     const c = centroid(ring), corner = new Corner(o => pointInRing(o.at, ring) && this.land(o), this.seed, id, 207)
     const any = (r: Rng): Spot => ({ at: lerp(c, r.pick(ring), r.range(0, 0.75)), turn: r.range(0, 6.28) })
-    for (const [k, n] of [['scarecrow', 0.14], ['sheaves', 0.5], ['haystack', 0.16], ['plough', 0.06], ['cart', 0.05]] as const) corner.add(k, n, any)
+    if (planted) for (const [k, n] of [['hives', 0.4], ['baskets', 0.8], ['cart', 0.25], ['crates', 0.2], ['scarecrow', 0.1]] as const) corner.add(k, n, any)
+    else for (const [k, n] of [['scarecrow', 0.14], ['sheaves', 0.5], ['haystack', 0.16], ['plough', 0.06], ['cart', 0.05]] as const) corner.add(k, n, any)
     return corner.items
   }
 }
@@ -494,4 +497,4 @@ class Room {
 }
 
 /** Trunks and bushes, which things keep away from. */
-export const trunksOf = (trees: readonly TreeBatch[]): Circle[] => trees.flatMap(({ kind, data }) => Array.from({ length: data.length / 6 }, (_, i): Circle => ({ at: [data[i * 6]!, data[i * 6 + 1]!], r: kind === 'bush' || kind === 'reed' ? data[i * 6 + 3]! * 0.42 : kind === 'giant' ? data[i * 6 + 3]! * 0.12 : 0.35 })))
+export const trunksOf = (trees: readonly TreeBatch[]): Circle[] => trees.filter(t => t.kind !== 'flowers').flatMap(({ kind, data }) => Array.from({ length: data.length / 6 }, (_, i): Circle => ({ at: [data[i * 6]!, data[i * 6 + 1]!], r: LOW.has(kind) ? data[i * 6 + 3]! * 0.42 : kind === 'giant' ? data[i * 6 + 3]! * 0.12 : 0.35 })))

@@ -122,11 +122,12 @@ Use the “Square” and “Building” buttons in a draft or the `squares` and 
 
 Use the “Park” and “Pond” buttons in a draft or the `greens` and `ponds` lists in the conditions. A park can be turned into a meadow or a graveyard and named. Houses and streets go around them, a park moves together with its ponds, and the water in a pond stays at its own height, even on a hill.
 
-### Woods, tournament grounds and army camps
+### Woods, orchards, tournament grounds and army camps
 
-Use the “Woodland”, “Tourney ground” and “Army camp” buttons in the group “Nature” of a draft, or the same kinds in the `greens` list in the conditions. Each is drawn through several points, and the panel can turn one into another.
+Use the “Woodland”, “Orchard”, “Tourney ground” and “Army camp” buttons in the group “Nature” of a draft, or the same kinds in the `greens` list in the conditions. Each is drawn through several points, and the panel can turn one into another.
 
 - A wood is thick with trees and has an uneven edge and glades. Roads go through it.
+- An orchard has fruit trees of one kind in even rows. It can stand inside the walls too.
 - A tournament ground gets lists with stands, a ring for fights on foot, targets and the tents of the knights. The lists need at least 60 by 45 m.
 - An army camp gets rows of tents, the commander's tent, wagons and horses. A larger one also has a palisade with a gate and watchtowers.
 
@@ -198,6 +199,12 @@ An elven city, a dwarven one or a city of mages on top of any style. The degree 
 ### Terrain
 
 A city on a hill, on a plateau, on a slope, at the foot of a mountain or in a valley. You can set the height difference, the side, snow on the peaks, and the height and steepness of the hill under the castle. In cities from the app's own generator the plan sets the hills, and in 3D you change their height and the mountains beyond the city. Neighbouring districts rise together with the castle; at 100% steepness it stands on a rock and the city stays below.
+
+### Trees, orchards and flowers
+
+What grows depends on the place: willows by the water, poplars and oaks along the roads, fruit trees in the yards, birches, oaks or pines in the woods, flowers on the grass. The “Kind of trees” setting changes the character of the whole land, from palms to birches and spruces.
+
+The “Orchards and vineyards” slider turns a part of the fields into orchards, from none to all. Apples, pears, plums and grapes grow there, in the south oranges and olives. The plan of the city stays the same.
 
 ### Roads
 

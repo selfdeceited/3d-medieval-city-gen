@@ -7,7 +7,7 @@ import type { HallShape } from './halls.ts'
 import type { LandPatch } from './site.ts'
 import type { Ward } from './wards.ts'
 
-export const GREENS = [['park', tr('Park')], ['meadow', tr('Meadow')], ['cemetery', tr('Graveyard')], ['wood', tr('Woodland')], ['tourney', tr('Tourney ground')], ['camp', tr('Army camp')]] as const
+export const GREENS = [['park', tr('Park')], ['meadow', tr('Meadow')], ['cemetery', tr('Graveyard')], ['wood', tr('Woodland')], ['orchard', tr('Orchard')], ['tourney', tr('Tourney ground')], ['camp', tr('Army camp')]] as const
 export type GreenKind = (typeof GREENS)[number][0]
 /** Laid out from a gate, so a road has to come to them. */
 export const GATED: ReadonlySet<GreenKind> = new Set(['tourney', 'camp'])

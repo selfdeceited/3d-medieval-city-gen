@@ -1,5 +1,5 @@
 import type { City } from '../../core/city.ts'
-import { bounds, centroid, dist, dot, lineDistance, pointInRing, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
+import { bounds, centroid, dist, dot, lineDistance, pointInRing, rowsOf, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
 import { mix, rgb, shade, type Rgb } from '../../core/mesh.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import { hash, noise2, Rng } from '../../core/random.ts'
@@ -10,7 +10,8 @@ import { leperOf } from '../../core/leper.ts'
 import { freeEnds } from '../../core/streets.ts'
 import { Pit, quarryRing } from '../../core/quarry.ts'
 import { campIn, tourneyIn } from '../../core/grounds.ts'
-import { AISLE, greenKind, rowsOf } from './graveyard.ts'
+import { orchardsOf, plantedFields, rowsIn, widths } from '../../core/orchards.ts'
+import { AISLE, greenKind } from './graveyard.ts'
 import { rockOf } from './quarries.ts'
 import { obstaclesOf } from './obstacles.ts'
 import { yardsOf } from './yards.ts'
@@ -46,6 +47,7 @@ export function paintGround(ctx: OffscreenCanvasRenderingContext2D, city: City, 
 
   gardens(ctx, city, lush, earth, px, seen)
   greens(ctx, city, lush, earth, road)
+  orchards(ctx, city, options, grass, earth, seen)
   abbeys(ctx, city, lush, earth, road)
   shores(ctx, city, options, grass, road)
   quarries(ctx, city, options, earth, road, px)
@@ -160,12 +162,13 @@ function marsh(ctx: Ctx, city: City, grass: Rgb, seed: number): void {
 function fields(ctx: Ctx, city: City, o: StyleOptions, grass: Rgb, px: number, seen: (r: Ring) => boolean): void {
   if (!city.fields.length || !o.environment.fieldColours.length) return
   const margin = mix(shade(grass, 0.72), [86, 82, 48], 0.3)
+  const planted = plantedFields(city, o.environment.orchards, o.seed)
   trace(ctx, city.fields.filter(seen))
   soften(ctx, margin, [[5, 0.25], [2.6, 0.45]])
   // One path per tone keeps thousands of furrows down to a few strokes.
   const groups = new Map<string, { colour: Rgb; rings: Ring[] }>()
   city.fields.forEach((ring, i) => {
-    if (!seen(ring)) return
+    if (!seen(ring) || planted.has(i)) return
     const r = new Rng(o.seed, 41, i), c = r.int(0, o.environment.fieldColours.length - 1), tone = r.int(0, 2), key = `${c},${tone}`, g = groups.get(key)
     if (g) g.rings.push(ring)
     else groups.set(key, { colour: mix(shade(rgb(o.environment.fieldColours[c]!), 0.93 + tone * 0.07), grass, 0.12), rings: [ring] })
@@ -183,6 +186,23 @@ function fields(ctx: Ctx, city: City, o: StyleOptions, grass: Rgb, px: number, s
     ctx.stroke()
   }
   ctx.lineCap = 'round'
+}
+
+/** Grass under the fruit trees, mown between the rows; bare soil under the vines. */
+function orchards(ctx: Ctx, city: City, o: StyleOptions, grass: Rgb, earth: Rgb, seen: (r: Ring) => boolean): void {
+  const all = orchardsOf(city, o.environment.orchards, o.seed), wide = widths(all)
+  for (const one of all) {
+    if (!seen(one.ring)) continue
+    const rows = rowsIn(one, wide[one.vines ? 'vines' : 'trees']), lush = mix(shade(grass, 0.92), [104, 138, 60], 0.35), d: Pt = rows[0] ? [Math.cos(rows[0].turn), Math.sin(rows[0].turn)] : [1, 0]
+    ctx.save()
+    trace(ctx, [one.ring]); ctx.clip()
+    ctx.fillStyle = css(one.vines ? mix(lush, earth, 0.55) : lush); ctx.fill()
+    ctx.beginPath()
+    for (const { at: [x, y] } of rows) { ctx.moveTo(x - d[0] * 3.2, y - d[1] * 3.2); ctx.lineTo(x + d[0] * 3.2, y + d[1] * 3.2) }
+    if (one.vines) soften(ctx, mix(earth, [96, 74, 52], 0.4), [[1.5, 0.3], [0.8, 0.35]])
+    else soften(ctx, mix(lush, earth, 0.5), [[2.6, 0.2], [1.5, 0.28]])
+    ctx.restore()
+  }
 }
 
 /** Lines parallel to the longest side, clipped to the outline. */

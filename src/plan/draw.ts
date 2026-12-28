@@ -9,6 +9,7 @@ import { spotOn } from './spans.ts'
 import type { GreenKind } from '../core/city.ts'
 import { add, bounds, centroid, lineDistance, nearestOf, pointInRing, scale, sub, unit, type Pt } from '../core/geom.ts'
 import { campOf, clearOf, tourneyOf } from '../core/grounds.ts'
+import { rowsIn } from '../core/orchards.ts'
 import { Rng } from '../core/random.ts'
 import { gradeStreets } from '../core/grade.ts'
 import { flightsOf, USUAL_STAIRS, type Flight } from '../core/stairs.ts'
@@ -131,7 +132,7 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
   for (const s of p.stages.slice(-1)) path(fill(s), 'fill="#f3ead2" fill-opacity=".85"')
   if (site.rivers.length) path(fill(site.water), 'fill="#9dbac4"')
   for (const d of p.districts) path(fill(d.shape), `fill="${tint(d, p.stages.length)}" stroke="#7c6547" stroke-width="${f(thick * 0.16)}" fill-opacity=".78" data-district="${d.id}"`)
-  const over: Record<GreenKind, string> = { park: '#a3bf78', meadow: '#c3cf92', cemetery: '#a9b77e', wood: '#86a35e', tourney: '#bccd8d', camp: '#cfc08f' }
+  const over: Record<GreenKind, string> = { park: '#a3bf78', meadow: '#c3cf92', cemetery: '#a9b77e', wood: '#86a35e', orchard: '#b3c67f', tourney: '#bccd8d', camp: '#cfc08f' }
   for (const o of p.greens) path(fill(o.shape), `fill="${over[o.kind]}" stroke="#6f8050" stroke-width="${f(thick * 0.14)}" class="green" data-kind="${o.kind}"`)
   if (fabric) {
     path(fabric.fields.map(r => move(r, true)).join(''), 'fill="#d8cf98" stroke="#a89c62" stroke-width="1.4"')
@@ -149,7 +150,7 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
   const crowns: string[] = [], crosses: string[] = []
   const wide = p.greens.reduce((s, o) => s + (o.kind === 'wood' ? areaOf(o.shape) : 0), 0), laid = drawGrounds(p, path, thick)
   for (const { shape, kind } of p.greens) {
-    if (kind === 'camp') continue
+    if (kind === 'camp' || kind === 'orchard') continue
     const b = bounds(shape), step = { park: 13, meadow: 34, cemetery: 11, wood: Math.max(9.5, Math.sqrt(wide / 2600)), tourney: 15 }[kind], dense = kind === 'wood'
     for (let y = b.minY + step / 2; y < b.maxY; y += step) for (let x = b.minX + step / 2; x < b.maxX; x += step) {
       const r = new Rng(p.brief.seed, 27, Math.round(x), Math.round(y)), grave = kind === 'cemetery', q: Pt = grave ? [x, y] : [x + r.range(-0.4, 0.4) * step, y + r.range(-0.4, 0.4) * step], size = grave ? 2.6 : dense ? step * r.range(0.4, 0.62) : r.range(2.6, 4.6)
@@ -159,6 +160,7 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
       else crowns.push(`M${f(q[0] - size)} ${f(-q[1])}a${f(size)} ${f(size)} 0 1 0 ${f(2 * size)} 0a${f(size)} ${f(size)} 0 1 0 ${f(-2 * size)} 0`)
     }
   }
+  for (const { kind, ring } of greenRings(p)) if (kind === 'orchard') for (const { at: [x, y] } of rowsIn({ ring, vines: false }, 1.3)) if (!p.ponds.some(o => pointInRing([x, y], o.ring))) crowns.push(`M${f(x - 2.6)} ${f(-y)}a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0`)
   path(crowns.join(''), 'fill="#6f9150" stroke="#4f6b39" stroke-width=".5"')
   path(crosses.join(''), 'fill="none" stroke="#5a5a4a" stroke-width=".9"')
   path(p.ponds.map(o => move(o.ring, true)).join(''), `fill="#9dbac4" stroke="#54727d" stroke-width="${f(thick * 0.2)}" class="pond"`)

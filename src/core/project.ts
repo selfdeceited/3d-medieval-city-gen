@@ -72,6 +72,8 @@ export function cleanOptions(v: unknown): StyleOptions {
     return Object.fromEntries(Object.entries(base as Json).map(([k, b]) => [k, walk(b, isObject(given) ? given[k] : undefined, path ? `${path}.${k}` : k)]))
   }
   const o = walk(defaultOptions(), v, '') as StyleOptions
+  // Whoever had no trees at all wants no orchards either.
+  if (isObject(v) && isObject(v.environment) && v.environment.trees === 0 && v.environment.orchards === undefined) o.environment.orchards = 0
   // Before landforms the castle hill followed the strength of the relief.
   if (isObject(v) && isObject(v.environment) && !isObject(v.land)) o.land.castle = Math.round(18 * o.environment.relief)
   // Walls of brick used to be a switch.

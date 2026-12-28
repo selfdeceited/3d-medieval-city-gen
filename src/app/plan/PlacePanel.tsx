@@ -19,6 +19,7 @@ const STAGES: readonly Segment[] = [['1', tr('First era'), 'one'], ['2', tr('Sec
 /** What is worth knowing about a kind of place. */
 const GROUNDS: Partial<Record<GreenKind, string>> = {
   wood: tr('Trees stand close together here. Roads go through the wood, fields and houses keep out of it.'),
+  orchard: tr('Fruit trees in even rows. Every orchard grows a fruit of its own; which fruits there are depends on the kind of trees in the city.'),
   tourney: tr('The lists with stands take the best place near the road, tents of the knights stand around, the rest is a meadow. A road comes to it. The lists need at least 60 by 45 m.'),
   camp: tr('Rows of tents behind a palisade, the commander in the middle. A road comes to the gate. Smaller than 40 by 40 m, it has only tents.'),
 }
@@ -116,7 +117,7 @@ function PlaceFields({ editor, place: p }: { editor: Editor; place: Place }) {
     <>
       <h3 className="font-semibold">{p.name}</h3>
       {p.green && <TextField label={tr('Name')} value={settled.greens?.[index]?.name ?? ''} maxLength={40} placeholder={p.name} onSettle={name => set({ name })} />}
-      {p.green && <Segments label={tr('What is here')} id="green-kind" items={GREENS.map(([k, t]) => [k, t, ({ park: 'park', meadow: 'meadow', cemetery: 'grave', wood: 'wood', tourney: 'lance', camp: 'tents' } as const)[k]])} value={p.green} onPick={v => set({ green: v as GreenKind })} />}
+      {p.green && <Segments label={tr('What is here')} id="green-kind" items={GREENS.map(([k, t]) => [k, t, ({ park: 'park', meadow: 'meadow', cemetery: 'grave', wood: 'wood', orchard: 'fruit', tourney: 'lance', camp: 'tents' } as const)[k]])} value={p.green} onPick={v => set({ green: v as GreenKind })} />}
       {kind === 'bridge' && <TextField label={tr('Name')} id="bridge-name" value={settled.bridges?.[index]?.name ?? ''} maxLength={60} placeholder={p.name} onSettle={name => set({ name })} />}
       {(kind === 'market' || p.key.startsWith('nucleus')) && <TextField label={tr('Name')} value={p.name} maxLength={40} needed onSettle={name => set({ name })} />}
       {p.stage !== undefined && settled.epochs > 1 && <Segments label={tr('When it appeared')} id="stage" items={STAGES.slice(0, settled.epochs)} value={String(p.stage)} onPick={v => set({ stage: Number(v) })} />}

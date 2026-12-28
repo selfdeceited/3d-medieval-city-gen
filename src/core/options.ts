@@ -190,6 +190,8 @@ export interface StyleOptions {
     relief: number
     /** 0..1 */
     trees: number
+    /** Share of the fields with fruit trees or vines, 0..1. */
+    orchards: number
     /** What grows here. */
     flora: Flora
     goods: Goods
@@ -210,7 +212,7 @@ export const LIMITS: Record<string, readonly [number, number]> = {
   'buildings.roofs.gable': [0, 1], 'buildings.roofs.hip': [0, 1], 'buildings.roofs.pyramid': [0, 1], 'buildings.roofs.flat': [0, 1], 'buildings.roofPitch': [15, 65],
   'buildings.timber': [0, 1], 'buildings.stone': [0, 1], 'buildings.jetty': [0, 0.6], 'buildings.brick': [0, 1], 'buildings.logs': [0, 1], 'buildings.planks': [0, 1], 'buildings.base': [0, 1], 'buildings.carving': [0, 1], 'buildings.balconies': [0, 1], 'buildings.eaves': [0.2, 1.4], 'buildings.corners': [0, 1], 'buildings.roofStones': [0, 1], 'buildings.lattice': [0, 1], 'buildings.roofCurve': [0, 1], 'buildings.domes': [0, 1], 'buildings.terraces': [0, 1], 'buildings.turrets': [0, 1], 'buildings.finials': [0, 1], 'fantasy.degree': [0, 1], 'buildings.colourVariation': [0, 1],
   'trades.workshops': [0, 0.6], 'trades.shops': [0, 0.6], 'trades.civic': [0, 2],
-  'landmarks.heightScale': [0.6, 1.8], 'walls.height': [4, 20], 'walls.towerHeight': [6, 32], 'roads.width': [0.6, 1.6], 'roads.wear': [0, 1], 'roads.stairs': [0.08, NO_STAIRS], 'environment.relief': [0, 1], 'land.height': [10, 500], 'land.castle': [0, 80], 'land.steep': [0, 1], 'land.snow': [0, 1], 'weather.power': [0, 1], 'weather.wind': [0, 1], 'water.flow': [0, 2], 'water.waves': [0, 2], 'water.level': [-0.9, 0.9], 'water.tide': [0, 1], 'night.lamps': [0, 2], 'night.dark': [0, 1], 'things.amount': [0, 2], ...Object.fromEntries(THING_KINDS.map(k => [`things.kinds.${k}`, [0, 2] as const])), 'environment.trees': [0, 1],
+  'landmarks.heightScale': [0.6, 1.8], 'walls.height': [4, 20], 'walls.towerHeight': [6, 32], 'roads.width': [0.6, 1.6], 'roads.wear': [0, 1], 'roads.stairs': [0.08, NO_STAIRS], 'environment.relief': [0, 1], 'environment.orchards': [0, 1], 'land.height': [10, 500], 'land.castle': [0, 80], 'land.steep': [0, 1], 'land.snow': [0, 1], 'weather.power': [0, 1], 'weather.wind': [0, 1], 'water.flow': [0, 2], 'water.waves': [0, 2], 'water.level': [-0.9, 0.9], 'water.tide': [0, 1], 'night.lamps': [0, 2], 'night.dark': [0, 1], 'things.amount': [0, 2], ...Object.fromEntries(THING_KINDS.map(k => [`things.kinds.${k}`, [0, 2] as const])), 'environment.trees': [0, 1],
 }
 export const CHOICES = {
   roof: [['gable', tr('Gabled##roof')], ['hip', tr('Hipped##roof')], ['pyramid', tr('Pyramid##roof')], ['flat', tr('Flat##roof')]],
@@ -276,7 +278,7 @@ const halfTimbered: StyleOptions = {
   night: { lamps: 1, dark: 0.5 },
   land: { shape: 'plain', height: 60, side: 'auto', castle: 8, steep: 0.45, snow: 0.35 },
   environment: {
-    relief: 0.45, trees: 0.6, flora: 'mixed', goods: 'common', grassColour: '#86a05a', fieldColours: ['#c9b465', '#a9ad58', '#8f9a4c', '#b98f57', '#d2c078'],
+    relief: 0.45, trees: 0.6, orchards: 0.3, flora: 'mixed', goods: 'common', grassColour: '#86a05a', fieldColours: ['#c9b465', '#a9ad58', '#8f9a4c', '#b98f57', '#d2c078'],
     roadColour: '#c9b48f', waterColour: '#3f7f92',
   },
   fantasy: { kind: 'elven', degree: 0 },
@@ -314,7 +316,7 @@ export const PRESETS: readonly Preset[] = [
       landmarks: { stoneColour: '#e2d3b4', roofColour: '#bb6a45' },
       walls: { towerRoof: 'open', stoneColour: '#d8c6a2', roofColour: '#bb6a45' },
       roads: { main: 'flags', street: 'brick', mainColour: '#d6c6a6', streetColour: '#c4926f', squareColour: '#e4d7bc', countryColour: '#d2b98c', wear: 0.25 },
-      environment: { grassColour: '#a3a861', fieldColours: ['#d6bf73', '#c7b061', '#9da65a', '#c79d63', '#b6b36a'], roadColour: '#d9c6a0', waterColour: '#2f8f9f' },
+      environment: { orchards: 0.45, grassColour: '#a3a861', fieldColours: ['#d6bf73', '#c7b061', '#9da65a', '#c79d63', '#b6b36a'], roadColour: '#d9c6a0', waterColour: '#2f8f9f' },
     }),
   },
   {
@@ -366,7 +368,7 @@ export const PRESETS: readonly Preset[] = [
       landmarks: { temple: 'domed', masonry: 'plaster', stoneColour: '#f7f5ef', roofColour: '#2f6fb0' },
       walls: { towerRoof: 'open', stoneColour: '#e2d9c6', roofColour: '#2f6fb0' },
       roads: { main: 'flags', street: 'flags', mainColour: '#e4dfd2', streetColour: '#e9e5da', squareColour: '#efeadf', countryColour: '#d6c7a4', kerb: false, wear: 0.1 },
-      environment: { trees: 0.35, flora: 'cypress', goods: 'islands', grassColour: '#b3a86c', fieldColours: ['#c7b36a', '#9da05a', '#b7a25e'], roadColour: '#dccfae', waterColour: '#2179a8' },
+      environment: { trees: 0.35, orchards: 0.5, flora: 'cypress', goods: 'islands', grassColour: '#b3a86c', fieldColours: ['#c7b36a', '#9da05a', '#b7a25e'], roadColour: '#dccfae', waterColour: '#2179a8' },
     }),
   },
   {
@@ -392,7 +394,7 @@ export const PRESETS: readonly Preset[] = [
       landmarks: { heightScale: 1.5, stoneColour: '#77747a', roofColour: '#272b33' },
       walls: { height: 13, towerHeight: 21, towerRoof: 'spire', stoneColour: '#6c6a6e', roofColour: '#2a2d35' },
       roads: { mainColour: '#6f6e70', streetColour: '#666264', squareColour: '#7d7b7c', countryColour: '#7d7464', wear: 0.5 },
-      environment: { trees: 0.5, flora: 'bare', goods: 'gothic', grassColour: '#5f6d4c', fieldColours: ['#8a8250', '#6f7446', '#7c6a48'], roadColour: '#8a7f6c', waterColour: '#2f4a55' },
+      environment: { trees: 0.5, orchards: 0.15, flora: 'bare', goods: 'gothic', grassColour: '#5f6d4c', fieldColours: ['#8a8250', '#6f7446', '#7c6a48'], roadColour: '#8a7f6c', waterColour: '#2f4a55' },
     }),
   },
   {
@@ -405,7 +407,7 @@ export const PRESETS: readonly Preset[] = [
       landmarks: { temple: 'tented', masonry: 'logs', heightScale: 1.1, stoneColour: '#a5794e', roofColour: '#6f6256' },
       walls: { material: 'logs', battlements: false, height: 8, towerHeight: 14, stoneColour: '#94704c', roofColour: '#75685b' },
       roads: { main: 'earth', street: 'earth', square: 'cobble', mainColour: '#a98d68', streetColour: '#a08361', squareColour: '#a59a89', countryColour: '#a98c63', kerb: false, wear: 0.4 },
-      environment: { trees: 0.8, flora: 'taiga', goods: 'wooden', grassColour: '#7f9a56', fieldColours: ['#c4b063', '#a3a257', '#8a9550', '#b39058'], roadColour: '#b39a74', waterColour: '#45728a' },
+      environment: { trees: 0.8, orchards: 0.2, flora: 'taiga', goods: 'wooden', grassColour: '#7f9a56', fieldColours: ['#c4b063', '#a3a257', '#8a9550', '#b39058'], roadColour: '#b39a74', waterColour: '#45728a' },
     }),
   },
   {
@@ -418,7 +420,7 @@ export const PRESETS: readonly Preset[] = [
       landmarks: { temple: 'stave', masonry: 'logs', stoneColour: '#5f4735', roofColour: '#40362f' },
       walls: { material: 'palisade', battlements: false, height: 5.5, towerHeight: 10, stoneColour: '#77604a', roofColour: '#4a3f36' },
       roads: { main: 'gravel', street: 'earth', square: 'cobble', mainColour: '#9b968c', streetColour: '#8d7d66', squareColour: '#8f9190', countryColour: '#8c7e67', kerb: false, wear: 0.5 },
-      environment: { relief: 0.8, trees: 0.85, flora: 'pines', goods: 'fjord', grassColour: '#6d8c58', fieldColours: ['#a49b5c', '#84904f', '#76834b'], roadColour: '#9c8f7a', waterColour: '#2c5a72' },
+      environment: { relief: 0.8, trees: 0.85, orchards: 0.12, flora: 'pines', goods: 'fjord', grassColour: '#6d8c58', fieldColours: ['#a49b5c', '#84904f', '#76834b'], roadColour: '#9c8f7a', waterColour: '#2c5a72' },
     }),
   },
   {
@@ -431,7 +433,7 @@ export const PRESETS: readonly Preset[] = [
       landmarks: { stoneColour: '#d5cfc2', roofColour: '#5c4a40' },
       walls: { height: 9, stoneColour: '#a9a59b', roofColour: '#5f4a3d' },
       roads: { main: 'cobble', street: 'cobble', country: 'gravel', mainColour: '#a3a099', streetColour: '#999690', squareColour: '#bdb8ac', countryColour: '#b0a896', wear: 0.3 },
-      environment: { relief: 0.8, trees: 0.75, flora: 'pines', goods: 'mountain', grassColour: '#7da257', fieldColours: ['#a9b45c', '#8fa652', '#c1b262'], roadColour: '#b8a98d', waterColour: '#3f86a0' },
+      environment: { relief: 0.8, trees: 0.75, orchards: 0.2, flora: 'pines', goods: 'mountain', grassColour: '#7da257', fieldColours: ['#a9b45c', '#8fa652', '#c1b262'], roadColour: '#b8a98d', waterColour: '#3f86a0' },
     }),
   },
   {
@@ -444,7 +446,7 @@ export const PRESETS: readonly Preset[] = [
       landmarks: { temple: 'pagoda', masonry: 'stone', stoneColour: '#e9e0cd', roofColour: '#46545a' },
       walls: { towerRoof: 'pagoda', stoneColour: '#cfc8b8', roofColour: '#48555c' },
       roads: { main: 'flags', street: 'gravel', square: 'flags', mainColour: '#b9b4a8', streetColour: '#c2b79f', squareColour: '#cdc7b8', countryColour: '#b9a37c', kerb: false, wear: 0.2 },
-      environment: { trees: 0.7, flora: 'blossom', goods: 'east', grassColour: '#86a55a', fieldColours: ['#9fb45a', '#86a24c', '#c2b765'], roadColour: '#c4b394', waterColour: '#3d8590' },
+      environment: { trees: 0.7, orchards: 0.35, flora: 'blossom', goods: 'east', grassColour: '#86a55a', fieldColours: ['#9fb45a', '#86a24c', '#c2b765'], roadColour: '#c4b394', waterColour: '#3d8590' },
     }),
   },
 ]
