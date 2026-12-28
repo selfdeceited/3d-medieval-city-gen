@@ -1,6 +1,6 @@
 import { armsOf } from '../../core/arms.ts'
 import type { City, Gate, WallCircuit } from '../../core/city.ts'
-import { add, dist, dot, lerp, outward, scale, segmentDistance, sub, unit, type Pt } from '../../core/geom.ts'
+import { add, centroid, dist, dot, lerp, outward, scale, segmentDistance, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
 import type { Ground } from '../../core/ground.ts'
 import { shade, type MeshSink, type Rgb, type V3 } from '../../core/mesh.ts'
 import type { StyleOptions } from '../../core/options.ts'
@@ -89,7 +89,26 @@ export function buildWalls(city: City, ground: Ground, o: StyleOptions, all: Mes
       }, c)
     }
     for (const g of circuit.gates) buildGate(sink, ground, g, shape, o, c)
+    if (material !== 'palisade') for (const ring of circuit.bastions ?? []) bastion(sink, ground, ring, circuit, shape, o.walls.battlements, c)
   }
+}
+
+/** Earth behind the wall of a corner work, paved level with the walk, and a small round turret on its point. */
+function bastion(sink: MeshSink, ground: Ground, ring: Ring, circuit: WallCircuit, s: WallShape, battlements: boolean, c: WallColours): void {
+  const pts = ring.flatMap((a, i) => { const b = ring[(i + 1) % ring.length]!, n = Math.max(1, Math.round(dist(a, b) / 8)); return Array.from({ length: n }, (_, k) => ({ p: lerp(a, b, k / n), to: lerp(a, b, (k + 1) / n) })) }), half = s.thickness / 2
+  const gorge: Pt[] = []
+  // The walk lies on the highest ground across the wall, and so does the floor behind it.
+  const heart = centroid(ring), level = (p: Pt) => { const d = unit(sub(p, heart)); return Math.max(...[-half, 0, half].map(o => ground.height(...add(p, scale(d, o))))) + s.height - 1.13 }, z = pts.map(o => level(o.p)), top: V3 = [...heart, z.reduce((a, b) => a + b, 0) / z.length], stone = sink.get('masonry', 'base', heart)
+  pts.forEach(({ p, to }, i) => {
+    const h = z[(i + 1) % z.length]!, mid = lerp(p, to, 0.5)
+    stone.polygon([top, [...p, z[i]!], [...to, h]], c.walk)
+    if (circuit.spans.some(([a, b]) => segmentDistance(mid, a, b) < 0.6)) return
+    gorge.push(p, to)
+    const foot = (q: Pt) => ground.height(...q) - 0.9
+    stone.quad([...p, foot(p)], [...to, foot(to)], [...to, h], [...p, z[i]!], c.stone)
+  })
+  const back = centroid(gorge.length > 2 ? gorge : ring), tip = ring.reduce((a, q) => (dist(q, back) > dist(a, back) ? q : a))
+  buildTower(sink, ground, { at: tip, radius: 1.7, top: level(tip) + 3.6, roof: 'cone', battlements, sides: 8, flare: 0.3, phase: 0, flag: false }, c)
 }
 
 /** Log towers have eight walls, stone ones are round. */

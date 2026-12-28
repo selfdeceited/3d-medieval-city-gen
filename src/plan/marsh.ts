@@ -35,7 +35,7 @@ export function sink(site: Site, brief: Brief): Site {
     ...brief.pins.flatMap(p => (p.at && p.strength !== 'free' ? p.what === 'market' ? [{ at: p.at, near: free ? NEAR.market : 0, dry: free ? 0.35 * site.R : 0 }] : p.what === 'castle' ? [{ at: p.at, near: castleRoom(brief.population), dry: castleRoom(brief.population) }] : p.what === 'harbour' ? [{ at: p.at, near: NEAR.harbour, dry: 55 }] : [] : [])),
     ...(free ? brief.nuclei ?? [] : []).flatMap(n => (n.at ? [{ at: n.at, near: NEAR.nucleus, dry: 0.3 * site.R * Math.sqrt(n.share ?? 0.3) }] : [])),
   ].filter(o => o.dry)
-  const dry = join([], ...(brief.outline ?? []).map(r => grow([facing(r)], DRY)), ...(brief.squares ?? []).map(r => grow([facing(r)], DRY)), ...(brief.halls ?? []).map(h => round(h.at, Math.hypot(...h.size) / 2 + DRY)), ...(brief.greens ?? []).map(o => grow([facing(o.line)], 4)))
+  const dry = join([], ...(brief.outline ?? []).map(r => grow([facing(r)], DRY)), ...(brief.squares ?? []).map(r => grow([facing(r)], DRY)), ...(brief.halls ?? []).map(h => round(h.at, Math.hypot(...h.size) / 2 + DRY)), ...(brief.castles ?? []).map(o => grow([facing(o.line)], DRY)), ...(brief.greens ?? []).map(o => grow([facing(o.line)], 4)))
   let marsh = cut(common(join([], ...brief.marshes.map(r => [facing(r.map(out))])), site.firm), dry)
   // Without a border the town needs land in the middle of the map to grow on.
   const middle = common(round([0, 0], 1.2 * site.R), site.firm)

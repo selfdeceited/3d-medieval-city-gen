@@ -16,7 +16,7 @@ export interface Host {
   focus: boolean
 }
 /** Rings that their mark moves as one. */
-const whole = (k: PlaceKind) => k === 'square' || k === 'green' || k === 'pond' || k === 'marsh'
+const whole = (k: PlaceKind) => k === 'square' || k === 'green' || k === 'pond' || k === 'marsh' || k === 'citadel'
 /** Drawn as a ring. */
 const ringed = (k: PlaceKind) => k === 'outline' || whole(k)
 const ARROWS: Record<string, readonly [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }

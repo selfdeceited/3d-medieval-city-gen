@@ -31,10 +31,10 @@ export const inOpen = ({ greens, ponds }: Pick<Brief, 'greens' | 'ponds'>): ((p:
 }
 
 /** Greens and ponds on dry ground. They give way to everything that is drawn as well: squares, buildings, the castle and main streets. */
-export function layOpen(site: Site, brief: Brief, issues: Issue[], castle: Ring | null, { squares, halls, yards }: Plazas, avenues: readonly Way[]): Open {
+export function layOpen(site: Site, brief: Brief, issues: Issue[], castles: readonly Ring[], { squares, halls, yards }: Plazas, avenues: readonly Way[]): Open {
   const greens: Green[] = [], ponds: Pond[] = []
   if (!brief.greens && !brief.ponds) return { greens, ponds }
-  const taken = join(site.water, site.banks, castle ? grow([castle], glacis(brief.population)) : [], ...[...squares, ...yards].map(r => [r]), ...halls.map(h => grow([h.ring], 5))), streets = (more: number) => avenues.map(w => band(w.line, w.width + more, true))
+  const taken = join(site.water, site.banks, ...castles.map(r => grow([r], glacis(brief.population))), ...[...squares, ...yards].map(r => [r]), ...halls.map(h => grow([h.ring], 5))), streets = (more: number) => avenues.map(w => band(w.line, w.width + more, true))
   const beside = join(grow(taken, 2), ...streets(2 * BANK))
   brief.ponds?.forEach((r, wish) => {
     const ring = largest(cut(common([facing(r)], site.firm), join(beside, ...ponds.map(o => grow([o.ring], 3)))))

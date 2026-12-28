@@ -2,7 +2,7 @@ import { tr } from '../core/lang.ts'
 import { add, dist, lineDistance, scale, sub, unit, type Pt, type Ring } from '../core/geom.ts'
 import { LEPER, sounds, type HallForm } from '../core/halls.ts'
 import { Rng } from '../core/random.ts'
-import { marketArea, type Anchors } from './anchors.ts'
+import { marketArea, nearFort, type Anchors } from './anchors.ts'
 import { WORKS, type Brief, type HallWish } from './brief.ts'
 import { rectOf } from './plazas.ts'
 import { nearestOn } from './spans.ts'
@@ -22,10 +22,10 @@ export class Seats {
   constructor(site: Site, brief: Brief, anchors: Anchors, fort: Ring | null, taken: readonly HallWish[]) { this.site = site; this.anchors = anchors; this.fort = fort; this.taken = [...(brief.halls ?? []), ...taken] }
 
   private turnAt(at: Pt, { size, clear = {}, turns }: Seat): number | null {
-    const { site, fort } = this, { market, nuclei, harbours, entries } = this.anchors, g = site.grid, reach = Math.hypot(...size) / 2
+    const { site, fort } = this, { market, nuclei, castles, harbours, entries } = this.anchors, g = site.grid, reach = Math.hypot(...size) / 2
     if (site.parts[g.near(at)] !== site.parts[g.near(market)] || dist(at, market) < reach + (clear.market ?? 45)) return null
     if (this.taken.some(o => dist(o.at, at) < reach + Math.hypot(...o.size) / 2 + 14) || harbours.some(h => dist(h.at, at) < reach + (clear.quay ?? 45)) || nuclei.some(o => o.kind !== 'market' && dist(o.at, at) < reach + 16)) return null
-    if (fort?.some(q => dist(q, at) < reach + (clear.castle ?? 40)) || entries.some(e => lineDistance(at, [e, market]) < 0.75 * reach)) return null
+    if (nearFort(castles, at, reach + 12) || fort?.some(q => dist(q, at) < reach + (clear.castle ?? 40)) || entries.some(e => lineDistance(at, [e, market]) < 0.75 * reach)) return null
     for (const side of turns?.(at) ?? [degrees(at, market)]) {
       const turn = Math.round(((side + 360) % 360) * 10) / 10, a = (turn * Math.PI) / 180, door = add(at, [Math.cos(a) * (size[0] / 2 + 10), Math.sin(a) * (size[0] / 2 + 10)]), all = [at, door, ...[0, 0.5].flatMap(k => rectOf(at, turn, [size[0] * (1 - k), size[1] * (1 - k)], 4))], high = all.map(p => g.read(site.height, p))
       if (all.every(p => Math.max(Math.abs(p[0]), Math.abs(p[1])) < g.half - 40 && shoreGap(site, p) > 14 && g.read(site.canal, p) > 14) && Math.max(...high) - Math.min(...high) < Math.max(1.6, 0.07 * reach * 2)) return turn

@@ -59,11 +59,11 @@ function looks(at: Pt, squares: readonly Ring[], avenues: readonly Way[], market
 }
 
 /** Squares and halls of the brief on dry ground, before the roads: those go around the halls. A second turn gets the roads, for the halls that one of them ran into. */
-export function layPlazas(site: Site, brief: Brief, anchors: Anchors, castle: Ring | null, avenues: readonly Way[], roads: readonly Road[] = []): Plazas {
+export function layPlazas(site: Site, brief: Brief, anchors: Anchors, castles: readonly Ring[], avenues: readonly Way[], roads: readonly Road[] = []): Plazas {
   if (roads.length) anchors.issues = anchors.issues.filter(i => i.what !== 'square' && i.what !== 'hall')
   const squares: Ring[] = [], halls: Hall[] = [], yards: Ring[] = [], tell = (what: Issue['what'], reason: string) => anchors.issues.push({ what, reason, hard: true })
   if (!brief.squares && !brief.halls) return { squares, halls, yards }
-  const taken = join(site.water, site.banks, castle ? grow([castle], 14) : []), dry = (s: Shape) => cut(common(s, site.firm), taken)
+  const taken = join(site.water, site.banks, ...castles.map(r => grow([r], 14))), dry = (s: Shape) => cut(common(s, site.firm), taken)
   for (const r of brief.squares ?? []) {
     const ring = largest(cut(dry([facing(r)]), join([], ...squares.map(s => grow([s], 4)))))
     if (!ring || signedArea(ring) < MIN_SQUARE) tell('square', tr('there is water, the castle or another square.'))

@@ -122,6 +122,10 @@ Use the “Square” and “Building” buttons in a draft or the `squares` and 
 
 Use the “Park” and “Pond” buttons in a draft or the `greens` and `ponds` lists in the conditions. A park can be turned into a meadow or a graveyard and named. Houses and streets go around them, a park moves together with its ponds, and the water in a pond stays at its own height, even on a hill.
 
+### Large castles
+
+Use the “Large castle” button in a draft or the `castles` list in the conditions. Draw the outer wall through several points: yards, inner walls with gates, the keep, stables, stores, a chapel and a way through them come by themselves. The panel sets the name, the number of yards and bastions instead of towers. A city can have four castles. The castle that the city chose itself gets its own outline with one button. A moat is dug only around the main castle.
+
 ### Marshes and causeways
 
 Use the “Marsh” button in a draft or the `marshes` list in the conditions. A rough outline will do: the city, squares, parks and water stay dry. A marsh has no houses or fields; it has pools and reeds, and main roads cross it on a stone causeway. The length of the causeway is shown in the plan's information.

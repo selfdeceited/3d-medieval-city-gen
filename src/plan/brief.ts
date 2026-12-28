@@ -84,6 +84,17 @@ export interface Isle {
   castle?: boolean
 }
 
+/** A castle by its outline, in metres. The first one is the main castle of the town. */
+export interface CastleWish {
+  line: Pt[]
+  /** Yards one behind the other; without it the size decides. */
+  yards?: number
+  /** Low arrow-shaped works on the corners instead of towers. */
+  bastions?: true
+  /** The gate stands as near to this point as it can. */
+  gate?: Pt
+  name?: string
+}
 export interface FortWish { at: Pt; /** Metres from the middle to the outer wall. */ radius: number }
 export interface Brief extends Partial<Land> {
   site: SiteKind
@@ -162,6 +173,8 @@ export interface Brief extends Partial<Land> {
   /** Quarries outside the town, each on even ground or a slope near this point. */
   quarries?: Pt[]
   forts?: FortWish[]
+  /** Castles drawn by hand instead of the one that `castle` puts on a good place. */
+  castles?: CastleWish[]
   /** Chains across the mouth of a harbour, two points each. */
   chains?: Pt[][]
   /** Ditches with water before the walls and around the castle, with bridges at the gates. */
@@ -183,7 +196,7 @@ export const CORES = [['lanes', tr('Crooked lanes')], ['grid', tr('Straight anci
 export const FABRIC = { density: [0.3, 2], houses: [0.7, 1.6], lanes: [0.7, 1.6] } as const
 
 export const POPULATION = [200, 200000] as const, EPOCHS = [1, 3] as const, ENTRIES = [1, 6] as const, CENTRES = [1, 5] as const
-export const HILL = { radius: [40, 1500], height: [3, 150] } as const, STREAM = [5, 700] as const, CANAL = [5, 60] as const, BRIDGE = [3, 24] as const, SPANS = [60, 800] as const, ISLE = [35, 1500] as const, STREET = [1.5, 12] as const, AVENUE = [4, 20] as const, MOLE = [4, 24] as const, FORT = [12, 40] as const, HALL = [5, 140] as const, MOST = { embankments: 12, docks: 4, mills: 12, quarries: 4, forts: 6, chains: 4, wharves: 12, moles: 6, ferries: 4, marshes: 12, greens: 24, ponds: 24, squares: 20, halls: 60, ways: 24, avenues: 40, outline: 6, nuclei: 9, hills: 16, rivers: 4, canals: 16, isles: 6, bridges: 160, areas: 80 } as const
+export const HILL = { radius: [40, 1500], height: [3, 150] } as const, STREAM = [5, 700] as const, CANAL = [5, 60] as const, BRIDGE = [3, 24] as const, SPANS = [60, 800] as const, YARDS = [1, 4] as const, ISLE = [35, 1500] as const, STREET = [1.5, 12] as const, AVENUE = [4, 20] as const, MOLE = [4, 24] as const, FORT = [12, 40] as const, HALL = [5, 140] as const, MOST = { embankments: 12, docks: 4, mills: 12, quarries: 4, forts: 6, castles: 4, chains: 4, wharves: 12, moles: 6, ferries: 4, marshes: 12, greens: 24, ponds: 24, squares: 20, halls: 60, ways: 24, avenues: 40, outline: 6, nuclei: 9, hills: 16, rivers: 4, canals: 16, isles: 6, bridges: 160, areas: 80 } as const
 /** The dominants of a brief: those of its site, changed where the brief says so. */
 export const landOf = (b: Brief): Land => ({ sea: b.seas?.length ? 'bay' : b.sea ?? LAND[b.site].sea, river: b.seas?.length ? 'none' : b.river ?? LAND[b.site].river, relief: b.relief ?? LAND[b.site].relief, springs: b.springs ?? LAND[b.site].springs })
 export const defaultBrief = (): Brief => ({ site: 'ford', population: 8000, epochs: 2, walls: 'land', castle: true, harbour: true, pins: [], seed: 1 })
@@ -199,7 +212,7 @@ const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null 
 /** Checks a brief from outside. Missing fields get their defaults, wrong ones stop the work with a reason. */
 export function readBrief(v: unknown): Brief {
   if (!isObject(v)) throw new BriefError('conditions', 'a JSON object is needed.')
-  const d = defaultBrief(), known = new Set(['site', 'arms', 'moats', 'outskirts', 'quarries', 'facing', 'population', 'epochs', 'walls', 'castle', 'harbour', 'entries', 'pins', 'seed', 'sea', 'river', 'relief', 'springs', 'centres', 'nuclei', 'widths', 'hills', 'rivers', 'canals', 'seas', 'isles', 'hand', 'ground', 'axis', 'roomy', 'core', 'density', 'houses', 'lanes', 'areas', 'spans', 'bridges', 'ways', 'avenues', 'outline', 'squares', 'halls', 'greens', 'ponds', 'marshes', 'wharves', 'moles', 'ferries', 'embankments', 'docks', 'mills', 'forts', 'chains', 'works'])
+  const d = defaultBrief(), known = new Set(['site', 'arms', 'moats', 'outskirts', 'quarries', 'facing', 'population', 'epochs', 'walls', 'castle', 'harbour', 'entries', 'pins', 'seed', 'sea', 'river', 'relief', 'springs', 'centres', 'nuclei', 'widths', 'hills', 'rivers', 'canals', 'seas', 'isles', 'hand', 'ground', 'axis', 'roomy', 'core', 'density', 'houses', 'lanes', 'areas', 'spans', 'bridges', 'ways', 'avenues', 'outline', 'squares', 'halls', 'greens', 'ponds', 'marshes', 'wharves', 'moles', 'ferries', 'embankments', 'docks', 'mills', 'forts', 'castles', 'chains', 'works'])
   for (const k of Object.keys(v)) if (!known.has(k)) throw new BriefError(k, `unknown. There are: ${[...known].join(', ')}.`)
   const among = <T extends string>(o: Json, k: string, items: readonly T[], name = k): T | undefined => {
     if (o[k] === undefined) return undefined
@@ -316,6 +329,13 @@ export function readBrief(v: unknown): Brief {
     for (const k of Object.keys(o)) if (k !== 'at' && k !== 'radius') throw new BriefError(`forts[${i}].${k}`, 'unknown. There are: at, radius.')
     return { at: need(spot(o.at, `forts[${i}].at`), `forts[${i}].at`), radius: number(o, 'radius', FORT, `forts[${i}].radius`) ?? 18 }
   })
+  const castles = list('castles', MOST.castles)?.map((o, i): CastleWish => {
+    const name = `castles[${i}]`, yards = whole('yards', YARDS, o, `${name}.yards`), gate = spot(o.gate, `${name}.gate`)
+    for (const k of Object.keys(o)) if (!['line', 'yards', 'bastions', 'gate', 'name'].includes(k)) throw new BriefError(`${name}.${k}`, 'unknown. There are: line, yards, bastions, gate, name.')
+    if (!Array.isArray(o.line) || o.line.length < 3 || o.line.length > 60) throw new BriefError(`${name}.line`, 'from 3 to 60 points of the outline are needed.')
+    if (o.name !== undefined && !(typeof o.name === 'string' && o.name.length <= 60)) throw new BriefError(`${name}.name`, 'a string of up to 60 characters is needed.')
+    return { line: o.line.map((p, k) => need(spot(p, `${name}.line[${k}]`), `${name}.line[${k}]`)), ...(yards ? { yards } : {}), ...(flag('bastions', o, `${name}.bastions`) ? { bastions: true as const } : {}), ...(gate ? { gate } : {}), ...(o.name ? { name: o.name } : {}) }
+  })
   const halls = list('halls', MOST.halls)?.map((o, i): HallWish => {
     const name = `halls[${i}]`, { size, model, name: title } = o
     for (const k of Object.keys(o)) if (!['at', 'size', 'turn', 'model', 'form', 'name'].includes(k)) throw new BriefError(`${name}.${k}`, 'unknown. There are: at, size, turn, model, form, name.')
@@ -341,12 +361,12 @@ export function readBrief(v: unknown): Brief {
   const facing = among(v, 'facing', sides), entries = whole('entries', ENTRIES), centres = whole('centres', CENTRES), springs = flag('springs')
   const sea = among(v, 'sea', SEAS.map(([k]) => k)), river = among(v, 'river', RIVERS.map(([k]) => k)), relief = among(v, 'relief', RELIEFS.map(([k]) => k))
   return {
-    site: among(v, 'site', SITES.map(([k]) => k)) ?? d.site, population: whole('population', POPULATION) ?? (outline?.length ? peopleOn(outline, canals, [...(greens ?? []).map(g => g.line), ...(ponds ?? []).filter(r => !greens?.some(g => pointInRing(r[0]!, g.line)))]) : d.population), epochs: whole('epochs', EPOCHS) ?? d.epochs,
-    ...(arms ? { arms } : {}), ...(v.outskirts === undefined ? {} : { outskirts: among(v, 'outskirts', OUTSKIRTS.map(([k]) => k))! }), ...(v.moats === undefined ? {} : { moats: among(v, 'moats', MOATS.map(([k]) => k))! }), walls: among(v, 'walls', WALLS.map(([k]) => k)) ?? d.walls, castle: flag('castle') ?? d.castle, harbour: flag('harbour') ?? d.harbour, seed: whole('seed', [0, 2 ** 31 - 1]) ?? d.seed, pins,
+    site: among(v, 'site', SITES.map(([k]) => k)) ?? d.site, population: whole('population', POPULATION) ?? (outline?.length ? peopleOn(outline, canals, [...(castles ?? []).map(c => c.line), ...(greens ?? []).map(g => g.line), ...(ponds ?? []).filter(r => !greens?.some(g => pointInRing(r[0]!, g.line)))]) : d.population), epochs: whole('epochs', EPOCHS) ?? d.epochs,
+    ...(arms ? { arms } : {}), ...(v.outskirts === undefined ? {} : { outskirts: among(v, 'outskirts', OUTSKIRTS.map(([k]) => k))! }), ...(v.moats === undefined ? {} : { moats: among(v, 'moats', MOATS.map(([k]) => k))! }), walls: among(v, 'walls', WALLS.map(([k]) => k)) ?? d.walls, castle: castles?.length ? true : flag('castle') ?? d.castle, harbour: flag('harbour') ?? d.harbour, seed: whole('seed', [0, 2 ** 31 - 1]) ?? d.seed, pins,
     ...(facing ? { facing } : {}), ...(entries ? { entries } : {}), ...(centres ? { centres } : {}), ...(nuclei ? { nuclei } : {}),
     ...(sea ? { sea } : {}), ...(river ? { river } : {}), ...(relief ? { relief } : {}), ...(springs !== undefined ? { springs } : {}),
     ...(v.widths ? { widths: v.widths as number[] } : {}), ...(hills ? { hills } : {}), ...(rivers ? { rivers } : {}), ...(canals?.length ? { canals } : {}), ...(seas?.length ? { seas } : {}), ...(isles ? { isles } : {}), ...(hand ? { hand: hand as 1 | -1 } : {}), ...(ground ? { ground } : {}), ...(axis !== undefined ? { axis } : {}), ...(roomy ? { roomy } : {}),
-    ...(core ? { core } : {}), ...(density !== undefined ? { density } : {}), ...(houses !== undefined ? { houses } : {}), ...(lanes !== undefined ? { lanes } : {}), ...(areas?.length ? { areas } : {}), ...(spans !== undefined ? { spans } : {}), ...(bridges ? { bridges } : {}), ...(ways?.length ? { ways } : {}), ...(avenues?.length ? { avenues } : {}), ...(outline?.length ? { outline } : {}), ...(squares?.length ? { squares } : {}), ...(halls?.length ? { halls } : {}), ...(greens?.length ? { greens } : {}), ...(ponds?.length ? { ponds } : {}), ...(marshes?.length ? { marshes } : {}), ...(wharves?.length ? { wharves } : {}), ...(moles?.length ? { moles } : {}), ...(ferries?.length ? { ferries } : {}), ...(embankments?.length ? { embankments } : {}), ...(docks?.length ? { docks } : {}), ...(mills?.length ? { mills } : {}), ...(quarries?.length ? { quarries } : {}), ...(forts?.length ? { forts } : {}), ...(chains?.length ? { chains } : {}), ...(flag('works') ? { works: true } : {}),
+    ...(core ? { core } : {}), ...(density !== undefined ? { density } : {}), ...(houses !== undefined ? { houses } : {}), ...(lanes !== undefined ? { lanes } : {}), ...(areas?.length ? { areas } : {}), ...(spans !== undefined ? { spans } : {}), ...(bridges ? { bridges } : {}), ...(ways?.length ? { ways } : {}), ...(avenues?.length ? { avenues } : {}), ...(outline?.length ? { outline } : {}), ...(squares?.length ? { squares } : {}), ...(halls?.length ? { halls } : {}), ...(greens?.length ? { greens } : {}), ...(ponds?.length ? { ponds } : {}), ...(marshes?.length ? { marshes } : {}), ...(wharves?.length ? { wharves } : {}), ...(moles?.length ? { moles } : {}), ...(ferries?.length ? { ferries } : {}), ...(embankments?.length ? { embankments } : {}), ...(docks?.length ? { docks } : {}), ...(mills?.length ? { mills } : {}), ...(quarries?.length ? { quarries } : {}), ...(forts?.length ? { forts } : {}), ...(castles?.length ? { castles } : {}), ...(chains?.length ? { chains } : {}), ...(flag('works') ? { works: true } : {}),
   }
 }
 

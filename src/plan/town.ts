@@ -1,6 +1,6 @@
 import { isPrecinct } from '../core/halls.ts'
 import { towersAlong } from './towers.ts'
-import { add, dist, lerp, lineDistance, nearestOf, scale, unit, type Pt, type Ring } from '../core/geom.ts'
+import { add, centroid as middle, dist, lerp, lineDistance, nearestOf, scale, unit, type Pt, type Ring } from '../core/geom.ts'
 import { noise2, Rng } from '../core/random.ts'
 import { marketArea, riverGap, type Anchors, type Nucleus, type Quay } from './anchors.ts'
 import { hectares, type Brief } from './brief.ts'
@@ -64,7 +64,7 @@ function spread(site: Site, nucleus: Nucleus, { market, castle, harbours, nuclei
   }).cost
 }
 
-export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], brief: Brief, keep: Castle | null, plazas: Plazas, unbuilt: Shape = [], docks: readonly Ring[] = []): Town {
+export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], brief: Brief, keep: Castle | null, plazas: Plazas, unbuilt: Shape = [], docks: readonly Ring[] = [], /** Castles besides the main one. */ more: readonly (Castle & { keep: Ring })[] = []): Town {
   const { grid: g, R, sea, firm, streams } = site, { market: heart, nuclei } = anchors
   const dry = g.make((_x, _y, k) => (sea[k]! > 0 && site.stream[k]! > 0 ? 1 : 0))
   const castle = keep?.ring ?? null, drawn = brief.outline ? drawnTown(site, brief.outline) : null, outside = !drawn && brief.walls !== 'none' && brief.population >= 1500 ? 0.09 : 0
@@ -151,9 +151,14 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
   const wanted = [...plazas.squares, ...plazas.yards]
   /** Squares and the houses around them belong to the town when they touch it. */
   const withPlazas = (s: Shape): Shape => (wanted.length ? pieces(common(join(s, grow(wanted, 30)), firm)).map(p => p[0]!).filter(r => areaOf(common([r], s)) > 1) : s)
-  const now = drawn?.length ? drawn : withPlazas(hold(cover(target * (1 - outside), last))), court = keep ? [forecourt(keep)] : [], facing = areaOf(common(court, now)) > 1
+  const now = drawn?.length ? drawn : withPlazas(hold(cover(target * (1 - outside), last))), castles = [...(castle ? [castle] : []), ...more.map(c => c.ring)]
   // A castle whose gate looks into the town belongs to it, together with the place in front of the gate.
-  const whole = castle && (facing || (inShape(anchors.castle!.at, join(now, grown(castle, 30))) && areaOf(common(now, [castle])) > 0.15 * areaOf([castle]))) ? (drawn ? (s: Shape) => pieces(s).map(p => p[0]!) : (s: Shape) => ownParts(s, last))(join(now, [castle], facing ? common(grow(court, 12), firm) : [])) : now
+  const whole = [...(keep ? [{ ...keep, at: anchors.castle!.at }] : []), ...more.map(c => ({ ...c, at: middle(c.keep) }))].reduce((town, c) => {
+    const court = [forecourt(c)], facing = areaOf(common(court, town)) > 1
+    if (!facing && !(inShape(c.at, join(town, grown(c.ring, 30))) && areaOf(common(town, [c.ring])) > 0.15 * areaOf([c.ring]))) return town
+    const all = join(town, [c.ring], facing ? common(grow(court, 12), firm) : [])
+    return drawn ? pieces(all).map(p => p[0]!) : ownParts(all, last)
+  }, now)
   const settled = aroundPrecincts(besideStreets(whole, roads, firm), plazas.halls.filter(isPrecinct).map(h => h.ring), firm)
   trim(site, roads, settled, brief.walls !== 'none')
   const { town: withCastle, waters } = brief.walls === 'none' ? { town: settled, waters: [] } : overRivers(site, settled, roads, castle)
@@ -161,17 +166,17 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
   const today = owner.slice(), stages: Shape[] = [withCastle]
   for (let s = last - 1; s >= 1; s--) stages.unshift(ownParts(common(cover(target * shares[s - 1]!, s), stages[0]!), s, 0.05))
   const own = wanted.length ? inTown(plazas, withCastle, brief.walls !== 'none', anchors.issues) : plazas, open = [...own.squares], yards = [...own.yards], around = open.findIndex(r => inShape(heart, [r]))
-  const market = absorb(absorb(around >= 0 ? open.splice(around, 1)[0]! : marketRing(site, heart, roads, brief.seed, marketArea(brief.population)), open), yards), squares: Ring[] = open.map(r => absorb(r, yards))
+  const market = absorb(absorb(around >= 0 ? open.splice(around, 1)[0]! : marketRing(site, heart, roads, brief.seed, marketArea(brief.population), anchors.castles.map(c => c.ring)), open), yards), squares: Ring[] = open.map(r => absorb(r, yards))
   for (const n of nuclei.slice(1)) {
     if (n.kind !== 'market' || squares.some(r => inShape(n.at, [r]))) continue
     const ring = marketRing(site, n.at, roads, brief.seed + 31 * n.id, marketArea(brief.population) * Math.min(0.8, 0.35 + 0.5 * n.share))
     // A square has houses all around it.
-    if (areaOf(cut(grow([ring], 6), withCastle)) < 1 && !areaOf(common([ring], join([market], ...squares.map(s => [s]), castle ? [castle] : [])))) squares.push(absorb(ring, yards))
+    if (areaOf(cut(grow([ring], 6), withCastle)) < 1 && !areaOf(common([ring], join([market], ...squares.map(s => [s]), ...castles.map(c => [c]))))) squares.push(absorb(ring, yards))
   }
   squares.push(...yards)
 
   const walls: Wall[] = [], gates: Gate[] = [], towers: Pt[] = [], rings: Pt[][] = []
-  const onShore = (p: Pt) => g.read(sea, p) < g.read(site.cliff, p) * 17 + SETBACK + 6 || riverGap(site, p) < SETBACK + 6, inRiver = (p: Pt) => riverGap(site, p) < 4, atCastle = (p: Pt) => !!castle && (lineDistance(p, castle, true) < 3 || inShape(p, [castle]))
+  const onShore = (p: Pt) => g.read(sea, p) < g.read(site.cliff, p) * 17 + SETBACK + 6 || riverGap(site, p) < SETBACK + 6, inRiver = (p: Pt) => riverGap(site, p) < 4, atCastle = (p: Pt) => castles.some(c => lineDistance(p, c, true) < 3 || inShape(p, [c]))
   /** Ships are launched through a gap in the wall. */
   const atDock = (p: Pt, room = 11) => docks.some(r => inShape(p, [r]) || lineDistance(p, r, true) < room)
   const onRun = (p: Pt, a: Pt, b: Pt) => lineDistance(p, [a, b]) < 0.3
@@ -258,13 +263,13 @@ function trim({ grid: g, bank }: Site, roads: readonly Road[], town: Shape, wall
 
 const grown = (ring: Ring, by: number): Shape => [ring.map((p): Pt => { const c = ring.reduce((s, q): Pt => [s[0] + q[0] / ring.length, s[1] + q[1] / ring.length], [0, 0] as Pt); return add(p, scale(unit([p[0] - c[0], p[1] - c[1]]), by)) })]
 /** A square of slightly uneven sides along the main road, or a wide market street. */
-function marketRing(site: Site, at: Pt, roads: readonly Road[], seed: number, size: number): Ring {
+function marketRing(site: Site, at: Pt, roads: readonly Road[], seed: number, size: number, castles: readonly Ring[] = []): Ring {
   const r = new Rng(seed, 6), main = roads.find(o => dist(o.line.at(-1)!, at) < 1)?.line ?? roads.map(o => [...o.line].reverse()).find(l => dist(l.at(-1)!, at) < 1), back = main ? walkLine(main, 5).at(-9) ?? main[0]! : add(at, [1, 0])
   const long = r.chance(0.28) ? r.range(2.6, 3.8) : r.range(1, 1.7), d = unit([back[0] - at[0], back[1] - at[1]]), n: Pt = [-d[1], d[0]]
   for (let k = 1; ; k *= 0.88) {
     const a = (Math.sqrt(size * long) / 2) * k, b = (Math.sqrt(size / long) / 2) * k, rr = new Rng(seed, 7), wob = () => rr.range(0.86, 1.12)
     const ring = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([x, y]): Pt => add(at, add(scale(d, x * a * wob()), scale(n, y * b * wob()))))
-    if (k > 0.3 && site.canals.length && areaOf(common([ring], site.canals)) > 0) continue
+    if (k > 0.3 && (site.canals.length && areaOf(common([ring], site.canals)) > 0 || castles.length && areaOf(common([ring], join([], ...castles.map(c => grow([c], 9))))) > 0)) continue
     if (k < 0.3 || ring.every((p, i) => { const q = lerp(p, ring[(i + 1) % 4]!, 0.5); return [p, q].every(o => site.grid.read(site.sea, o) > SETBACK + 12 && riverGap(site, o) > SETBACK + (site.canal[site.grid.near(o)]! < site.stream[site.grid.near(o)]! ? 1 : 10)) })) return ring
   }
 }

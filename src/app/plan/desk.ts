@@ -64,7 +64,7 @@ function newDraft(brief: Brief, more: { town?: string; name?: string } = {}): Dr
 function put(d: Draft): Draft { if (now().open?.id === d.id) desk.set({ open: d }); keepDrafts(now().drafts.map(o => (o.id === d.id ? d : o))); return d }
 
 /** Fields of the brief that the address holds as JSON. */
-const LISTS = new Set(['pins', 'nuclei', 'widths', 'hills', 'rivers', 'canals', 'seas', 'isles', 'areas', 'bridges', 'ways', 'avenues', 'outline', 'squares', 'halls', 'greens', 'ponds', 'marshes', 'wharves', 'moles', 'ferries', 'embankments', 'docks', 'mills', 'quarries', 'forts', 'chains', 'arms'])
+const LISTS = new Set(['pins', 'nuclei', 'widths', 'hills', 'rivers', 'canals', 'seas', 'isles', 'areas', 'bridges', 'ways', 'avenues', 'outline', 'squares', 'halls', 'greens', 'ponds', 'marshes', 'wharves', 'moles', 'ferries', 'embankments', 'docks', 'mills', 'quarries', 'forts', 'castles', 'chains', 'arms'])
 /** The address holds the whole brief, so a plan can be opened again. The 3D page hands a draft over after the hash: no server has to take an address that long. `seed` opens one plan, `from` a sheet of them. */
 function readAddress(query: URLSearchParams): void {
   try {

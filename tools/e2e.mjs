@@ -902,6 +902,35 @@ await Promise.all([
     check('nobody walks into a pond', !end.wet && end.at[0] < water.c[0], JSON.stringify(end))
     await page.screenshot({ path: `${out}/parks-3d.png` })
   }),
+  scenario('castles', async ({ page, built }) => {
+    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { const old = page.url(); await action(); await page.waitForFunction(o => location.href !== o && document.body?.dataset.ready === 'yes', old, { timeout: 40000 }) }
+    const draft = () => JSON.parse(new URL(page.url()).searchParams.get('draft')), centre = async key => { const b = await page.locator(`.handle[data-key="${key}"]`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2] }
+    const click = async (x, y) => { const p = await page.evaluate(([x, y]) => { const s = document.querySelector('#one .picture svg'), b = s.getBoundingClientRect(), v = s.viewBox.baseVal; return [b.left + ((x - v.x) / v.width) * b.width, b.top + ((-y - v.y) / v.height) * b.height] }, [x, y]); await page.mouse.click(...p) }
+    await page.goto(`${base}plan.html?site=plain&epochs=2&population=9000&castle=true&from=5&seed=5`); await ready()
+    await page.click('.handle[data-key="castle"]')
+    await changed(() => page.click('#castle-outline'))
+    const own = draft().castles?.[0]?.line
+    check('the castle of the city gets an outline of its own', draft().castles?.length === 1 && await page.locator('.handle.bend').count() === own.length && await page.locator('.handle[data-key="castle"]').count() === 0, JSON.stringify(own))
+    // A pentagon over the old castle, away from the town.
+    const [cx, cy] = [0, 1].map(k => own.reduce((s, q) => s + q[k], 0) / own.length), l = Math.hypot(cx, cy), m = [cx * (1 + 60 / l), cy * (1 + 60 / l)], star = Array.from({ length: 5 }, (_, i) => { const a = Math.atan2(cy, cx) + (i / 5) * 2 * Math.PI; return [m[0] + 130 * Math.cos(a), m[1] + 130 * Math.sin(a)] })
+    await changed(() => page.click('#remove'))
+    check('it can be removed', !draft().castles && draft().castle === false)
+    await addTool(page, 'citadel'); for (const q of star) await click(...q)
+    await changed(() => page.click('#finish'))
+    check('a large castle is drawn', draft().castles?.length === 1 && await page.inputValue('#castle-name') === '' && await page.locator('#castle-yards option:checked').textContent().then(t => /By size: [23]/.test(t)), await page.textContent('#one .place').catch(() => ''))
+    await changed(() => page.selectOption('#castle-yards', '2'))
+    await changed(() => page.locator('.place label', { hasText: 'Bastions' }).click())
+    await changed(async () => { await page.fill('#castle-name', 'Pentagon'); await page.press('#castle-name', 'Enter') })
+    check('it takes yards, bastions and a name', JSON.stringify({ ...draft().castles[0], line: 0 }) === '{"line":0,"yards":2,"bastions":true,"name":"Pentagon"}' || (draft().castles[0].yards === 2 && draft().castles[0].bastions === true && draft().castles[0].name === 'Pentagon'), JSON.stringify(draft().castles[0]))
+    const was = draft().castles[0].line[0], [a, b] = await centre('citadel:0')
+    await changed(async () => { await page.mouse.move(a, b); await page.mouse.down(); await page.mouse.move(a + 6, b, { steps: 4 }); await page.mouse.up() })
+    check('it moves by its label', draft().castles[0].line[0][0] > was[0] + 4 && Math.abs(draft().castles[0].line[0][1] - was[1]) < 3, `${was} → ${draft().castles[0].line[0]}`)
+    await page.screenshot({ path: `${out}/castles-draft.png` })
+    await page.click('#to-3d'); await built()
+    const forts = await page.evaluate(() => window.scene.city?.circuits?.filter(c => c.bastions?.length).map(c => c.bastions.length) ?? null)
+    check('and stands in 3D', await page.evaluate(() => !document.querySelector('#notice:not([hidden])')), JSON.stringify(forts))
+    await page.screenshot({ path: `${out}/castles-3d.png` })
+  }),
   scenario('marsh', async ({ page, built }) => {
     const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { const old = page.url(); await action(); await page.waitForFunction(o => location.href !== o && document.body?.dataset.ready === 'yes', old, { timeout: 40000 }) }
     const draft = () => JSON.parse(new URL(page.url()).searchParams.get('draft')), centre = async key => { const b = await page.locator(`.handle[data-key="${key}"]`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2] }

@@ -1,7 +1,8 @@
 import { tr } from '../core/lang.ts'
-import { add, dist, lerp, pointInRing, scale, sub, unit, type Pt } from '../core/geom.ts'
+import { add, dist, lerp, lineDistance, pointInRing, scale, sub, unit, type Pt } from '../core/geom.ts'
 import { Rng } from '../core/random.ts'
 import { NUCLEI, PINNED, SHARE, sideAngle, type Brief, type NucleusKind, type NucleusWish, type Pin, type Pinned } from './brief.ts'
+import { placeCastles, type Fortress } from './citadel.ts'
 import { heartOf } from './districts.ts'
 import { travel } from './field.ts'
 import { inOpen } from './greens.ts'
@@ -30,6 +31,8 @@ export interface Quay { at: Pt; out: Pt }
 export interface Anchors {
   market: Pt
   castle: { at: Pt; radius: number } | null
+  /** Those of the brief, with their walls; the first one is `castle`. */
+  castles: Fortress[]
   /** The main one first. */
   harbours: Quay[]
   /** Places of growth; the first one is the main market. */
@@ -61,6 +64,8 @@ const within = ({ outline }: Brief) => (p: Pt): boolean => !outline || outline.s
 /** How far apart the parts of this town stand. It is a habit of the whole town: Tbilisi is tight in every direction, Copenhagen wide. */
 const looseness = (b: Brief): number => new Rng(b.seed, 18).range(0.5, 1.6)
 
+/** Whether a point lies in one of these castles or nearer to its wall than this. */
+export const nearFort = (all: readonly { ring: readonly Pt[] }[], p: Pt, room: number): boolean => all.some(c => pointInRing(p, c.ring) || lineDistance(p, c.ring, true) < room)
 /** Land that is no place for a part of the town, which needs so much room. */
 const closed = (site: Site, brief: Brief, room: number): ((p: Pt) => boolean) => { const open = inOpen(brief); return site.marsh.length ? p => open(p) || marshNear(site.marsh, p, room) : open }
 
@@ -97,10 +102,11 @@ export function chooseAnchors(site: Site, brief: Brief): Anchors {
     return best
   }
 
+  const drawn = placeCastles(site, brief.castles ?? [], issues)
   const off = r.range(0.05, 0.4), isleAt = (p: Pt) => site.isles.find(o => o.land >= 0 && (o.river < 0 ? site.shores : site.parts)[g.near(p)] === o.land)
   const market = pick('market', [0, 0], 45, p => {
     const d = Math.hypot(...p) / R, shore = g.read(sea, p), bank = Math.min(site.rivers.length ? g.read(site.stream, p) : Infinity, g.read(site.canal, p) + 22)
-    if (d > 0.75 || shore < 60 || bank < 50) return -Infinity
+    if (d > 0.75 || shore < 60 || bank < 50 || nearFort(drawn, p, 60)) return -Infinity
     const isle = site.isles.length ? isleAt(p) : undefined
     // Only a town made for an island begins on it.
     if (isle && (isle.castle || !(isle.river < 0 ? land.sea === 'isle' : land.river === 'isle'))) return -Infinity
@@ -113,8 +119,9 @@ export function chooseAnchors(site: Site, brief: Brief): Anchors {
   }) ?? [0, 0]
   const shore = site.shores[g.near(market)]!, side = site.parts[g.near(market)]!
 
-  let castle: Anchors['castle'] = null
-  if (brief.castle) {
+  const castles = drawn.filter(c => { const bad = nearFort([c], market, 0.5 * Math.sqrt(marketArea(brief.population)) + 8); if (bad) issues.push({ what: 'castle', reason: tr('the market is in this place.'), hard: true }); return !bad })
+  let castle: Anchors['castle'] = castles[0] ? { at: castles[0].at, radius: castles[0].radius } : null
+  if (brief.castle && !brief.castles) {
     const radius = castleRadius(brief.population), room = radius * 0.8
     const free = cells.slice(0, near).filter(p => g.read(sea, p) > room && riverGap(site, p) > room), hs = free.map(p => g.read(height, p)), low = Math.min(...hs), span = Math.max(6, Math.max(...hs) - low)
     // Never on top of the market, even in a village.
@@ -149,7 +156,7 @@ export function chooseAnchors(site: Site, brief: Brief): Anchors {
       let sheltered = 0
       const ray = 0.9 * R, n = 14
       if (marine) for (let i = 0; i < n; i++) { const a = angle(out) + ((i + 0.5) / n - 0.5) * Math.PI; for (let t = 30; t < ray; t += 25) if (g.read(sea, add(p, [Math.cos(a) * t, Math.sin(a) * t])) > 4) { sheltered += 1 / n; break } }
-      if (castle && dist(p, castle.at) / castle.radius < 1.8) continue
+      if (castles.length ? nearFort(castles, p, 26) : castle && dist(p, castle.at) / castle.radius < 1.8) continue
       quays.push({ at: p, out, score: (marine ? 0.15 : 0) + 0.9 * sheltered - (1.1 * dist(p, market)) / R - 1.6 * g.read(cliff, p) + r.next() * 0.1 })
     }
     for (const pin of asked.length ? asked : [undefined]) {
@@ -167,7 +174,7 @@ export function chooseAnchors(site: Site, brief: Brief): Anchors {
     }
   }
 
-  const nuclei = chooseNuclei(site, brief, { market, castle, harbours }, issues)
+  const nuclei = chooseNuclei(site, brief, { market, castle, castles, harbours }, issues)
   const links = linkLands(site, market, nuclei.map(n => n.at), [...(castle ? [castle.at] : []), ...harbours.map(h => add(h.at, scale(h.out, -14)))], harbours.map(h => ({ at: h.at, room: 80 })), brief.bridges), tied = (p: Pt) => links.group[site.shores[g.near(p)]!] === links.group[shore]
   if (links.spots.length) for (const n of nuclei) if (site.shores[g.near(n.at)] !== shore) n.overseas = !tied(n.at)
   const roots: Nucleus[] = [...nuclei.filter((n, i) => !i || n.overseas), ...links.docks.map((at, i): Nucleus => ({ kind: 'harbour', name: tr('Ferry crossing'), at, stage: 1, share: 0, open: true, overseas: true, id: -1 - i }))]
@@ -198,7 +205,7 @@ export function chooseAnchors(site: Site, brief: Brief): Anchors {
     const own = open.filter(o => rootOf(site, links, roots, o.p) === n).sort((a, b) => dist(a.p, n.at) - a.s * R - dist(b.p, n.at) + b.s * R)[0]
     if (own) take(own)
   }
-  return { market, castle, harbours, nuclei, entries, roots, links, issues }
+  return { market, castle, castles, harbours, nuclei, entries, roots, links, issues }
 }
 
 /** The part of the town a road from this point leads to: the nearest one that needs no boat. */
@@ -225,7 +232,7 @@ function suggest({ land, R, rivers }: Site, brief: Brief, castleFar: number, har
   return some ? out.slice(0, brief.centres! - 1) : out
 }
 
-function chooseNuclei(site: Site, brief: Brief, { market, castle, harbours }: Pick<Anchors, 'market' | 'castle' | 'harbours'>, issues: Issue[]): Nucleus[] {
+function chooseNuclei(site: Site, brief: Brief, { market, castle, castles, harbours }: Pick<Anchors, 'market' | 'castle' | 'castles' | 'harbours'>, issues: Issue[]): Nucleus[] {
   const harbour = harbours[0]
   const { grid: g, R, height, sea, shores } = site, r = new Rng(brief.seed, 15), out: Nucleus[] = []
   const wishes = brief.nuclei?.slice(1) ?? suggest(site, brief, castle ? dist(castle.at, market) / R : 0, harbour ? dist(harbour.at, market) / R : 0), main = brief.nuclei?.[0]
@@ -248,7 +255,7 @@ function chooseNuclei(site: Site, brief: Brief, { market, castle, harbours }: Pi
     for (const sector of [0.7, 1.25]) if (!best) cells.forEach((p, i) => {
       const d = dist(p, market) / R, gap = shoreGap(site, p)
       if (!w.apart && d > 1.85) return
-      if (d < (w.apart ? Math.max(1.4, 0.95 * APART[0] * near) : far) || out.some(o => dist(o.at, p) < 0.34 * R) || (castle && dist(castle.at, p) < castle.radius * 1.2 + glacis(brief.population) + 22)) return
+      if (d < (w.apart ? Math.max(1.4, 0.95 * APART[0] * near) : far) || out.some(o => dist(o.at, p) < 0.34 * R) || (castles.length ? nearFort(castles, p, glacis(brief.population) + 22) : castle && dist(castle.at, p) < castle.radius * 1.2 + glacis(brief.population) + 22)) return
       if (w.side && turnBetween(angle(sub(p, market)), sideAngle(w.side)) > sector) return
       if (w.across !== undefined && w.across !== over[i]) return
       if (wetSea[i]! > 40 && !straits && !(w.across && site.isles.length)) return

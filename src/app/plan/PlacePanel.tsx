@@ -4,7 +4,7 @@ import { GREENS, type GreenKind } from '../../core/city.ts'
 import { formOf, HALL_FORMS, type HallForm } from '../../core/halls.ts'
 import { footOf, type Model } from '../../core/models.ts'
 import { WARDS, WARD_TITLES, type Ward } from '../../core/wards.ts'
-import { AVENUE, BRIDGE, CANAL, FABRIC, HALL, HILL, ISLE, MOLE, STREAM, STREET } from '../../plan/brief.ts'
+import { AVENUE, BRIDGE, CANAL, FABRIC, HALL, HILL, ISLE, MOLE, STREAM, STREET, type CastleWish } from '../../plan/brief.ts'
 import type { Change, PlaceKind } from '../../plan/edit.ts'
 import { library } from '../home.ts'
 import type { Shown } from '../plans.worker.ts'
@@ -31,6 +31,8 @@ const NOTES: Partial<Record<PlaceKind, string>> = {
   chain: tr('An end by a fort or by the head of a breakwater holds on to it, elsewhere a tower is built.'),
   mole: tr('The lighthouse stands on the end farther from the shore.'),
   isle: tr('Everything on the island moves with it.'),
+  keep: tr('The city chooses the walls of this castle. With an outline of its own it can have any shape, several yards and bastions.'),
+  citadel: tr('Drag the label to move the whole castle. Yards, inner walls and buildings inside are laid by themselves. A moat is dug only around the main castle.'),
   bridge: tr('The bridge goes to the nearest river or strait by an island. After the first change of bridges, roads cross water only on them.'),
 }
 const WIDTHS: Partial<Record<PlaceKind, Range>> = { street: STREET, avenue: AVENUE, bridge: BRIDGE, canal: CANAL, mole: MOLE }
@@ -60,6 +62,17 @@ function HallFields({ place: p, turned, set }: { place: Place; /** It was turned
       {!p.model && <>{size(tr('Depth'), deep, v => ({ size: [v, wide] }))}{size(tr('Width'), wide, v => ({ size: [deep, v] }))}</>}
       <Slider label={tr('Rotation')} range={[0, 359]} step={1} value={Math.round(p.turn!)} say={v => `${v}°`} onSettle={turn => set({ turn })} />
       {turned ? <Button id="hall-front" className="justify-self-start" onClick={() => set({ turn: null })}>{tr('Turn by itself')}</Button> : <Note>{tr('The building faces the square or the nearest main street by itself.')}</Note>}
+    </>
+  )
+}
+
+/** A castle with an outline: its name, its yards and its corners. */
+function CastleFields({ place: p, wish, set }: { place: Place; wish: CastleWish; set: (to: Change) => unknown }) {
+  return (
+    <>
+      <TextField label={tr('Name')} id="castle-name" value={wish.name ?? ''} maxLength={60} placeholder={p.name} onSettle={name => set({ name })} />
+      <Select label={tr('Yards')} id="castle-yards" items={[['', wish.yards ? tr('By size##yards') : tr('By size: {0}##yards', p.yards!)], ...[1, 2, 3, 4].map(n => [String(n), String(n)] as const)]} value={wish.yards ? String(wish.yards) : ''} onPick={v => set({ yards: v ? Number(v) : null })} />
+      <Tick label={tr('Bastions at the corners instead of towers')} value={!!wish.bastions} onPick={bastions => set({ bastions })} />
     </>
   )
 }
@@ -101,6 +114,8 @@ function PlaceFields({ editor, place: p }: { editor: Editor; place: Place }) {
       {p.height !== undefined && <Measure label={tr('Height')} value={p.height} range={HILL.height} say={metres} onSettle={height => set({ height })} />}
       {p.radius !== undefined && <Measure label={tr('Radius')} value={p.radius} range={[kind === 'isle' ? ISLE[0] : HILL.radius[0], Math.max(p.radius, Math.min(HILL.radius[1], Math.round(view)))]} say={metres} onSettle={radius => set({ radius })} />}
       {p.width !== undefined && <Measure label={tr('Width')} value={p.width} range={WIDTHS[kind] ?? [STREAM[0], Math.max(p.width, Math.min(STREAM[1], Math.round(view * 0.5)))]} say={metres} onSettle={width => set({ width })} />}
+      {kind === 'citadel' && <CastleFields place={p} wish={settled.castles![index]!} set={set} />}
+      {kind === 'keep' && <Button id="castle-outline" className="justify-self-start" onClick={() => editor.run({ do: 'add', kind: 'citadel' }, 'citadel:0')}>{tr('Draw its own outline')}</Button>}
       {kind === 'hall' && <HallFields place={p} turned={settled.halls?.[index]?.turn !== undefined} set={set} />}
       {notes}
       {p.removable && <Button id="remove" className="justify-self-start" onClick={() => editor.remove(p.key)}>{tr('Remove##plan')}</Button>}

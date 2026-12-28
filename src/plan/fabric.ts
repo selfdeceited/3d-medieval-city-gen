@@ -33,7 +33,8 @@ export function weave(p: Plan): Fabric {
   const { brief } = p, usual = { density: brief.density ?? 1, houses: brief.houses ?? 1, seed: brief.seed, room: roomOf(p) }, own = densities(p), { lanes, blocks: all } = layLanes(p), { blocks, closes, naves } = parishes(p, all)
   const roads = streetsOf(p, lanes.filter(l => l.own)), lots: Lot[] = [], houses: House[] = [...naves]
   const { grid: g, height } = p.site, tilt = (r: Ring): number => { const [x, y] = middle(r), z = (u: number, v: number) => g.read(height, [x + u, y + v]); return Math.hypot(z(6, 0) - z(-6, 0), z(0, 6) - z(0, -6)) / 12 }
-  if (p.castle) houses.unshift({ ring: keepOf(p.castle), front: -1, role: 'castle', district: '' })
+  for (const c of p.castles) houses.unshift({ ring: c.keep, front: -1, role: 'castle', district: '' })
+  if (p.castle && !p.castles.length) houses.unshift({ ring: keepOf(p.castle), front: -1, role: 'castle', district: '' })
   for (const [k, b] of blocks.entries()) {
     // Behind the gates only the road is a street; the backs look at the fields.
     // A density set by hand is the last word; the kind of a district only shifts the usual one.

@@ -46,7 +46,7 @@ export function readMap(v: unknown, name: string, fail: (reason: string) => neve
     if (!isObject(c)) return fail(tr('The city map is damaged: circuits.'))
     const waters = c.waters === undefined ? [] : list(c, 'waters').map(w => (isObject(w) ? { a: at(w.a, 'waters'), b: at(w.b, 'waters'), width: num(w.width, 'waters', 1, 1000), arches: w.arches === true } : fail(tr('The city map is damaged: waters.'))))
     return {
-      ...(waters.length ? { waters } : {}),
+      ...(waters.length ? { waters } : {}), ...(c.bastions === undefined ? {} : { bastions: rings(c, 'bastions') }),
       role: c.role === 'citadel' ? 'citadel' : 'city', width: num(c.width, 'circuits', 0.5, 50), towers: list(c, 'towers').map(p => at(p, 'towers')), spans: list(c, 'spans').map(s => { const [a, b] = points(s, 'spans', 2); return [a!, b!] as const }),
       gates: list(c, 'gates').map(g => { if (!isObject(g)) return fail(tr('The city map is damaged: gates.')); const [a, b] = points(g.jambs, 'gates', 2); return { pos: at(g.pos, 'gates'), dir: at(g.dir, 'gates'), jambs: [a!, b!] as const, roadWidth: num(g.roadWidth, 'gates', 1, 40) } }),
     }

@@ -92,7 +92,7 @@ export function townPages(brief: Brief, invent: (wish: string) => void): Page[] 
       <Segments label={tr('Walls')} id="walls" items={RINGS} value={brief.walls} onPick={v => change({ walls: v as Brief['walls'] })} />
       <Select label={tr('Moats')} id="moats" items={[...bySize, ...MOATS]} value={brief.moats ?? usual} onPick={v => replace({ ...without(brief, 'moats'), ...(v ? { moats: v as Moats } : {}) })} />
       <Select label={tr('Outside the gates')} id="outskirts" items={[...bySize, ...OUTSKIRTS]} value={brief.outskirts ?? usual} onPick={v => replace({ ...without(brief, 'outskirts'), ...(v ? { outskirts: v as Outskirts } : {}) })} />
-      <Tick label={tr('Castle')} value={brief.castle} onPick={castle => change({ castle })} />
+      <Tick label={tr('Castle')} value={brief.castle} onPick={castle => (castle ? change({ castle }) : replace({ ...without(brief, 'castles'), castle }))} />
       <Rose label={tr('Side of the castle')} id="castle-side" value={pinned('castle')} free={ANY} onPick={v => pin('castle', v)} />
     </> },
     { id: 'arms', name: tr('Arms'), icon: 'arms', fields: <ArmsFields own={brief.arms ?? {}} go={to => replace({ ...without(brief, 'arms'), ...(Object.keys(to).length ? { arms: to } : {}) })} invent={invent} /> },

@@ -12,6 +12,7 @@ import { gradeStreets } from '../core/grade.ts'
 import { flightsOf, USUAL_STAIRS, type Flight } from '../core/stairs.ts'
 import { riverGap } from './anchors.ts'
 import type { Ward } from '../core/wards.ts'
+import type { Citadel } from './citadel.ts'
 import { heartOf, type District } from './districts.ts'
 import type { Fabric } from './fabric.ts'
 import { contours } from './field.ts'
@@ -57,6 +58,21 @@ function drawMarsh({ marsh, brief }: Plan, path: (d: string, attrs: string) => v
 }
 
 /** The plan as an SVG picture, north up. Knows nothing about the page, so that a server can use it too. */
+/** A castle drawn by hand: paved yards, buildings, walls and towers. */
+function drawCastle(c: Citadel, path: (d: string, attrs: string) => void, thick: number): void {
+  const wall = f(Math.min(thick, 7)), line = `stroke="#33302b" stroke-width="${wall}" stroke-linejoin="round"`
+  c.yards.forEach((r, i) => path(move(r, true), `fill="${i === c.yards.length - 1 ? '#efe2bd' : '#e2d3aa'}" class="yard"`))
+  for (const r of c.bastions) path(move(r, true), 'fill="#8a7d6b" class="bastion"')
+  for (const g of c.greens) path(move(g.ring, true), `fill="${g.kind === 'park' ? '#a3bf78' : '#c3cf92'}" stroke="#6f8050" stroke-width="1"`)
+  path(move(c.way), 'fill="none" stroke="#fffaf0" stroke-width="5" stroke-linejoin="round"')
+  path(c.lodges.map(l => move(l.ring, true)).join(''), 'fill="#5a4a63" stroke="#26222b" stroke-width=".8" class="lodge"')
+  path(move(c.keep, true), 'fill="#3f3a45" stroke="#26222b" stroke-width="2" class="keep"')
+  path(move(c.ring, true), `fill="none" ${line} class="castle"`)
+  for (const w of c.inner) path(move(w.line), `fill="none" ${line}`)
+  path(c.towers.map(t => move(discOf(t, 5.5), true)).join(''), 'fill="#33302b"')
+  for (const g of [c.gate, ...c.inner.map(w => w.gate)]) { const n: Pt = [-g.out[1] * 4.5, g.out[0] * 4.5]; path([add(g.at, n), sub(g.at, n)].map(q => move(discOf(q, 3.4), true)).join(''), 'fill="#8c2f22"') }
+}
+
 export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
   const { site } = p, { grid: g } = site, h = viewOf(p), out: string[] = [], thick = Math.max(3.5, site.R / 95)
   const path = (d: string, attrs: string) => { if (d) out.push(`<path d="${d}" ${attrs}/>`) }
@@ -155,7 +171,8 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
   } else path(move(h.ring, true), `fill="#5a4a63" stroke="#26222b" stroke-width="${f(thick * 0.25)}" class="hall"`)
   for (const w of p.walls) path(move(w.line), `fill="none" stroke="#33302b" stroke-width="${f(thick)}" stroke-linejoin="round"`)
   for (const w of p.waters) if (!w.arches) path(move([w.a, w.b]), `fill="none" stroke="#33302b" stroke-width="${f(thick * 0.45)}" stroke-dasharray="${f(thick * 0.9)} ${f(thick * 0.7)}"`)
-  if (p.castle) path(move(p.castle, true), `fill="#8a7d6b" stroke="#33302b" stroke-width="${f(thick)}" stroke-linejoin="round"`)
+  for (const c of p.castles) drawCastle(c, path, thick)
+  if (p.castle && !p.castles.length) path(move(p.castle, true), `fill="#8a7d6b" stroke="#33302b" stroke-width="${f(thick)}" stroke-linejoin="round"`)
   if (fabric) {
     const wardOf = new Map(p.districts.map(d => [d.id, d.ward])), homes = new Map<Ward, string>()
     for (const h of fabric.houses) if (h.role === 'house') { const w = h.hut ? 'poor' : wardOf.get(h.district) ?? 'plain'; homes.set(w, (homes.get(w) ?? '') + move(h.ring, true)) }
@@ -175,7 +192,8 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
     const low: Pt = [0, -thick * 9]
     // Where a name has been written, no name of a building goes over it.
     const taken: { at: Pt; half: number }[] = [], tall = thick * 4.4, room = (q: Pt, s: string) => ({ at: q, half: s.length * thick * 1.1 + thick }), named = (q: Pt, s: string) => { taken.push(room(q, s)); text(q, s) }
-    if (c) named(add(c, low), tr('Castle'))
+    if (c && !p.castles.length) named(add(c, low), tr('Castle'))
+    for (const o of p.castles) named(add(centroid(o.keep), low), o.name ?? tr('Castle'))
     named(add(centroid(p.market), low), tr('Market'))
     for (const n of p.nuclei.slice(1)) named(add(n.at, low), n.name)
     for (const h of p.halls) if (h.name && !p.nuclei.some(n => n.name === h.name)) {

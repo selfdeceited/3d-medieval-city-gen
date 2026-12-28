@@ -52,7 +52,7 @@ describe('main streets and a border from a map', () => {
     for (const b of q.bridges) expect(Math.hypot(b.line[0][0] - b.line[1][0], b.line[0][1] - b.line[1][1])).toBeLessThan(45)
   })
   it('joins ends that nearly meet', () => {
-    const [a, b] = ownAvenues(makeSite(brief()), [{ width: 8, line: [[-200, 0], [200, 0]] }, { width: 8, line: [[50, 200], [52, 18]] }], null)
+    const [a, b] = ownAvenues(makeSite(brief()), [{ width: 8, line: [[-200, 0], [200, 0]] }, { width: 8, line: [[50, 200], [52, 18]] }], [])
     expect(touch(a!.line, b!.line)).toBe(true)
   })
   it('builds up a narrow strip between the border and the water', () => {

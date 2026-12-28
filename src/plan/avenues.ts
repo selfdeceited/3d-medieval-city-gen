@@ -63,7 +63,7 @@ function shores(site: Site, line: Pt[], wanted: readonly Crossing[] | undefined)
 }
 
 /** The main streets of the brief as they can stand: on the banks, out of the sea and the castle, joined to each other. */
-export function ownAvenues(site: Site, avenues: readonly Way[], fort: Ring | null, wanted?: readonly Crossing[]): Way[] {
+export function ownAvenues(site: Site, avenues: readonly Way[], forts: readonly Ring[], wanted?: readonly Crossing[]): Way[] {
   const { grid: g, sea } = site, edge = g.half - 0.6 * g.cell, out: Way[] = []
   /** Up from the beach, so that a street along the shore keeps to it. */
   const ashore = (p: Pt): Pt => {
@@ -75,7 +75,7 @@ export function ownAvenues(site: Site, avenues: readonly Way[], fort: Ring | nul
     let line = soften(simplify(drawn, 1), 1)
     for (const r of site.rivers) line = seat(line, r)
     if (site.land.sea !== 'none') line = simplify(walkLine(line, 8).map(ashore), 0.8)
-    const free = (p: Pt) => g.read(sea, p) > 4 && Math.max(Math.abs(p[0]), Math.abs(p[1])) < edge && !(fort && (pointInRing(p, fort) || lineDistance(p, fort, true) < 9))
+    const free = (p: Pt) => g.read(sea, p) > 4 && Math.max(Math.abs(p[0]), Math.abs(p[1])) < edge && !forts.some(r => pointInRing(p, r) || lineDistance(p, r, true) < 9)
     for (const dry of stretches(line, free)) for (const part of shores(site, dry, wanted)) for (const l of alone(part, out.map(o => o.line))) {
       // What was cut off at the castle or at the sea may have been the far end of a bridge.
       const whole = site.rivers.reduce((s, o) => (lineDistance(s[0]!, o.line) < o.width / 2 + 3 || lineDistance(s.at(-1)!, o.line) < o.width / 2 + 3 ? simplify(ended(ended(s, o.line, o.width).reverse(), o.line, o.width).reverse(), 0.4) : s), l)

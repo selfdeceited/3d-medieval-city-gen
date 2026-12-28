@@ -1,12 +1,14 @@
 import { tr } from '../core/lang.ts'
-import { dist, signedArea, type Pt, type Ring } from '../core/geom.ts'
+import { add, dist, scale, signedArea, type Pt, type Ring } from '../core/geom.ts'
 import { Rng } from '../core/random.ts'
 import { chooseAnchors, type Anchors, type Issue, type Nucleus, type Quay } from './anchors.ts'
 import { ownAvenues } from './avenues.ts'
 import { pickAbbeys } from './abbeys.ts'
 import { MOST, WORKS, type Brief, type HallWish, type Way } from './brief.ts'
 import { crossCanals, quaysOf } from './canals.ts'
-import { castleRing, type Castle } from './castle.ts'
+import { ASIDE } from './blocks.ts'
+import { castleRing, STRAIGHT, type Castle } from './castle.ts'
+import { furnish, gateTo, type Citadel } from './citadel.ts'
 import { makeDistricts, type District } from './districts.ts'
 import { layOpen, leaveOpen, openLand, type Green, type Pond } from './greens.ts'
 import { ditch, fosse, layMoats, wantsMoats, type Draw, type Moat } from './moats.ts'
@@ -69,6 +71,8 @@ export interface Plan {
   ponds: Pond[]
   marsh: Marsh
   castle: Ring | null
+  /** Castles drawn by hand, with everything inside; the first one is `castle`. */
+  castles: Citadel[]
   /** The only way into the castle; its road starts there. */
   castleGate: Castle['gate'] | null
   harbours: Harbour[]
@@ -86,7 +90,7 @@ export interface Plan {
 }
 
 export function buildPlan({ works: equipped = false, ...brief }: Brief, /** Halls after this many were chosen by the generator, and have their places already. */ mine?: number, /** How often the town was laid anew for them. */ turn = 0): Plan {
-  const start = { ...brief }, site = evenLand(sink(makeSite(brief), brief), brief), anchors = chooseAnchors(site, brief), fort = anchors.castle && castleRing(site, anchors.castle, brief.seed), avenues = brief.avenues ? ownAvenues(site, brief.avenues, fort, brief.bridges) : [], first = withAbbeys(site, brief, anchors, fort, avenues, equipped && mine === undefined), wild = layOpen(site, brief, anchors.issues, fort, first, avenues), planned = layWorks(site, brief, anchors.issues, fort, first, wild, anchors, avenues, equipped), { roads, ferries, cut: apart, issues, keep } = layRoads(site, anchors, fort, brief.core === 'grid' ? { turn: new Rng(brief.seed, 18).range(-0.2, 0.2), reach: site.R * (brief.epochs > 1 ? 0.5 : 0.85) } : null, brief.bridges, { avenues, halls: [...first.halls.map(h => h.ring), ...wild.ponds.map(o => o.ring), ...roomsOf(planned)], calls: planned.calls, soft: wild.greens.flatMap(g => g.shape), people: brief.population, crossed: brief.ferries })
+  const start = { ...brief }, site = evenLand(sink(makeSite(brief), brief), brief), anchors = chooseAnchors(site, brief), fort = anchors.castles[0]?.ring ?? (anchors.castle && castleRing(site, anchors.castle, brief.seed)), forts = [...(fort ? [fort] : []), ...anchors.castles.slice(1).map(c => c.ring)], avenues = brief.avenues ? ownAvenues(site, brief.avenues, forts, brief.bridges) : [], first = withAbbeys(site, brief, anchors, fort, forts, avenues, equipped && mine === undefined), doors = anchors.castles.slice(1).map(c => gateTo(site, c, anchors.market)), wild = layOpen(site, brief, anchors.issues, forts, first, avenues), planned = callAt(layWorks(site, brief, anchors.issues, forts, first, wild, anchors, avenues, equipped), doors), { roads, ferries, cut: apart, issues, keep } = layRoads(site, anchors, fort, brief.core === 'grid' ? { turn: new Rng(brief.seed, 18).range(-0.2, 0.2), reach: site.R * (brief.epochs > 1 ? 0.5 : 0.85) } : null, brief.bridges, { avenues, halls: [...first.halls.map(h => h.ring), ...wild.ponds.map(o => o.ring), ...roomsOf({ ...planned, castles: anchors.castles })], calls: planned.calls, soft: wild.greens.flatMap(g => g.shape), people: brief.population, crossed: brief.ferries })
   anchors.issues.push(...issues)
   const lost: Issue[] = [], works = clearOf(planned, roads, lost)
   // Nobody asked for the shipyard that the generator chose.
@@ -106,13 +110,14 @@ export function buildPlan({ works: equipped = false, ...brief }: Brief, /** Hall
   // A road stops before a place while it is laid around it; now it goes on to the gate or into the yard.
   planned.calls.forEach((p, i) => { const r = roads.find(o => dist(o.line.at(-1)!, p) < 1.5 || dist(o.line[0]!, p) < 1.5); if (r) { if (dist(r.line.at(-1)!, p) < 1.5) r.line = [...r.line, planned.goals[i]!]; else r.line = [planned.goals[i]!, ...r.line] } })
   brief.marshes?.forEach(r => { if (areaOf(common(join([signedArea(r) > 0 ? r : [...r].reverse()]), site.marsh)) < LEAST_MARSH) anchors.issues.push({ what: 'marsh', reason: tr('there is water, the city or a park in this place.'), hard: true }) })
-  const plazas = through(first.halls, roads).length ? layPlazas(site, brief, anchors, fort, avenues, roads) : first, known = mine ?? start.halls?.length ?? 0
+  const plazas = through(first.halls, roads).length ? layPlazas(site, brief, anchors, forts, avenues, roads) : first, known = mine ?? start.halls?.length ?? 0
   // A road pushed a monastery of the generator aside: the town is laid anew around the place where it stands, as it will be from its draft.
   const again = (halls: readonly { wish: number; at: Pt }[]) => buildPlan({ ...start, works: equipped, halls: brief.halls!.flatMap((h, i) => { const own = halls.find(o => o.wish === i); return i < known ? [h] : own ? [{ ...h, at: own.at }] : [] }) }, known, turn + 1)
   // The third time they give up their places.
   if (plazas !== first && (brief.halls?.length ?? 0) > known) { const hit = through(first.halls, roads).map(h => h.wish); return again(turn < 2 ? plazas.halls : first.halls.filter(h => !hit.includes(h.wish))) }
-  const rooms = roomsOf({ ...works, halls: plazas.halls })
-  const town = buildTown(site, anchors, roads, brief, keep, plazas, rooms.length ? join(openLand(wild), rooms) : openLand(wild), [...works.docks, ...works.mills].map(d => d.ring))
+  const rooms = roomsOf({ ...works, halls: plazas.halls, castles: anchors.castles }), own = anchors.castles.slice(0, 1).map(c => c.ring)
+  const castles = anchors.castles.flatMap((c, i) => { const gate = i ? doors[i - 1] : keep?.gate; return gate ? [furnish(c, gate, brief.castles![c.wish]!, brief.seed)] : [] })
+  const town = buildTown(site, anchors, roads, brief, keep, plazas, rooms.length || own.length ? join(openLand(wild), rooms, own) : openLand(wild), [...works.docks, ...works.mills].map(d => d.ring), castles.slice(1))
   // Nobody asked for a building that the town did not reach.
   if ((brief.halls?.length ?? 0) > known && brief.halls!.some((_, i) => i >= known && !town.halls.some(h => h.wish === i))) return again(town.halls)
   // A town of an odd shape reaches further than its usual radius: what belongs out in the fields is no use inside.
@@ -122,14 +127,14 @@ export function buildPlan({ works: equipped = false, ...brief }: Brief, /** Hall
   if (planned.pits?.length && works.quarries.some(q => within(q.ring))) return buildPlan({ ...start, works: equipped, quarries: [], ...(brief.halls ? { halls: brief.halls } : {}) }, known, turn + 1)
   straighten(site, town, roads, rooms)
   crossCanals(site, town, roads, brief, works.mills)
-  const wish = wantsMoats(brief, !!town.castle, equipped), shut = join([], ...town.halls.map(h => grow([h.ring], 3)), rooms, ...[...town.squares, ...wild.ponds.map(o => o.ring)].map(r => [r]), ...wild.greens.map(o => o.shape), site.marsh)
+  const wish = wantsMoats(brief, !!town.castle, equipped), shut = join([], ...town.halls.map(h => grow([h.ring], 3)), rooms, ...castles.slice(1).map(c => grow([c.ring], ASIDE + 2)), ...[...town.squares, ...wild.ponds.map(o => o.ring)].map(r => [r]), ...wild.greens.map(o => o.shape), site.marsh)
   const { moats, draws } = layMoats(site, brief, wish, town, keep?.gate ?? null, roads, shut)
   if (moats.length) { if (wish !== brief.moats) brief.moats = wish; const taken = ditch(moats, 3); town.suburbs = town.suburbs.map(s => pieces(cut(s, taken)).filter(p => areaOf(p) > 900).flat()).filter(s => s.length) } else if ((brief.moats === 'walls' || brief.moats === 'all') && town.walls.length || (brief.moats === 'castle' || brief.moats === 'all') && town.castle) anchors.issues.push({ what: 'moat', reason: tr('there is no level dry land for a moat by the wall or the castle.'), hard: true })
   const outside = wantsOutskirts(brief, equipped), dug = ditch(moats, 4), inns = layInns(site, brief, outside, town, roads, join(shut, dug)), kept = inns.map(o => grow([o.ring], 4)).flat()
   if (inns.length) town.suburbs = town.suburbs.map(s => pieces(cut(s, join(kept))).filter(p => areaOf(p) > 700).flat()).filter(s => s.length)
   const camps = layCamps(site, brief, outside, town, roads, join(shut, dug, ...inns.map(o => grow([o.ring], 9)), ...town.suburbs.map(s => grow(s, 7)), ...(brief.ways ?? []).map(w => band(w.line, w.width + 3, true))), moats.some(m => !m.castle) ? 24 : 8)
   if ((inns.length || camps.length) && outside !== brief.outskirts) brief.outskirts = outside!
-  const { greens, ponds } = leaveOpen(wild, brief, town, roads, anchors.issues), open = openLand({ greens, ponds }), around = fosse(moats, town.castle), unbuilt = rooms.length || around.length || kept.length ? join(open, rooms, around, kept) : open
+  const { greens, ponds } = leaveOpen(wild, brief, town, roads, anchors.issues), open = openLand({ greens, ponds }), around = fosse(moats, town.castle), unbuilt = rooms.length || own.length || around.length || kept.length ? join(open, rooms, own, around, kept) : open
   const districts = makeDistricts(site, town, roads, anchors, brief, unbuilt)
   const now = town.stages.at(-1) ?? [], land = cut(now, unbuilt.length ? join(site.banks, unbuilt) : site.banks)
   const harbours: Harbour[] = []
@@ -155,12 +160,15 @@ export function buildPlan({ works: equipped = false, ...brief }: Brief, /** Hall
   const chains = (brief.chains ?? []).flatMap(l => { const c = layChain(site, l, moles, works.forts); if (!c) anchors.issues.push({ what: 'chain', reason: tr('there is no open water of 20 to 420 m between these points.'), hard: true }); return c ? [c] : [] })
   const plan: Plan = {
     banks, chains, docks: works.docks, mills: works.mills, quarries: works.quarries, forts: works.forts, moats, draws, inns, camps, equipped,
-    brief, site, anchors, axis, roads, bridges, ferries, wharves, moles, quays: quaysOf(site, now, works.mills), nuclei: anchors.nuclei, market, squares, halls, greens, ponds, marsh, castle, castleGate: keep?.gate ?? null, harbours, stages, walls, towers, gates, waters, rings, districts, issues: anchors.issues,
+    brief, site, anchors, axis, roads, bridges, ferries, wharves, moles, quays: quaysOf(site, now, works.mills), nuclei: anchors.nuclei, market, squares, halls, greens, ponds, marsh, castle, castles, castleGate: keep?.gate ?? null, harbours, stages, walls, towers, gates, waters, rings, districts, issues: anchors.issues,
     facts: { population: brief.population, hectares: (areaOf(land) + town.suburbs.reduce((s, o) => s + areaOf(o), 0)) / 1e4, wall: walls.reduce((s, w) => s + lengthOf(w.line), 0), gates: gates.length, districts: districts.length, ...(marsh.dykes.length ? { causeway: marsh.dykes.reduce((s, d) => s + lengthOf(d.line), 0) } : {}), ...(moats.length ? { moat: moats.reduce((s, m) => s + lengthOf(m.line), 0) } : {}), ...(wharves.length ? { jetties: wharves.flat().length + harbours.reduce((s, h) => s + h.piers.length, 0) } : {}) },
   }
   nameQuarters(plan)
   return plan
 }
+
+/** The roads also come to these gates. */
+const callAt = <T extends { calls: Pt[]; goals: Pt[] }>(works: T, doors: readonly Castle['gate'][]): T => { for (const { at, out } of doors) { works.calls.push(add(at, scale(out, STRAIGHT))); works.goals.push(add(at, scale(out, -5))) } return works }
 
 /** Everything that a town builds by itself, the largest first. */
 function pickSeats(site: Site, brief: Brief, anchors: Anchors, fort: Ring | null): HallWish[] {
@@ -170,16 +178,16 @@ function pickSeats(site: Site, brief: Brief, anchors: Anchors, fort: Ring | null
 }
 
 /** Squares and buildings of the brief, with those of the generator that found a place. */
-function withAbbeys(site: Site, brief: Brief, anchors: Anchors, fort: Ring | null, avenues: readonly Way[], equipped: boolean): Plazas {
+function withAbbeys(site: Site, brief: Brief, anchors: Anchors, fort: Ring | null, forts: readonly Ring[], avenues: readonly Way[], equipped: boolean): Plazas {
   const more = equipped ? pickSeats(site, brief, anchors, fort) : [], known = brief.halls ?? []
-  if (!more.length) return layPlazas(site, brief, anchors, fort, avenues)
+  if (!more.length) return layPlazas(site, brief, anchors, forts, avenues)
   const issues = [...anchors.issues]
   brief.halls = [...known, ...more].slice(0, MOST.halls)
-  const all = layPlazas(site, brief, anchors, fort, avenues), stand = brief.halls.filter((_, i) => i < known.length || all.halls.some(h => h.wish === i))
+  const all = layPlazas(site, brief, anchors, forts, avenues), stand = brief.halls.filter((_, i) => i < known.length || all.halls.some(h => h.wish === i))
   if (stand.length === brief.halls.length) return all
   anchors.issues = issues
   if (stand.length) brief.halls = stand; else delete brief.halls
-  return layPlazas(site, brief, anchors, fort, avenues)
+  return layPlazas(site, brief, anchors, forts, avenues)
 }
 
 /** Landing stages across the water, more of them in a bigger town. */

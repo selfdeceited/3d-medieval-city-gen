@@ -1,4 +1,5 @@
 import { isPrecinct } from '../core/halls.ts'
+import { castleFaults } from './citadel.ts'
 import { fosse, moatFaults } from './moats.ts'
 import { dist, type Pt } from '../core/geom.ts'
 import { hectares } from './brief.ts'
@@ -45,7 +46,7 @@ export function faults(p: Plan): string[] {
   if (brief.walls !== 'none') {
     // Outside the walls a road may touch the town only at a gate or at an open quay.
     for (const w of p.walls) for (const r of open) for (const h of crossings(r.line, w.line)) if (!p.gates.some(o => dist(o.at, h.at) < 46)) out.push(`Road goes through the wall at ${h.at.map(Math.round).join()}`)
-    const ends = p.walls.flatMap(w => [w.line[0]!, w.line.at(-1)!]), near = (q: Pt) => g.read(site.sea, q) < 45 || g.read(site.bank, q) < 45 || (!!p.castle && edgeDistance(q, [p.castle]) < 6) || [...p.docks, ...p.mills, ...p.quarries].some(d => edgeDistance(q, [d.ring]) < 14)
+    const ends = p.walls.flatMap(w => [w.line[0]!, w.line.at(-1)!]), near = (q: Pt) => g.read(site.sea, q) < 45 || g.read(site.bank, q) < 45 || (!!p.castle && edgeDistance(q, [p.castle]) < 6) || p.castles.some(c => edgeDistance(q, [c.ring]) < 6) || [...p.docks, ...p.mills, ...p.quarries].some(d => edgeDistance(q, [d.ring]) < 14)
     for (const q of ends) if (!near(q) && ends.filter(o => dist(o, q) < 3).length < 2) out.push(`Wall breaks off at ${q.map(Math.round).join()}`)
     for (const [i, a] of p.walls.entries()) for (const b of p.walls.slice(i + 1)) for (const h of crossings(a.line, b.line)) if ([a.line[0]!, a.line.at(-1)!, b.line[0]!, b.line.at(-1)!].every(q => dist(q, h.at) > 1)) out.push(`Walls cross at ${h.at.map(Math.round).join()}`)
     // An island may need no wall at all.
@@ -76,6 +77,7 @@ export function faults(p: Plan): string[] {
     for (const r of roads) if (r !== way && walkLine(r.line, 4).some(q => inShape(q, [p.castle!]) && edgeDistance(q, [p.castle!]) > 1)) { out.push(`Street inside the castle: ${r.kind}`); break }
     if (p.walls.some(w => edgeOf([gate.at[0] + gate.out[0] * 8, gate.at[1] + gate.out[1] * 8], w.line) < 9)) out.push('Town wall at the castle gate')
   }
+  out.push(...castleFaults(p))
   if (areaOf(common([market], site.water)) > 1) out.push('Market in the water')
   if (brief.harbour && hasQuay(site) && !p.harbours.length && !p.issues.some(i => i.what === 'harbour')) out.push('No harbour')
   if (p.harbours.some(h => !h.piers.length)) out.push('Harbour without jetties')

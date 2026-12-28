@@ -175,6 +175,8 @@ export interface WallCircuit {
   gates: Gate[]
   /** Only own maps know them. */
   waters?: WaterGate[]
+  /** Corners of the wall that are filled with earth up to the walk, with the wall around them. */
+  bastions?: Ring[]
 }
 
 export interface Bridge {

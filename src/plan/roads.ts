@@ -3,7 +3,8 @@ import { add, cross, dist, dot, lerp, lineDistance, pointInRing, scale, segmentD
 import { marketArea, rootOf, type Anchors, type Issue, type Nucleus } from './anchors.ts'
 import { nets, touch } from './avenues.ts'
 import type { Crossing, Way } from './brief.ts'
-import { openCastle, type Castle } from './castle.ts'
+import { openCastle, STRAIGHT, type Castle } from './castle.ts'
+import { gateTo } from './citadel.ts'
 import { insideOf, travel } from './field.ts'
 import { crossings, lengthOf, simplify, soften, walkLine, type Shape } from './poly.ts'
 import { drawnFerry } from './shore.ts'
@@ -59,7 +60,7 @@ class Gauge {
 }
 
 /** Least-cost roads over the land. A road already there is cheaper than a new one, so roads that go the same way merge. */
-export function layRoads(site: Site, { castle, harbours, nuclei, entries, roots, links }: Anchors, fort: Ring | null, grid: { /** Radians between its axis and the shore. */ turn: number; reach: number } | null = null, wanted?: readonly Crossing[], { avenues, people, halls = [], soft = [], crossed = [], calls = [] }: { avenues: readonly Way[]; people: number; /** Buildings and ponds that roads go around. */ halls?: readonly Ring[]; /** Greens, which roads cross only to save a long way. */ soft?: Shape; /** Ferries drawn by hand. */ crossed?: readonly (readonly Pt[])[]; /** Places outside the net that a road has to reach. */ calls?: readonly Pt[] } = { avenues: [], people: 0 }): { roads: Road[]; ferries: Ferry[]; /** Parts of the town that no boat reaches. */ cut: number; issues: Issue[]; keep: Castle | null } {
+export function layRoads(site: Site, { castle, castles, harbours, nuclei, entries, roots, links }: Anchors, fort: Ring | null, grid: { /** Radians between its axis and the shore. */ turn: number; reach: number } | null = null, wanted?: readonly Crossing[], { avenues, people, halls = [], soft = [], crossed = [], calls = [] }: { avenues: readonly Way[]; people: number; /** Buildings and ponds that roads go around. */ halls?: readonly Ring[]; /** Greens, which roads cross only to save a long way. */ soft?: Shape; /** Ferries drawn by hand. */ crossed?: readonly (readonly Pt[])[]; /** Places outside the net that a road has to reach. */ calls?: readonly Pt[] } = { avenues: [], people: 0 }): { roads: Road[]; ferries: Ferry[]; /** Parts of the town that no boat reaches. */ cut: number; issues: Issue[]; keep: Castle | null } {
   const { grid: g, height, sea, cliff, bank } = site, paved = new Uint8Array(g.size), wet = site.bank.map(d => (d < 2 ? 1 : 0)), roads: Road[] = [], ferries: Ferry[] = [], widest = Math.max(0, ...site.rivers.map(r => r.width)), ford = site.land.river === 'stream' ? 5 : 26
   const issues: Issue[] = [], spots = wanted ? wanted.flatMap(w => { const s = spotOn(site, w.at); if (!s) issues.push({ what: 'bridge', reason: tr('there is neither a river nor a narrow strait by an island nearby.'), hard: true }); return s ? [s] : [] }) : links.spots, open = site.rivers.filter(o => !shutIn(o)), shut = !open.length ? wet : wet.map((w, k) => (w && open.some(o => lineDistance(g.at(k), o.line) < o.width / 2 + 2) ? 0 : w)), gauge = wanted ? new Gauge(site, spots, shut) : null
   const straits = spots.filter(s => s.river < 0), decks = straits.length ? decksOf(site, spots) : null, aloft = (p: Pt, wide = 5) => straits.some(s => onSpot(s, p, wide, 8))
@@ -67,6 +68,8 @@ export function layRoads(site: Site, { castle, harbours, nuclei, entries, roots,
   const keep = fort && g.mark([fort], 14, about(14)), built = halls.length ? g.mark(halls, 7, about(7)) : null, green = soft.length ? insideOf(g, soft) : null
   const storms = (l: readonly Pt[], kind: RoadKind) => (!!halls.length && walkLine(l, 3).some(q => halls.some(h => pointInRing(q, h) || lineDistance(q, h, true) < 5))) || !!fort && kind !== 'castle' && walkLine(l, 4).some(q => pointInRing(q, fort) || lineDistance(q, fort, true) < 7)
   let opened: Castle | null = null
+  /** A gate wanted on one side: the road goes around the castle to it. */
+  const door = castle && castles[0]?.door ? gateTo(site, castles[0], castles[0].door) : null
   // The two main streets of an ancient grid were there first; later roads came to their ends.
   const heart = nuclei[0]!.at, inner = grid && g.make((x, y) => (dist([x, y], heart) < grid.reach ? 1 : 0))
   if (grid) for (let k = 0; k < 4; k++) {
@@ -85,7 +88,7 @@ export function layRoads(site: Site, { castle, harbours, nuclei, entries, roots,
       const deck = !!decks && sea[b]! < 7 + 16 * cliff[b]! && decks[b]! >= 0 && decks[b] !== gauge?.shut
       if ((!deck && sea[b]! < 7 + 16 * cliff[b]!) || (gauge && !gauge.open(a, b))) return Infinity
       const base = deck ? 3 : wet[b] ? (site.canal[b]! < site.stream[b]! ? 6 : ford) : climb(height[b]! - height[a]!, l) * (sea[b]! < 26 || bank[b]! < (site.canal[b]! < site.stream[b]! ? 9 : 14) ? 2.5 : 1)
-      return l * base * (paved[a] && paved[b] ? 0.42 : 1) * (keep?.[b] && kind !== 'castle' ? 60 : 1) * (built?.[b] ? 60 : 1) * (green?.[b] && !paved[b] ? 3 : 1) * (site.bog?.[b] && !paved[b] ? 3 : 1) * (inner?.[b] && !paved[b] ? 5 : 1)
+      return l * base * (paved[a] && paved[b] ? 0.42 : 1) * (keep?.[b] && (kind !== 'castle' || door) ? 60 : 1) * (built?.[b] ? 60 : 1) * (green?.[b] && !paved[b] ? 3 : 1) * (site.bog?.[b] && !paved[b] ? 3 : 1) * (inner?.[b] && !paved[b] ? 5 : 1)
     }
     const start = g.near(from), t = travel(g, [[start, 0]], price, goal === null ? out : k => k === goal, goal === null ? undefined : k => 0.42 * dist(g.at(k), g.at(goal)))
     if (t.end < 0) return false
@@ -143,8 +146,8 @@ export function layRoads(site: Site, { castle, harbours, nuclei, entries, roots,
   for (const h of harbours) { const dry = add(h.at, scale(h.out, -14)); cutOff(lay(dry, 'harbour', (rootOf(site, links, roots, dry) ?? nuclei[0]!).at), 'harbour'); quay(dry, h.out) }
   if (castle && fort) {
     const before = paved.slice()
-    cutOff(lay(castle.at, 'castle', (rootOf(site, links, roots, castle.at) ?? nuclei[0]!).at), 'castle')
-    opened = openCastle(site, fort, roads, main)
+    cutOff(lay(door ? add(door.at, scale(door.out, STRAIGHT)) : castle.at, 'castle', (rootOf(site, links, roots, castle.at) ?? nuclei[0]!).at), 'castle')
+    opened = openCastle(site, fort, roads, main, castles[0])
     // Later roads join the way to the gate, not the one through the wall.
     paved.set(before)
     for (const p of walkLine(roads.find(r => r.kind === 'castle')!.line.slice(1), g.cell * 0.5)) paved[g.near(p)] = 1

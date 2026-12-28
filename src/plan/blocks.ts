@@ -25,11 +25,13 @@ export interface Block {
 
 /** What lies along a town wall on both sides stays free: the wall itself is up to five metres thick. */
 export const WALL_GAP = 6.5
+/** Free ground before the wall of a castle that is not the main one. */
+export const ASIDE = 11
 const disc = ([x, y]: Pt, r: number): Ring => Array.from({ length: 12 }, (_, i): Pt => [x + Math.cos((i * Math.PI) / 6) * r, y + Math.sin((i * Math.PI) / 6) * r])
 
 /** Land that belongs to something else than houses. */
 export function reserved(p: Plan): Shape {
-  return join([], ...p.walls.map(w => band(w.line, 2 * WALL_GAP, true)), ...p.towers.map(t => [disc(t, 8.5)]), ...p.gates.map(g => [disc(g.at, 14)]), ...(p.castle ? [band([...p.castle, p.castle[0]!], 2 * glacis(p.brief.population), true)] : []), ...(p.castle && p.castleGate ? [[forecourt({ ring: p.castle, gate: p.castleGate })]] : []),
+  return join([], ...p.walls.map(w => band(w.line, 2 * WALL_GAP, true)), ...p.towers.map(t => [disc(t, 8.5)]), ...p.gates.map(g => [disc(g.at, 14)]), ...(p.castle ? [band([...p.castle, p.castle[0]!], 2 * glacis(p.brief.population), true)] : []), ...(p.castle && p.castleGate ? [[forecourt({ ring: p.castle, gate: p.castleGate })]] : []), ...p.castles.slice(1).flatMap(c => [grow([c.ring], ASIDE), [forecourt(c)]]),
     ...[...p.harbours.map(h => h.piers), ...p.wharves].flatMap(l => l.map(q => band(q, 12))), ...p.bridges.map(b => band(b.line, b.width + 3)), ...roomsOf(p).map(r => grow([r], 1.5)), ditch(p.moats), ...p.chains.flatMap(c => c.line.flatMap((q, i) => (c.towers[i] ? [[discOf(q, CHAIN_ROOM)]] : []))))
 }
 

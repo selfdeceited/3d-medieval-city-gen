@@ -676,6 +676,15 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 496. **The end of a land wall runs down to the water only where no shore wall goes on.** Otherwise the two parts are joined. The general check of plans now finds walls that cross.
 497. **60 buildings, 20 squares and 16 hills instead of 24, 8 and 8.** The map of Nilfgaard names about fifty places. A plan with 60 buildings takes about two seconds.
 
+498. **A castle with an outline is a list `castles` of the brief, at most four.** The first one takes the place of the old single castle, so roads, belt, moat and the town wall treat it as before. The others are obstacles with a gate and a road, like large buildings.
+499. **The number of yards follows from the area: one below 0.7 ha, two below 4 ha, else three.** It can be set from 1 to 4. The wall between two yards is searched among 9 directions and 15 places: short, square to the outer wall, away from the gate.
+500. **Bastions come in three sizes.** A tight corner takes a smaller one, and a corner without room for any keeps its tower. Only real water with a rim of 3 m forbids one.
+501. **Buildings in the yards use the ready looks of the plan.** They stand with their backs to the walls, and in yards above 1.2 ha also along the way. Yards above 2.5 ha are mostly meadow: bare ground looked empty at the size of the Red Keep.
+502. **A wanted gate moves the road and not only the gate.** The road goes around the castle to that side. Before, the gate slid back to the side of the market.
+503. **In the editor a castle with an outline is a place `citadel`, one without it stays `castle`.** Drawn over the present castle it replaces it, elsewhere the present one keeps its walls and becomes the first of the list.
+504. **A moat is dug only around the main castle.** Other castles stand inside the town more often, where a moat has no room. The panel says so.
+505. **A castle that the brief gives no outline for is built as before.** Plans of old drafts and links do not change: 30 different briefs gave the same picture before and after.
+
 ## Measurements of the base version
 
 Ashhill, 3780 buildings, 1920×1080, RTX 3050 Ti: 104 frames per second median, 36 in the worst 5%. A change of a setting is visible after 1.1-1.7 s, the longest interface pause is about 0.2 s. The frame rate on integrated graphics was not measured.
