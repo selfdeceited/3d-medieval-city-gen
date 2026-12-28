@@ -1,4 +1,5 @@
 import { tr } from '../../core/lang.ts'
+import type { GreenKind } from '../../core/city.ts'
 import type { HallSet, PlaceKind } from '../../plan/edit.ts'
 import type { ICONS } from '../ui/icons.ts'
 
@@ -18,7 +19,7 @@ export const ICON: Record<PlaceKind, string> = {
   marsh: 'M1.500 12.500h13M4.500 12.500V7M3 12.500L2 8.500M6 12.500l1-3.500M11 12.500V4M9.500 12.500L8.500 7M12.500 12.500l1-4.500M11 4V2.500',
 }
 /** One button of the list. */
-export interface Tool { key: string; kind: PlaceKind; name: string; title: string; icon?: string; /** What a building starts with. */ hall?: HallSet }
+export interface Tool { key: string; kind: PlaceKind; name: string; title: string; icon?: string; /** What a building starts with. */ hall?: HallSet; /** What a green starts as. */ green?: GreenKind }
 const tool = (kind: PlaceKind, name: string, title: string): Tool => ({ key: kind, kind, name, title })
 /** What can be added, by what one thinks of when looking for it. */
 export const ADD: readonly (readonly [id: string, name: string, title: string, icon: keyof typeof ICONS, tools: readonly Tool[]])[] = [
@@ -79,11 +80,20 @@ export const ADD: readonly (readonly [id: string, name: string, title: string, i
   ['land', tr('Nature'), tr('Terrain and greenery'), 'hill', [
     tool('hill', tr('Hill'), tr('High ground that walls and roads go around')),
     tool('green', tr('Park'), tr('A park, a meadow or a graveyard of any shape, through several points. Houses keep out of it')),
+    { key: 'wood', kind: 'green', name: tr('Woodland'), title: tr('A dense wood of any shape, through several points. Fields and houses keep out of it, roads go through'), icon: 'M5.500 13.500V9M5.500 2L2 9.500h7zM11 13.500v-3M11 5l-2.750 6h5.500zM1.500 13.500h13', green: 'wood' },
+    { key: 'tourney', kind: 'green', name: tr('Tourney ground'), title: tr('Lists with stands and tents of the knights on a meadow, through several points. Best outside the town, a road comes to it'), icon: 'M2 13.500L12.500 3M12.500 3l1.500-1.500M4.500 9l2.500 2.500M14 13.500L9.750 9.250M7.500 7L2 1.500M2 3.750V1.500h2.250', green: 'tourney' },
+    { key: 'camp', kind: 'green', name: tr('Army camp'), title: tr('Rows of tents behind a palisade with a gate and watchtowers, through several points. Best outside the town, a road comes to the gate'), icon: 'M1.500 13.500L6 4.500l4.500 9zM6 13.500V9.500M6 4.500V2l2.250.75L6 3.500M9 9l1.750-2.500 3.750 7H10.500', green: 'camp' },
     tool('marsh', tr('Marsh'), tr('Boggy land around the city, through several points. A rough outline will do: the city stays dry and the road crosses on a causeway')),
   ]],
 ]
+/** The icon of a place. A camp or a wood has its own, not the one of a park. */
+export const iconOf = (kind: PlaceKind, green?: GreenKind): string => (green && ADD.flatMap(g => g[4]).find(t => t.green === green)?.icon) || ICON[kind]
+interface Words { of: string; what: string; to: string; course: string }
+/** Of a wood, a camp and the like: one speaks of their outline. */
+const OUTLINED: Words = { of: tr('of the outline##ground, points'), what: tr('the outline##ground, bend'), to: tr('An outline needs##ground, points'), course: tr('the outline##ground, draw') }
+export const wordsOf = (kind: PlaceKind, green?: GreenKind): Words | undefined => (green && green !== 'park' ? OUTLINED : DRAWN[kind])
 /** What is drawn point by point, in the forms its messages need. */
-export const DRAWN: Partial<Record<PlaceKind, { of: string; what: string; to: string; course: string }>> = {
+export const DRAWN: Partial<Record<PlaceKind, Words>> = {
   river: { of: tr('of the river##points'), what: tr('the river##bend'), to: tr('A river needs##points'), course: tr('the river bed##draw') }, canal: { of: tr('of the canal##points'), what: tr('the canal##bend'), to: tr('A canal needs##points'), course: tr('the canal##draw') }, street: { of: tr('of the street##points'), what: tr('the street##bend'), to: tr('A street needs##points'), course: tr('the street##draw') },
   avenue: { of: tr('of the street##main, points'), what: tr('the main street##bend'), to: tr('A main street needs##points'), course: tr('the main street##draw') }, outline: { of: tr('of the border##points'), what: tr('the border##bend'), to: tr('A border needs##points'), course: tr('the border##draw') },
   square: { of: tr('of the square##points'), what: tr('the square##bend'), to: tr('A square needs##points'), course: tr('the square##draw') },

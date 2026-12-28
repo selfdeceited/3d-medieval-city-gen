@@ -11,12 +11,17 @@ import type { Shown } from '../plans.worker.ts'
 import { Button, Note, Segments, Select, Slider, TextField, Tick, type Segment } from '../ui/controls.tsx'
 import { useStore } from '../ui/store.ts'
 import { districtOf, type Editor } from './editor.ts'
-import { DRAWN } from './tools.ts'
+import { wordsOf } from './tools.ts'
 
 type Place = Shown['places'][number]
 type Range = readonly [number, number]
 const STAGES: readonly Segment[] = [['1', tr('First era'), 'one'], ['2', tr('Second era'), 'two'], ['3', tr('Third era'), 'three']]
 /** What is worth knowing about a kind of place. */
+const GROUNDS: Partial<Record<GreenKind, string>> = {
+  wood: tr('Trees stand close together here. Roads go through the wood, fields and houses keep out of it.'),
+  tourney: tr('The lists with stands take the best place near the road, tents of the knights stand around, the rest is a meadow. A road comes to it. The lists need at least 60 by 45 m.'),
+  camp: tr('Rows of tents behind a palisade, the commander in the middle. A road comes to the gate. Smaller than 40 by 40 m, it has only tents.'),
+}
 const NOTES: Partial<Record<PlaceKind, string>> = {
   outline: tr('While there is a border, the city fills the land inside it, and the population does not change its area.'),
   square: tr('Drag the label to move the whole square, with the buildings and the market on it.'),
@@ -104,14 +109,14 @@ function PlaceFields({ editor, place: p }: { editor: Editor; place: Place }) {
   const { settled, view } = editor.shown, set = (to: Change) => editor.run({ do: 'set', key: p.key, to }, p.key), index = Number(p.key.split(':')[1]), { kind } = p, metres = (v: number) => tr('{0} m', v), notes: ReactNode[] = []
   const note = (text: string | undefined) => { if (text) notes.push(<Note key={text}>{text}</Note>) }
   if (kind === 'ferry') note(tr('Drag the ends of the ferry along the banks. Roads will come to both landings.{0}', p.removable ? '' : tr(' There is no other way across the water, so it can only be moved.')))
-  else if (p.line) note(tr('Drag the points {0}. The small points between them add a new bend.', kind === 'river' ? tr('of the river##bed') : DRAWN[kind]!.of))
-  note(NOTES[kind])
+  else if (p.line) note(tr('Drag the points {0}. The small points between them add a new bend.', kind === 'river' ? tr('of the river##bed') : wordsOf(kind, p.green)!.of))
+  note(p.green && p.green in GROUNDS ? GROUNDS[p.green] : NOTES[kind])
   if (p.key === 'market') note(tr('The main market can be moved but not removed.'))
   return (
     <>
       <h3 className="font-semibold">{p.name}</h3>
       {p.green && <TextField label={tr('Name')} value={settled.greens?.[index]?.name ?? ''} maxLength={40} placeholder={p.name} onSettle={name => set({ name })} />}
-      {p.green && <Segments label={tr('What is here')} id="green-kind" items={GREENS.map(([k, t]) => [k, t, ({ park: 'park', meadow: 'meadow', cemetery: 'grave' } as const)[k]])} value={p.green} onPick={v => set({ green: v as GreenKind })} />}
+      {p.green && <Segments label={tr('What is here')} id="green-kind" items={GREENS.map(([k, t]) => [k, t, ({ park: 'park', meadow: 'meadow', cemetery: 'grave', wood: 'wood', tourney: 'lance', camp: 'tents' } as const)[k]])} value={p.green} onPick={v => set({ green: v as GreenKind })} />}
       {kind === 'bridge' && <TextField label={tr('Name')} id="bridge-name" value={settled.bridges?.[index]?.name ?? ''} maxLength={60} placeholder={p.name} onSettle={name => set({ name })} />}
       {(kind === 'market' || p.key.startsWith('nucleus')) && <TextField label={tr('Name')} value={p.name} maxLength={40} needed onSettle={name => set({ name })} />}
       {p.stage !== undefined && settled.epochs > 1 && <Segments label={tr('When it appeared')} id="stage" items={STAGES.slice(0, settled.epochs)} value={String(p.stage)} onPick={v => set({ stage: Number(v) })} />}

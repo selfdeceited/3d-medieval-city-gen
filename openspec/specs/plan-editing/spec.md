@@ -123,11 +123,15 @@ It SHALL be possible to draw a square through points, move it, change it and rem
 - **THEN** the place takes the size of this model, and the houses go around it
 
 ### Requirement: Editing greenery and ponds
-It SHALL be possible to draw greenery and a pond through points, move, change and remove them. It SHALL be possible to change the kind of greenery (park, meadow, graveyard) and its name.
+It SHALL be possible to draw greenery and a pond through points, move, change and remove them. It SHALL be possible to change the kind of greenery (park, meadow, graveyard, woodland, tournament ground, army camp) and its name. Woodland, a tournament ground and an army camp SHALL have buttons of their own.
 
 #### Scenario: A park is moved
 - **WHEN** a park is moved as a whole
 - **THEN** the ponds and buildings in it move together with it
+
+#### Scenario: A camp with its own button
+- **WHEN** an outline is drawn with the button of an army camp
+- **THEN** a camp of this outline appears on the draft
 
 ### Requirement: Editing marshes
 It SHALL be possible to draw a marsh through points, move it as a whole or by a point and remove it.

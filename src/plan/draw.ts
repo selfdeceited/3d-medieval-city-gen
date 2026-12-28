@@ -8,6 +8,7 @@ import { formOf, hallSeed, isPrecinct, Lot } from '../core/halls.ts'
 import { spotOn } from './spans.ts'
 import type { GreenKind } from '../core/city.ts'
 import { add, bounds, centroid, lineDistance, nearestOf, pointInRing, scale, sub, unit, type Pt } from '../core/geom.ts'
+import { campOf, clearOf, tourneyOf } from '../core/grounds.ts'
 import { Rng } from '../core/random.ts'
 import { gradeStreets } from '../core/grade.ts'
 import { flightsOf, USUAL_STAIRS, type Flight } from '../core/stairs.ts'
@@ -16,6 +17,7 @@ import type { Ward } from '../core/wards.ts'
 import type { Citadel } from './citadel.ts'
 import { heartOf, type District } from './districts.ts'
 import type { Fabric } from './fabric.ts'
+import { greenRings } from './greens.ts'
 import { contours } from './field.ts'
 import type { Plan } from './plan.ts'
 import { discOf } from './port.ts'
@@ -66,7 +68,7 @@ function drawCastle(c: Citadel, path: (d: string, attrs: string) => void, thick:
   const wall = f(Math.min(thick, 7)), line = `stroke="#33302b" stroke-width="${wall}" stroke-linejoin="round"`
   c.yards.forEach((r, i) => path(move(r, true), `fill="${i === c.yards.length - 1 ? '#efe2bd' : '#e2d3aa'}" class="yard"`))
   for (const r of c.bastions) path(move(r, true), 'fill="#8a7d6b" class="bastion"')
-  for (const g of c.greens) path(move(g.ring, true), `fill="${g.kind === 'park' ? '#a3bf78' : '#c3cf92'}" stroke="#6f8050" stroke-width="1"`)
+  for (const g of c.greens) path(move(g.ring, true), `fill="${g.kind === 'park' || g.kind === 'wood' ? '#a3bf78' : '#c3cf92'}" stroke="#6f8050" stroke-width="1"`)
   for (const l of c.ways) path(move(l), 'fill="none" stroke="#fffaf0" stroke-width="5" stroke-linejoin="round"')
   path(c.lodges.map(l => move(l.ring, true)).join(''), 'fill="#5a4a63" stroke="#26222b" stroke-width=".8" class="lodge"')
   path(move(c.keep, true), 'fill="#3f3a45" stroke="#26222b" stroke-width="2" class="keep"')
@@ -74,6 +76,37 @@ function drawCastle(c: Citadel, path: (d: string, attrs: string) => void, thick:
   for (const w of c.inner) path(move(w.line), `fill="none" ${line}`)
   path(c.towers.map(t => move(discOf(t, 5.5), true)).join(''), 'fill="#33302b"')
   for (const g of [c.gate, ...c.inner.flatMap(w => w.gate ?? [])]) { const n: Pt = [-g.out[1] * 4.5, g.out[0] * 4.5]; path([add(g.at, n), sub(g.at, n)].map(q => move(discOf(q, 3.4), true)).join(''), 'fill="#8c2f22"') }
+}
+
+/** Camps and tournament grounds from above. Tells where a tree may stand between them. */
+function drawGrounds(p: Plan, path: (d: string, attrs: string) => void, thick: number): (q: Pt, r: number) => boolean {
+  const shut = [...p.ponds.map(o => o.ring), ...p.halls.map(h => h.ring)], free: ((q: Pt, r: number) => boolean)[] = [], round = (at: Pt, r: number) => move(discOf(at, r), true)
+  const box = (at: Pt, turn: number, l: number, w: number) => { const d: Pt = [Math.cos(turn), Math.sin(turn)]; return move([[-l, -w], [l, -w], [l, w], [-l, w]].map(([a, b]): Pt => [at[0] + d[0] * a! - d[1] * b!, at[1] + d[1] * a! + d[0] * b!]), true) }
+  const ways = (l: readonly { pts: Pt[]; width: number }[]) => { for (const w of l) path(move(w.pts), `fill="none" stroke="#fbf6e6" stroke-width="${w.width}" stroke-linecap="round" stroke-linejoin="round"`) }
+  for (const { kind, ring, gate } of greenRings(p)) {
+    if (kind === 'camp') {
+      const c = campOf(ring, gate, shut), few = c.tents
+      ways(c.ways)
+      if (c.chief) path(round(c.chief.at, c.chief.room), 'fill="#fbf6e6"')
+      path(few.map(t => (t.kind === 'bell' ? round(t.at, t.r) : box(t.at, t.turn, 1.9, 1.5))).join(''), 'fill="#fffdf4" stroke="#6b5a40" stroke-width=".6" class="tents"')
+      if (c.chief) path(round(c.chief.at, c.chief.r), 'fill="#8a2d4c" stroke="#26222b" stroke-width="1"')
+      if (c.wall) path(move(c.wall), `fill="none" stroke="#5a4530" stroke-width="${f(Math.max(2.4, thick * 0.42))}" stroke-linejoin="round" class="palisade"`)
+      path(c.towers.map(t => box(t.at, t.turn, 2.4, 2.4)).join(''), 'fill="#5a4530"')
+    }
+    if (kind === 'tourney') {
+      const t = tourneyOf(ring, gate, shut)
+      free.push(clearOf(t))
+      ways(t.ways)
+      if (t.ring) path(round(t.ring.at, t.ring.r), 'fill="#ecdcae" stroke="#6b5a40" stroke-width="1"')
+      if (t.lists) {
+        const { at, dir, long, wide, covered, open } = t.lists, turn = Math.atan2(dir[1], dir[0]), beside = (v: number): Pt => [at[0] - dir[1] * v, at[1] + dir[0] * v]
+        path(box(at, turn, long, wide), 'fill="#ecdcae" stroke="#6b5a40" stroke-width="1.2" class="lists"'); path(box(at, turn, long - 7, 0.4), 'fill="#8a2d4c"')
+        path(box(beside(wide + 1.4 + covered[1] / 2), turn, covered[0], covered[1] / 2) + box(beside(-wide - 1.4 - open[1] / 2), turn, open[0], open[1] / 2), 'fill="#b98a5a" stroke="#26222b" stroke-width="1"')
+      }
+      for (const [k, c] of ['#b0403e', '#3f5f96', '#f4ecd6'].entries()) path(t.tents.filter(o => o.tone % 3 === k).map(o => round(o.at, o.r + 0.4)).join(''), `fill="${c}" stroke="#26222b" stroke-width=".7"`)
+    }
+  }
+  return (q, r) => free.every(o => o(q, r))
 }
 
 export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
@@ -98,7 +131,7 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
   for (const s of p.stages.slice(-1)) path(fill(s), 'fill="#f3ead2" fill-opacity=".85"')
   if (site.rivers.length) path(fill(site.water), 'fill="#9dbac4"')
   for (const d of p.districts) path(fill(d.shape), `fill="${tint(d, p.stages.length)}" stroke="#7c6547" stroke-width="${f(thick * 0.16)}" fill-opacity=".78" data-district="${d.id}"`)
-  const over: Record<GreenKind, string> = { park: '#a3bf78', meadow: '#c3cf92', cemetery: '#a9b77e' }
+  const over: Record<GreenKind, string> = { park: '#a3bf78', meadow: '#c3cf92', cemetery: '#a9b77e', wood: '#86a35e', tourney: '#bccd8d', camp: '#cfc08f' }
   for (const o of p.greens) path(fill(o.shape), `fill="${over[o.kind]}" stroke="#6f8050" stroke-width="${f(thick * 0.14)}" class="green" data-kind="${o.kind}"`)
   if (fabric) {
     path(fabric.fields.map(r => move(r, true)).join(''), 'fill="#d8cf98" stroke="#a89c62" stroke-width="1.4"')
@@ -114,11 +147,14 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
   }
   // Crowns in a park, crosses on a graveyard, a few bushes on a meadow.
   const crowns: string[] = [], crosses: string[] = []
+  const wide = p.greens.reduce((s, o) => s + (o.kind === 'wood' ? areaOf(o.shape) : 0), 0), laid = drawGrounds(p, path, thick)
   for (const { shape, kind } of p.greens) {
-    const b = bounds(shape), step = { park: 13, meadow: 34, cemetery: 11 }[kind]
+    if (kind === 'camp') continue
+    const b = bounds(shape), step = { park: 13, meadow: 34, cemetery: 11, wood: Math.max(9.5, Math.sqrt(wide / 2600)), tourney: 15 }[kind], dense = kind === 'wood'
     for (let y = b.minY + step / 2; y < b.maxY; y += step) for (let x = b.minX + step / 2; x < b.maxX; x += step) {
-      const r = new Rng(p.brief.seed, 27, Math.round(x), Math.round(y)), grave = kind === 'cemetery', q: Pt = grave ? [x, y] : [x + r.range(-0.4, 0.4) * step, y + r.range(-0.4, 0.4) * step], size = grave ? 2.6 : r.range(2.6, 4.6)
-      if (!inShape(q, shape) || edgeDistance(q, shape) < size + 3.4 || (!grave && r.chance(0.3)) || p.ponds.some(o => pointInRing(q, o.ring) || lineDistance(q, o.ring, true) < size)) continue
+      const r = new Rng(p.brief.seed, 27, Math.round(x), Math.round(y)), grave = kind === 'cemetery', q: Pt = grave ? [x, y] : [x + r.range(-0.4, 0.4) * step, y + r.range(-0.4, 0.4) * step], size = grave ? 2.6 : dense ? step * r.range(0.4, 0.62) : r.range(2.6, 4.6)
+      if (kind === 'tourney' && (!laid(q, size) || edgeDistance(q, shape) > 24)) continue
+      if (!inShape(q, shape) || edgeDistance(q, shape) < (dense ? size : size + 3.4) || (!grave && r.chance(dense ? 0.03 : 0.3)) || p.ponds.some(o => pointInRing(q, o.ring) || lineDistance(q, o.ring, true) < size)) continue
       if (grave) crosses.push(`M${f(q[0])} ${f(-q[1] - 2.8)}v5.6M${f(q[0] - 1.7)} ${f(-q[1] - 1)}h3.4`)
       else crowns.push(`M${f(q[0] - size)} ${f(-q[1])}a${f(size)} ${f(size)} 0 1 0 ${f(2 * size)} 0a${f(size)} ${f(size)} 0 1 0 ${f(-2 * size)} 0`)
     }

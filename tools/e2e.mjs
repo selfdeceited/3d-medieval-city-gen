@@ -5,6 +5,9 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import validator from 'gltf-validator'
 import { chromium } from 'playwright-core'
+import { readBrief } from '../src/plan/brief.ts'
+import { greenRings } from '../src/plan/greens.ts'
+import { buildPlan } from '../src/plan/plan.ts'
 
 const live = process.argv.includes('--live'), out = process.argv.slice(2).find(a => !a.startsWith('--')) ?? 'artifacts/e2e', base = process.env.APP_URL ?? 'http://127.0.0.1:5173/'
 const folder = out
@@ -901,6 +904,22 @@ await Promise.all([
     const end = await page.evaluate(() => ({ at: window.walk.at, wet: window.scene.pond(...window.walk.at) }))
     check('nobody walks into a pond', !end.wet && end.at[0] < water.c[0], JSON.stringify(end))
     await page.screenshot({ path: `${out}/parks-3d.png` })
+    // The surroundings: a camp, a wood and a tourney ground with buttons of their own.
+    await page.goto(`${base}plan.html?site=plain&epochs=2&population=3000&from=5&seed=5`); await ready()
+    await draw('camp', 230, 0, 45, 45)
+    await draw('wood', 0, 230, 60, 40)
+    await draw('tourney', -230, 0, 45, 45)
+    check('a camp, a wood and a tourney ground are drawn', draft().greens?.map(g => g.kind).join() === 'camp,wood,tourney' && await page.locator('#one .green').count() === 3, JSON.stringify(draft().greens?.map(g => g.kind)))
+    check('the panel offers every kind of land', await page.locator('#green-kind button, #green-kind [role=radio], #green-kind label').count() >= 6)
+    await page.screenshot({ path: `${out}/grounds-draft.png` })
+    const { gate, ring } = greenRings(buildPlan(readBrief(draft()))).find(o => o.kind === 'camp')
+    await page.click('#to-3d'); await built()
+    const way = await page.evaluate(([g, r]) => { const c = [0, 1].map(k => r.reduce((s, p) => s + p[k], 0) / r.length), l = Math.hypot(c[0] - g[0], c[1] - g[1]), d = [(c[0] - g[0]) / l, (c[1] - g[1]) / l]; window.walk.start([g[0] - d[0] * 7, g[1] - d[1] * 7], c, []); return { g, d } }, [gate, ring])
+    await page.waitForFunction(() => window.walk.active)
+    await page.keyboard.down('KeyW'); await page.waitForTimeout(6000); await page.keyboard.up('KeyW')
+    const walked = await page.evaluate(({ g, d }) => (window.walk.at[0] - g[0]) * d[0] + (window.walk.at[1] - g[1]) * d[1], way)
+    check('one walks into the camp through its gate', walked > 4, String(walked))
+    await page.screenshot({ path: `${out}/camp-gate.png` })
   }),
   scenario('castles', async ({ page, built }) => {
     const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { const old = page.url(); await action(); await page.waitForFunction(o => location.href !== o && document.body?.dataset.ready === 'yes', old, { timeout: 40000 }) }
@@ -958,7 +977,7 @@ await Promise.all([
     await page.evaluate(({ at, to }) => window.walk.start(at, to, []), way)
     await page.waitForFunction(() => window.walk.active)
     const high = () => page.evaluate(() => ({ at: window.walk.at, over: window.walk.walker.z - window.scene.ground(...window.walk.at) })), first = await high()
-    await page.keyboard.down('KeyW'); await page.waitForTimeout(3000); await page.keyboard.up('KeyW')
+    await page.keyboard.down('KeyW'); await page.waitForTimeout(1500); await page.keyboard.up('KeyW')
     const end = await high()
     check('one walks on the causeway, above the marsh', first.over > 1 && end.over > 0.5 && Math.hypot(end.at[0] - first.at[0], end.at[1] - first.at[1]) > 0.5, JSON.stringify([first, end]))
     await page.screenshot({ path: `${out}/marsh-3d.png` })

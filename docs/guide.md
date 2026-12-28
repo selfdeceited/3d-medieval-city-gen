@@ -122,6 +122,16 @@ Use the “Square” and “Building” buttons in a draft or the `squares` and 
 
 Use the “Park” and “Pond” buttons in a draft or the `greens` and `ponds` lists in the conditions. A park can be turned into a meadow or a graveyard and named. Houses and streets go around them, a park moves together with its ponds, and the water in a pond stays at its own height, even on a hill.
 
+### Woods, tournament grounds and army camps
+
+Use the “Woodland”, “Tourney ground” and “Army camp” buttons in the group “Nature” of a draft, or the same kinds in the `greens` list in the conditions. Each is drawn through several points, and the panel can turn one into another.
+
+- A wood is thick with trees and has an uneven edge and glades. Roads go through it.
+- A tournament ground gets lists with stands, a ring for fights on foot, targets and the tents of the knights. The lists need at least 60 by 45 m.
+- An army camp gets rows of tents, the commander's tent, wagons and horses. A larger one also has a palisade with a gate and watchtowers.
+
+A road comes to the camp and to the tournament ground by itself. If a road or a wall cuts one of them in two, the larger part stays.
+
 ### Large castles
 
 Use the “Large castle” button in a draft or the `castles` list in the conditions. Draw the outer wall through several points: yards, inner walls with gates, the keep, stables, stores, a chapel and a way through them come by themselves. The panel sets the name, the number of yards and bastions instead of towers. A city can have four castles. The castle that the city chose itself gets its own outline with one button. A moat is dug only around the main castle.

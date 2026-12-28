@@ -1,15 +1,17 @@
 import type { Building, City } from '../core/city.ts'
 import { add, bounds, dist, lerp, outward, scale, signedArea, sub, unit, type Pt, type Ring } from '../core/geom.ts'
 import type { Barriers, Door } from '../core/foundry.ts'
+import { campIn } from '../core/grounds.ts'
 import { Lot } from '../core/halls.ts'
 import { MeshSink } from '../core/mesh.ts'
 import { isLandmark } from '../core/trades.ts'
-import { common, cut, join, swell, type Shape } from '../plan/poly.ts'
+import { band, common, cut, join, swell, type Shape } from '../plan/poly.ts'
 import { drawHall } from './buildings/halls.ts'
 import { doorEdge, doorOf, type HouseFact } from './buildings/house.ts'
 import { buildBuildings } from './buildings/index.ts'
 import { tidy } from './buildings/plan.ts'
 import { gatePlan } from './environment/gate.ts'
+import { buildCamps } from './environment/camps.ts'
 import { buildMills } from './environment/mills.ts'
 import { buildPort } from './environment/port.ts'
 import { buildWalls } from './environment/walls.ts'
@@ -63,6 +65,9 @@ export function barriersOf(city: City, { ground, options, edits, kinds }: Built,
   buildWalls(city, ground, options, works)
   buildMills(city, ground, options, works)
   buildPort(city, ground, options, works)
+  buildCamps(city, ground, options, works)
+  // The logs of a palisade are thinner than anything a cut keeps.
+  city.greens.forEach((r, i) => { const wall = near(r) && campIn(city, i)?.wall; if (wall) solids.push(common(band(wall, 0.8), [grown(frame)])) })
   // A gatehouse or a tower may stand in a neighbouring cell of the map, so the cut is limited by place, not by cell.
   solids.push(common(sectionOf(base(works).filter(p => touches(p.positions, box)), (x, y) => ground.height(x, y), CUT), [grown(frame)]))
   const whole = tidied(join(...solids), GAP, 1.5)

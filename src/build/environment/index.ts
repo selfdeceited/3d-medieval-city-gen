@@ -4,6 +4,7 @@ import { MeshSink } from '../../core/mesh.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import type { TreeBatch } from '../result.ts'
 import { buildBridges } from './bridges.ts'
+import { buildCamps } from './camps.ts'
 import { buildCauseways } from './causeways.ts'
 import { buildFences } from './fences.ts'
 import { buildMills } from './mills.ts'
@@ -20,7 +21,7 @@ import { buildWalls } from './walls.ts'
 import { buildWonders } from './wonders.ts'
 
 /** Parts of a city as a program that opens its model lists them. */
-export type PartGroup = 'landmarks' | 'fortifications' | 'fences' | 'bridges' | 'waterfront' | 'mills' | 'quarries' | 'streets' | 'props' | 'wonders'
+export type PartGroup = 'landmarks' | 'fortifications' | 'fences' | 'bridges' | 'waterfront' | 'mills' | 'quarries' | 'streets' | 'props' | 'camps' | 'wonders'
 
 export function buildEnvironment(city: City, ground: Ground, options: StyleOptions, to: MeshSink | ((group: PartGroup) => MeshSink)): TreeBatch[] {
   const obstacles = obstaclesOf(city), sink = to instanceof MeshSink ? () => to : to
@@ -32,6 +33,7 @@ export function buildEnvironment(city: City, ground: Ground, options: StyleOptio
   buildQuays(city, ground, options, sink('waterfront'))
   buildMoles(city, ground, options, sink('waterfront'))
   buildPort(city, ground, options, sink('waterfront'))
+  buildCamps(city, ground, options, sink('camps'))
   buildMills(city, ground, options, sink('mills'))
   buildQuarries(city, ground, options, sink('quarries'))
   buildPiers(city, ground, options, sink('waterfront'))

@@ -1,5 +1,6 @@
 import { groundsOf, type City } from '../../core/city.ts'
-import { bounds, closer, inWater, pointInRing, segmentDistance, SegmentIndex, type Pt, type Ring } from '../../core/geom.ts'
+import { campIn, listsBox, roundOf, tourneyIn } from '../../core/grounds.ts'
+import { bounds, closer, dist, inWater, pointInRing, segmentDistance, SegmentIndex, type Pt, type Ring } from '../../core/geom.ts'
 
 const GRID = 32, WIDEST = 6
 
@@ -67,6 +68,16 @@ export class Obstacles {
     for (const r of groundsOf(city.given)) line([...r, r[0]!], 0.5)
     for (const c of city.given?.chains ?? []) line(c.line, 2)
     for (const s of [...city.squares, ...city.prisms]) line([...s, s[0]!], 0)
+    // Tents, palisades and lists. Trees and things go around them.
+    city.greens.forEach((_, i) => {
+      const c = campIn(city, i), t = tourneyIn(city, i), spot = (at: Pt, r: number) => line([at, [at[0] + 0.05, at[1]]], r)
+      for (const o of [...(c?.tents ?? []), ...(t?.tents ?? [])]) spot(o.at, o.kind === 'bell' ? o.r + 0.2 : 1.9)
+      if (c?.chief) spot(c.chief.at, c.chief.r + 0.4)
+      if (c?.wall) line(c.wall, 0.4)
+      for (const o of c?.towers ?? []) spot(o.at, 1.7)
+      if (t?.ring) line([...roundOf(t.ring.at, t.ring.r, 16), [t.ring.at[0] + t.ring.r, t.ring.at[1]]], 0.3)
+      if (t?.lists) { const r = listsBox(t.lists, 0.5), long = Math.max(dist(r[0]!, r[1]!), 1), wide = dist(r[1]!, r[2]!), at = (u: number): Pt => [(r[0]![0] + r[3]![0]) / 2 + ((r[1]![0] - r[0]![0]) * u) / long, (r[0]![1] + r[3]![1]) / 2 + ((r[1]![1] - r[0]![1]) * u) / long]; for (let u = 4; u < long; u += 8) { const a = at(u - 4), b = at(Math.min(long, u + 4)), n: Pt = [((r[3]![0] - r[0]![0]) / wide), ((r[3]![1] - r[0]![1]) / wide)]; for (let v = -wide / 2 + 2; v < wide / 2; v += 4) line([[a[0] + n[0] * v, a[1] + n[1] * v], [b[0] + n[0] * v, b[1] + n[1] * v]], 2) } }
+    })
     city.water.forEach((r, k) => closed(r, (a, b) => this.water.add(a, b, k)))
     this.halves = city.rivers.map(r => r.width / 2)
     this.widest = Math.max(0, ...this.halves)

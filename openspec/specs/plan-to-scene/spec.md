@@ -241,3 +241,14 @@ An arena SHALL have rows of seats around sand and two open passages. When it is 
 #### Scenario: Walk into an arena
 - **WHEN** a person walks through the gate of an arena
 - **THEN** they come out onto the sand, and the seats stop them on both sides
+
+### Requirement: Woods, camps and tournament grounds in 3D
+Woodland SHALL be thick with trees and have an uneven edge. An army camp SHALL have rows of tents, a commander's tent and, when it is large enough, a palisade with a gate and watchtowers. A tournament ground SHALL have lists with stands when they fit, and pavilions. Tents MUST NOT stand on each other, on the lists or outside the outline, and no trees SHALL grow in a camp. The gate of a palisade SHALL be open to a walker and in the walls of a virtual table.
+
+#### Scenario: A large army camp
+- **WHEN** a camp of 170 by 150 metres is opened in 3D
+- **THEN** it has a palisade with one gate, watchtowers and rows of tents, and one can walk in through the gate
+
+#### Scenario: A small camp
+- **WHEN** a camp is only 36 metres wide
+- **THEN** there are a few tents without a palisade

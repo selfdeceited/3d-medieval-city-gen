@@ -7,8 +7,10 @@ import type { HallShape } from './halls.ts'
 import type { LandPatch } from './site.ts'
 import type { Ward } from './wards.ts'
 
-export const GREENS = [['park', tr('Park')], ['meadow', tr('Meadow')], ['cemetery', tr('Graveyard')]] as const
+export const GREENS = [['park', tr('Park')], ['meadow', tr('Meadow')], ['cemetery', tr('Graveyard')], ['wood', tr('Woodland')], ['tourney', tr('Tourney ground')], ['camp', tr('Army camp')]] as const
 export type GreenKind = (typeof GREENS)[number][0]
+/** Laid out from a gate, so a road has to come to them. */
+export const GATED: ReadonlySet<GreenKind> = new Set(['tourney', 'camp'])
 
 export interface Line { pts: readonly Pt[]; width: number; /** A side lane too narrow for carts. */ foot?: boolean; /** Water dug through the town, with steep banks. */ canal?: boolean }
 
@@ -70,7 +72,7 @@ export interface Given {
   /** Those without a model of their own, which the scene draws itself. */
   built?: HallShape[]
   /** What each of the `greens` of the map is. */
-  greens?: { kind: GreenKind; name: string }[]
+  greens?: { kind: GreenKind; name: string; /** Where one comes in from the road. */ gate?: Pt }[]
   /** Still water at a height of its own, not the sea's. */
   ponds?: Ring[]
   /** Wet land with reeds. */

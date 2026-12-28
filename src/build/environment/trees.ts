@@ -1,5 +1,6 @@
 import type { City } from '../../core/city.ts'
-import { bounds, dist, lerp, lineDistance, pointInRing, sub, unit, type Pt } from '../../core/geom.ts'
+import { bounds, dist, lerp, lineDistance, pointInRing, signedArea, sub, unit, type Pt } from '../../core/geom.ts'
+import { clearOf, tourneyIn } from '../../core/grounds.ts'
 import type { Ground } from '../../core/ground.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import { noise2, Rng } from '../../core/random.ts'
@@ -12,6 +13,8 @@ import { yardsOf } from './yards.ts'
 const LIMIT = 9000, CHUNK = 960, KINDS: readonly TreeKind[] = ['broadleaf', 'conifer', 'bush', 'palm', 'cypress', 'bare', 'giant', 'birch', 'cherry', 'bamboo', 'reed']
 /** Patches of reed. They have a number of their own, so that a marsh does not take the trees from the parks. */
 const REEDS = 6000
+/** Trees of the woods with an outline: the same goes for them. */
+const WOODS = 5200
 
 /** Round place that something else has already taken. */
 export interface Post { at: Pt; r: number }
@@ -52,13 +55,29 @@ export function plantTrees(city: City, ground: Ground, o: StyleOptions, obstacle
   // Fruit trees of the monasteries: a number of their own, on places that nothing else takes.
   for (const h of city.given?.built ?? []) if (h.form === 'abbey') { const a = abbeyOf(h.ring, h.seed), r = new Rng(o.seed, 86, h.seed); for (const t of a.trees) { const at = a.lot.p(...t), size = r.range(3.6, 5); if (ground.contains(...at)) town.push({ kind: local('broadleaf', at, o.environment, o.seed), at, size }) } }
 
+  // Closed woods, in a number of their own. The larger they are in all, the wider their trees stand and spread.
+  const woods: Tree[] = [], wide = parks.reduce((s, g, i) => s + (greenKind(city, i) === 'wood' ? Math.abs(signedArea(g)) : 0), 0), apart = Math.max(7.4 / Math.sqrt(density), Math.sqrt(wide / WOODS) * 1.02)
   parks.forEach((ring, i) => {
-    const r = new Rng(o.seed, 72, i), what = greenKind(city, i), b = bounds([ring]), step = 8.5 / Math.sqrt(density)
+    if (greenKind(city, i) !== 'wood') return
+    const r = new Rng(o.seed, 72, i), b = bounds([ring])
+    for (let x = b.minX; x < b.maxX; x += apart) for (let y = b.minY; y < b.maxY; y += apart) {
+      const p: Pt = [x + r.range(0, apart * 0.8), y + r.range(0, apart * 0.8)], rim = pointInRing(p, ring) ? lineDistance(p, ring, true) : -1, keep = r.next(), size = Math.min(12, r.range(0.86, 1.22) * Math.max(7.6, Math.min(apart, 10))), low = r.next(), pine = noise2(p[0] / 120, p[1] / 120, o.seed + 9), kind = leafy(r, pine > 0.55 ? 0.7 : 0.1)
+      // A ragged edge with bushes, and here and there a glade.
+      if (rim < 1.5 || keep > (rim < 7 ? 0.7 : noise2(p[0] / 34, p[1] / 34, o.seed + 12) > 0.83 ? 0.12 : 0.97)) continue
+      if (rim < 7 && low < 0.4) plant(woods, 'bush', p, size * 0.32); else plant(woods, kind, p, rim < 7 ? size * 0.8 : size)
+    }
+  })
+
+  parks.forEach((ring, i) => {
+    const what = greenKind(city, i), field = what === 'tourney' ? tourneyIn(city, i) : null, open = field && clearOf(field)
+    if (what === 'wood' || what === 'camp') return
+    const r = new Rng(o.seed, 72, i), b = bounds([ring]), step = 8.5 / Math.sqrt(density)
     for (let x = b.minX; x < b.maxX; x += step) for (let y = b.minY; y < b.maxY; y += step) {
       const p: Pt = [x + r.range(0, step), y + r.range(0, step)], rim = pointInRing(p, ring) ? lineDistance(p, ring, true) : -1, keep = r.next(), size = r.range(5.5, 9), kind = r.chance(0.2) ? 'bush' as const : leafy(r, 0.08)
       // Denser along the edge, with a lawn in the middle.
       const wood = noise2(x / 40, y / 40, o.seed)
-      if (rim > 2 && keep < (what === 'cemetery' ? (rim < 9 ? 0.55 : 0.06) : what === 'meadow' ? (rim < 10 ? 0.12 : wood > 0.7 ? 0.3 : 0.012) : rim < 16 ? 0.85 : wood > 0.52 ? 0.6 : 0.1)) plant(town, kind, p, kind === 'bush' ? size * 0.35 : size)
+      if (open && (wood < 0.5 || !open(p, size * 0.5))) continue
+      if (rim > 2 && keep < (what === 'tourney' ? (rim < 14 ? 0.42 : wood > 0.68 ? 0.75 : 0) : what === 'cemetery' ? (rim < 9 ? 0.55 : 0.06) : what === 'meadow' ? (rim < 10 ? 0.12 : wood > 0.7 ? 0.3 : 0.012) : rim < 16 ? 0.85 : wood > 0.52 ? 0.6 : 0.1)) plant(town, kind, p, kind === 'bush' ? size * 0.35 : size)
     }
   })
 
@@ -103,7 +122,7 @@ export function plantTrees(city: City, ground: Ground, o: StyleOptions, obstacle
   const reeds = reedsOf(city, ground, obstacles, o.seed, density)
   const pick = new Rng(o.seed, 78), room = LIMIT - town.length, thin = country.length > room ? country.filter(() => pick.next() < (room / country.length) * 0.98).slice(0, Math.max(0, room)) : country
   const batches = new Map<string, { kind: TreeKind; data: number[] }>(), look = new Rng(o.seed, 79)
-  for (const { kind, at, size } of [...[...town, ...thin].slice(0, LIMIT), ...reeds]) {
+  for (const { kind, at, size } of [...[...town, ...thin].slice(0, LIMIT), ...woods.slice(0, WOODS * 1.2), ...reeds]) {
     const key = `${KINDS.indexOf(kind)}|${Math.floor(at[0] / CHUNK)}|${Math.floor(at[1] / CHUNK)}`
     let b = batches.get(key)
     if (!b) batches.set(key, (b = { kind, data: [] }))

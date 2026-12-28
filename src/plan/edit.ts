@@ -71,6 +71,8 @@ export type Edit =
   /** The town itself, on the same land. */
   | { do: 'town'; to: { population?: number; epochs?: number; walls?: Walls; moats?: Moats; outskirts?: Outskirts; arms?: Partial<Arms>; core?: Brief['core']; density?: number; houses?: number; lanes?: number; /** Metres between bridges over canals. */ spans?: number } }
 
+/** Size of a green that is put on a point, metres. */
+const ROOM: Record<GreenKind, readonly [number, number]> = { park: [80, 110], meadow: [80, 110], cemetery: [80, 110], wood: [170, 230], tourney: [130, 170], camp: [110, 130] }
 /** An edit that makes no sense or leaves something without a place. */
 export class EditError extends Error {}
 
@@ -523,10 +525,10 @@ function change(p: Plan, e: Edit, b: Brief): unknown {
   if (what === 'green' || what === 'pond' || (e.do === 'add' && (e.kind === 'green' || e.kind === 'pond'))) {
     const green = what === 'green' || (e.do === 'add' && e.kind === 'green'), greens = (b.greens ?? []).map(o => ({ ...o })), ponds = (b.ponds ?? []).map(r => [...r]), halls = (b.halls ?? []).map(h => ({ ...h }))
     if (e.do === 'add') {
-      limit(green ? greens.length : ponds.length, green ? MOST.greens : MOST.ponds, green ? tr('parks, meadows and graveyards##no more than') : tr('ponds##no more than'))
+      limit(green ? greens.length : ponds.length, green ? MOST.greens : MOST.ponds, green ? tr('parks, woods and other greens##no more than') : tr('ponds##no more than'))
       if (e.line && e.line.length < 3) throw new EditError(`${green ? 'Greenery' : 'A pond'} needs at least three points: line.`)
       if (!e.line && !e.at) throw new EditError(`${green ? 'Greenery' : 'A pond'} needs an outline line or a place at.`)
-      const line = e.line ? simplify(e.line, 0.5, true) : soften(rectOf(e.at!, 0, green ? [80, 110] : [30, 42]), 1, true).map((q): Pt => [Math.round(q[0]), Math.round(q[1])])
+      const line = e.line ? simplify(e.line, 0.5, true) : soften(rectOf(e.at!, 0, green ? ROOM[e.green?.kind ?? 'park'] : [30, 42]), 1, true).map((q): Pt => [Math.round(q[0]), Math.round(q[1])])
       return green ? { ...b, greens: [...greens, { line, kind: e.green?.kind ?? 'park', ...(e.green?.name ? { name: e.green.name } : {}) }] } : { ...b, ponds: [...ponds, line] }
     }
     const old = (green ? greens[i]?.line : ponds[i]) ?? lost()

@@ -9,6 +9,7 @@ import { barracksOf } from '../../core/barracks.ts'
 import { leperOf } from '../../core/leper.ts'
 import { freeEnds } from '../../core/streets.ts'
 import { Pit, quarryRing } from '../../core/quarry.ts'
+import { campIn, tourneyIn } from '../../core/grounds.ts'
 import { AISLE, greenKind, rowsOf } from './graveyard.ts'
 import { rockOf } from './quarries.ts'
 import { obstaclesOf } from './obstacles.ts'
@@ -290,7 +291,33 @@ function greens(ctx: Ctx, city: City, lush: Rgb, earth: Rgb, road: Rgb): void {
   soften(ctx, mix(lush, earth, 0.5), [[5, 0.35], [2.4, 0.5]])
   const { ponds } = obstaclesOf(city)
   for (const [i, g] of city.greens.entries()) {
-    const kind = greenKind(city, i)
+    const kind = greenKind(city, i), worn = mix(road, earth, 0.45)
+    if (kind === 'wood') {
+      ctx.save()
+      trace(ctx, [g]); ctx.clip()
+      ctx.fillStyle = css(mix(mix(lush, [70, 78, 46], 0.62), earth, 0.12)); ctx.fill()
+      soften(ctx, lush, [[9, 0.3], [5, 0.35]])
+      ctx.restore()
+    }
+    const camp = campIn(city, i), field = tourneyIn(city, i)
+    if (camp) {
+      // Grass is left only under the palisade.
+      ctx.save()
+      trace(ctx, [g]); ctx.clip()
+      const tents = camp.tents.map(t => ({ at: t.at, radius: t.r + 1.9 })), patches = camp.wall ? [{ at: centroid(g), radius: 0 }] : []
+      if (patches.length) { ctx.fillStyle = css(mix(lush, worn, 0.72)); ctx.fill() }
+      for (const [k, a] of [[1.5, 0.14], [1.15, 0.22], [0.85, 0.3]] as const) { dots(ctx, tents, k); ctx.fillStyle = css(worn, a); ctx.fill() }
+      if (camp.chief) for (const [k, a] of [[1.05, 0.3], [0.9, 0.55]] as const) { dots(ctx, [{ at: camp.chief.at, radius: camp.chief.room }], k); ctx.fillStyle = css(worn, a); ctx.fill() }
+      ctx.restore()
+      for (const w of camp.ways) { trace(ctx, [w.pts], false); soften(ctx, worn, [[w.width + 2, 0.3], [w.width, 0.7]]) }
+    }
+    if (field) {
+      const tents = field.tents.map(t => ({ at: t.at, radius: t.r + 1.4 })), sand = mix(road, [214, 194, 148], 0.6)
+      for (const [k, a] of [[1.3, 0.16], [1, 0.26]] as const) { dots(ctx, tents, k); ctx.fillStyle = css(worn, a); ctx.fill() }
+      for (const w of field.ways) { trace(ctx, [w.pts], false); soften(ctx, worn, [[w.width + 1.8, 0.2], [w.width, 0.45]]) }
+      if (field.ring) for (const [k, a] of [[1.06, 0.3], [0.97, 0.85]] as const) { dots(ctx, [{ at: field.ring.at, radius: field.ring.r }], k); ctx.fillStyle = css(sand, a); ctx.fill() }
+      if (field.lists) { const { at, dir: [x, y], long, wide } = field.lists, box = (u: number, v: number): Pt[] => [[-u, -v], [u, -v], [u, v], [-u, v]].map(([a, b]): Pt => [at[0] + x * a! - y * b!, at[1] + y * a! + x * b!]); trace(ctx, [box(long + 1.4, wide + 1.2)]); ctx.fillStyle = css(sand, 0.4); ctx.fill(); trace(ctx, [box(long - 0.2, wide - 0.2)]); ctx.fillStyle = css(sand, 0.92); ctx.fill(); trace(ctx, [box(long - 3, wide * 0.42)]); soften(ctx, shade(sand, 0.82), [[2.6, 0.22], [1.2, 0.25]]) }
+    }
     if (kind === 'cemetery') {
       const { at, box: [u0, u1, v0, v1] } = rowsOf(g)
       ctx.save()

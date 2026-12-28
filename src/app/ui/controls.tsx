@@ -100,12 +100,12 @@ interface PickProps { label: string; id: string; value: string; onPick: (v: stri
 const HIDDEN = 'peer pointer-events-none absolute opacity-0', PICKED = 'peer-checked:bg-accent peer-checked:text-on-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-chalk'
 
 /** A choice of two or three, all of them in sight. Radio buttons, so that the arrows of the keyboard work by themselves. */
-export function Segments({ label, id, value, items, onPick }: PickProps & { items: readonly Segment[] }) {
+export function Segments({ label, id, value, items, onPick }: PickProps & { /** More than five stand in rows of three. */ items: readonly Segment[] }) {
   const name = useId(), { shown, give } = useHeld(value, onPick)
   return (
     <fieldset id={id} className="min-w-0">
       <legend className="mb-1.25 text-muted">{label}</legend>
-      <div className="grid auto-cols-fr grid-flow-col gap-0.75 rounded-lg border border-line bg-well p-0.75">
+      <div className={cx('grid gap-0.75 rounded-lg border border-line bg-well p-0.75', items.length > 5 ? 'grid-cols-3' : 'auto-cols-fr grid-flow-col')}>
         {items.map(([v, word, sign, title = word]) => (
           <label key={v} title={title} className="relative cursor-pointer">
             <input type="radio" name={name} value={v} checked={v === shown} aria-label={title} onChange={() => give(v)} className={HIDDEN} />

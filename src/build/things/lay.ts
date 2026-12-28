@@ -12,6 +12,7 @@ import { doorOf, entrance } from '../buildings/house.ts'
 import { roomBefore } from '../buildings/stoop.ts'
 import { tidy } from '../buildings/plan.ts'
 import { Frame } from '../environment/frame.ts'
+import { campIn, tourneyIn, type Item } from '../../core/grounds.ts'
 import { AISLE, greenKind, rowsOf } from '../environment/graveyard.ts'
 import { obstaclesOf, type Obstacles } from '../environment/obstacles.ts'
 import { topOf } from '../environment/quays.ts'
@@ -444,13 +445,20 @@ export class ThingLayer {
   private meadow(ring: Ring, id: number): Candidate[] {
     const c = centroid(ring), corner = new Corner(o => pointInRing(o.at, ring) && this.land(o), this.seed, id, 206), size = Math.min(6, ring.reduce((s, p) => s + dist(p, c), 0) / ring.length / 16)
     const any = (r: Rng): Spot => ({ at: lerp(c, r.pick(ring), r.range(0, 0.85)), turn: r.range(0, 6.28) })
-    for (const [k, n] of [['haystack', 1.2], ['sheaves', 0.5], ['hives', 0.3], ['cart', 0.2], ['trough', 0.2], ['logs', 0.15]] as const) corner.add(k, n * size, any)
+    for (const [k, n] of greenKind(this.city, id) === 'wood' ? [['logs', 0.6], ['woodpile', 0.4]] as const : [['haystack', 1.2], ['sheaves', 0.5], ['hives', 0.3], ['cart', 0.2], ['trough', 0.2], ['logs', 0.15]] as const) corner.add(k, n * size, any)
     return corner.items
+  }
+
+  /** What the plan of a camp or a tournament ground names, each in its place. */
+  private pitched(items: readonly Item[], id: number): Candidate[] {
+    const r = new Rng(this.seed, id, 208)
+    return items.map(({ kind, at, turn }): Candidate => ({ kind, x: round(at[0]), y: round(at[1]), turn: round(turn), v: r.int(0, 999), need: r.range(0.05, 0.75) })).filter(c => circlesOf(c).every(this.land))
   }
 
   private park(ring: Ring, id: number): Candidate[] {
     const kind = greenKind(this.city, id)
-    if (kind !== 'park') return kind === 'meadow' ? this.meadow(ring, id) : this.graveyard(ring, id)
+    if (kind === 'camp' || kind === 'tourney') return this.pitched((campIn(this.city, id) ?? tourneyIn(this.city, id))!.items, id)
+    if (kind !== 'park') return kind === 'meadow' || kind === 'wood' ? this.meadow(ring, id) : this.graveyard(ring, id)
     const c = centroid(ring), corner = new Corner(o => pointInRing(o.at, ring) && this.land(o), this.seed, id, 206), size = Math.min(4, ring.reduce((s, p) => s + dist(p, c), 0) / ring.length / 14)
     const any = (r: Rng): Spot => { const k = r.int(0, ring.length - 1), at = lerp(c, lerp(ring[k]!, ring[(k + 1) % ring.length]!, r.next()), r.range(0.2, 0.9)); return { at, turn: angle(sub(c, at)) } }
     for (const [k, n] of [['bench', 2], ['tub', 1], ['lamp', 1], ['hives', 0.4], ['target', 0.3], ['board', 0.2]] as const) corner.add(k, n * size, any)

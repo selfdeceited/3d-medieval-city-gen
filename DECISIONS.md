@@ -716,6 +716,15 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 529. **Arenas and domed temples do not appear by themselves.** Few medieval towns had them, so they come only by hand, by name or from the chat. A building that is already called “Amphitheatre” in a draft and is at least 30 m wide now becomes an arena.
 530. **A building can be 300 m long.** The Dragonpit of King's Landing measures about 230 × 190 m on its map.
 531. **The domed temple has seven towers.** So does the Great Sept on the map, and an odd number leaves the middle of the front free for the porch.
+532. **Woods, tournament grounds and camps are kinds of greenery.** Drawing, moving, names, the chat and MCP already work for greenery, so a separate list would only repeat them.
+533. **The layout of a camp is counted once, from its outline and its gate.** The scene, the ground, the things, the obstacles and the plan all take the same tents and ways. The gate is written into the map file, everything else is counted again.
+534. **A camp is not divided.** Where a road or a wall crosses it, only the largest piece stays: half a camp without a gate looks like a mistake.
+535. **A gate keeps away from corners.** The nearest place to the market wins, but a corner costs metres, so the palisade is straight on both sides of the gate.
+536. **Woods have trees of their own number, up to 5,200.** Otherwise a large wood would take the trees away from the gardens and yards of the town. A camp has at most 420 tents, and in a larger one they stand further apart.
+537. **Camp and stands are never purple on black.** The arms of a town can have two dark colours, so tents and stands take one dark and one light colour from them.
+538. **The walls for Foundry take a palisade from its line, not from its model.** Its logs are 30 cm thick, and the cut through the models drops everything thinner than 40 cm as planks.
+539. **More than five choices with icons stand in rows of three.** Six kinds of land did not fit into one row of the panel, and their words ran over each other.
+540. **A place on the plan has the icon of its kind of land.** A tree on an army camp said nothing.
 
 ## Measurements of the base version
 

@@ -1,3 +1,4 @@
+import { GATED } from '../core/city.ts'
 import type { Suburb } from './villages.ts'
 import { isPrecinct } from '../core/halls.ts'
 import { towersAlong } from './towers.ts'
@@ -242,8 +243,8 @@ function besideStreets(town: Shape, roads: readonly Road[], firm: Shape): Shape 
   return pieces(common(grow(grow(join(town, common(join(...strips), grow(town, 36))), 0.6), -0.6), firm)).map(p => p[0]!).filter(r => areaOf(common([r], town)) > 1)
 }
 /** Main streets end with the town or in front of its gate, unless another road goes on from there, they leave the map or lead to a suburb or a village of the brief. */
-function trim({ grid: g, bank }: Site, roads: readonly Road[], town: Shape, walls: boolean, { suburbs = [], villages = [] }: Brief): void {
-  const land = suburbs.map(o => o.line), homes = (p: Pt) => land.some(l => pointInRing(p, l)) || villages.some(o => dist(o.at, p) < 60)
+function trim({ grid: g, bank }: Site, roads: readonly Road[], town: Shape, walls: boolean, { suburbs = [], villages = [], greens = [] }: Brief): void {
+  const land = [...suburbs, ...greens.filter(o => GATED.has(o.kind))].map(o => o.line), homes = (p: Pt) => land.some(l => pointInRing(p, l)) || villages.some(o => dist(o.at, p) < 60)
   const out: Pt[] = []
   for (const r of roads) {
     if (r.kind !== 'avenue') continue
