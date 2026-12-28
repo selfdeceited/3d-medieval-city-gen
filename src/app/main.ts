@@ -20,11 +20,11 @@ import { OwnModels } from './ownModels.ts'
 import { Photo } from './photo.ts'
 import { packScene } from './foundry.ts'
 import { Table } from './table.ts'
-import { chat } from './chat.ts'
+import { mountChat } from './chat/Chat.tsx'
 import { Handwork } from './handwork.ts'
 import { Marks } from './marks.ts'
 import { savedTown, saveTown } from './link.ts'
-import { isSource } from './sources.ts'
+import { isSource } from './chat/sources.ts'
 import { dressed, placed, type TownLook } from '../core/look.ts'
 import { restyle } from '../core/restyle.ts'
 import { Remote } from './remote.ts'
@@ -450,13 +450,14 @@ let toldTimer = 0
 function say(text: string): void { told.textContent = text; told.hidden = false; clearTimeout(toldTimer); toldTimer = window.setTimeout(() => { told.hidden = true }, 6000) }
 /** Pencil over the city. On foot the walk stands still meanwhile. */
 const marks = new Marks({
-  hint: 'Рисуйте левой кнопкой. Вид двигают правая кнопка и колесо', surface: $('#view'), place: p => scene.project(p), pick: (x, y) => { const h = scene.pick(x, y); return h && [...h.at, h.z] },
+  hint: 'Рисуйте левой кнопкой. Вид двигают правая кнопка и колесо', place: p => scene.project(p), pick: (x, y) => { const h = scene.pick(x, y); return h && [...h.at, h.z] },
   changed: on => {
     document.body.classList.toggle('marking', on)
     if (on) { stopPlacing(); if (document.pointerLockElement) document.exitPointerLock() }
     if (walk.active) walk.paused = on
   },
 })
+marks.over($('#view'))
 const pencil = $<HTMLButtonElement>('#mark')
 pencil.onclick = () => marks.toggle()
 scene.onFrame = () => { table.draw(); if (walk.at && guided && !photo.active) compass.update(walk.at, walk.facing); if (marks.list.length) marks.draw() }
@@ -500,7 +501,7 @@ const dock = $('#dock'), arrange = () => {
 new ResizeObserver(arrange).observe(dock)
 new ResizeObserver(arrange).observe(panel)
 addEventListener('resize', arrange)
-const talk = chat($('#chat'), { about, placeholder: 'Что изменить?', examples: ['Сделай порт кирпичным', 'Поставь ярмарку на главной площади', 'Осенний вечер с туманом'], pencil: { button: marks.button, bar: marks.bar, fresh: () => (marks.sent ? 0 : marks.list.length), sent: () => { marks.toggle(false); marks.sent = true; marks.draw() } } })
+const talk = mountChat($('#chat'), { about, marks, examples: ['Сделай порт кирпичным', 'Поставь ярмарку на главной площади', 'Осенний вечер с туманом'] })
 Object.assign(window, { scene, engine, walk, photo, table })
 const ofPlan = (q: URLSearchParams) => fromPlan(q.get('plan')!, q.get('name')?.slice(0, 80) || 'Город по плану'), hashed = () => new URLSearchParams(location.hash.slice(1))
 const ofTown = async (id: string) => { const t = await savedTown(id); return worn(fromPlan(JSON.stringify(t.brief), t.name), t.look) }

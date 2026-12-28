@@ -1,0 +1,8 @@
+/* Marks over the city and over a plan. */
+.marks { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; overflow: hidden; }
+.marks path { fill: none; stroke: #ff3b30; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.marks path.halo { stroke: rgb(255 255 255 / 0.85); stroke-width: 7; }
+.marks circle { fill: #ff3b30; stroke: #fff; stroke-width: 2; }
+.marks text { fill: #fff; font: 700 13px system-ui, sans-serif; text-anchor: middle; }
+.marks.sent { opacity: 0.45; }
+body.photo .marks { display: none; }

@@ -1,4 +1,4 @@
-import { el } from './form.ts'
+import { Store } from './ui/store.ts'
 
 const STEP = 1.6, STILL = 4
 
@@ -12,26 +12,26 @@ export class Lens {
   private box: HTMLElement | null = null
   private most = 8
   private readonly changed: () => void
-  private readonly plus = el('button', { type: 'button', id: 'zoom-in', title: 'Приблизить: колесо или клавиша +', ariaLabel: 'Приблизить', onclick: () => this.by(STEP) }, '+')
-  private readonly minus = el('button', { type: 'button', id: 'zoom-out', title: 'Отдалить: колесо или клавиша −', ariaLabel: 'Отдалить', onclick: () => this.by(1 / STEP) }, '−')
-  private readonly whole = el('button', { type: 'button', id: 'zoom-all', title: 'Показать весь план: клавиша 0', onclick: () => { this.reset(); this.apply() } }, 'Весь план')
-  private readonly bar = el('div', { className: 'zoom', role: 'group', ariaLabel: 'Масштаб плана' }, this.plus, this.minus, this.whole)
+  /** What the buttons can still do. */
+  readonly state = new Store({ closer: true, further: false })
 
   constructor(changed: () => void) {
     this.changed = changed
     document.addEventListener('keydown', e => {
       if (!this.box?.isConnected || e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return
-      if (e.key === '+' || e.key === '=') this.by(STEP); else if (e.key === '-' || e.key === '_') this.by(1 / STEP); else if (e.key === '0') { this.reset(); this.apply() } else return
+      if (e.key === '+' || e.key === '=') this.closer(); else if (e.key === '-' || e.key === '_') this.further(); else if (e.key === '0') this.whole(); else return
       e.preventDefault()
     })
   }
 
   reset(): void { this.zoom = 1; this.x = this.y = 0.5 }
+  closer(): void { this.by(STEP) }
+  further(): void { this.by(1 / STEP) }
+  whole(): void { this.reset(); this.apply() }
   /** Takes over a new picture of the same land. `most` is the closest look. */
   hold(box: HTMLElement, most: number): void {
     this.box = box
     this.most = most
-    box.append(this.bar)
     box.addEventListener('wheel', e => {
       // At the far end the wheel scrolls the page again.
       if (this.zoom === 1 && e.deltaY > 0) return
@@ -83,8 +83,7 @@ export class Lens {
     const { x, y } = this.part
     Object.assign(svg.style, { width: `${this.zoom * 100}%`, height: `${this.zoom * 100}%`, left: `${-x * this.zoom * 100}%`, top: `${-y * this.zoom * 100}%` })
     this.box!.classList.toggle('near', this.zoom > 1)
-    this.plus.disabled = this.zoom >= this.most
-    this.minus.disabled = this.whole.disabled = this.zoom === 1
+    this.state.set({ closer: this.zoom < this.most, further: this.zoom > 1 })
     this.changed()
   }
 }

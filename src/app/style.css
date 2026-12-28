@@ -1,17 +1,14 @@
-/* Ink-dark panels keep the scene the brightest thing on screen; verdigris is the colour of old copper roofs. */
+/* What is left of the 3D page as plain rules. The colours are those of the theme. */
 :root {
-  color-scheme: dark;
-  --ink: #1b2324;
-  --ink-2: #263132;
-  --line: #3d4a4a;
-  --text: #ece8dc;
-  --muted: #a9b3ac;
-  --accent: #7cc4b0;
-  --accent-ink: #10211d;
-  --bad: #f0a58c;
-  --display: Constantia, 'Palatino Linotype', Palatino, 'PT Serif', Georgia, serif;
-  font: 14px/1.45 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
-  color: var(--text);
+  --ink: var(--color-ink);
+  --ink-2: var(--color-raised);
+  --line: var(--color-line);
+  --text: var(--color-chalk);
+  --muted: var(--color-muted);
+  --accent: var(--color-accent);
+  --accent-ink: var(--color-on-accent);
+  --bad: var(--color-bad);
+  --display: var(--font-display);
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); }
@@ -160,23 +157,6 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 3px; }
 /* The answers open beside the settings, not over them. */
 body:not(.stacked) > #chat > :not(.chat-line) { justify-self: end; width: min(560px, calc(100vw - var(--panel, 384px) - 60px)); margin-right: calc(var(--panel, 384px) + 12px); }
 body:not(.stacked) > #panel { max-height: calc(100vh - 104px); }
-.chat-line .ai { display: flex; gap: 5px; align-items: center; align-self: stretch; padding: 6px 9px; color: var(--accent); border-color: var(--accent); background: none; font-weight: 600; }
-.chat-line .ai[aria-expanded='true'] { background: var(--accent); color: var(--accent-ink); }
-.ai .icon path, .chat-help header .icon path { fill: currentColor; stroke-width: 0.6; }
-.chat-line .send { align-self: stretch; padding: 6px 10px; }
-.send .icon { display: block; width: 17px; height: 17px; }
-.send .icon path { stroke-width: 1.8; }
-.chat-help { display: grid; gap: 11px; padding: 14px 16px 6px; max-height: min(70vh, 560px); overflow: auto; scrollbar-width: thin; background: var(--ink); border: 1px solid var(--line); border-radius: 10px; }
-.chat-help header { display: flex; gap: 8px; align-items: center; }
-.chat-help header .icon { color: var(--accent); }
-.chat-help h3 { flex: 1; font: 400 19px/1.2 var(--display); }
-.chat-help header button { padding: 3px 9px; }
-.chat-help dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; }
-.chat-help dt { font-weight: 600; }
-.chat-help dd { margin: 0; color: var(--muted); }
-.chat-help .examples { display: flex; flex-wrap: wrap; gap: 6px; }
-.chat-help .examples button { padding: 4px 11px; border-radius: 99px; }
-.chat-help details p { color: var(--muted); }
 /* Two or three choices side by side, and a side of the world on a compass. */
 .segments > div { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 3px; gap: 3px; background: #141b1c; border: 1px solid var(--line); border-radius: 8px; }
 :is(.segments, .rose) legend { margin-bottom: 5px; }
@@ -203,38 +183,6 @@ body:not(.stacked) > #panel { max-height: calc(100vh - 104px); }
 .by-plan { display: grid; gap: 9px; justify-items: start; }
 .by-plan a { text-decoration: none; }
 #chat > * { pointer-events: auto; }
-.chat-line { display: flex; gap: 8px; align-items: end; padding: 8px; background: rgb(27 35 36 / 0.94); border: 1px solid var(--line); border-radius: 10px; }
-.chat-line textarea { flex: 1; min-width: 0; resize: none; font: inherit; color: var(--text); background: #141b1c; border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; max-height: 140px; scrollbar-width: thin; }
-.chat-box { background: rgb(27 35 36 / 0.96); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-.chat-head { display: flex; gap: 8px; align-items: center; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--line); color: var(--muted); }
-.chat-head span { flex: 1; }
-.chat-head button { padding: 3px 9px; }
-.chat-head button:disabled { cursor: default; }
-.chat-log { max-height: min(38vh, 340px); overflow: auto; scrollbar-width: thin; display: grid; gap: 10px; padding: 12px 14px; }
-.said { display: grid; gap: 6px; overflow-wrap: anywhere; }
-.said.me { justify-self: end; max-width: 85%; padding: 6px 12px; border-radius: 10px; background: var(--ink-2); }
-.said.fault { color: var(--bad); }
-.said ul { margin: 0; padding-left: 20px; }
-.said a { color: var(--accent); }
-.said img { width: min(100%, 560px); border-radius: 6px; }
-.step { color: var(--muted); }
-.step[hidden] { display: none; }
-.chat-log .call { font-size: 13px; color: var(--muted); min-width: 0; border: 0; margin: 0; padding: 0; }
-.chat-log .call summary { display: flex; margin: 0; padding: 0; font-weight: 400; gap: 7px; align-items: center; cursor: pointer; list-style: none; border-radius: 6px; }
-.call summary::-webkit-details-marker { display: none; }
-.chat-log .call summary:hover { color: var(--text); }
-.call .icon { flex: none; line-height: 0; }
-.call .icon svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linejoin: round; }
-.call code { flex: none; font-size: 12px; padding: 1px 6px; border-radius: 5px; background: var(--ink-2); color: var(--text); }
-.call .what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.call .state { flex: none; }
-.call[data-state='ok'] .state { color: var(--accent); }
-.call[data-state='bad'] .state { color: var(--bad); }
-.call[data-state='run'] .state { width: 11px; height: 11px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: turn 0.8s linear infinite; }
-.call .more { display: grid; gap: 4px; margin: 6px 0 2px 21px; }
-.call pre { margin: 0; max-height: 160px; overflow: auto; scrollbar-width: thin; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; padding: 6px 8px; border-radius: 6px; background: #141b1c; }
-@keyframes turn { to { transform: rotate(1turn); } }
-@media (prefers-reduced-motion: reduce) { .call[data-state='run'] .state { animation: none; } }
 /* The card of a house keeps its place, the answers move aside. */
 .stacked > #card:not([hidden]) ~ #chat > :is(.chat-box, .chat-help) { margin-left: 312px; }
 .stacked .hint { bottom: 148px; }
@@ -303,7 +251,7 @@ body.photo.still .dock { opacity: 0; pointer-events: none; }
 #notice { display: flex; gap: 14px; align-items: center; border-color: var(--bad); max-width: min(560px, 90vw); z-index: 3; }
 #drop { position: fixed; inset: 14px; border: 2px dashed var(--accent); border-radius: 14px; background: rgb(27 35 36 / 0.8); display: grid; place-items: center; font: 400 26px/1.3 var(--display); text-align: center; pointer-events: none; z-index: 4; }
 
-dialog { width: min(860px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; color: var(--text); background: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 22px 26px 24px; }
+dialog { margin: auto; width: min(860px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; color: var(--text); background: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 22px 26px 24px; }
 dialog[open] { display: grid; grid-template-columns: 1.15fr 1fr; gap: 20px 36px; }
 dialog::backdrop { background: rgb(12 17 18 / 0.62); }
 .dialog-head { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
@@ -357,35 +305,3 @@ legend, .field { color: var(--muted); padding: 0; }
 @media (min-width: 900px) and (max-width: 1180px) { .time { grid-template-columns: auto 110px 44px; } }
 @media (prefers-reduced-motion: reduce) { .hint, body.photo .dock { transition: none; } }
 body.bare > :not(canvas) { display: none !important; }
-
-/* Marks over the city and over a plan. */
-.marks { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; overflow: hidden; }
-.marks path { fill: none; stroke: #ff3b30; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
-.marks path.halo { stroke: rgb(255 255 255 / 0.85); stroke-width: 7; }
-.marks circle { fill: #ff3b30; stroke: #fff; stroke-width: 2; }
-.marks text { fill: #fff; font: 700 13px system-ui, sans-serif; text-anchor: middle; }
-.marks.sent { opacity: 0.45; }
-.pencil { flex: none; padding: 6px 9px; line-height: 0; align-self: stretch; }
-.pencil svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-.pencil[aria-pressed='true'] { background: #ff3b30; border-color: #ff3b30; color: #fff; }
-.marks-bar { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; padding: 6px 8px 6px 14px; background: rgb(27 35 36 / 0.94); border: 1px solid var(--line); border-radius: 10px; }
-.marks-bar[hidden] { display: none; }
-.marks-bar span { flex: 1; min-width: 200px; color: var(--muted); }
-.marks-bar button { padding: 3px 9px; }
-body.photo .marks { display: none; }
-
-/* Sources of a talk */
-#attach { position: relative; padding: 7px 9px; align-self: stretch; }
-#attach svg { width: 17px; height: 17px; display: block; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; }
-#attach:not([data-count=""])::after { content: attr(data-count); position: absolute; top: -6px; right: -6px; min-width: 17px; padding: 0 4px; border-radius: 9px; background: #7cc4b0; color: #10201c; font-size: 11px; line-height: 17px; text-align: center; }
-.chat-sources { display: grid; gap: 10px; padding: 12px; background: rgb(27 35 36 / 0.96); border: 1px solid var(--line); border-radius: 10px; }
-.chat-sources[hidden] { display: none; }
-.source-list { display: flex; flex-wrap: wrap; gap: 8px; max-height: 210px; overflow: auto; scrollbar-width: thin; }
-.source { position: relative; width: 116px; display: grid; gap: 4px; align-content: start; font-size: 12px; line-height: 1.3; color: var(--muted); text-decoration: none; }
-.source > img, .source > .words { width: 116px; height: 78px; border-radius: 6px; background: #141b1c; border: 1px solid var(--line); object-fit: cover; }
-.source > .words { padding: 5px 7px; overflow: hidden; font-size: 10px; }
-.source > span:not(.words) { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
-.source button { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; padding: 0; line-height: 1; background: rgb(20 27 28 / 0.88); }
-.source.wait { place-content: center; height: 78px; }
-.source-add { display: flex; flex-wrap: wrap; gap: 8px; }
-.source-add input[type=url] { flex: 1; min-width: 160px; font: inherit; color: var(--text); background: #141b1c; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; }

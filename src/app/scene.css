@@ -1,0 +1,3 @@
+/* The 3D page. Its own rules lie below the Tailwind classes, so that components keep their look on both pages. */
+@import './ui/theme.css';
+@import './style.css' layer(components);

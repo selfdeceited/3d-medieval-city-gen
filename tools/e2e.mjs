@@ -344,7 +344,7 @@ await Promise.all([
     check('a project keeps the land', await name() === 'Lowfair' && (await peak())[0] > 200 && await ground(...castle) > 40)
   }),
   scenario('lamps and signs', async ({ page, rebuilt }) => {
-    const hour = h => page.locator('#hour').evaluate((e, h) => { e.value = h; e.dispatchEvent(new Event('input')) }, String(h))
+    const hour = h => page.locator('#hour').evaluate((e, h) => { e.value = h; e.dispatchEvent(new Event('input', { bubbles: true })) }, String(h))
     /** Mean warmth (red minus blue) of the picture around its middle. */
     const warmth = () => page.evaluate(async () => {
       await new Promise(r => setTimeout(r, 300))
@@ -504,7 +504,7 @@ await Promise.all([
     await page.click('#fix-camera')
     const fixed = await pose()
     await pull()
-    await page.locator('#hour').evaluate(e => { e.value = '20'; e.dispatchEvent(new Event('input')) })
+    await page.locator('#hour').evaluate(e => { e.value = '20'; e.dispatchEvent(new Event('input', { bubbles: true })) })
     await page.selectOption('.sky select', 'rain')
     await page.waitForTimeout(300)
     check('the fixed camera stays', gap(fixed, await pose()) < 1e-6 && await page.evaluate(() => window.engine.options.weather.kind) === 'rain')
@@ -661,7 +661,7 @@ await Promise.all([
     await page.waitForFunction(() => document.querySelector('.edit-note.bad')?.textContent.includes('нет ни реки'))
     check('a bridge away from rivers is refused', await bridges() === crossed + 1)
     await page.click('[data-tab=parts]'); await page.locator('.districts button').first().click()
-    await changed(() => page.locator('#district-density').evaluate(e => { e.value = '200'; e.dispatchEvent(new Event('input')); e.dispatchEvent(new Event('change')) }))
+    await changed(() => page.locator('#district-density').evaluate(e => { e.value = '200'; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })) }))
     check('a district gets its own density', (await page.locator('.districts button').first().textContent()).includes('плотность 200%') && await page.locator('.picture .chosen').count() === 1)
     const quarter = async () => (await page.locator('.districts button').first().textContent()), usual = await page.locator('#district-ward option').first().textContent()
     await changed(() => page.selectOption('#district-ward', 'poor'))
@@ -683,9 +683,12 @@ await Promise.all([
     check('an edit is undone', await picture() === full)
     await page.reload(); await ready()
     check('the address keeps the draft', await picture() === full && await page.inputValue('#town-name') === 'Черновик 1')
-    await changed(() => page.locator('#population').evaluate(e => { e.value = '95'; e.dispatchEvent(new Event('input')); e.dispatchEvent(new Event('change')) }))
+    await changed(() => page.locator('#population').evaluate(e => { e.value = '95'; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })) }))
     check('the town grows on the same land', !(await page.textContent('#one dl')).includes('Население8 000'))
+    await page.fill('#town-name', 'Не то'); await page.press('#town-name', 'Escape')
+    check('Esc leaves the old name', await page.inputValue('#town-name') === 'Черновик 1' && !await page.evaluate(() => document.activeElement?.id === 'town-name'))
     await changed(() => page.click('#back'))
+    check('the focus comes back to the card', await page.evaluate(() => document.activeElement?.getAttribute('aria-label')) === 'Черновик 1')
     check('the draft waits on a sheet of its own', await page.locator('.variant .picture svg').count() === 1 && (await page.locator('.variant .name').first().textContent()) === 'Черновик 1' && !await page.isVisible('#more') && page.url().includes('sheet=drafts'))
     await page.reload(); await ready()
     check('and the address keeps the sheet', await page.locator('.variant').count() === 1)
@@ -716,7 +719,7 @@ await Promise.all([
     check('the castle moves with its island', Math.hypot(castle()[0] - was[0], castle()[1] - was[1]) > 20, `${was} → ${castle()}`)
     const radius = draft().isles[0].radius
     await page.locator('.handle[data-key="isle:0"]').focus(); await page.keyboard.press('Enter')
-    await changed(() => page.locator('.place input[type=range]').evaluate(e => { e.value = String(Math.log(Math.exp(Number(e.value)) * 1.2)); e.dispatchEvent(new Event('input')); e.dispatchEvent(new Event('change')) }))
+    await changed(() => page.locator('.place input[type=range]').evaluate(e => { e.value = String(Math.log(Math.exp(Number(e.value)) * 1.2)); e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })) }))
     check('the island grows', draft().isles[0].radius > radius * 1.1)
     await page.click('#remove'); await page.waitForSelector('.edit-note.bad')
     check('an island with a castle stays', (await page.textContent('.edit-note')).includes('стоит: Замок') && draft().isles.length === 1)
@@ -727,6 +730,13 @@ await Promise.all([
     check('the map is kept for the next time', again > 0)
     check('the island opens in 3D', await page.evaluate(a => window.built && !document.querySelector('#notice:not([hidden])'), 0))
     await page.screenshot({ path: `${out}/island-3d.png` })
+    // A building between others and the water has no room to grow.
+    await page.goto(`${base}plan.html?site=bay&epochs=2&population=8000&from=6&seed=6&works=true`); await ready()
+    await page.locator('.handle[data-key="hall:4"]').focus(); await page.keyboard.press('Enter')
+    const deep = page.locator('.place input[type=range]').first(), usual = await deep.inputValue()
+    await deep.evaluate(e => { e.value = e.max; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })) })
+    await page.waitForSelector('.edit-note.bad')
+    check('a refused size goes back to the real one', await deep.inputValue() === usual && Number(usual) < 140, `${usual} → ${await deep.inputValue()}`)
   }),
   scenario('canals', async ({ page, built }) => {
     const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { const old = page.url(); await action(); await page.waitForFunction(o => location.href !== o && document.body.dataset.ready === 'yes', old, { timeout: 40000 }) }
@@ -741,7 +751,7 @@ await Promise.all([
     await page.reload(); await ready()
     check('the address keeps the canal', await picture() === drawn)
     const thin = (await keys('bridge')).length
-    await changed(() => page.locator('#spans').evaluate(e => { e.value = '60'; e.dispatchEvent(new Event('input')); e.dispatchEvent(new Event('change')) }))
+    await changed(() => page.locator('#spans').evaluate(e => { e.value = '60'; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })) }))
     check('the step of the bridges can be changed', draft().spans === 60 && (await keys('bridge')).length > thin, `${thin} → ${(await keys('bridge')).length}`)
     const bridges = (await keys('bridge')).length
     await page.locator('.handle[data-key="bridge:0"]').focus(); await page.keyboard.press('Enter')
@@ -762,7 +772,7 @@ await Promise.all([
     for (const [u, v] of [[0.3, 0.42], [0.5, 0.43], [0.7, 0.42]]) await page.mouse.click(b.x + b.width * u, b.y + b.height * v)
     await changed(() => page.click('#finish'))
     check('a main street is laid', draft().avenues.length === 1 && await page.locator('.handle[data-key="avenue:0"]').count() === 1)
-    await changed(() => page.locator('.place input[type=range]').evaluate(e => { e.value = e.max; e.dispatchEvent(new Event('input')); e.dispatchEvent(new Event('change')) }))
+    await changed(() => page.locator('.place input[type=range]').evaluate(e => { e.value = e.max; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })) }))
     check('the street gets wider', draft().avenues[0].width === 20, String(draft().avenues[0].width))
     await changed(() => addTool(page, 'outline'))
     const ring = draft().outline[0], east = ring.reduce((a, q, i) => (q[0] > ring[a][0] ? i : a), 0)
@@ -1068,7 +1078,7 @@ await Promise.all([
     check('and stand in the scene for Foundry', names.filter(n => notes.includes(n)).length > 3 && districts.some(d => notes.includes(d.name)), notes.join(', ').slice(0, 300))
   }),
   scenario('atmosphere', async ({ page, rebuilt, built }) => {
-    const hour = h => page.locator('#hour').evaluate((e, h) => { e.value = h; e.dispatchEvent(new Event('input')) }, String(h)), /** Frames are slow while many pages run, so count them as well. */
+    const hour = h => page.locator('#hour').evaluate((e, h) => { e.value = h; e.dispatchEvent(new Event('input', { bubbles: true })) }, String(h)), /** Frames are slow while many pages run, so count them as well. */
       later = async () => { await page.waitForTimeout(300); await page.evaluate(async () => { for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame) }) }
     const row = text => page.locator('#panel-body label', { hasText: text })
     const state = () => page.evaluate(() => { const s = window.scene, u = s.air.uniforms, boat = [...s.things.batches.values()].find(b => b.water && b.shown.length), at = s.things.list[boat.shown[0]]; return { level: s.level, wet: u.wetness.value, snow: u.snowing.value, rain: s.air.fall.visible, time: u.airTime.value, boat: boat.meshes[0].instanceMatrix.array[14], bed: s.ground(at.x, at.y), effects: { ...s.effects } } })

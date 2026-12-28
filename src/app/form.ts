@@ -89,4 +89,4 @@ export class Form {
   }
 }
 
-export const plural = (n: number, one: string, few: string, many: string): string => `${n.toLocaleString('ru')} ${{ one, few }[new Intl.PluralRules('ru').select(n) as string] ?? many}`
+export { plural } from '../core/words.ts'

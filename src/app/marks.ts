@@ -1,10 +1,9 @@
 import type { Pt } from '../core/geom.ts'
 import type { Mark, Pt3 } from '../core/marks.ts'
-import { el } from './form.ts'
+import { Store } from './ui/store.ts'
+import './marks.css'
 
 export interface Board {
-  /** The pointer draws on this. */
-  surface: HTMLElement | SVGElement
   /** Map point under a place on the screen, or null. */
   pick: (x: number, y: number) => Pt3 | null
   /** Place on the screen of a map point, or null when it is behind the eye. */
@@ -27,12 +26,11 @@ export class Marks {
   list: Mark[] = []
   /** Claude has them already; the next stroke starts a new sheet. */
   sent = false
-  readonly button: HTMLButtonElement
-  readonly bar: HTMLElement
+  /** What the buttons of the pencil show. `offered` is off where there is nothing to draw on. */
+  readonly state = new Store({ offered: true, on: false, count: 0, sent: false })
+  readonly hint: string
   private readonly board: Board
   private readonly layer = document.createElementNS(NS, 'svg')
-  private readonly count = el('span')
-  private readonly ready = el('button', { type: 'button', onclick: () => this.toggle(false) }, 'Готово')
   private live: { id: number; pts: Pt[]; from: number } | null = null
   private last = { at: 0, x: 0, y: 0 }
   private drawing = false
@@ -40,17 +38,17 @@ export class Marks {
 
   constructor(board: Board) {
     this.board = board
+    this.hint = board.hint
     this.layer.setAttribute('class', 'marks')
     this.layer.setAttribute('aria-hidden', 'true')
     document.body.append(this.layer)
-    this.button = el('button', { type: 'button', className: 'pencil', title: 'Нарисовать пометки поверх города. Claude увидит их вместе с картинкой', ariaLabel: 'Пометить на экране', onclick: () => this.toggle() })
-    this.button.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 13.5l.8-3.300L11 2.500l2.500 2.500-7.700 7.700zM9.500 4l2.500 2.500"/></svg>'
-    this.button.setAttribute('aria-pressed', 'false')
-    this.bar = el('div', { className: 'marks-bar', hidden: true }, this.count,
-      el('button', { type: 'button', onclick: () => { this.list = this.list.slice(0, -1); this.draw() } }, 'Убрать последнюю'),
-      el('button', { type: 'button', onclick: () => { this.clear(); this.toggle(false) } }, 'Стереть всё'), this.ready)
+    window.addEventListener('keydown', e => { if (this.drawing && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); this.toggle(false) } }, { capture: true })
+  }
+
+  /** The pointer draws on this. */
+  over(s: HTMLElement): void {
+    const { board } = this, first = { capture: true }
     // Before the map gets them: while the pencil is out, the left button draws and all others still move the view.
-    const s = board.surface as HTMLElement, first = { capture: true }
     s.addEventListener('pointerdown', e => { if (this.drawing && e.isPrimary && e.button === 0 && (board.over?.(e) ?? true)) { e.preventDefault(); e.stopImmediatePropagation(); s.setPointerCapture(e.pointerId); this.live = { id: e.pointerId, pts: [[e.clientX, e.clientY]], from: performance.now() }; this.draw() } }, first)
     s.addEventListener('pointermove', e => {
       if (e.pointerId !== this.live?.id) return
@@ -61,7 +59,6 @@ export class Marks {
     s.addEventListener('pointerup', e => { if (e.pointerId === this.live?.id) { e.stopImmediatePropagation(); this.finish() } }, first)
     s.addEventListener('pointercancel', () => { this.live = null; this.draw() }, first)
     s.addEventListener('click', e => { if (this.drawing && (board.over?.(e as PointerEvent) ?? true)) e.stopImmediatePropagation() }, first)
-    window.addEventListener('keydown', e => { if (this.drawing && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); this.toggle(false) } }, first)
   }
 
   get on(): boolean { return this.drawing }
@@ -69,11 +66,11 @@ export class Marks {
     if (on === this.drawing) return
     this.drawing = on
     this.live = null
-    this.button.setAttribute('aria-pressed', String(on))
     this.board.changed(on)
     this.draw()
   }
   clear(): void { this.list = []; this.sent = false; this.draw() }
+  dropLast(): void { this.list = this.list.slice(0, -1); this.draw() }
 
   private finish(): void {
     const { pts, from } = this.live!, [x, y] = pts[0]!
@@ -96,9 +93,7 @@ export class Marks {
     }).join('') + (live ? `<path class="halo" d="${d(live)}"/><path d="${d(live)}"/>` : '')
     this.layer.classList.toggle('sent', this.sent)
     if (html !== this.shown) { this.layer.innerHTML = html; this.shown = html }
-    this.ready.hidden = !this.drawing
-    this.bar.hidden = !this.drawing && !this.list.length
-    this.count.textContent = this.drawing ? (this.list.length && !this.sent ? `Пометок: ${this.list.length}. Напишите ниже, что с ними сделать` : this.board.hint) : `Пометок: ${this.list.length}${this.sent ? ', Claude их видел' : ''}`
+    this.state.set({ on: this.drawing, count: this.list.length, sent: this.sent })
   }
 
   /** The same marks on a picture; `place` gives its pixels. */

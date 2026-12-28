@@ -17,8 +17,14 @@
 | earcut | 3.3.0 | ISC | https://github.com/mapbox/earcut |
 | hono | 4.13.28 | MIT | https://github.com/honojs/hono |
 | playwright-core | 1.66.1 | Apache-2.0 | https://github.com/microsoft/playwright |
+| react | 19.3.1 | MIT | https://github.com/facebook/react |
+| react-dom | 19.3.1 | MIT | https://github.com/facebook/react |
+| scheduler | 0.28.0 | MIT | https://github.com/facebook/react |
+| tailwindcss | 4.3.5 | MIT | https://github.com/tailwindlabs/tailwindcss |
 | three | 0.188.0 | MIT | https://github.com/mrdoob/three.js |
 | zod | 4.6.7 | MIT | https://github.com/colinhacks/zod |
+
+От `tailwindcss` в сборку попадают только готовые стили.
 
 Инструменты разработки в репозиторий и в сборку не входят, их ставит `npm install`. Их лицензии: MIT, Apache-2.0, ISC, BSD-3-Clause, BlueOak-1.0.0 и MPL-2.0 (lightningcss), список в `package-lock.json`.
 
