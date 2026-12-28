@@ -12,4 +12,6 @@ export class Store<T extends object> {
   }
   readonly watch = (f: () => void): (() => void) => { this.seen.add(f); return () => { this.seen.delete(f) } }
 }
+/** One piece of the state: the component is drawn again only when this piece is another one. */
+export const usePart = <T extends object, P>(s: Store<T>, take: (now: T) => P): P => useSyncExternalStore(s.watch, () => take(s.now))
 export const useStore = <T extends object>(s: Store<T>): T => useSyncExternalStore(s.watch, () => s.now)

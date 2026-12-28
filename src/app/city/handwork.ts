@@ -1,11 +1,11 @@
-import type { Edits } from '../core/edits.ts'
-import { centroid, dist, type Pt } from '../core/geom.ts'
-import { standing } from '../core/relay.ts'
-import type { Restyle } from '../core/restyle.ts'
-import { LIFT, nearestTower, settle, towerName, type LandHow, type Tower } from '../core/site.ts'
-import { el } from './form.ts'
-import type { CityInfo } from './protocol.ts'
-import type { CityScene } from './scene.ts'
+import type { Edits } from '../../core/edits.ts'
+import { centroid, dist, type Pt } from '../../core/geom.ts'
+import { standing } from '../../core/relay.ts'
+import type { Restyle } from '../../core/restyle.ts'
+import { nearestTower, settle, towerName, type LandHow, type Tower } from '../../core/site.ts'
+import type { CityInfo } from '../protocol.ts'
+import type { CityScene } from '../scene.ts'
+import { Store } from '../ui/store.ts'
 
 export interface HandHost {
   scene: CityScene
@@ -19,32 +19,26 @@ export interface HandHost {
   /** The glow goes back to what is selected. */
   rest: () => void
 }
-type Mode = { do: 'move'; id: number; turn: number | undefined } | { do: 'land' } | { do: 'tower'; tower: Tower; gone: boolean } | { do: 'done' }
-const HOWS: readonly (readonly [LandHow, string])[] = [['smooth', 'Разгладить'], ['level', 'Выровнять'], ['raise', 'Поднять'], ['lower', 'Опустить']]
+type Mode = { do: 'move'; id: number; /** Turned by hand, degrees. */ turn: number | undefined } | { do: 'land' } | { do: 'tower'; tower: Tower; gone: boolean } | { do: 'done' }
 const circle = ([x, y]: Pt, r: number): Pt[] => Array.from({ length: 28 }, (_, i): Pt => [x + Math.cos((i * Math.PI) / 14) * r, y + Math.sin((i * Math.PI) / 14) * r])
-const button = (text: string, run: () => void, title = '') => el('button', { type: 'button', title, onclick: run }, text)
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 /** The battlements stand out this far from a tower. */
 const CROWN = 1.4
+interface Shown {
+  mode: Mode | null
+  text: string
+  /** What is done to the land, in which radius and by how many metres. */
+  how: LandHow
+  size: number
+  lift: number
+  /** The last step by hand can be taken back. */
+  back: boolean
+}
 /** Tools of the hand for the place itself: moves a house, repairs the land, takes a tower away. */
 export class Handwork {
+  readonly state = new Store<Shown>({ mode: null, text: '', how: 'smooth', size: 14, lift: 3, back: false })
   private readonly host: HandHost
-  private readonly root = el('div', { id: 'handwork', role: 'group', ariaLabel: 'Правка места', hidden: true })
-  private readonly text = el('p', { role: 'status' })
-  private readonly hows = HOWS.map(([k, t]) => button(t, () => { this.how = k; this.show() }))
-  private readonly size = el('input', { type: 'range', min: '5', max: '60', step: '1', value: '14', ariaLabel: 'Радиус участка, м' })
-  private readonly lift = el('input', { type: 'range', min: String(LIFT[0]), max: '15', step: '0.5', value: '3', ariaLabel: 'На сколько метров' })
-  private readonly sizeText = el('span')
-  private readonly liftText = el('span')
-  private readonly liftRow = el('label', {}, 'На ', this.lift, this.liftText)
-  private readonly brush = el('div', { className: 'brush' }, el('div', { className: 'tabs' }, ...this.hows), el('label', {}, 'Радиус ', this.size, this.sizeText), this.liftRow)
-  private readonly turns = el('div', { className: 'turns' }, button('↺', () => this.turn(15), 'Повернуть против часовой, клавиша Q'), button('↻', () => this.turn(-15), 'Повернуть по часовой, клавиша E'))
-  private readonly tower = button('', () => this.towerAct())
-  private readonly back = button('Отменить', () => this.undo())
-  private readonly end = button('Готово', () => this.stop())
-  private mode: Mode | null = null
-  private how: LandHow = 'smooth'
   /** Edits before and after the last steps by hand. */
   private past: { before: Edits; after: Edits }[] = []
   private over: Pt | null = null
@@ -52,9 +46,6 @@ export class Handwork {
 
   constructor(view: HTMLElement, host: HandHost) {
     this.host = host
-    this.root.append(this.text, this.brush, this.turns, el('div', { className: 'ends' }, this.tower, this.back, this.end))
-    document.body.append(this.root)
-    for (const i of [this.size, this.lift]) i.oninput = () => { this.show(); this.preview() }
     view.addEventListener('pointermove', e => {
       if (!this.aiming || this.asked || e.buttons) return
       this.asked = requestAnimationFrame(() => { this.asked = 0; if (this.aiming) { this.over = host.scene.land(e.clientX, e.clientY); this.preview() } })
@@ -65,11 +56,14 @@ export class Handwork {
     })
   }
 
+  private get mode(): Mode | null { return this.state.now.mode }
   get active(): boolean { return this.mode !== null }
   /** The next click belongs to this tool. */
   private get aiming(): boolean { return this.mode?.do === 'move' || this.mode?.do === 'land' }
 
   move(id: number): void { this.start({ do: 'move', id, turn: undefined }); this.say('Щёлкните, куда поставить дом. Q и E поворачивают') }
+  /** Another way to repair the land, or another size. */
+  tune(part: Partial<Pick<Shown, 'how' | 'size' | 'lift'>>): void { this.state.set(part); this.preview() }
   land(): void { this.start({ do: 'land' }); this.say('Щёлкните место, где поправить землю') }
   /** The tower that was clicked, or one that stood there. */
   find(at: Pt): { tower: Tower; gone: boolean } | null {
@@ -91,9 +85,9 @@ export class Handwork {
     const at = this.host.scene.land(x, y), m = this.mode!
     if (!at) return true
     this.over = at
-    if (m.do === 'move') { if (this.act({ site: [{ do: 'move', house: m.id, to: at, ...(m.turn === undefined ? {} : { turn: m.turn }) }] })) { this.mode = { do: 'done' }; this.show() } } else if (m.do === 'land') {
-      const by = this.how === 'raise' || this.how === 'lower' ? { by: this.lift.valueAsNumber } : {}
-      this.act({ site: [{ do: 'land', how: this.how, at, radius: this.size.valueAsNumber, ...by }] })
+    if (m.do === 'move') { if (this.act({ site: [{ do: 'move', house: m.id, to: at, ...(m.turn === undefined ? {} : { turn: m.turn }) }] })) this.become({ do: 'done' }) } else if (m.do === 'land') {
+      const { how, size, lift } = this.state.now
+      this.act({ site: [{ do: 'land', how, at, radius: size, ...(how === 'raise' || how === 'lower' ? { by: lift } : {}) }] })
     }
     return true
   }
@@ -101,47 +95,37 @@ export class Handwork {
   home(id: number): void { this.start({ do: 'done' }); this.act({ site: [{ do: 'unmove', house: id }] }) }
   stop(): void {
     if (!this.mode) return
-    this.mode = null
-    this.root.hidden = true
-    document.body.classList.remove('placing')
+    this.become(null)
     this.host.rest()
   }
   /** Another city is open. */
   forget(): void { this.stop(); this.past = [] }
 
-  private start(m: Mode): void { this.host.started(); this.mode = m; this.over = null; this.show(); this.root.hidden = false }
-  private say(t: string): void { this.text.textContent = t }
-  private show(): void {
-    const m = this.mode, high = this.how === 'raise' || this.how === 'lower'
+  private start(m: Mode): void { this.host.started(); this.over = null; this.become(m) }
+  private say(t: string): void { this.state.set({ text: t }) }
+  private become(mode: Mode | null): void {
+    this.state.set({ mode, back: this.past.at(-1)?.after === this.host.edits() })
     document.body.classList.toggle('placing', this.aiming)
-    this.brush.hidden = m?.do !== 'land'
-    this.turns.hidden = m?.do !== 'move'
-    this.tower.hidden = m?.do !== 'tower'
-    if (m?.do === 'tower') this.tower.textContent = m.gone ? 'Вернуть башню' : 'Убрать башню'
-    this.hows.forEach((b, i) => b.setAttribute('aria-pressed', String(HOWS[i]![0] === this.how)))
-    this.liftRow.hidden = !high
-    this.sizeText.textContent = `${this.size.value} м`
-    this.liftText.textContent = `${this.lift.value} м`
-    this.back.disabled = this.past.at(-1)?.after !== this.host.edits()
   }
   private act(c: Restyle): boolean {
     const before = this.host.edits()
     try { this.say(capital(this.host.act(c).join('; '))) } catch (e) { this.say((e as Error).message); return false }
     this.past = [...this.past, { before, after: this.host.edits() }].slice(-40)
-    this.show()
+    this.become(this.mode)
     return true
   }
-  private undo(): void {
+  undo(): void {
     const last = this.past.pop()
     if (!last) return
     this.host.put(last.before)
     this.say('Отменено')
-    if (this.mode?.do === 'tower') this.mode.gone = !this.mode.gone
-    this.show()
-  }
-  private towerAct(): void {
     const m = this.mode
-    if (m?.do === 'tower' && this.act({ site: [{ do: m.gone ? 'rebuild_tower' : 'raze_tower', at: m.tower.at }] })) { m.gone = !m.gone; this.show() }
+    this.become(m?.do === 'tower' ? { ...m, gone: !m.gone } : m)
+  }
+  /** Takes the tower away or puts it back. */
+  raze(): void {
+    const m = this.mode
+    if (m?.do === 'tower' && this.act({ site: [{ do: m.gone ? 'rebuild_tower' : 'raze_tower', at: m.tower.at }] })) this.become({ ...m, gone: !m.gone })
   }
 
   /** Where the house would stand. */
@@ -149,18 +133,18 @@ export class Handwork {
     const { streets, site } = this.host.edits(), map = this.host.info()!.land
     return settle(standing(map, streets, site), id, site?.moved[id] ?? { at: centroid(map.houses[id]!.ring), turn: 0 }, to, turn)
   }
-  private turn(by: number): void {
+  turn(by: number): void {
     const m = this.mode
     if (m?.do !== 'move') return
     const now = this.host.edits().site?.moved[m.id]?.turn ?? 0, put = m.turn === undefined && this.over ? this.aim(m.id, this.over, undefined) : null
-    m.turn = (m.turn ?? (put && 'move' in put ? put.move.turn - now : 0)) + by
-    if (Math.abs(m.turn) > 180) m.turn -= Math.sign(m.turn) * 360
+    const turn = (m.turn ?? (put && 'move' in put ? put.move.turn - now : 0)) + by
+    this.become({ ...m, turn: Math.abs(turn) > 180 ? turn - Math.sign(turn) * 360 : turn })
     this.preview()
   }
   private preview(): void {
     const { scene } = this.host, m = this.mode, at = this.over
     if (!at || !m) return
-    if (m.do === 'land') { scene.mark(circle(at, this.size.valueAsNumber), 'ground'); return }
+    if (m.do === 'land') { scene.mark(circle(at, this.state.now.size), 'ground'); return }
     if (m.do !== 'move') return
     const put = this.aim(m.id, at, m.turn)
     if ('why' in put) { scene.mark(null); this.say(`Здесь дом не встаёт: ${put.why}`); return }

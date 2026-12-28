@@ -1,7 +1,13 @@
 import type { Goal } from '../build/things/guide.ts'
 import { dist, lineDistance, type Pt } from '../core/geom.ts'
 import type { CityInfo } from './protocol.ts'
-import { el } from './form.ts'
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', ...children: (Node | string)[]): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag)
+  e.className = className
+  e.append(...children)
+  return e
+}
 
 /** Half of the view shown on the strip, radians. */
 const HALF = 1.05
@@ -15,7 +21,7 @@ interface Mark { root: HTMLElement; far: HTMLElement; width: number }
 /** Strip at the top of the street view: sides of the world, places ahead and the name of the district. */
 export class Compass {
   private readonly root: HTMLElement
-  private readonly strip = el('div', { className: 'strip' })
+  private readonly strip = el('div', 'strip')
   private readonly where = el('p')
   private readonly marks = new Map<string, Mark>()
   private goals: readonly Goal[] = []
@@ -34,7 +40,7 @@ export class Compass {
   private mark(key: string, title: string, className: string): Mark {
     let m = this.marks.get(key)
     if (!m) {
-      const far = el('small'), root = el('span', { className }, title, far)
+      const far = el('small'), root = el('span', className, title, far)
       this.strip.append(root)
       this.marks.set(key, (m = { root, far, width: 0 }))
     }

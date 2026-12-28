@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom'
 import * as THREE from 'three'
 import { noEdits, type Edits } from '../core/edits.ts'
 import { centroid, lineDistance, pointInRing, type Pt } from '../core/geom.ts'
@@ -9,19 +10,22 @@ import { builtIn } from '../core/restyle.ts'
 import { settleNew } from '../core/site.ts'
 import { FREE_PLACE, houseOf, modelOf, ownKind, placeTitle, thing, type Thing, type ThingKind } from '../core/things.ts'
 import { isKind, KINDS, type Kind } from '../core/trades.ts'
-import { Card } from './card.ts'
+import { Card } from './city/card.ts'
+import { Handwork } from './city/handwork.ts'
+import { FIRST_PAGE, type PageState } from './city/host.ts'
+import { OwnModels } from './city/models.ts'
+import { mountPage } from './city/page.tsx'
+import { Settings } from './city/settings.ts'
+import { ThingList, withThing } from './city/things.ts'
 import { Compass } from './compass.ts'
-import { cityDialog, FIRST, fromFile, fromPlan, newTown, sample, type Source } from './cities.ts'
+import { FIRST, fromFile, fromPlan, newTown, sample, type Source } from './cities.ts'
 import { Engine } from './engine.ts'
-import { plural } from './form.ts'
+import { plural } from '../core/words.ts'
 import { firstGraphics, keepGraphics, lookOf, type Look } from './graphics.ts'
-import { settingsPanel } from './panel.ts'
-import { OwnModels } from './ownModels.ts'
 import { Photo } from './photo.ts'
 import { packScene } from './foundry.ts'
 import { Table } from './table.ts'
-import { mountChat } from './chat/Chat.tsx'
-import { Handwork } from './handwork.ts'
+import { Talk } from './chat/talk.ts'
 import { Marks } from './marks.ts'
 import { savedTown, saveTown } from './link.ts'
 import { isSource } from './chat/sources.ts'
@@ -29,7 +33,6 @@ import { dressed, placed, type TownLook } from '../core/look.ts'
 import { restyle } from '../core/restyle.ts'
 import { Remote } from './remote.ts'
 import { CityScene } from './scene.ts'
-import { ThingList } from './thingList.ts'
 import { Store } from './ui/store.ts'
 import { Walk } from './walk.ts'
 
@@ -46,23 +49,28 @@ const scene = new CityScene($<HTMLCanvasElement>('#view')), engine = new Engine(
 
 scene.graphics = graphics
 void scene.warm()
-const walk = new Walk(scene), notice = $('#notice'), busy = $('#busy')
-const compass = new Compass($('#compass')), compassButton = $<HTMLButtonElement>('#toggle-compass')
-let guided = true
-const showCompass = () => { compassButton.hidden = !walk.active; compassButton.setAttribute('aria-pressed', String(guided)); compass.shown = walk.active && guided && !photo.active }
+/** What the page shows around the city. */
+const page = new Store<PageState>(FIRST_PAGE), view = $('#view')
+const walk = new Walk(scene), compass = new Compass($('#compass'))
+const guide = () => { compass.shown = page.now.mode === 'walk' && page.now.compass }
+/** The buttons of another mode are there at once, so that one of them can get the focus. */
+function show(): void {
+  flushSync(() => page.set({ mode: photo.active ? 'photo' : table.active ? 'table' : walk.active ? 'walk' : 'city' }))
+  guide()
+  inset()
+}
+const turnCompass = () => { page.set({ compass: !page.now.compass }); guide(); view.focus() }
 // The mouse belongs to the view while walking, so there is a key as well.
-window.addEventListener('keydown', e => { if (e.code === 'KeyC' && walk.active && !photo.active && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) compassButton.click() })
-compassButton.onclick = () => { guided = !guided; showCompass(); $('#view').focus() }
+window.addEventListener('keydown', e => { if (e.code === 'KeyC' && walk.active && !photo.active && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) turnCompass() })
 // A walker overtaken by the tide steps back to dry land.
 scene.onLevel = () => { if (engine.info) walk.settle(engine.info.plots) }
-const warn = (message: string) => { notice.querySelector('p')!.textContent = message; notice.hidden = false }
-notice.querySelector('button')!.onclick = () => { notice.hidden = true }
+const warn = (warning: string) => page.set({ warning })
 let busyTimer = 0
 engine.onBusy = on => {
   clearTimeout(busyTimer)
   // Short rebuilds while dragging a slider should not flash a message.
-  if (on) busyTimer = window.setTimeout(() => { busy.hidden = false }, 500)
-  else busy.hidden = true
+  if (on) busyTimer = window.setTimeout(() => page.set({ busy: true }), 500)
+  else page.set({ busy: false })
 }
 engine.onError = warn
 engine.onBuilt = ms => {
@@ -72,7 +80,7 @@ engine.onBuilt = ms => {
   card.refresh()
   walk.settle(engine.info!.plots)
   compass.set(engine.info!, engine.goals)
-  for (const id of ['#walk', '#photo', '#table']) $<HTMLButtonElement>(id).disabled = false
+  page.set({ built: true })
   const v = query.get('view')?.split(',').map(Number)
   if (v?.length === 6 && !('built' in window)) scene.lookFrom(new THREE.Vector3(v[0], v[2], -v[1]!), new THREE.Vector3(v[3], v[5], -v[4]!), false)
   const [kind, nth] = (query.get('visit') ?? '').split(',')
@@ -91,10 +99,8 @@ const unsaved = () => work() !== saved
 /** Writes the town into the address, and shows the way to its plan when it has one. */
 function address(text: string): void {
   if (text !== location.hash.slice(1)) history.replaceState(null, '', location.pathname + location.search + (text && `#${text}`))
-  const link = $<HTMLAnchorElement>('#to-plan'), town = new URLSearchParams(text).get('town'), plan = source?.plan
-  link.hidden = !town && !plan
-  link.href = town ? `/plan.html?town=${encodeURIComponent(town)}` : `/plan.html#${new URLSearchParams({ draft: plan ?? '', name: source?.name ?? '' })}`
-  panelView.plan(link.hidden ? null : link.href)
+  const town = new URLSearchParams(text).get('town'), plan = source?.plan
+  page.set({ plan: town ? `/plan.html?town=${encodeURIComponent(town)}` : plan ? `/plan.html#${new URLSearchParams({ draft: plan, name: source?.name ?? '' })}` : null })
 }
 async function open(next: Promise<Source>, discard = false): Promise<Source> {
   if (unsaved() && !discard && !confirm('Правки или точки съёмки не сохранены и пропадут. Открыть другой город?')) {
@@ -107,7 +113,7 @@ async function open(next: Promise<Source>, discard = false): Promise<Source> {
   photo.leave()
   table.leave()
   walk.stop()
-  for (const id of ['#walk', '#photo', '#table']) $<HTMLButtonElement>(id).disabled = true
+  page.set({ built: false })
   const dress = s.look ? dressed(s.look) : null, info = await engine.load(s.name, s.text, dress ?? (s.project && { options: s.project.options, edits: s.project.edits }))
   // Buildings of the look need the city to stand first. One without room is left out and told about.
   const left: string[] = []
@@ -132,22 +138,19 @@ async function open(next: Promise<Source>, discard = false): Promise<Source> {
   card.close()
   stopPlacing()
   if (s.project) {
-    panelView.show(s.project.options)
-    if (s.project.hour !== undefined) { hour.value = String(s.project.hour); setHour() }
+    settings.show(s.project.options)
+    if (s.project.hour !== undefined) setHour(s.project.hour)
     if (s.project.camera) { const c = s.project.camera as [number, number, number, number, number, number]; scene.lookFrom(new THREE.Vector3(c[0], c[1], c[2]), new THREE.Vector3(c[3], c[4], c[5]), false) }
   }
-  if (dress) { panelView.show(engine.options); if (s.look!.hour !== undefined) { hour.value = String(s.look!.hour); setHour() } }
-  panelView.edits(engine.edits)
+  if (dress) { settings.show(engine.options); if (s.look!.hour !== undefined) setHour(s.look!.hour) }
+  settings.state.set({ edits: engine.edits, city: info })
   own.refresh()
-  panelView.city(info)
-  $('#city-name').textContent = info.name
   document.title = `${info.name}, объёмный город`
-  $('#city-facts').textContent = [
+  const facts = [
     plural(info.buildings, 'здание', 'здания', 'зданий'), info.districts.length ? plural(info.districts.length, 'квартал', 'квартала', 'кварталов') : '', s.seed !== undefined ? `seed ${s.seed}` : '',
   ].filter(Boolean).join(', ')
-  notice.hidden = true
+  page.set({ name: info.name, facts, open: true, warning: '' })
   if (left.length) warn(`Не всё из вида города встало на место. ${left.join(' ')}`)
-  $<HTMLButtonElement>('#save').disabled = $<HTMLButtonElement>('#export').disabled = false
   remote.forget()
   hand.forget()
   marks.toggle(false)
@@ -164,28 +167,22 @@ const own = new OwnModels({
     if (at + 1 < houses.length && !(at < 0 && things.selected?.kind === ownKind(id))) { const p = engine.info!.plots[houses[at + 1]!]!; select(houses[at + 1]!); scene.visit(p.door, p.front) } else if (scene.things.all.some(t => modelOf(t.kind) === id)) findThing(ownKind(id)); else if (houses.length) { const p = engine.info!.plots[houses[0]!]!; select(houses[0]!); scene.visit(p.door, p.front) }
   },
 })
-function changeEdits(e: Edits): void { const full = own.supply(e); engine.restyle(engine.options, full); panelView.edits(full); own.refresh() }
-const putThing = (kind: ThingKind) => point(kind, t => { changeEdits(ThingList.with(engine.edits, FREE_PLACE, scene.things.of(FREE_PLACE), t)); openAt(FREE_PLACE, t) })
-const panel = $('#panel')
-let ready = false
-/** The city stands in the middle of what the panel leaves free. A function, since the panel asks for it while it is being made. */
-function inset(): void { scene.setInset(walk.active || photo.active || table.active || query.has('bare') || innerWidth < 900 ? 0 : panel.offsetWidth + 16) }
+function changeEdits(e: Edits): void { const full = own.supply(e); engine.restyle(engine.options, full); settings.state.set({ edits: full }); own.refresh() }
+const putThing = (kind: ThingKind) => point(kind, t => { changeEdits(withThing(engine.edits, FREE_PLACE, scene.things.of(FREE_PLACE), t)); openAt(FREE_PLACE, t) })
+/** The city stands in the middle of what the panel leaves free. */
+let panelWidth = 0
+function inset(): void { scene.setInset(page.now.mode !== 'city' || query.has('bare') || innerWidth < 900 ? 0 : panelWidth + 16) }
 /** The filter of the picture, for the panel and for the photo mode. */
 const look = new Store<Look>(lookOf({ ...graphics }))
-const panelView = settingsPanel(panel, options, {
-  resized: () => { if (ready) inset() },
-  graphics, setGraphics: g => { scene.graphics = g; keepGraphics(g); look.set(lookOf({ ...g })) },
-  changed: o => engine.restyle(o), find: findNext,
-  findThing, openPlace: goTo, placeName,
-  putThing, own: own.root,
+const settings = new Settings(options, graphics, {
+  changed: o => engine.restyle(o),
+  graphics: g => { scene.graphics = g; keepGraphics(g); look.set(lookOf({ ...g })) },
   dropPlaces: () => {
     if (!Object.keys(engine.edits.places).length) return true
     if (!confirm('Убрать и те предметы, которые расставлены вручную?')) return false
     changeEdits({ ...engine.edits, places: {} })
     return true
   },
-  mendLand: () => hand.land(),
-  dropEdits: () => { if (confirm('Вернуть все изменённые здания, кварталы и предметы к общим настройкам?')) { changeEdits(noEdits()); card.refresh() } },
 })
 const things = new ThingList({
   of: place => scene.things.of(place), edits: () => engine.edits, change: changeEdits, point,
@@ -197,7 +194,7 @@ const things = new ThingList({
     if (fly) scene.approach({ ...t, z: foot, place: '' })
   },
 })
-const card = new Card($('#card'), { info: () => engine.info, facts: () => engine.facts, options: () => engine.options, edits: () => engine.edits, change: changeEdits, things, move: id => hand.move(id), home: id => hand.home(id), models: () => own.all.filter(m => m.sort === 'building' && !m.floats), closed: () => { stopPlacing(); scene.mark(null); $('#view').focus() } })
+const card = new Card({ info: () => engine.info, facts: () => engine.facts, options: () => engine.options, edits: () => engine.edits, change: changeEdits, things, models: () => own.all.filter(m => m.sort === 'building' && !m.floats), closed: () => { stopPlacing(); scene.mark(null); view.focus() } })
 
 /** Buildings of a kind, the most central first. */
 function ofKind(kind: Kind): number[] {
@@ -216,7 +213,7 @@ function showCounts(): void {
   for (const f of engine.facts.values()) if (KINDS[f.kind].group !== 'home') n.set(f.kind, (n.get(f.kind) ?? 0) + 1)
   const placed = new Map<ThingKind, number>()
   for (const t of scene.things.all) placed.set(t.kind, (placed.get(t.kind) ?? 0) + 1)
-  panelView.count(n, placed)
+  settings.state.set({ kinds: n, placed })
 }
 
 const spotRing = (key: string | null) => engine.info?.spots.find(s => s.key === key)?.ring ?? null
@@ -244,17 +241,14 @@ function findThing(kind: ThingKind): void {
 
 /** Waits for a click that puts a thing on the map. */
 let placing: { kind: ThingKind; done: (t: Thing) => void } | null = null
-const prompt = $('#placing')
 function point(kind: ThingKind, done: (t: Thing) => void): void {
   hand.stop()
   placing = { kind, done }
-  prompt.querySelector('p')!.textContent = `${thing(kind).title}: щёлкните место в городе`
-  prompt.hidden = false
+  page.set({ prompt: `${thing(kind).title}: щёлкните место в городе` })
   document.body.classList.add('placing')
 }
-function endPoint(): void { placing = null; prompt.hidden = true; document.body.classList.remove('placing') }
+function endPoint(): void { placing = null; page.set({ prompt: '' }); document.body.classList.remove('placing') }
 function stopPlacing(): void { endPoint(); hand.stop() }
-prompt.querySelector('button')!.onclick = stopPlacing
 /** Why a thing cannot stand here. */
 function blocked(kind: ThingKind, [x, y]: Pt, z: number): string | null {
   const ground = scene.ground(x, y), afloat = thing(kind).water ?? false
@@ -268,13 +262,13 @@ function putAt({ at: [x, y], z, sight }: NonNullable<ReturnType<CityScene['pick'
   if (model?.sort === 'building' && !model.floats) {
     // A building looks for room like a house that is moved, and faces the street. The one that is being moved is not in its own way.
     const { edits, info } = engine, put = settleNew(standing(info!.land, edits.streets, edits.site), half, [x, y], undefined, builtIn(edits, things.selected ?? undefined))
-    if ('why' in put) { prompt.querySelector('p')!.textContent = `Не встаёт: ${put.why}. Щёлкните другое место`; return }
+    if ('why' in put) { page.set({ prompt: `Не встаёт: ${put.why}. Щёлкните другое место` }); return }
     stopPlacing()
     done({ kind, x: put.at[0], y: put.at[1], turn: (put.turn * Math.PI) / 180, v: Math.floor(Math.random() * 1000) })
     return
   }
   const afloat = thing(kind).water ?? false, up = z - scene.ground(x, y), reason = blocked(kind, [x, y], z)
-  if (reason) { prompt.querySelector('p')!.textContent = reason; return }
+  if (reason) { page.set({ prompt: reason }); return }
   stopPlacing()
   const r = (v: number) => Math.round(v * 1000) / 1000
   // It looks at the user; on a pier, a bridge or a wall it remembers how far above the ground it stands.
@@ -298,7 +292,7 @@ function plotAt(p: Pt, sight: Pt): number | null {
   return best
 }
 let press: { x: number; y: number; id: number } | null = null
-$('#view').addEventListener('pointerdown', e => { press = e.button === 0 && e.isPrimary ? { x: e.clientX, y: e.clientY, id: e.pointerId } : null })
+view.addEventListener('pointerdown', e => { press = e.button === 0 && e.isPrimary ? { x: e.clientX, y: e.clientY, id: e.pointerId } : null })
 window.addEventListener('pointerup', e => {
   const p = press
   press = null
@@ -313,8 +307,8 @@ window.addEventListener('pointerup', e => {
   const tower = hit && !engine.info?.plots.some(p => !p.gone && pointInRing(hit.at, p.ring)) ? hit.at : null, id = hit && plotAt(hit.at, hit.sight), spot = hit && engine.info?.spots.find(s => pointInRing(hit.at, s.ring))
   if (tower && !spot && hand.find(tower)) { card.close(); hand.towerAt(tower); return }
   const hall = id === null && hit ? hallAt(hit.at, hit.sight) : -1
-  if (hall >= 0) { card.openHall(hall); scene.mark(engine.info!.halls[hall]!.ring); $('#hint').classList.add('gone'); return }
-  if (id !== null) select(id); else if (spot) { card.openPlace(spot.key); $('#hint').classList.add('gone'); hand.towerAt(hit!.at) } else card.close()
+  if (hall >= 0) { card.openHall(hall); scene.mark(engine.info!.halls[hall]!.ring); page.set({ moved: true }); return }
+  if (id !== null) select(id); else if (spot) { card.openPlace(spot.key); page.set({ moved: true }); hand.towerAt(hit!.at) } else card.close()
 })
 window.addEventListener('keydown', e => {
   if (walk.active || photo.active || table.active || document.querySelector('dialog[open]')) return
@@ -323,9 +317,9 @@ window.addEventListener('keydown', e => {
 })
 window.addEventListener('beforeunload', e => { if (unsaved()) e.preventDefault() })
 
-$('#save').onclick = () => {
+function save(): void {
   if (!source) return
-  const text = writeProject({ name: engine.info!.name, map: source.text, options: engine.options, edits: engine.edits, hour: hour.valueAsNumber, camera: scene.viewpoint, ...(photo.points.length ? { shots: [...photo.points] } : {}), ...(source.seed === undefined ? {} : { seed: source.seed }) })
+  const text = writeProject({ name: engine.info!.name, map: source.text, options: engine.options, edits: engine.edits, hour: page.now.hour, camera: scene.viewpoint, ...(photo.points.length ? { shots: [...photo.points] } : {}), ...(source.seed === undefined ? {} : { seed: source.seed }) })
   download(new Blob([text], { type: 'application/json' }), 'city3d.json')
   saved = work()
 }
@@ -337,35 +331,29 @@ function download(what: Blob, end: string): void {
   // A big file takes a while to be written.
   setTimeout(() => URL.revokeObjectURL(a.href), 120_000)
 }
-$('#export').onclick = async () => {
-  const button = $<HTMLButtonElement>('#export'), title = button.textContent, name = engine.info!.name
-  button.disabled = true
-  button.textContent = 'Собираю модель…'
+async function saveModel(): Promise<void> {
+  const { name } = engine.info!
+  page.set({ exporting: true })
   try {
     const groups = await engine.groups(), model = await (await import('./export.ts')).cityModel(scene, groups, engine.options.environment.waterColour)
     if (engine.info!.name !== name) return
     download(model, 'glb')
     say(`Модель города сохранена: ${Math.max(1, Math.round(model.size / 2 ** 20))} МБ.`)
-  } catch (e) { warn(`Не удалось сохранить модель: ${(e as Error).message}`) } finally { button.disabled = false; button.textContent = title }
+  } catch (e) { warn(`Не удалось сохранить модель: ${(e as Error).message}`) } finally { page.set({ exporting: false }) }
 }
-const hour = $<HTMLInputElement>('#hour')
-cityDialog(open)
-$('#overview').onclick = () => scene.overview()
 
-const photo = new Photo($('#photo-tools'), {
-  scene, walk, look, save: download, warn, weather: () => engine.options.weather.kind, setWeather: w => panelView.set('weather.kind', w),
-  changed: on => { if (on) { stopPlacing(); card.close() } showCompass(); inset(); if (!on) $('#photo').focus() },
+const photo = new Photo({
+  scene, walk, save: download, warn, dock: () => $('#dock'),
+  changed: on => { if (on) { stopPlacing(); card.close() } show(); if (!on) $('#photo').focus() },
 })
-look.watch(() => panelView.look(look.now))
-$('#photo').onclick = () => photo.enter()
-const table = new Table($('#table-tools'), $('#names'), {
-  scene, info: () => engine.info, onFoot: () => walk.active, save: download, warn, pack: wish => packScene(scene, engine, wish),
-  changed: on => { if (on) { if (walk.active) walk.stop(); stopPlacing(); card.close(); scene.mark(null) } inset(); $(on ? '#view' : '#table').focus() },
+look.watch(() => settings.look(look.now))
+const table = new Table({
+  scene, over: $<HTMLCanvasElement>('#over'), info: () => engine.info, onFoot: () => walk.active, save: download, warn, pack: wish => packScene(scene, engine, wish),
+  changed: on => { if (on) { if (walk.active) walk.stop(); stopPlacing(); card.close(); scene.mark(null) } show(); $(on ? '#view' : '#table').focus() },
 })
-$('#table').onclick = () => void table.enter()
 window.addEventListener('keydown', e => {
   const typing = e.target instanceof HTMLInputElement && e.target.type !== 'range' && e.target.type !== 'checkbox'
-  if (e.code === 'KeyP' && !table.active && !typing && !(e.target instanceof HTMLSelectElement) && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('dialog[open]') && !$<HTMLButtonElement>('#photo').disabled) photo.enter()
+  if (e.code === 'KeyP' && !table.active && !typing && !(e.target instanceof HTMLSelectElement) && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('dialog[open]') && page.now.built) photo.enter()
 })
 
 /** On foot: in front of the selected building, or in the middle of the view. */
@@ -376,72 +364,41 @@ function startWalk(): void {
   const near: Pt = plot ? [plot.door[0] + plot.front[0] * 6, plot.door[1] + plot.front[1] * 6] : middle
   if (!walk.start(near, plot && plot.door, plots) && !walk.start(centre, null, plots)) warn('Рядом нет свободного места для прогулки. Передвиньте вид к улице.')
 }
-const forward = $('#forward')
-let hintTimer = 0
-$('#walk').onclick = () => { if (walk.active) walk.stop(); else startWalk() }
-walk.onChange = on => {
-  document.body.classList.toggle('walking', on)
-  $('#walk').textContent = on ? 'Закончить прогулку' : 'Прогулка'
-  $('#walk-hint').hidden = !on
-  $('#walk-hint').classList.remove('gone')
-  clearTimeout(hintTimer)
-  if (on) hintTimer = window.setTimeout(() => $('#walk-hint').classList.add('gone'), 9000)
-  forward.hidden = !on || !matchMedia('(pointer: coarse)').matches
-  if (!on) card.close()
-  showCompass()
-  inset()
-}
-const hold = (on: boolean) => { walk.forward = on; forward.toggleAttribute('data-held', on) }
-forward.onpointerdown = e => { forward.setPointerCapture(e.pointerId); hold(true) }
-forward.onpointerup = forward.onpointercancel = () => hold(false)
+walk.onChange = on => { if (!on) card.close(); show() }
 
-function setHour(): void {
-  const h = hour.valueAsNumber
-  scene.setHour(h)
-  const minutes = Math.round(h * 60)
-  $('#hour-value').textContent = `${Math.floor(minutes / 60) % 24}:${String(minutes % 60).padStart(2, '0')}`
-  document.body.classList.toggle('night', h < 6.4 || h > 17.8)
-}
-hour.oninput = setHour
+function setHour(h: number): void { const hour = Math.round(h * 20) / 20; page.set({ hour }); scene.setHour(hour) }
 /** Time runs by itself: a day in two minutes. */
-const run = $<HTMLButtonElement>('#run-time')
 let running = 0
-run.onclick = () => {
-  const on = !running
+function run(): void {
+  const on = !page.now.running
   clearInterval(running)
-  running = 0
-  run.setAttribute('aria-pressed', String(on))
+  page.set({ running: on })
   if (!on) return
-  let last = performance.now(), now = hour.valueAsNumber
+  let last = performance.now(), now = page.now.hour
   running = window.setInterval(() => {
-    const t = performance.now(), shown = hour.valueAsNumber
-    // The slider rounds; a bigger difference means that the user moved it.
-    if (Math.abs(shown - now) > 0.3) now = shown
+    const t = performance.now(), { hour } = page.now
+    // The hour is kept in steps; a bigger difference means that the user moved it.
+    if (Math.abs(hour - now) > 0.3) now = hour
     now = (now + Math.min(0.5, (t - last) / 1000) * 0.2) % 24
     last = t
-    hour.value = String(now)
-    setHour()
+    setHour(now)
   }, 40)
 }
-if (query.has('hour')) hour.value = query.get('hour')!
-setHour()
+setHour(Math.max(0, Math.min(24, Number(query.get('hour') ?? page.now.hour) || 0)))
 
 window.addEventListener('resize', inset)
-ready = true
-inset()
-scene.controls.addEventListener('end', () => $('#hint').classList.add('gone'))
+scene.controls.addEventListener('end', () => page.set({ moved: true }))
 
-const drop = $('#drop')
 let depth = 0
 const hasFile = (e: DragEvent) => e.dataTransfer?.types.includes('Files') ?? false
-window.addEventListener('dragenter', e => { if (hasFile(e)) { depth++; drop.hidden = false } })
-window.addEventListener('dragleave', e => { if (hasFile(e) && --depth <= 0) { depth = 0; drop.hidden = true } })
+window.addEventListener('dragenter', e => { if (hasFile(e)) { depth++; page.set({ dropping: true }) } })
+window.addEventListener('dragleave', e => { if (hasFile(e) && --depth <= 0) { depth = 0; page.set({ dropping: false }) } })
 window.addEventListener('dragover', e => { if (hasFile(e)) e.preventDefault() })
 window.addEventListener('drop', e => {
   if (!hasFile(e)) return
   e.preventDefault()
   depth = 0
-  drop.hidden = true
+  page.set({ dropping: false })
   // Pictures and texts are sources for a town, a city comes as JSON.
   const all = [...e.dataTransfer!.files], file = all.find(f => !isSource(f))
   if (all.some(isSource)) talk.attach(all.filter(isSource))
@@ -449,9 +406,8 @@ window.addEventListener('drop', e => {
 })
 
 if (query.has('bare')) document.body.classList.add('bare')
-const told = $('#told')
 let toldTimer = 0
-function say(text: string): void { told.textContent = text; told.hidden = false; clearTimeout(toldTimer); toldTimer = window.setTimeout(() => { told.hidden = true }, 6000) }
+function say(told: string): void { page.set({ told }); clearTimeout(toldTimer); toldTimer = window.setTimeout(() => page.set({ told: '' }), 6000) }
 /** Pencil over the city. On foot the walk stands still meanwhile. */
 const marks = new Marks({
   hint: 'Рисуйте левой кнопкой. Вид двигают правая кнопка и колесо', place: p => scene.project(p), pick: (x, y) => { const h = scene.pick(x, y); return h && [...h.at, h.z] },
@@ -461,24 +417,22 @@ const marks = new Marks({
     if (walk.active) walk.paused = on
   },
 })
-marks.over($('#view'))
-const pencil = $<HTMLButtonElement>('#mark')
-pencil.onclick = () => marks.toggle()
-scene.onFrame = () => { table.draw(); if (walk.at && guided && !photo.active) compass.update(walk.at, walk.facing); if (marks.list.length) marks.draw() }
+marks.over(view)
+scene.onFrame = () => { table.draw(); if (walk.at && page.now.mode === 'walk' && page.now.compass) compass.update(walk.at, walk.facing); if (marks.list.length) marks.draw() }
 window.addEventListener('keydown', e => { if (e.code === 'KeyM' && walk.active && !photo.active && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('dialog[open]')) marks.toggle() })
 const worn = async (s: Promise<Source>, look?: TownLook): Promise<Source> => ({ ...(await s), ...(look ? { look } : {}) })
 const remote = new Remote({
   engine, scene, marks, unsaved,
   open: async ({ town, name, brief, look }) => { const s = await open(worn(fromPlan(JSON.stringify(brief), name), look), true); address(`town=${town}`); return s },
-  hour: { get: () => hour.valueAsNumber, set: h => { hour.value = String(h); setHour() } },
-  look: l => { panelView.show(l.options); engine.restyle(l.options, l.edits); panelView.edits(l.edits); own.refresh(); card.refresh() },
+  hour: { get: () => page.now.hour, set: setHour },
+  look: l => { settings.show(l.options); engine.restyle(l.options, l.edits); settings.state.set({ edits: l.edits }); own.refresh(); card.refresh() },
   free: () => { photo.leave(); table.leave(); if (walk.active) walk.stop(); stopPlacing(); card.close() },
   blocked: (kind, at) => blocked(kind as ThingKind, at, scene.ground(...at)),
   library: () => void own.load(),
   // The field shows what happens there; the line is for changes from elsewhere.
   tell: text => { if (!talk.busy) say(`Claude: ${text}`) },
 })
-const hand = new Handwork($('#view'), {
+const hand = new Handwork(view, {
   scene, info: () => engine.info, edits: () => engine.edits, act: c => remote.byHand(c), put: e => { changeEdits(e); card.refresh() }, started: endPoint,
   rest: () => { if (card.hall !== null) scene.mark(engine.info!.halls[card.hall]!.ring); else if (card.spot === null) scene.mark(null); else card.refresh() },
 })
@@ -495,17 +449,16 @@ async function about(): Promise<string> {
     ...(remote.marked() ? [remote.marked()] : []),
     `Середина вида: [${Math.round(t.x)}, ${Math.round(-t.z)}]. Несохранённые правки: ${unsaved() ? 'есть' : 'нет'}.`].join('\n')
 }
-/** The strip of Claude stands beside the lower panel while there is room for both, and above it otherwise. */
-const dock = $('#dock'), arrange = () => {
-  const wide = dock.offsetWidth, free = innerWidth - wide - 52
-  document.body.classList.toggle('stacked', free < 370)
-  document.body.style.setProperty('--dock', `${wide}px`)
-  document.body.style.setProperty('--panel', `${panel.offsetWidth}px`)
-}
-new ResizeObserver(arrange).observe(dock)
-new ResizeObserver(arrange).observe(panel)
-addEventListener('resize', arrange)
-const talk = mountChat($('#chat'), { about, marks, examples: ['Сделай порт кирпичным', 'Поставь ярмарку на главной площади', 'Осенний вечер с туманом'] })
+const talk = new Talk({ about, marks, examples: ['Сделай порт кирпичным', 'Поставь ярмарку на главной площади', 'Осенний вечер с туманом'] })
+mountPage($('#page'), {
+  page, settings, things, own, card, hand, photo, table, look, talk, marks,
+  act: {
+    find: findNext, findThing, putThing, cancel: stopPlacing, openPlace: goTo, placeName,
+    dropEdits: () => { if (confirm('Вернуть все изменённые здания, кварталы и предметы к общим настройкам?')) { changeEdits(noEdits()); card.refresh() } },
+    overview: () => scene.overview(), walk: () => { if (walk.active) walk.stop(); else startWalk() }, forward: on => { walk.forward = on }, compass: turnCompass,
+    hour: setHour, run, save, saveModel: () => void saveModel(), open, resized: w => { if (w) panelWidth = w; inset() },
+  },
+})
 Object.assign(window, { scene, engine, walk, photo, table })
 const ofPlan = (q: URLSearchParams) => fromPlan(q.get('plan')!, q.get('name')?.slice(0, 80) || 'Город по плану'), hashed = () => new URLSearchParams(location.hash.slice(1))
 const ofTown = async (id: string) => { const t = await savedTown(id); return worn(fromPlan(JSON.stringify(t.brief), t.name), t.look) }

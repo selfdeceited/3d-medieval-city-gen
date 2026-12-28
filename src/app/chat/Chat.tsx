@@ -1,11 +1,10 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { createRoot } from 'react-dom/client'
 import type { Marks } from '../marks.ts'
 import { Button, cx, Icon } from '../ui/controls.tsx'
 import { ICONS } from '../ui/icons.ts'
 import { useStore } from '../ui/store.ts'
 import { AttachBar, AttachButton } from './Sources.tsx'
-import { Talk, type Call, type ChatHost, type Said } from './talk.ts'
+import type { Call, Said, Talk } from './talk.ts'
 
 const PENCIL = 'M2.5 13.5l.8-3.300L11 2.500l2.500 2.500-7.700 7.700zM9.500 4l2.500 2.500', WRENCH = 'M13.600 4.300l-2.200 2.200-1.900-.400-.400-1.900 2.200-2.200a3.700 3.700 0 0 0-4.800 4.700L2.200 11a1.700 1.700 0 0 0 2.600 2.600l4.200-4.400a3.700 3.700 0 0 0 4.600-4.900z'
 const FLOAT = 'rounded-xl border border-line'
@@ -122,12 +121,4 @@ export function quiet(talk: Talk): (e: { key: string; stopPropagation: () => voi
     if (e.key !== 'Escape') return
     if (talk.state.now.help) { talk.explain(false); document.querySelector<HTMLElement>('#chat .ai')?.focus() } else { talk.open(false); (document.activeElement as HTMLElement | null)?.blur() }
   }
-}
-/** Puts the strip into a page that is not made of components yet. */
-export function mountChat(root: HTMLElement, host: ChatHost): Talk {
-  const talk = new Talk(host)
-  createRoot(root).render(<Chat talk={talk} />)
-  root.addEventListener('keydown', quiet(talk))
-  talk.state.watch(() => root.toggleAttribute('data-busy', talk.busy))
-  return talk
 }

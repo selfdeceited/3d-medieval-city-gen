@@ -19,6 +19,10 @@ const LOOKS = {
   spark: 'border-accent text-accent hover:bg-raised aria-expanded:bg-accent aria-expanded:text-on-accent',
   /** One of several, the pressed one is the present one. */
   chip: 'border-line text-muted hover:border-muted aria-pressed:border-accent aria-pressed:bg-raised aria-pressed:text-chalk',
+  /** The same where the pressed one has to stand out. */
+  choice: 'border-line bg-raised text-chalk hover:border-muted aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:font-semibold aria-pressed:text-on-accent',
+  /** On or off. */
+  toggle: 'border-line bg-raised text-chalk hover:border-muted aria-pressed:border-accent aria-pressed:text-accent',
 }
 const SIZES = { small: 'rounded-md px-2.25 py-0.75', medium: 'rounded-md px-3 py-1.75', pill: 'rounded-full px-2.75 py-1', tab: 'rounded-full px-3.75 py-1.5', square: 'rounded-md px-2.25 py-1.75', big: 'min-h-12.5 rounded-xl px-4.5' }
 interface Face { look?: keyof typeof LOOKS; size?: keyof typeof SIZES }
@@ -31,7 +35,7 @@ export const ButtonLink = ({ look = 'plain', size = 'medium', className, ...rest
 export const Note = ({ className, ...rest }: ComponentProps<'p'>) => <p {...rest} className={cx('note text-muted', className)} />
 
 /** React calls every step of a slider and every letter a change. Plans are built for seconds, so they wait for the change of the browser: the slider is let go, the field is left. */
-function useSettled<E extends HTMLElement>(done: (e: E) => void): RefObject<E | null> {
+export function useSettled<E extends HTMLElement>(done: (e: E) => void): RefObject<E | null> {
   const ref = useRef<E>(null), tell = useEffectEvent(() => done(ref.current!))
   useEffect(() => { const e = ref.current!, go = () => tell(); e.addEventListener('change', go); return () => e.removeEventListener('change', go) }, [])
   return ref
@@ -46,19 +50,19 @@ function useHeld<T>(value: T, send: (v: T) => unknown): { shown: T; own: boolean
 /** A name with its control below and, for sliders, the value beside it. */
 export function Field({ label, value, note, children }: { label: string; value?: string; note?: string; children: ReactNode }) {
   return (
-    <label className="field grid w-full grid-cols-[1fr_auto] gap-x-2 gap-y-1.25 text-muted">
+    <label className="field grid w-full grid-cols-[1fr_auto] gap-x-2 gap-y-1.25 text-muted in-[.changed]:text-accent">
       <span>{label}</span>
       {value !== undefined && <output className="col-start-2 row-start-1 tabular-nums">{value}</output>}
       <span className="col-span-full grid gap-1.25">{children}{note && <small className="text-xs">{note}</small>}</span>
     </label>
   )
 }
-const WELL = 'w-full min-w-0 rounded-md border border-line bg-well px-2 py-1.5 text-chalk'
+export const WELL = 'min-w-0 rounded-md border border-line bg-well px-2 py-1.5 text-chalk'
 
-interface SelectProps { label: string; id?: string; value: string; items: readonly Pair[]; groups?: readonly { title: string; items: readonly Pair[] }[]; note?: string; onPick: (v: string) => unknown }
-export function Select({ label, id, value, items, groups, note, onPick }: SelectProps) {
+interface SelectProps extends Omit<ComponentProps<'select'>, 'value' | 'onChange'> { label: string; value: string; items: readonly Pair[]; groups?: readonly { title: string; items: readonly Pair[] }[]; note?: string; onPick: (v: string) => unknown }
+export function Select({ label, value, items, groups, note, onPick, ...rest }: SelectProps) {
   const { shown, give } = useHeld(value, onPick), options = (l: readonly Pair[]) => l.map(([k, t]) => <option key={k} value={k}>{t}</option>)
-  return <Field label={label} note={note}><select id={id} className={WELL} value={shown} onChange={e => give(e.target.value)}>{options(items)}{groups?.map(g => <optgroup key={g.title} label={g.title}>{options(g.items)}</optgroup>)}</select></Field>
+  return <Field label={label} note={note}><select {...rest} className={cx('w-full', WELL)} value={shown} onChange={e => give(e.target.value)}>{options(items)}{groups?.map(g => <optgroup key={g.title} label={g.title}>{options(g.items)}</optgroup>)}</select></Field>
 }
 
 interface SliderProps { label: string; id?: string; range: readonly [number, number]; step: number; value: number
@@ -67,7 +71,7 @@ interface SliderProps { label: string; id?: string; range: readonly [number, num
   /** At every step. */ onMove?: (v: number) => void
   /** When the slider is let go. */ onSettle?: (v: number) => unknown }
 export function Slider({ label, id, range: [min, max], step, value, say, onMove, onSettle }: SliderProps) {
-  const { shown, own, hold, give } = useHeld(value, v => onSettle?.(v)), ref = useSettled<HTMLInputElement>(e => { if (onSettle) give(e.valueAsNumber) })
+  const { shown, own, hold, give } = useHeld(value, v => onSettle?.(v)), ref = useSettled<HTMLInputElement>(e => give(e.valueAsNumber))
   return <Field label={label} value={say(shown, own)}><input ref={ref} type="range" id={id} min={min} max={max} step={step} value={shown} onInput={e => { hold(e.currentTarget.valueAsNumber); onMove?.(e.currentTarget.valueAsNumber) }} /></Field>
 }
 
@@ -75,7 +79,7 @@ export function Slider({ label, id, range: [min, max], step, value, say, onMove,
 export function TextField({ label, value, needed = false, onSettle, ...rest }: Omit<ComponentProps<'input'>, 'value'> & { label: string; value: string; needed?: boolean; onSettle: (v: string) => unknown }) {
   const ref = useSettled<HTMLInputElement>(e => { const v = e.value.trim(); if (v || !needed) void onSettle(v); else e.value = value })
   useEffect(() => { ref.current!.value = value }, [ref, value])
-  return <Field label={label}><input {...rest} ref={ref} type="text" defaultValue={value} className={WELL} /></Field>
+  return <Field label={label}><input {...rest} ref={ref} type="text" defaultValue={value} className={cx('w-full', WELL)} /></Field>
 }
 
 export function Tick({ label, value, onPick }: { label: string; value: boolean; onPick: (v: boolean) => unknown }) {

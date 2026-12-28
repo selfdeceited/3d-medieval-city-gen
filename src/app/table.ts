@@ -1,25 +1,37 @@
 import type { Pt } from '../core/geom.ts'
 import type { Pt3 } from '../core/marks.ts'
-import { across, alongLine, BOARD_LIMITS, defaultBoard, fitted, quarterNames, roomFor, shotSize, tooLarge, under, type BoardKey, type Label } from '../core/table.ts'
-import { el } from './form.ts'
+import { across, alongLine, defaultBoard, fitted, quarterNames, roomFor, tooLarge, under, type Board, type BoardKey, type Label } from '../core/table.ts'
 import { lookOf, PLAIN, type Look } from './graphics.ts'
-import { lookTools } from './LookTools.tsx'
 import type { CityInfo } from './protocol.ts'
 import type { FoundryWish } from './foundry.ts'
 import type { CityScene } from './scene.ts'
 import { Store } from './ui/store.ts'
 
-const PACK = 'Сцена для Foundry'
 const NAMED = 'city-upscale-3d names'
 const LOOK = 'city-upscale-3d map look'
 const firstLook = (): Look => { try { return lookOf(JSON.parse(localStorage.getItem(LOOK) ?? '{}') as Record<string, unknown>) } catch { return PLAIN } }
-const FIELDS: readonly (readonly [BoardKey, string, number])[] = [['cell', 'Клетка, м', 0.5], ['pixels', 'Пикселей на клетку', 1], ['cols', 'Клеток вширь', 1], ['rows', 'Клеток в высоту', 1], ['turn', 'Поворот, °', 1]]
 /** Pixels of the page on a metre, at most and at least. */
 const NEAR = 160, FAR = 0.15
 
+interface Shown {
+  board: Board
+  /** Names over the city, in all modes. */
+  named: boolean
+  grid: boolean
+  /** What goes into the scene of Foundry, and its units. */
+  doors: boolean
+  lamps: boolean
+  places: boolean
+  units: 'ft' | 'm'
+  /** What was in the last scene. */
+  told: string
+  busy: 'shot' | 'pack' | null
+}
 export interface TableSource {
   scene: CityScene
   info: () => CityInfo | null
+  /** Names and the grid are drawn here, over the city. */
+  over: HTMLCanvasElement
   onFoot: () => boolean
   changed: (on: boolean) => void
   save: (picture: Blob, end: string) => void
@@ -31,47 +43,21 @@ export interface TableSource {
 /** Names over the city, and the flat view with a grid for games on a virtual table. */
 export class Table {
   private readonly source: TableSource
-  private readonly over = el('canvas', { id: 'over' })
-  private readonly fields = new Map<BoardKey, HTMLInputElement>()
-  private readonly grid = el('input', { type: 'checkbox', checked: true, id: 'table-grid' })
-  private readonly size = el('output', { id: 'table-size' })
-  private readonly told = el('output', { id: 'table-told' })
-  private readonly feet = el('select', { id: 'table-units', title: 'Единицы сцены: 5 футов считаются за 1,5 м' }, el('option', { value: 'ft' }, 'футы'), el('option', { value: 'm' }, 'метры'))
-  private readonly parts = ([['doors', 'Двери'], ['lamps', 'Фонари'], ['places', 'Метки']] as const).map(([key, title]) => ({ key, title, input: el('input', { type: 'checkbox', checked: true, id: `table-${key}` }) }))
-  private readonly pack = el('button', { type: 'button', id: 'table-foundry', title: 'Архив: карта, стены, двери и свет для Foundry VTT' }, PACK)
-  private readonly shoot = el('button', { type: 'button', id: 'table-shot', className: 'primary' }, 'Сохранить снимок')
-  private readonly names: HTMLButtonElement
+  readonly state: Store<Shown>
   /** The filter of maps. It has nothing to do with the one of the city itself. */
   readonly look = new Store<Look>(firstLook())
   private readonly pointers = new Map<number, Pt>()
-  private board = defaultBoard()
   private scale = 10
-  private named = false
   private drawn = ''
-  private busy = false
   active = false
 
-  constructor(root: HTMLElement, names: HTMLButtonElement, source: TableSource) {
+  constructor(source: TableSource) {
     this.source = source
-    this.names = names
     const { canvas } = this
-    this.over.setAttribute('aria-hidden', 'true')
-    canvas.after(this.over)
-    for (const [key, title, step] of FIELDS) {
-      const [min, max] = BOARD_LIMITS[key], input = el('input', { type: 'number', min: String(min), max: String(max), step: String(step), id: `table-${key}` })
-      input.onchange = () => { this.board = { ...this.board, [key]: fitted(key, input.valueAsNumber, this.board[key]) }; if (key !== 'turn' && key !== 'pixels') this.fit(); this.show() }
-      this.fields.set(key, input)
-      root.append(el('label', {}, el('span', {}, title), input))
-    }
-    this.grid.onchange = () => { this.drawn = '' }
-    root.append(el('label', { className: 'check' }, this.grid, 'Сетка'), lookTools(this.look, 'table'), this.shoot, this.size, el('button', { type: 'button', id: 'leave-table', title: 'Клавиша Esc', onclick: () => this.leave() }, 'Выйти'))
-    this.shoot.onclick = () => void this.picture()
+    let named = false
+    try { named = localStorage.getItem(NAMED) === '1' } catch { /* storage is closed */ }
+    this.state = new Store<Shown>({ board: defaultBoard(), named, grid: true, doors: true, lamps: true, places: true, units: 'ft', told: '', busy: null })
     this.look.watch(() => { try { localStorage.setItem(LOOK, JSON.stringify(this.look.now)) } catch { /* storage is closed */ } this.place() })
-    root.append(el('div', { id: 'table-pack' }, el('b', {}, 'Foundry'), ...this.parts.map(p => el('label', { className: 'check' }, p.input, p.title)), this.feet, this.pack, this.told))
-    this.pack.onclick = () => void this.foundry()
-    try { this.named = localStorage.getItem(NAMED) === '1' } catch { /* storage is closed */ }
-    names.onclick = () => { this.named = !this.named; try { localStorage.setItem(NAMED, this.named ? '1' : '0') } catch { /* storage is closed */ } this.label() }
-    this.label()
 
     const take = (type: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel', act: (e: PointerEvent) => void) => canvas.addEventListener(type, e => { if (this.active) { e.stopImmediatePropagation(); act(e) } }, true)
     take('pointerdown', e => { canvas.setPointerCapture(e.pointerId); this.pointers.set(e.pointerId, [e.clientX, e.clientY]) })
@@ -94,6 +80,9 @@ export class Table {
     })
   }
 
+  private get board(): Board { return this.state.now.board }
+  private set board(board: Board) { this.state.set({ board }) }
+  private get busy(): boolean { return this.state.now.busy !== null }
   private get canvas(): HTMLCanvasElement { return this.source.scene.renderer.domElement }
 
   async enter(): Promise<void> {
@@ -104,7 +93,6 @@ export class Table {
     this.source.changed(true)
     this.board = { ...this.board, at: [x, -z] }
     this.fit()
-    this.show()
     await this.source.scene.readyForTable(this.look.now)
     if (this.active) this.place()
   }
@@ -117,6 +105,13 @@ export class Table {
     this.source.scene.table = null
     this.source.changed(false)
   }
+
+  /** Another cell, size or turn of the board. A number that makes no sense leaves it as it was. */
+  measure(key: BoardKey, v: number): void {
+    this.board = { ...this.board, [key]: fitted(key, v, this.board[key]) }
+    if (key !== 'turn' && key !== 'pixels') this.fit(); else if (this.source.scene.table) this.place()
+  }
+  name(): void { const named = !this.state.now.named; this.state.set({ named }); try { localStorage.setItem(NAMED, named ? '1' : '0') } catch { /* storage is closed */ } }
 
   /** The whole board on the page, with room for the tools below it. */
   private fit(): void {
@@ -132,50 +127,31 @@ export class Table {
   }
   private place(): void { if (this.active) this.source.scene.table = { at: this.board.at, turn: this.board.turn, scale: this.scale, look: this.look.now, page: [this.board.cols * this.board.cell * this.scale, this.board.rows * this.board.cell * this.scale] } }
 
-  private show(): void {
-    for (const [k, input] of this.fields) input.value = String(this.board[k])
-    const [w, h] = shotSize(this.board), much = tooLarge(this.board)
-    this.size.textContent = much ? `${w}×${h}: слишком много, уменьшите поле или клетку` : `${w}×${h} пикселей`
-    this.size.classList.toggle('bad', much)
-    this.shoot.disabled = this.pack.disabled = much || this.busy
-    if (this.source.scene.table) this.place()
-  }
-
-  private label(): void { this.names.setAttribute('aria-pressed', String(this.named)); this.drawn = '' }
-
-  private async picture(): Promise<void> {
-    if (this.busy) return
-    const { board, source } = this, { cols, rows, cell, pixels } = board, fine = pixels / cell
-    this.busy = true
-    this.shoot.textContent = 'Рисую…'
-    this.show()
+  async picture(): Promise<void> {
+    const { board, named, grid } = this.state.now, { source } = this
+    if (this.busy || tooLarge(board)) return
+    const { cols, rows, cell, pixels } = board, fine = pixels / cell
+    this.state.set({ busy: 'shot' })
     try {
       const canvas = await source.scene.tablePicture({ at: board.at, turn: board.turn, w: cols * cell, h: rows * cell, fine, look: this.look.now }), ctx = canvas.getContext('2d')!
-      if (this.grid.checked) lines(ctx, 0, 0, pixels, cols, rows, Math.max(1, Math.round(pixels / 70)))
-      if (this.named) { const place = (at: Pt): Pt | null => { const [r, d] = across(board, at), x = r * fine + canvas.width / 2, y = d * fine + canvas.height / 2; return x > 0 && y > 0 && x < canvas.width && y < canvas.height ? [x, y] : null }; this.write(ctx, place, place, Math.max(1, Math.min(canvas.width, canvas.height) / 900)) }
+      if (grid) lines(ctx, 0, 0, pixels, cols, rows, Math.max(1, Math.round(pixels / 70)))
+      if (named) { const place = (at: Pt): Pt | null => { const [r, d] = across(board, at), x = r * fine + canvas.width / 2, y = d * fine + canvas.height / 2; return x > 0 && y > 0 && x < canvas.width && y < canvas.height ? [x, y] : null }; this.write(ctx, place, place, Math.max(1, Math.min(canvas.width, canvas.height) / 900)) }
       source.save(await canvas.convertToBlob({ type: 'image/png' }), `${cols}x${rows}.png`)
     } catch { source.warn('Снимок не получился: видеокарте не хватило памяти. Уменьшите поле или число пикселей на клетку.') } finally {
-      this.busy = false
-      this.shoot.textContent = 'Сохранить снимок'
-      this.show()
+      this.state.set({ busy: null })
     }
   }
 
-  private async foundry(): Promise<void> {
-    if (this.busy) return
-    const { board, source } = this, on = Object.fromEntries(this.parts.map(p => [p.key, p.input.checked])) as Record<'doors' | 'lamps' | 'places', boolean>
-    this.busy = true
-    this.pack.textContent = 'Собираю…'
-    this.told.textContent = ''
-    this.show()
+  async foundry(): Promise<void> {
+    const { board, grid, doors, lamps, places, units } = this.state.now, { source } = this
+    if (this.busy || tooLarge(board)) return
+    this.state.set({ busy: 'pack', told: '' })
     try {
-      const { file, told } = await source.pack({ board, look: this.look.now, units: this.feet.value === 'm' ? 'm' : 'ft', grid: this.grid.checked, ...on })
+      const { file, told } = await source.pack({ board, look: this.look.now, units, grid, doors, lamps, places })
       source.save(file, `${board.cols}x${board.rows}.foundry.zip`)
-      this.told.textContent = told
+      this.state.set({ told })
     } catch (e) { source.warn(`Сцена не получилась: ${(e as Error).message}. Попробуйте уменьшить поле или число пикселей на клетку.`) } finally {
-      this.busy = false
-      this.pack.textContent = PACK
-      this.show()
+      this.state.set({ busy: null })
     }
   }
 
@@ -202,8 +178,8 @@ export class Table {
 
   /** Called after every frame; draws again only what has moved. */
   draw(): void {
-    const { over, canvas, source, board } = this, info = source.info(), { clientWidth: w, clientHeight: h } = canvas, names = this.named && !!info && !source.onFoot(), on = this.active && !!source.scene.table
-    const key = names || on ? JSON.stringify([w, h, devicePixelRatio, names && info!.name, on ? [board, this.scale, this.grid.checked] : source.scene.camera.matrixWorld.elements.map(v => v.toFixed(3)), source.scene.camera.projectionMatrix.elements[8]]) : 'none'
+    const { canvas, source } = this, { over } = source, { board, named, grid } = this.state.now, info = source.info(), { clientWidth: w, clientHeight: h } = canvas, names = named && !!info && !source.onFoot(), on = this.active && !!source.scene.table
+    const key = names || on ? JSON.stringify([w, h, devicePixelRatio, names && info!.name, on ? [board, this.scale, grid] : source.scene.camera.matrixWorld.elements.map(v => v.toFixed(3)), source.scene.camera.projectionMatrix.elements[8]]) : 'none'
     if (key === this.drawn) return
     this.drawn = key
     over.width = w * devicePixelRatio; over.height = h * devicePixelRatio
@@ -214,7 +190,7 @@ export class Table {
       const step = board.cell * this.scale, W = board.cols * step, H = board.rows * step, x = (w - W) / 2, y = (h - H) / 2
       ctx.fillStyle = 'rgb(16 22 23 / 0.55)'
       ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.rect(x, y, W, H); ctx.fill('evenodd')
-      if (this.grid.checked && step > 4) lines(ctx, x, y, step, board.cols, board.rows, 1)
+      if (grid && step > 4) lines(ctx, x, y, step, board.cols, board.rows, 1)
       ctx.strokeStyle = '#f3d27a'; ctx.lineWidth = 2; ctx.strokeRect(x - 1, y - 1, W + 2, H + 2)
     }
     if (names) {

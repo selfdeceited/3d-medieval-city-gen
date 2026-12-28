@@ -21,7 +21,7 @@ export function Rail({ label, stops, open, across = false, head, onOpen }: { lab
 }
 
 /** The open page of a strip, remembered by the browser. A page that is not on this strip gives way to the first one. */
-export function useKept(key: string, stops: readonly Stop[], first: string): [string | null, (id: string | null) => void] {
+export function useKept(key: string, stops: readonly Stop[], first: string | null): [string | null, (id: string | null) => void] {
   const [open, setOpen] = useState<string | null>(() => { const kept = localStorage.getItem(key); return kept === null ? first : kept || null })
   return [open === null || stops.some(s => s.id === open) ? open : first, id => { localStorage.setItem(key, id ?? ''); setOpen(id) }]
 }
