@@ -5,6 +5,7 @@ import { footOf, type Model } from '../core/models.ts'
 import { AVENUE, BRIDGE, CANAL, FABRIC, HALL, HILL, ISLE, MOLE, STREAM, STREET } from '../plan/brief.ts'
 import type { Change, Edit, HallSet, PlaceKind } from '../plan/edit.ts'
 import { el } from './form.ts'
+import { segments, type Segment } from './pick.ts'
 import { drawing, ICONS, Rail, svg } from './rail.ts'
 import type { Shown } from './plans.worker.ts'
 import { WARDS, WARD_TITLES, type Ward } from '../core/wards.ts'
@@ -79,6 +80,7 @@ const ADD: readonly (readonly [id: string, name: string, title: string, icon: ke
     tool('marsh', 'Болото', 'Топкая земля вокруг города, по нескольким точкам. Обводить можно грубо: город останется сухим, а дорога пройдёт по дамбе'),
   ]],
 ]
+const STAGES: readonly Segment[] = [['1', 'Первая эпоха', 'one'], ['2', 'Вторая эпоха', 'two'], ['3', 'Третья эпоха', 'three']]
 const icon = (kind: PlaceKind, own?: string) => drawing(own ?? ICON[kind])
 
 export interface Host {
@@ -89,6 +91,8 @@ export interface Host {
   /** The place selected after an edit, and whether to put the focus on it. */
   selected: string | null
   focus: boolean
+  /** Another place was selected: its controls may belong elsewhere on the page. */
+  picked: (key: string | null) => void
 }
 export interface Editor { tools: HTMLElement; place: HTMLElement; /** What is going on, over the map. */ status: HTMLElement; /** Selects a place or, as `district:1-3`, a part of the town. */ choose: (key: string | null) => void; chosen: () => string | null; stop: () => void }
 
@@ -106,7 +110,7 @@ let buildings: Promise<Model[]> | null = null
 const ownBuildings = () => (buildings ??= fetch('/api/models').then(async r => ((await r.json()) as { models: Model[] }).models.filter(m => m.sort === 'building' && !m.floats)).catch(() => { buildings = null; return [] }))
 
 /** Handles over the picture of a plan and the controls beside it. */
-export function edit({ shown, picture, send, selected, focus }: Host): Editor {
+export function edit({ shown, picture, send, selected, focus, picked: tell }: Host): Editor {
   const { places, view, settled } = shown, canvas = picture.querySelector('svg')!, layer = svg('g', { class: 'handles' }), off = new AbortController(), on = { signal: off.signal }
   const note = el('p', { className: 'edit-note' }), place = el('section', { className: 'place' }), tools = el('div', { className: 'add' }), status = el('div', { className: 'status' })
   note.setAttribute('role', 'status')
@@ -198,6 +202,7 @@ export function edit({ shown, picture, send, selected, focus }: Host): Editor {
     lit()
     draw()
     panel()
+    tell(key)
     if (key) (layer.querySelector(`[data-key="${key}"]`) as SVGElement | null)?.focus({ preventScroll: true })
   }
 
@@ -261,7 +266,7 @@ export function edit({ shown, picture, send, selected, focus }: Host): Editor {
       rows.push(el('label', { className: 'slider' }, el('span', {}, label), out, i))
     }
     if (p.kind === 'market' || p.key.startsWith('nucleus')) { const i = el('input', { type: 'text', value: p.name, maxLength: 40 }); i.onchange = () => { if (i.value.trim()) set({ name: i.value.trim() }) }; rows.push(el('label', { className: 'field' }, el('span', {}, 'Название'), i)) }
-    if (p.stage !== undefined && settled.epochs > 1) { const s = el('select', {}, ...['Первая эпоха', 'Вторая эпоха', 'Третья эпоха'].slice(0, settled.epochs).map((t, i) => el('option', { value: String(i + 1) }, t))); s.value = String(p.stage); s.onchange = () => set({ stage: Number(s.value) }); rows.push(el('label', { className: 'field' }, el('span', {}, 'Когда появилось'), s)) }
+    if (p.stage !== undefined && settled.epochs > 1) rows.push(segments('Когда появилось', 'stage', STAGES.slice(0, settled.epochs), String(p.stage), v => set({ stage: Number(v) })).root)
     if (p.share !== undefined) slider('Вес рядом с главным рынком', p.share, [0.05, 3], v => `${Math.round(v * 100)}%`, share => ({ share }), true)
     if (p.open !== undefined && settled.walls !== 'none') { const c = el('input', { type: 'checkbox', checked: p.open }); c.onchange = () => set({ open: c.checked }); rows.push(el('label', { className: 'tick' }, c, 'Без своей стены, если стоит отдельно')) }
     if (p.height !== undefined) slider('Высота', p.height, HILL.height, v => `${v} м`, height => ({ height }), true)
@@ -272,11 +277,9 @@ export function edit({ shown, picture, send, selected, focus }: Host): Editor {
     if (p.kind === 'outline') rows.push(el('p', { className: 'note' }, 'Пока граница есть, город занимает землю внутри неё, а население на площадь не влияет.'))
     if (p.kind === 'square') rows.push(el('p', { className: 'note' }, 'За метку площадь двигается целиком, вместе со зданиями на ней и рынком.'))
     if (p.green) {
-      const own = settled.greens?.[Number(p.key.split(':')[1])]?.name ?? '', name = el('input', { type: 'text', value: own, maxLength: 40, placeholder: p.name }), kind = el('select', { id: 'green-kind' }, ...GREENS.map(([k, t]) => el('option', { value: k }, t)))
-      kind.value = p.green
+      const own = settled.greens?.[Number(p.key.split(':')[1])]?.name ?? '', name = el('input', { type: 'text', value: own, maxLength: 40, placeholder: p.name }), kind = segments('Что здесь', 'green-kind', GREENS.map(([k, t]) => [k, t, ({ park: 'park', meadow: 'meadow', cemetery: 'grave' } as const)[k]]), p.green, v => set({ green: v as GreenKind }))
       name.onchange = () => set({ name: name.value.trim() })
-      kind.onchange = () => set({ green: kind.value as GreenKind })
-      rows.unshift(el('label', { className: 'field' }, el('span', {}, 'Название'), name), el('label', { className: 'field' }, el('span', {}, 'Что здесь'), kind))
+      rows.unshift(el('label', { className: 'field' }, el('span', {}, 'Название'), name), kind.root)
       rows.push(el('p', { className: 'note' }, 'За метку двигается целиком, вместе с прудами и зданиями внутри.'))
     }
     if (p.kind === 'pond') rows.push(el('p', { className: 'note' }, 'За метку пруд двигается целиком.'))
@@ -306,7 +309,7 @@ export function edit({ shown, picture, send, selected, focus }: Host): Editor {
     return { id, name, title, icon: look, page: el('section', { className: 'flyout', ariaLabel: title }, el('h3', {}, title), el('div', { className: 'kinds' }, ...own), ...(hint ? [el('p', { className: 'note' }, hint)] : [])) }
   })
   // The page opens beside its icon and goes away when a tool is taken, so that the map is free.
-  const rail: Rail = new Rail('Добавить', pages, null, now => { if (now) { if (adding) cancel(); now.page.style.top = `${tools.querySelector<HTMLElement>(`[data-stop=${now.id}]`)?.offsetTop ?? 0}px` } })
+  const rail: Rail = new Rail('Добавить', pages, null, now => { if (now) { if (adding) cancel(); now.page.style.left = `${Math.max(0, Math.min(tools.querySelector<HTMLElement>(`[data-stop=${now.id}]`)?.offsetLeft ?? 0, (tools.closest<HTMLElement>('main')?.clientWidth ?? 800) - 350))}px` } })
   tools.append(rail.root, ...pages.map(o => o.page))
   rail.root.prepend(el('b', {}, 'Добавить'))
   picture.addEventListener('pointerdown', () => { if (rail.open) rail.show(null) }, on)

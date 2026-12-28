@@ -1,11 +1,16 @@
 import { LIMITS } from '../core/options.ts'
+import { rose, segments, type Segment } from './pick.ts'
 
 type Path = string
 interface Slider { kind: 'slider'; path: Path; label: string; step: number; range?: readonly [number, number] | (() => readonly [number, number]); show?: (v: number) => string }
 interface Check { kind: 'check'; path: Path; label: string }
 interface Choice { kind: 'choice'; path: Path; label: string; items: readonly (readonly [string, string])[]; groups?: readonly { title: string; items: readonly (readonly [string, string])[] }[] }
+/** Two or three choices side by side. */
+interface Few { kind: 'few'; path: Path; label: string; items: readonly Segment[] }
+/** A side of the world; `free` is the choice of no side. */
+interface Sides { kind: 'side'; path: Path; label: string; free?: readonly [string, string, string] }
 interface Colours { kind: 'colours'; path: Path; label: string }
-export type Control = Slider | Check | Choice | Colours
+export type Control = Slider | Check | Choice | Few | Sides | Colours
 
 export const percent = (v: number) => `${Math.round(v * 100)}%`
 export const metres = (v: number) => `${v.toLocaleString('ru')} м`
@@ -56,6 +61,11 @@ export class Form {
       input.onchange = () => set(c.path, input.checked)
       this.updates.push(() => { input.checked = get(c.path) as boolean })
       return el('label', { className: 'check' }, input, c.label)
+    }
+    if (c.kind === 'few' || c.kind === 'side') {
+      const id = c.path.replaceAll('.', '-'), now = String(get(c.path)), pick = (v: string) => set(c.path, v), p = c.kind === 'few' ? segments(c.label, id, c.items, now, pick) : rose(c.label, id, now, pick, c.free)
+      this.updates.push(() => p.set(String(get(c.path))))
+      return p.root
     }
     if (c.kind === 'choice') {
       const options = (items: Choice['items']) => items.map(([value, text]) => el('option', { value }, text))

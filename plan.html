@@ -15,10 +15,15 @@
       </div>
     </aside>
     <main>
+      <div class="chips" id="sheets" role="group" aria-label="Что на листе"></div>
       <section id="sheet" aria-label="Варианты плана"></section>
       <section id="one" aria-label="Выбранный план" hidden></section>
       <p id="fault" role="alert"></p>
-      <section id="chat" aria-label="Изменить город словами"></section>
+      <div class="bottom">
+        <div id="tools"></div>
+        <section id="chat" aria-label="Изменить город словами"></section>
+        <button id="more" type="button" class="primary" title="Шесть других городов по тем же условиям">Другие варианты</button>
+      </div>
     </main>
     <script type="module" src="/src/app/plans.ts"></script>
   </body>

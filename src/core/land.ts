@@ -232,6 +232,8 @@ function stretch(heights: Float32Array, { nx, ny, cell, shore }: GroundGrid, hel
 
 /** Strength of the relief and height of the castle hill in the default options. An own map has heights of its own, so there they change nothing. */
 const USUAL = 0.45, MOUND = 8
+/** How high the hills of a plan stand for a strength of the relief: 1 = as they were drawn. */
+export const planHills = (relief: number): number => (relief <= USUAL ? relief / USUAL : 1 + relief - USUAL)
 export function heightAt({ x0, y0, cell, nx, ny, heights: h }: Land, x: number, y: number): number {
   const u = Math.max(0, Math.min(nx - 1.001, (x - x0) / cell)), v = Math.max(0, Math.min(ny - 1.001, (y - y0) / cell)), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * nx + i
   return (h[k]! * (1 - a) + h[k + 1]! * a) * (1 - b) + (h[k + nx]! * (1 - a) + h[k + nx + 1]! * a) * b
@@ -314,7 +316,7 @@ export function raiseLand(city: City, grid: GroundGrid, { land, environment }: P
   const side = land.side === 'auto' ? (H ? bestSide(city, grid, water, radius) : SIDES.n!) : SIDES[land.side]!
   const form = shapeOf(city, land.shape, H, side, radius, seed), bank = land.shape === 'foothill' || land.shape === 'valley' ? Math.max(80, Math.min(260, H * 1.5)) : Math.max(80, H * 4.5), mound = city.given ? Math.max(0, land.castle - MOUND) : land.castle, castle = city.citadel && mound ? castleHill(city.citadel, mound, land.steep, bareAround(city, city.citadel)) : null
   // Heights of an own map; the usual strength of the relief leaves them as they are.
-  const own = city.given?.land, much = relief <= USUAL ? relief / USUAL : 1 + relief - USUAL
+  const own = city.given?.land, much = planHills(relief)
   const castleBank = Math.max(25, land.castle * 1.6), mountains = land.shape === 'foothill' || land.shape === 'valley'
   let top = 0
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {

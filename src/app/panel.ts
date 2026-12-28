@@ -8,6 +8,7 @@ import { GROUP_TITLES, KINDS, type Kind, type KindGroup } from '../core/trades.t
 import { thingPanel, type ThingActions } from './thingPanel.ts'
 import type { ThingKind } from '../core/things.ts'
 import { GRADES, LEVELS, levelOf, type Graphics } from './graphics.ts'
+import { planHills } from '../core/land.ts'
 import { ICONS, Rail, svg } from './rail.ts'
 import { el, factor, Form, metres, percent, plural, share, type Control } from './form.ts'
 
@@ -22,7 +23,7 @@ function homeOf({ buildings: b }: StyleOptions): SVGElement {
 }
 const GROUPS: { id?: string; title: string; controls: Control[] }[] = [
   { id: 'fantasy', title: 'Фэнтези', controls: [
-    { kind: 'choice', path: 'fantasy.kind', label: 'Характер', items: CHOICES.flavour },
+    { kind: 'few', path: 'fantasy.kind', label: 'Характер', items: [['elven', 'Эльфы', 'leaf', 'Эльфийский'], ['dwarven', 'Дварфы', 'hammer', 'Дварфийский'], ['arcane', 'Маги', 'spark', 'Город магов']] },
     { kind: 'slider', path: 'fantasy.degree', label: 'Степень', step: 0.05, show: degree },
   ] },
   {
@@ -53,11 +54,11 @@ const GROUPS: { id?: string; title: string; controls: Control[] }[] = [
   },
   {
     title: 'Фасады', controls: [
-      { kind: 'choice', path: 'buildings.openings', label: 'Окна и двери', items: CHOICES.openings },
+      { kind: 'few', path: 'buildings.openings', label: 'Окна и двери', items: [['square', 'Прямые', 'square', 'Прямоугольные'], ['round', 'Арочные', 'arch'], ['pointed', 'Стрельчатые', 'lancet']] },
       share('buildings.carving', 'Резные наличники'), share('buildings.balconies', 'Балконы'),
       share('buildings.lattice', 'Резные решётки'), share('buildings.turrets', 'Угловые башенки'), share('buildings.finials', 'Кованые шпили'),
       share('buildings.timber', 'Дома с фахверком'),
-      { kind: 'colours', path: 'buildings.timberColour', label: 'Балки' }, { kind: 'choice', path: 'buildings.framing', label: 'Рисунок балок', items: CHOICES.framing },
+      { kind: 'colours', path: 'buildings.timberColour', label: 'Балки' }, { kind: 'few', path: 'buildings.framing', label: 'Рисунок балок', items: [['braced', 'С раскосами', 'braced'], ['posts', 'Только стойки', 'posts']] },
       { kind: 'slider', path: 'buildings.jetty', label: 'Нависание этажей', step: 0.02, show: metres },
       { kind: 'check', path: 'buildings.windows', label: 'Окна' },
       { kind: 'check', path: 'buildings.chimneys', label: 'Трубы' },
@@ -94,7 +95,7 @@ const GROUPS: { id?: string; title: string; controls: Control[] }[] = [
   { id: 'things', title: 'Предметы', controls: [] },
   { id: 'weather', title: 'Погода', controls: [
     { kind: 'choice', path: 'weather.kind', label: 'Погода', items: CHOICES.weather }, share('weather.power', 'Сила непогоды и облачность'),
-    share('weather.wind', 'Ветер'), { kind: 'choice', path: 'weather.from', label: 'Откуда дует', items: CHOICES.wind },
+    share('weather.wind', 'Ветер'), { kind: 'side', path: 'weather.from', label: 'Откуда дует' },
   ] },
   { id: 'water', title: 'Вода', controls: [] },
   { id: 'night', title: 'Ночь', controls: [factor('night.lamps', 'Свет фонарей и огня'), share('night.dark', 'Темнота')] },
@@ -125,7 +126,9 @@ export interface PanelActions extends ThingActions {
 }
 export interface Panel {
   /** A city without a citadel has no castle hill. */
-  city: (info: { citadel: boolean; lanes: boolean; watch: { bridges: boolean; chains: boolean }; radius: number; sea: boolean; wet: boolean; flow: unknown }) => void
+  city: (info: { citadel: boolean; planned: boolean; lanes: boolean; watch: { bridges: boolean; chains: boolean }; radius: number; sea: boolean; wet: boolean; flow: unknown }) => void
+  /** Where the plan of the open town is, if it has one. */
+  plan: (href: string | null) => void
   /** Shows options that came from a file. */
   show: (o: StyleOptions) => void
   /** Number of buildings of each kind in the city now. */
@@ -143,22 +146,25 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
   const emit = () => changed(structuredClone(options))
   const form = new Form({ get: path => readOption(options, path), set: (path, value) => {
     chooseOption(options, path, value, radius)
-    if (/^(roads\.(main|street|square|country)|fantasy\.kind|land\.shape)$/.test(path)) { form.refresh(); showLand() }
+    if (/^(roads\.(main|street|square|country)|fantasy\.kind|land\.shape|environment\.relief)$/.test(path)) { form.refresh(); showLand() }
     emit()
   } })
-  let citadel = true, radius = 300, wet = { sea: true, wet: true, flow: true }
+  let citadel = true, planned = false, radius = 300, wet = { sea: true, wet: true, flow: true }
   const has = (...s: LandShape[]) => s.includes(options.land.shape), land: [HTMLElement, () => boolean][] = ([
-    [{ kind: 'choice', path: 'land.shape', label: 'Местность', items: CHOICES.land }, () => true],
+    // The plan has drawn the hills of its town, so here only mountains around it are left to choose. A shape from an older file stays in sight.
+    [{ kind: 'choice', path: 'land.shape', label: 'Местность', items: CHOICES.land }, () => !planned || has('hill', 'mesa', 'slope')],
+    [{ kind: 'few', path: 'land.shape', label: 'Горы за городом', items: [['plain', 'Нет', 'flat'], ['foothill', 'С одной стороны', 'peak'], ['valley', 'С двух сторон', 'valley']] }, () => planned && !has('hill', 'mesa', 'slope')],
     [{ kind: 'slider', path: 'land.height', label: 'Перепад высоты', step: 5, show: metres, range: () => landRange(options.land.shape) }, () => !has('plain')],
-    [{ kind: 'choice', path: 'land.side', label: 'С какой стороны выше', items: CHOICES.side }, () => has('slope', 'foothill')],
+    [{ kind: 'side', path: 'land.side', label: 'С какой стороны выше', free: ['auto', 'Авто', 'Выберется сама'] }, () => has('slope', 'foothill')],
     [share('land.snow', 'Снег на вершинах'), () => has('foothill', 'valley')],
     [{ kind: 'slider', path: 'land.castle', label: 'Холм под замком', step: 1, show: metres }, () => citadel],
     [share('land.steep', 'Крутизна замкового холма'), () => citadel],
-    [share('environment.relief', 'Мелкие холмы'), () => true],
-  ] as [Control, () => boolean][]).map(([c, when]) => [form.control(c), when]), noCastle = el('p', { className: 'note' }, 'В этом городе нет цитадели, поэтому холма под замком тоже нет.')
+    [share('environment.relief', 'Мелкие холмы'), () => !planned],
+    [{ kind: 'slider', path: 'environment.relief', label: 'Высота холмов плана', step: 0.01, show: v => percent(planHills(v)) }, () => planned],
+  ] as [Control, () => boolean][]).map(([c, when]) => [form.control(c), when]), byPlan = el('div', { className: 'by-plan' }, el('p', { className: 'note' }, 'Холмы, реки и берег этого города заданы его планом.')), toPlan = el('a', { className: 'button' }, 'Изменить на плане'), noCastle = el('p', { className: 'note' }, 'В этом городе нет цитадели, поэтому холма под замком тоже нет.')
   const draws = form.control({ kind: 'check', path: 'watch.bridges', label: 'Подъёмные мосты подняты' }), chains = form.control({ kind: 'check', path: 'watch.chains', label: 'Цепь у входа в гавань поднята' })
   const stairs = form.control({ kind: 'slider', path: 'roads.stairs', label: 'Лестницы на улочках круче', step: 0.02, show: v => (v >= NO_STAIRS ? 'нет' : percent(v)) })
-  const showLand = () => { for (const [row, when] of land) row.hidden = !when(); noCastle.hidden = citadel }
+  const showLand = () => { for (const [row, when] of land) row.hidden = !when(); noCastle.hidden = citadel; byPlan.hidden = !planned }
   const water: [HTMLElement, () => boolean][] = ([
     [factor('water.flow', 'Скорость течения'), () => wet.flow],
     [factor('water.waves', 'Волны'), () => wet.wet],
@@ -175,13 +181,13 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
   const graphicsRows = ([
     { kind: 'check', path: 'motion', label: 'Движение: вода, ветер, осадки' }, { kind: 'check', path: 'clouds', label: 'Облака и их тени' },
     { kind: 'check', path: 'corners', label: 'Мягкие тени в углах' }, { kind: 'check', path: 'glow', label: 'Сияние и лучи солнца' }, { kind: 'check', path: 'mirror', label: 'Город отражается в воде' },
-    { kind: 'choice', path: 'shadows', label: 'Чёткость теней', items: [['2048', 'Низкая'], ['4096', 'Средняя'], ['8192', 'Высокая']] }, { kind: 'check', path: 'sharp', label: 'Полная чёткость экрана' },
+    { kind: 'few', path: 'shadows', label: 'Чёткость теней', items: [['2048', 'Низкая', 'coarse'], ['4096', 'Средняя', 'middle'], ['8192', 'Высокая', 'fine']] }, { kind: 'check', path: 'sharp', label: 'Полная чёткость экрана' },
     { kind: 'choice', path: 'grade', label: 'Цвет картинки', items: GRADES },
   ] as Control[]).map(c => look.control(c))
   const extra: Record<string, () => (Node | string)[]> = {
     roads: () => [stairs],
     walls: () => [draws, chains],
-    fantasy: () => [el('p', { className: 'note' }, 'Накладывается на любой стиль. До 30% меняются в основном цвета, до 60% дома и башни, дальше появляются чудеса. Сказочных предметов на улицах тоже становится больше.')], trades: () => [found], things: () => things.root, land: () => [...land.map(([row]) => row), noCastle, el('button', { type: 'button', id: 'mend-land', title: 'Разгладить, выровнять, поднять или опустить землю в одном месте', onclick: () => act.mendLand() }, 'Поправить участок')], water: () => [...water.map(([row]) => row), waterNote],
+    fantasy: () => [el('p', { className: 'note' }, 'Накладывается на любой стиль. До 30% меняются в основном цвета, до 60% дома и башни, дальше появляются чудеса. Сказочных предметов на улицах тоже становится больше.')], trades: () => [found], things: () => things.root, land: () => [byPlan, ...land.map(([row]) => row), noCastle, el('button', { type: 'button', id: 'mend-land', title: 'Разгладить, выровнять, поднять или опустить землю в одном месте', onclick: () => act.mendLand() }, 'Поправить участок')], water: () => [...water.map(([row]) => row), waterNote],
   }
   const buttons = PRESETS.map(p => el('button', { type: 'button', onclick: () => { preset = p; useOptions(withPreset(p.options, options)) } }, homeOf(p.options), p.title)), hint = el('p', { className: 'preset-hint' })
   const refresh = () => { hint.textContent = preset.hint; buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(PRESETS[i] === preset))); form.refresh(); showLand(); showWater() }
@@ -215,7 +221,8 @@ export function settingsPanel(root: HTMLElement, initial: StyleOptions, { change
   showGraphics()
 
   return {
-    city: info => { ({ citadel, radius } = info); wet = { sea: info.sea, wet: info.wet, flow: !!info.flow }; stairs.hidden = !info.lanes; draws.hidden = !info.watch.bridges; chains.hidden = !info.watch.chains; showLand(); showWater() },
+    plan: href => { if (href) { toPlan.href = href; byPlan.append(toPlan) } else toPlan.remove() },
+    city: info => { ({ citadel, planned, radius } = info); wet = { sea: info.sea, wet: info.wet, flow: !!info.flow }; stairs.hidden = !info.lanes; draws.hidden = !info.watch.bridges; chains.hidden = !info.watch.chains; showLand(); showWater() },
     set: (path, value) => { writeOption(options, path, value); form.refresh(); emit() },
     show: o => { options = structuredClone(o); preset = presetOf(o) ?? preset; refresh() },
     count: (kinds, placed) => {

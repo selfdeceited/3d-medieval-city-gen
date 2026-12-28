@@ -93,6 +93,7 @@ function address(text: string): void {
   const link = $<HTMLAnchorElement>('#to-plan'), town = new URLSearchParams(text).get('town'), plan = source?.plan
   link.hidden = !town && !plan
   link.href = town ? `/plan.html?town=${encodeURIComponent(town)}` : `/plan.html#${new URLSearchParams({ draft: plan ?? '', name: source?.name ?? '' })}`
+  panelView.plan(link.hidden ? null : link.href)
 }
 async function open(next: Promise<Source>, discard = false): Promise<Source> {
   if (unsaved() && !discard && !confirm('Правки или точки съёмки не сохранены и пропадут. Открыть другой город?')) {
@@ -489,7 +490,17 @@ async function about(): Promise<string> {
     ...(remote.marked() ? [remote.marked()] : []),
     `Середина вида: [${Math.round(t.x)}, ${Math.round(-t.z)}]. Несохранённые правки: ${unsaved() ? 'есть' : 'нет'}.`].join('\n')
 }
-const talk = chat($('#chat'), { about, placeholder: 'Что изменить? Например: «порт сделай кирпичным»', pencil: { button: marks.button, bar: marks.bar, fresh: () => (marks.sent ? 0 : marks.list.length), sent: () => { marks.toggle(false); marks.sent = true; marks.draw() } } })
+/** The strip of Claude stands beside the lower panel while there is room for both, and above it otherwise. */
+const dock = $('#dock'), arrange = () => {
+  const wide = dock.offsetWidth, free = innerWidth - wide - 52
+  document.body.classList.toggle('stacked', free < 370)
+  document.body.style.setProperty('--dock', `${wide}px`)
+  document.body.style.setProperty('--panel', `${panel.offsetWidth}px`)
+}
+new ResizeObserver(arrange).observe(dock)
+new ResizeObserver(arrange).observe(panel)
+addEventListener('resize', arrange)
+const talk = chat($('#chat'), { about, placeholder: 'Что изменить?', examples: ['Сделай порт кирпичным', 'Поставь ярмарку на главной площади', 'Осенний вечер с туманом'], pencil: { button: marks.button, bar: marks.bar, fresh: () => (marks.sent ? 0 : marks.list.length), sent: () => { marks.toggle(false); marks.sent = true; marks.draw() } } })
 Object.assign(window, { scene, engine, walk, photo, table })
 const ofPlan = (q: URLSearchParams) => fromPlan(q.get('plan')!, q.get('name')?.slice(0, 80) || 'Город по плану'), hashed = () => new URLSearchParams(location.hash.slice(1))
 const ofTown = async (id: string) => { const t = await savedTown(id); return worn(fromPlan(JSON.stringify(t.brief), t.name), t.look) }

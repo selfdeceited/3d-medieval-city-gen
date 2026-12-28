@@ -37,6 +37,8 @@ export interface CityInfo {
   citadel: boolean
   /** It has drawbridges, and chains across a harbour. */
   watch: { bridges: boolean; chains: boolean }
+  /** The land has its hills from a plan of the own generator. */
+  planned: boolean
   /** The map names its side streets, so steep ones can have steps. */
   lanes: boolean
   /** Open water with tides, and any water at all. */

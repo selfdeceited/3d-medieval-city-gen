@@ -15,7 +15,9 @@ const browser = await chromium.launch({ channel: 'msedge', headless: true, args:
 const failures = []
 const check = (name, ok, info = '') => { console.log(ok ? 'ok  ' : 'FAIL', name, info); if (!ok) failures.push(name) }
 
-/** Takes a tool from the strip beside the map. */
+/** Takes one of a few choices, or a side of the world. */
+const choose = (page, field, value) => page.locator(`${field} label:has(input[value="${value}"])`).click()
+/** Takes a tool from the strip under the map. */
 const addTool = async (page, kind) => {
   const b = page.locator(`[data-add="${kind}"]`)
   if (!await b.isVisible()) await page.locator('.add [data-stop]').nth(await b.evaluate(e => [...document.querySelectorAll('.flyout')].indexOf(e.closest('.flyout')))).click()
@@ -124,17 +126,19 @@ await Promise.all([
     }
     await openAll(page)
     const dead = []
-    for (const input of await page.$$('#panel-body .part:not(#graphics) input, #panel-body .part:not(#graphics) select:not([data-tool])')) {
+    for (const input of await page.$$('#panel-body .part:not(#graphics) input:not(#land-shape input), #panel-body .part:not(#graphics) select:not([data-tool])')) {
+      // One other choice of a group speaks for all of them.
+      if (await input.evaluate(e => e.type === 'radio' && (e.checked || !!e.closest('fieldset').dataset.tried || !(e.closest('fieldset').dataset.tried = 'yes')))) continue
       const label = await input.evaluate(e => e.ariaLabel || e.closest('label').textContent), sent = await page.evaluate(() => JSON.stringify(window.engine.options))
       // Roads, snow and the night are drawn anew without a build; only the width of roads moves things.
       const roads = await input.evaluate(e => e.closest('.part').dataset.part === 'Дороги' && !e.closest('label')?.textContent.startsWith('Ширина') || e.closest('label')?.textContent.startsWith('Снег') || e.closest('.part').dataset.part === 'Ночь' || ['Погода', 'Вода'].includes(e.closest('.part').dataset.part))
       await (roads ? f => f() : rebuilt)(() => input.evaluate(e => {
-        if (e.type === 'checkbox') return e.click()
+        if (e.type === 'checkbox' || e.type === 'radio') return e.click()
         if (e.type === 'range') e.value = e.value === e.max ? e.min : e.max
         else if (e.type === 'color') e.value = e.value === '#ff0000' ? '#00ff00' : '#ff0000'
         else e.selectedIndex = (e.selectedIndex + 1) % e.options.length
         e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true }))
-      }))
+      })).catch(e => { throw new Error(`${label}: ${e.message}`) })
       if (await page.evaluate(() => JSON.stringify(window.engine.options)) === sent) dead.push(label)
     }
     check('every control changes the options', dead.length === 0, dead.join(', '))
@@ -203,10 +207,10 @@ await Promise.all([
   }),
   scenario('fantasy', async ({ page, name, rebuilt }) => {
     const row = text => page.locator('#panel-body label', { hasText: text }), glow = () => page.evaluate(() => { let n = 0; window.scene.city.traverse(o => { if (o.material?.name === 'glow') n += o.geometry.index.count }); return n })
-    const state = () => page.evaluate(() => window.engine.options.fantasy), slider = row(/^Степень/).locator('input'), kind = row('Характер').locator('select')
+    const state = () => page.evaluate(() => window.engine.options.fantasy), slider = row(/^Степень/).locator('input')
     check('an ordinary city has no magic', await glow() === 0 && (await state()).degree === 0)
     await openPart(page, 'Фэнтези')
-    await rebuilt(() => kind.selectOption('arcane'))
+    await rebuilt(() => choose(page, '#fantasy-kind', 'arcane'))
     const some = await glow()
     check('choosing a character brings some magic', (await state()).degree === 0.5 && some > 0, `${some}`)
     await rebuilt(() => slider.fill('1'))
@@ -328,7 +332,7 @@ await Promise.all([
     check('its settings appear', await row('Перепад высоты').isVisible() && await row('Снег на вершинах').isVisible())
     await page.screenshot({ path: `${out}/mountain.png` })
     const peak = () => page.evaluate(() => { const { heights: h, shape: s } = window.scene.terrain, k = h.reduce((m, z, i) => (z > h[m] ? i : m), 0); return [s.x0 + (k % s.nx) * s.cell - window.engine.info.centre[0], s.y0 + Math.floor(k / s.nx) * s.cell - window.engine.info.centre[1]] })
-    await rebuilt(() => row('С какой стороны').locator('select').selectOption('e'))
+    await rebuilt(() => choose(page, '#land-side', 'e'))
     check('it moves to the chosen side', (await peak())[0] > 200)
     const [file] = await Promise.all([page.waitForEvent('download'), page.click('#save')])
     await file.saveAs(`${out}/land.json`)
@@ -594,7 +598,8 @@ await Promise.all([
     await changed(() => page.locator('.variant').nth(2).click())
     const picture = () => page.locator('#one .picture').innerHTML(), shown = await picture(), text = await page.textContent('#one')
     check('a plan opens with its numbers', /Население8.000/.test(text) && /Площадь\d+ га/.test(text) && await page.locator('.districts li').count() > 5)
-    await page.hover('.districts li:first-child')
+    check('the districts wait on a page of their own', !await page.isVisible('.districts'))
+    await page.click('[data-tab=parts]'); await page.hover('.districts li:first-child')
     check('a district is marked on the plan', await page.locator('#one .marked').count() === 1)
     await page.mouse.move(5, 5)
     await page.screenshot({ path: `${out}/plan.png` })
@@ -615,7 +620,7 @@ await Promise.all([
     check('the density slider changes houses and not walls', homes > 1000 && await number('Дома') < 0.9 * homes && await number('Длина стен') === wall && page.url().includes('density=0.6'), `${homes} → ${await number('Дома')}`)
     await openField(page, '#site'); await changed(() => page.selectOption('#site', 'plain'))
     check('other land drops them', await page.locator('.centres li').count() >= 1 && !/Галата/.test(await page.textContent('.centres')) && await page.locator('#town').inputValue() === '')
-    await openField(page, '#harbour-side'); await changed(() => page.selectOption('#harbour-side', 'n'))
+    await openField(page, '#harbour-side'); await changed(() => choose(page, '#harbour-side', 'n'))
     check('a condition that cannot be met is named', (await page.textContent('.issues')).includes('Гавань'), await page.textContent('.issues'))
     await changed(() => page.click('#back'))
     check('and on the sheet', await cards() === 6 && await page.locator('.variant .issue').count() === 6)
@@ -655,7 +660,7 @@ await Promise.all([
     await addTool(page, 'bridge'); await page.mouse.click(...await map(0.4, 0.3))
     await page.waitForFunction(() => document.querySelector('.edit-note.bad')?.textContent.includes('нет ни реки'))
     check('a bridge away from rivers is refused', await bridges() === crossed + 1)
-    await page.locator('.districts button').first().click()
+    await page.click('[data-tab=parts]'); await page.locator('.districts button').first().click()
     await changed(() => page.locator('#district-density').evaluate(e => { e.value = '200'; e.dispatchEvent(new Event('input')); e.dispatchEvent(new Event('change')) }))
     check('a district gets its own density', (await page.locator('.districts button').first().textContent()).includes('плотность 200%') && await page.locator('.picture .chosen').count() === 1)
     const quarter = async () => (await page.locator('.districts button').first().textContent()), usual = await page.locator('#district-ward option').first().textContent()
@@ -681,14 +686,21 @@ await Promise.all([
     await changed(() => page.locator('#population').evaluate(e => { e.value = '95'; e.dispatchEvent(new Event('input')); e.dispatchEvent(new Event('change')) }))
     check('the town grows on the same land', !(await page.textContent('#one dl')).includes('Население8 000'))
     await changed(() => page.click('#back'))
-    check('the draft waits on the sheet beside the variants', await page.locator('.variant .picture svg').count() === 7 && (await page.locator('.variant .name').first().textContent()) === 'Черновик 1')
+    check('the draft waits on a sheet of its own', await page.locator('.variant .picture svg').count() === 1 && (await page.locator('.variant .name').first().textContent()) === 'Черновик 1' && !await page.isVisible('#more') && page.url().includes('sheet=drafts'))
+    await page.reload(); await ready()
+    check('and the address keeps the sheet', await page.locator('.variant').count() === 1)
+    await changed(() => page.click('[data-sheet=new]'))
     await changed(() => page.click('.variant[aria-label="Вариант 11"]'))
     check('the variant stays as it was', await picture() === first)
     await changed(() => page.click('#back'))
+    const seeds = () => page.locator('.variant .name').allTextContents(), old = await seeds()
+    await changed(() => page.click('#more'))
+    check('the die gives other towns', (await seeds()).length === 6 && !(await seeds()).some(n => old.includes(n)))
+    await changed(() => page.click('[data-sheet=drafts]'))
     await changed(() => page.click('.variant[aria-label="Черновик 1"]'))
     page.once('dialog', d => d.accept())
     await changed(() => page.click('#drop-draft'))
-    check('a draft is deleted after a question', await page.locator('.variant .picture svg').count() === 6)
+    check('a draft is deleted after a question', await page.locator('.variant').count() === 0 && /Черновиков пока нет/.test(await page.textContent('#sheet')))
   }),
   scenario('islands', async ({ page, built }) => {
     const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { const old = page.url(); await action(); await page.waitForFunction(o => location.href !== o && document.body.dataset.ready === 'yes', old, { timeout: 40000 }) }
@@ -818,7 +830,7 @@ await Promise.all([
     await changed(async () => { await page.mouse.move(a, b); await page.mouse.down(); await page.mouse.move(a + 12, b + 12, { steps: 4 }); await page.mouse.up() })
     check('the pond goes with its park', draft().ponds[0][0][0] > was[0] + 10 && draft().ponds[0][0][1] < was[1] - 10, `${was} → ${draft().ponds[0][0]}`)
     await draw('green', -80, 10, 30, 30)
-    await changed(() => page.selectOption('#green-kind', 'cemetery'))
+    await changed(() => choose(page, '#green-kind', 'cemetery'))
     check('a green becomes a graveyard', draft().greens[1]?.kind === 'cemetery' && await page.locator('#one .green[data-kind=cemetery]').count() === 1)
     await page.screenshot({ path: `${out}/parks-draft.png` })
     const pond = draft().ponds[0]
@@ -840,7 +852,7 @@ await Promise.all([
     // Around the straight road in the west, from the edge of the town outwards.
     await addTool(page, 'marsh')
     const [mx, my] = await centre('market'), [ex, ey] = (await Promise.all([0, 1, 2].map(i => centre(`entry:${i}`)))).sort((a, b) => a[0] - b[0])[0], l = Math.hypot(ex - mx, ey - my), u = [(ex - mx) / l, (ey - my) / l], at = (far, side) => [mx + u[0] * far * l - u[1] * side * l, my + u[1] * far * l + u[0] * side * l]
-    for (const [far, side] of [[0.5, -0.3], [0.86, -0.3], [0.86, 0.3], [0.5, 0.3]]) await page.mouse.click(...at(far, side))
+    for (const [far, side] of [[0.4, -0.3], [0.86, -0.3], [0.86, 0.3], [0.4, 0.3]]) await page.mouse.click(...at(far, side))
     await changed(() => page.click('#finish'))
     check('a marsh is drawn with a causeway', draft().marshes?.length === 1 && await page.locator('#one .marsh').count() === 1 && await page.locator('#one .dyke').count() >= 1, JSON.stringify(draft().marshes))
     check('the length of the causeway is told', /Дамбы через болото\s*[\d\s]+м/.test(await page.textContent('#one')))
@@ -993,6 +1005,11 @@ await Promise.all([
     const first = await houses()
     await page.reload(); await built()
     check('the address keeps it', await houses() === first)
+    await openPart(page, 'Рельеф')
+    check('the relief of a planned town is the plan\'s', await page.isVisible('.by-plan a') && await page.isVisible('#land-shape') && !await page.locator('.choice', { hasText: 'Местность' }).isVisible())
+    await rebuilt(() => choose(page, '#land-shape', 'foothill'))
+    check('and mountains may stand behind it', await page.isVisible('#land-side') && await page.evaluate(() => window.scene.terrain.heights.reduce((m, z) => Math.max(m, z), 0)) > 100)
+    await rebuilt(() => choose(page, '#land-shape', 'plain'))
     await page.click('#open-city')
     check('the generator of watabou is folded away', await page.isVisible('#make') && !await page.isVisible('#generate'))
     await page.screenshot({ path: `${out}/dialog-own.png` })
@@ -1023,6 +1040,8 @@ await Promise.all([
     await page.waitForFunction(() => document.querySelector('#town-name').value.startsWith('Черновик'))
     check('an empty name gives the usual one back', true)
     await page.goto(`${base}?city=lowfair&graphics=simple`); await built()
+    await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(300)
+    check('on a phone the field for words has a line of its own', await page.evaluate(() => { const c = document.querySelector('.chat-line').getBoundingClientRect(), d = document.querySelector('#dock').getBoundingClientRect(); return c.width > 340 && c.bottom <= d.top }))
     check('a town of watabou has no plan to go to', await name() !== 'Старый Брод' && !await page.isVisible('#to-plan'), await name())
   }),
   scenario('names', async ({ page, built }) => {
@@ -1399,6 +1418,18 @@ await Promise.all([
       check('chat: a plan is changed by words', await page.inputValue('#density') === '160' && page.url().includes(`town=${made[0]}`))
       check('chat: the answer does not cover the plan', await page.evaluate(() => document.querySelector('#one .picture').getBoundingClientRect().bottom <= document.querySelector('#chat').getBoundingClientRect().top + 1))
       await page.screenshot({ path: `${out}/chat-plan.png` })
+      // Arms are thought up by a button on their page.
+      await page.click('#plan-rail [data-stop=arms]')
+      const before = await page.textContent('#arms-preview')
+      play = async m => [{ text: await call(m.tab, 'change_town', { town: made[0], edits: [{ do: 'town', to: { arms: { field: 'blue', charge: 'fish', ink: 'silver', division: 'plain' } } }] }) }, { done: true }]
+      await page.fill('#arms-wish', 'рыбаки'); await page.click('#arms-ai'); await free()
+      await page.waitForFunction(old => document.body.dataset.ready === 'yes' && document.querySelector('#arms-preview')?.textContent !== old, before, { timeout: 40000 })
+      check('chat: arms are asked for and shown', /герб/.test(sent.at(-1).text) && /рыбаки/.test(sent.at(-1).text) && /рыба/i.test(await page.textContent('#arms-preview')), await page.textContent('#arms-preview'))
+      await page.click('.ai')
+      check('chat: the badge tells what it is', await page.isVisible('#chat-help') && /MCP/.test(await page.textContent('#chat-help')) && !await page.isVisible('.chat-box'))
+      await page.locator('.examples button').first().click()
+      check('chat: an example goes into the field', (await page.inputValue('#chat textarea')).length > 5 && !await page.isVisible('#chat-help'))
+      await page.fill('#chat textarea', '')
       await page.click('#to-3d'); await built()
       play = async m => [{ text: m.about }, { done: true }]
       await write('Что открыто?'); await free()

@@ -1,6 +1,7 @@
 import type { ChatEvent, ChatMessage } from '../core/remote.ts'
 import { el } from './form.ts'
 import { TAB, uuid } from './link.ts'
+import { drawing, ICONS } from './rail.ts'
 import { Attachments } from './sources.ts'
 
 interface Call { id: string; name: string; title: string; brief: string; args: string; /** Without it the command still runs or was stopped. */ ok?: boolean; result: string }
@@ -12,10 +13,12 @@ export interface ChatHost {
   /** What is open and selected, in words for Claude. */
   about: () => string | Promise<string>
   placeholder: string
+  /** Wishes to begin with, shown with the explanation. */
+  examples: readonly string[]
   /** Marks over the page: their buttons, how many Claude has not seen yet, and what to do when it has. */
   pencil?: { button: HTMLElement; bar: HTMLElement; fresh: () => number; sent: () => void }
 }
-export interface Chat { readonly busy: boolean; /** Files that become sources of the talk. */ attach: (files: readonly File[]) => void }
+export interface Chat { readonly busy: boolean; /** Files that become sources of the talk. */ attach: (files: readonly File[]) => void; /** Sends a wish that the page has put into words. */ ask: (text: string) => void }
 
 /** `**bold**` and links. Everything becomes nodes and never markup; a link leads only to pages of this app. */
 export function inline(text: string): Node[] {
@@ -54,6 +57,23 @@ function callLine(): { root: HTMLElement; show: (c: Call, live: boolean) => void
   } }
 }
 
+/** What stands behind the strip, for those who have never used it. */
+function explained(host: ChatHost, take: (text: string) => void, close: () => void): HTMLElement {
+  const row = (name: string, text: string) => [el('dt', {}, name), el('dd', {}, text)]
+  return el('section', { className: 'chat-help', id: 'chat-help', hidden: true, ariaLabel: 'Что такое AI-помощник' },
+    el('header', {}, drawing(ICONS.spark), el('h3', {}, 'AI-помощник'), el('button', { type: 'button', onclick: close }, 'Закрыть')),
+    el('p', {}, 'Напишите обычными словами, что изменить в городе. Claude сделает это теми же командами, что и кнопки на странице, и ответит, что получилось.'),
+    el('div', { className: 'examples' }, ...host.examples.map(t => el('button', { type: 'button', onclick: () => take(t) }, t))),
+    el('dl', {},
+      ...(host.pencil ? row('Карандаш', 'Рисуйте прямо поверх города. Каждая пометка получает номер, на него можно сослаться: «1 - убери эту лестницу».') : []),
+      ...row('Скрепка', 'Картинки, тексты и ссылки, по которым нужно сделать или поправить город.'),
+      ...row('Отмена', 'Напишите «отмени».')),
+    el('details', {}, el('summary', {}, 'Как это работает'), el('div', {},
+      el('p', {}, 'Сообщение уходит в Anthropic через Claude Code на этом компьютере, по вашей подписке. Вместе с ним идут сведения об открытом городе, выбранном месте и ваши пометки.'),
+      el('p', {}, 'Город он меняет через MCP: это набор команд, который даёт само приложение. Каждая команда видна строкой в разговоре. К файлам на диске и другим программам доступа у него здесь нет.'),
+      el('p', {}, 'Нужен установленный Claude Code. Если он ещё не вошёл в учётную запись, запустите claude в терминале и выполните /login.'))))
+}
+
 function kept(): Kept {
   try {
     const k = JSON.parse(sessionStorage.getItem(STORE) ?? '') as Kept
@@ -66,18 +86,22 @@ function kept(): Kept {
 export function chat(root: HTMLElement, host: ChatHost): Chat {
   let now = kept(), work: AbortController | null = null
   const log = el('div', { className: 'chat-log' }), field = el('textarea', { rows: 1, maxLength: 4000, placeholder: host.placeholder, ariaLabel: 'Что изменить в городе' })
-  const send = el('button', { type: 'submit', className: 'primary' }, 'Изменить')
+  const send = el('button', { type: 'submit', className: 'primary send' })
   const fold = el('button', { type: 'button' }, 'Скрыть'), renew = el('button', { type: 'button' }, 'Новый разговор')
-  const head = el('div', { className: 'chat-head' }, el('span', {}, 'Claude, по вашей подписке'), renew, fold), box = el('div', { className: 'chat-box', hidden: true }, head, log), sources = new Attachments(now.sources ?? { id: null, told: [] }, () => keep()), form = el('form', { className: 'chat-line' }, ...(host.pencil ? [host.pencil.button] : []), sources.button, field, send)
+  const head = el('div', { className: 'chat-head' }, el('span', {}, 'Claude, по вашей подписке'), renew, fold), box = el('div', { className: 'chat-box', hidden: true }, head, log), sources = new Attachments(now.sources ?? { id: null, told: [] }, () => keep()), help = explained(host, t => { explain(false); field.value = t; grow(); field.focus() }, () => { explain(false); badge.focus() })
+  const badge = el('button', { type: 'button', className: 'ai', title: 'AI-помощник: что это и как работает', onclick: () => explain(!!help.hidden) }, drawing(ICONS.spark), 'AI'), explain = (on: boolean) => { help.hidden = !on; badge.setAttribute('aria-expanded', String(on)); if (on) open(false) }
+  badge.setAttribute('aria-controls', 'chat-help')
+  badge.setAttribute('aria-expanded', 'false')
+  const form = el('form', { className: 'chat-line' }, badge, ...(host.pencil ? [host.pencil.button] : []), sources.button, field, send)
   log.setAttribute('aria-live', 'polite')
-  root.append(box, ...(host.pencil ? [host.pencil.bar] : []), sources.bar, form)
+  root.append(help, box, ...(host.pencil ? [host.pencil.bar] : []), sources.bar, form)
 
   function keep(): void { now.sources = sources.kept; now.said = now.said.slice(-KEEP); try { sessionStorage.setItem(STORE, JSON.stringify(now)) } catch { /* the talk lives until the page is closed */ } }
   const low = () => { log.scrollTop = log.scrollHeight }
   const entry = (who: Exclude<Said['who'], 'call'>, text: string) => { const e = el('div', { className: `said ${who}` }, ...paragraphs(text)); log.append(e); low(); return e }
   const open = (on: boolean) => { box.hidden = !on || !log.childElementCount; if (on) low() }
   const grow = () => { field.style.height = 'auto'; field.style.height = `${Math.min(field.scrollHeight + 2, 140)}px` }
-  const state = () => { send.textContent = work ? 'Стоп' : 'Изменить'; send.classList.toggle('primary', !work); root.toggleAttribute('data-busy', !!work); renew.disabled = !!work }
+  const state = () => { send.replaceChildren(work ? 'Стоп' : drawing(ICONS.send)); send.title = work ? 'Остановить Claude' : 'Отправить'; send.ariaLabel = work ? null : 'Отправить'; send.classList.toggle('primary', !work); root.toggleAttribute('data-busy', !!work); renew.disabled = !!work }
 
   async function ask(text: string): Promise<void> {
     const mine = (work = new AbortController()), fresh = !now.said.length, marks = host.pencil?.fresh() ?? 0, said = marks ? `${text}\n(пометок на экране: ${marks})` : text
@@ -149,11 +173,11 @@ export function chat(root: HTMLElement, host: ChatHost): Chat {
   }
   field.addEventListener('paste', e => { if (sources.paste(e)) e.preventDefault() })
   field.oninput = grow
-  field.onfocus = () => open(true)
+  field.onfocus = () => { explain(false); open(true) }
   // Letters typed here are not commands of the page.
   root.addEventListener('keydown', e => {
     e.stopPropagation()
-    if (e.key === 'Escape') { open(false); field.blur() }
+    if (e.key === 'Escape') { if (!help.hidden) { explain(false); badge.focus() } else { open(false); field.blur() } }
     if (e.target === field && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!work) form.requestSubmit() }
   })
   fold.onclick = () => open(false)
@@ -161,5 +185,6 @@ export function chat(root: HTMLElement, host: ChatHost): Chat {
 
   for (const s of now.said) if (s.who === 'call') { const l = callLine(); l.show(s.call, false); log.append(l.root) } else entry(s.who, s.text)
   open(now.said.length > 0)
-  return { get busy() { return !!work }, attach: files => void sources.files(files) }
+  state()
+  return { get busy() { return !!work }, attach: files => void sources.files(files), ask: text => { if (work) { open(true); return } explain(false); void ask(text) } }
 }
