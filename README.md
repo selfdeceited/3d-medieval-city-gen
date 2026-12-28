@@ -4,6 +4,8 @@
 
 A web app that makes up medieval towns and shows them in 3D. Draw the plan, choose the style, walk the streets, take photos, or print a battle map for your next session.
 
+**[Open it in the browser](https://3d-medieval-city-gen.vercel.app/)**, nothing to install.
+
 ![A harbour town from morning to night](docs/images/day.gif)
 
 ## What it does
@@ -62,7 +64,9 @@ Install [Claude Code](https://claude.com/claude-code) and sign in once. The fiel
 
 ## Put it on a web host
 
-`npm run site` makes a folder of plain files, `dist-site`. It needs no server and asks nobody for anything.
+`npm run site` makes a folder of plain files, `dist-site`. It needs no server.
+
+The pages count visits with [Vercel Web Analytics](https://vercel.com/docs/analytics), without cookies. Of the address only the page itself is sent, never the plan or the names in it. Switch it on in the project, tab Analytics. The app at home counts nothing.
 
 For Vercel, import the repository at [vercel.com/new](https://vercel.com/new): `vercel.json` has all the settings. Every push to `main` is then published, and every pull request gets a page of its own.
 

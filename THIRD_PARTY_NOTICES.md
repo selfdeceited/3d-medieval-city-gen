@@ -13,6 +13,7 @@ The libraries the application needs to run, together with their own dependencies
 | @modelcontextprotocol/node | 2.1.3 | Apache-2.0 | https://github.com/modelcontextprotocol/typescript-sdk |
 | @modelcontextprotocol/server | 2.6.0 | Apache-2.0 | https://github.com/modelcontextprotocol/typescript-sdk |
 | @opentelemetry/api | 1.9.1 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-js |
+| @vercel/analytics | 2.0.1 | MIT | https://github.com/vercel/analytics |
 | clipper2-ts | 3.0.1 | BSL-1.0 | https://github.com/countertype/clipper2-ts |
 | earcut | 3.3.0 | ISC | https://github.com/mapbox/earcut |
 | hono | 4.13.28 | MIT | https://github.com/honojs/hono |

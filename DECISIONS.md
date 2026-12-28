@@ -657,6 +657,10 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 482. **The pictures of the README are filmed by a script from the app.** After a change of the look they can be made anew with one command.
 483. **Archived changes and data in tests stay in Russian.** The first are history, the second are names that a user could type.
 
+484. **Visits are counted only on the site, with `@vercel/analytics`.** The module is not in the build for home.
+485. **The counter gets the address without everything after `?` or `#`.** Plans and the names people type stand there. For the same reason the site sends `Referrer-Policy: strict-origin`.
+486. **The picture for shared links is `public/social.jpg`.** The addresses in the tags are those of the published site; a copy elsewhere has to change them in `index.html` and `plan.html`.
+
 ## Measurements of the base version
 
 Ashhill, 3780 buildings, 1920×1080, RTX 3050 Ti: 104 frames per second median, 36 in the worst 5%. A change of a setting is visible after 1.1-1.7 s, the longest interface pause is about 0.2 s. The frame rate on integrated graphics was not measured.
