@@ -1,7 +1,5 @@
 import { tr } from '../../core/lang.ts'
-import { useEffect, useRef, useState, type RefObject } from 'react'
-import { flushSync } from 'react-dom'
-import { createRoot } from 'react-dom/client'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { AiButton } from '../chat/AiButton.tsx'
 import { Chat, quiet } from '../chat/Chat.tsx'
 import { SITE } from '../home.ts'
@@ -110,5 +108,5 @@ function CityPage() {
   )
 }
 
-/** Puts everything around the city onto the page, at once, so that the code after it finds it there. */
-export function mountPage(root: HTMLElement, city: City): void { flushSync(() => createRoot(root).render(<CityContext value={city}><CityPage /></CityContext>)) }
+/** Everything around the city. */
+export const cityPage = (city: City): ReactNode => <CityContext value={city}><CityPage /></CityContext>

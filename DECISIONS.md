@@ -885,6 +885,17 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 695. **The plans page has no “Save”.** Drafts are kept by the browser at once, and the file of a city is made in 3D.
 696. **Photo mode hides the bar.** The frame has to be clean; “Exit” stays in its lower strip. The walk and the map lost their buttons to leave, because “City” in the bar does it.
 
+**The plan and the city in one document**
+
+697. **Two views, two addresses, one document.** `index.html` and `plan.html` have the same body and start the same script, so every old address works and the host needs no rewriting rules. No router library: there are two views.
+698. **The city sleeps while the plan is open.** Its canvas is hidden with `visibility`, so the size and the WebGL context stay. It draws nothing; the price is memory.
+699. **A city is kept when its plan is the same text**, either as it was asked for or as it was settled. Otherwise it is built anew as a whole; building only changed blocks would need stable numbers of houses.
+700. **The camera stays after a change of the plan only for the same town** (name and seed). Another town gets its own overview.
+701. **Edits of houses do not move to a changed plan.** Houses get new numbers there, so the app asks before they are lost, as it did before.
+702. **Only the view on the screen writes the address and is connected to the server.** The assistant sees one page, as before; the talk is shared by both.
+703. **The plan still loads without three.js.** The 3D part is fetched once the plan has been left alone for 2.5 seconds, together with the map made ahead.
+704. **If a part of a renewed site is gone, the page loads as a whole** at the address that was asked for.
+
 ## Measurements of the base version
 
 Ashhill, 3780 buildings, 1920×1080, RTX 3050 Ti: 104 frames per second median, 36 in the worst 5%. A change of a setting is visible after 1.1-1.7 s, the longest interface pause is about 0.2 s. The frame rate on integrated graphics was not measured.

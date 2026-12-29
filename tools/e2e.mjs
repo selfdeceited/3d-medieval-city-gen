@@ -1494,6 +1494,60 @@ await Promise.all([
     await page.setViewportSize({ width: 800, height: 700 }); await page.waitForTimeout(200)
     check('a narrow window holds the bar', await page.evaluate(() => [...document.querySelectorAll('#bar button, #bar a')].every(e => { const r = e.getBoundingClientRect(); return !r.width || (r.left >= 0 && r.right <= innerWidth && r.bottom <= 52) })))
   }),
+  scenario('views', async ({ page, name, rebuilt }) => {
+    const ready = () => page.waitForSelector('body[data-view=plan][data-ready=yes]', { timeout: 40000 }), city = () => page.waitForFunction(() => document.body.dataset.view === 'scene' && window.built, null, { timeout: 60000 }), still = () => page.waitForFunction(() => !window.scene.flight)
+    const eye = () => page.evaluate(() => [...window.scene.camera.position, ...window.scene.controls.target].map(v => Math.round(v * 10) / 10)), near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 0.5)
+    await page.goto(`${base}plan.html?site=ford&population=1500&from=5&seed=5`); await ready()
+    await page.evaluate(() => { window.mark = 1 })
+    const same = () => page.evaluate(() => window.mark === 1), sheet = page.url()
+    await page.click('#to-city'); await city(); await still()
+    check('views: the plan goes over to the city without loading the page', await same() && await name() === 'Variant 5' && page.url().includes('#plan='), page.url().slice(0, 120))
+    // A look and a place of the camera that must outlive the way there and back.
+    await openPart(page, 'Style'); await page.click('#closer'); await page.click('#closer'); await page.waitForTimeout(100); await still()
+    const at = await eye(), tab = await page.locator('#panel h2').first().textContent()
+    await page.evaluate(() => { window.info = window.engine.info })
+    await page.click('#to-plan'); await ready()
+    check('views: back at the same plan', await same() && await page.locator('#town-name').isVisible() && !await page.locator('#panel').count() && await page.evaluate(() => getComputedStyle(document.querySelector('#view')).visibility === 'hidden'), page.url().slice(0, 160))
+    const drawn = await page.evaluate(() => window.scene.renderer.info.render.frame); await page.waitForTimeout(400)
+    check('views: the hidden city is not drawn', await page.evaluate(() => window.scene.renderer.info.render.frame) === drawn)
+    for (const key of ['KeyP', 'KeyC', 'KeyM', 'Equal']) await page.keyboard.press(key)
+    check('views: the keys belong to the view on the screen', near(await eye(), at) && await page.evaluate(() => !window.walk.active && !window.scene.table) && await page.evaluate(() => document.body.dataset.view) === 'plan')
+    const t = Date.now(); await page.click('#to-city'); await city(); const took = Date.now() - t
+    check('views: an unchanged city stands as it was left', took < 1500 && await page.evaluate(() => window.info === window.engine.info) && near(await eye(), at) && await page.locator('#panel h2').first().textContent() === tab, `${took} ms ${at} / ${await eye()}`)
+    await page.goBack(); await ready(); await page.goForward(); await city()
+    check('views: the buttons of the browser go over too', await same() && await page.evaluate(() => window.info === window.engine.info))
+    // A changed plan builds the city anew, seen from the same place.
+    await page.click('#to-plan'); await ready()
+    const count = () => page.evaluate(() => window.engine.info.buildings)
+    await openField(page, '#walls'); await choose(page, '#walls', 'none'); await ready(); await page.waitForTimeout(300); await ready()
+    await page.click('#to-city'); await city(); await still()
+    check('views: a changed plan is built anew and seen from the same place', await same() && await page.evaluate(() => window.info !== window.engine.info) && near(await eye(), at), `${await count()} ${at} / ${await eye()}`)
+    for (const [mode, on] of [['#photo', () => document.querySelector('#photo').getAttribute('aria-current') === 'page'], ['#table', () => !!window.scene.table], ['#walk', () => window.walk.active]]) {
+      await page.click('#to-plan'); await ready(); await page.click(mode); await city(); await page.waitForFunction(on)
+      await page.evaluate(() => document.exitPointerLock())
+      // The photo mode hides the bar.
+      if (mode === '#photo') await page.keyboard.press('Escape')
+    }
+    await page.click('#to-plan'); await ready()
+    check('views: the plan leads into every way of looking and ends it', await same() && await page.evaluate(() => !window.walk.active && !window.scene.table))
+    // An edit of the city outlives the plan, and is not given away for another city without a question.
+    const asked = [], kind = () => page.evaluate(() => [...window.engine.facts.values()].filter(f => f.turret === 'star').length)
+    let answer = false
+    page.on('dialog', d => { asked.push(d.type()); return answer ? d.accept() : d.dismiss() })
+    await page.click('#to-city'); await city(); await openPart(page, 'Trades'); await page.locator('#kinds button').first().click(); await page.waitForSelector('#card:not([hidden])'); await still()
+    await rebuilt(() => page.locator('#card label', { hasText: /^Turret on the roof/ }).locator('select').selectOption('star'))
+    const mine = await kind(), title = await name()
+    await page.click('#to-plan'); await ready(); await page.click('#to-city'); await city()
+    check('views: edits outlive the way to the plan', mine > 0 && await kind() === mine && !asked.length, `${mine} ${asked}`)
+    await page.goto(sheet).catch(() => {})
+    check('views: closing the page asks about them', asked.length === 1 && asked[0] === 'beforeunload', `${asked}`)
+    await page.click('#to-plan'); await ready(); await page.click('#new-city'); await page.waitForSelector('.variant'); await page.locator('.variant').nth(2).click(); await ready()
+    await page.click('#to-city'); await page.waitForFunction(() => document.body.dataset.view === 'scene' && window.built, null, { timeout: 40000 })
+    check('views: another city asks about them, and without a yes nothing is lost', asked.length === 2 && asked[1] === 'confirm' && await name() === title && await kind() === mine, `${asked} ${await name()}`)
+    answer = true
+    await page.goBack(); await ready(); await page.click('#to-city'); await page.waitForFunction(old => window.built && document.querySelector('#city-name').textContent !== old, title, { timeout: 40000 })
+    check('views: a yes opens the other city', await same() && await kind() === 0 && asked.length === 3, `${asked} ${await name()}`)
+  }),
   scenario('languages', async ({ page, built }) => {
     const plan = encodeURIComponent(JSON.stringify({ site: 'ford', population: 1500, seed: 5, walls: 'land' })), pages = [], faults = []
     // Words that stick out of what holds them, on every page of a strip of icons.

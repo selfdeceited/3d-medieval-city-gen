@@ -13,7 +13,7 @@ import { KINDS, type Kind } from '../core/trades.ts'
 import { WARD_TITLES } from '../core/wards.ts'
 import type { Source } from './cities.ts'
 import type { Engine } from './engine.ts'
-import { link } from './link.ts'
+import { link, type Line } from './link.ts'
 import type { Marks } from './marks.ts'
 import type { CityScene } from './scene.ts'
 
@@ -45,11 +45,15 @@ export class Remote {
   /** Looks before each change from outside. */
   private past: (Look & { hour: number })[] = []
   private line: Promise<void> = Promise.resolve()
+  private readonly server: Line
 
   constructor(host: RemoteHost) {
     this.host = host
-    const say = link('scene', { ask: ({ id, ask }: { id: number; ask: EditorAsk }) => { this.line = this.line.then(async () => say({ id, answer: await this.answer(ask) })) }, models: () => host.library() })
+    this.server = link('scene', { ask: ({ id, ask }: { id: number; ask: EditorAsk }) => { this.line = this.line.then(async () => this.server.say({ id, answer: await this.answer(ask) })) }, models: () => host.library() })
   }
+
+  /** The city is on the screen, or it is not. */
+  listen(on: boolean): void { this.server.listen(on) }
 
   /** Another city is open; its looks have nothing to do with the old ones. */
   forget(): void { this.past = [] }

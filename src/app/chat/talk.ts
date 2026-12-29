@@ -30,7 +30,8 @@ function kept(): Kept {
 
 /** The talk with Claude: what was said, what is being done, and the sources that lie with it. */
 export class Talk {
-  readonly host: ChatHost
+  /** The view on the screen. The talk goes on when another one comes. */
+  host: ChatHost
   readonly sources: Attachments
   readonly state: Store<{ said: readonly Said[]; busy: boolean; /** The panel is unfolded. */ shown: boolean; /** The answers are in sight. */ open: boolean; help: boolean }>
   private chat: string
@@ -106,3 +107,7 @@ export class Talk {
     this.keep()
   }
 }
+
+let shared: Talk | null = null
+/** The one talk of this page, whichever view it stands in. */
+export const talkIn = (host: ChatHost): Talk => { if (shared) shared.host = host; else shared = new Talk(host); return shared }

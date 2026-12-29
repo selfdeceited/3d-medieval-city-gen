@@ -1,10 +1,9 @@
 import { tr } from '../../core/lang.ts'
 import { useEffect, useRef } from 'react'
-import { createRoot } from 'react-dom/client'
 import type { EditorAnswer, EditorAsk } from '../../core/remote.ts'
 import { AiButton } from '../chat/AiButton.tsx'
 import { Chat, quiet } from '../chat/Chat.tsx'
-import { Talk } from '../chat/talk.ts'
+import { talkIn } from '../chat/talk.ts'
 import { SITE } from '../home.ts'
 import { link } from '../link.ts'
 import { Bar, Gear, Word } from '../ui/Bar.tsx'
@@ -14,13 +13,13 @@ import { Elsewhere } from '../ui/Links.tsx'
 import { Rail, useKept } from '../ui/Rail.tsx'
 import { Shield } from '../ui/Shield.tsx'
 import { useStore } from '../ui/store.ts'
+import { onScreen, stage, type View } from '../views.ts'
 import { draftPages, townPages } from './BriefForm.tsx'
-import { about, alone, begin, complete, desk, enter, follow, look, marks, origins, others, present, show, there, undo, VARIANTS, type Card } from './desk.ts'
+import { about, alone, begin, complete, desk, enter, follow, look, marks, origins, others, present, rest, show, there, undo, VARIANTS, type Card } from './desk.ts'
 import { Tools } from './Tools.tsx'
 import { facts, TownView } from './TownView.tsx'
-import '../ui/theme.css'
 
-const talk = new Talk({ about, marks, examples: [tr('Add a second market across the river'), tr('Make the centre denser and the outskirts roomier'), tr('Move the castle onto the hill')] })
+const host = { about, marks, examples: [tr('Add a second market across the river'), tr('Make the centre denser and the outskirts roomier'), tr('Move the castle onto the hill')] }, talk = talkIn(host)
 /** Asks Claude for arms. The answer comes with the plan, as every change of its. */
 const invent = (wish: string) => void talk.ask(tr('Make up a coat of arms for this city: choose the field, the division, the charge and the colours by its place, history and name{0}. Give it to the city and say in one sentence why it looks so. Change nothing else.', wish ? tr('. My wish: {0}', wish) : ''))
 
@@ -103,17 +102,32 @@ function PlanPage() {
   )
 }
 
-document.title = tr('City plans')
-createRoot(document.querySelector('#page')!).render(<PlanPage />)
-
-document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === 'KeyZ' && desk.now.open && !(e.target instanceof HTMLInputElement && e.target.type === 'text')) { e.preventDefault(); undo() } })
+document.addEventListener('keydown', e => { if (onScreen('plan') && (e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === 'KeyZ' && desk.now.open && !(e.target instanceof HTMLInputElement && e.target.type === 'text')) { e.preventDefault(); undo() } })
 addEventListener('scroll', () => marks.draw(), { passive: true })
 addEventListener('resize', () => marks.draw())
-window.addEventListener('dragover', e => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault() })
-window.addEventListener('drop', e => { if (!e.dataTransfer?.files.length) return; e.preventDefault(); if (!SITE) talk.attach([...e.dataTransfer.files]) })
-const say = link('plan', {
+window.addEventListener('dragover', e => { if (onScreen('plan') && e.dataTransfer?.types.includes('Files')) e.preventDefault() })
+window.addEventListener('drop', e => { if (!onScreen('plan') || !e.dataTransfer?.files.length) return; e.preventDefault(); if (!SITE) talk.attach([...e.dataTransfer.files]) })
+const server = link('plan', {
   sources: ({ id }: { id: string }) => { const { open } = desk.now; if (open?.town && origins.get(open.town)?.sources === id) void show() },
-  ask: ({ id, ask: a }: { id: number; ask: EditorAsk }) => { void (a.do === 'look' ? look() : Promise.resolve({ error: 'That is done by the 3D page, but a plan is open.' })).catch((e: Error): EditorAnswer => ({ error: e.message })).then(answer => say({ id, answer })) },
+  ask: ({ id, ask: a }: { id: number; ask: EditorAsk }) => { void (a.do === 'look' ? look() : Promise.resolve({ error: 'That is done by the 3D page, but a plan is open.' })).catch((e: Error): EditorAnswer => ({ error: e.message })).then(answer => server.say({ id, answer })) },
   town: ({ id }: { id: string }) => { if (desk.now.open?.town === id) void follow(id).then(show) },
 })
-await begin()
+
+/** How far the page was scrolled when it was left. */
+let down = 0
+export const view: View = {
+  enter(url) {
+    talk.host = host
+    document.title = tr('City plans')
+    stage(<PlanPage />)
+    scrollTo(0, down)
+    server.listen(true)
+    void begin(url)
+  },
+  leave() {
+    down = scrollY
+    rest()
+    server.listen(false)
+    document.body.dataset.ready = ''
+  },
+}

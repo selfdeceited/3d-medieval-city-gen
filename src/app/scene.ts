@@ -102,6 +102,8 @@ export class CityScene {
   private foreign = true
   /** Pixels on the right covered by the panel; the view is centred in what is left. */
   private inset = 0
+  /** Nothing is drawn while another view is on the screen. */
+  asleep = false
   private flight: { from: THREE.Vector3; to: THREE.Vector3; fromTarget: THREE.Vector3; toTarget: THREE.Vector3; start: number } | null = null
   private trunkList: { x: number; y: number; r: number }[] = []
   private readonly solids = new WeakMap<THREE.BufferGeometry, Solid>()
@@ -147,7 +149,7 @@ export class CityScene {
     new ResizeObserver(() => this.resize()).observe(canvas)
     this.resize()
     let last = performance.now()
-    this.renderer.setAnimationLoop(now => { this.onStep?.((now - last) / 1000); this.frame(now); this.onFrame?.(now - last); last = now })
+    this.renderer.setAnimationLoop(now => { if (this.asleep) { last = now; return } this.onStep?.((now - last) / 1000); this.frame(now); this.onFrame?.(now - last); last = now })
   }
 
   private resize(): void {

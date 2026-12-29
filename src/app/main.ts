@@ -17,7 +17,7 @@ import { Card } from './city/card.ts'
 import { Handwork } from './city/handwork.ts'
 import { FIRST_PAGE, type PageState } from './city/host.ts'
 import { OwnModels } from './city/models.ts'
-import { mountPage } from './city/page.tsx'
+import { cityPage } from './city/page.tsx'
 import { Settings } from './city/settings.ts'
 import { ThingList, withThing } from './city/things.ts'
 import { Compass } from './compass.ts'
@@ -27,7 +27,7 @@ import { firstGraphics, keepGraphics, lookOf, type Look } from './graphics.ts'
 import { Photo } from './photo.ts'
 import { packScene } from './foundry.ts'
 import { Table } from './table.ts'
-import { Talk } from './chat/talk.ts'
+import { talkIn } from './chat/talk.ts'
 import { Marks } from './marks.ts'
 import { SITE } from './home.ts'
 import { savedTown, saveTown } from './link.ts'
@@ -37,6 +37,7 @@ import { restyle } from '../core/restyle.ts'
 import { Remote } from './remote.ts'
 import { CityScene } from './scene.ts'
 import { Store } from './ui/store.ts'
+import { address as write, onScreen, stage, type View } from './views.ts'
 import { Walk } from './walk.ts'
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!
@@ -53,9 +54,9 @@ const scene = new CityScene($<HTMLCanvasElement>('#view')), engine = new Engine(
 scene.graphics = graphics
 void scene.warm()
 /** What the page shows around the city. */
-const page = new Store<PageState>(FIRST_PAGE), view = $('#view')
+const page = new Store<PageState>(FIRST_PAGE), canvas = $('#view')
 document.title = tr('3D Medieval City Generator')
-view.setAttribute('aria-label', tr('3D city'))
+canvas.setAttribute('aria-label', tr('3D city'))
 const walk = new Walk(scene), compass = new Compass($('#compass'))
 const guide = () => { compass.shown = page.now.mode === 'walk' && page.now.compass }
 /** The buttons of another mode are there at once, so that one of them can get the focus. */
@@ -64,7 +65,7 @@ function show(): void {
   guide()
   inset()
 }
-const turnCompass = () => { page.set({ compass: !page.now.compass }); guide(); view.focus() }
+const turnCompass = () => { page.set({ compass: !page.now.compass }); guide(); canvas.focus() }
 // The mouse belongs to the view while walking, so there is a key as well.
 window.addEventListener('keydown', e => { if (e.code === 'KeyC' && walk.active && !photo.active && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) turnCompass() })
 // A walker overtaken by the tide steps back to dry land.
@@ -91,8 +92,9 @@ engine.onBuilt = ms => {
   const [kind, nth] = (query.get('visit') ?? '').split(',')
   if (isKind(kind) && !('built' in window)) { const id = ofKind(kind)[Number(nth ?? 0)]; if (id !== undefined) { const p = engine.info!.plots[id]!; if (query.has('walk')) card.open(id); scene.visit(p.door, p.front, false) } }
   if (query.has('walk') && !('built' in window)) startWalk()
-  if (wished === 'walk' || wished === 'photo' || wished === 'table') go(wished)
+  const mode = wished
   wished = null
+  if (mode && onScreen('scene')) go(mode)
   Object.assign(window, { built: ms })
 }
 
@@ -103,9 +105,12 @@ const work = () => JSON.stringify([engine.edits, photo.points])
 let saved = JSON.stringify([noEdits(), []])
 const unsaved = () => work() !== saved
 
+/** What stood before the hash when the city came first, and what stands after it. */
+let hash = '', search = ''
 /** Writes the town into the address, and shows the way to its plan when it has one. */
 function address(text: string): void {
-  if (text !== location.hash.slice(1)) history.replaceState(null, '', location.pathname + location.search + (text && `#${text}`))
+  hash = text
+  write('scene', `/${search}${text && `#${text}`}`)
   const town = new URLSearchParams(text).get('town'), plan = source?.plan
   page.set({ plan: town ? `/plan.html?town=${encodeURIComponent(town)}` : plan ? `/plan.html#${new URLSearchParams({ draft: plan, name: source?.name ?? '' })}` : null })
 }
@@ -116,7 +121,7 @@ async function open(next: Promise<Source>, discard = false): Promise<Source> {
   }
   const s = await next
   // The address names the town it opens, so another town takes its plan away.
-  if (source && location.hash) address('')
+  if (source && hash) address('')
   photo.leave()
   table.leave()
   walk.stop()
@@ -139,7 +144,7 @@ async function open(next: Promise<Source>, discard = false): Promise<Source> {
   // All of it in one go: a large city takes half a second for every change.
   if (look.edits !== engine.edits) { engine.restyle(look.options, look.edits); await engine.idle() }
   source = s
-  if (s.address) address(s.address); else address(location.hash.slice(1))
+  if (s.address) address(s.address); else address(hash)
   photo.points = s.project?.shots ?? []
   saved = work()
   card.close()
@@ -201,7 +206,7 @@ const things = new ThingList({
     if (fly) scene.approach({ ...t, z: foot, place: '' })
   },
 })
-const card = new Card({ info: () => engine.info, facts: () => engine.facts, options: () => engine.options, edits: () => engine.edits, change: changeEdits, things, halfRoad: () => scene.halfRoad, models: () => own.all.filter(m => m.sort === 'building' && !m.floats), closed: () => { stopPlacing(); scene.mark(null); view.focus() } })
+const card = new Card({ info: () => engine.info, facts: () => engine.facts, options: () => engine.options, edits: () => engine.edits, change: changeEdits, things, halfRoad: () => scene.halfRoad, models: () => own.all.filter(m => m.sort === 'building' && !m.floats), closed: () => { stopPlacing(); scene.mark(null); canvas.focus() } })
 
 /** Buildings of a kind, the most central first. */
 function ofKind(kind: Kind): number[] {
@@ -303,7 +308,7 @@ function plotAt(p: Pt, sight: Pt): number | null {
   return best
 }
 let press: { x: number; y: number; id: number } | null = null
-view.addEventListener('pointerdown', e => { press = e.button === 0 && e.isPrimary ? { x: e.clientX, y: e.clientY, id: e.pointerId } : null })
+canvas.addEventListener('pointerdown', e => { press = e.button === 0 && e.isPrimary ? { x: e.clientX, y: e.clientY, id: e.pointerId } : null })
 window.addEventListener('pointerup', e => {
   const p = press
   press = null
@@ -330,7 +335,7 @@ window.addEventListener('pointerup', e => {
   if (id !== null) select(id); else if (spot) { card.openPlace(spot.key); page.set({ moved: true }); hand.towerAt(hit!.at) } else card.close()
 })
 window.addEventListener('keydown', e => {
-  if (walk.active || photo.active || table.active || document.querySelector('dialog[open]')) return
+  if (!onScreen('scene') || walk.active || photo.active || table.active || document.querySelector('dialog[open]')) return
   if (e.key === 'Escape') { if (placing || hand.active) stopPlacing(); else card.close() }
   if (e.key === 'Delete' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)) { if (hand.remove()) return; if (things.selected || card.id === null) things.remove(); else if (engine.info?.plots[card.id]?.role === 'house') { const id = card.id; card.close(); hand.razeHouse(id) } }
 })
@@ -372,7 +377,7 @@ const table = new Table({
 })
 window.addEventListener('keydown', e => {
   const typing = e.target instanceof HTMLInputElement && e.target.type !== 'range' && e.target.type !== 'checkbox'
-  if (e.code === 'KeyP' && !table.active && !typing && !(e.target instanceof HTMLSelectElement) && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('dialog[open]') && page.now.built) photo.enter()
+  if (e.code === 'KeyP' && onScreen('scene') && !table.active && !typing && !(e.target instanceof HTMLSelectElement) && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('dialog[open]') && page.now.built) photo.enter()
 })
 
 /** On foot: in front of the selected building, or in the middle of the view. */
@@ -395,8 +400,8 @@ function go(mode: PageState['mode']): void {
   if (mode === 'photo') photo.enter()
   if (mode === 'table') void table.enter()
 }
-/** The plan page can lead right into a walk, a photo or the map. */
-let wished = new URLSearchParams(location.hash.slice(1)).get('mode')
+/** The plan can lead right into a walk, a photo or the map; it waits until the city stands. */
+let wished: PageState['mode'] | null = null
 walk.onChange = on => { if (!on) card.close(); show() }
 
 function setHour(h: number): void { const hour = Math.round(h * 20) / 20; page.set({ hour }); scene.setHour(hour) }
@@ -423,7 +428,7 @@ window.addEventListener('resize', inset)
 scene.controls.addEventListener('end', () => page.set({ moved: true }))
 
 let depth = 0
-const hasFile = (e: DragEvent) => e.dataTransfer?.types.includes('Files') ?? false
+const hasFile = (e: DragEvent) => onScreen('scene') && (e.dataTransfer?.types.includes('Files') ?? false)
 window.addEventListener('dragenter', e => { if (hasFile(e)) { depth++; page.set({ dropping: true }) } })
 window.addEventListener('dragleave', e => { if (hasFile(e) && --depth <= 0) { depth = 0; page.set({ dropping: false }) } })
 window.addEventListener('dragover', e => { if (hasFile(e)) e.preventDefault() })
@@ -450,7 +455,7 @@ const marks = new Marks({
     if (walk.active) walk.paused = on
   },
 })
-marks.over(view)
+marks.over(canvas)
 scene.onFrame = () => { table.draw(); hand.frame(); if (walk.at && page.now.mode === 'walk' && page.now.compass) compass.update(walk.at, walk.facing); if (marks.list.length) marks.draw() }
 window.addEventListener('keydown', e => { if (!SITE && e.code === 'KeyM' && walk.active && !photo.active && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('dialog[open]')) marks.toggle() })
 const worn = async (s: Promise<Source>, look?: TownLook): Promise<Source> => ({ ...(await s), ...(look ? { look } : {}) })
@@ -465,13 +470,13 @@ const remote = new Remote({
   // The field shows what happens there; the line is for changes from elsewhere.
   tell: text => { if (!talk.busy) say(`Claude: ${text}`) },
 })
-const hand = new Handwork(view, {
+const hand = new Handwork(canvas, {
   scene, info: () => engine.info, edits: () => engine.edits, walls: () => engine.options.walls, fences: () => engine.options.fences, act: c => remote.byHand(c), put: e => { changeEdits(e); card.refresh() }, started: endPoint,
   rest: () => { if (card.way !== null) glowWay(); else if (card.hall !== null) scene.mark(engine.info!.halls[card.hall]!.ring); else if (card.spot === null) scene.mark(null); else card.refresh() },
 })
 /** What Claude has to know about the page to understand "this house" and "here". */
 async function about(): Promise<string> {
-  const { info, facts } = engine, q = hashed(), t = scene.controls.target
+  const { info, facts } = engine, q = new URLSearchParams(hash), t = scene.controls.target
   if (!info) return 'The 3D page. The city is still being built.'
   let town = q.get('town')
   // A plan that came in the address gets a number, so that its streets can be changed too.
@@ -482,8 +487,8 @@ async function about(): Promise<string> {
     ...(remote.marked() ? [remote.marked()] : []),
     `Middle of the view: [${Math.round(t.x)}, ${Math.round(-t.z)}]. Unsaved edits: ${unsaved() ? 'yes' : 'no'}.`].join('\n')
 }
-const talk = new Talk({ about, marks, examples: [tr('Make the harbour quarter brick'), tr('Put a fair on the main square'), tr('An autumn evening with fog')] })
-mountPage($('#page'), {
+const host = { about, marks, examples: [tr('Make the harbour quarter brick'), tr('Put a fair on the main square'), tr('An autumn evening with fog')] }, talk = talkIn(host)
+const controls = cityPage({
   page, settings, things, own, card, hand, photo, table, look, talk, marks,
   act: {
     find: findNext, findThing, putThing, cancel: stopPlacing, openPlace: goTo, placeName,
@@ -493,8 +498,58 @@ mountPage($('#page'), {
   },
 })
 Object.assign(window, { scene, engine, walk, photo, table })
-const ofPlan = (q: URLSearchParams) => fromPlan(q.get('plan')!, q.get('name')?.slice(0, 80) || tr('City by plan')), hashed = () => new URLSearchParams(location.hash.slice(1))
-const ofTown = async (id: string) => { const t = await savedTown(id); return worn(fromPlan(JSON.stringify(t.brief), t.name), t.look) }
-const planned = [query, hashed()].find(q => q.has('plan') || q.has('town')), ours = (q: URLSearchParams) => (q.has('town') ? ofTown(q.get('town')!) : ofPlan(q))
-open(planned ? ours(planned) : query.has('city') ? sample(query.get('city')!) : newTown(FIRST.brief, FIRST.name)).catch((e: Error) => warn(e.message))
-window.addEventListener('hashchange', () => { source = null; const q = hashed(); if (q.has('plan') || q.has('town')) open(ours(q)).catch((e: Error) => warn(e.message)) })
+
+/** Only the town that was asked for last opens; one that comes later than its successor is dropped. */
+let turn = 0
+const MODES = new Set<string>(['walk', 'photo', 'table'])
+/** The city of this plan is open already. */
+const stands = (text: string, name: string) => source?.name === name && (text === source.plan || text === source.asked)
+/** Opens the town of an address, unless it stands here already. */
+async function visit(q: URLSearchParams, at: { search: string; hash: string }): Promise<void> {
+  const mode = q.get('mode'), then: PageState['mode'] = MODES.has(mode ?? '') ? mode as PageState['mode'] : 'city', mine = ++turn, town = q.get('town'), stood = 'built' in window ? window.built : undefined, was = { search, hash }
+  const keep = (a: typeof at) => { search = a.search; address(a.hash) }, stay = () => { Object.assign(window, { built: stood }); page.set({ built: engine.info !== null, busy: false }); keep(was) }
+  if (source) { Object.assign(window, { built: 0 }); page.set({ built: false, busy: true }) }
+  try {
+    const t = town ? await savedTown(town) : null, text = t ? JSON.stringify(t.brief) : q.get('plan')!, name = t?.name ?? (q.get('name')?.slice(0, 80) || tr('City by plan'))
+    if (mine !== turn) return
+    const old = source, sight = scene.viewpoint
+    if (stands(text, name)) { stay(); keep(at); if (onScreen('scene')) go(then); return }
+    const next = await fromPlan(text, name)
+    if (mine !== turn) return
+    // The same town after a change is looked at from the same place.
+    const changed = old?.plan !== undefined && old.name === name && old.seed === next.seed
+    if (then !== 'city') wished = then
+    await open(Promise.resolve({ ...next, ...(t?.look ? { look: t.look } : {}) }))
+    keep(at)
+    if (changed && !t?.look && then === 'city') scene.lookFrom(new THREE.Vector3(sight[0], sight[1], sight[2]), new THREE.Vector3(sight[3], sight[4], sight[5]), false)
+  } catch (e) { if (mine !== turn) return; wished = null; if (source) stay(); warn((e as Error).message) }
+}
+
+let begun = false
+export const view: View = {
+  enter(url) {
+    talk.host = host
+    stage(controls)
+    scene.asleep = false
+    remote.listen(true)
+    inset()
+    if (engine.info) document.title = tr('{0}, 3D city', engine.info.name)
+    const inHash = new URLSearchParams(url.hash.slice(1)), asks = (q: URLSearchParams) => q.has('plan') || q.has('town')
+    if (!begun) { begun = true; search = url.search; hash = url.hash.slice(1) }
+    if (asks(url.searchParams)) void visit(url.searchParams, { search: url.search, hash: '' })
+    else if (asks(inHash)) { const q = new URLSearchParams(inHash); q.delete('mode'); void visit(inHash, { search: url.search, hash: inHash.has('mode') ? q.toString() : url.hash.slice(1) }) }
+    else if (!source) open(query.has('city') ? sample(query.get('city')!) : newTown(FIRST.brief, FIRST.name)).catch((e: Error) => warn(e.message))
+    else address(hash)
+  },
+  leave() {
+    photo.leave()
+    table.leave()
+    if (walk.active) walk.stop(false)
+    if (document.pointerLockElement) document.exitPointerLock()
+    stopPlacing()
+    marks.toggle(false)
+    remote.listen(false)
+    scene.asleep = true
+  },
+  busy: () => table.state.now.busy !== null || photo.state.now.taking,
+}

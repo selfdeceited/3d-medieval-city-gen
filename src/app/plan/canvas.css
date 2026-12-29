@@ -20,5 +20,5 @@
 .handle.half circle:not(.reach) { fill: #9dbac4; stroke-width: 1; }
 .handle:focus-visible circle:not(.reach) { stroke: #b0402c; stroke-width: 3; }
 .handle.ghost { pointer-events: none; opacity: .85; }
-.course { fill: none; stroke: #54727d; stroke-linejoin: round; stroke-linecap: round; pointer-events: none; }
+.picture .course { fill: none; stroke: #54727d; stroke-linejoin: round; stroke-linecap: round; pointer-events: none; }
 body.marking #one .picture, body.marking #one .picture * { cursor: crosshair; touch-action: none; }

@@ -6,7 +6,6 @@ import type { Shown } from '../plans.worker.ts'
 import { Store } from '../ui/store.ts'
 import { svg } from '../ui/svg.ts'
 import { DRAWN, iconOf, wordsOf, type Tool } from './tools.ts'
-import './canvas.css'
 
 export interface Host {
   shown: Shown

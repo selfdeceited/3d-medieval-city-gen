@@ -9,7 +9,7 @@ import { mapOfPlan } from './ready.ts'
 import type { FetchedCity } from '../server/bridge.ts'
 
 /** `project` holds the saved settings when a project file was opened. */
-export interface Source { name: string; text: string; seed?: number; project?: Project; /** How a town made from sources wants to look. */ look?: TownLook; /** Conditions of a town of our own generator with every place written down, for the plan page. */ plan?: string; /** What the address says after the hash once it is open. */ address?: string; /** Buildings of its plan, see `Given`. */ halls?: { at: readonly [number, number]; turn: number; model?: string; name?: string }[] }
+export interface Source { name: string; text: string; seed?: number; project?: Project; /** How a town made from sources wants to look. */ look?: TownLook; /** Conditions of a town of our own generator with every place written down, for the plan page. */ plan?: string; /** The same as they were asked for. */ asked?: string; /** What the address says after the hash once it is open. */ address?: string; /** Buildings of its plan, see `Given`. */ halls?: { at: readonly [number, number]; turn: number; model?: string; name?: string }[] }
 
 export const SAMPLES = [
   { file: 'blackgrove', title: tr('Blackgrove, 58 buildings') },
@@ -35,7 +35,7 @@ export async function fromFile(file: File): Promise<Source> {
 /** A town of our own generator, built beside the page. */
 export async function fromPlan(text: string, name: string): Promise<Source> {
   const { map, halls, settled } = await mapOfPlan(text, name).map
-  return { name, text: map, plan: JSON.stringify(settled), seed: (JSON.parse(text) as { seed?: number }).seed ?? 1, ...(halls ? { halls } : {}) }
+  return { name, text: map, plan: JSON.stringify(settled), asked: text, seed: (JSON.parse(text) as { seed?: number }).seed ?? 1, ...(halls ? { halls } : {}) }
 }
 
 /** The town of the first start: a river, a castle and a market, and small enough to be there soon. */

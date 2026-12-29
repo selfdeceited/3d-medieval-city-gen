@@ -10,6 +10,7 @@ import { Marks } from '../marks.ts'
 import type { PlanAnswer, Shown } from '../plans.worker.ts'
 import { mapOfPlan, type Making } from '../ready.ts'
 import { Store } from '../ui/store.ts'
+import { address, warm } from '../views.ts'
 import { ask, forget, ready, readMarks } from './crew.ts'
 import { Editor } from './editor.ts'
 
@@ -82,6 +83,8 @@ function readAddress(query: URLSearchParams): void {
     desk.set({ open, chosen: null })
   } catch (e) { desk.set({ fault: e instanceof BriefError ? tr('The address does not work. {0}', e.message) : tr('The address does not work: the conditions in it are broken.') }) }
 }
+/** What the address says about this page. */
+let written = ''
 function writeAddress(): void {
   const { brief, from, chosen, sheet, open } = now(), q = new URLSearchParams(), d = defaultBrief()
   for (const [k, v] of Object.entries(brief)) if (k !== 'seed' && (k === 'arms' ? Object.keys(v as object).length > 0 : LISTS.has(k) ? (v as unknown[]).length > 0 || EMPTY.has(k) : v !== d[k as keyof Brief])) q.set(k, LISTS.has(k) ? JSON.stringify(v) : String(v))
@@ -90,7 +93,8 @@ function writeAddress(): void {
   if (sheet === 'drafts' && !alone(now())) q.set('sheet', 'drafts')
   if (open?.town) q.set('town', open.town)
   else if (open) { q.set('draft', JSON.stringify(open.brief)); if (open.name) q.set('name', open.name) }
-  history.replaceState(null, '', `?${q}`)
+  written = `?${q}`
+  address('plan', `/plan.html${written}`)
 }
 
 /** Place of the plan on the screen. */
@@ -107,7 +111,7 @@ export const lens: Lens = new Lens(() => marks.draw())
 let round = 0, pick: { key: string | null; focus: boolean } = { key: null, focus: false }
 /** The map for 3D is made ahead once the plan has been left alone for a while. */
 let ahead: Making | null = null, pause = 0
-function foresee(text: string, name: string): void { pause = window.setTimeout(() => { ahead = mapOfPlan(text, name); ahead.map.catch(() => {}) }, 2500) }
+function foresee(text: string, name: string): void { pause = window.setTimeout(() => { warm(); ahead = mapOfPlan(text, name); ahead.map.catch(() => {}) }, 2500) }
 
 /** The town that the page is about: the open one, or the first one on the sheet. */
 export function present(): { name: string; brief: Brief } {
@@ -159,6 +163,9 @@ export function there(plan: Shown, mode?: string): string {
   const { open } = now()
   return `/#${new URLSearchParams({ ...(open?.town ? { town: open.town } : { plan: JSON.stringify(plan.settled), name: calledIn3D() }), ...(mode ? { mode } : {}) })}`
 }
+
+/** The page goes off the screen. */
+export function rest(): void { clearTimeout(pause); marks.toggle(false) }
 
 /** Opens a draft or a variant; without both, the sheet. */
 export function enter(open: Draft | null, chosen: number | null, more: Partial<Desk> = {}): void {
@@ -279,10 +286,28 @@ export async function look(): Promise<EditorAnswer> {
   return { text: `${text}\nPicture: ${lens.zoom > 1 ? 'the part of the plan that the user has zoomed in on, ' : ''}the square from [${Math.round(x0)}, ${Math.round(y1 - wide)}] to [${Math.round(x0 + wide)}, ${Math.round(y1)}] m.${marks.list.length ? '' : ' There are no marks on the screen.'}`, image: canvas.toDataURL('image/jpeg', 0.86).split(',')[1]! }
 }
 
-/** Shows what the address asks for. */
-export async function begin(): Promise<void> {
-  const query = new URLSearchParams(location.hash.startsWith('#draft=') ? location.hash.slice(1) : location.search)
+/** Whether the page shows this already, as it does when the user comes back from 3D. */
+function stands(query: URLSearchParams, search: string): boolean {
+  const { open, shown } = now()
+  if (search && search === written) return true
+  try { return query.has('draft') && !!shown && !open?.town && same(readBrief(JSON.parse(query.get('draft')!)), readBrief(shown.plan.settled)) } catch { return false }
+}
+let begun = false
+/** Shows what the address asks for. What was open before stays when it is the same. */
+export async function begin(url: URL): Promise<void> {
+  const query = new URLSearchParams(url.hash.startsWith('#draft=') ? url.hash.slice(1) : url.search), town = query.get('town')
+  if (begun && stands(query, url.search)) { if (town) await follow(town); await show(); return }
+  if (begun && !(town && now().open?.town === town)) {
+    marks.clear()
+    lens.reset()
+    pick = { key: null, focus: false }
+    desk.set({ open: null, chosen: null, past: [], shown: null, failed: '', fault: '', sheet: 'new' })
+  }
+  // A draft brings its own conditions; those of the sheet stay as they are.
+  const sheet = begun && query.has('draft') ? now().brief : null
+  begun = true
   readAddress(query)
+  if (sheet) desk.set({ brief: sheet })
   if (query.has('town')) await follow(query.get('town')!)
   await show()
 }

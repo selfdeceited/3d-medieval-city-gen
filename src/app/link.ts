@@ -12,18 +12,25 @@ export function uuid(): string {
 /** Number of this page for the server. */
 export const TAB = uuid()
 
-/** The line from the local server to this page. Without the server the page works as before. */
-export function link(page: 'scene' | 'plan', on: { [event: string]: (data: never) => void }): (body: object) => Promise<void> {
-  if (SITE) return async () => {}
-  const source = new EventSource(`/api/editor?tab=${TAB}&page=${page}`)
+export interface Line { say: (body: object) => Promise<void>; /** Only the view on the screen hears the server. */ listen: (on: boolean) => void }
+/** The line from the local server to a view of this page. Without the server the page works as before. */
+export function link(page: 'scene' | 'plan', on: { [event: string]: (data: never) => void }): Line {
+  if (SITE) return { say: async () => {}, listen: () => {} }
+  let source: EventSource | null = null
   const say = async (body: object): Promise<void> => {
     try { await fetch('/api/editor', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tab: TAB, ...body }) }) } catch { /* the server is gone, nobody waits for this */ }
   }
-  for (const [event, go] of Object.entries(on)) source.addEventListener(event, e => go(JSON.parse((e as MessageEvent<string>).data) as never))
   // Of several open pages the one used last gets the commands.
-  window.addEventListener('focus', () => void say({ focus: true }))
-  source.addEventListener('open', () => { if (document.hasFocus()) void say({ focus: true }) })
-  return say
+  window.addEventListener('focus', () => { if (source) void say({ focus: true }) })
+  const listen = (hear: boolean): void => {
+    source?.close()
+    source = null
+    if (!hear) return
+    source = new EventSource(`/api/editor?tab=${TAB}&page=${page}`)
+    for (const [event, go] of Object.entries(on)) source.addEventListener(event, e => go(JSON.parse((e as MessageEvent<string>).data) as never))
+    source.addEventListener('open', () => { if (document.hasFocus()) void say({ focus: true }) })
+  }
+  return { say, listen }
 }
 
 export interface SavedTown { id: string; name: string; brief: unknown; sources?: string; idea?: string; look?: TownLook }

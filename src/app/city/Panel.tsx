@@ -142,13 +142,15 @@ const PAGES: readonly Page[] = [
   { id: 'sky', name: tr('Sky'), icon: 'sky', parts: [plain('Weather', tr('Weather')), plain('Night', tr('Night'))] },
 ]
 
+/** The open tab of every page. It stays when the user comes back from the plan. */
+const TABS = new Map<string, number>()
 /** A page with a tab for each of its parts. */
-function PageView({ page: { name, parts }, hidden }: { page: Page; hidden: boolean }) {
-  const [at, setAt] = useState(0), body = useRef<HTMLDivElement>(null)
+function PageView({ page: { id: page, name, parts }, hidden }: { page: Page; hidden: boolean }) {
+  const [at, setAt] = useState(TABS.get(page) ?? 0), body = useRef<HTMLDivElement>(null)
   return (
     <section hidden={hidden} className="page flex min-h-0 flex-1 flex-col gap-3">
       <h2 className="px-4 font-display text-xl/[1.2]">{name}</h2>
-      {parts.length > 1 && <div role="group" aria-label={name} className="chips flex flex-wrap gap-1.25 px-4">{parts.map(([title], i) => <Button key={title} look="chip" size="pill" aria-pressed={i === at} onClick={() => { setAt(i); body.current!.scrollTop = 0 }}>{title}</Button>)}</div>}
+      {parts.length > 1 && <div role="group" aria-label={name} className="chips flex flex-wrap gap-1.25 px-4">{parts.map(([title], i) => <Button key={title} look="chip" size="pill" aria-pressed={i === at} onClick={() => { setAt(i); TABS.set(page, i); body.current!.scrollTop = 0 }}>{title}</Button>)}</div>}
       <div ref={body} className="page-body min-h-0 flex-1 overflow-y-auto px-4 pt-0.5 pb-4 [scrollbar-width:thin]">
         {parts.map(([title, content, id], i) => <div key={title} id={id} data-part={title} hidden={i !== at} className="part grid grid-cols-[minmax(0,1fr)] gap-3">{content}</div>)}
       </div>

@@ -33,10 +33,19 @@ async function put(key: string, map: ReadyMap): Promise<void> {
 }
 
 export interface Making { map: Promise<ReadyMap>; /** Stops the work; the promise then never settles. */ stop: () => void }
-/** The map of a plan as the 3D scene reads it: from the shelf, or worked out beside the page. */
+/** Maps that are being made. The plan begins them ahead, and the city takes the same one over. */
+const running = new Map<string, { making: Making; holders: number }>()
+/** The map of a plan as the 3D scene reads it: from the shelf, or worked out beside the page. It stops when nobody wants it any more. */
 export function mapOfPlan(text: string, name: string): Making {
+  const key = JSON.stringify([name, text]), known = running.get(key), one = known ?? { making: make(text, name), holders: 0 }
+  one.holders++
+  if (!known) { running.set(key, one); const done = () => { if (running.get(key) === one) running.delete(key) }; one.making.map.then(done, done) }
+  let mine = true
+  return { map: one.making.map, stop: () => { if (!mine) return; mine = false; if (--one.holders) return; one.making.stop(); if (running.get(key) === one) running.delete(key) } }
+}
+function make(text: string, name: string): Making {
   let worker: Worker | null = null, stopped = false
-  const make = async (): Promise<ReadyMap> => {
+  const work = async (): Promise<ReadyMap> => {
     let brief: Brief
     try { brief = readBrief(JSON.parse(text)) } catch (e) { throw new Error(e instanceof BriefError ? tr('The plan in the address does not work. {0}', e.message) : tr('The plan in the address is broken.')) }
     const mark = await code(), key = JSON.stringify([mark, language(), name, brief]), ready = mark === null ? null : await take(key)
@@ -51,5 +60,5 @@ export function mapOfPlan(text: string, name: string): Making {
     if (mark !== null) void put(key, map)
     return map
   }
-  return { map: make(), stop: () => { stopped = true; worker?.terminate() } }
+  return { map: work(), stop: () => { stopped = true; worker?.terminate() } }
 }
