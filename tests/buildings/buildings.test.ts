@@ -69,7 +69,7 @@ describe('buildings', () => {
 
   it('builds higher near the centre than in the outskirts', () => {
     const { ground } = lowfair
-    const height = (id: number) => heights(build(lowfair, o => { o.trades = { workshops: 0, shops: 0, civic: 0 } }, k => k === id).filter(p => p.layer === 'base')).max - ground.range(lowfair.city.houses[id]!.ring).max
+    const height = (id: number) => heights(build(lowfair, o => { o.trades = { workshops: 0, shops: 0, civic: 0, fronts: 'striped' } }, k => k === id).filter(p => p.layer === 'base')).max - ground.range(lowfair.city.houses[id]!.ring).max
     const mean = (ids: number[]) => ids.reduce((s, id) => s + height(id), 0) / ids.length
     const houses = lowfair.city.houses.filter(h => h.role === 'house').sort((a, b) => b.centrality - a.centrality).map(h => h.id)
     expect(mean(houses.slice(0, 60))).toBeGreaterThan(mean(houses.slice(-60)) + 2)

@@ -7,7 +7,7 @@ import { Rng } from '../../core/random.ts'
 import { disc, Frame, frustum } from './frame.ts'
 import { shining } from './glow.ts'
 import { drawLighthouse } from './lighthouse.ts'
-import { wallColours } from './palette.ts'
+import { stoneColours } from './palette.ts'
 
 /** Height of the top, a good step above the highest usual tide, and the steepest way down to the shore. */
 const TOP = WATER_LEVEL + 1.45, STEEP = 0.16
@@ -36,7 +36,7 @@ export function banksOf(city: City, ground: Ground): Bank[] {
 /** Breakwaters: a paved way on a bank of rough stones, with a beacon where the ships come in. */
 export function buildMoles(city: City, ground: Ground, o: StyleOptions, sink: MeshSink): void {
   if (!city.given?.moles?.length) return
-  const c = wallColours(o), wet = mix(shade(c.stone, 0.5), [62, 74, 58], 0.4)
+  const c = stoneColours(o), wet = mix(shade(c.stone, 0.5), [62, 74, 58], 0.4)
   banksOf(city, ground).forEach(({ pts, deck, half, head }, n) => {
     const across = pts.map((_, i): Pt => { const d = unit(sub(pts[Math.min(pts.length - 1, i + 1)]!, pts[Math.max(0, i - 1)]!)); return [-d[1], d[0]] })
     const at = (i: number, off: number): Pt => add(pts[i]!, scale(across[i]!, off)), v = (i: number, off: number, h: number): V3 => [...at(i, off), h], edge = half + KERB, r = new Rng(o.seed, 61, n)
@@ -78,7 +78,7 @@ export function buildMoles(city: City, ground: Ground, o: StyleOptions, sink: Me
 
 /** A small lighthouse; `back` is the way to the shore, where its door is. */
 function beacon(at: Pt, back: Pt, z: number, r: number, o: StyleOptions, sink: MeshSink): void {
-  const c = wallColours(o)
+  const c = stoneColours(o)
   sink.beacons.push(drawLighthouse((piece, draw) => {
     const b = sink.get(piece === 'glow' ? 'glow' : piece === 'wood' ? 'timber' : piece === 'roof' ? c.cover : 'masonry', piece === 'trim' || piece === 'wood' ? 'detail' : 'base', at)
     if (piece === 'glow') shining(b, 0, 0, () => draw(b)); else draw(b)

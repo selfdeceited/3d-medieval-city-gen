@@ -30,3 +30,6 @@ export function wallColours(o: StyleOptions, arms: Arms = armsFor(o.seed)): Wall
     roof: mix(rgb(o.walls.roofColour), rgb(look.roof), much), cover: cover === 'thatch' || cover === 'turf' || o.walls.material === 'logs' || o.walls.material === 'palisade' ? 'shingle' : cover, cloth: INKS[arms.field], arms,
   }
 }
+
+/** The same for what is built of the stone of the houses: bridges, quays, wells. A town within logs has no bridges of brown stone. */
+export const stoneColours = (o: StyleOptions, arms?: Arms): WallColours => wallColours({ ...o, walls: { ...o.walls, stoneColour: o.buildings.stoneColour } }, arms)

@@ -7,7 +7,7 @@ import type { StyleOptions } from '../../core/options.ts'
 import { Rng } from '../../core/random.ts'
 import { disc, Frame, frustum } from '../environment/frame.ts'
 import { drawLighthouse } from '../environment/lighthouse.ts'
-import { wallColours } from '../environment/palette.ts'
+import { stoneColours } from '../environment/palette.ts'
 import { shining } from '../environment/glow.ts'
 import { abbeyOf } from '../../core/abbey.ts'
 import { leperOf } from '../../core/leper.ts'
@@ -71,7 +71,7 @@ export function drawHall({ ring, form, seed }: HallShape, city: City, ground: Gr
 
 /** A lighthouse as big as its plot allows, its door to the front. */
 export function lighthouseOn(ring: Ring, out: Pt, seed: number, ground: Ground, o: StyleOptions, sink: MeshSink): HouseFact {
-  const at = centroid(ring), room = Math.min(9, lineDistance(at, ring, true)), r = room * 0.62, { min, max } = ground.range(ring), c = wallColours(o)
+  const at = centroid(ring), room = Math.min(9, lineDistance(at, ring, true)), r = room * 0.62, { min, max } = ground.range(ring), c = stoneColours(o)
   const painted = o.landmarks.masonry === 'stone' && seed % 3 === 0, stone: Rgb = painted ? mix(c.stone, [240, 236, 226], 0.75) : c.stone
   sink.beacons.push(drawLighthouse((piece, draw) => {
     const b = sink.get(piece === 'glow' ? 'glow' : piece === 'wood' ? 'timber' : piece === 'roof' ? c.cover : piece === 'stone' ? (painted ? 'plaster' : 'masonry') : 'masonry', piece === 'trim' || piece === 'wood' ? 'detail' : 'base', at)
@@ -87,7 +87,7 @@ function household(l: Lot, form: 'inn' | 'manor', seed: number, ground: Ground, 
   const { D, W } = l, s = houseStyle(o, 90), draw = (ring: Ring, front: number, kind: 'house' | 'tavern' | 'stable', id = seed, shared: readonly number[] = []) => drawHouse(building(id, ring, front, shared), ground, s, brush, kind, { floors: kind === 'stable' ? 1 : Math.max(2, Math.min(3, Math.round(o.buildings.maxFloors))) })
   const use = form === 'inn' ? 'tavern' : 'house', yard = Math.min(D, W) >= 9.5
   if (!yard) { const deep = Math.min(D, 7); draw(l.box(D - 2 * deep + 0.4, D - 0.4, -W + 0.4, W - 0.4), 1, use); return }
-  const t = Math.min(9, 0.42 * D + 3), side = seed % 2 ? 1 : -1, wide = Math.min(8, 0.62 * W), stone = shade(rgb(o.walls.stoneColour), 0.95), m = brush.base('masonry')
+  const t = Math.min(9, 0.42 * D + 3), side = seed % 2 ? 1 : -1, wide = Math.min(8, 0.62 * W), stone = shade(rgb(o.buildings.stoneColour), 0.95), m = brush.base('masonry')
   // An inn turns its long side to the street and has the yard behind; a manor stands back behind a wall.
   const inn = form === 'inn', wing = side > 0 ? [W - wide, W] as const : [-W, -W + wide] as const
   // A long front is made of several houses, wall to wall, each with a roof of its own.

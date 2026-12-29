@@ -13,7 +13,7 @@ const LIFT = 0.3
 
 /** Steps where the lanes of a town climb a slope. */
 export function buildStairs(city: City, ground: Ground, o: StyleOptions, sink: MeshSink): void {
-  const wooden = o.environment.goods === 'wooden' || o.environment.goods === 'fjord', stone = rgb(o.walls.stoneColour)
+  const wooden = o.environment.goods === 'wooden' || o.environment.goods === 'fjord', stone = rgb(o.buildings.stoneColour)
   for (const f of stairsOf(city, (x, y) => ground.height(x, y), o.roads.stairs)) if (f.pts.every(p => ground.contains(...p))) climb(f, ground, wooden, stone, sink)
 }
 

@@ -3,7 +3,7 @@ import { add, dist, lineDistance, scale, sub, unit, type Pt } from '../../core/g
 import type { Ground } from '../../core/ground.ts'
 import { mix, shade, type MeshSink, type Rgb, type V3 } from '../../core/mesh.ts'
 import type { StyleOptions } from '../../core/options.ts'
-import { wallColours } from './palette.ts'
+import { stoneColours } from './palette.ts'
 
 /** Height of the road over the wet land, slope of the ways up, and the steepest one that is still fine. */
 const RISE = 1.8, SLOPE = 0.06, STEEP = 0.1
@@ -52,7 +52,7 @@ const side = (pts: readonly Pt[], i: number): Pt => { const d = unit(sub(pts[Mat
 
 /** Roads over the marsh: a paved bank with stone sides, marker stones along the edge and culverts for the water. */
 export function buildCauseways(city: City, ground: Ground, o: StyleOptions, sink: MeshSink): void {
-  const c = wallColours(o), damp = mix(shade(c.stone, 0.62), [74, 84, 52], 0.4), banks = banksOf(city, ground, o.roads.width)
+  const c = stoneColours(o), damp = mix(shade(c.stone, 0.62), [74, 84, 52], 0.4), banks = banksOf(city, ground, o.roads.width)
   banks.forEach(({ pts, deck, half }, n) => {
     // One lies a finger higher than the next, so that their stones do not flicker where they meet.
     const z = (i: number) => deck[i]! + 0.012 * (n % 5), across = pts.map((_, i) => side(pts, i)), at = (i: number, off: number): Pt => add(pts[i]!, scale(across[i]!, off)), edge = half + KERB

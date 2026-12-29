@@ -15,7 +15,7 @@ const WICKER: Rgb = [138, 108, 74], LEAF: Rgb = [84, 112, 54], LIME: Rgb = [226,
 
 /** Fences between the yards and low walls on old streets and around churches. Maps of watabou's generator have only those that the user put up. */
 export function buildFences(city: City, ground: Ground, o: StyleOptions, sink: MeshSink): void {
-  const stone = shade(rgb(o.walls.stoneColour), 0.96), wood = mix(rgb(o.buildings.timberColour), [142, 116, 86], 0.62)
+  const stone = shade(rgb(o.buildings.stoneColour), 0.96), wood = mix(rgb(o.buildings.timberColour), [142, 116, 86], 0.62)
   for (const f of fencesOf(city)) {
     const look = fenceLook(f, o)
     if (!look) continue

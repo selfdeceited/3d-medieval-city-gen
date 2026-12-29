@@ -167,3 +167,10 @@ A turret that is lighter on a drawn map than the houses SHALL have a roof lighte
 #### Scenario: Three towers
 - **WHEN** a map has a pale, a middle and a dark tower on houses
 - **THEN** the first two have lighter roofs than their houses, and the third has the same
+
+### Requirement: Stone of the houses
+Bare stone of houses, yard walls, bridges and quays SHALL have a colour of its own, apart from the walls of the town. In a file without that colour it SHALL be the colour of the walls.
+
+#### Scenario: A town within logs
+- **WHEN** the walls of the town are brown logs
+- **THEN** stone ground floors and bridges stay grey

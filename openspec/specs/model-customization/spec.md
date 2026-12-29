@@ -171,3 +171,10 @@ The user SHALL be able to set how steep the pointed roofs of towers and of roof 
 #### Scenario: Sharper turrets
 - **WHEN** the user raises the steepness of turret roofs
 - **THEN** the roofs of all turrets grow higher, and those with a value of their own keep it
+
+### Requirement: Style of a changed look
+When a file has a look that is not exactly a ready style, the panel SHALL show the style it has most settings in common with.
+
+#### Scenario: File from before the styles changed
+- **WHEN** the user opens a city saved in the former style of the white islands
+- **THEN** the white islands are shown as chosen, and the look of the file stays

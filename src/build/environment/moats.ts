@@ -4,12 +4,12 @@ import type { Ground } from '../../core/ground.ts'
 import { shade, type MeshSink, type V3 } from '../../core/mesh.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import { Frame } from './frame.ts'
-import { IRON, TIMBER, TIMBER_DARK, wallColours } from './palette.ts'
+import { IRON, TIMBER, TIMBER_DARK, stoneColours } from './palette.ts'
 
 /** Dams between the levels of a ditch, and the bridges over it. */
 export function buildMoats(city: City, ground: Ground, o: StyleOptions, sink: MeshSink): void {
   for (const b of city.bridges) if (b.kind === 'draw' && b.path.every(p => ground.contains(...p))) drawBridge(b, ground, o, sink)
-  const c = wallColours(o)
+  const c = stoneColours(o)
   culverts(city, ground, c, sink)
   const all = ground.cuts?.reaches ?? []
   for (const r of all) for (const i of [0, 1] as const) {
@@ -25,7 +25,7 @@ export function buildMoats(city: City, ground: Ground, o: StyleOptions, sink: Me
 }
 
 /** The ditch of a castle that ends at the wall of the town is joined with the one outside by a vaulted drain: its two mouths. */
-function culverts(city: City, ground: Ground, c: ReturnType<typeof wallColours>, sink: MeshSink): void {
+function culverts(city: City, ground: Ground, c: ReturnType<typeof stoneColours>, sink: MeshSink): void {
   const all = (city.given?.moats ?? []).map(m => ({ ...m, closed: dist(m.pts[0]!, m.pts.at(-1)!) < 0.5 })), walls = city.circuits.filter(w => w.role === 'city').flatMap(w => w.spans)
   for (const m of all) if (!m.closed) for (const end of [m.pts[0]!, m.pts.at(-1)!]) {
     const others = all.filter(o => o !== m)
@@ -53,7 +53,7 @@ const cross = (a: Pt, b: Pt, c: Pt, d: Pt): boolean => { const s = (p: Pt, q: Pt
 
 /** A wooden deck on a stone pier, and before the gate a leaf that hangs on two balance beams. The path begins outside. */
 function drawBridge(b: Bridge, ground: Ground, o: StyleOptions, sink: MeshSink): void {
-  const [p, q] = [b.path[0]!, b.path.at(-1)!], L = dist(p, q), f = new Frame(p, unit(sub(q, p))), c = wallColours(o), mid = f.pt(L / 2, 0), half = b.width / 2, LEAF = Math.min(5.2, L * 0.42), hinge = L - 0.9, tip = hinge - LEAF
+  const [p, q] = [b.path[0]!, b.path.at(-1)!], L = dist(p, q), f = new Frame(p, unit(sub(q, p))), c = stoneColours(o), mid = f.pt(L / 2, 0), half = b.width / 2, LEAF = Math.min(5.2, L * 0.42), hinge = L - 0.9, tip = hinge - LEAF
   const stone = sink.get('masonry', 'base', mid), trim = sink.get('masonry', 'detail', mid), planks = sink.get('planks', 'base', mid), wood = sink.get('timber', 'base', mid), iron = sink.get('metal', 'detail', mid)
   const z0 = ground.height(...p) + 0.12, z1 = ground.height(...q) + 0.12, deck = (x: number) => z0 + ((z1 - z0) * Math.max(0, Math.min(L, x))) / L, bed = Math.min(...[0.3, 0.5, 0.7].map(t => ground.height(...f.pt(L * t, 0)))) - 0.8
   // Abutments, and piers with cutwaters under the fixed part and under the tip of the leaf.

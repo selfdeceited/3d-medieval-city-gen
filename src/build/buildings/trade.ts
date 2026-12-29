@@ -1,13 +1,13 @@
 import { INKS, type Arms } from '../../core/arms.ts'
 import { dist, lerp, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
 import { GLASS_LIT, mix, shade, type MaterialId, type Rgb } from '../../core/mesh.ts'
-import type { RoofCover } from '../../core/options.ts'
+import type { Fronts, RoofCover } from '../../core/options.ts'
 import type { Rng } from '../../core/random.ts'
 import type { Kind } from '../../core/trades.ts'
 import { CANVAS, TIMBER, TIMBER_DARK } from '../environment/palette.ts'
 import { block, panel, plan, plate, point, walls, type Brush, type Facade } from './brush.ts'
 import {
-  arcade, awning, banner, dome, drawEmblem, gate, hanging, hangingSign, innermost, lantern, leanTo, pennant, shopFront, stack, turret, windmill,
+  arcade, archedShop, awning, banner, curtains, flatSign, hood, sail, dome, drawEmblem, gate, hanging, hangingSign, innermost, lantern, leanTo, pennant, shopFront, stack, turret, windmill,
   type Emblem, type Level,
 } from './fittings.ts'
 import { battlements } from './landmarks.ts'
@@ -44,12 +44,17 @@ export interface Shell {
   cover: RoofCover
   windows: boolean
   chimneys: boolean
+  fronts: Fronts
+  /** Chimneys of hearths and ovens. */
+  clay: Rgb
+  /** Heads of doors and windows. */
+  pointed: boolean
   thickness: number
   /** Gable outline above the front wall, empty under an eave. */
   profile: readonly [number, number][]
 }
 
-const BRICK: Rgb = [158, 92, 70], EMBER: Rgb = [255, 150, 62], WHITE: Rgb = [246, 243, 234], GREEN: Rgb = [46, 104, 74]
+const EMBER: Rgb = [255, 150, 62], WHITE: Rgb = [246, 243, 234], GREEN: Rgb = [46, 104, 74]
 const FRUIT: Rgb[] = [[186, 58, 44], [222, 160, 58], [118, 150, 66], [206, 106, 50]], BREAD: Rgb[] = [[204, 146, 78], [184, 120, 60], [222, 176, 110]], MEAT: Rgb[] = [[166, 58, 52], [188, 86, 74], [206, 128, 108]]
 const CLOTH: Rgb[] = [[172, 52, 58], [46, 92, 140], [206, 158, 56], [74, 122, 78], [122, 66, 116], [220, 208, 184]], HERBS: Rgb[] = [[104, 138, 78], [74, 112, 70], [146, 116, 160], [214, 202, 150]]
 const HIDE: Rgb[] = [[164, 112, 72], [190, 146, 100], [132, 88, 58], [208, 178, 138]]
@@ -63,20 +68,37 @@ export function drawTrade(kind: Kind, s: Shell, brush: Brush, level: Level, r: R
   const x = (t: number) => slot![0] + (slot![1] - slot![0]) * t, width = slot ? slot[1] - slot[0] : 0
   const up = s.upper[1] ?? s.upper[0] ?? null
   const signZ = s.floor + Math.min(s.storey * 1.45, s.eave - s.floor - 0.1)
-  const sign = (e: Emblem, field: Rgb, size = 1.1) => { if (f && s.door && clearance > 2) hangingSign(brush, up!, Math.max(0.5, Math.min(up!.len - 0.5, s.door.x)), Math.max(signZ, s.floor + 2.6 + size), e, field, size) }
-  const chimney = (t: number, side: number, radius: number, rise: number, c: Rgb = BRICK, ember = false) => {
+  const arched = s.fronts === 'plain' || s.fronts === 'sails'
+  const sign = (e: Emblem, field: Rgb, size = 1.1) => {
+    if (!f || !s.door || clearance <= 2) return
+    // Painted on the wall over the door, carved in dark wood, or on a hanging board.
+    if (arched && s.eave - s.floor > 3.5) { flatSign(brush, f, s.door.x, s.floor + 2.95, Math.min(size, 1.1) * 0.8, e, mix(field, s.fronts === 'sails' ? [52, 112, 116] : [60, 92, 120], 0.45), s.stone); return }
+    if (s.fronts === 'hoods') field = mix(field, [96, 70, 48], 0.82)
+    if (s.fronts === 'curtains') field = [58, 42, 34]
+    hangingSign(brush, up!, Math.max(0.5, Math.min(up!.len - 0.5, s.door.x)), Math.max(signZ, s.floor + 2.6 + size), e, field, size, s.fronts === 'curtains' ? 1.7 : 1)
+  }
+  const counter = (from: number, to: number, frame: Rgb, goods: readonly Rgb[], glass: Rgb | null) => {
+    if (arched) archedShop(brush, f!, from, to, s.floor, s.fronts === 'sails' || s.pointed, mix(s.stone, s.wall, 0.4), goods, r)
+    else shopFront(brush, f!, from, to, s.floor, s.fronts === 'curtains' ? [84, 58, 42] : frame, goods, r, glass)
+    if (s.fronts === 'curtains') curtains(brush, f!, from, to, s.floor + 2.3, frame)
+  }
+  const chimney = (t: number, side: number, radius: number, rise: number, c: Rgb = s.clay, ember = false) => {
     const p = s.chimneys && spot(t, side)
     if (p) stack(brush, p.at, p.z - 2, Math.max(p.z + 1.4, s.eave + s.roof.rise + rise), radius, c, ember ? glow : null)
   }
   const shop = (cloth: Rgb, goods: readonly Rgb[], frame: Rgb) => {
     if (!f || !slot || width < 1) return
-    shopFront(brush, f, slot[0] + 0.1, slot[1] - 0.1, s.floor, frame, goods, r, s.windows ? GLASS_LIT : null)
+    counter(slot[0] + 0.1, slot[1] - 0.1, s.fronts === 'curtains' ? mix(cloth, [44, 58, 92], 0.55) : s.fronts === 'hoods' ? mix(frame, [104, 76, 52], 0.7) : frame, goods, s.windows ? GLASS_LIT : null)
     // Where the street climbs along the house, the cloth ends before it comes down to people's heads.
     const top = s.floor + Math.min(2.75, s.storey - 0.06), deep = Math.max(0.7, Math.min(1.7, reach * 1.2)), clear = (x: number) => top - deep * 0.42 - 0.24 - level(plan(f, x, deep)) > 1.8
     let a = slot[0], b = slot[1]
     while (b - a > 1 && !clear(a)) a += 0.4
     while (b - a > 1 && !clear(b)) b -= 0.4
-    if (clear(a) && clear(b)) awning(brush, f, a, b, top, deep, cloth)
+    if (!clear(a) || !clear(b)) return
+    if (s.fronts === 'striped') awning(brush, f, a, b, top, deep, cloth)
+    else if (s.fronts === 'plain') { const c = mix(cloth, CANVAS, 0.72); awning(brush, f, a, b, top, deep, c, c) }
+    else if (s.fronts === 'sails') sail(brush, f, a, b, top, deep, mix(cloth, [206, 164, 108], 0.5), level)
+    else { const tiled = s.fronts === 'curtains'; hood(brush, f, a, b, top + 0.12, deep * (tiled ? 0.75 : 0.9), tiled ? s.cover : 'shingle', tiled ? s.roofColour : [118, 100, 82], tiled ? 0.3 : 0.45) }
   }
 
   /** Nearest place between two windows of an upper wall. */
@@ -89,7 +111,7 @@ export function drawTrade(kind: Kind, s: Shell, brush: Brush, level: Level, r: R
         gate(brush, f, x(0.5) - w, x(0.5) + w, s.floor, ground, 2.25, [96, 70, 50], glow)
         if (reach > 1) leanTo(brush, f, slot[0], slot[1], s.floor + Math.min(3, s.eave - s.floor - 0.3), reach, 'shingle', [112, 94, 76], level)
       }
-      chimney(0.75, 1.1, 1.15, 2.4, shade(BRICK, 0.72), true)
+      chimney(0.75, 1.1, 1.15, 2.4, shade(s.clay, 0.72), true)
       sign('anvil', [58, 44, 42])
       break
     }
@@ -106,7 +128,7 @@ export function drawTrade(kind: Kind, s: Shell, brush: Brush, level: Level, r: R
       const c = innermost(s.top), p = roofHeight(s.roof, c.at), k = Math.min(2, c.r * 0.62)
       if (k > 0.7) stack(brush, c.at, s.eave + (p?.z ?? 0) - 2.4, s.eave + s.roof.rise + 3, k, [176, 98, 66], glow)
       if (f && slot && width > 1) {
-        shopFront(brush, f, slot[0] + 0.1, slot[1] - 0.1, s.floor, [120, 84, 58], [[190, 104, 66], [214, 150, 96], [84, 112, 116]], r, null)
+        counter(slot[0] + 0.1, slot[1] - 0.1, [120, 84, 58], [[190, 104, 66], [214, 150, 96], [84, 112, 116]], null)
       }
       sign('jug', [86, 62, 50])
       break
@@ -154,7 +176,7 @@ export function drawTrade(kind: Kind, s: Shell, brush: Brush, level: Level, r: R
     }
     case 'bakery': {
       shop([206, 142, 62], BREAD, [118, 80, 52])
-      chimney(0.8, 0.9, 1.05, 1.9, BRICK, true)
+      chimney(0.8, 0.9, 1.05, 1.9, s.clay, true)
       sign('loaf', [116, 62, 40])
       break
     }
@@ -171,7 +193,7 @@ export function drawTrade(kind: Kind, s: Shell, brush: Brush, level: Level, r: R
     }
     case 'tailor': {
       shop([58, 98, 150], CLOTH, [70, 78, 104])
-      if (f && slot && clearance > 2 && up && s.floors > 1) banner(brush, up, between(up, x(0.5)), s.floor + s.storey * 1.9, Math.min(1.1, width * 0.4), Math.min(1.9, s.storey * 0.7), CLOTH[r.int(0, 4)]!)
+      if (f && slot && clearance > 2 && up && s.floors > 1 && s.fronts === 'striped') banner(brush, up, between(up, x(0.5)), s.floor + s.storey * 1.9, Math.min(1.1, width * 0.4), Math.min(1.9, s.storey * 0.7), CLOTH[r.int(0, 4)]!)
       sign('scissors', [44, 66, 112])
       break
     }
@@ -188,7 +210,7 @@ export function drawTrade(kind: Kind, s: Shell, brush: Brush, level: Level, r: R
     }
     case 'tavern': {
       if (f && slot && width > 1) {
-        shopFront(brush, f, slot[0] + 0.2, slot[1] - 0.2, s.floor, [96, 60, 40], [[202, 160, 92]], r, s.windows ? GLASS_LIT : null)
+        counter(slot[0] + 0.2, slot[1] - 0.2, [96, 60, 40], [[202, 160, 92]], s.windows ? GLASS_LIT : null)
       }
       if (up && s.floors > 1 && reach > 0.8) balcony(brush, up, 0.3, up.len - 0.3, s.floor + s.storey, Math.min(1.25, reach), s.floor)
       if (f && s.door) for (const d of [-1, 1]) lantern(brush, f, s.door.x + d * (s.door.width / 2 + 0.28), s.floor + 1.75, s.windows ? GLASS_LIT : null)

@@ -14,7 +14,7 @@ import { IRON, TIMBER, TIMBER_DARK } from './palette.ts'
 /** Numbers that no house of the town has. */
 const IDS = 95_000
 /** The town is built of the stone of its quarry. */
-export const rockOf = (o: StyleOptions): Rgb => mix(rgb(o.walls.stoneColour), [170, 160, 140], 0.45)
+export const rockOf = (o: StyleOptions): Rgb => mix(rgb(o.buildings.stoneColour), [170, 160, 140], 0.45)
 
 /** Quarries: faces of cut rock around the pit, a derrick at its edge, and a yard where masons dress the blocks. */
 export function buildQuarries(city: City, ground: Ground, o: StyleOptions, sink: MeshSink): void {

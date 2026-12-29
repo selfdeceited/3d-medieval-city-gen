@@ -30,7 +30,7 @@ export function drawAbbey(site: Site, house: Mansion, a: Abbey, o: StyleOptions,
   walk(site, a)
   gatehouse(site, ring(a.gate), k)
 
-  yardWall(site, lot, a.walls, shade(rgb(o.walls.stoneColour), 0.97))
+  yardWall(site, lot, a.walls, shade(rgb(o.buildings.stoneColour), 0.97))
   home(ring(a.barn), 1, a.side > 0 ? 2 : 0, 'stable', 1)
   if (a.infirmary) home(ring(a.infirmary), 2, a.side > 0 ? 2 : 0, 'house', 1)
   garden(site, a)

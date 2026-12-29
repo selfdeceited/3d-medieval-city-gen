@@ -63,7 +63,7 @@ export function readProject(text: string): Project | null {
 }
 
 /** Options that are one of a list. */
-export const ENUMS: Record<string, readonly (readonly [string, string])[]> = { 'buildings.roofCover': CHOICES.cover, 'buildings.openings': CHOICES.openings, 'buildings.gables': CHOICES.gables, 'buildings.framing': CHOICES.framing, 'walls.material': CHOICES.rampart, 'walls.merlons': CHOICES.merlon, 'fences.kind': [['map', ''], ['none', ''], ...CHOICES.fence], 'landmarks.temple': CHOICES.temple, 'landmarks.masonry': CHOICES.masonry, 'landmarks.cathedral': CHOICES.cathedral, 'landmarks.castle': CHOICES.castle, 'environment.flora': CHOICES.flora, 'environment.goods': CHOICES.goods, 'fantasy.kind': CHOICES.flavour, 'walls.towerRoof': CHOICES.towerRoof, 'land.shape': CHOICES.land, 'land.side': CHOICES.side, 'weather.kind': CHOICES.weather, 'weather.from': CHOICES.wind, 'night.lighthouse': CHOICES.lighthouse, 'roads.main': CHOICES.paving, 'roads.street': CHOICES.paving, 'roads.square': CHOICES.paving, 'roads.country': CHOICES.paving }
+export const ENUMS: Record<string, readonly (readonly [string, string])[]> = { 'buildings.roofCover': CHOICES.cover, 'buildings.openings': CHOICES.openings, 'buildings.gables': CHOICES.gables, 'buildings.framing': CHOICES.framing, 'walls.material': CHOICES.rampart, 'trades.fronts': CHOICES.fronts, 'walls.merlons': CHOICES.merlon, 'fences.kind': [['map', ''], ['none', ''], ...CHOICES.fence], 'landmarks.temple': CHOICES.temple, 'landmarks.masonry': CHOICES.masonry, 'landmarks.cathedral': CHOICES.cathedral, 'landmarks.castle': CHOICES.castle, 'environment.flora': CHOICES.flora, 'environment.goods': CHOICES.goods, 'fantasy.kind': CHOICES.flavour, 'walls.towerRoof': CHOICES.towerRoof, 'land.shape': CHOICES.land, 'land.side': CHOICES.side, 'weather.kind': CHOICES.weather, 'weather.from': CHOICES.wind, 'night.lighthouse': CHOICES.lighthouse, 'roads.main': CHOICES.paving, 'roads.street': CHOICES.paving, 'roads.square': CHOICES.paving, 'roads.country': CHOICES.paving }
 
 /** Follows the shape of the default options, so files from older versions get the new settings too. */
 export function cleanOptions(v: unknown): StyleOptions {
@@ -81,6 +81,8 @@ export function cleanOptions(v: unknown): StyleOptions {
   if (isObject(v) && isObject(v.environment) && !isObject(v.land)) o.land.castle = Math.round(18 * o.environment.relief)
   // Walls of brick used to be a switch.
   if (isObject(v) && isObject(v.walls) && v.walls.brick === true && v.walls.material === undefined) o.walls.material = 'brick'
+  // Houses used to be built of the stone of the walls.
+  if (isObject(v) && !(isObject(v.buildings) && v.buildings.stoneColour !== undefined)) o.buildings.stoneColour = o.walls.stoneColour
   return o
 }
 

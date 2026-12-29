@@ -852,6 +852,16 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 665. **Ravines wind by 50% when nothing is said,** also in drafts made before. “Bends” at zero follows the drawn line exactly.
 666. **Side gullies are not places of their own.** They follow from the ravine and cannot be moved one by one.
 
+### Styles of their own
+
+667. **The kind of shop fronts is a setting of the city, not a consequence of the style.** Every ready style has a fitting one of five, and any can be combined with any. Old files keep the striped awnings.
+668. **“No wood” is counted, not named:** a town where timber frames, logs and boards together make less than 20%, and no floor is jettied, builds no board houses and no straw roofs, not even in poor districts and by the port. So it works for own settings too. Old southern, desert, island and stone towns lose their board houses; they were a fault.
+669. **Stone of the houses has a colour of its own.** Before, a town within brown logs had brown stone ground floors and bridges. In an old file it is taken from the walls, so nothing changes there.
+670. **Blue on the white islands is left to the churches.** Domes and stair huts of the houses are white. As far as could be found, blue as the common colour is of the 20th century.
+671. **The southern coast has cypresses, olives, jars and churches with a dome and a bell tower.** It used to have spruces and Gothic churches, left over from the half-timbered style. The dome is a compromise: there is no Romanesque basilica yet.
+672. **Ready styles did change this time.** A saved city keeps its own colours and numbers. The panel shows the style it has most in common with.
+673. **Market stalls keep their striped cloth in every style.** They are things, and own things by style are a matter of “Local objects”.
+
 ## Measurements of the base version
 
 Ashhill, 3780 buildings, 1920×1080, RTX 3050 Ti: 104 frames per second median, 36 in the worst 5%. A change of a setting is visible after 1.1-1.7 s, the longest interface pause is about 0.2 s. The frame rate on integrated graphics was not measured.

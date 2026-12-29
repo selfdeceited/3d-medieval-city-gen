@@ -7,7 +7,7 @@ import { Brush } from '../buildings/brush.ts'
 import { building } from '../buildings/halls.ts'
 import { drawHouse, houseStyle } from '../buildings/house.ts'
 import { disc, Frame, frustum } from './frame.ts'
-import { IRON, TIMBER, TIMBER_DARK, wallColours } from './palette.ts'
+import { IRON, TIMBER, TIMBER_DARK, stoneColours } from './palette.ts'
 
 /** Numbers that no house of the town has. */
 const IDS = 90_000
@@ -24,7 +24,7 @@ function mill(at: Pt, out: Pt, id: number, ground: Ground, o: StyleOptions, sink
   // The foot goes out to where the water is deep enough for the wheel.
   let edge = 0.6
   while (edge < 4.4 && Math.max(z(edge + 1.2, -2), z(edge + 1.2, 0), z(edge + 1.2, 2)) > WATER_LEVEL - 0.75) edge += 0.4
-  const c = wallColours(o), stone = sink.get('masonry', 'base', at), wood = sink.get('timber', 'base', at), boards = sink.get('planks', 'base', at), detail = sink.get('timber', 'detail', at)
+  const c = stoneColours(o), stone = sink.get('masonry', 'base', at), wood = sink.get('timber', 'base', at), boards = sink.get('planks', 'base', at), detail = sink.get('timber', 'detail', at)
   const half = 4.3, back = edge - 11.2, land = Math.max(...[-half, 0, half].flatMap(y => [z(back, y), z(back + 4, y)])), top = Math.max(land + 0.12, WATER_LEVEL + 1.7), low = Math.min(z(edge, -half), z(edge, half), z(back, 0)) - 0.8
   f.box(stone, back, edge, -half, half, low, top, shade(c.stone, 0.84)); f.box(stone, back - 0.12, edge + 0.12, -half - 0.12, half + 0.12, top - 0.24, top, shade(c.stone, 1.02), true)
   for (const y of [-half, half]) f.box(stone, edge - 0.6, edge + 0.7, y - 0.55, y + 0.55, low, WATER_LEVEL + 0.8, shade(c.stone, 0.76))

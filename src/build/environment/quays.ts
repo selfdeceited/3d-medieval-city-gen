@@ -3,7 +3,7 @@ import { add, dist, lineDistance, scale, sub, unit, type Pt } from '../../core/g
 import { BED_LEVEL, WATER_LEVEL, type Ground } from '../../core/ground.ts'
 import { shade, type MeshBuffer, type MeshSink, type Rgb, type V3 } from '../../core/mesh.ts'
 import type { StyleOptions } from '../../core/options.ts'
-import { TIMBER_DARK, wallColours } from './palette.ts'
+import { TIMBER_DARK, stoneColours } from './palette.ts'
 
 /** Metres of paving behind the edge; it covers the slope that the ground makes there. */
 const WIDE = 3.6, COPING = 0.55, LEAN = 0.12
@@ -28,7 +28,7 @@ export function topOf(line: readonly Pt[], wide: number, ground: Ground): { pts:
 }
 
 function wall(line: Line['pts'], WIDE: number, city: City, ground: Ground, o: StyleOptions, sink: MeshSink, blocked: (p: Pt) => boolean = () => false): void {
-  const c = wallColours(o), foot = BED_LEVEL - 0.5, crossed = (p: Pt) => city.bridges.some(b => lineDistance(p, b.path) < b.width / 2 + 5) || blocked(p)
+  const c = stoneColours(o), foot = BED_LEVEL - 0.5, crossed = (p: Pt) => city.bridges.some(b => lineDistance(p, b.path) < b.width / 2 + 5) || blocked(p)
     const made = topOf(line, WIDE, ground)
     if (!made) return
     const { pts, inland, top } = made, at = (i: number, off: number): Pt => add(pts[i]!, scale(inland[i]!, off))

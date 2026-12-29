@@ -6,7 +6,7 @@ import { grown } from '../../core/fantasy.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import { Rng } from '../../core/random.ts'
 import { disc, Frame, frustum } from './frame.ts'
-import { CANVAS, TIMBER, TIMBER_DARK, wallColours } from './palette.ts'
+import { CANVAS, TIMBER, TIMBER_DARK, stoneColours } from './palette.ts'
 import { monument } from './wonders.ts'
 
 export function buildProps(city: City, ground: Ground, o: StyleOptions, sink: MeshSink): void {
@@ -20,7 +20,7 @@ export function buildProps(city: City, ground: Ground, o: StyleOptions, sink: Me
 }
 
 function fountain(at: Pt, r: number, ground: Ground, o: StyleOptions, sink: MeshSink): void {
-  const c = wallColours(o), b = sink.get('masonry', 'base', at), { min, max } = ground.range(circle(at, r + 0.8, 8)), z = max, water = mix(rgb(o.environment.waterColour), [190, 224, 230], 0.35)
+  const c = stoneColours(o), b = sink.get('masonry', 'base', at), { min, max } = ground.range(circle(at, r + 0.8, 8)), z = max, water = mix(rgb(o.environment.waterColour), [190, 224, 230], 0.35)
   const glass = sink.get('glass', 'base', at), n = 8, turn = Math.PI / 8
   frustum(b, at, r + 0.8, min - 0.6, r + 0.8, z + 0.18, n, c.trim, turn); disc(b, at, r + 0.8, z + 0.18, n, c.trim, turn)
   frustum(b, at, r + 0.1, z + 0.18, r, z + 0.95, n, c.stone, turn); disc(b, at, r + 0.12, z + 0.95, n, c.trim, turn, r - 0.38)
@@ -35,7 +35,7 @@ function fountain(at: Pt, r: number, ground: Ground, o: StyleOptions, sink: Mesh
 }
 
 function well(at: Pt, r: number, ground: Ground, o: StyleOptions, sink: MeshSink): void {
-  const c = wallColours(o), b = sink.get('masonry', 'base', at), { min, max: z } = ground.range(circle(at, r + 0.4, 8)), k = Math.min(1.7, r * 0.6), wood = sink.get('timber', 'base', at), roof = sink.get(c.cover, 'base', at)
+  const c = stoneColours(o), b = sink.get('masonry', 'base', at), { min, max: z } = ground.range(circle(at, r + 0.4, 8)), k = Math.min(1.7, r * 0.6), wood = sink.get('timber', 'base', at), roof = sink.get(c.cover, 'base', at)
   frustum(b, at, r + 0.4, min - 0.6, r + 0.4, z + 0.16, 12, c.trim); disc(b, at, r + 0.4, z + 0.16, 12, c.walk)
   frustum(b, at, k + 0.08, z + 0.16, k, z + 1.05, 12, c.stone); disc(b, at, k + 0.12, z + 1.05, 12, c.trim, 0, k - 0.4)
   frustum(b, at, k - 0.4, z + 0.2, k - 0.4, z + 1.05, 12, shade(c.stone, 0.6), 0, true)
@@ -49,7 +49,7 @@ function well(at: Pt, r: number, ground: Ground, o: StyleOptions, sink: MeshSink
 }
 
 function marketCross(at: Pt, r: number, ground: Ground, o: StyleOptions, sink: MeshSink): void {
-  const c = wallColours(o), b = sink.get('masonry', 'base', at), { min, max: z } = ground.range(circle(at, r, 8)), turn = Math.PI / 8
+  const c = stoneColours(o), b = sink.get('masonry', 'base', at), { min, max: z } = ground.range(circle(at, r, 8)), turn = Math.PI / 8
   for (let i = 0; i < 4; i++) { const k = r * (1 - i * 0.2), top = z + 0.32 * (i + 1); frustum(b, at, k, i ? top - 0.34 : min - 0.6, k, top, 8, i % 2 ? c.stone : c.trim, turn); disc(b, at, k, top, 8, c.trim, turn) }
   const s = z + 1.28
   b.box(at, [1, 0], 1.1, 1.1, s, s + 1, c.trim); frustum(b, at, 0.34, s + 1, 0.24, s + 4.4, 8, c.stone, turn); frustum(b, at, 0.24, s + 4.4, 0.55, s + 4.8, 8, c.trim, turn); disc(b, at, 0.55, s + 4.8, 8, c.trim, turn)
@@ -84,7 +84,7 @@ export const footOf = (pier: Line, land: Pt, ground: Ground): number => (pier.ov
 function shelter(pier: Line, ground: Ground, o: StyleOptions, sink: MeshSink): void {
   const [land, sea] = pierLine(pier, ground), half = pierHalf(pier), { from, to, wide } = SHELTER
   if (dist(land, sea) < to + 4) return
-  const c = wallColours(o), f = new Frame(land, sub(sea, land)), wood = sink.get('timber', 'base', land), roof = sink.get(c.cover, 'base', land), boards = sink.get('planks', 'base', land), z = DECK, y0 = -half + 0.12, y1 = y0 + wide, high = z + 2.5, mid = (y0 + y1) / 2, ridge = high + 1, out = 0.4
+  const c = stoneColours(o), f = new Frame(land, sub(sea, land)), wood = sink.get('timber', 'base', land), roof = sink.get(c.cover, 'base', land), boards = sink.get('planks', 'base', land), z = DECK, y0 = -half + 0.12, y1 = y0 + wide, high = z + 2.5, mid = (y0 + y1) / 2, ridge = high + 1, out = 0.4
   for (const x of [from, (from + to) / 2, to]) for (const y of [y0, y1]) f.box(wood, x - 0.1, x + 0.1, y - 0.1, y + 0.1, z - 0.1, high, TIMBER_DARK)
   for (const y of [y0, y1]) f.beam(wood, [from - 0.2, y, high], [to + 0.2, y, high], 0.18, 0.2, TIMBER)
   for (const x of [from, to]) { f.beam(wood, [x, y0, high], [x, y1, high], 0.16, 0.18, TIMBER); f.beam(wood, [x, mid, high], [x, mid, ridge], 0.14, 0.14, TIMBER) }

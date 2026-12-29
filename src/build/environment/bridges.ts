@@ -4,7 +4,7 @@ import { BED_LEVEL, WATER_LEVEL, type Ground } from '../../core/ground.ts'
 import { shade, type MeshBuffer, type MeshSink, type V3 } from '../../core/mesh.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import { Frame } from './frame.ts'
-import { TIMBER, TIMBER_DARK, wallColours } from './palette.ts'
+import { TIMBER, TIMBER_DARK, stoneColours } from './palette.ts'
 
 export function buildBridges(city: City, ground: Ground, o: StyleOptions, sink: MeshSink): void {
   for (const b of city.bridges) {
@@ -58,7 +58,7 @@ function onLand(path: readonly Pt[], ground: Ground): Pt[] {
 const TALL = 5.5
 
 function stoneBridge(b: Bridge, ground: Ground, o: StyleOptions, sink: MeshSink): void {
-  const t = new Track(onLand(b.path, ground)), L = t.length, mid = t.point(L / 2), c = wallColours(o)
+  const t = new Track(onLand(b.path, ground)), L = t.length, mid = t.point(L / 2), c = stoneColours(o)
   const stone = sink.get('masonry', 'base', mid), trim = sink.get('masonry', 'detail', mid), paving = sink.get('paving', 'base', mid)
   const half = b.width / 2, edge = half + 0.55, bed = BED_LEVEL - 0.6, TAIL = 2.5, PIER = 2.4
   const z0 = ground.height(...t.point(0)) + 0.05, z1 = ground.height(...t.point(L)) + 0.05

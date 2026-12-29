@@ -24,10 +24,10 @@ export const GROUPS: Readonly<Record<string, readonly Control[]>> = {
     share('buildings.centreBias', tr('Rise towards the centre')),
     share('buildings.stone', tr('Stone houses')), share('buildings.brick', tr('Brick houses')),
     share('buildings.logs', tr('Log houses')), share('buildings.planks', tr('Plank houses')), share('buildings.base', tr('Stone ground floor')),
-    { kind: 'colours', path: 'buildings.wallColours', label: tr('Walls') }, { kind: 'colours', path: 'buildings.brickColours', label: tr('Brick') },
+    { kind: 'colours', path: 'buildings.wallColours', label: tr('Walls') }, { kind: 'colours', path: 'buildings.brickColours', label: tr('Brick') }, { kind: 'colours', path: 'buildings.stoneColour', label: tr('Stone') },
     share('buildings.colourVariation', tr('Colour variation')),
   ],
-  Trades: [share('trades.workshops', tr('Workshops')), share('trades.shops', tr('Shops')), factor('trades.civic', tr('Public buildings'))],
+  Trades: [share('trades.workshops', tr('Workshops')), share('trades.shops', tr('Shops')), factor('trades.civic', tr('Public buildings')), { kind: 'choice', path: 'trades.fronts', label: tr('Shop fronts'), items: CHOICES.fronts }],
   Roofs: [
     { kind: 'slider', path: 'buildings.roofPitch', label: tr('Pitch'), step: 1, show: v => `${v}°` },
     { kind: 'choice', path: 'buildings.roofCover', label: tr('Covering'), items: CHOICES.cover },

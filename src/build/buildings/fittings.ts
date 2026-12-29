@@ -52,14 +52,14 @@ export function drawArms(brush: Brush, f: Facade, x: number, z: number, size: nu
 }
 
 /** Board on an iron bracket, square to the wall, painted on both sides. z is the bracket. */
-export function hangingSign(brush: Brush, f: Facade, x: number, z: number, e: Emblem, field: Rgb, size = 1.05): void {
+export function hangingSign(brush: Brush, f: Facade, x: number, z: number, e: Emblem, field: Rgb, size = 1.05, tall = 1): void {
   const iron = brush.detail('metal'), from = 0.35, mid = from + size / 2, at = plan(f, x, mid)
   iron.beam(point(f, x, z, 0), point(f, x, z, from + size + 0.1), 0.07, 0.07, IRON)
   iron.beam(point(f, x, z - 0.55, 0), point(f, x, z, 0.5), 0.05, 0.05, IRON)
-  brush.detail('planks').box(at, f.n, size, 0.07, z - 0.12 - size, z - 0.12, shade(field, 0.7), { top: true, bottom: true })
+  brush.detail('planks').box(at, f.n, size, 0.07, z - 0.12 - size * tall, z - 0.12, shade(field, 0.7), { top: true, bottom: true })
   for (const s of [1, -1]) {
     const side: Facade = { a: plan(f, x, s > 0 ? from : from + size), d: [f.n[0] * s, f.n[1] * s], n: [-f.d[0] * s, -f.d[1] * s], len: size }
-    panel(brush.detail('plaster'), side, 0.06, size - 0.06, z - 0.06 - size, z - 0.18, 0.045, field)
+    panel(brush.detail('plaster'), side, 0.06, size - 0.06, z - 0.06 - size * tall, z - 0.18, 0.045, field)
     drawEmblem(brush, side, size / 2, z - 0.12 - size / 2, size * 0.86, 0.055, e)
   }
 }
@@ -88,6 +88,52 @@ export function shopFront(brush: Brush, f: Facade, x0: number, x1: number, floor
     const x = x0 + (i + 0.5) * ((x1 - x0) / items)
     if (r.chance(0.8)) block(pile, f, x - 0.24, x + 0.24, z0, z0 + r.range(0.12, 0.3), 0.5, r.pick(goods), false, 0.14)
   }
+}
+
+/** Arched openings with heaps of goods on a masonry counter. */
+export function archedShop(brush: Brush, f: Facade, x0: number, x1: number, floor: number, pointed: boolean, stone: Rgb, goods: readonly Rgb[], r: Rng): void {
+  const m = brush.detail('plaster'), n = Math.max(1, Math.round((x1 - x0) / 2)), w = (x1 - x0) / n
+  for (let i = 0; i < n; i++) {
+    const x = x0 + (i + 0.5) * w, wide = Math.min(1.6, w * 0.8)
+    m.polygon(archOutline(f, x, floor, wide + 0.34, 2.5, 0.05, pointed), shade(stone, 1.1))
+    m.polygon(archOutline(f, x, floor, wide, 2.32, 0.07, pointed), VOID)
+    block(m, f, x - wide / 2 - 0.1, x + wide / 2 + 0.1, floor, floor + 0.75, 0.55, shade(stone, 0.98), true)
+    for (let k = 0; k < 3; k++) if (r.chance(0.85)) { const at = x + (k - 1) * wide * 0.33; block(m, f, at - wide * 0.14, at + wide * 0.14, floor + 0.75, floor + 0.75 + r.range(0.14, 0.34), 0.5, r.pick(goods), false, 0.12) }
+  }
+}
+
+/** Picture painted on the wall, on a round field with a light rim. */
+export function flatSign(brush: Brush, f: Facade, x: number, z: number, size: number, e: Emblem, field: Rgb, rim: Rgb): void {
+  const m = brush.detail('plaster'), ring = (r: number, off: number) => Array.from({ length: 16 }, (_, i) => point(f, x + Math.cos((i / 8) * Math.PI) * r, z + Math.sin((i / 8) * Math.PI) * r, off))
+  m.polygon(ring(size * 0.6, 0.05), shade(rim, 1.12)); m.polygon(ring(size * 0.52, 0.06), field)
+  drawEmblem(brush, f, x, z, size * 0.78, 0.07, e)
+}
+
+/** Dyed cloth stretched from the wall to two poles. */
+export function sail(brush: Brush, f: Facade, x0: number, x1: number, z: number, depth: number, c: Rgb, level: Level): void {
+  const m = brush.base('plaster'), mid = (x0 + x1) / 2, low = z - 0.3, sag = low - 0.16
+  const [a, b, k] = [point(f, x0, z, 0.03), point(f, x1, z, 0.03), point(f, mid, z - 0.1, 0.03)], [p, q, t] = [point(f, x0, low, depth), point(f, x1, low, depth), point(f, mid, sag, depth)]
+  plate(m, p, t, k, a, c); plate(m, t, q, b, k, shade(c, 0.94)); plate(m, t, p, a, k, shade(c, 0.6)); plate(m, q, t, k, b, shade(c, 0.6))
+  for (const x of [x0 + 0.05, x1 - 0.05]) { const at = plan(f, x, depth); brush.detail('planks').box(at, f.d, 0.09, 0.09, level(at) - 0.2, low + 0.25, TIMBER) }
+}
+
+/** Small roof on brackets over a shop front. */
+export function hood(brush: Brush, f: Facade, x0: number, x1: number, z: number, depth: number, cover: MaterialId, c: Rgb, steep: number): void {
+  const m = brush.base(cover), low = z - depth * steep, along: V3 = [f.d[0], f.d[1], 0], t = 0.09, wood = brush.detail('planks')
+  plate(m, point(f, x0, low, depth), point(f, x1, low, depth), point(f, x1, z, 0), point(f, x0, z, 0), c, along)
+  plate(m, point(f, x1, low - t, depth), point(f, x0, low - t, depth), point(f, x0, z - t, 0), point(f, x1, z - t, 0), shade(c, 0.5), along)
+  plate(m, point(f, x0, low - t, depth), point(f, x1, low - t, depth), point(f, x1, low, depth), point(f, x0, low, depth), shade(c, 0.72), along)
+  for (const [x, s] of [[x0, 0], [x1, 1]] as const) { const q = [point(f, x, z - t, 0), point(f, x, low - t, depth), point(f, x, low, depth), point(f, x, z, 0)]; m.polygon(s ? q.reverse() : q, shade(c, 0.72)) }
+  const n = Math.max(1, Math.round((x1 - x0) / 2.6))
+  for (let i = 0; i <= n; i++) { const x = x0 + 0.12 + ((x1 - x0 - 0.24) * i) / n; wood.beam(point(f, x, z - 0.75, 0), point(f, x, low - t, depth - 0.12), 0.09, 0.09, TIMBER_DARK) }
+}
+
+/** Short curtains, split so that people can pass, before a front of thin bars. */
+export function curtains(brush: Brush, f: Facade, x0: number, x1: number, z: number, c: Rgb): void {
+  const m = brush.detail('plaster'), n = Math.max(2, Math.round((x1 - x0) / 0.75)), w = (x1 - x0) / n, wood = brush.detail('planks')
+  for (let i = 0; i < n; i++) panel(m, f, x0 + i * w + 0.03, x0 + (i + 1) * w - 0.03, z - 0.62, z, 0.2, i === n >> 1 ? shade(c, 1.25) : c)
+  panel(wood, f, x0 - 0.05, x1 + 0.05, z, z + 0.07, 0.21, TIMBER_DARK)
+  for (let x = x0 + 0.15; x < x1; x += 0.3) panel(wood, f, x - 0.025, x + 0.025, z - 1.4, z - 0.62, 0.1, TIMBER_DARK)
 }
 
 /** Double gate with iron straps; `open` shows the dark inside between turned leaves. */

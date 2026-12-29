@@ -5,7 +5,7 @@ import { WATER_LEVEL, type Ground } from '../../core/ground.ts'
 import { circle, mix, shade, type MeshSink, type Rgb, type V3 } from '../../core/mesh.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import { disc, Frame, frustum } from './frame.ts'
-import { IRON, TIMBER, TIMBER_DARK, VOID, wallColours } from './palette.ts'
+import { IRON, TIMBER, TIMBER_DARK, VOID, stoneColours } from './palette.ts'
 import { buildTower } from './tower.ts'
 import { teethOf } from './walls.ts'
 
@@ -46,7 +46,7 @@ function hullOnSlip(f: Frame, sink: MeshSink, y: number, from: number, long: num
 
 /** A shipyard: two slips, a big hull in frame on one, a smaller one under a roof on the other, timber around. */
 function dock(at: Pt, out: Pt, ground: Ground, o: StyleOptions, sink: MeshSink): void {
-  const f = new Frame(at, out), c = wallColours(o), wood = sink.get('timber', 'base', at), boards = sink.get('planks', 'base', at), dirt = sink.get('soil', 'base', at)
+  const f = new Frame(at, out), c = stoneColours(o), wood = sink.get('timber', 'base', at), boards = sink.get('planks', 'base', at), dirt = sink.get('soil', 'base', at)
   if (![[-40, -23], [-40, 23], [14, -23], [14, 23]].every(([x, y]) => ground.contains(...f.pt(x!, y!)))) return
   const z = (x: number, y: number) => ground.height(...f.pt(x, y))
   const slip = (y: number, wide: number) => {
@@ -93,7 +93,7 @@ function outside(at: Pt, r: number, others: readonly { at: Pt; r: number }[], n:
 
 /** A low fort against guns with guns: six round bastions about a drum. */
 function fort(at: Pt, out: Pt, radius: number, ground: Ground, o: StyleOptions, sink: MeshSink, arms: Arms): void {
-  const c = wallColours(o, arms), stone = sink.get('masonry', 'base', at), trim = sink.get('masonry', 'detail', at), wood = sink.get('timber', 'detail', at), metal = sink.get('metal', 'detail', at)
+  const c = stoneColours(o, arms), stone = sink.get('masonry', 'base', at), trim = sink.get('masonry', 'detail', at), wood = sink.get('timber', 'detail', at), metal = sink.get('metal', 'detail', at)
   const edge = circle(at, radius + 2, 24)
   if (!edge.every(p => ground.contains(...p))) return
   const { min, max } = ground.range(edge), wet = min < WATER_LEVEL, level = Math.max(max, WATER_LEVEL + 1.3), foot = min - 1, f = new Frame(at, out)
@@ -130,7 +130,7 @@ function fort(at: Pt, out: Pt, radius: number, ground: Ground, o: StyleOptions, 
 /** A heavy chain between two banks, hanging to the water, on floats. */
 function chain(line: readonly Pt[], towers: readonly boolean[], city: City, ground: Ground, o: StyleOptions, sink: MeshSink): void {
   if (!line.every(p => ground.contains(p[0] - 8, p[1] - 8) && ground.contains(p[0] + 8, p[1] + 8))) return
-  const c = wallColours(o, armsOf(city)), [a, b] = [line[0]!, line.at(-1)!], d = unit(sub(b, a)), long = dist(a, b), high = WATER_LEVEL + 4.2
+  const c = stoneColours(o, armsOf(city)), [a, b] = [line[0]!, line.at(-1)!], d = unit(sub(b, a)), long = dist(a, b), high = WATER_LEVEL + 4.2
   const ends = [a, b].map((p, i) => {
     const to: Pt = i ? [-d[0], -d[1]] : d
     if (!towers[i]) return { from: add(p, scale(to, (city.given?.moles ?? []).some(m => m.pts.some(q => dist(q, p) < 1)) ? 4.2 : 0.2)), z: WATER_LEVEL + 2.1 }

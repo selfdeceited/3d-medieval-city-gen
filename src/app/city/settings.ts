@@ -27,7 +27,13 @@ export interface SettingsHost {
 }
 
 /** What a preset decides; the rest belongs to the user. */
-const styled = (o: StyleOptions) => JSON.stringify({ ...o, seed: 0, things: 0, land: 0, night: 0, weather: 0, water: 0, fantasy: 0 }), presetOf = (o: StyleOptions) => PRESETS.find(p => styled(p.options) === styled(o))
+const styled = (o: StyleOptions) => JSON.stringify({ ...o, seed: 0, things: 0, land: 0, night: 0, weather: 0, water: 0, fantasy: 0 }), presetOf = (o: StyleOptions) => PRESETS.find(p => styled(p.options) === styled(o)) ?? nearest(o)
+const parts = (o: StyleOptions) => [o.buildings, o.landmarks, o.walls, o.roads, o.environment].flatMap(g => Object.values(g).map(v => JSON.stringify(v)))
+/** The style that a changed look, or one saved before the styles were improved, has most in common with. */
+export function nearest(o: StyleOptions): Preset {
+  const mine = parts(o), alike = (p: Preset) => parts(p.options).filter((v, i) => v === mine[i]).length
+  return PRESETS.reduce((a, p) => (alike(p) > alike(a) ? p : a))
+}
 
 /** The settings of the whole city and of its picture. Every change makes a fresh copy of the options. */
 export class Settings {
@@ -36,7 +42,7 @@ export class Settings {
   constructor(first: StyleOptions, graphics: Graphics, host: SettingsHost) {
     this.host = host
     this.state = new Store<Shown>({
-      options: structuredClone(first), preset: presetOf(first) ?? PRESETS[0]!, graphics, kinds: new Map(), placed: new Map(), edits: noEdits(),
+      options: structuredClone(first), preset: presetOf(first), graphics, kinds: new Map(), placed: new Map(), edits: noEdits(),
       city: { citadel: true, planned: false, lanes: false, watch: { bridges: false, chains: false }, radius: 300, sea: true, wet: true, flow: null, squares: 0 },
     })
   }
@@ -47,7 +53,7 @@ export class Settings {
   /** Sets this one option and nothing else. */
   set(path: string, value: unknown): void { this.change(o => writeOption(o, path, value)) }
   /** Shows options that came from a file. */
-  show(o: StyleOptions): void { this.state.set({ options: structuredClone(o), preset: presetOf(o) ?? this.state.now.preset }) }
+  show(o: StyleOptions): void { this.state.set({ options: structuredClone(o), preset: presetOf(o) }) }
 
   private use(options: StyleOptions): void { this.state.set({ options }); this.host.changed(options) }
   preset(preset: Preset): void { this.state.set({ preset }); this.use(structuredClone(withPreset(preset.options, this.state.now.options))) }
