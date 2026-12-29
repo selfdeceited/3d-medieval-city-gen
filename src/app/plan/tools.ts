@@ -17,6 +17,8 @@ export const ICON: Record<PlaceKind, string> = {
   gate: 'M2 13.500V4h2V2.500h2V4h4V2.500h2V4h2v9.500h-3.500V10a2.500 2.500 0 0 0-5 0v3.500z', label: 'M2.500 2.500H8l6 6L8.500 14l-6-6zM5.300 5.300h.01',
   suburb: 'M1.500 13.500h5M2 13.500V10l2-1.750L6 10v3.500M8 13.500h6.500M8.500 13.500V9.250L11.250 7 14 9.250v4.250M10.500 13.500V11h1.500v2.500M1.500 5V2.500h1.750V4H5V2.500h1.750V4H8.500V2.500h1.750V5z',
   village: 'M1 13.500h14M2 13.500V9.500l2.500-2.250L7 9.500v4M9.500 13.500V6l1.750-4L13 6v7.500M9.500 8H13M4.500 13.500V11M14.500 13.500V11',
+  ridge: 'M1 13l3-6 2 3 2.500-7 2.500 5.500 1.500-2.500 2.500 7M4 13l1.500-2M8.500 13V9M12 13l-1-2', ravine: 'M1.500 3.500h3.500l1.500 4 1.500 6 1.500-6 1.500-4h3.500M2.500 6h1.500M12 6h1.500M7 13.500h2',
+  oxbow: 'M3.500 13.500C1 7 4 2.500 8 2.500s7 4.500 4.500 11M6.500 12.500C5 8.500 6 6 8 6s3 2.500 1.500 6.500M3.500 13.500l3-1M12.500 13.500l-3-1', backwater: 'M1.500 12c2-1.500 4 1.500 6.500 0s4.500 1.500 6.500 0M5 10.500C2.500 8 4 3 8 3s5.500 5 3 7.500M6.500 7c1-1 2 1 3 0',
   marsh: 'M1.500 12.500h13M4.500 12.500V7M3 12.500L2 8.500M6 12.500l1-3.500M11 12.500V4M9.500 12.500L8.500 7M12.500 12.500l1-4.500M11 4V2.500',
 }
 /** One button of the list. */
@@ -77,11 +79,15 @@ export const ADD: readonly (readonly [id: string, name: string, title: string, i
     tool('river', tr('River'), tr('A river bed through several points')),
     tool('canal', tr('Canal'), tr('Runs through the city: embankments and bridges are set along it')),
     tool('pond', tr('Pond'), tr('Water inside the city, through several points. Roads go around it')),
+    tool('oxbow', tr('Oxbow lake'), tr('A crescent of still water where a river once ran. Roads go around it')),
+    tool('backwater', tr('Backwater'), tr('A quiet bay in the bank of the nearest river, with reeds and boats')),
     tool('isle', tr('Island'), tr('In the sea or in the middle of a river')),
     tool('bridge', tr('Bridge'), tr('Across a river or a strait by an island, roads come to it')),
   ]],
   ['land', tr('Nature'), tr('Terrain and greenery'), 'hill', [
     tool('hill', tr('Hill'), tr('High ground that walls and roads go around')),
+    tool('ridge', tr('Ridge'), tr('A chain of hills or mountains through several points')),
+    tool('ravine', tr('Ravine'), tr('A steep-sided gully through several points. Houses keep out of it, main roads cross it on tall bridges')),
     tool('green', tr('Park'), tr('A park, a meadow or a graveyard of any shape, through several points. Houses keep out of it')),
     { key: 'wood', kind: 'green', name: tr('Woodland'), title: tr('A dense wood of any shape, through several points. Fields and houses keep out of it, roads go through'), icon: 'M5.500 13.500V9M5.500 2L2 9.500h7zM11 13.500v-3M11 5l-2.750 6h5.500zM1.500 13.500h13', green: 'wood' },
     { key: 'orchard', kind: 'green', name: tr('Orchard'), title: tr('Fruit trees in even rows, through several points. Houses keep out of it'), icon: 'M8 13.500V9.500M8 9.500a4 4 0 1 0 0-8a4 4 0 0 0 0 8M1.500 13.500h13M6.200 4.700h.01M9.500 4h.01M8.700 7h.01', green: 'orchard' },
@@ -103,6 +109,7 @@ export const DRAWN: Partial<Record<PlaceKind, Words>> = {
   avenue: { of: tr('of the street##main, points'), what: tr('the main street##bend'), to: tr('A main street needs##points'), course: tr('the main street##draw') }, outline: { of: tr('of the border##points'), what: tr('the border##bend'), to: tr('A border needs##points'), course: tr('the border##draw') },
   square: { of: tr('of the square##points'), what: tr('the square##bend'), to: tr('A square needs##points'), course: tr('the square##draw') },
   green: { of: tr('of the park##points'), what: tr('the park##bend'), to: tr('A park needs##points'), course: tr('the park##draw') }, pond: { of: tr('of the pond##points'), what: tr('the pond##bend'), to: tr('A pond needs##points'), course: tr('the pond##draw') }, citadel: { of: tr('of the castle##points'), what: tr('the castle##bend'), to: tr('A castle needs##points'), course: tr('the castle walls##draw') }, bailey: { of: tr('of the wall##points'), what: tr('the wall##bend'), to: tr('A wall needs##points'), course: tr('the wall##draw') }, marsh: { of: tr('of the marsh##points'), what: tr('the marsh##bend'), to: tr('A marsh needs##points'), course: tr('the marsh##draw') },
+  ridge: { of: tr('of the ridge##points'), what: tr('the ridge##bend'), to: tr('A ridge needs##points'), course: tr('the ridge##draw') }, ravine: { of: tr('of the ravine##points'), what: tr('the ravine##bend'), to: tr('A ravine needs##points'), course: tr('the ravine##draw') },
   wharf: { of: tr('of the shore##points'), what: tr('the jetties##bend'), to: tr('Jetties need##points'), course: tr('the shore##draw') }, mole: { of: tr('of the breakwater##points'), what: tr('the breakwater##bend'), to: tr('A breakwater needs##points'), course: tr('the breakwater##draw') }, ferry: { of: tr('of the ferry##points'), what: tr('the ferry##bend'), to: tr('A ferry needs##points'), course: tr('the ferry route##draw') },
   embankment: { of: tr('of the shore##quay, points'), what: tr('the quay##bend'), to: tr('A quay needs##points'), course: tr('the shore##quay, draw') }, suburb: { of: tr('of the suburb##points'), what: tr('the suburb##bend'), to: tr('A suburb needs##points'), course: tr('the suburb##draw') }, chain: { of: tr('of the chain##points'), what: tr('the chain##bend'), to: tr('A chain needs##points'), course: tr('the line of the chain##draw') },
 }

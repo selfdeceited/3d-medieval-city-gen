@@ -1052,6 +1052,36 @@ await Promise.all([
     check('one walks on the causeway, above the marsh', first.over > 1 && end.over > 0.5 && Math.hypot(end.at[0] - first.at[0], end.at[1] - first.at[1]) > 0.5, JSON.stringify([first, end]))
     await page.screenshot({ path: `${out}/marsh-3d.png` })
   }),
+  scenario('lands', async ({ page, built }) => {
+    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { const old = page.url(); await action(); await page.waitForFunction(o => location.href !== o && document.body?.dataset.ready === 'yes', old, { timeout: 40000 }) }
+    const draft = () => JSON.parse(new URL(page.url()).searchParams.get('draft')), start = { site: 'plain', relief: 'flat', epochs: 1, population: 2500, walls: 'none', castle: false, harbour: false, seed: 5, river: 'ford', rivers: [{ line: [[-2000, -250], [0, -252], [2000, -250]], width: 24 }], halls: [{ at: [-120, -190], size: [14, 14], form: 'lighthouse', name: 'Lighthouse' }], pins: [{ what: 'market', at: [0, 0] }] }
+    await page.goto(`${base}plan.html?draft=${encodeURIComponent(JSON.stringify(start))}`); await ready()
+    // Metres of the plan on the screen, by the box of the picture.
+    const click = async (x, y) => { const p = await page.evaluate(([x, y]) => { const s = document.querySelector('#one .picture svg'), b = s.getBoundingClientRect(), v = s.viewBox.baseVal; return [b.left + ((x - v.x) / v.width) * b.width, b.top + ((-y - v.y) / v.height) * b.height] }, [x, y]); await page.mouse.click(...p) }
+    const slide = (id, value) => changed(() => page.evaluate(([id, value]) => { const i = document.querySelector(id).matches('input') ? document.querySelector(id) : document.querySelector(`${id} input`); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, value); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })) }, [id, value]))
+    await addTool(page, 'ridge'); await click(-250, 300); await click(200, 330); await changed(() => page.click('#finish'))
+    check('a ridge is drawn', draft().ridges?.length === 1 && await page.locator('#hill-top').count() === 1, JSON.stringify(draft().ridges))
+    await changed(() => page.selectOption('#hill-top', 'flat')); await slide('#hill-steep', '2')
+    check('and gets a form', draft().ridges[0].top === 'flat' && draft().ridges[0].steep === 2, JSON.stringify(draft().ridges))
+    await addTool(page, 'ravine'); await click(230, 180); await click(240, -120); await changed(() => page.click('#finish'))
+    check('a ravine is drawn', draft().ravines?.length === 1 && await page.locator('#one .ravine').count() > 0, JSON.stringify(draft().ravines))
+    await addTool(page, 'oxbow'); await changed(() => click(-260, -60))
+    check('an oxbow lake is set', draft().oxbows?.length === 1, JSON.stringify(draft().oxbows))
+    await addTool(page, 'backwater'); await changed(() => click(90, -215))
+    check('a backwater is set', draft().backwaters?.length === 1, JSON.stringify(draft().backwaters))
+    await page.locator('.handle[data-key="river:0"]').click(); await slide('#river-banks', '10')
+    check('the river gets steep banks', draft().rivers[0].banks === 10, JSON.stringify(draft().rivers))
+    await page.screenshot({ path: `${out}/lands-draft.png` })
+    await page.click('#to-3d'); await built()
+    const land = await page.evaluate(() => { const g = (x, y) => window.scene.ground(x, y); return { ridge: g(-25, 316) - g(0, 0), ravine: g(200, 30) - g(234, 30), oxbow: g(-261, -58) - g(-261, -58 + 49), backwater: g(89, -170) - g(89, -218), notice: document.querySelector('#notice:not([hidden])')?.textContent } })
+    check('all of it stands in 3D', land.ridge > 25 && land.ravine > 4 && land.oxbow > 0.5 && land.backwater > 2 && !land.notice, JSON.stringify(land))
+    const lit = () => page.evaluate(() => { let on = false; window.scene.scene.traverse(o => { if (o.material?.uniforms?.turning && o.visible && o.parent.visible) on = true }); return on })
+    const hour = h => page.evaluate(h => { const i = document.querySelector('#hour'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, h); i.dispatchEvent(new Event('input', { bubbles: true })) }, h)
+    await hour('12'); await page.waitForTimeout(800); const day = await lit()
+    await hour('23'); await page.waitForTimeout(800); const night = await lit()
+    check('the lighthouse shines at night only', !day && night, JSON.stringify([day, night]))
+    await page.screenshot({ path: `${out}/lands-3d.png` })
+  }),
   scenario('shore', async ({ page, built }) => {
     const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { const old = page.url(); await action(); await page.waitForFunction(o => location.href !== o && document.body?.dataset.ready === 'yes', old, { timeout: 40000 }) }
     const draft = () => JSON.parse(new URL(page.url()).searchParams.get('draft')), start = { site: 'plain', relief: 'flat', epochs: 2, population: 3000, walls: 'none', castle: false, harbour: false, seed: 5, facing: 'n', seas: [[[-4000, 150], [4000, 150], [4000, 310], [-4000, 310]]], pins: [{ what: 'market', at: [0, 0] }] }

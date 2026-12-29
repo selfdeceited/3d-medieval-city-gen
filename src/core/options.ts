@@ -190,6 +190,8 @@ export interface StyleOptions {
     lamps: number
     /** 0 = bright moon, 1 = hardly any light. */
     dark: number
+    /** What a lighthouse sends out. */
+    lighthouse: 'beams' | 'fire' | 'still'
   }
   land: {
     shape: LandShape
@@ -242,6 +244,7 @@ export const CHOICES = {
   side: [['auto', tr('Choose for me')], ['n', tr('North')], ['ne', tr('North-east')], ['e', tr('East')], ['se', tr('South-east')], ['s', tr('South')], ['sw', tr('South-west')], ['w', tr('West')], ['nw', tr('North-west')]],
   weather: [['clear', tr('Clear')], ['cloudy', tr('Cloudy')], ['rain', tr('Rain')], ['storm', tr('Thunderstorm')], ['fog', tr('Fog')], ['snow', tr('Snow')]],
   wind: [['n', tr('North')], ['ne', tr('North-east')], ['e', tr('East')], ['se', tr('South-east')], ['s', tr('South')], ['sw', tr('South-west')], ['w', tr('West')], ['nw', tr('North-west')]],
+  lighthouse: [['beams', tr('Turning beams')], ['fire', tr('Flickering fire')], ['still', tr('Steady light')]],
   towerRoof: [['cone', tr('Pyramid##tower top')], ['spire', tr('Sharp spire')], ['dome', tr('Dome')], ['pagoda', tr('Tiers')], ['open', tr('Open platform')]],
   openings: [['square', tr('Rectangular')], ['round', tr('Arched')], ['pointed', tr('Pointed')]],
   gables: [['plain', tr('Plain##gables')], ['stepped', tr('Stepped')], ['bell', tr('Curved')], ['dragon', tr('Dragon heads')]],
@@ -298,7 +301,7 @@ const halfTimbered: StyleOptions = {
   },
   weather: { kind: 'clear', power: 0.5, wind: 0.3, from: 'w' },
   water: { flow: 1, waves: 1, level: 0, tide: 0.5 },
-  night: { lamps: 1, dark: 0.5 },
+  night: { lamps: 1, dark: 0.5, lighthouse: 'beams' },
   land: { shape: 'plain', height: 60, side: 'auto', castle: 8, steep: 0.45, snow: 0.35 },
   environment: {
     relief: 0.45, trees: 0.6, orchards: 0.3, flora: 'mixed', goods: 'common', grassColour: '#86a05a', fieldColours: ['#c9b465', '#a9ad58', '#8f9a4c', '#b98f57', '#d2c078'],

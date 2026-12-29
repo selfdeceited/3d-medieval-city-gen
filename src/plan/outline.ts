@@ -1,7 +1,7 @@
 import { signedArea, type Pt, type Ring } from '../core/geom.ts'
 import { wholeIsles } from './canals.ts'
 import { areaOf, common, cut, grow, join, pieces, simplify, type Shape } from './poly.ts'
-import { SETBACK, type Site } from './site.ts'
+import { isMinor, SETBACK, type Site } from './site.ts'
 
 /** A border traced beside the water means the water: strips up to this wide are built over. */
 const STRIP = 34
@@ -25,7 +25,7 @@ export function drawnTown(site: Site, outline: readonly (readonly Pt[])[]): Shap
   if (site.canals.length) shape = wholeIsles(site, shape, () => false, true)
   // A river belongs to the town only where it has the town on both sides.
   if (streams.length) {
-    const banks = cut(shape, streams), half = Math.max(...site.rivers.filter(o => !o.canal).map(o => o.width)) / 2 + SETBACK + 2
+    const banks = cut(shape, streams), half = Math.max(...site.rivers.filter(o => !o.canal && !isMinor(o)).map(o => o.width)) / 2 + SETBACK + 2
     shape = join(banks, common(common(grow(grow(banks, half), -half), streams), shape))
   }
   const all = pieces(shape), sum = all.reduce((s, p) => s + areaOf(p), 0)

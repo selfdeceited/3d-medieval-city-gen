@@ -111,6 +111,16 @@ function drawGrounds(p: Plan, path: (d: string, attrs: string) => void, thick: n
   return (q, r) => free.every(o => o(q, r))
 }
 
+/** Strokes down the sides of ravines and of hills too steep for houses. */
+function slopes({ site: { grid: g, height, rough } }: Plan, thick: number): string {
+  const b = bounds(rough), step = thick * 1.25, out: string[] = []
+  for (let j = Math.floor(b.minY / step); j * step < b.maxY; j++) for (let i = Math.floor(b.minX / step); i * step < b.maxX; i++) {
+    const q: Pt = [(i + (j % 2 ? 0.5 : 0)) * step, j * step], d = g.cell * 0.8, x = g.read(height, [q[0] + d, q[1]]) - g.read(height, [q[0] - d, q[1]]), y = g.read(height, [q[0], q[1] + d]) - g.read(height, [q[0], q[1] - d]), fall = Math.hypot(x, y) / (2 * d)
+    if (fall > 0.2 && g.read(height, q) > 0.6 && inShape(q, rough)) out.push(move([q, add(q, scale(unit([x, y]), -Math.min(1.5, 0.5 + fall) * thick * 0.8))]))
+  }
+  return out.join('')
+}
+
 export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
   const { site } = p, { grid: g } = site, h = viewOf(p), out: string[] = [], thick = Math.max(3.5, site.R / 95)
   const path = (d: string, attrs: string) => { if (d) out.push(`<path d="${d}" ${attrs}/>`) }
@@ -131,6 +141,7 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
   path(ticks.join(''), `fill="none" stroke="#5b5240" stroke-width="${f(thick * 0.32)}"`)
   drawMarsh(p, path, thick)
   for (const s of p.stages.slice(-1)) path(fill(s), 'fill="#f3ead2" fill-opacity=".85"')
+  if (site.rough.length) { path(fill(site.rough), `fill="#c6c491" fill-opacity="${site.gully ? 0.8 : 0.25}" class="ravine"`); path(slopes(p, thick), `fill="none" stroke="#6d6039" stroke-width="${f(thick * 0.2)}" stroke-opacity=".75"`) }
   if (site.rivers.length) path(fill(site.water), 'fill="#9dbac4"')
   for (const d of p.districts) path(fill(d.shape), `fill="${tint(d, p.stages.length)}" stroke="#7c6547" stroke-width="${f(thick * 0.16)}" fill-opacity=".78" data-district="${d.id}"`)
   const over: Record<GreenKind, string> = { park: '#a3bf78', meadow: '#c3cf92', cemetery: '#a9b77e', wood: '#86a35e', orchard: '#b3c67f', tourney: '#bccd8d', camp: '#cfc08f' }

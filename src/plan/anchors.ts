@@ -6,12 +6,12 @@ import { placeCastles, type Fortress } from './citadel.ts'
 import { heartOf } from './districts.ts'
 import { travel } from './field.ts'
 import { inOpen } from './greens.ts'
-import { crossings, walkLine } from './poly.ts'
-import { APART, castleRadius, castleRoom, extents, glacis, hasQuay, marshNear, NEAR, shoreGap, type Site } from './site.ts'
+import { crossings, inShape, walkLine } from './poly.ts'
+import { APART, castleRadius, castleRoom, extents, glacis, hasQuay, isMinor, marshNear, NEAR, shoreGap, type Site } from './site.ts'
 import { decksOf, linkLands, type Links } from './spans.ts'
 
 /** A condition of the brief that could not be met. */
-export interface Issue { what: Pinned | NucleusKind | 'bridge' | 'isle' | 'outline' | 'avenue' | 'square' | 'hall' | 'green' | 'pond' | 'marsh' | 'wharf' | 'mole' | 'ferry' | 'embankment' | 'dock' | 'mill' | 'quarry' | 'fort' | 'chain' | 'moat' | 'suburb' | 'village'; reason: string; /** False for a wish. */ hard: boolean }
+export interface Issue { what: Pinned | NucleusKind | 'bridge' | 'isle' | 'outline' | 'avenue' | 'square' | 'hall' | 'green' | 'pond' | 'oxbow' | 'backwater' | 'marsh' | 'wharf' | 'mole' | 'ferry' | 'embankment' | 'dock' | 'mill' | 'quarry' | 'fort' | 'chain' | 'moat' | 'suburb' | 'village'; reason: string; /** False for a wish. */ hard: boolean }
 /** A place the town grows from. */
 export interface Nucleus {
   kind: NucleusKind
@@ -67,11 +67,11 @@ const looseness = (b: Brief): number => new Rng(b.seed, 18).range(0.5, 1.6)
 /** Whether a point lies in one of these castles or nearer to its wall than this. */
 export const nearFort = (all: readonly { ring: readonly Pt[] }[], p: Pt, room: number): boolean => all.some(c => pointInRing(p, c.ring) || lineDistance(p, c.ring, true) < room)
 /** Land that is no place for a part of the town, which needs so much room. */
-const closed = (site: Site, brief: Brief, room: number): ((p: Pt) => boolean) => { const open = inOpen(brief); return site.marsh.length ? p => open(p) || marshNear(site.marsh, p, room) : open }
+const closed = (site: Site, brief: Brief, room: number): ((p: Pt) => boolean) => { const open = inOpen(brief), { gully, rough, marsh, grid } = site, wild = !rough.length ? open : (p: Pt) => open(p) || !!gully && grid.read(gully, p) < room || inShape(p, rough); return marsh.length ? p => wild(p) || marshNear(marsh, p, room) : wild }
 
 /** Decides why the town stands here: the places everything else grows around. */
 export function chooseAnchors(site: Site, brief: Brief): Anchors {
-  const { grid: g, R, height, sea, cliff, land } = site, issues: Issue[] = site.lost.map(reason => ({ what: 'isle', reason, hard: true })), r = new Rng(brief.seed, 2)
+  const { grid: g, R, height, sea, cliff, land } = site, issues: Issue[] = [...site.lost.map((reason): Issue => ({ what: 'isle', reason, hard: true })), ...site.stray.map((reason): Issue => ({ what: 'backwater', reason, hard: true }))], r = new Rng(brief.seed, 2)
   const pinsOf = (what: Pinned) => brief.pins.filter(p => p.what === what && p.strength !== 'free')
   const fail = (p: Pin, reason: string) => issues.push({ what: p.what, reason, hard: p.strength === 'must' })
   const mine = within(brief), cells: Pt[] = []
@@ -127,9 +127,9 @@ export function chooseAnchors(site: Site, brief: Brief): Anchors {
     // Never on top of the market, even in a village.
     const apart = radius * 1.45 + Math.sqrt(marketArea(brief)) * 0.8, most = Math.max((land.relief === 'heights' ? 1.6 : 1.2) * R, apart * 1.3)
     // Below a long slope the castle takes its first spur, not the plateau far above.
-    const slope = land.relief === 'slope' || land.relief === 'bowl', usual = slope ? 0.5 : Math.max(0.4, Math.min(1.15, 0.72 * looseness(brief)))
+    const slope = land.relief === 'slope' || land.relief === 'bowl' || land.relief === 'range', usual = slope ? 0.5 : Math.max(0.4, Math.min(1.15, 0.72 * looseness(brief)))
     // Over the river stands only a castle on the heights there; elsewhere it guards the bank of its town.
-    const same = (p: Pt) => land.relief === 'heights' || !site.rivers.some(o => !o.canal && crossings([p, market], o.line).length)
+    const same = (p: Pt) => land.relief === 'heights' || !site.rivers.some(o => !o.canal && !isMinor(o) && crossings([p, market], o.line).length)
     const own = site.isles.find(o => o.castle && o.land >= 0), at = own && !pinsOf('castle')[0]?.at ? own.at : pick('castle', market, 20, p => {
       if (site.isles.some(o => o.river < 0 && o.land >= 0 && o.land === site.shores[g.near(p)] && o.land !== shore)) return -Infinity
       const d = dist(p, market) / R, edge = g.read(sea, p) - radius * g.read(cliff, p)
@@ -218,7 +218,7 @@ export function rootOf(site: Site, { group }: Links, roots: readonly Nucleus[], 
 /** What the land and the age of the town suggest, the most telling first. */
 function suggest({ land, R, rivers }: Site, brief: Brief, castleFar: number, harbourFar: number): NucleusWish[] {
   const r = new Rng(brief.seed, 14), out: NucleusWish[] = [], big = brief.population >= 4000, late = Math.min(2, brief.epochs), some = brief.centres !== undefined
-  const wide = rivers.some(o => !o.canal && o.width > 0.2 * R)
+  const wide = rivers.some(o => !o.canal && !isMinor(o) && o.width > 0.2 * R)
   if (wide || land.sea === 'strait' || land.sea === 'horn') out.push({ kind: 'colony', across: true, share: wide ? r.range(0.35, 0.8) : r.range(0.25, 0.45), stage: r.chance(0.5) ? 1 : late })
   if (land.sea === 'horn') out.push({ kind: 'colony', across: true, share: r.range(0.18, 0.35), stage: late })
   // From an island in a river the town steps over to both banks.
@@ -242,7 +242,7 @@ function chooseNuclei(site: Site, brief: Brief, { market, castle, castles, harbo
   put({ stage: 1, ...main, kind: 'market' }, market)
   const mine = within(brief), shut = closed(site, brief, NEAR.nucleus), near = extents(brief).reduce((a, b) => a + b), cells: Pt[] = [], half = Math.min(g.half - 60, Math.max(2.7, (APART[1] + 0.2) * near) * R)
   for (let y = -half; y <= half; y += R / 18) for (let x = -half; x <= half; x += R / 18) if (roomAt(site, [x, y]) > 40 && mine([x, y]) && !shut([x, y])) cells.push([x, y])
-  const jitter = cells.map(() => r.next()), wetSea = cells.map(p => waterBetween(site, p, market, sea)), arms = site.rivers.length > site.courses.length, part = site.parts[g.near(market)], over = cells.map((p, i) => wetSea[i]! > 40 || (arms ? site.parts[g.near(p)] !== part : site.rivers.reduce((s, o) => s + (o.canal ? 0 : crossings([p, market], o.line).length), 0) % 2 === 1))
+  const jitter = cells.map(() => r.next()), wetSea = cells.map(p => waterBetween(site, p, market, sea)), arms = site.rivers.filter(o => !isMinor(o)).length > site.courses.length, part = site.parts[g.near(market)], over = cells.map((p, i) => wetSea[i]! > 40 || (arms ? site.parts[g.near(p)] !== part : site.rivers.reduce((s, o) => s + (o.canal || isMinor(o) ? 0 : crossings([p, market], o.line).length), 0) % 2 === 1))
   const high = (p: Pt) => Math.max(...[0, 1, 2, 3, 4, 5, 6, 7].map(k => g.read(height, add(p, [Math.cos((k * Math.PI) / 4) * 0.25 * R, Math.sin((k * Math.PI) / 4) * 0.25 * R])))) - g.read(height, p)
   const top0 = site.land.relief === 'ridge' ? Math.max(1, ...cells.map(p => g.read(height, p))) : 1
   for (const w of wishes) {
@@ -277,5 +277,5 @@ function chooseNuclei(site: Site, brief: Brief, { market, castle, castles, harbo
   return out
 }
 
-const NAMES: Record<string, string> = { ...PINNED, bridge: tr('bridge'), isle: tr('island'), outline: tr('border'), avenue: tr('main street'), square: tr('square'), hall: tr('building'), green: tr('greenery'), pond: tr('pond'), marsh: tr('marsh'), wharf: tr('jetties'), quarry: tr('quarry'), mole: tr('breakwater'), ferry: tr('ferry'), embankment: tr('quay'), dock: tr('shipyard'), mill: tr('mill'), fort: tr('fort'), chain: tr('chain'), moat: tr('moat'), suburb: tr('suburb'), village: tr('village'), ...Object.fromEntries(NUCLEI.filter(([k]) => !(k in PINNED))) }
+const NAMES: Record<string, string> = { ...PINNED, bridge: tr('bridge'), isle: tr('island'), outline: tr('border'), avenue: tr('main street'), square: tr('square'), hall: tr('building'), green: tr('greenery'), pond: tr('pond'), oxbow: tr('oxbow lake'), backwater: tr('backwater'), marsh: tr('marsh'), wharf: tr('jetties'), quarry: tr('quarry'), mole: tr('breakwater'), ferry: tr('ferry'), embankment: tr('quay'), dock: tr('shipyard'), mill: tr('mill'), fort: tr('fort'), chain: tr('chain'), moat: tr('moat'), suburb: tr('suburb'), village: tr('village'), ...Object.fromEntries(NUCLEI.filter(([k]) => !(k in PINNED))) }
 export const describeIssue = (i: Issue): string => `${NAMES[i.what]![0]!.toUpperCase()}${NAMES[i.what]!.slice(1)}: ${i.reason}`

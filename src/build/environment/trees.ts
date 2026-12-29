@@ -160,6 +160,12 @@ export function plantTrees(city: City, ground: Ground, o: StyleOptions, obstacle
     plant(country, kind, p, kind === 'bush' ? r.range(1.6, 3) : r.range(5, 9), 'wood')
   }
 
+  // The sides of a ravine belong to bushes and small trees, in the town as well.
+  city.given?.ravines?.forEach(({ pts, width }, i) => {
+    const r = new Rng(o.seed, 93, i), step = 6
+    for (let k = 1; k < pts.length; k++) { const a = pts[k - 1]!, b = pts[k]!, l = dist(a, b), d = unit(sub(b, a)); for (let s = r.range(0, step); s < l; s += step) for (const side of [-1, 1]) { const q = lerp(a, b, s / l), off = side * width * r.range(0.14, 0.5), low = r.chance(0.7), size = low ? r.range(1.4, 2.7) : r.range(3.6, 6), yes = r.chance(density * 0.8), kind = leafy(r, 0.12); if (yes) plant(town, low ? 'bush' : kind, [q[0] - d[1] * off, q[1] + d[0] * off], size, 'bank') } }
+  })
+
   const flowers = flowersOf(city, ground, obstacles, o, density, inside)
   const reeds = reedsOf(city, ground, obstacles, o.seed, density)
   const pick = new Rng(o.seed, 78), room = LIMIT - town.length, thin = country.length > room ? country.filter(() => pick.next() < (room / country.length) * 0.98).slice(0, Math.max(0, room)) : country
@@ -212,13 +218,18 @@ function flowersOf(city: City, ground: Ground, obstacles: Obstacles, o: StyleOpt
 
 /** Reeds stand around the pools and along the causeways, where people see them, and in patches near the town. */
 function reedsOf(city: City, ground: Ground, obstacles: Obstacles, seed: number, density: number): Tree[] {
-  const { marshes = [], ponds = [], dykes = [] } = city.given ?? {}, out: Tree[] = [], most = Math.round(REEDS * Math.min(1, 0.4 + density))
-  if (!marshes.length) return out
-  const put = (at: Pt, size: number, from: number) => { if (out.length < most * from && ground.contains(...at) && obstacles.marsh.find(at) && obstacles.free(at, 0.9)) out.push({ kind: 'reed', at, size }) }
+  const { marshes = [], ponds = [], dykes = [], oxbows = 0 } = city.given ?? {}, quiet = city.rivers.filter(o => o.still), out: Tree[] = [], most = Math.round(REEDS * Math.min(1, 0.4 + density))
+  if (!marshes.length && !oxbows && !quiet.length) return out
+  const put = (at: Pt, size: number, from: number, wet = false) => { if (out.length < most * from && ground.contains(...at) && (wet || obstacles.marsh.find(at)) && obstacles.free(at, 0.9)) out.push({ kind: 'reed', at, size }) }
   ponds.forEach((ring, i) => {
-    if (!obstacles.marsh.find(ring[0]!)) return
+    if (i >= oxbows && !obstacles.marsh.find(ring[0]!)) return
     const r = new Rng(seed, 83, i), c: Pt = [ring.reduce((s, p) => s + p[0], 0) / ring.length, ring.reduce((s, p) => s + p[1], 0) / ring.length]
-    ring.forEach((a, k) => { const b = ring[(k + 1) % ring.length]!, l = dist(a, b); for (let s = r.range(0, 5); s < l; s += 5) { const q = lerp(a, b, s / l), d = unit(sub(q, c)), off = 1.7 + r.next() ** 2 * 7, size = r.range(3.4, 5.6); if (r.chance(0.8)) put([q[0] + d[0] * off, q[1] + d[1] * off], size, 0.45) } })
+    ring.forEach((a, k) => { const b = ring[(k + 1) % ring.length]!, l = dist(a, b); for (let s = r.range(0, 5); s < l; s += 5) { const q = lerp(a, b, s / l), e = unit(sub(b, a)), d: Pt = i < oxbows ? [e[1], -e[0]] : unit(sub(q, c)), off = 1.7 + r.next() ** 2 * 7, size = r.range(3.4, 5.6); if (r.chance(0.8)) put([q[0] + d[0] * off, q[1] + d[1] * off], size, i < oxbows ? 0.8 : 0.45, i < oxbows) } })
+  })
+  // Along a backwater, where no current carries them away.
+  quiet.forEach(({ pts, width }, i) => {
+    const r = new Rng(seed, 94, i), other = city.rivers.filter(o => !o.still)
+    for (let k = 1; k < pts.length; k++) { const a = pts[k - 1]!, b = pts[k]!, l = dist(a, b), d = unit(sub(b, a)); for (let s = r.range(0, 3); s < l; s += 3) for (const side of [-1, 1]) { const q = lerp(a, b, s / l), off = side * (width / 2 + 1.6 + r.next() ** 2 * 5), p: Pt = [q[0] - d[1] * off, q[1] + d[0] * off], size = r.range(3.2, 5.4), yes = r.chance(0.7); if (yes && other.every(o => lineDistance(p, o.pts) > o.width / 2 + 5)) put(p, size, 1, true) } }
   })
   dykes.forEach(({ pts, width }, i) => {
     const r = new Rng(seed, 84, i)

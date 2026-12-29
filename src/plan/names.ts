@@ -12,7 +12,7 @@ import { districtAt, heartOf, type District } from './districts.ts'
 import type { Plan } from './plan.ts'
 import { crossings, edgeDistance, inShape, lengthOf, simplify, stretches, walkLine } from './poly.ts'
 import { isMain } from './roads.ts'
-import { shoreGap } from './site.ts'
+import { isMinor, shoreGap } from './site.ts'
 
 const words = (all: string): readonly string[] => all.split(' ')
 /** Words that streets and quarters are called by. The dictionary has each as `Tanner##street`, for a language with genders in two or three forms: feminine, masculine, neuter. */
@@ -51,7 +51,7 @@ export function nameQuarters(p: Plan): void {
   for (const name of own.values()) used.add(name)
   const height = (d: District) => site.grid.read(site.height, hearts.get(d)!), rest = districts.filter(d => !own.has(d)), wish: { d: District; rank: number; name: string; word?: string }[] = [], ask = (d: District, rank: number, ...names: string[]) => names.forEach((name, i) => wish.push({ d, rank: rank + i / 50, name })), askOf = (d: District, rank: number, form: string, of: readonly string[]) => of.forEach((word, i) => wish.push({ d, rank: rank + i / 50, name: called(form, word), word }))
   const byHeight = districts.filter(d => d.kind !== 'suburb').sort((a, b) => height(a) - height(b)), low = byHeight[0], high = byHeight.at(-1)
-  const usual = new Set<string>(NUCLEI.map(([, t]) => t)), courses = site.rivers.filter(r => !r.canal)
+  const usual = new Set<string>(NUCLEI.map(([, t]) => t)), courses = site.rivers.filter(r => !r.canal && !isMinor(r))
   for (const d of rest) {
     const at = hearts.get(d)!, n = p.nuclei[d.nucleus], side = windOf(market, at), form = d.kind === 'suburb' ? '{m} Suburb' : '{m} Quarter'
     if (n && !usual.has(n.name) && inShape(n.at, d.shape)) ask(d, 0, n.name)
@@ -106,7 +106,7 @@ export function callSquares(p: Plan): string[] {
   return all.map((r, i) => own.get(i)?.name ?? p.nuclei.find((n, k) => n.name !== usualName(n.kind) && (k ? n.kind === 'market' && inShape(n.at, [r]) : !i))?.name ?? '')
 }
 /** Hills and other places on the land with a name. */
-export const labelsOf = ({ hills = [], labels = [] }: Plan['brief']): { at: Pt; name: string }[] => [...hills.flatMap(h => (h.name ? [{ at: h.at, name: h.name }] : [])), ...labels]
+export const labelsOf = ({ hills = [], ridges = [], labels = [] }: Plan['brief']): { at: Pt; name: string }[] => [...hills.flatMap(h => (h.name ? [{ at: h.at, name: h.name }] : [])), ...ridges.flatMap(r => (r.name ? [{ at: middle(r.line), name: r.name }] : [])), ...labels]
 
 /** A street of the plan: `key` names it in edits. */
 export interface PlanStreet extends Omit<NamedStreet, 'own'> { key: string; at: Pt; own: boolean }
@@ -152,7 +152,7 @@ export function nameStreets(p: Plan, lanes: readonly Lane[]): PlanStreet[] {
   })
 }
 
-const middle = (l: readonly Pt[]): Pt => { const all = walkLine(l, 2); return all[all.length >> 1]! }
+export const middle = (l: readonly Pt[]): Pt => { const all = walkLine(l, 2); return all[all.length >> 1]! }
 /** A street is known by a point on it: its middle, or the point that its name is kept with. */
 export const wayKey = (at: Pt): string => `way:${at.map(v => Math.round(v * 10) / 10).join(',')}`
 

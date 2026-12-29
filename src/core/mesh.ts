@@ -144,6 +144,9 @@ export interface Wheel { at: V3; axis: Pt; parts: MeshPart[] }
 /** What parts a stream: a line through its middle from one face to the other, and half of its width. */
 export interface Pier { from: Pt; to: Pt; half: number; /** Foams so much more than a plain pier in the same water. */ stir?: number }
 
+/** Fire of a lighthouse: the middle of its lamp room and the radius of that room. */
+export interface Beacon { at: V3; room: number }
+
 /** Collects geometry of the whole city, split by material, layer and map cell for culling. */
 export class MeshSink {
   private readonly parts: Map<string, { material: MaterialId; layer: Layer; cell: string; buffer: MeshBuffer }>
@@ -151,7 +154,8 @@ export class MeshSink {
   /** What moves by itself, apart from the rest. */
   readonly wheels: Wheel[]
   readonly piers: Pier[]
-  constructor(of?: MeshSink, swapped: Partial<Record<MaterialId, MaterialId>> = {}) { this.parts = of?.parts ?? new Map(); this.wheels = of?.wheels ?? []; this.piers = of?.piers ?? []; this.swapped = swapped }
+  readonly beacons: Beacon[]
+  constructor(of?: MeshSink, swapped: Partial<Record<MaterialId, MaterialId>> = {}) { this.parts = of?.parts ?? new Map(); this.wheels = of?.wheels ?? []; this.piers = of?.piers ?? []; this.beacons = of?.beacons ?? []; this.swapped = swapped }
 
   /** The same collection, where one material takes the place of another. */
   swap(from: MaterialId, to: MaterialId): MeshSink { return new MeshSink(this, { ...this.swapped, [from]: to }) }

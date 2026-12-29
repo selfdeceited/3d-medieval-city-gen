@@ -64,7 +64,7 @@ The plans page (`/plan.html`, linked from the “Another city” window) belongs
 
 It builds the frame of the city: terrain, roads, bridges, fords, walls, gates, castle, harbour and districts, and inside them lanes, plots, houses, yards, churches and fields. The road to the castle arrives right at its gate, and an open space is left in front of it; houses on slanted plots stand straight.
 
-The site is made up of sea, river, terrain and sources, and there are 13 ready combinations. The city grows from one or several growth points.
+The site is made up of sea, river, terrain and sources, and there are 18 ready combinations. The city grows from one or several growth points.
 
 You can take a brief modelled on a real city: Budapest, Tbilisi, Istanbul, Prague, Lübeck, Siena, Fez, Kanazawa, Bukhara, Vilnius, Naples, Copenhagen, York, Kazan, Tyre, Kyoto. All are no later than the 16th century.
 
@@ -130,6 +130,14 @@ Use the “Main street” and “Border” buttons in a draft or the `avenues` a
 
 Use the “Square” and “Building” buttons in a draft or the `squares` and `halls` lists in the conditions. A square can have any shape, and the market takes the first of them. A building needs room, and its model is taken from the library together with its size: the plan keeps the ground under it free, and in 3D it stands exactly there.
 
+### Hills and ridges
+
+A hill in a draft has a height and a radius, and also a form: a rounded, flat or sharp top or a crater, steeper or gentler sides, crags and spurs, a stretch and a direction. The “Ridge” button of the “Nature” group draws a chain of hills or mountains through several points; it has a width, a height, the same form and a name of its own. Nobody builds on very steep sides. The place “Under a mountain ridge” puts a ridge behind the city at once. In the conditions these are the `hills` and `ridges` lists. The 3D scene shows the land around the city, so a ridge far away from it is cut off.
+
+### Ravines, oxbow lakes and backwaters
+
+The “Ravine” button draws a steep gully, with or without a stream at the bottom. Houses keep out of it, and main roads cross it on bridges; over a deep one it is a viaduct. The “Oxbow lake” button sets a crescent of still water, the “Backwater” button a quiet bay in the bank of the nearest river. A river has a slider for the height of its banks. The places “Winding river with oxbow lakes” and “Ravines above a stream” have all of this from the start. In the conditions these are the `ravines`, `oxbows` and `backwaters` lists and the `banks` of a river. Water is level everywhere, so a ravine with a stream is always cut down to the water, on a high hill deeper than you asked.
+
 ### Parks and ponds
 
 Use the “Park” and “Pond” buttons in a draft or the `greens` and `ponds` lists in the conditions. A park can be turned into a meadow or a graveyard and named. Houses and streets go around them, a park moves together with its ponds, and the water in a pond stays at its own height, even on a hill.
@@ -161,7 +169,7 @@ Use the “Jetties”, “Breakwater” and “Ferry” buttons in a draft or th
 
 - A line of jetties is drawn along the shore, and small jetties with boats line up on it by themselves.
 - A breakwater is stone in 3D, with a lighthouse at the far end; you can walk along it from the shore.
-- The “Lighthouse” button of the “Port” group puts up a lighthouse on its own, also on a cape far from the houses; a road comes to its door and its fire burns at night. In 3D a lighthouse is also among the objects of the harbour, in four looks.
+- The “Lighthouse” button of the “Port” group puts up a lighthouse on its own, also on a cape far from the houses; a road comes to its door. At night two beams turn around the lamp and run over the water; the “Lighthouses” choice next to the other lights of the night can make it a flickering fire or a steady light. In 3D a lighthouse is also among the objects of the harbour, in four looks.
 - A ferry needs two points on different banks: landings with a shelter are built there, a barge stands at one of them, and roads come to both.
 
 ### Large port

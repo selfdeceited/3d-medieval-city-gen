@@ -9,7 +9,7 @@ import type { Reach } from '../core/cuts.ts'
 import type { Quarry } from '../core/quarry.ts'
 import type { Pool } from '../core/land.ts'
 import { lineDistance, pointInRing, type Pt, type Ring } from '../core/geom.ts'
-import { CELL, offsetRing, type MaterialId, type MeshArrays, type MeshPart } from '../core/mesh.ts'
+import { CELL, offsetRing, type Beacon, type MaterialId, type MeshArrays, type MeshPart } from '../core/mesh.ts'
 import type { Edits } from '../core/edits.ts'
 import { defaultOptions, type StyleOptions } from '../core/options.ts'
 import { under } from '../core/table.ts'
@@ -26,6 +26,8 @@ import type { CityInfo, GroundMaps, RoadData } from './protocol.ts'
 import { outlineOf, thing, type PlacedThing } from '../core/things.ts'
 import { Solid, type World } from '../core/walk.ts'
 import { Wakes } from './wakes.ts'
+import { Beams } from './beams.ts'
+import { LAMP } from '../build/things/models.ts'
 import { Sea } from './sea.ts'
 import { Terrain } from './terrain.ts'
 import { surface } from './textures.ts'
@@ -73,6 +75,8 @@ export class CityScene {
   private readonly air = new Air()
   private readonly sea = new Sea(this.air)
   private readonly wakes = new Wakes(this.air, this.sea)
+  private readonly beams = new Beams(this.air)
+  private beacons: readonly Beacon[] = []
   private readonly plants = new Plants(geometry, this.air.uniforms.sunWay, m => { this.lamps.shine(m); this.air.touch(m, 'tree') })
   private readonly grass = new Grass(m => { this.lamps.shine(m); this.air.touch(m, 'grass') })
   private readonly post: Post
@@ -125,7 +129,7 @@ export class CityScene {
     this.glow.fog = false
     this.staging.overrideMaterial = new THREE.MeshBasicMaterial()
     this.root.rotation.x = -Math.PI / 2
-    this.root.add(this.city, this.things.group, this.plants.group, this.grass.group)
+    this.root.add(this.city, this.things.group, this.plants.group, this.grass.group, this.beams.group)
     this.lamps.shine(this.things.material)
     this.lamps.shine(this.things.signs.mesh.material)
     this.air.touch(this.things.material, 'cloth')
@@ -303,6 +307,8 @@ export class CityScene {
     this.wheels = wheels
     this.wakes.mesh = wakes
     this.wakes.level = this.sea.level
+    this.beacons = meshes.beacons
+    this.fires()
     this.dirty = true
   }
 
@@ -366,8 +372,12 @@ export class CityScene {
     return f && k >= 0 && k < nx * ny ? [f[k * 2]!, f[k * 2 + 1]!] : [0, 0]
   }
 
+  /** Lighthouses of the map and those that stand among the things. */
+  private fires(): void { this.beams.show([...this.beacons, ...this.things.all.flatMap(t => (t.kind === 'lighthouse' ? [{ at: [t.x, t.y, t.z + LAMP.at[2]] as const, room: LAMP.room }] : []))]) }
+
   showThings(list: readonly PlacedThing[]): void {
     this.things.show(list)
+    this.fires()
     this.clear(list)
     const gates = (this.info?.lanterns ?? []).map(l => ({ x: l.x, y: l.y, z: this.ground(l.x, l.y) + l.z, power: 0.9 }))
     this.lamps.bake(this.renderer, list.length || !this.foreign ? [...lightsOf(list), ...gates] : [], this.pavement.around, this.town)
@@ -405,7 +415,7 @@ export class CityScene {
 
   private flood(): void {
     const z = waterLevel(this.options.water, this.hour, this.info?.sea ?? false), moved = Math.abs(z - this.sea.level) > 0.004
-    this.sea.level = this.pavement.level = this.wakes.level = z
+    this.sea.level = this.pavement.level = this.wakes.level = this.beams.level = z
     this.terrain?.flood(z)
     if (moved) this.onLevel?.()
   }
@@ -911,6 +921,8 @@ export class CityScene {
     // Lamps are lit early under a black sky.
     const dusk = Math.max(d.night, Math.max(0, this.air.overcast - 0.6) * 1.1)
     this.lamps.power = mood.lamps * dusk
+    this.beams.style(mood.lighthouse, mood.lamps * dusk)
+    this.beams.away = this.flat !== null
     this.sky.color.copy(d.skyColour); this.sky.groundColor.copy(d.groundColour)
     // Up close the same glow would burn out the window bars.
     this.night.value = dusk * (this.onFoot ? 0.9 : 2.4)

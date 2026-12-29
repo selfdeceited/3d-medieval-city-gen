@@ -13,7 +13,7 @@ import { isMain, type Road } from './roads.ts'
 import { wholeIsles } from './canals.ts'
 import { drawnTown } from './outline.ts'
 import { absorb, inTown, type Hall, type Plazas } from './plazas.ts'
-import { SETBACK, shoreGap, type Site } from './site.ts'
+import { isMinor, SETBACK, shoreGap, type Site } from './site.ts'
 import { overRivers, type WaterGate } from './watergate.ts'
 
 /** Built-up share of every stage. Real cores differ a lot: 6 to 21 per cent of the town after three stages, 15 to 40 after two. */
@@ -59,6 +59,8 @@ function spread(site: Site, nucleus: Nucleus, { market, castle, harbours, nuclei
   return travel(g, sources, (a, b, l) => {
     if (sea[b]! < 0) return Infinity
     const road = paved[a] && paved[b]
+    // Over a ravine one goes by its bridge, or down and up again.
+    if (site.gully && site.gully[b]! < 0) return l * (road ? 1.1 : 4)
     // A canal is dug where the town wants it.
     if (height[b]! < 0 && site.canal[b]! < site.stream[b]!) return l * 1.2
     if (height[b]! < 0) return l * (road ? over : bridged ? 9 : 40)
@@ -114,7 +116,7 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
     const sides = pieces(cut(shape, streams)), all = sides.reduce((a, b) => a + areaOf(b), 0), small = sides.filter(b => areaOf(b) < 0.14 * all && !nuclei.some(n => n.stage <= stage && inShape(n.at, b)))
     // Behind a narrow stream there is always room for them.
     if (site.land.river === 'stream') return shape
-    const kept = join(...sides.filter(b => !small.includes(b))), half = Math.max(...site.rivers.filter(o => !o.canal).map(o => o.width)) / 2 + SETBACK + 2
+    const kept = join(...sides.filter(b => !small.includes(b))), half = Math.max(...site.rivers.filter(o => !o.canal && !isMinor(o)).map(o => o.width)) / 2 + SETBACK + 2
     // The river belongs to the town only where it has the town on both sides.
     return ownParts(kept.length ? join(kept, common(common(grow(grow(kept, half), -half), streams), shape)) : shape, stage, 0.02)
   }

@@ -1,7 +1,7 @@
 import { mix, shade, type MeshArrays, type Rgb, type V3 } from '../../core/mesh.ts'
 import type { UsualKind } from '../../core/things.ts'
 import { Frame } from '../environment/frame.ts'
-import { drawLighthouse, type LighthouseLook } from '../environment/lighthouse.ts'
+import { drawLighthouse, type LighthouseLook, type Puts } from '../environment/lighthouse.ts'
 import { CANVAS, CLOTHS, IRON, TIMBER, TIMBER_DARK } from '../environment/palette.ts'
 import { Kit } from './kit.ts'
 import { barge, carrack, cog, galley } from './ships.ts'
@@ -44,6 +44,9 @@ const flames = (k: Kit, z: number, r: number) => k.glow(() => { k.tube(0, 0, r, 
 const LIGHTHOUSES: readonly LighthouseLook[] = [
   { stone: [232, 226, 212], trim: [204, 194, 174], roof: [150, 58, 44], band: [178, 66, 50] }, { stone: [176, 166, 148], trim: [206, 196, 176], roof: [92, 98, 108] }, { stone: [236, 232, 222], trim: [190, 184, 172], roof: [70, 84, 100] }, { stone: [230, 226, 216], trim: [190, 184, 172], roof: [62, 78, 96], band: [70, 92, 118] },
 ]
+const lighthouse = (put: Puts, v: number) => drawLighthouse(put, new Frame([0, 0], [1, 0]), 3.1, 0, -2.6, at(LIGHTHOUSES, v), 0.9)
+/** Where the fire of the lighthouse is. */
+export const LAMP = lighthouse(() => {}, 0)
 const MODELS: Record<UsualKind, (k: Kit, v: number) => void> = {
   ...LOCAL_MODELS,
   // ---- harbour ----
@@ -63,7 +66,7 @@ const MODELS: Record<UsualKind, (k: Kit, v: number) => void> = {
     k.crate(5.68, 0, 1.65, 1.05, 0.85, 0.3)
   },
   /** A tower of its own for any cape; its foot goes deep, for it stands on slopes and rocks. */
-  lighthouse: (k, v) => drawLighthouse((piece, draw) => k.raw(piece === 'glow' ? 'glow' : piece === 'wood' ? 'wood' : 'plain', draw), new Frame([0, 0], [1, 0]), 3.1, 0, -2.6, at(LIGHTHOUSES, v), 0.9),
+  lighthouse: (k, v) => { lighthouse((piece, draw) => k.raw(piece === 'glow' ? 'glow' : piece === 'wood' ? 'wood' : 'plain', draw), v) },
   derrick: k => {
     for (const a of [0.4, 2.5, 4.6]) k.beam([Math.cos(a) * 0.65, Math.sin(a) * 0.65, -0.1], [0, 0, 1.1], 0.14, TIMBER_DARK)
     k.beam([0, 0, 0], [0, 0, 4.2], 0.22, WOOD); k.beam([0.05, 0, 1.4], [2.7, 0, 4.7], 0.16, WOOD)

@@ -54,11 +54,16 @@ function onLand(path: readonly Pt[], ground: Ground): Pt[] {
   return out
 }
 
+/** A bridge this high above the ground is a viaduct. */
+const TALL = 5.5
+
 function stoneBridge(b: Bridge, ground: Ground, o: StyleOptions, sink: MeshSink): void {
   const t = new Track(onLand(b.path, ground)), L = t.length, mid = t.point(L / 2), c = wallColours(o)
   const stone = sink.get('masonry', 'base', mid), trim = sink.get('masonry', 'detail', mid), paving = sink.get('paving', 'base', mid)
   const half = b.width / 2, edge = half + 0.55, bed = BED_LEVEL - 0.6, TAIL = 2.5, PIER = 2.4
-  const z0 = ground.height(...t.point(0)) + 0.05, z1 = ground.height(...t.point(L)) + 0.05, rise = Math.min(2.8, L * 0.052)
+  const z0 = ground.height(...t.point(0)) + 0.05, z1 = ground.height(...t.point(L)) + 0.05
+  // Over a ravine it stands on tall pillars, and its deck is nearly level.
+  const below = (s: number) => Math.max(WATER_LEVEL, ground.height(...t.point(s))), straight = (s: number) => z0 + ((z1 - z0) * s) / L, spans = Array.from({ length: Math.ceil(L) + 1 }, (_, i) => Math.min(L, i)), drop = Math.max(...spans.map(s => straight(s) - below(s))), tall = drop > TALL, rise = tall ? Math.min(0.9, L * 0.012) : Math.min(2.8, L * 0.052)
   const deck = (s: number) => {
     if (s < 0) return z0 + s * 0.14
     if (s > L) return z1 - (s - L) * 0.14
@@ -67,10 +72,12 @@ function stoneBridge(b: Bridge, ground: Ground, o: StyleOptions, sink: MeshSink)
   }
 
   let wetA = L / 2, wetB = L / 2
-  for (let s = 0; s <= L; s += 0.5) if (ground.height(...t.point(s)) < WATER_LEVEL) { wetA = Math.min(wetA, s); wetB = Math.max(wetB, s) }
-  const count = Math.max(1, Math.round((wetB - wetA) / 13)), open = (wetB - wetA - (count - 1) * PIER) / count
+  for (let s = 0; s <= L; s += 0.5) if (tall ? straight(s) - below(s) > 2.6 : ground.height(...t.point(s)) < WATER_LEVEL) { wetA = Math.min(wetA, s); wetB = Math.max(wetB, s) }
+  const count = Math.max(1, Math.round((wetB - wetA) / (tall ? Math.max(9, Math.min(15, 5 + drop * 0.6)) : 13))), open = (wetB - wetA - (count - 1) * PIER) / count
   const arches = Array.from({ length: open > 2 ? count : 0 }, (_, i) => ({ a: wetA + i * (open + PIER), b: wetA + i * (open + PIER) + open }))
-  const spring = WATER_LEVEL - 0.3
+  const spring = tall ? Math.min(...arches.flatMap(k => [straight(k.a), straight(k.b)])) - 1.1 - open / 2 : WATER_LEVEL - 0.3
+  /** Where the masonry begins below the ground or the water. */
+  const foot = (s: number) => (tall ? Math.min(...[-edge, edge].map(l => ground.height(...t.point(s, l)))) - 0.9 : bed)
   const soffit = (s: number, k: { a: number; b: number }) => {
     const u = ((s - k.a) / (k.b - k.a)) * 2 - 1, crown = deck((k.a + k.b) / 2) - 0.8
     return Math.min(deck(s) - 0.5, spring + Math.max(0.4, crown - spring) * Math.sqrt(Math.max(0, 1 - u * u)))
@@ -86,7 +93,7 @@ function stoneBridge(b: Bridge, ground: Ground, o: StyleOptions, sink: MeshSink)
   const rail = (s: number) => deck(s) + 1
   for (let i = 0; i + 1 < line.length; i++) {
     const s = line[i]!, e = line[i + 1]!, m = (s + e) / 2, k = arches.find(a => m > a.a && m < a.b)
-    const low = k ? (x: number) => soffit(x, k) : () => bed
+    const low = k ? (x: number) => Math.max(foot(x), soffit(x, k)) : foot
     strip(paving, s, e, -half, half, deck, deck, shade(c.stone, 1.02))
     // Right side seen from the right, left side mirrored.
     strip(stone, s, e, -edge, -edge, low, rail, c.stone); strip(stone, e, s, edge, edge, low, rail, c.stone)
@@ -102,11 +109,15 @@ function stoneBridge(b: Bridge, ground: Ground, o: StyleOptions, sink: MeshSink)
     strip(trim, s, e, -edge - 0.14, -edge, over, over, c.trim); strip(trim, s, e, edge, edge + 0.14, over, over, c.trim)
   }
   for (const { a, b: e } of arches) {
-    stone.quad(v(a, edge, bed), v(a, edge, spring), v(a, -edge, spring), v(a, -edge, bed), c.base)
-    stone.quad(v(e, edge, bed), v(e, -edge, bed), v(e, -edge, spring), v(e, edge, spring), c.base)
+    const [p, q] = [foot(a), foot(e)]
+    if (p < spring) stone.quad(v(a, edge, p), v(a, edge, spring), v(a, -edge, spring), v(a, -edge, p), c.base)
+    if (q < spring) stone.quad(v(e, edge, q), v(e, -edge, q), v(e, -edge, spring), v(e, edge, spring), c.base)
   }
   arches.slice(1).forEach((k, i) => {
-    const m = (arches[i]!.b + k.a) / 2, z = Math.max(0.1, Math.min(deck(m) - 1.4, 0.9)), [p, q] = [t.point(m, 1), t.point(m, -1)], across = unit(sub(q, p))
+    const m = (arches[i]!.b + k.a) / 2
+    // On dry ground nothing has to part the water.
+    if (ground.height(...t.point(m)) > WATER_LEVEL) return
+    const z = Math.max(0.1, Math.min(deck(m) - 1.4, 0.9)), [p, q] = [t.point(m, 1), t.point(m, -1)], across = unit(sub(q, p))
     sink.piers.push({ from: t.point(m, edge + 2), to: t.point(m, -edge - 2), half: PIER / 2 })
     for (const side of [-1, 1]) {
       const f = new Frame(t.point(m), scale(across, -side)), ring = [f.pt(edge - 0.3, -PIER / 2), f.pt(edge + 2, 0), f.pt(edge - 0.3, PIER / 2)]

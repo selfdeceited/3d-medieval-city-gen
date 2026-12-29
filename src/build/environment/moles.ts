@@ -79,8 +79,8 @@ export function buildMoles(city: City, ground: Ground, o: StyleOptions, sink: Me
 /** A small lighthouse; `back` is the way to the shore, where its door is. */
 function beacon(at: Pt, back: Pt, z: number, r: number, o: StyleOptions, sink: MeshSink): void {
   const c = wallColours(o)
-  drawLighthouse((piece, draw) => {
+  sink.beacons.push(drawLighthouse((piece, draw) => {
     const b = sink.get(piece === 'glow' ? 'glow' : piece === 'wood' ? 'timber' : piece === 'roof' ? c.cover : 'masonry', piece === 'trim' || piece === 'wood' ? 'detail' : 'base', at)
     if (piece === 'glow') shining(b, 0, 0, () => draw(b)); else draw(b)
-  }, new Frame(at, back), r, z, z, { stone: c.stone, trim: c.trim, roof: c.roof, curve: c.curve })
+  }, new Frame(at, back), r, z, z, { stone: c.stone, trim: c.trim, roof: c.roof, curve: c.curve }))
 }

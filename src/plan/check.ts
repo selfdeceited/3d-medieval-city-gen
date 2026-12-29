@@ -61,7 +61,7 @@ export function faults(p: Plan): string[] {
     if (!brief.outline && brief.walls !== 'none' && brief.population >= 1000 && old > 6 * Math.min(110, 0.28 * site.R) && !p.rings.length) out.push('The former wall cannot be seen')
   }
   const inTown = p.districts.filter(d => d.kind !== 'suburb'), sum = inTown.reduce((s, d) => s + d.area, 0), river = site.banks
-  const cover = join(...inTown.map(d => d.shape), [market], ...p.squares.map(s => [s]), p.castle ? [p.castle] : [], river, ...roads.map(r => band(r.line, widthOf(r) + 1, true)), ...p.rings.map(r => band(r, WIDTH.ring + 1, true)), openLand(p), roomsOf(p), fosse(p.moats, p.castle))
+  const cover = join(...inTown.map(d => d.shape), [market], ...p.squares.map(s => [s]), p.castle ? [p.castle] : [], river, ...roads.map(r => band(r.line, widthOf(r) + 1, true)), ...p.rings.map(r => band(r, WIDTH.ring + 1, true)), openLand(p), site.rough, roomsOf(p), fosse(p.moats, p.castle))
   const bare = areaOf(cut(now, cover)) / areaOf(now)
   if (bare > 0.004) out.push(`Without a district: ${(bare * 100).toFixed(1)}% of the town`)
   if (areaOf(join(...p.districts.map(d => d.shape))) < 0.999 * p.districts.reduce((s, d) => s + d.area, 0)) out.push('Districts overlap')

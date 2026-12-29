@@ -10,12 +10,13 @@ import type { Plan } from './plan.ts'
 import { largest, type Plazas } from './plazas.ts'
 import { areaOf, band, common, cut, grow, inShape, join, lengthOf, pieces, simplify, soften, stretches, walkLine, type Shape } from './poly.ts'
 import { widthOf, type Road } from './roads.ts'
+import { oxbowRing } from './brooks.ts'
 import { glacis, SETBACK, type Site } from './site.ts'
 import type { Town } from './town.ts'
 
 /** A park, a meadow or a graveyard, without what the town has taken from it. */
 export interface Green extends GreenWish { /** Its number in the brief. */ wish: number; shape: Shape }
-export interface Pond { wish: number; ring: Ring }
+export interface Pond { /** Its number in the brief; -1 and below for the oxbows. */ wish: number; ring: Ring }
 /** Land that nobody builds on because the brief says so. Greens still hold the ponds inside them. */
 export interface Open { greens: Green[]; ponds: Pond[] }
 
@@ -27,23 +28,26 @@ export const RIM = 3.4
 const facing = (r: readonly Pt[]): Ring => (signedArea(r) > 0 ? r : [...r].reverse())
 const sound = (s: Shape): Shape => pieces(s).filter(p => areaOf(p) >= LEAST.green).flat()
 
+/** Ponds and the oxbows, which are ponds of a given shape. */
+export const pondsOf = ({ ponds = [], oxbows = [] }: Pick<Brief, 'ponds' | 'oxbows'>): Pond[] => [...oxbows.map((o, i) => ({ wish: -1 - i, ring: oxbowRing(o) })), ...ponds.map((ring, wish) => ({ wish, ring: [...ring] }))]
+
 /** Whether a place lies in a green or a pond of the brief; parts of the town start elsewhere if they can choose. */
-export const inOpen = ({ greens, ponds }: Pick<Brief, 'greens' | 'ponds'>): ((p: Pt) => boolean) => {
-  const all = [...(greens ?? []).map(o => o.line), ...(ponds ?? [])]
+export const inOpen = ({ greens, ponds, oxbows }: Pick<Brief, 'greens' | 'ponds' | 'oxbows'>): ((p: Pt) => boolean) => {
+  const all = [...(greens ?? []).map(o => o.line), ...pondsOf({ ponds, oxbows }).map(o => o.ring)]
   return all.length ? p => all.some(r => pointInRing(p, r)) : () => false
 }
 
 /** Greens and ponds on dry ground. They give way to everything that is drawn as well: squares, buildings, the castle and main streets. */
 export function layOpen(site: Site, brief: Brief, issues: Issue[], castles: readonly Ring[], { squares, halls, yards }: Plazas, avenues: readonly Way[], /** Castles that lay the greens inside them themselves. */ homes: readonly { ring: Ring }[] = []): Open {
   const greens: Green[] = [], ponds: Pond[] = []
-  if (!brief.greens && !brief.ponds) return { greens, ponds }
+  if (!brief.greens && !brief.ponds && !brief.oxbows) return { greens, ponds }
   const taken = join(site.water, site.banks, ...castles.map(r => grow([r], glacis(brief))), ...[...squares, ...yards].map(r => [r]), ...halls.map(h => grow([h.ring], 5))), streets = (more: number) => avenues.map(w => band(w.line, w.width + more, true))
   const beside = join(grow(taken, 2), ...streets(2 * BANK))
-  brief.ponds?.forEach((r, wish) => {
+  for (const { ring: r, wish } of pondsOf(brief)) {
     const ring = largest(cut(common([facing(r)], site.firm), join(beside, ...ponds.map(o => grow([o.ring], 3)))))
-    if (!ring || signedArea(ring) < LEAST.pond) issues.push({ what: 'pond', reason: tr('there is already water, a street or a building in this place.'), hard: true })
+    if (!ring || signedArea(ring) < LEAST.pond) issues.push({ what: wish < 0 ? 'oxbow' : 'pond', reason: tr('there is already water, a street or a building in this place.'), hard: true })
     else ponds.push({ wish, ring: soften(simplify(ring, 0.4, true), 2, true) })
-  })
+  }
   const built = join(taken, ...streets(0))
   brief.greens?.forEach((g, wish) => {
     if (greenHome(homes, g.line)) return
@@ -66,7 +70,7 @@ export function leaveOpen({ greens, ponds }: Open, brief: Brief, town: Town, roa
   const land = join(built, ...by.map(r => band(r.line, widthOf(r), true))), wide = join(grow(built, BANK), ...by.map(r => band(r.line, widthOf(r) + 2 * BANK, true)))
   return {
     greens: greens.flatMap(g => { const shape = whole(g.kind, sound(cut(g.shape, land))); if (!shape.length) issues.push({ what: 'green', reason: tr('{0}streets and squares took all of it.', g.name ? `${tr('“{0}”', g.name)}: ` : ''), hard: true }); return shape.length ? [{ ...g, shape }] : [] }),
-    ponds: ponds.flatMap(o => { const left = cut([o.ring], wide), ring = areaOf(left) > signedArea(o.ring) - 1 ? o.ring : largest(left); if (!ring || signedArea(ring) < LEAST.pond) { issues.push({ what: 'pond', reason: tr('streets and squares took its place.'), hard: true }); return [] } return [{ ...o, ring }] }),
+    ponds: ponds.flatMap(o => { const left = cut([o.ring], wide), ring = areaOf(left) > signedArea(o.ring) - 1 ? o.ring : largest(left); if (!ring || signedArea(ring) < LEAST.pond) { issues.push({ what: o.wish < 0 ? 'oxbow' : 'pond', reason: tr('streets and squares took its place.'), hard: true }); return [] } return [{ ...o, ring }] }),
   }
 }
 

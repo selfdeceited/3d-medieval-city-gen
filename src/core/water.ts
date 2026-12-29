@@ -21,8 +21,8 @@ export function waterLevel({ level, tide }: StyleOptions['water'], hour: number,
 export function flowOf(city: Pick<City, 'rivers' | 'water'>, { x0, y0, cell, nx, ny }: Pick<GroundGrid, 'x0' | 'y0' | 'cell' | 'nx' | 'ny'>): Float32Array {
   const out = new Float32Array(nx * ny * 2), near = new Float32Array(nx * ny)
   const toSea = (p: Pt) => (inWater(p, city.water) ? 0 : Math.min(Infinity, ...city.water.flatMap(r => r.map(q => dist(p, q)))))
-  for (const { pts, width } of city.rivers) {
-    if (pts.length < 2) continue
+  for (const { pts, width, still } of city.rivers) {
+    if (pts.length < 2 || still) continue
     const line = city.water.length && toSea(pts[0]!) < toSea(pts.at(-1)!) ? pts.slice().reverse() : pts, half = width / 2, reach = half + cell * 1.5
     for (let s = 0; s + 1 < line.length; s++) {
       const a = line[s]!, b = line[s + 1]!, dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy)

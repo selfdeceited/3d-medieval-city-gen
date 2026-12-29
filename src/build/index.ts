@@ -23,7 +23,7 @@ export function buildCity(city: City, grid: GroundGrid, options: StyleOptions, e
   const facts = buildBuildings(city, onFloors(ground, keepFloors(city, ground, options)), options, houses, { edits, kinds })
   buildHalls(city, ground, options, rest)
   const eaves = new Map(strung(city).flatMap(({ a, b }) => [a.house, b.house]).flatMap(id => { const z = id === undefined ? undefined : facts.get(id)?.eave; return z === undefined ? [] : [[id!, z] as const] })), trees = buildEnvironment(city, ground, options, rest, eaves)
-  return { houses: houses.finish(), parts: rest.finish(), trees, wheels: rest.wheels, piers: rest.piers, facts, built: { ground, options, edits, kinds, eaves } }
+  return { houses: houses.finish(), parts: rest.finish(), trees, wheels: rest.wheels, piers: rest.piers, beacons: [...houses.beacons, ...rest.beacons], facts, built: { ground, options, edits, kinds, eaves } }
 }
 
 /** Everything but the houses once more, sorted by what it is. */
@@ -40,7 +40,10 @@ export interface Patch { cells: string[]; houses: MeshPart[]; facts: Map<number,
 export function patchCity(city: City, last: Built, options: StyleOptions, edits: Edits): Patch | null {
   if (models(options) !== models(last.options)) return null
   learnModels(edits.models)
-  const kinds = kindsOf(city, options, edits), cells = new Set(changedHouses(city, last.edits, edits).map(id => cellOf(city.houses[id]!.centre)))
+  const changed = changedHouses(city, last.edits, edits)
+  // A lighthouse that becomes a house takes its light with it.
+  if (changed.some(id => city.given?.makes?.[id] === 'beacon')) return null
+  const kinds = kindsOf(city, options, edits), cells = new Set(changed.map(id => cellOf(city.houses[id]!.centre)))
   kinds.forEach((k, id) => { if (k !== last.kinds[id]) cells.add(cellOf(city.houses[id]!.centre)) })
   const sink = new MeshSink(), facts = buildBuildings(city, onFloors(last.ground, keepFloors(city, last.ground, options)), options, sink, { edits, kinds, only: id => cells.has(cellOf(city.houses[id]!.centre)) })
   // Garlands hang from the eaves of these houses.

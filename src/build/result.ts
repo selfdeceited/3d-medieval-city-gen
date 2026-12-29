@@ -1,4 +1,4 @@
-import type { MeshPart, Pier, Wheel } from '../core/mesh.ts'
+import type { Beacon, MeshPart, Pier, Wheel } from '../core/mesh.ts'
 
 export type TreeKind = 'broadleaf' | 'conifer' | 'bush' | 'palm' | 'cypress' | 'bare' | 'giant' | 'birch' | 'cherry' | 'bamboo' | 'reed'
   | 'oak' | 'rowan' | 'poplar' | 'willow' | 'pine' | 'apple' | 'pear' | 'plum' | 'citrus' | 'olive' | 'berry' | 'bloom' | 'vine' | 'flowers'
@@ -12,4 +12,4 @@ export interface TreeBatch {
 }
 
 /** Houses are kept apart from the rest, so that an edit replaces only their cells. */
-export interface CityMeshes { houses: MeshPart[]; parts: MeshPart[]; trees: TreeBatch[]; /** Wheels of the water mills. */ wheels: Wheel[]; /** Whatever stands in the water and may part a stream. */ piers: Pier[] }
+export interface CityMeshes { houses: MeshPart[]; parts: MeshPart[]; trees: TreeBatch[]; /** Wheels of the water mills. */ wheels: Wheel[]; /** Whatever stands in the water and may part a stream. */ piers: Pier[]; /** Fires of the lighthouses. */ beacons: Beacon[] }

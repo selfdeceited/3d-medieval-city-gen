@@ -273,3 +273,10 @@ The system SHALL build a lighthouse placed on the plan as a tall tower with a fi
 #### Scenario: A lighthouse on a cape
 - **WHEN** a lighthouse is put on a cape away from the houses
 - **THEN** it stands there in 3D, and its fire is lit at night
+
+### Requirement: Ravines and still water in 3D
+In 3D a ravine SHALL be cut into the ground with bushes on its sides, a road SHALL cross a deep one on a viaduct with tall arches, reeds SHALL grow around oxbow lakes and backwaters, and still water SHALL show no current.
+
+#### Scenario: Road over a ravine
+- **WHEN** a main road crosses a ravine deeper than 5.5 m
+- **THEN** it stands on tall arches whose piers reach the bottom

@@ -64,7 +64,9 @@ function newDraft(brief: Brief, more: { town?: string; name?: string } = {}): Dr
 function put(d: Draft): Draft { if (now().open?.id === d.id) desk.set({ open: d }); keepDrafts(now().drafts.map(o => (o.id === d.id ? d : o))); return d }
 
 /** Fields of the brief that the address holds as JSON. */
-const LISTS = new Set(['pins', 'nuclei', 'widths', 'hills', 'rivers', 'canals', 'seas', 'isles', 'areas', 'bridges', 'ways', 'avenues', 'outline', 'squares', 'halls', 'greens', 'ponds', 'marshes', 'wharves', 'moles', 'ferries', 'embankments', 'docks', 'mills', 'quarries', 'forts', 'castles', 'suburbs', 'villages', 'chains', 'arms'])
+const LISTS = new Set(['pins', 'nuclei', 'widths', 'hills', 'ridges', 'ravines', 'oxbows', 'backwaters', 'rivers', 'canals', 'seas', 'isles', 'areas', 'bridges', 'ways', 'avenues', 'outline', 'squares', 'halls', 'greens', 'ponds', 'marshes', 'wharves', 'moles', 'ferries', 'embankments', 'docks', 'mills', 'quarries', 'forts', 'castles', 'suburbs', 'villages', 'chains', 'arms'])
+/** An empty list of them means none; without the list the town has its usual ones. */
+const EMPTY = new Set(['rivers', 'isles', 'bridges', 'suburbs', 'villages', 'ridges', 'ravines', 'oxbows', 'backwaters'])
 /** The address holds the whole brief, so a plan can be opened again. The 3D page hands a draft over after the hash: no server has to take an address that long. `seed` opens one plan, `from` a sheet of them. */
 function readAddress(query: URLSearchParams): void {
   try {
@@ -82,7 +84,7 @@ function readAddress(query: URLSearchParams): void {
 }
 function writeAddress(): void {
   const { brief, from, chosen, sheet, open } = now(), q = new URLSearchParams(), d = defaultBrief()
-  for (const [k, v] of Object.entries(brief)) if (k !== 'seed' && (k === 'arms' ? Object.keys(v as object).length > 0 : LISTS.has(k) ? (v as unknown[]).length > 0 || k === 'rivers' || k === 'isles' || k === 'bridges' || k === 'suburbs' || k === 'villages' : v !== d[k as keyof Brief])) q.set(k, LISTS.has(k) ? JSON.stringify(v) : String(v))
+  for (const [k, v] of Object.entries(brief)) if (k !== 'seed' && (k === 'arms' ? Object.keys(v as object).length > 0 : LISTS.has(k) ? (v as unknown[]).length > 0 || EMPTY.has(k) : v !== d[k as keyof Brief])) q.set(k, LISTS.has(k) ? JSON.stringify(v) : String(v))
   q.set('from', String(from))
   if (chosen !== null) q.set('seed', String(chosen))
   if (sheet === 'drafts' && !alone(now())) q.set('sheet', 'drafts')

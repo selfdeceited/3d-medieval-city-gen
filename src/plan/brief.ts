@@ -9,11 +9,14 @@ import { WARDS, type Ward } from '../core/wards.ts'
 export const SITES = [
   ['plain', tr('Crossroads on a plain')], ['ford', tr('River ford')], ['bay', tr('Sea bay')], ['mouth', tr('Harbour at a river mouth')], ['cape', tr('Cape with a cliff')], ['straits', tr('Strait and inlet')], ['hill', tr('Hill')],
   ['ridges', tr('Meeting ridges')], ['twin', tr('Two banks of a wide river')], ['gorge', tr('Springs under a mountain')], ['loop', tr('River loop')], ['fork', tr('Fork of two rivers')], ['bowl', tr('Bowl with a stream')], ['isle', tr('Island off the coast')], ['ait', tr('Island in a river')],
+  ['oxbows', tr('Winding river with oxbow lakes')], ['ravines', tr('Ravines above a stream')], ['range', tr('Under a mountain ridge')],
 ] as const
+/** A number typed as a seed picks among these, so that it always gives the same town. */
+export const FIRST_SITES = 15
 export type SiteKind = (typeof SITES)[number][0]
 export const SEAS = [['none', tr('None')], ['bay', tr('Bay')], ['cape', tr('Cape')], ['strait', tr('Strait')], ['horn', tr('Strait with an inlet')], ['isle', tr('City on an island')]] as const
-export const RIVERS = [['none', tr('None')], ['ford', tr('Beside the city')], ['wide', tr('Wide')], ['stream', tr('Stream or canal')], ['loop', tr('Loop')], ['fork', tr('Two rivers meeting')], ['isle', tr('With an island')]] as const
-export const RELIEFS = [['flat', tr('Plain')], ['hill', tr('Hill')], ['ridge', tr('Ridges')], ['heights', tr('Heights across the water')], ['slope', tr('Slope by the water')], ['bowl', tr('Bowl')]] as const
+export const RIVERS = [['none', tr('None')], ['ford', tr('Beside the city')], ['wide', tr('Wide')], ['stream', tr('Stream or canal')], ['loop', tr('Loop')], ['fork', tr('Two rivers meeting')], ['isle', tr('With an island')], ['winding', tr('Winding, with oxbow lakes')], ['ravine', tr('Stream in a ravine')]] as const
+export const RELIEFS = [['flat', tr('Plain')], ['hill', tr('Hill')], ['ridge', tr('Ridges')], ['heights', tr('Heights across the water')], ['slope', tr('Slope by the water')], ['bowl', tr('Bowl')], ['range', tr('Mountain ridge behind the city')]] as const
 export interface Land { sea: (typeof SEAS)[number][0]; river: (typeof RIVERS)[number][0]; relief: (typeof RELIEFS)[number][0]; /** Hot or healing springs. */ springs: boolean }
 const LAND: Record<SiteKind, Land> = {
   plain: { sea: 'none', river: 'none', relief: 'flat', springs: false }, ford: { sea: 'none', river: 'ford', relief: 'flat', springs: false }, bay: { sea: 'bay', river: 'none', relief: 'flat', springs: false },
@@ -21,6 +24,7 @@ const LAND: Record<SiteKind, Land> = {
   hill: { sea: 'none', river: 'none', relief: 'hill', springs: false }, ridges: { sea: 'none', river: 'none', relief: 'ridge', springs: false }, twin: { sea: 'none', river: 'wide', relief: 'heights', springs: false },
   gorge: { sea: 'none', river: 'ford', relief: 'slope', springs: true }, loop: { sea: 'none', river: 'loop', relief: 'flat', springs: false }, fork: { sea: 'none', river: 'fork', relief: 'flat', springs: false }, bowl: { sea: 'none', river: 'stream', relief: 'bowl', springs: true },
   isle: { sea: 'isle', river: 'none', relief: 'flat', springs: false }, ait: { sea: 'none', river: 'isle', relief: 'flat', springs: false },
+  oxbows: { sea: 'none', river: 'winding', relief: 'flat', springs: false }, ravines: { sea: 'none', river: 'ravine', relief: 'flat', springs: false }, range: { sea: 'none', river: 'ford', relief: 'range', springs: false },
 }
 export const SIDES = [['e', tr('east')], ['ne', tr('north-east')], ['n', tr('north')], ['nw', tr('north-west')], ['w', tr('west')], ['sw', tr('south-west')], ['s', tr('south')], ['se', tr('south-east')]] as const
 export type Side = (typeof SIDES)[number][0]
@@ -68,10 +72,22 @@ export interface NucleusWish {
   /** Stays with the place when others come and go: its habits of growth depend on it. */
   id?: number
 }
+export const TOPS = [['round', tr('Rounded##hill top')], ['flat', tr('Flat##hill top')], ['sharp', tr('Sharp##hill top')], ['crater', tr('Crater')]] as const
+export type HillTop = (typeof TOPS)[number][0]
+/** What the sides and the top of a height are like. */
+export interface HillLook { top?: HillTop; /** 1 is usual, more makes the sides steeper. */ steep?: number; /** 0 = smooth, 1 = all spurs, gullies and passes. */ rough?: number }
 /** A height added to the land. */
-export interface Hill { at: Pt; /** Metres from the top to the foot. */ radius: number; height: number; name?: string }
+export interface Hill extends HillLook { at: Pt; /** Metres from the top to the foot. */ radius: number; height: number; /** So many times longer than wide. */ long?: number; /** Where its long side goes, degrees from east to north. */ turn?: number; name?: string }
+/** A long height along a line. */
+export interface Ridge extends HillLook { line: Pt[]; /** Metres from foot to foot. */ width: number; height: number; name?: string }
+/** A cut in the land through these points. */
+export interface Ravine { line: Pt[]; /** Metres from edge to edge. */ width: number; depth: number; /** A stream runs on its floor. */ brook?: boolean }
+/** An old bend of a river, now a lake like a sickle. */
+export interface Oxbow { at: Pt; /** Metres from the middle to the outer shore. */ radius: number; /** Of its water. */ width: number; /** Where its open side looks, degrees from east to north; without it towards the river. */ turn?: number }
+/** A quiet arm of the nearest river, without a current. */
+export interface Backwater { at: Pt; radius: number }
 /** A river through these points. Ends that stop on dry land go on to the edge of the map. */
-export interface Stream { line: Pt[]; width: number }
+export interface Stream { line: Pt[]; width: number; /** Height of steep banks on both sides, metres. */ banks?: number }
 /** Land with water all around it, in the sea or in a river. */
 export interface Isle {
   /** The middle. Without it the island lies in the nearest water. */
@@ -129,6 +145,11 @@ export interface Brief extends Partial<Land> {
   /** Width of the river in metres, then of the one that joins it. Without them the size of the town decides. */
   widths?: number[]
   hills?: Hill[]
+  ridges?: Ridge[]
+  ravines?: Ravine[]
+  /** These instead of the ones a winding river leaves by itself. */
+  oxbows?: Oxbow[]
+  backwaters?: Backwater[]
   /** These rivers instead of the one the land suggests. An empty list means no river. */
   rivers?: Stream[]
   /** Dug through the town: it grows over them, with streets along the water and many bridges. They come on top of the rivers. */
@@ -222,7 +243,7 @@ export const CORES = [['lanes', tr('Crooked lanes')], ['grid', tr('Straight anci
 export const FABRIC = { density: [0.3, 2], houses: [0.7, 1.6], lanes: [0.7, 1.6] } as const, COURTS = [0, 1] as const
 
 export const POPULATION = [200, 200000] as const, EPOCHS = [1, 3] as const, ENTRIES = [1, 6] as const, CENTRES = [1, 5] as const
-export const HILL = { radius: [40, 1500], height: [3, 150] } as const, STREAM = [5, 700] as const, CANAL = [5, 60] as const, BRIDGE = [3, 24] as const, SPANS = [60, 800] as const, YARDS = [1, 4] as const, ISLE = [35, 1500] as const, VILLAGE = { houses: [4, 80], usual: 16 } as const, STREET = [1.5, 12] as const, AVENUE = [4, 20] as const, MOLE = [4, 24] as const, FORT = [12, 40] as const, HALL = [5, 300] as const, MOST = { embankments: 12, docks: 4, mills: 12, quarries: 4, forts: 6, castles: 4, baileys: 12, suburbs: 24, villages: 12, chains: 4, wharves: 12, moles: 6, ferries: 4, marshes: 12, greens: 48, ponds: 24, squares: 20, halls: 60, ways: 24, avenues: 40, outline: 6, nuclei: 9, hills: 16, rivers: 4, canals: 16, isles: 6, bridges: 160, areas: 80, names: 160, labels: 40 } as const
+export const HILL = { radius: [40, 1500], height: [3, 300], long: [1, 5], steep: [0.5, 3], rough: [0, 1] } as const, RIDGE = [60, 2000] as const, RAVINE = { width: [16, 200], depth: [3, 60] } as const, BANKS = [0, 40] as const, OXBOW = { radius: [20, 400], width: [6, 80] } as const, BACKWATER = [10, 200] as const, STREAM = [5, 700] as const, CANAL = [5, 60] as const, BRIDGE = [3, 24] as const, SPANS = [60, 800] as const, YARDS = [1, 4] as const, ISLE = [35, 1500] as const, VILLAGE = { houses: [4, 80], usual: 16 } as const, STREET = [1.5, 12] as const, AVENUE = [4, 20] as const, MOLE = [4, 24] as const, FORT = [12, 40] as const, HALL = [5, 300] as const, MOST = { embankments: 12, docks: 4, mills: 12, quarries: 4, forts: 6, castles: 4, baileys: 12, suburbs: 24, villages: 12, chains: 4, wharves: 12, moles: 6, ferries: 4, marshes: 12, greens: 48, ponds: 24, squares: 20, halls: 60, ways: 24, avenues: 40, outline: 6, nuclei: 9, hills: 16, ridges: 8, ravines: 12, oxbows: 12, backwaters: 12, rivers: 4, canals: 16, isles: 6, bridges: 160, areas: 80, names: 160, labels: 40 } as const
 /** The dominants of a brief: those of its site, changed where the brief says so. */
 export const landOf = (b: Brief): Land => ({ sea: b.seas?.length ? 'bay' : b.sea ?? LAND[b.site].sea, river: b.seas?.length ? 'none' : b.river ?? LAND[b.site].river, relief: b.relief ?? LAND[b.site].relief, springs: b.springs ?? LAND[b.site].springs })
 export const defaultBrief = (): Brief => ({ site: 'ford', population: 8000, epochs: 2, walls: 'land', castle: true, harbour: true, pins: [], seed: 1 })
@@ -238,7 +259,7 @@ const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null 
 /** Checks a brief from outside. Missing fields get their defaults, wrong ones stop the work with a reason. */
 export function readBrief(v: unknown): Brief {
   if (!isObject(v)) throw new BriefError('conditions', 'a JSON object is needed.')
-  const d = defaultBrief(), known = new Set(['site', 'arms', 'moats', 'outskirts', 'quarries', 'facing', 'population', 'epochs', 'walls', 'castle', 'harbour', 'entries', 'pins', 'seed', 'sea', 'river', 'relief', 'springs', 'centres', 'nuclei', 'widths', 'hills', 'rivers', 'canals', 'seas', 'isles', 'hand', 'ground', 'axis', 'roomy', 'core', 'compact', 'density', 'houses', 'lanes', 'courts', 'areas', 'names', 'labels', 'spans', 'bridges', 'ways', 'avenues', 'outline', 'squares', 'halls', 'greens', 'ponds', 'marshes', 'wharves', 'moles', 'ferries', 'embankments', 'docks', 'mills', 'forts', 'castles', 'suburbs', 'villages', 'chains', 'works'])
+  const d = defaultBrief(), known = new Set(['site', 'arms', 'moats', 'outskirts', 'quarries', 'facing', 'population', 'epochs', 'walls', 'castle', 'harbour', 'entries', 'pins', 'seed', 'sea', 'river', 'relief', 'springs', 'centres', 'nuclei', 'widths', 'hills', 'ridges', 'ravines', 'oxbows', 'backwaters', 'rivers', 'canals', 'seas', 'isles', 'hand', 'ground', 'axis', 'roomy', 'core', 'compact', 'density', 'houses', 'lanes', 'courts', 'areas', 'names', 'labels', 'spans', 'bridges', 'ways', 'avenues', 'outline', 'squares', 'halls', 'greens', 'ponds', 'marshes', 'wharves', 'moles', 'ferries', 'embankments', 'docks', 'mills', 'forts', 'castles', 'suburbs', 'villages', 'chains', 'works'])
   for (const k of Object.keys(v)) if (!known.has(k)) throw new BriefError(k, `unknown. There are: ${[...known].join(', ')}.`)
   const among = <T extends string>(o: Json, k: string, items: readonly T[], name = k): T | undefined => {
     if (o[k] === undefined) return undefined
@@ -296,11 +317,19 @@ export function readBrief(v: unknown): Brief {
   if (new Set(ids).size < ids.length) throw new BriefError('nuclei', 'the ids repeat.')
   /** A name that may be left out, or an error. */
   const title = (o: Json, name: string): { name?: string } => { if (o.name === undefined) return {}; if (typeof o.name !== 'string' || !o.name.trim() || o.name.length > 60) throw new BriefError(`${name}.name`, 'a string of up to 60 characters is needed.'); return { name: o.name.trim() } }
-  const hills = list('hills', MOST.hills)?.map((o, i): Hill => ({ at: need(spot(o.at, `hills[${i}].at`), `hills[${i}].at`), radius: need(number(o, 'radius', HILL.radius, `hills[${i}].radius`), `hills[${i}].radius`), height: need(number(o, 'height', HILL.height, `hills[${i}].height`), `hills[${i}].height`), ...title(o, `hills[${i}]`) }))
+  const some = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, x]) => x !== undefined)) as { [K in keyof T]?: Exclude<T[K], undefined> }
+  const form = (o: Json, name: string): HillLook => some({ top: among(o, 'top', TOPS.map(([k]) => k), `${name}.top`), steep: number(o, 'steep', HILL.steep, `${name}.steep`), rough: number(o, 'rough', HILL.rough, `${name}.rough`) })
+  const hills = list('hills', MOST.hills)?.map((o, i): Hill => ({ at: need(spot(o.at, `hills[${i}].at`), `hills[${i}].at`), radius: need(number(o, 'radius', HILL.radius, `hills[${i}].radius`), `hills[${i}].radius`), height: need(number(o, 'height', HILL.height, `hills[${i}].height`), `hills[${i}].height`), ...form(o, `hills[${i}]`), ...some({ long: number(o, 'long', HILL.long, `hills[${i}].long`), turn: number(o, 'turn', [-360, 360], `hills[${i}].turn`) }), ...title(o, `hills[${i}]`) }))
+  const course = (o: Json, name: string, least = 2, most = 80): Pt[] => { if (!Array.isArray(o.line) || o.line.length < least || o.line.length > most) throw new BriefError(`${name}.line`, `from ${least} to ${most} points are needed.`); return o.line.map((p, k) => need(spot(p, `${name}.line[${k}]`), `${name}.line[${k}]`)) }
+  const known2 = (o: Json, name: string, keys: readonly string[]) => { for (const k of Object.keys(o)) if (!keys.includes(k)) throw new BriefError(`${name}.${k}`, `unknown. There are: ${keys.join(', ')}.`) }
+  const ridges = list('ridges', MOST.ridges)?.map((o, i): Ridge => { const name = `ridges[${i}]`; known2(o, name, ['line', 'width', 'height', 'top', 'steep', 'rough', 'name']); return { line: course(o, name), width: need(number(o, 'width', RIDGE, `${name}.width`), `${name}.width`), height: need(number(o, 'height', HILL.height, `${name}.height`), `${name}.height`), ...form(o, name), ...title(o, name) } })
+  const ravines = list('ravines', MOST.ravines)?.map((o, i): Ravine => { const name = `ravines[${i}]`; known2(o, name, ['line', 'width', 'depth', 'brook']); return { line: course(o, name), width: need(number(o, 'width', RAVINE.width, `${name}.width`), `${name}.width`), depth: need(number(o, 'depth', RAVINE.depth, `${name}.depth`), `${name}.depth`), ...(flag('brook', o, `${name}.brook`) ? { brook: true } : {}) } })
+  const oxbows = list('oxbows', MOST.oxbows)?.map((o, i): Oxbow => { const name = `oxbows[${i}]`; known2(o, name, ['at', 'radius', 'width', 'turn']); return { at: need(spot(o.at, `${name}.at`), `${name}.at`), radius: need(number(o, 'radius', OXBOW.radius, `${name}.radius`), `${name}.radius`), width: need(number(o, 'width', OXBOW.width, `${name}.width`), `${name}.width`), ...some({ turn: number(o, 'turn', [-360, 360], `${name}.turn`) }) } })
+  const backwaters = list('backwaters', MOST.backwaters)?.map((o, i): Backwater => { const name = `backwaters[${i}]`; known2(o, name, ['at', 'radius']); return { at: need(spot(o.at, `${name}.at`), `${name}.at`), radius: need(number(o, 'radius', BACKWATER, `${name}.radius`), `${name}.radius`) } })
   const rivers = list('rivers', MOST.rivers)?.map((o, i): Stream => {
     const name = `rivers[${i}]`
     if (!Array.isArray(o.line) || o.line.length < 2 || o.line.length > 80) throw new BriefError(`${name}.line`, 'from 2 to 80 points are needed.')
-    return { line: o.line.map((p, k) => need(spot(p, `${name}.line[${k}]`), `${name}.line[${k}]`)), width: need(number(o, 'width', STREAM, `${name}.width`), `${name}.width`) }
+    return { line: o.line.map((p, k) => need(spot(p, `${name}.line[${k}]`), `${name}.line[${k}]`)), width: need(number(o, 'width', STREAM, `${name}.width`), `${name}.width`), ...(number(o, 'banks', BANKS, `${name}.banks`) ? { banks: o.banks as number } : {}) }
   })
   const canals = list('canals', MOST.canals)?.map((o, i): Canal => {
     const name = `canals[${i}]`
@@ -410,7 +439,7 @@ export function readBrief(v: unknown): Brief {
     ...(arms ? { arms } : {}), ...(v.outskirts === undefined ? {} : { outskirts: among(v, 'outskirts', OUTSKIRTS.map(([k]) => k))! }), ...(v.moats === undefined ? {} : { moats: among(v, 'moats', MOATS.map(([k]) => k))! }), walls: among(v, 'walls', WALLS.map(([k]) => k)) ?? d.walls, castle: castles?.length ? true : flag('castle') ?? d.castle, harbour: flag('harbour') ?? d.harbour, seed: whole('seed', [0, 2 ** 31 - 1]) ?? d.seed, pins,
     ...(facing ? { facing } : {}), ...(entries ? { entries } : {}), ...(centres ? { centres } : {}), ...(nuclei ? { nuclei } : {}),
     ...(sea ? { sea } : {}), ...(river ? { river } : {}), ...(relief ? { relief } : {}), ...(springs !== undefined ? { springs } : {}),
-    ...(v.widths ? { widths: v.widths as number[] } : {}), ...(hills ? { hills } : {}), ...(rivers ? { rivers } : {}), ...(canals?.length ? { canals } : {}), ...(seas?.length ? { seas } : {}), ...(isles ? { isles } : {}), ...(hand ? { hand: hand as 1 | -1 } : {}), ...(ground ? { ground } : {}), ...(axis !== undefined ? { axis } : {}), ...(roomy ? { roomy } : {}),
+    ...(v.widths ? { widths: v.widths as number[] } : {}), ...(hills ? { hills } : {}), ...(ridges?.length ? { ridges } : {}), ...(ravines ? { ravines } : {}), ...(oxbows ? { oxbows } : {}), ...(backwaters ? { backwaters } : {}), ...(rivers ? { rivers } : {}), ...(canals?.length ? { canals } : {}), ...(seas?.length ? { seas } : {}), ...(isles ? { isles } : {}), ...(hand ? { hand: hand as 1 | -1 } : {}), ...(ground ? { ground } : {}), ...(axis !== undefined ? { axis } : {}), ...(roomy ? { roomy } : {}),
     ...(core ? { core } : {}), ...(flag('compact') ? { compact: true } : {}), ...(density !== undefined ? { density } : {}), ...(houses !== undefined ? { houses } : {}), ...(lanes !== undefined ? { lanes } : {}), ...(courts ? { courts } : {}), ...(areas?.length ? { areas } : {}), ...(names?.length ? { names } : {}), ...(labels?.length ? { labels } : {}), ...(spans !== undefined ? { spans } : {}), ...(bridges ? { bridges } : {}), ...(ways?.length ? { ways } : {}), ...(avenues?.length ? { avenues } : {}), ...(outline?.length ? { outline } : {}), ...(squares?.length ? { squares } : {}), ...(halls?.length ? { halls } : {}), ...(greens?.length ? { greens } : {}), ...(ponds?.length ? { ponds } : {}), ...(marshes?.length ? { marshes } : {}), ...(wharves?.length ? { wharves } : {}), ...(moles?.length ? { moles } : {}), ...(ferries?.length ? { ferries } : {}), ...(embankments?.length ? { embankments } : {}), ...(docks?.length ? { docks } : {}), ...(mills?.length ? { mills } : {}), ...(quarries?.length ? { quarries } : {}), ...(forts?.length ? { forts } : {}), ...(castles?.length ? { castles } : {}), ...(suburbs ? { suburbs } : {}), ...(villages ? { villages } : {}), ...(chains?.length ? { chains } : {}), ...(flag('works') ? { works: true } : {}),
   }
 }

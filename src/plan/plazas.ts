@@ -4,6 +4,7 @@ import { isPrecinct } from '../core/halls.ts'
 import { leanOf } from '../core/grade.ts'
 import type { Anchors, Issue } from './anchors.ts'
 import { homeOf } from './citadel.ts'
+import { pondsOf } from './greens.ts'
 import { ROOMY, type Brief, type HallWish, type Way } from './brief.ts'
 import { boxOf } from './faces.ts'
 import { areaOf, band, common, cut, grow, join, pieces, simplify, type Shape } from './poly.ts'
@@ -26,7 +27,8 @@ export function rectOf(at: Pt, turn: number, [deep, wide]: readonly [number, num
   return ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([x, y]): Pt => add(at, add(scale(d, x * u), scale(n, y * v))))
 }
 /** Makes the land below the drawn squares even, with a slope one can trade on, and quite level below the ponds. The dug and the filled ground runs out around them, so that the town beside a square stands on it as well. */
-export function evenLand(site: Site, { squares = [], ponds = [] }: Pick<Brief, 'squares' | 'ponds'>): Site {
+export function evenLand(site: Site, brief: Pick<Brief, 'squares' | 'ponds' | 'oxbows'>): Site {
+  const { squares = [] } = brief, ponds = pondsOf(brief).map(o => o.ring)
   if (!squares.length && !ponds.length) return site
   const { grid: g } = site, height = site.height.slice(), smooth = (t: number) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x) }
   for (const line of [...squares, ...ponds]) {
@@ -64,7 +66,7 @@ export function layPlazas(site: Site, brief: Brief, anchors: Anchors, castles: r
   if (roads.length) anchors.issues = anchors.issues.filter(i => i.what !== 'square' && i.what !== 'hall')
   const squares: Ring[] = [], halls: Hall[] = [], yards: Ring[] = [], tell = (what: Issue['what'], reason: string) => anchors.issues.push({ what, reason, hard: true })
   if (!brief.squares && !brief.halls) return { squares, halls, yards }
-  const taken = join(site.water, site.banks, ...castles.map(r => grow([r], 14))), dry = (s: Shape) => cut(common(s, site.firm), taken)
+  const taken = join(site.water, site.banks, site.rough, ...castles.map(r => grow([r], 14))), dry = (s: Shape) => cut(common(s, site.firm), taken)
   for (const r of brief.squares ?? []) {
     const ring = largest(cut(dry([facing(r)]), join([], ...squares.map(s => grow([s], 4)))))
     if (!ring || signedArea(ring) < MIN_SQUARE) tell('square', tr('there is water, the castle or another square.'))

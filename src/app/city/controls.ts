@@ -78,7 +78,7 @@ export const GROUPS: Readonly<Record<string, readonly Control[]>> = {
     { kind: 'choice', path: 'weather.kind', label: tr('Weather'), items: CHOICES.weather }, share('weather.power', tr('Strength of weather and clouds')),
     share('weather.wind', tr('Wind')), { kind: 'side', path: 'weather.from', label: tr('Wind from') },
   ],
-  Night: [factor('night.lamps', tr('Light of lamps and fires')), share('night.dark', tr('Darkness'))],
+  Night: [factor('night.lamps', tr('Light of lamps and fires')), share('night.dark', tr('Darkness')), { kind: 'choice', path: 'night.lighthouse', label: tr('Lighthouses'), items: CHOICES.lighthouse }],
   Greenery: [
     share('environment.trees', tr('Trees')), share('environment.orchards', tr('Orchards and vineyards')), { kind: 'choice', path: 'environment.flora', label: tr('Kind of trees'), items: CHOICES.flora },
     { kind: 'colours', path: 'environment.grassColour', label: tr('Grass') }, { kind: 'colours', path: 'environment.fieldColours', label: tr('Fields') },

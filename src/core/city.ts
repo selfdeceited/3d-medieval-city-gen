@@ -17,7 +17,7 @@ export type GreenKind = (typeof GREENS)[number][0]
 /** Laid out from a gate, so a road has to come to them. */
 export const GATED: ReadonlySet<GreenKind> = new Set(['tourney', 'camp'])
 
-export interface Line { pts: readonly Pt[]; width: number; /** A side lane too narrow for carts. */ foot?: boolean; /** Water dug through the town, with steep banks. */ canal?: boolean; /** A jetty that stands in the water with both ends. */ over?: true }
+export interface Line { pts: readonly Pt[]; width: number; /** A side lane too narrow for carts. */ foot?: boolean; /** Water dug through the town, with steep banks. */ canal?: boolean; /** A quiet arm of a river, without a current. */ still?: true; /** A jetty that stands in the water with both ends. */ over?: true }
 
 export interface NamedStreet { name: string; pts: readonly Pt[]; /** A way for carts to a gate, the market or the harbour, or along a former wall. */ main: boolean; /** The user chose the name. */ own?: true }
 
@@ -101,6 +101,10 @@ export interface Given {
   greens?: { kind: GreenKind; name: string; /** Where one comes in from the road. */ gate?: Pt }[]
   /** Still water at a height of its own, not the sea's. */
   ponds?: Ring[]
+  /** So many of the first ponds are old arms of a river, with reeds around them. */
+  oxbows?: number
+  /** Ravines, as wide as they are at the top. */
+  ravines?: Line[]
   /** Wet land with reeds. */
   marshes?: Ring[]
   /** Roads that cross it on a bank of stone. */

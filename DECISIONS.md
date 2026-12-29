@@ -838,6 +838,14 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 651. **Foam of piers is a layer of its own on the water**, not a part of the water and not of the model: it goes with the tide and with the speed of the rivers, and is left out of files and reflections. Rivers here are level and have no rapids, so there is nothing else for it to break on.
 652. **Streaks of foam in the middle of a river come in patches now**, because evenly spread they looked like a printed pattern from above.
 653. **A failed picture of a plan is drawn once more by a fresh browser.** Without any browser there is no second try. A third one would only make the assistant wait.
+654. **The beams of a lighthouse are added to the picture, not to the model.** They are absent by day, in flat pictures and in exported files. One turn takes 16 seconds. Turning beams are the default, a flickering fire and a steady light can be chosen.
+655. **A hill without the new fields keeps its old formula,** so every old plan stays the same to the last house.
+656. **The ridge of the place “Under a mountain ridge” is written into the draft as an ordinary ridge,** so it can be bent, lowered or removed. The same goes for the ravines, oxbow lakes and backwaters of the other two new places. An empty list means none.
+657. **Water stays level in the whole city.** A ravine with a stream is therefore cut down to the water, on a high hill deeper than asked; a dry one keeps its depth. On flat low land the ground beside a ravine rises gently.
+658. **An oxbow lake is a pond for the roads and the houses, a backwater is a part of its river** without a current. It moves and goes with the river.
+659. **Main roads cross a ravine only on straight bridges.** From a drop of 5.5 m the bridge is a viaduct. Small lanes end at the edge.
+660. **A number typed as a seed picks among the first 15 places,** as before, so an old number gives the same town. The three new places come up in random towns and in the list.
+661. **The 3D scene is not made larger for a far ridge.** It shows the land around the city as before, and what lies beyond is cut off.
 
 ## Measurements of the base version
 

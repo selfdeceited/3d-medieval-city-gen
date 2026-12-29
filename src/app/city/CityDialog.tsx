@@ -2,7 +2,7 @@ import { tr } from '../../core/lang.ts'
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode, type Ref, type SubmitEvent } from 'react'
 import { checkRequest, parseLink, randomSeed } from '../../core/request.ts'
 import { townName } from '../../core/townNames.ts'
-import { SITES } from '../../plan/brief.ts'
+import { FIRST_SITES, SITES } from '../../plan/brief.ts'
 import { fromFile, fromGenerator, newTown, sample, SAMPLES, type Source } from '../cities.ts'
 import { Button, ButtonLink, cx, WELL } from '../ui/controls.tsx'
 import { KINGS, SITE, WATABOU } from '../home.ts'
@@ -38,7 +38,7 @@ const plansOf = (f: FormData) => `/plan.html?${new URLSearchParams(Object.entrie
 async function invented(f: FormData): Promise<Source> {
   const typed = text(f, 'seed')
   if (typed && !/^\d{1,9}$/.test(typed)) throw new Error(tr('A seed is a whole number of up to nine digits.'))
-  const seed = typed ? Number(typed) : 1 + Math.floor(Math.random() * 999_999), site = wanted(f).site ?? SITES[seed % SITES.length]![0]
+  const seed = typed ? Number(typed) : 1 + Math.floor(Math.random() * 999_999), site = wanted(f).site ?? (typed ? SITES.slice(0, FIRST_SITES) : SITES)[seed % (typed ? FIRST_SITES : SITES.length)]![0]
   return newTown({ ...wanted(f), site, seed }, text(f, 'name') || townName(site, seed))
 }
 const generated = async (f: FormData) => { const seed = text(f, 'seed'); return fromGenerator(checkRequest({ seed: seed ? Number(seed) : randomSeed(), size: f.get('size'), features: f.getAll('feature'), name: f.get('name') })) }

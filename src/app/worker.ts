@@ -136,7 +136,7 @@ async function buildModels({ id, options, edits, paint, fresh, tiled }: Extract<
   }
   // The ground is painted beside the building of houses.
   const { shore: _, ...frame } = grid, painted = paint ? painter<GroundMaps>({ type: 'paint', city, grid: frame, options }) : null
-  const { houses, parts, trees, wheels, piers, facts, built } = buildCity(city, grid, options, edits), maps = await painted
+  const { houses, parts, trees, wheels, piers, beacons, facts, built } = buildCity(city, grid, options, edits), maps = await painted
   mine.last = built
   mine.trunks = trunksOf(trees)
   // The ground stays here for later edits, so the scene gets a copy.
@@ -145,7 +145,7 @@ async function buildModels({ id, options, edits, paint, fresh, tiled }: Extract<
   const pair = fresh ? await masks : null
   const roads = pair && { tiles: tiled ? null : await tiles, town: pair[0], all: pair[1] }
   const flights = stairsOf(city, (x, y) => built.ground.height(x, y), options.roads.stairs)
-  send({ type: 'built', id, meshes: { houses, parts, trees, wheels, piers }, heights, pools: built.ground.pools, reaches: built.ground.cuts?.reaches ?? [], quarries: built.ground.cuts?.quarries ?? [], maps, roads, facts, plots: mine.plots, gates: { labels: labelsOf(city), spots: spotsOf(city), lanterns: lanternsOf(city) }, flights, floors: keepFloors(city, built.ground, options), ms: performance.now() - start }, transfer)
+  send({ type: 'built', id, meshes: { houses, parts, trees, wheels, piers, beacons }, heights, pools: built.ground.pools, reaches: built.ground.cuts?.reaches ?? [], quarries: built.ground.cuts?.quarries ?? [], maps, roads, facts, plots: mine.plots, gates: { labels: labelsOf(city), spots: spotsOf(city), lanterns: lanternsOf(city) }, flights, floors: keepFloors(city, built.ground, options), ms: performance.now() - start }, transfer)
 }
 
 /** Things for the current look of the city; null when they stay as they are. */

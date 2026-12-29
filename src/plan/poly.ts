@@ -120,3 +120,13 @@ export function stretches(line: readonly Pt[], ok: (p: Pt) => boolean, closed = 
   if (closed && out.length > 1 && dist(out[0]![0]!, out.at(-1)!.at(-1)!) < 0.01) out[0] = [...out.pop()!.slice(0, -1), ...out[0]!]
   return out.map(s => simplify(s, 0.05)).filter(s => s.length > 1)
 }
+
+/** A smooth curve through every point. */
+export function through(p: readonly Pt[]): Pt[] {
+  const out: Pt[] = [p[0]!]
+  for (let i = 1; i < p.length; i++) {
+    const [a, b, c, d] = [p[i - 2] ?? p[i - 1]!, p[i - 1]!, p[i]!, p[i + 1] ?? p[i]!], n = Math.max(2, Math.min(16, Math.ceil(dist(b, c) / 25)))
+    for (let s = 1; s <= n; s++) { const t = s / n, k = (j: 0 | 1) => b[j] + 0.5 * t * (c[j] - a[j] + t * (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j] + t * (3 * (b[j] - c[j]) + d[j] - a[j]))); out.push([k(0), k(1)]) }
+  }
+  return out
+}

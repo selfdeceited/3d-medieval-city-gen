@@ -73,10 +73,10 @@ export function drawHall({ ring, form, seed }: HallShape, city: City, ground: Gr
 export function lighthouseOn(ring: Ring, out: Pt, seed: number, ground: Ground, o: StyleOptions, sink: MeshSink): HouseFact {
   const at = centroid(ring), room = Math.min(9, lineDistance(at, ring, true)), r = room * 0.62, { min, max } = ground.range(ring), c = wallColours(o)
   const painted = o.landmarks.masonry === 'stone' && seed % 3 === 0, stone: Rgb = painted ? mix(c.stone, [240, 236, 226], 0.75) : c.stone
-  drawLighthouse((piece, draw) => {
+  sink.beacons.push(drawLighthouse((piece, draw) => {
     const b = sink.get(piece === 'glow' ? 'glow' : piece === 'wood' ? 'timber' : piece === 'roof' ? c.cover : piece === 'stone' ? (painted ? 'plaster' : 'masonry') : 'masonry', piece === 'trim' || piece === 'wood' ? 'detail' : 'base', at)
     if (piece === 'glow') shining(b, 0, 0, () => draw(b)); else draw(b)
-  }, new Frame(at, out), r, max + 0.05, min - 0.8, { stone, trim: c.trim, roof: c.roof, curve: Math.max(0.35, c.curve), ...(painted ? { band: [172, 70, 54] as Rgb } : {}) }, room * 0.2)
+  }, new Frame(at, out), r, max + 0.05, min - 0.8, { stone, trim: c.trim, roof: c.roof, curve: Math.max(0.35, c.curve), ...(painted ? { band: [172, 70, 54] as Rgb } : {}) }, room * 0.2))
   return { kind: 'house', floors: 7, walls: 'stone', roof: 'pyramid', cover: 'shingle', wallColour: hex(stone), roofColour: hex(c.roof) }
 }
 

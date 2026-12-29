@@ -1,4 +1,4 @@
-import { circle, mix, shade, type MeshBuffer, type Rgb } from '../../core/mesh.ts'
+import { circle, mix, shade, type Beacon, type MeshBuffer, type Rgb } from '../../core/mesh.ts'
 import { disc, Frame, frustum, sweep } from './frame.ts'
 import { IRON, TIMBER, TIMBER_DARK } from './palette.ts'
 
@@ -18,9 +18,9 @@ const waist = (t: number): number => NECK + (1 - NECK) * (1 - t) ** 1.7
 /**
  * A tall round tower with a fire behind glass, for the end of a breakwater, a cape or any other place.
  * `r` is the radius of its foot at height `z`, `low` is where its stones start in the ground; `f` looks out of its door.
- * With a `step` it stands on a low round terrace of this width with stairs before the door.
+ * With a `step` it stands on a low round terrace of this width with stairs before the door. Returns its fire.
  */
-export function drawLighthouse(put: Puts, f: Frame, r: number, z: number, low: number, look: LighthouseLook, step = 0): void {
+export function drawLighthouse(put: Puts, f: Frame, r: number, z: number, low: number, look: LighthouseLook, step = 0): Beacon {
   const { at } = f, n = r > 2.4 ? 14 : 12, h = r * TALL, floor = z + (step ? 0.75 : 0), top = floor + h, wide = r + step
   if (step) put('stone', b => {
     frustum(b, at, wide + 0.12, low, wide, floor - 0.16, n, shade(look.stone, 0.8)); frustum(b, at, wide + 0.1, floor - 0.16, wide + 0.1, floor, n, look.trim); disc(b, at, wide + 0.1, floor, n, shade(look.trim, 0.94))
@@ -60,4 +60,5 @@ export function drawLighthouse(put: Puts, f: Frame, r: number, z: number, low: n
     const a = 1.9 + i * 1.5, t = 0.3 + (i * 0.58) / windows, k = face(t), y = floor + h * t, g = new Frame(at, [f.dir[0] * Math.cos(a) - f.dir[1] * Math.sin(a), f.dir[1] * Math.cos(a) + f.dir[0] * Math.sin(a)]), w = Math.min(0.3, r * 0.1), high = Math.min(1.25, r * 0.42)
     put('trim', b => { g.box(b, k * 0.85, k + 0.07, -w - 0.12, w + 0.12, y - 0.12, y + high + 0.14, look.trim, true); g.box(b, k * 0.85, k + 0.1, -w, w, y, y + high, i % 2 ? DARK : mix(DARK, FLAME, 0.35), true) })
   }
+  return { at: [...at, (sill + eave) / 2], room }
 }
