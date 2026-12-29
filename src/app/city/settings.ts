@@ -9,7 +9,7 @@ import { Store } from '../ui/store.ts'
 
 /** What the settings have to know about the open city. */
 type City = Pick<CityInfo, 'citadel' | 'planned' | 'lanes' | 'watch' | 'radius' | 'sea' | 'wet' | 'flow' | 'squares' | 'grounds' | 'surfaces'>
-interface Shown {
+export interface Shown {
   options: StyleOptions
   preset: Preset
   graphics: Graphics

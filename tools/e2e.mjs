@@ -33,15 +33,15 @@ const addTool = async (page, kind) => {
 const keep = async (page, line) => { await page.click('#keep'); await page.click(line) }
 /** Unfolds the assistant in the bar of the page. */
 const openAi = async page => { if (await page.getAttribute('#ai', 'aria-expanded') !== 'true') await page.click('#ai') }
-/** Opens a tab of the panel of the city by its name. */
-const openPart = async (page, title) => {
-  const at = await page.locator(`.part[data-part="${title}"]`).evaluate(e => ({ page: [...document.querySelectorAll('#panel .page')].indexOf(e.closest('.page')), closed: e.closest('.page').hidden || !!e.closest('.closed') }))
+/** Opens a tab of the panel of the city, with all its settings. */
+const openPart = async (page, part) => {
+  const at = await page.locator(`.part[data-part="${part}"]`).evaluate(e => ({ page: [...document.querySelectorAll('#panel .page')].indexOf(e.closest('.page')), closed: e.closest('.page').hidden || !!e.closest('.closed') }))
   if (at.closed) await page.locator('#panel .rail button').nth(at.page).click()
-  const chip = page.locator('#panel .page').nth(at.page).locator('.chips button', { hasText: new RegExp(`^${title}$`) })
-  if (await chip.count()) await chip.click()
+  await page.click(`[data-tab="${part}"]`)
+  await page.evaluate(part => document.querySelectorAll(`[data-part="${part}"] details.more`).forEach(d => { d.open = true }), part)
 }
 /** Shows all tabs of the panel at once, below each other. */
-const openAll = page => page.evaluate(() => { document.querySelectorAll('#panel .page, #panel .part, #panel-body').forEach(e => { e.hidden = false }); document.querySelectorAll('#panel .thing-group').forEach(d => { d.open = true }); const f = document.createElement('style'); f.textContent = '#panel-body { overflow: auto; display: block !important } #panel .page { display: block !important } .page-body { overflow: visible !important }'; document.head.append(f) })
+const openAll = page => page.evaluate(() => { document.querySelectorAll('#panel .page, #panel .part, #panel-body').forEach(e => { e.hidden = false }); document.querySelectorAll('#panel .thing-group, #panel .more').forEach(d => { d.open = true }); const f = document.createElement('style'); f.textContent = '#panel-body { overflow: auto; display: block !important } #panel .page { display: block !important } .page-body { overflow: visible !important }'; document.head.append(f) })
 /** Opens the page of the brief that holds a field. */
 const openField = async (page, field) => {
   const id = await page.locator(field).evaluate(e => { const p = e.closest('.fields[hidden]'); return p ? [...document.querySelectorAll('#brief > .fields')].indexOf(p) : -1 })
@@ -154,7 +154,7 @@ await Promise.all([
       if (await input.evaluate(e => e.type === 'radio' && (e.checked || !!e.closest('fieldset').dataset.tried || !(e.closest('fieldset').dataset.tried = 'yes')))) continue
       const label = await input.evaluate(e => e.ariaLabel || e.closest('label').textContent), sent = await page.evaluate(() => JSON.stringify(window.engine.options))
       // Roads, snow and the night are drawn anew without a build; only the width of roads moves things.
-      const roads = await input.evaluate(e => e.closest('.part').dataset.part === 'Roads' && !e.closest('label')?.textContent.startsWith('Width') || e.closest('label')?.textContent.startsWith('Snow') || e.closest('.part').dataset.part === 'Night' || ['Weather', 'Water'].includes(e.closest('.part').dataset.part))
+      const roads = await input.evaluate(e => e.closest('.part').dataset.part === 'roads' && !e.closest('label')?.textContent.startsWith('Width') || e.closest('label')?.textContent.startsWith('Snow') || e.closest('.part').dataset.part === 'night' || ['weather', 'water'].includes(e.closest('.part').dataset.part))
       await (roads ? f => f() : rebuilt)(() => input.evaluate(e => {
         if (e.type === 'checkbox' || e.type === 'radio') return e.click()
         if (e.type === 'range') e.value = e.value === e.max ? e.min : e.max
@@ -170,12 +170,12 @@ await Promise.all([
     // White stone among the logs: the whole city first, then one church by its card.
     await rebuilt(() => page.click('.presets button:text-is("Wooden city")'))
     const temples = () => page.evaluate(() => [...window.engine.facts.values()].filter(f => f.temple).map(f => `${f.kind}:${f.style}`).sort().join()), logs = await temples()
-    await openPart(page, 'Castle and temples')
-    const style = page.locator('.part[data-part="Castle and temples"] label', { hasText: /^Temples/ }).locator('select')
+    await openPart(page, 'landmarks')
+    const style = page.locator('.part[data-part="landmarks"] label', { hasText: /^Temples/ }).locator('select')
     await rebuilt(() => style.selectOption('whitestone'))
     check('temples of a wooden city become white stone', !logs.includes('whitestone') && !(await temples()).includes('tented'), `${logs} -> ${await temples()}`)
     await rebuilt(() => style.selectOption('tented'))
-    await openPart(page, 'Trades')
+    await openPart(page, 'trades')
     await page.click('#kinds [data-kind=church]'); await page.waitForFunction(() => !window.scene.flight)
     await rebuilt(() => page.locator('#card label', { hasText: /^Temple style/ }).locator('select').selectOption('whitestone'))
     check('one church can be of white stone', (await temples()).split('whitestone').length === 2, await temples())
@@ -187,7 +187,7 @@ await Promise.all([
   scenario('editing', async ({ page, name, rebuilt }) => {
     const facts = () => page.evaluate(() => Object.fromEntries(window.engine.facts)), title = () => page.textContent('#card h2'), shown = () => page.isVisible('#card')
     const before = await facts()
-    await openPart(page, 'Trades')
+    await openPart(page, 'trades')
     await page.click('#kinds [data-kind=hospital]')
     await page.waitForFunction(() => !window.scene.flight)
     check('the list leads to a hospital', await title() === 'Hospital' && await shown())
@@ -256,7 +256,7 @@ await Promise.all([
     const row = text => page.locator('#panel-body label', { hasText: text }), glow = () => page.evaluate(() => { let n = 0; window.scene.city.traverse(o => { if (o.material?.name === 'glow') n += o.geometry.index.count }); return n })
     const state = () => page.evaluate(() => window.engine.options.fantasy), slider = row(/^Strength/).locator('input')
     check('an ordinary city has no magic', await glow() === 0 && (await state()).degree === 0)
-    await openPart(page, 'Fantasy')
+    await openPart(page, 'fantasy')
     await rebuilt(() => choose(page, '#fantasy-kind', 'arcane'))
     const some = await glow()
     check('choosing a character brings some magic', (await state()).degree === 0.5 && some > 0, `${some}`)
@@ -264,17 +264,17 @@ await Promise.all([
     const full = await glow()
     check('the slider brings more', full > some, `${some} -> ${full}`)
     await page.screenshot({ path: `${out}/fantasy.png` })
-    await openPart(page, 'Style')
+    await openPart(page, 'style')
     await rebuilt(() => page.click('.presets button:text-is("Dark gothic")'))
     check('a style keeps the fantasy', JSON.stringify(await state()) === '{"kind":"arcane","degree":1}' && await glow() > 0)
     check('the style button stays pressed', (await page.textContent('.presets [aria-pressed=true], .presets .on, .presets .active').catch(() => '')) === 'Dark gothic')
     const kinds = group => page.evaluate(async g => { const { THINGS } = await import('/src/core/things.ts'); return window.scene.things.all.filter(t => THINGS[t.kind].group === g).length }, group)
     check('a style and a tale bring their own things', await kinds('gothic') > 5 && await kinds('fable') > 5, `${await kinds('gothic')}, ${await kinds('fable')}`)
-    await openPart(page, 'Fantasy')
+    await openPart(page, 'fantasy')
     await rebuilt(() => slider.fill('0'))
     check('degree 0 removes it', await glow() === 0 && await kinds('fable') === 0)
     // One house, then its district.
-    await openPart(page, 'Trades')
+    await openPart(page, 'trades')
     await page.click('#kinds [data-kind=hospital]')
     await page.waitForFunction(() => !window.scene.flight)
     const facts = () => page.evaluate(() => Object.fromEntries(window.engine.facts)), before = await facts(), own = () => page.locator('#card .page:not([hidden]) label', { hasText: 'Fantasy strength' }).locator('input')
@@ -287,7 +287,7 @@ await Promise.all([
     await rebuilt(() => own().fill('0.9'))
     const many = await glow()
     check('a district can be magical', many > one, `${one} -> ${many}`)
-    await openPart(page, 'Fantasy')
+    await openPart(page, 'fantasy')
     await rebuilt(() => slider.fill('0.4'))
     const [file] = await Promise.all([page.waitForEvent('download'), keep(page, '#save')]), saved = await glow()
     await file.saveAs(`${out}/fantasy.json`)
@@ -297,8 +297,8 @@ await Promise.all([
     check('a project keeps the fantasy', await name() === 'Lowfair' && (await state()).degree === 0.4 && await glow() === saved, `${saved}`)
   }),
   scenario('roads', async ({ page }) => {
-    const group = page.locator('.part[data-part="Roads"]')
-    await openPart(page, 'Roads')
+    const group = page.locator('.part[data-part="roads"]')
+    await openPart(page, 'roads')
     const look = () => page.evaluate(() => { const g = window.scene.renderer.getContext(), s = window.scene; s.dirty = true; s.frame(performance.now()); const p = new Uint8Array(40 * 40 * 4); g.readPixels(g.drawingBufferWidth >> 1, g.drawingBufferHeight >> 1, 40, 40, g.RGBA, g.UNSIGNED_BYTE, p); return [0, 1, 2].map(c => p.reduce((v, x, i) => (i % 4 === c ? v + x / 1600 : v), 0)) })
     // Straight down at the main square.
     await page.evaluate(() => { const s = window.scene, t = s.controls.target.clone().set(8, 0, 6); s.lookFrom(t.clone().add({ x: 0, y: 22, z: 4 }), t, false); window.built = 0 })
@@ -353,7 +353,7 @@ await Promise.all([
     /** Screen point of a place on the map. */
     const screen = (x, y, z) => page.evaluate(([x, y, z]) => { const s = window.scene, v = s.controls.target.clone().set(x, z, -y).project(s.camera); return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight } }, [x, y, z])
     const before = await all()
-    await openPart(page, 'Objects')
+    await openPart(page, 'things')
     await page.locator('.thing-group summary', { hasText: 'Goods and carts' }).click()
     await page.click('.thing-kind button[aria-label^="Group of barrels"]')
     await still()
@@ -405,7 +405,7 @@ await Promise.all([
   scenario('land', async ({ page, name, rebuilt }) => {
     const row = text => page.locator('#panel-body label', { hasText: text }), ground = (x, y) => page.evaluate(([x, y]) => window.scene.ground(x, y), [x, y])
     const land = () => page.evaluate(() => { const { centre } = window.engine.info, s = window.scene; return { top: s.terrain.heights.reduce((m, z) => Math.max(m, z), 0), centre: s.ground(...centre), eye: s.camera.position.y - s.ground(s.camera.position.x, -s.camera.position.z) } })
-    await openPart(page, 'Terrain')
+    await openPart(page, 'land')
     check('a plain hides the mountain settings', !await row('Height difference').isVisible() && await row(/^Castle hill/).isVisible())
     const castle = await page.evaluate(() => { const f = [...window.engine.facts].find(([, f]) => f.kind === 'castle')[0]; return window.engine.info.plots[f].centre }), low = await ground(...castle)
     await rebuilt(() => row(/^Castle hill/).locator('input').fill('60'))
@@ -444,20 +444,20 @@ await Promise.all([
     await hour(23)
     const lit = await warmth()
     const slider = text => page.locator('#panel-body label', { hasText: text }).locator('input')
-    await openPart(page, 'Night')
+    await openPart(page, 'night')
     await page.evaluate('window.built = 0')
     await slider('Light of lamps and fires').fill('0')
     const out = await warmth()
     check('a lamp lights the ground at night', lamp && lit > out + 25, `${out.toFixed(0)} -> ${lit.toFixed(0)}`)
     check('the night changes without a rebuild', await page.evaluate('window.built') === 0)
     await slider('Light of lamps and fires').fill('1')
-    await openPart(page, 'Objects')
+    await openPart(page, 'things')
     await rebuilt(() => page.evaluate(() => { const o = structuredClone(window.engine.options); o.things.kinds.lamp = 0; window.engine.restyle(o) }))
     check('without the lamp its light is gone', await warmth() < out + 12)
     await rebuilt(() => page.evaluate(() => { const o = structuredClone(window.engine.options); o.things.kinds.lamp = 1; window.engine.restyle(o) }))
     await hour(12)
     const day = await warmth()
-    await openPart(page, 'Night')
+    await openPart(page, 'night')
     await slider('Light of lamps and fires').fill('2')
     check('lamps do nothing by day', Math.abs(await warmth() - day) < 2)
 
@@ -480,7 +480,7 @@ await Promise.all([
   scenario('walking', async ({ page }) => {
     const pose = () => page.evaluate(() => ({ at: window.walk.at, eye: window.scene.camera.position.y, ground: window.walk.at && window.scene.terrain.height(...window.walk.at), look: window.scene.camera.getWorldDirection(window.scene.camera.position.clone()).toArray() }))
     const gap = (a, b) => Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]), hold = async (key, ms) => { await page.keyboard.down(key); await page.waitForTimeout(ms); await page.keyboard.up(key); await page.waitForTimeout(250) }
-    await openPart(page, 'Trades')
+    await openPart(page, 'trades')
     await page.click('#kinds [data-kind=smithy]')
     await page.waitForFunction(() => !window.scene.flight)
     await page.click('#walk')
@@ -1257,7 +1257,7 @@ await Promise.all([
     const first = await houses()
     await page.reload(); await built()
     check('the address keeps it', await houses() === first)
-    await openPart(page, 'Terrain')
+    await openPart(page, 'land')
     check('the relief of a planned town is the plan\'s', await page.isVisible('.by-plan a') && await page.isVisible('#land-shape') && !await page.locator('.choice', { hasText: 'Terrain' }).isVisible())
     await rebuilt(() => choose(page, '#land-shape', 'foothill'))
     check('and mountains may stand behind it', await page.isVisible('#land-side') && await page.evaluate(() => window.scene.terrain.heights.reduce((m, z) => Math.max(m, z), 0)) > 100)
@@ -1294,7 +1294,7 @@ await Promise.all([
     await page.goto(`${base}?city=lowfair&graphics=simple`); await built()
     await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(300)
     check('the assistant waits folded in the bar', !await page.isVisible('.chat-line') && await page.locator('#bar #ai').isVisible())
-    check('on a phone the buttons fit the screen', await page.evaluate(() => [...document.querySelectorAll('#bar button, #bar a, #side button, #view-tools button')].every(e => { const r = e.getBoundingClientRect(); return !r.width || e.closest('.rail') || (r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight) })))
+    check('on a phone the buttons fit the screen', await page.evaluate(() => [...document.querySelectorAll('#bar button, #bar a, #side button, #view-tools button')].every(e => { const r = e.getBoundingClientRect(); return !r.width || e.closest('.rail, .page-body') || (r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight) })))
     await page.click('#ai')
     check('and the field for words has a line of its own', await page.evaluate(() => { const c = document.querySelector('.chat-line').getBoundingClientRect(), d = document.querySelector('#side').getBoundingClientRect(); return c.width > 340 && c.bottom <= d.top && document.querySelector('.chat-line textarea').clientHeight > 30 }))
     await page.keyboard.press('Escape')
@@ -1480,7 +1480,7 @@ await Promise.all([
     await page.click('#walk'); await page.waitForFunction(() => window.walk.active && !window.scene.table)
     await page.evaluate(() => document.exitPointerLock()); await page.click('#to-city'); await page.waitForFunction(() => !window.scene.flight)
     check('both pages have the same buttons in the same places', (await places()).every((p, i) => p.every((v, k) => Math.abs(v - plan[i][k]) < 3)), `${plan} / ${await places()}`)
-    await openPart(page, 'Trades'); await page.locator('#kinds button').first().click(); await page.waitForFunction(() => !window.scene.flight); await page.waitForSelector('#card:not([hidden])')
+    await openPart(page, 'trades'); await page.locator('#kinds button').first().click(); await page.waitForFunction(() => !window.scene.flight); await page.waitForSelector('#card:not([hidden])')
     check('settings at the left, the chosen thing and the zoom at the right', `${sides}` === 'left,right,right' && await side('#panel') === 'left' && await side('#card') === 'right' && await side('#view-tools') === 'right' && (await at('#card'))[3] <= (await at('#view-tools'))[1], `${sides}`)
     await page.click('#gear')
     check('language and graphics are under the gear', await page.isVisible('#gear-sheet #graphics') && await page.locator('#gear-sheet .tongue').isVisible() && await page.locator('#panel .tongue').count() === 0)
@@ -1503,7 +1503,7 @@ await Promise.all([
     await page.click('#to-city'); await city(); await still()
     check('views: the plan goes over to the city without loading the page', await same() && await name() === 'Variant 5' && page.url().includes('#plan='), page.url().slice(0, 120))
     // A look and a place of the camera that must outlive the way there and back.
-    await openPart(page, 'Style'); await page.click('#closer'); await page.click('#closer'); await page.waitForTimeout(100); await still()
+    await openPart(page, 'style'); await page.click('#closer'); await page.click('#closer'); await page.waitForTimeout(100); await still()
     const at = await eye(), tab = await page.locator('#panel h2').first().textContent()
     await page.evaluate(() => { window.info = window.engine.info })
     await page.click('#to-plan'); await ready()
@@ -1534,7 +1534,7 @@ await Promise.all([
     const asked = [], kind = () => page.evaluate(() => [...window.engine.facts.values()].filter(f => f.turret === 'star').length)
     let answer = false
     page.on('dialog', d => { asked.push(d.type()); return answer ? d.accept() : d.dismiss() })
-    await page.click('#to-city'); await city(); await openPart(page, 'Trades'); await page.locator('#kinds button').first().click(); await page.waitForSelector('#card:not([hidden])'); await still()
+    await page.click('#to-city'); await city(); await openPart(page, 'trades'); await page.locator('#kinds button').first().click(); await page.waitForSelector('#card:not([hidden])'); await still()
     await rebuilt(() => page.locator('#card label', { hasText: /^Turret on the roof/ }).locator('select').selectOption('star'))
     const mine = await kind(), title = await name()
     await page.click('#to-plan'); await ready(); await page.click('#to-city'); await city()
@@ -1548,11 +1548,39 @@ await Promise.all([
     await page.goBack(); await ready(); await page.click('#to-city'); await page.waitForFunction(old => window.built && document.querySelector('#city-name').textContent !== old, title, { timeout: 40000 })
     check('views: a yes opens the other city', await same() && await kind() === 0 && asked.length === 3, `${asked} ${await name()}`)
   }),
+  scenario('find', async ({ page, rebuilt, built }) => {
+    const plan = JSON.stringify({ site: 'ford', population: 1500, seed: 5, walls: 'land' }), hits = () => page.locator('#found .hit').count()
+    const find = async text => { await page.fill('#find', text); await page.waitForTimeout(100) }
+    check('find: a long part shows its main settings, the rest is folded', await page.evaluate(() => { const f = document.querySelector('[data-part=facades]'); return f.querySelectorAll(':scope > :not(details)').length === 5 && f.querySelectorAll('details.more > div > *').length > 8 }))
+    await page.locator('#panel .rail button').nth(1).click(); await page.click('[data-tab=facades]'); await page.click('[data-part=facades] .more summary')
+    check('find: “All settings” unfolds', await page.getByLabel('Bays over the street').isVisible())
+    await page.keyboard.press('/')
+    check('find: a slash leads to the search', await page.evaluate(() => document.activeElement.id) === 'find')
+    await find('snow')
+    const weather = page.locator('#found .hit', { hasText: 'Weather' }).locator('select')
+    check('find: a choice is found by what it offers', await weather.count() === 1, await page.textContent('#found'))
+    await weather.selectOption('snow')
+    await find('battlements')
+    check('find: a setting is changed right there', await page.locator('#found input[type=checkbox]').first().isVisible())
+    const box = page.locator('#found input[type=checkbox]').first(), was = await box.isChecked()
+    await rebuilt(() => box.click())
+    await page.locator('#found .found-in', { hasText: 'City walls' }).click()
+    check('find: the heading leads to the section, unfolded', await page.inputValue('#find') === '' && await page.locator('[data-part=ramparts] .more[open]').isVisible() && await page.getByLabel('Battlements', { exact: true }).first().isChecked() !== was && /1 changed/.test(await page.textContent('[data-part=ramparts] .more summary')), await page.textContent('[data-part=ramparts]'))
+    await find('tavern'); await page.locator('#found button', { hasText: 'Tavern' }).first().click(); await page.waitForSelector('#card:not([hidden])')
+    check('find: a building is found', /Tavern/.test(await page.textContent('#card h2')))
+    await find('sharp shadow'); const words = await hits(); await find('zzzz')
+    check('find: words in any order, and none is told', words >= 1 && await hits() === 0 && /Nothing found/.test(await page.textContent('#found')), `${words}`)
+    await page.press('#find', 'Escape')
+    check('find: Esc brings the sections back', await page.locator('#panel .page:not([hidden])').count() === 1)
+    await page.goto(`${base}?lang=ru&graphics=simple#plan=${encodeURIComponent(plan)}`); await built()
+    await find('крыша'); const cased = await hits(); await find('река')
+    check('find: endings of words do not matter, and the plan is offered', cased > 3 && await hits() + await page.locator('#found a').count() > 0, `${cased}`)
+  }),
   scenario('languages', async ({ page, built }) => {
     const plan = encodeURIComponent(JSON.stringify({ site: 'ford', population: 1500, seed: 5, walls: 'land' })), pages = [], faults = []
     // Words that stick out of what holds them, on every page of a strip of icons.
     const wide = () => page.evaluate(() => [...document.querySelectorAll('body *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && !e.closest('svg') && e.tagName !== 'OPTION' && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && (e.clientWidth && e.scrollWidth > e.clientWidth + 1 || r.right > innerWidth + 1) }).map(e => e.textContent.slice(0, 40)))
-    const through = async (rail, chips) => { const n = await page.locator(rail).count(); for (let i = 0; i < n; i++) { if (i) await page.locator(rail).nth(i).click(); const all = page.locator(chips), k = await all.count(); for (let j = 0; j < Math.max(k, 1); j++) { if (k) await all.nth(j).click(); faults.push(...await wide()) } } }
+    const through = async (rail, chips) => { const n = await page.locator(rail).count(); for (let i = 0; i < n; i++) { if (i) await page.locator(rail).nth(i).click(); const all = page.locator(chips), k = await all.count(); for (let j = 0; j < Math.max(k, 1); j++) { if (k) await all.nth(j).click(); await page.evaluate(() => document.querySelectorAll('details.more').forEach(d => { d.open = true })); faults.push(...await wide()) } } }
     for (const [lang, word] of Object.entries({ ru: 'Стиль', de: 'Stil', fr: 'Style', es: 'Estilo', 'pt-BR': 'Estilo', pl: 'Styl', 'zh-CN': '风格', ja: 'スタイル' })) {
       await page.goto(`${base}?lang=${lang}&graphics=simple#plan=${plan}`); await built()
       if (await page.evaluate(() => document.documentElement.lang) !== lang || await page.locator('#panel h2').first().textContent() !== word) faults.push(`3D in ${lang}`)
@@ -1577,7 +1605,7 @@ await Promise.all([
     const row = title => page.locator('#own .own-model', { hasText: title })
     try {
       await page.waitForFunction(() => document.querySelector('#own'))
-      await openPart(page, 'Own models')
+      await openPart(page, 'own')
       const mill = await make('windmill'), lantern = await make('lantern')
       check('models: made with a picture', !!mill.id && !!lantern.id && mill.picture?.length > 5000, mill.text)
       await row('Lamp').first().waitFor()
@@ -1609,7 +1637,7 @@ await Promise.all([
       check('models: a fresh city has none', await count(lantern.id) === 0 && await lamps() === before)
       await rebuilt(() => page.setInputFiles('#file', path))
       check('models: a file brings them back without the library', await count(lantern.id) === uses && await count(mill.id) === 1 && (await fact())?.id === mill.id && await name() === 'Lowfair')
-      await openPart(page, 'Own models')
+      await openPart(page, 'own')
       check('models: they can be kept from the file', await row('Windmill').locator('button', { hasText: 'To library' }).count() === 1)
       const back = page.locator('#own .thing-places button', { hasText: 'Bring back' })
       await rebuilt(() => back.first().click())
@@ -1770,7 +1798,7 @@ await Promise.all([
     await press('As on the map'); await press('Remove the wall'); check('walls: a wall goes', (await own())[key]?.gone === true && await page.isVisible('#handwork'))
     await page.keyboard.press('Escape'); await page.mouse.click(...await spot(w.m)); await press('Bring it back'); check('walls: a click on its place brings it back', !Object.keys(await own()).length, await text())
     await page.keyboard.press('Escape')
-    if (await page.locator('#panel-body').isHidden() || !await page.isVisible('#draw-wall')) { if (await page.locator('[data-stop=keep]').getAttribute('aria-expanded') !== 'true') await page.click('[data-stop=keep]'); await page.locator('.chips button', { hasText: 'Walls and towers' }).click() }
+    await openPart(page, 'ramparts')
     await page.click('#draw-wall')
     const box = page.viewportSize(), at = (x, y) => [box.width * x, box.height * y]
     for (const p of [at(0.36, 0.7), at(0.47, 0.84), at(0.62, 0.72)]) { await page.mouse.click(...p); await page.waitForTimeout(500) }

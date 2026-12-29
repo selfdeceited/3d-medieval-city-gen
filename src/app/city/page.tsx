@@ -17,7 +17,7 @@ import { CityContext, useCity, type City } from './host.ts'
 import { GraphicsPart, Panel, useSettingsPage } from './Panel.tsx'
 
 /** The keys and the mouse, for the hints and for the help. */
-const LOOKING = tr('Left button moves, right button turns, wheel zooms. Click a building or an object to open its settings'), WALKING = tr('WASD or arrows: walk, Shift: run, mouse: look, C: compass, P: photo mode. Esc frees the mouse, Esc again: exit')
+const LOOKING = tr('Left button moves, right button turns, wheel zooms. Click a building or an object to open its settings'), WALKING = tr('WASD or arrows: walk, Shift: run, mouse: look, C: compass, P: photo mode. Esc frees the mouse, Esc again: exit'), FINDING = tr('/: find a setting')
 
 /** The same bar as on the plan page. A clean picture goes without it. */
 function Top({ dialog }: { dialog: RefObject<HTMLDialogElement | null> }) {
@@ -35,7 +35,7 @@ function Top({ dialog }: { dialog: RefObject<HTMLDialogElement | null> }) {
           </> }}
         </Menu>
         <AiButton talk={talk} className="h-9" />
-        <Gear keys={[LOOKING, WALKING]}><section id="graphics" className="grid gap-3"><h2 className="font-semibold">{tr('Graphics')}</h2><GraphicsPart /></section></Gear>
+        <Gear keys={[LOOKING, FINDING, WALKING]}><section id="graphics" className="grid gap-3"><h2 className="font-semibold">{tr('Graphics')}</h2><GraphicsPart /></section></Gear>
       </Bar>
     </div>
   )

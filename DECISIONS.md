@@ -896,6 +896,15 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 703. **The plan still loads without three.js.** The 3D part is fetched once the plan has been left alone for 2.5 seconds, together with the map made ahead.
 704. **If a part of a renewed site is gone, the page loads as a whole** at the address that was asked for.
 
+**Settings that can be found**
+
+705. **Search shows the settings themselves**, not links to them. The heading leads to the section for those who want to learn the place.
+706. **Main settings are five or so in the long parts only** (floors and walls, roofs, windows and beams, city walls, roads). A part with up to seven settings shows them all: folding two lines helps nobody.
+707. **“All settings” tells how many folded settings differ from the style**, so that nothing changed is out of sight.
+708. **Sections are named by what stands in the city.** “Walls” of houses and “Walls and towers” of the town looked alike; they are “Floors and walls” and “City walls” now. “Facades” is “Windows and beams”, “Trades” is “Shops and workshops”, “Sky” is “Weather”. Objects have a section of their own, and fences moved from the fortress to the streets.
+709. **Word endings: the last two letters of a word of five or more letters may differ**, and exact matches stand first. That is enough for Russian and Polish without a dictionary for each language.
+710. **The plans page has no search.** Its sections hold up to six fields. When 3D finds nothing, it tells what is changed on the plan.
+
 ## Measurements of the base version
 
 Ashhill, 3780 buildings, 1920×1080, RTX 3050 Ti: 104 frames per second median, 36 in the worst 5%. A change of a setting is visible after 1.1-1.7 s, the longest interface pause is about 0.2 s. The frame rate on integrated graphics was not measured.

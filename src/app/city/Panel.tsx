@@ -1,20 +1,20 @@
 import { many, tr } from '../../core/lang.ts'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { countEdits } from '../../core/edits.ts'
-import { planHills } from '../../core/land.ts'
-import { CHOICES, landRange, PRESETS, type LandShape, type StyleOptions } from '../../core/options.ts'
-import { NO_STAIRS } from '../../core/stairs.ts'
+import { PRESETS, type StyleOptions } from '../../core/options.ts'
+import { readOption } from '../../core/restyle.ts'
 import { GROUP_TITLES, KINDS, type Kind, type KindGroup } from '../../core/trades.ts'
 import { drawn, LEVELS, levelOf, type Graphics } from '../graphics.ts'
 import { Button, ButtonLink, cx, Note } from '../ui/controls.tsx'
-import type { ICONS } from '../ui/icons.ts'
 import { Rail, useKept } from '../ui/Rail.tsx'
-import { factor, metres, percent, Row, share } from '../ui/rows.tsx'
-import { usePart } from '../ui/store.ts'
-import { GRAPHICS, GROUPS, PEN } from './controls.ts'
+import { Row } from '../ui/rows.tsx'
+import { usePart, useStore } from '../ui/store.ts'
+import { GRAPHICS, PEN } from './controls.ts'
+import { FindField, FoundList } from './Find.tsx'
 import { useCity } from './host.ts'
-import { Option, Options } from './Option.tsx'
+import { Options } from './Option.tsx'
 import { OwnPart } from './OwnPart.tsx'
+import { controlsOf, isMain, PAGES, type Page, type PartId } from './sections.ts'
 import { ThingsPart } from './Things.tsx'
 
 /** A small house in the colours and with the roof of a style. */
@@ -43,13 +43,31 @@ function StylePart() {
   )
 }
 
+/** The settings of a part: the main ones, and the rest folded below them. */
+const UNFOLDED = new Set<PartId>()
+function Settings({ of }: { of: PartId }) {
+  const { settings } = useCity(), now = useStore(settings.state), all = controlsOf(of, now), rare = all.filter(c => !isMain(of, c.path)), [open, setOpen] = useState(UNFOLDED.has(of))
+  const own = rare.filter(c => JSON.stringify(readOption(now.options, c.path)) !== JSON.stringify(readOption(now.preset.options, c.path))).length
+  return (
+    <>
+      <Options of={all.filter(c => isMain(of, c.path))} />
+      {rare.length > 0 && (
+        <details open={open} className="more order-last border-t border-line" onToggle={e => { const on = e.currentTarget.open; setOpen(on); if (on) UNFOLDED.add(of); else UNFOLDED.delete(of) }}>
+          <summary className="py-2.5 font-semibold">{tr('All settings')}<span className="float-right font-normal text-muted">{own ? <span className="text-accent">{tr('{0} changed', own)}</span> : tr('{0} more', rare.length)}</span></summary>
+          <div className="grid gap-3 pt-0.5 pb-1"><Options of={rare} /></div>
+        </details>
+      )}
+    </>
+  )
+}
+
 /** Trades with the list of all special buildings, which leads to them. */
 function TradesPart() {
   const { settings, act } = useCity(), kinds = usePart(settings.state, s => s.kinds)
   const groups = (['workshop', 'shop', 'civic', 'landmark'] as KindGroup[]).map(g => ({ g, list: (Object.keys(KINDS) as Kind[]).filter(k => KINDS[k].group === g && kinds.get(k)) })).filter(x => x.list.length)
   return (
     <>
-      <Options of={GROUPS['Trades']!} />
+      <Settings of="trades" />
       <div id="kinds" className="grid gap-3">
         <Note>{groups.length ? tr('Click to go to a building') : tr('The city has only dwellings')}</Note>
         {groups.map(({ g, list }) => (
@@ -64,58 +82,32 @@ function TradesPart() {
 }
 
 function WallsPart() {
-  const { settings, hand } = useCity(), { watch } = usePart(settings.state, s => s.city)
-  return (
-    <>
-      <Options of={GROUPS['Walls and towers']!} />
-      {watch.bridges && <Option c={{ kind: 'check', path: 'watch.bridges', label: tr('Drawbridges raised') }} />}
-      {watch.chains && <Option c={{ kind: 'check', path: 'watch.chains', label: tr('Harbour chain raised') }} />}
-      <Note>{tr('Click a wall in the city to move, change or remove it.')}</Note>
-      <Button id="draw-wall" onClick={() => hand.draw('wall')}>{tr('Draw a wall')}</Button>
-    </>
-  )
+  const { hand } = useCity()
+  return <><Settings of="ramparts" /><Note>{tr('Click a wall in the city to move, change or remove it.')}</Note><Button id="draw-wall" onClick={() => hand.draw('wall')}>{tr('Draw a wall')}</Button></>
 }
 
 function FencesPart() {
   const { hand } = useCity()
-  return <><Options of={GROUPS['Fences']!} /><Note>{tr('Click a fence in the city to move, change or remove it.')}</Note><Button id="draw-fence" onClick={() => hand.draw('fence')}>{tr('Draw a fence')}</Button></>
+  return <><Settings of="fences" /><Note>{tr('Click a fence in the city to move, change or remove it.')}</Note><Button id="draw-fence" onClick={() => hand.draw('fence')}>{tr('Draw a fence')}</Button></>
 }
 
-function RoadsPart() {
-  const { settings } = useCity(), { lanes, grounds, surfaces } = usePart(settings.state, s => s.city)
-  return <><Options of={GROUPS['Roads']!} />{(grounds || surfaces) && <Option c={{ kind: 'check', path: 'roads.drawn', label: tr('Roads and squares paved as on the map') }} />}<Note>{tr('Click a road, a street or a square in the city to pave it on its own.')}</Note>{lanes && <Option c={{ kind: 'slider', path: 'roads.stairs', label: tr('Stairs on lanes steeper than'), step: 0.02, show: v => (v >= NO_STAIRS ? tr('none') : percent(v)) }} />}</>
-}
+const RoadsPart = () => <><Settings of="roads" /><Note>{tr('Click a road, a street or a square in the city to pave it on its own.')}</Note></>
 
 function LandPart() {
-  const { settings, page, hand } = useCity(), { citadel, planned } = usePart(settings.state, s => s.city), shape = usePart(settings.state, s => s.options.land.shape), plan = usePart(page, s => s.plan)
-  const has = (...s: LandShape[]) => s.includes(shape)
+  const { settings, page, hand } = useCity(), { citadel, planned } = usePart(settings.state, s => s.city), plan = usePart(page, s => s.plan)
   return (
     <>
       {planned && <div className="by-plan grid justify-items-start gap-2.25"><Note>{tr('The hills, rivers and coast of this city come from its plan.')}</Note>{plan && <ButtonLink href={plan}>{tr('Change on the plan')}</ButtonLink>}</div>}
-      {/* The plan has drawn the hills of its town, so here only mountains around it are left to choose. A shape from an older file stays in sight. */}
-      {planned && !has('hill', 'mesa', 'slope') ? <Option c={{ kind: 'few', path: 'land.shape', label: tr('Mountains beyond the city'), items: [['plain', tr('None'), 'flat'], ['foothill', tr('On one side'), 'peak'], ['valley', tr('On two sides'), 'valley']] }} /> : <Option c={{ kind: 'choice', path: 'land.shape', label: tr('Terrain'), items: CHOICES.land }} />}
-      {!has('plain') && <Option c={{ kind: 'slider', path: 'land.height', label: tr('Height difference'), step: 5, show: metres, range: landRange(shape) }} />}
-      {has('slope', 'foothill') && <Option c={{ kind: 'side', path: 'land.side', label: tr('Which side is higher'), free: ['auto', tr('Auto'), tr('Chosen for you')] }} />}
-      {has('foothill', 'valley') && <Option c={share('land.snow', tr('Snow on the peaks'))} />}
-      {citadel && <><Option c={{ kind: 'slider', path: 'land.castle', label: tr('Castle hill'), step: 1, show: metres }} /><Option c={share('land.steep', tr('Steepness of the castle hill'))} /></>}
-      <Option c={planned ? { kind: 'slider', path: 'environment.relief', label: tr('Height of the plan’s hills'), step: 0.01, show: v => percent(planHills(v)) } : share('environment.relief', tr('Small hills'))} />
+      <Settings of="land" />
       {!citadel && <Note>{tr('This city has no citadel, so there is no castle hill either.')}</Note>}
       <Button id="mend-land" title={tr('Smooth, level, raise or lower the ground in one place')} onClick={() => hand.land()}>{tr('Shape the ground')}</Button>
     </>
   )
 }
 
-const signed = (v: number) => `${v > 0 ? '+' : ''}${metres(v)}`
 function WaterPart() {
-  const { settings } = useCity(), { sea, wet, flow } = usePart(settings.state, s => s.city)
-  return (
-    <>
-      {flow && <Option c={factor('water.flow', tr('Current speed'))} />}
-      {wet && <><Option c={factor('water.waves', tr('Waves'))} /><Option c={{ kind: 'slider', path: 'water.level', label: tr('Water level'), step: 0.05, show: signed }} /></>}
-      {sea && <Option c={{ kind: 'slider', path: 'water.tide', label: tr('Tidal range'), step: 0.05, show: v => metres(Math.round(v * 200) / 100) }} />}
-      <Note>{sea ? tr('High tide is at 4:00 and 16:00, low tide at 10:00 and 22:00.') : wet ? tr('Only cities by the sea have tides.') : tr('This city has neither a river nor a sea.')}</Note>
-    </>
-  )
+  const { settings } = useCity(), { sea, wet } = usePart(settings.state, s => s.city)
+  return <><Settings of="water" /><Note>{sea ? tr('High tide is at 4:00 and 16:00, low tide at 10:00 and 22:00.') : wet ? tr('Only cities by the sea have tides.') : tr('This city has neither a river nor a sea.')}</Note></>
 }
 
 export function GraphicsPart() {
@@ -131,28 +123,22 @@ export function GraphicsPart() {
   )
 }
 
-interface Page { id: string; name: string; icon: keyof typeof ICONS; parts: readonly (readonly [title: string, body: ReactNode, id?: string])[] }
-const plain = (group: string, title: string) => [title, <Options of={GROUPS[group]!} />] as const
-const PAGES: readonly Page[] = [
-  { id: 'style', name: tr('Style'), icon: 'style', parts: [[tr('Style'), <StylePart />], [tr('Fantasy'), <><Options of={GROUPS['Fantasy']!} /><Note>{tr('Goes over any style. Up to 30% mostly the colours change, up to 60% the houses and towers, and beyond that wonders appear. More fairy-tale objects turn up in the streets too.')}</Note></>]] },
-  { id: 'houses', name: tr('Houses'), icon: 'house', parts: [plain('Walls', tr('Walls')), plain('Roofs', tr('Roofs')), plain('Facades', tr('Facades')), [tr('Trades'), <TradesPart />]] },
-  { id: 'keep', name: tr('Fortress'), icon: 'keep', parts: [plain('Castle and temples', tr('Castle and temples')), [tr('Walls and towers'), <WallsPart />], [tr('Fences'), <FencesPart />]] },
-  { id: 'streets', name: tr('Streets'), icon: 'street', parts: [[tr('Roads'), <RoadsPart />], [tr('Objects'), <ThingsPart />], [tr('Own models'), <OwnPart />, 'own']] },
-  { id: 'nature', name: tr('Nature'), icon: 'tree', parts: [[tr('Terrain##section'), <LandPart />], [tr('Water'), <WaterPart />], plain('Greenery', tr('Greenery'))] },
-  { id: 'sky', name: tr('Sky'), icon: 'sky', parts: [plain('Weather', tr('Weather')), plain('Night', tr('Night'))] },
-]
+const BODIES: Partial<Record<PartId, ReactNode>> = {
+  style: <StylePart />, trades: <TradesPart />, ramparts: <WallsPart />, fences: <FencesPart />, roads: <RoadsPart />, things: <ThingsPart />, own: <OwnPart />, land: <LandPart />, water: <WaterPart />,
+  fantasy: <><Settings of="fantasy" /><Note>{tr('Goes over any style. Up to 30% mostly the colours change, up to 60% the houses and towers, and beyond that wonders appear. More fairy-tale objects turn up in the streets too.')}</Note></>,
+}
 
-/** The open tab of every page. It stays when the user comes back from the plan. */
-const TABS = new Map<string, number>()
+/** The open tab of every page. It stays when the user comes back from the plan or from a search. */
+const TABS = new Map<string, PartId>()
 /** A page with a tab for each of its parts. */
 function PageView({ page: { id: page, name, parts }, hidden }: { page: Page; hidden: boolean }) {
-  const [at, setAt] = useState(TABS.get(page) ?? 0), body = useRef<HTMLDivElement>(null)
+  const [at, setAt] = useState(TABS.get(page) ?? parts[0]![0]), body = useRef<HTMLDivElement>(null)
   return (
     <section hidden={hidden} className="page flex min-h-0 flex-1 flex-col gap-3">
       <h2 className="px-4 font-display text-xl/[1.2]">{name}</h2>
-      {parts.length > 1 && <div role="group" aria-label={name} className="chips flex flex-wrap gap-1.25 px-4">{parts.map(([title], i) => <Button key={title} look="chip" size="pill" aria-pressed={i === at} onClick={() => { setAt(i); TABS.set(page, i); body.current!.scrollTop = 0 }}>{title}</Button>)}</div>}
+      <div role="group" aria-label={name} className="chips flex flex-wrap gap-1.25 px-4">{parts.map(([id, title]) => <Button key={id} data-tab={id} look="chip" size="pill" aria-pressed={id === at} onClick={() => { setAt(id); TABS.set(page, id); body.current!.scrollTop = 0 }}>{title}</Button>)}</div>
       <div ref={body} className="page-body min-h-0 flex-1 overflow-y-auto px-4 pt-0.5 pb-4 [scrollbar-width:thin]">
-        {parts.map(([title, content, id], i) => <div key={title} id={id} data-part={title} hidden={i !== at} className="part grid grid-cols-[minmax(0,1fr)] gap-3">{content}</div>)}
+        {parts.map(([id]) => <div key={id} id={id === 'own' ? id : undefined} data-part={id} hidden={id !== at} className="part grid grid-cols-[minmax(0,1fr)] gap-3">{BODIES[id] ?? <Settings of={id} />}</div>)}
       </div>
     </section>
   )
@@ -172,12 +158,13 @@ export const useSettingsPage = () => useKept('panel', PAGES, innerWidth < 720 ? 
 
 /** The settings of the city, one page at a time, with a strip of icons before them, as on the plan. */
 export function Panel({ at, go, className }: { at: string | null; go: (id: string | null) => void; className?: string }) {
-  const { act } = useCity(), root = useRef<HTMLElement>(null)
+  const { act } = useCity(), root = useRef<HTMLElement>(null), [asked, find] = useState('')
+  const show = (part: PartId, rare: boolean) => { const page = PAGES.find(p => p.parts.some(([id]) => id === part))!; TABS.set(page.id, part); if (rare) UNFOLDED.add(part); find(''); go(page.id) }
   useEffect(() => { const size = new ResizeObserver(() => act.resized(root.current!.offsetWidth)); size.observe(root.current!); return () => size.disconnect() }, [act])
   return (
     <aside ref={root} id="panel" aria-label={tr('Look of the city')} className={cx('flex min-h-0 rounded-xl border border-line bg-ink/94 max-md:max-h-[46vh] max-md:w-full max-md:flex-col', at ? 'w-full' : 'closed', className)}>
-      <div id="panel-body" hidden={!at} className="flex min-h-0 min-w-0 flex-1 flex-col pt-3.5">{PAGES.map(p => <PageView key={p.id} page={p} hidden={p.id !== at} />)}<EditLine /></div>
-      <div className={cx('rail flex-none border-line [scrollbar-width:none] md:order-first md:overflow-y-auto', at && 'max-md:border-t md:border-r')}><Rail label={tr('Sections')} stops={PAGES} open={at} onOpen={go} /></div>
+      <div id="panel-body" hidden={!at} className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 pt-3.5"><FindField value={asked} onFind={find} />{asked.trim() ? <FoundList asked={asked} onOpen={show} /> : PAGES.map(p => <PageView key={p.id} page={p} hidden={p.id !== at} />)}<EditLine /></div>
+      <div className={cx('rail flex-none border-line [scrollbar-width:none] md:order-first md:overflow-y-auto', at && 'max-md:border-t md:border-r')}><Rail label={tr('Sections')} stops={PAGES} open={at} onOpen={id => { if (asked) { find(''); go(id ?? at) } else go(id) }} /></div>
     </aside>
   )
 }

@@ -40,7 +40,9 @@ The plans page and the 3D page have the same frame.
 - **AI** opens the assistant. A second click or Esc folds it;
 - **the flag and the gear**: language, graphics, mouse and keys, links.
 
-**At the left** are the settings by sections. A second click on a section hides them. **At the right** is the card of what you have chosen: a house, a street, a gate. **In the lower right corner** of the map is the zoom; in 3D the whole city, the names and the time of day are there too.
+**At the left** are the settings by sections. A second click on a section hides them. In 3D a section shows its main settings first; “All settings” unfolds the rest and tells how many of them you have changed. **At the right** is the card of what you have chosen: a house, a street, a gate. **In the lower right corner** of the map is the zoom; in 3D the whole city, the names and the time of day are there too.
+
+**To find a setting**, type a word into the field above the sections, or press `/` first. It looks through settings, their choices, styles, buildings of the city, objects and graphics. What it finds can be changed right there; the heading over it opens the section. Endings of words do not matter.
 
 ## Make a city
 
@@ -50,7 +52,7 @@ The plans page and the 3D page have the same frame.
 
 ## Open a map from Canvas of Kings
 
-This app has no connection with [Canvas of Kings](https://store.steampowered.com/app/2498570/Canvas_of_Kings/) or its developer; it only opens the maps you made there. Open the `.mommap` file with the “Choose file” button in the “New city” window, or drop it on the window. Every house, also those of quarters and roads, stands where it was drawn, with a roof of its kind: tiles, shingles, straw. Walls, palisades, gates, bridges, water, fields and trees are taken from the map too. A tower that you put on a house is a turret on its roof, with its own shape and size; one that stands apart is a tower of that shape. A closed wall is a solid part of the castle: a paved platform with battlements, on which houses, towers and catapults stand. Squares keep the surface you painted: cobbles have a soft edge with the roads over them, slabs lie in even rows, and wood is a deck of planks. Roads keep their drawing as well: dense paving with a clean edge, scattered cobbles, gravel, a cart road, a footpath or two ruts, each as wide as it was drawn. “Roads and squares paved as on the map” in the “Roads” section turns this off.
+This app has no connection with [Canvas of Kings](https://store.steampowered.com/app/2498570/Canvas_of_Kings/) or its developer; it only opens the maps you made there. Open the `.mommap` file with the “Choose file” button in the “New city” window, or drop it on the window. Every house, also those of quarters and roads, stands where it was drawn, with a roof of its kind: tiles, shingles, straw. Walls, palisades, gates, bridges, water, fields and trees are taken from the map too. A tower that you put on a house is a turret on its roof, with its own shape and size; one that stands apart is a tower of that shape. A closed wall is a solid part of the castle: a paved platform with battlements, on which houses, towers and catapults stand. Squares keep the surface you painted: cobbles have a soft edge with the roads over them, slabs lie in even rows, and wood is a deck of planks. Roads keep their drawing as well: dense paving with a clean edge, scattered cobbles, gravel, a cart road, a footpath or two ruts, each as wide as it was drawn. “Roads and squares paved as on the map” in the “Roads and squares” tab of “Streets” turns this off.
 
 Raised plots become terraces, with cliffs where the map has them, and stairs climb them. One unit of height is 3.2 metres; the relief slider in the land settings changes that for the whole city. Stalls, tents, goods, carts, boats, ships, wells, cattle, bushes and flags stand where they were drawn, garlands hang over the streets from wall to wall, and ruined houses are ruins. The program adds nothing of its own to squares, jetties, shores and fields of such a map. People, birds, furniture and other small things are left out.
 
@@ -217,9 +219,9 @@ Cogs, carracks and galleys stand at the jetties, the quay and in the roadstead. 
 
 ### Models and styles
 
-There are fifteen styles (half-timbered, southern coast, northern land, stone capital, desert city, white islands, brick port, dark gothic, wooden city, northern fjord, mountain city, Japanese city, Chinese city, Balkan city, Tuscan hills) and settings for houses, roofs, facades, the castle and temples, walls, trees and colours. The “Shuffle” button changes the houses but not the plan. Shops follow the style too: striped awnings, plain cloth over arches, sails on poles, wooden hoods or short curtains (“Houses”, “Trades”, “Shop fronts”). The colour of bare stone on houses and bridges is set apart from that of the town walls.
+There are fifteen styles (half-timbered, southern coast, northern land, stone capital, desert city, white islands, brick port, dark gothic, wooden city, northern fjord, mountain city, Japanese city, Chinese city, Balkan city, Tuscan hills) and settings for houses, roofs, facades, the castle and temples, walls, trees and colours. The “Shuffle” button changes the houses but not the plan. Shops follow the style too: striped awnings, plain cloth over arches, sails on poles, wooden hoods or short curtains (“Houses”, “Shops and workshops”, “Shop fronts”). The colour of bare stone on houses and bridges is set apart from that of the town walls.
 
-Styles also differ in the shape of the houses. Under “Roofs” you choose whether gables or eaves face the street, and how many flat-roofed houses have a yard inside or vaults. Under “Facades” there are stairs outside, living rooms over a cellar, galleries, bays over the street, family towers and the windows of the ground floor. Under “Walls” the towers can be round, square or narrowing upwards.
+Styles also differ in the shape of the houses. Under “Roofs” you choose whether gables or eaves face the street, and how many flat-roofed houses have a yard inside or vaults. Under “Windows and beams” there are stairs outside, living rooms over a cellar, galleries, bays over the street, family towers and the windows of the ground floor. Under “Walls” the towers can be round, square or narrowing upwards.
 
 Temples have a style of their own under “Castle and temples”. In the wooden city two of them fit well: “White stone with onion domes” turns every church into white stone, and “White-stone cathedral, tent-roofed churches” leaves the parish churches of logs. The castle and the walls stay of logs either way. The card of a church has “Temple style” for this one building.
 
@@ -260,7 +262,7 @@ Under the gear at the top right: simple, normal or high (trees with leaves and b
 
 ### Night
 
-Lamps, braziers and bonfires light the paving and walls around them; brightness and darkness are set in the “Night” section.
+Lamps, braziers and bonfires light the paving and walls around them; brightness and darkness are set in “Weather” → “Light at night”.
 
 ### “Paper” filter
 
@@ -294,7 +296,7 @@ A click on a city wall, a castle wall, a palisade or a fence takes it in hand. H
 
 Height, thickness, material, battlements (square, swallowtail, pointed, rounded or none) and roundness belong to this wall alone. A fence can be of planks, pickets, wattle, rails, a hedge, a low stone wall or iron railings. “As on the map” takes all changes of one wall back.
 
-“Draw a wall” in “Fortress” → “Walls and towers” and “Draw a fence” in “Fences” build new ones by clicks; a click on the first corner closes the ring. Gates appear where streets cross the wall, a river gets a water gate or a boom, and nothing is built in the water. Houses in the way of a wall go and come back with it; a fence itself stops at houses and streets.
+“Draw a wall” in “Fortress” → “City walls” and “Draw a fence” in “Streets” → “Fences” build new ones by clicks; a click on the first corner closes the ring. Gates appear where streets cross the wall, a river gets a water gate or a boom, and nothing is built in the water. Houses in the way of a wall go and come back with it; a fence itself stops at houses and streets.
 
 The same sections hold the settings of all walls and all fences at once. Solid blocks of a drawn castle only change their height, material and battlements, or go away.
 
