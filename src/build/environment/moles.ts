@@ -4,14 +4,14 @@ import { BED_LEVEL, WATER_LEVEL, type Ground } from '../../core/ground.ts'
 import { circle, mix, shade, type MeshSink, type Rgb, type V3 } from '../../core/mesh.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import { Rng } from '../../core/random.ts'
-import { disc, Frame, frustum, sweep } from './frame.ts'
+import { disc, Frame, frustum } from './frame.ts'
 import { shining } from './glow.ts'
-import { IRON, TIMBER, TIMBER_DARK, wallColours } from './palette.ts'
+import { drawLighthouse } from './lighthouse.ts'
+import { wallColours } from './palette.ts'
 
 /** Height of the top, a good step above the highest usual tide, and the steepest way down to the shore. */
 const TOP = WATER_LEVEL + 1.45, STEEP = 0.16
 const STEP = 3, KERB = 0.5, LIP = 0.22, BATTER = 0.7
-const FLAME: Rgb = [255, 176, 84]
 
 export interface Bank { pts: Pt[]; /** Height of the way at every point. */ deck: number[]; half: number; /** The round end with the beacon, or null when both ends are ashore. */ head: { at: Pt; r: number } | null }
 
@@ -76,21 +76,11 @@ export function buildMoles(city: City, ground: Ground, o: StyleOptions, sink: Me
   })
 }
 
-/** A small round tower with a fire behind glass; `back` is the way to the shore, where its door is. */
+/** A small lighthouse; `back` is the way to the shore, where its door is. */
 function beacon(at: Pt, back: Pt, z: number, r: number, o: StyleOptions, sink: MeshSink): void {
-  const c = wallColours(o), b = sink.get('masonry', 'base', at), trim = sink.get('masonry', 'detail', at), wood = sink.get('timber', 'detail', at), n = 12, h = r * 4.6, top = z + h, f = new Frame(at, back)
-  frustum(b, at, r + 0.25, z, r + 0.2, z + 0.7, n, c.base); disc(b, at, r + 0.2, z + 0.7, n, c.trim, 0, r * 0.9)
-  frustum(b, at, r, z + 0.7, r * 0.74, top, n, c.stone)
-  // The gallery and the lamp room.
-  frustum(b, at, r * 0.74, top, r * 1.12, top + 0.5, n, c.trim); disc(b, at, r * 1.12, top + 0.5, n, c.walk)
-  for (let i = 0; i < n; i++) { const p = circle(at, r * 1.04, n)[i]!, q = circle(at, r * 1.04, n)[(i + 1) % n]!; trim.box(p, [1, 0], 0.09, 0.09, top + 0.5, top + 1.3, IRON); trim.beam([...p, top + 1.28], [...q, top + 1.28], 0.07, 0.07, IRON) }
-  const lamp = top + 0.5, high = r * 0.95, wide = r * 0.52
-  frustum(b, at, wide + 0.08, lamp, wide + 0.08, lamp + 0.35, 8, c.trim)
-  shining(sink.get('glow', 'base', at), 0, 0, () => frustum(sink.get('glow', 'base', at), at, wide * 0.86, lamp + 0.35, wide * 0.86, lamp + 0.35 + high, 8, FLAME))
-  circle(at, wide, 8).forEach(p => b.box(p, [1, 0], 0.13, 0.13, lamp + 0.35, lamp + 0.35 + high, IRON))
-  const eave = lamp + 0.35 + high, roof = sink.get(c.cover, 'base', at)
-  sweep(roof, at, wide + 0.4, eave, eave + r * 1.05, 8, c.roof, c.curve); disc(b, at, wide + 0.4, eave, 8, TIMBER_DARK); frustum(b, at, 0.07, eave + r * 0.95, 0.05, eave + r * 1.05 + 0.9, 6, IRON)
-  // The door and a few slits up the stair.
-  f.box(trim, r * 0.84, r + 0.3, -0.72, 0.72, z, z + 2.3, c.trim); f.box(wood, r * 0.9, r + 0.36, -0.5, 0.5, z, z + 2.05, TIMBER)
-  for (let i = 0; i < 3; i++) { const a = 1.9 + i * 1.7, t = 0.42 + i * 0.17, k = r * (1 - 0.26 * t); new Frame(at, [Math.cos(a), Math.sin(a)]).box(trim, k * 0.85, k + 0.03, -0.12, 0.12, z + h * t, z + h * t + 0.9, [40, 38, 36]) }
+  const c = wallColours(o)
+  drawLighthouse((piece, draw) => {
+    const b = sink.get(piece === 'glow' ? 'glow' : piece === 'wood' ? 'timber' : piece === 'roof' ? c.cover : 'masonry', piece === 'trim' || piece === 'wood' ? 'detail' : 'base', at)
+    if (piece === 'glow') shining(b, 0, 0, () => draw(b)); else draw(b)
+  }, new Frame(at, back), r, z, z, { stone: c.stone, trim: c.trim, roof: c.roof, curve: c.curve })
 }

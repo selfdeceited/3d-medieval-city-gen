@@ -206,6 +206,9 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
     path(halvesOf(a, 0).map((l, i) => move([...l, ...[...halvesOf(a, a.deep)[i]!].reverse()].map(([u, v]) => a.lot.p(u, v)), true)).join(''), 'fill="#5a4a63" stroke="#26222b" stroke-width="1"')
     path(lines, 'fill="none" stroke="#8b7a94" stroke-width="1.2"')
     if (a.spine) path(move(a.spine.map(([u, v]) => a.lot.p(u, v))), 'fill="none" stroke="#5a4a63" stroke-width="4.4"')
+  } else if (formOf(h, h.wish) === 'lighthouse' && !h.model) {
+    const l = new Lot(h.ring), r = Math.min(l.D, l.W)
+    path(move(discOf(l.at, r * 0.82), true), `fill="#e0d3ac" stroke="#26222b" stroke-width="${f(thick * 0.25)}" class="hall lighthouse"`); path(move(discOf(l.at, r * 0.6), true), 'fill="#5a4a63" stroke="#26222b" stroke-width="1"'); path(move(discOf(l.at, r * 0.26), true), 'fill="#ffc45a"')
   } else if (formOf(h, h.wish) === 'dome' && !h.model) {
     const l = new Lot(h.ring), r = Math.min(l.D, l.W) - 0.6
     path(move(discOf(l.at, r), true), `fill="#5a4a63" stroke="#26222b" stroke-width="${f(thick * 0.25)}" class="hall dome"`)

@@ -3,23 +3,24 @@ import type { City, Gate, WallCircuit } from '../../core/city.ts'
 import { add, centroid, dist, dot, lerp, lineDistance, outward, pointInRing, scale, segmentDistance, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
 import type { Ground } from '../../core/ground.ts'
 import { shade, type MeshSink, type Rgb, type V3 } from '../../core/mesh.ts'
-import type { StyleOptions } from '../../core/options.ts'
+import type { Merlon, StyleOptions } from '../../core/options.ts'
 import { Rng } from '../../core/random.ts'
 import { lookAt, towerSize } from '../../core/site.ts'
 import { buildGate, gatePlan } from './gate.ts'
 import type { Floor } from './floors.ts'
 import { buildKeep, keepTop } from './keeps.ts'
 import { wallColours, type WallColours } from './palette.ts'
-import { buildTower, slit, type TowerSpec } from './tower.ts'
+import { buildTower, slit, tooth, type TowerSpec } from './tower.ts'
 import { buildWaterGate } from './waterGate.ts'
 
 /** What a circuit looks like. MFCG draws every wall as thick as a house, so the 3D wall is slimmer and centred on the same line. */
 export interface WallShape { thickness: number; height: number; towerRadius: number; towerHeight: number; gateRadius: number }
 
+/** `o` is the style of this very circuit, see `styleOf`. */
 export function wallShape(city: City, circuit: WallCircuit, o: StyleOptions): WallShape {
   const strong = circuit.role === 'citadel', height = o.walls.height * (strong ? 1.25 : 1)
   return {
-    thickness: circuit.width * (strong ? 0.56 : 0.46), height,
+    thickness: circuit.width * (strong ? 0.56 : 0.46) * o.walls.thickness, height,
     towerRadius: towerSize(city, circuit),
     towerHeight: Math.max(o.walls.towerHeight * (strong ? 1.25 : 1), height + 1.5),
     gateRadius: city.towerRadius * (strong ? 0.6 : 0.5),
@@ -38,7 +39,7 @@ function runsOf(circuit: WallCircuit, stops: (p: Pt) => boolean): Pt[][] {
       const before = stops(run[0]!) ? -1 : left.findIndex(s => same(s[1], run[0]!))
       if (before >= 0) { run.unshift(left.splice(before, 1)[0]![0]); more = true }
     }
-    out.push(straighter(run, 1.4))
+    out.push(straighter(run, circuit.bent ? 0.08 : 1.4))
   }
   return out
 }
@@ -51,11 +52,21 @@ function straighter(l: Pt[], by: number): Pt[] {
 /** Palisades of a drawn map stay palisades beside walls of stone. */
 const forWood = (o: StyleOptions): StyleOptions => (o.walls.material === 'palisade' ? o : { ...o, walls: { ...o.walls, material: 'palisade', height: o.walls.height * 0.62, towerHeight: o.walls.towerHeight * 0.68 } })
 
+/** The style of one wall: that of the city with what this one has of its own. */
+export function styleOf(c: WallCircuit, all: StyleOptions): StyleOptions {
+  const o = c.wood && !c.material ? forWood(all) : all
+  if (!c.tall && !c.thick && !c.material && !c.top) return o
+  const w = o.walls
+  return { ...o, walls: { ...w, height: w.height * (c.tall ?? 1), thickness: w.thickness * (c.thick ?? 1), material: c.material ?? w.material, battlements: c.top ? c.top !== 'none' : w.battlements, merlons: c.top && c.top !== 'none' ? c.top : w.merlons } }
+}
+/** Shape of the battlements, or false without any. */
+export const teethOf = (o: StyleOptions): Merlon | false => o.walls.battlements && o.walls.merlons
+
 /** Every tower of the walls but those of the gates. It stands above the walks that lead into it on any slope. */
 export function towerPlans(city: City, ground: Ground, all: StyleOptions): { circuit: WallCircuit; spec: TowerSpec; pitch: number }[] {
   const towers = city.circuits.flatMap(c => c.towers), walks: { at: Pt; z: number }[] = []
   for (const circuit of city.circuits) {
-    const o = circuit.wood ? forWood(all) : all, s = wallShape(city, circuit, o), half = s.thickness / 2
+    const o = styleOf(circuit, all), s = wallShape(city, circuit, o), half = s.thickness / 2
     if (circuit.solid) { const z = keepTop(city, ground, circuit, o); for (const at of towers) if (pointInRing(at, circuit.solid) || lineDistance(at, circuit.solid, true) < 3) walks.push({ at, z }); continue }
     if (o.walls.material === 'palisade') continue
     for (const [a, b] of circuit.spans) for (const p of [a, b]) if (dist(a, b) > 0.05 && towers.some(t => dist(t, p) < 1)) {
@@ -64,36 +75,33 @@ export function towerPlans(city: City, ground: Ground, all: StyleOptions): { cir
     }
   }
   return city.circuits.flatMap(circuit => {
-    const o = circuit.wood ? forWood(all) : all, wood = o.walls.material === 'logs' || o.walls.material === 'palisade', shape = wallShape(city, circuit, o), { crown } = circuit, four = crown === 'square' || crown === 'peak'
+    const o = styleOf(circuit, all), wood = o.walls.material === 'logs' || o.walls.material === 'palisade', shape = wallShape(city, circuit, o), { crown } = circuit, four = crown === 'square' || crown === 'peak'
     return circuit.towers.map(at => {
       const own = lookAt(circuit.looks, at), r = new Rng(o.seed, 31, at[0] * 10, at[1] * 10), radius = shape.towerRadius * r.range(0.94, 1.06) * (own?.size ?? 1), land = ground.height(...at), usual = land + shape.towerHeight * r.range(0.95, 1.08), least = Math.max(-Infinity, ...walks.filter(w => dist(w.at, at) < 1).map(w => w.z + 2.6))
       return { circuit, pitch: own?.pitch ?? o.walls.towerPitch, spec: {
         at, radius: four ? radius * 1.3 : radius, top: Math.max(land + (Math.max(usual, least) - land) * (own?.height ?? 1), least), roof: own?.roof ?? (crown === 'cone' || crown === 'peak' ? 'cone' : o.walls.towerRoof),
-        battlements: o.walls.battlements, sides: four ? 4 : towerSides(o), flare: wood ? 0.15 : 0.9, phase: circuit.turn === undefined ? r.next() : circuit.turn + Math.PI / 4, flag: r.chance(circuit.role === 'citadel' ? 0.8 : 0.3),
+        battlements: teethOf(o), sides: four ? 4 : towerSides(o), flare: wood ? 0.15 : 0.9, phase: circuit.turn === undefined ? r.next() : circuit.turn + Math.PI / 4, flag: r.chance(circuit.role === 'citadel' ? 0.8 : 0.3),
       } }
     })
   })
 }
 
 /** Platforms of the castle, and the tops of towers without a roof. */
-export const keepFloors = (city: City, ground: Ground, o: StyleOptions): Floor[] => city.circuits.flatMap(c => (c.solid ? [{ ring: c.solid, z: keepTop(city, ground, c, o) }] : []))
+export const keepFloors = (city: City, ground: Ground, o: StyleOptions): Floor[] => city.circuits.flatMap(c => (c.solid ? [{ ring: c.solid, z: keepTop(city, ground, c, styleOf(c, o)) }] : []))
 export const towerFloors = (city: City, ground: Ground, o: StyleOptions): Floor[] => towerPlans(city, ground, o).flatMap(({ spec: t }) => (t.roof === 'open' ? [{ at: t.at, r: t.radius, z: t.top }] : []))
 
 /** Battlements of a tower reach out past its body. */
 const HEAD = 0.75
 
 export function buildWalls(city: City, ground: Ground, o: StyleOptions, all: MeshSink): void {
-  if (city.circuits.some(c => c.wood) && o.walls.material !== 'palisade') {
-    buildWalls({ ...city, circuits: city.circuits.filter(c => !c.wood) }, ground, o, all)
-    buildWalls({ ...city, circuits: city.circuits.filter(c => c.wood) }, ground, forWood(o), all)
-    return
-  }
-  const { material } = o.walls, wood = material === 'logs' || material === 'palisade', sink = material === 'stone' ? all : all.swap('masonry', wood ? 'logs' : material)
-  const c = wallColours(o, armsOf(city)), towers = city.circuits.flatMap(k => k.towers.map(at => ({ at, r: wallShape(city, k, o).towerRadius })))
-  const gates = city.circuits.flatMap(k => k.gates.map(g => ({ g, r: wallShape(city, k, o).gateRadius }))), stops = (p: Pt) => towers.some(q => dist(q.at, p) < 1) || gates.some(({ g }) => g.jambs.some(j => dist(j, p) < 0.5))
+  // Walls of one city may differ in stuff and size, and still meet at a tower.
+  const arms = armsOf(city), dress = (own: StyleOptions) => { const { material } = own.walls, wood = material === 'logs' || material === 'palisade'; return { o: own, material, wood, teeth: teethOf(own), sink: material === 'stone' ? all : all.swap('masonry', wood ? 'logs' : material), c: wallColours(own, arms) } }
+  const usual = dress(o), dressed = city.circuits.map(k => { const own = styleOf(k, o); return own === o ? usual : dress(own) }), towers = city.circuits.flatMap((k, i) => k.towers.map(at => ({ at, r: wallShape(city, k, dressed[i]!.o).towerRadius })))
+  const gates = city.circuits.flatMap((k, i) => k.gates.map(g => ({ g, r: wallShape(city, k, dressed[i]!.o).gateRadius }))), stops = (p: Pt) => towers.some(q => dist(q.at, p) < 1) || gates.some(({ g }) => g.jambs.some(j => dist(j, p) < 0.5))
   const capped: Pt[] = []
-  for (const circuit of city.circuits) {
-    if (circuit.solid) { buildKeep(sink, ground, city, circuit, keepTop(city, ground, circuit, o), o.walls.battlements, c); continue }
+  for (const [i, circuit] of city.circuits.entries()) {
+    const { o, sink, c, material, wood, teeth } = dressed[i]!
+    if (circuit.solid) { buildKeep(sink, ground, city, circuit, keepTop(city, ground, circuit, o), teeth, c); continue }
     const shape = wallShape(city, circuit, o), wet = (p: Pt) => (circuit.waters ?? []).some(w => dist(w.a, p) < 0.5 || dist(w.b, p) < 0.5)
     // Ends run into the middle of a tower, so no seam shows.
     const end = (p: Pt): { p: Pt; hidden: number } => {
@@ -103,30 +111,31 @@ export function buildWalls(city: City, ground: Ground, o: StyleOptions, all: Mes
       const known = capped.some(q => dist(q, p) < 0.1), radius = shape.thickness * 0.72
       capped.push(p)
       // A wall that ends in the open is closed by a small turret.
-      if (!known) buildTower(sink, ground, { at: p, radius, top: ground.height(...p) + shape.height + 0.8, roof: 'open', battlements: o.walls.battlements, sides: 10, flare: 0.5, phase: 0, flag: false }, c)
+      if (!known) buildTower(sink, ground, { at: p, radius, top: ground.height(...p) + shape.height + 0.8, roof: 'open', battlements: teeth, sides: 10, flare: 0.5, phase: 0, flag: false }, c)
       return { p, hidden: radius + HEAD }
     }
     for (const w of circuit.waters ?? []) {
       const a = end(w.a), b = end(w.b)
-      buildWaterGate(sink, all, ground, { ...w, a: a.p, b: b.p }, [a.hidden, b.hidden], shape, o.walls.battlements, wood, c)
+      buildWaterGate(sink, all, ground, { ...w, a: a.p, b: b.p }, [a.hidden, b.hidden], shape, teeth, wood, c)
     }
     for (const run of runsOf(circuit, p => stops(p) || wet(p))) {
       // Ends that meet each other close a ring without towers.
       const ring = run.length > 3 && dist(run[0]!, run.at(-1)!) < 0.1, a = ring ? { p: run[0]!, hidden: 0 } : end(run[0]!), b = ring ? { p: run[0]!, hidden: 0 } : end(run.at(-1)!), path = [a.p, ...run.slice(1, -1), b.p]
       if (material === 'palisade') path.slice(1).forEach((q, i) => palisade(all, ground, path[i]!, q, i ? 0 : a.hidden, i < path.length - 2 ? 0 : b.hidden, shape, c))
-      else curtain(sink, ground, path, a.hidden, b.hidden, shape, o.walls.battlements, c, material === 'logs')
+      else curtain(sink, ground, path, a.hidden, b.hidden, shape, teeth, c, material === 'logs')
     }
   }
-  for (const { spec, pitch } of towerPlans(city, ground, o)) buildTower(sink, ground, spec, { ...c, pitch })
-  for (const circuit of city.circuits) {
+  for (const { circuit, spec, pitch } of towerPlans(city, ground, o)) { const d = dressed[city.circuits.indexOf(circuit)]!; buildTower(d.sink, ground, spec, { ...d.c, pitch }) }
+  for (const [i, circuit] of city.circuits.entries()) {
+    const { o, sink, c, material, teeth } = dressed[i]!
     const shape = wallShape(city, circuit, o)
     for (const g of circuit.gates) buildGate(sink, ground, g, shape, o, c, circuit.looks)
-    if (material !== 'palisade') for (const ring of circuit.bastions ?? []) bastion(sink, ground, ring, circuit, shape, o.walls.battlements, c)
+    if (material !== 'palisade') for (const ring of circuit.bastions ?? []) bastion(sink, ground, ring, circuit, shape, teeth, c)
   }
 }
 
 /** Earth behind the wall of a corner work, paved level with the walk, and a small round turret on its point. */
-function bastion(sink: MeshSink, ground: Ground, ring: Ring, circuit: WallCircuit, s: WallShape, battlements: boolean, c: WallColours): void {
+function bastion(sink: MeshSink, ground: Ground, ring: Ring, circuit: WallCircuit, s: WallShape, battlements: Merlon | false, c: WallColours): void {
   const pts = ring.flatMap((a, i) => { const b = ring[(i + 1) % ring.length]!, n = Math.max(1, Math.round(dist(a, b) / 8)); return Array.from({ length: n }, (_, k) => ({ p: lerp(a, b, k / n), to: lerp(a, b, (k + 1) / n) })) }), half = s.thickness / 2
   const gorge: Pt[] = []
   // The walk lies on the highest ground across the wall, and so does the floor behind it.
@@ -157,14 +166,16 @@ function gateEnd(g: Gate, r: number, side: 0 | 1): { p: Pt; hidden: number } {
 const STEP = 8, PIECE = 96
 
 /** A wall along a line with corners. */
-function curtain(sink: MeshSink, ground: Ground, path: readonly Pt[], hiddenA: number, hiddenB: number, s: WallShape, battlements: boolean, c: WallColours, roofed = false): void {
+function curtain(sink: MeshSink, ground: Ground, path: readonly Pt[], hiddenA: number, hiddenB: number, s: WallShape, battlements: Merlon | false, c: WallColours, roofed = false): void {
   const legs = path.slice(1).map((b, i) => ({ a: path[i]!, b, l: dist(path[i]!, b), out: outward(path[i]!, b) })).filter(l => l.l > 0.05), half = s.thickness / 2
   if (!legs.length) return
   const closed = dist(legs[0]!.a, legs.at(-1)!.b) < 0.1
   /** Nodes with the direction outwards. At a corner both sides are cut to the same edge. */
   const nodes: { p: Pt; out: Pt; s: number }[] = [], joint = (u: Pt, v: Pt): Pt => { const m = unit(add(u, v)); return scale(m, 1 / Math.max(0.55, dot(m, u))) }
+  const turns: number[] = []
   let l = 0
   legs.forEach((g, i) => {
+    if (i && dot(legs[i - 1]!.out, g.out) < 0.92) turns.push(l)
     const n = Math.max(1, Math.ceil(g.l / STEP)), before = legs[i - 1] ?? (closed ? legs.at(-1)! : null)
     for (let k = 0; k < n; k++) nodes.push({ p: lerp(g.a, g.b, k / n), out: k || !before ? g.out : joint(before.out, g.out), s: l + (g.l * k) / n })
     l += g.l
@@ -211,9 +222,9 @@ function curtain(sink: MeshSink, ground: Ground, path: readonly Pt[], hiddenA: n
     const level = (x: number) => { const [i, t] = find(x); return high[i]! + (high[i + 1]! - high[i]!) * t + s.height - 0.15 }
     for (let i = 0; i < count; i++) {
       const x = from + ((i + 0.5) * room) / count, x0 = x - 0.78, x1 = x + 0.78, top = level(x) + 0.95
-      // No block bends around a corner.
-      if (find(x0)[0] !== find(x1)[0] && legs.length > 1 && nodes.some((q, k) => k > 0 && k < n && q.s > x0 && q.s < x1 && legs.some(g => g.a === q.p))) continue
-      sink.get('masonry', 'base', home(x)).prism([place(x0, inner), place(x0, lip), place(x1, lip), place(x1, inner)], Math.min(level(x0), level(x1)) - 0.05, top, c.stone)
+      // No block bends around a corner; in a gentle curve it takes the short way.
+      if (find(x0)[0] !== find(x1)[0] && turns.some(s => s > x0 && s < x1)) continue
+      tooth(sink.get('masonry', 'base', home(x)), [place(x0, inner), place(x0, lip), place(x1, lip), place(x1, inner)], Math.min(level(x0), level(x1)) - 0.05, top, c.stone, battlements)
     }
   }
   const leg = legs.reduce((a, b) => (b.l > a.l ? b : a)), start = leg === legs[0] ? hiddenA + 5 : 3

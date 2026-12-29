@@ -39,6 +39,10 @@ The files `public/samples/*.json` and `tests/fixtures/*.json` were created in [M
 
 The generator's code is not used here. From the prototype [TownGeneratorOS](https://github.com/watabou/TownGeneratorOS) (GPL-3.0) only the ideas were taken, described in our own words. The project is not affiliated with watabou.
 
+## Canvas of Kings
+
+The app can open `.mommap` files that its user saved in [Canvas of Kings](https://store.steampowered.com/app/2498570/Canvas_of_Kings/). This project is independent: it is not affiliated with, sponsored or endorsed by Canvas of Kings, its developer or its publisher. No code, pictures, sounds or maps of that program are part of this repository or of the site; how the file is laid out was learned from maps drawn by the author of this project. The name “Canvas of Kings” belongs to its owner and stands here only to say which files open. Everybody opens their own maps and answers for the right to use them.
+
 ## Maps of real cities
 
 The left parts of the pictures `docs/generator/images/town-*.jpg` are drawn from external data:

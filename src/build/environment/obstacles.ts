@@ -1,3 +1,4 @@
+import { fencesOf } from '../../core/walling.ts'
 import { groundsOf, type City } from '../../core/city.ts'
 import { campIn, listsBox, roundOf, tourneyIn } from '../../core/grounds.ts'
 import { bounds, closer, dist, inWater, pointInRing, segmentDistance, SegmentIndex, type Pt, type Ring } from '../../core/geom.ts'
@@ -61,7 +62,7 @@ export class Obstacles {
     for (const b of [...city.bridges.map(b => ({ pts: b.path, width: b.width })), ...city.planks]) line(b.pts, b.width / 2 + 0.6)
     for (const l of city.given?.lanes ?? city.own ?? []) line(l.pts, l.width / 2 - 0.4)
     for (const l of city.given?.trails ?? []) line(l.pts, l.width / 2)
-    for (const f of city.given?.fences ?? []) line(f.pts, 0.2)
+    for (const f of fencesOf(city)) line(f.pts, 0.2)
     // The foot of a causeway is wider than its road.
     for (const d of city.given?.dykes ?? []) line(d.pts, d.width / 2 + 1.6)
     for (const m of city.given?.moles ?? []) line(m.pts, m.width / 2 + 3)

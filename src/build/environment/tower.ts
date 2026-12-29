@@ -1,9 +1,9 @@
 import type { Arms } from '../../core/arms.ts'
 import { waving } from './flag.ts'
-import { add, scale, type Pt } from '../../core/geom.ts'
+import { add, lerp, scale, type Pt } from '../../core/geom.ts'
 import type { Ground } from '../../core/ground.ts'
-import { circle, shade, type MeshBuffer, type MeshSink, type Rgb } from '../../core/mesh.ts'
-import type { TowerRoof } from '../../core/options.ts'
+import { circle, shade, type MeshBuffer, type MeshSink, type Rgb, type V3 } from '../../core/mesh.ts'
+import type { Merlon, TowerRoof } from '../../core/options.ts'
 import { disc, frustum, sweep, vault } from './frame.ts'
 import { crystal } from './glow.ts'
 import { CLOTHS, IRON, VOID, type WallColours } from './palette.ts'
@@ -14,7 +14,7 @@ export interface TowerSpec {
   /** Height of the fighting platform. */
   top: number
   roof: TowerRoof
-  battlements: boolean
+  battlements: Merlon | false
   sides: number
   /** Extra radius of the sloped foot. */
   flare: number
@@ -45,7 +45,7 @@ export function buildTower(sink: MeshSink, ground: Ground, t: TowerSpec, c: Wall
     disc(stone, at, head, top + PARAPET, sides, c.trim, phase, head - THICK)
     frustum(stone, at, head - THICK, top, head - THICK, top + PARAPET, sides, c.stone, phase, true)
     disc(stone, at, head - THICK, top, sides, c.walk, phase)
-    if (t.battlements) merlons(stone, at, head, top + PARAPET, sides, phase, c.stone)
+    if (t.battlements) merlons(stone, at, head, top + PARAPET, sides, phase, c.stone, t.battlements)
   } else frustum(stone, at, head, top - 0.2, head, eave, sides, c.stone, phase)
   if (t.roof === 'open') { if (t.flag) flag(sink, at, top, 5.5, phase, c.arms); return }
 
@@ -86,10 +86,26 @@ export function buildTower(sink: MeshSink, ground: Ground, t: TowerSpec, c: Wall
   else frustum(sink.get('metal', 'detail', at), at, 0.12, eave + h - 0.4, 0, eave + h + 1.1, 5, IRON)
 }
 
+/** Outlines of a block: the way along the wall from 0 to 1, and the height against that of a square one. */
+const TEETH: Record<Exclude<Merlon, 'square'>, readonly Pt[]> = {
+  swallow: [[0, 1.4], [0.18, 1.3], [0.5, 0.72], [0.82, 1.3], [1, 1.4]], pointed: [[0, 0.72], [0.5, 1.5], [1, 0.72]], round: [[0, 0.62], [0.1, 0.92], [0.28, 1.14], [0.5, 1.22], [0.72, 1.14], [0.9, 0.92], [1, 0.62]],
+}
+/** One block of the battlements over a footprint that begins at its inner corner: inner, outer, outer, inner. */
+export function tooth(b: MeshBuffer, [i0, o0, o1, i1]: readonly [Pt, Pt, Pt, Pt], z0: number, z1: number, c: Rgb, shape: Merlon): void {
+  if (shape === 'square') { b.prism([i0, o0, o1, i1], z0, z1, c); return }
+  const rows = TEETH[shape].map(([t, h]) => ({ in: [...lerp(i0, i1, t), z0 + (z1 - z0) * h] as V3, out: [...lerp(o0, o1, t), z0 + (z1 - z0) * h] as V3 })), last = rows.at(-1)!, first = rows[0]!
+  // In strips, for the outline of a swallowtail is hollow.
+  for (let k = 1; k < rows.length; k++) {
+    const p = rows[k - 1]!, q = rows[k]!, low = (v: V3): V3 => [v[0], v[1], z0]
+    b.polygon([low(p.out), low(q.out), q.out, p.out], c); b.polygon([low(q.in), low(p.in), p.in, q.in], c); b.polygon([p.out, q.out, q.in, p.in], shade(c, 1.05))
+  }
+  b.wall(i0, o0, z0, first.out[2], c); b.wall(o1, i1, z0, last.out[2], c)
+}
+
 /** Block stones on every other facet of the parapet. */
-function merlons(b: MeshBuffer, at: Pt, r: number, z: number, sides: number, phase: number, c: Rgb): void {
+function merlons(b: MeshBuffer, at: Pt, r: number, z: number, sides: number, phase: number, c: Rgb, shape: Merlon): void {
   const outer = circle(at, r, sides, phase), inner = circle(at, r - THICK, sides, phase)
-  for (let i = 0; i < sides; i += 2) b.prism([outer[i]!, outer[i + 1]!, inner[i + 1]!, inner[i]!], z - 0.02, z + MERLON, c)
+  for (let i = 0; i < sides; i += 2) tooth(b, [inner[i]!, outer[i]!, outer[i + 1]!, inner[i + 1]!], z - 0.02, z + MERLON, c, shape)
 }
 
 export interface Facet { p: Pt; n: Pt }

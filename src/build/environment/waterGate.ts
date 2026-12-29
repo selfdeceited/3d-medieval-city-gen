@@ -3,6 +3,8 @@ import { dist, lerp, outward, type Pt } from '../../core/geom.ts'
 import { BED_LEVEL, WATER_LEVEL, type Ground } from '../../core/ground.ts'
 import { shade, type MeshSink, type Rgb, type V3 } from '../../core/mesh.ts'
 import { Frame } from './frame.ts'
+import type { Merlon } from '../../core/options.ts'
+import { tooth } from './tower.ts'
 import { IRON, TIMBER, type WallColours } from './palette.ts'
 import type { WallShape } from './walls.ts'
 
@@ -10,7 +12,7 @@ import type { WallShape } from './walls.ts'
 const OPEN = 10, PIER = 2.4, ROUND = 10
 
 /** The wall steps over a river on arches with gratings, or a chain of floating logs closes the river between two towers. */
-export function buildWaterGate(sink: MeshSink, all: MeshSink, ground: Ground, g: WaterGate, hidden: readonly [number, number], s: WallShape, battlements: boolean, wood: boolean, c: WallColours): void {
+export function buildWaterGate(sink: MeshSink, all: MeshSink, ground: Ground, g: WaterGate, hidden: readonly [number, number], s: WallShape, battlements: Merlon | false, wood: boolean, c: WallColours): void {
   if (!g.arches) { boom(all, ground, g, hidden); return }
   const { a, b, width } = g, long = dist(a, b), f = new Frame(lerp(a, b, 0.5), outward(a, b)), half = s.thickness / 2, side = Math.sign((b[0] - a[0]) * -f.dir[1] + (b[1] - a[1]) * f.dir[0]) || 1
   const at = f.at, stone = sink.get('masonry', 'base', at), trim = sink.get('masonry', 'detail', at), iron = all.get('metal', 'detail', at)
@@ -44,7 +46,7 @@ export function buildWaterGate(sink: MeshSink, all: MeshSink, ground: Ground, g:
   for (let i = 0; i + 1 < rows.length; i++) { const [x0, z0, colour] = rows[i]!, [x1, z1] = rows[i + 1]!; f.poly(stone, [[x0, -e, walk(-e) + z0], [x0, e, walk(e) + z0], [x1, e, walk(e) + z1], [x1, -e, walk(-e) + z1]], colour) }
   if (battlements) {
     const [ha, hb] = side > 0 ? hidden : [hidden[1], hidden[0]], from = -e + ha + 0.2, room = long - ha - hb - 0.4, count = Math.floor(room / 2.7)
-    for (let i = 0; i < count; i++) { const y = from + ((i + 0.5) * room) / count; f.box(stone, inner, lip, y - 0.78, y + 0.78, walk(y) + 0.85, walk(y) + 1.9, c.stone) }
+    for (let i = 0; i < count; i++) { const y = from + ((i + 0.5) * room) / count; tooth(stone, [f.pt(inner, y - 0.78), f.pt(lip, y - 0.78), f.pt(lip, y + 0.78), f.pt(inner, y + 0.78)], walk(y) + 0.85, walk(y) + 1.9, c.stone, battlements) }
   }
 }
 

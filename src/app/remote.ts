@@ -3,9 +3,10 @@ import { centroid, pointInRing, type Pt } from '../core/geom.ts'
 import { describeMarks, whatIsAt, type Under } from '../core/marks.ts'
 import { CHOICES, PRESETS } from '../core/options.ts'
 import type { EditorAnswer, EditorAsk, Spot } from '../core/remote.ts'
-import { optionTable, restyle, RestyleError, withPreset, type Look, type Restyle, type Scope } from '../core/restyle.ts'
+import { optionTable, restyle, wallTitle, RestyleError, withPreset, type Look, type Restyle, type Scope } from '../core/restyle.ts'
 import { squareLooks } from '../core/paving.ts'
 import { standing } from '../core/relay.ts'
+import { allUnits, lengthOf, type Unit } from '../core/walling.ts'
 import { houseOf, ownKind, thing, type Thing } from '../core/things.ts'
 import { KINDS, type Kind } from '../core/trades.ts'
 import { WARD_TITLES } from '../core/wards.ts'
@@ -58,7 +59,7 @@ export class Remote {
       const { engine } = this.host
       if (!engine.info) throw new Refusal('No city is open yet.')
       await engine.idle()
-      if (ask.do === 'state') return { text: this.state(ask.options) }
+      if (ask.do === 'state') return { text: this.state(ask.options, ask.walls, ask.near && [ask.near[0], ask.near[1]]) }
       if (ask.do === 'find') return { text: this.find(ask) }
       if (ask.do === 'change') return await this.change(ask)
       if (ask.do === 'undo') return await this.undo()
@@ -120,7 +121,16 @@ export class Remote {
     return `#${id}  ${KINDS[f.kind].title.toLowerCase()} (${f.kind}), floors ${f.floors}, walls ${word(CHOICES.walls, f.walls)}, roof ${word(CHOICES.roof, f.roof)} ${word(CHOICES.cover, f.cover)}, district ${p.district}, ${round(p.centre)}${edits.houses[id] ? ', edited' : ''}${edits.site?.moved[id] ? ', moved' : ''}`
   }
 
-  private state(options: boolean): string {
+  /** All walls and the nearest fences, as the user has made them. */
+  private walls(near?: Pt): string[] {
+    const { info, edits } = this.host.engine, w = info!.land.barriers, t = this.host.scene.controls.target, p: Pt = near ?? [t.x, -t.z], was = edits.site?.walls
+    if (!w) return []
+    const tell = (u: Unit) => { const { line: _l, closed: _c, towers: _t, sort: _s, ...e } = was?.[u.key] ?? {}; return `  ${u.key}  ${wallTitle(u).slice(0, -u.key.length - 1)}${u.kind ? ` (${u.kind})` : ''}, ${Math.round(lengthOf(u))} m${u.closed ? ', closed' : ''}${u.sort === 'wall' && !u.solid ? `, towers at ${u.towers.join(' ') || 'none'}` : ''}${Object.keys(e).length ? `, changed ${JSON.stringify(e)}` : was?.[u.key] ? ', moved' : ''}: ${u.line.map(round).join(' ')}` }
+    const all = allUnits(w, was), far = (u: Unit) => Math.min(...u.line.map(q => Math.hypot(q[0] - p[0], q[1] - p[1]))), fences = all.filter(u => u.sort === 'fence')
+    return ['Walls (key, kind, corners from 0):', ...all.filter(u => u.sort === 'wall').map(tell), `Fences ${fences.length}, the nearest to ${round(p)} and the changed ones:`, ...[...new Set([...[...fences].sort((a, b) => far(a) - far(b)).slice(0, 25), ...fences.filter(u => was?.[u.key]).slice(0, 60)])].map(tell)]
+  }
+
+  private state(options: boolean, walls = false, near?: Pt): string {
     const { engine, scene, hour, unsaved } = this.host, info = engine.info!, { edits } = engine, now = JSON.stringify(engine.options), kinds = new Map<Kind, number>(), homes = new Map<number, number>()
     for (const f of engine.facts.values()) kinds.set(f.kind, (kinds.get(f.kind) ?? 0) + 1)
     for (const p of info.plots) if (!p.gone) homes.set(p.district, (homes.get(p.district) ?? 0) + 1)
@@ -130,14 +140,14 @@ export class Remote {
       `Buildings: ${[...kinds].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`,
       'Districts (number, name, character, buildings):', ...info.districts.map((d, i) => `  ${i}  ${d.name}, ${WARD_TITLES[edits.districts[i]?.ward ?? d.ward].toLowerCase()}, ${homes.get(i) ?? 0}${edits.districts[i] ? `, edits ${JSON.stringify(edits.districts[i])}` : ''}`),
       ...(edits.streets ? [`Own streets: ${edits.streets.ways.map(w => `${round(w.line[0]!)}…${round(w.line.at(-1)!)}, ${w.width} m wide`).join('; ') || 'none'}. Razed houses: ${edits.streets.razed.join(', ') || 'none'}. Removed stairs: ${edits.streets.plain.length}.`] : []),
-      ...(edits.site ? [`Moved houses: ${Object.keys(edits.site.moved).join(', ') || 'none'}. Removed towers: ${edits.site.towers.map(round).join(', ') || 'none'}.${edits.site.looks?.length ? ` Changed towers: ${edits.site.looks.map(({ at, ...l }) => `${round(at)} ${JSON.stringify(l)}`).join('; ')}.` : ''} Ground edits: ${edits.site.land.map(p => `${p.how}${p.by ? ` ${p.by} m` : ''} at ${round(centroid(p.ring))}`).join('; ') || 'none'}.`] : []),
+      ...(edits.site ? [`Moved houses: ${Object.keys(edits.site.moved).join(', ') || 'none'}. Removed towers: ${edits.site.towers.map(round).join(', ') || 'none'}.${edits.site.looks?.length ? ` Changed towers: ${edits.site.looks.map(({ at, ...l }) => `${round(at)} ${JSON.stringify(l)}`).join('; ')}.` : ''} ${edits.site.walls ? ` Changed walls and fences: ${Object.entries(edits.site.walls).slice(0, 40).map(([k, e]) => `${k}${e.gone ? ' removed' : ''}`).join(', ')}.` : ''} Ground edits: ${edits.site.land.map(p => `${p.how}${p.by ? ` ${p.by} m` : ''} at ${round(centroid(p.ring))}`).join('; ') || 'none'}.`] : []),
       ...(edits.models ? [`Own models in the city: ${Object.values(edits.models).map(m => { const at = scene.things.all.filter(t => t.kind === ownKind(m.id)); return `${m.id} “${m.title}”, on houses ${Object.entries(edits.houses).filter(([, h]) => h.model === m.id).map(([k]) => `#${k}`).join(' ') || 'none'}, standing alone ${at.length}${at.length ? ` (${at.slice(0, 5).map(t => `${t.place} ${round([t.x, t.y])}`).join('; ')})` : ''}` }).join('. ')}.`] : []),
       ...(info.labels.length ? [`Names of the user: ${info.labels.map(l => `${l.of} “${l.name}” ${round(l.at)}`).join('; ')}`] : []),
       ...(info.squares ? [`Squares: ${squareLooks(engine.options, Math.min(info.squares, 60), info.grounds, edits.squares).map((l, i) => { const s = info.spots.find(o => o.key === `s${i}`); return `${i} ${info.labels.find(n => n.of === 'square' && s && pointInRing(n.at, s.ring))?.name ?? ''}${s ? ` ${round(centroid(s.ring))}` : ''} ${l.paving} ${l.colour} blend ${l.blend}${l.roads ? ', roads over it' : ''}${edits.squares?.[i] ? ', changed by hand' : ''}` }).join('; ')}`] : []),
       ...(info.halls.length ? [`Great buildings (halls): ${info.halls.map((h, i) => `${i} ${h.name ? `“${h.name}” ` : ''}${edits.halls?.[i] ?? h.form} ${round(centroid(h.ring))}`).join('; ')}`] : []),
       ...(edits.swaps ? [`Replaced things: ${JSON.stringify(edits.swaps)}`] : []),
       `Edited houses: ${JSON.stringify(edits.houses).slice(0, 3000)}`, ...(places.length ? [`Places with changed things: ${places.slice(0, 60).join(', ')}`] : []),
-      ...(options ? ['Settings (path = value, limits):', ...optionTable(engine.options).map(o => `  ${o.path} = ${JSON.stringify(o.value)}  ${o.allowed}`)] : []),
+      ...(walls ? this.walls(near) : []), ...(options ? ['Settings (path = value, limits):', ...optionTable(engine.options).map(o => `  ${o.path} = ${JSON.stringify(o.value)}  ${o.allowed}`)] : []),
     ].join('\n')
   }
 

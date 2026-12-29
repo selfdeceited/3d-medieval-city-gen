@@ -2,10 +2,10 @@ import type { City, WallCircuit } from '../../core/city.ts'
 import { add, bounds, centroid, dist, lerp, lineDistance, outward, pointInRing, scale, segmentDistance, unit, type Pt } from '../../core/geom.ts'
 import type { Ground } from '../../core/ground.ts'
 import { type MeshSink, type V3 } from '../../core/mesh.ts'
-import type { StyleOptions } from '../../core/options.ts'
+import type { Merlon, StyleOptions } from '../../core/options.ts'
 import type { WallColours } from './palette.ts'
-import { slit } from './tower.ts'
-import { wallShape } from './walls.ts'
+import { slit, tooth } from './tower.ts'
+import { styleOf, wallShape } from './walls.ts'
 
 /** The walk of a wall lies this far under its height. */
 const WALK = 1.1
@@ -17,12 +17,12 @@ export function keepTop(city: City, ground: Ground, c: WallCircuit, o: StyleOpti
   const ring = c.solid!, b = bounds([ring]), z: number[] = ring.map(p => ground.height(...p)), n = 12
   for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) { const p: Pt = [b.minX + ((b.maxX - b.minX) * i) / n, b.minY + ((b.maxY - b.minY) * j) / n]; if (pointInRing(p, ring)) z.push(ground.height(...p)) }
   z.sort((a, b) => a - b)
-  const beside = city.circuits.filter(k => !k.solid && !k.wood && k.spans.some(s => [0, 0.5, 1].some(t => lineDistance(lerp(s[0], s[1], t), ring, true) < 3))).map(k => wallShape(city, k, o).height)
-  return z[Math.floor((z.length - 1) * 0.85)]! + (beside.length ? Math.max(...beside) : wallShape(city, c, o).height) - WALK
+  const beside = city.circuits.filter(k => !k.solid && !k.wood && k.spans.some(s => [0, 0.5, 1].some(t => lineDistance(lerp(s[0], s[1], t), ring, true) < 3))).map(k => wallShape(city, k, styleOf(k, o)).height)
+  return z[Math.floor((z.length - 1) * 0.85)]! + (beside.length ? Math.max(...beside) : wallShape(city, c, styleOf(c, o)).height) - WALK
 }
 
 /** A solid part of a castle: walls all around, filled up to the walk and paved, with battlements on the edge. */
-export function buildKeep(sink: MeshSink, ground: Ground, city: City, c: WallCircuit, z: number, battlements: boolean, look: WallColours): void {
+export function buildKeep(sink: MeshSink, ground: Ground, city: City, c: WallCircuit, z: number, battlements: Merlon | false, look: WallColours): void {
   const ring = c.solid!, others = city.circuits.filter(k => k !== c && !k.solid).flatMap(k => k.spans)
   sink.get('paving', 'base', centroid(ring)).polygon(ring.map(([x, y]): V3 => [x, y, z]), look.walk)
   const corner = (i: number): Pt => { const n = ring.length, u = outward(ring[(i + n - 1) % n]!, ring[i]!), v = outward(ring[i]!, ring[(i + 1) % n]!), m = unit(add(u, v)); return scale(m, 1 / Math.max(0.55, m[0] * u[0] + m[1] * u[1])) }
@@ -44,7 +44,7 @@ export function buildKeep(sink: MeshSink, ground: Ground, city: City, c: WallCir
       if (z - high > 4 && l > 7) slit(sink.get('masonry', 'detail', mid), { p: mid, n: out }, high + (z - high) * 0.55, look.trim)
       if (!battlements) continue
       const long = dist(p, q), blocks = Math.max(1, Math.floor(long / 2.7))
-      for (let j = 0; j < blocks; j++) { const w = (d: number, by: number) => add(lerp(p, q, Math.max(0, Math.min(1, (j + 0.5) / blocks + d / long))), scale(out, by)); m.prism([w(-0.78, lip - 0.55), w(-0.78, lip), w(0.78, lip), w(0.78, lip - 0.55)], sill - 0.05, sill + 0.95, look.stone) }
+      for (let j = 0; j < blocks; j++) { const w = (d: number, by: number) => add(lerp(p, q, Math.max(0, Math.min(1, (j + 0.5) / blocks + d / long))), scale(out, by)); tooth(m, [w(-0.78, lip - 0.55), w(-0.78, lip), w(0.78, lip), w(0.78, lip - 0.55)], sill - 0.05, sill + 0.95, look.stone, battlements) }
     }
   })
 }

@@ -1,3 +1,4 @@
+import { fenceLook, fencesOf } from '../core/walling.ts'
 import type { Building, City } from '../core/city.ts'
 import { add, bounds, dist, lerp, outward, scale, signedArea, sub, unit, type Pt, type Ring } from '../core/geom.ts'
 import type { Barriers, Door } from '../core/foundry.ts'
@@ -75,7 +76,7 @@ export function barriersOf(city: City, { ground, options, edits, kinds }: Built,
   return {
     solids: whole, doors,
     gates: [...gates, ...city.circuits.flatMap(c => c.gates).filter(g => near([g.pos], 12)).map(g => { const { frame: f, half } = gatePlan(g, 0); return [f.pt(0, half), f.pt(0, -half)] as const })],
-    fences: (city.given?.fences ?? []).map(f => f.pts).filter(l => near(l)),
+    fences: fencesOf(city).filter(f => fenceLook(f, options)).map(f => f.pts).filter(l => near(l)),
   }
 }
 

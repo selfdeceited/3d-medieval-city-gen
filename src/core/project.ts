@@ -1,3 +1,4 @@
+import { isUnitKey, MOST_NODES, MOST_OWN_WALLS, WALL_HEIGHT, WALL_THICK, type WallEdit, type Walling } from './walling.ts'
 import { tr } from './lang.ts'
 import type { DistrictEdit, Edits, HouseEdit } from './edits.ts'
 import { TURRET_SIZE } from './crowns.ts'
@@ -62,7 +63,7 @@ export function readProject(text: string): Project | null {
 }
 
 /** Options that are one of a list. */
-export const ENUMS: Record<string, readonly (readonly [string, string])[]> = { 'buildings.roofCover': CHOICES.cover, 'buildings.openings': CHOICES.openings, 'buildings.gables': CHOICES.gables, 'buildings.framing': CHOICES.framing, 'walls.material': CHOICES.rampart, 'landmarks.temple': CHOICES.temple, 'landmarks.masonry': CHOICES.masonry, 'landmarks.cathedral': CHOICES.cathedral, 'landmarks.castle': CHOICES.castle, 'environment.flora': CHOICES.flora, 'environment.goods': CHOICES.goods, 'fantasy.kind': CHOICES.flavour, 'walls.towerRoof': CHOICES.towerRoof, 'land.shape': CHOICES.land, 'land.side': CHOICES.side, 'weather.kind': CHOICES.weather, 'weather.from': CHOICES.wind, 'roads.main': CHOICES.paving, 'roads.street': CHOICES.paving, 'roads.square': CHOICES.paving, 'roads.country': CHOICES.paving }
+export const ENUMS: Record<string, readonly (readonly [string, string])[]> = { 'buildings.roofCover': CHOICES.cover, 'buildings.openings': CHOICES.openings, 'buildings.gables': CHOICES.gables, 'buildings.framing': CHOICES.framing, 'walls.material': CHOICES.rampart, 'walls.merlons': CHOICES.merlon, 'fences.kind': [['map', ''], ['none', ''], ...CHOICES.fence], 'landmarks.temple': CHOICES.temple, 'landmarks.masonry': CHOICES.masonry, 'landmarks.cathedral': CHOICES.cathedral, 'landmarks.castle': CHOICES.castle, 'environment.flora': CHOICES.flora, 'environment.goods': CHOICES.goods, 'fantasy.kind': CHOICES.flavour, 'walls.towerRoof': CHOICES.towerRoof, 'land.shape': CHOICES.land, 'land.side': CHOICES.side, 'weather.kind': CHOICES.weather, 'weather.from': CHOICES.wind, 'roads.main': CHOICES.paving, 'roads.street': CHOICES.paving, 'roads.square': CHOICES.paving, 'roads.country': CHOICES.paving }
 
 /** Follows the shape of the default options, so files from older versions get the new settings too. */
 export function cleanOptions(v: unknown): StyleOptions {
@@ -97,6 +98,27 @@ function cleanPlaces(v: unknown, models: Readonly<Record<string, Model>>): Recor
 const HOWS: readonly LandHow[] = ['smooth', 'level', 'raise', 'lower']
 const pointOf = (p: unknown): [number, number] | undefined => { const a = Array.isArray(p) ? number(p[0], -1e5, 1e5) : undefined, b = Array.isArray(p) ? number(p[1], -1e5, 1e5) : undefined; return a === undefined || b === undefined ? undefined : [a, b] }
 const pointsOf = (v: unknown, most: number): [number, number][] => (Array.isArray(v) ? v.slice(0, most).flatMap(p => { const q = pointOf(p); return q ? [q] : [] }) : [])
+const TOPS = [...CHOICES.merlon, ['none', '']] as const
+/** One change of a wall or a fence; what makes no sense is left out. */
+export function cleanWall(v: unknown): WallEdit {
+  if (!isObject(v)) return {}
+  const line = pointsOf(v.line, MOST_NODES), n = line.length, closed = v.closed === true && n > 2, numbers = (x: unknown, most: number) => (Array.isArray(x) ? [...new Set(x.filter((k): k is number => Number.isInteger(k) && k >= 0 && k < most))].sort((a, b) => a - b) : [])
+  const height = number(v.height, ...WALL_HEIGHT), thick = number(v.thick, ...WALL_THICK), round = number(v.round, 0, 1), material = among(CHOICES.rampart, v.material), top = among(TOPS, v.top), kind = among(CHOICES.fence, v.kind), towers = numbers(v.towers, n > 1 ? n : MOST_NODES), open = numbers(v.open, n > 1 ? (closed ? n : n - 1) : MOST_NODES)
+  return {
+    ...(n > 1 && (v.sort === 'wall' || v.sort === 'fence') ? { sort: v.sort } : {}), ...(v.gone === true ? { gone: true as const } : {}), ...(n > 1 ? { line, ...(closed ? { closed: true as const } : {}) } : {}), ...(Array.isArray(v.towers) ? { towers } : {}), ...(open.length ? { open } : {}),
+    ...(height ? { height } : {}), ...(thick ? { thick } : {}), ...(round === undefined ? {} : { round }), ...(material ? { material } : {}), ...(top ? { top } : {}), ...(kind ? { kind } : {}),
+  }
+}
+function cleanWalls(v: unknown): Walling {
+  const out: Walling = {}
+  let own = 0
+  if (isObject(v)) for (const [k, e] of Object.entries(v).slice(0, 20000)) {
+    if (!isUnitKey(k)) continue
+    const c = cleanWall(e)
+    if (k[0] === 'n' ? c.sort && c.line && !c.gone && own++ < MOST_OWN_WALLS : Object.keys(c).length) { const { sort, ...rest } = c; out[k] = k[0] === 'n' ? c : rest; void sort }
+  }
+  return out
+}
 function cleanSite(v: unknown): SiteEdits | undefined {
   if (!isObject(v)) return undefined
   const s = noSite()
@@ -115,6 +137,8 @@ function cleanSite(v: unknown): SiteEdits | undefined {
     return height ?? size ?? pitch ?? roof ? [{ at, ...(height ? { height } : {}), ...(size ? { size } : {}), ...(pitch ? { pitch } : {}), ...(roof ? { roof } : {}) }] : []
   })
   if (looks.length) s.looks = looks
+  const walls = cleanWalls(v.walls)
+  if (Object.keys(walls).length) s.walls = walls
   return siteCount(s) ? s : undefined
 }
 

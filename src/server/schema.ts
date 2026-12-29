@@ -9,6 +9,7 @@ import { THING_KINDS } from '../core/things.ts'
 import { GROUP_TITLES, KINDS } from '../core/trades.ts'
 import { WARDS } from '../core/wards.ts'
 import { WAY } from '../core/relay.ts'
+import { MOST_NODES, WALL_HEIGHT, WALL_THICK } from '../core/walling.ts'
 import { LIFT, PATCH, PITCH, TOWER_HEIGHT, TOWER_SIZE } from '../core/site.ts'
 import { AVENUE, BRIDGE, CALLED, CANAL, CENTRES, CORES, ENTRIES, EPOCHS, COURTS, FABRIC, FORT, HALL, HILL, ISLE, MOATS, MOLE, MOST, NUCLEI, OUTSKIRTS, PINNED, POPULATION, RELIEFS, RIVERS, SEAS, SIDES, SITES, SPANS, STREAM, STRENGTHS, VILLAGE, WALLS, YARDS } from '../plan/brief.ts'
 import { KINDS as PLACES } from '../plan/edit.ts'
@@ -25,7 +26,7 @@ export const point = z.tuple([z.number(), z.number()]).describe('Metres [east, n
 const colour = z.string().regex(/^#[0-9a-fA-F]{6}$/)
 
 /** The brief, without what a settled draft remembers about its land. */
-const hallSize = z.tuple([range(HALL), range(HALL)]).describe('Metres from front to back and from side to side; leave it out with a model'), hallTurn = range([-360, 360]).describe('Where the front looks, degrees from east to north; leave it out and it finds its front itself'), hallModel = z.string().regex(/^[a-z0-9-]{1,48}$/).describe('Number of an own building from list_models'), hallForm = told(HALL_FORMS, 'Ready look for a building without a model; left out, its name and size decide. Palaces look best from 50 × 60 to 90 × 110 m, great halls and town halls from 30 to 50 m, inns and manors from 16 to 30 m. An abbey is a whole monastery with church, cloister, garden and wall: 60 × 55 to 100 × 90 m, at least 46 m each way (smaller is only its church), and it may stand outside the town. A leper is a leper house with cabins around a green and a chapel, 36 × 38 m, away from the town at a road. An arena is rows of seats around sand: 40 × 40 to 190 × 230 m, at least 30 m each way; about twice as long as wide or more it is a race track (circus, hippodrome) with a wall along its middle; it may stand outside the town. A dome is a round temple under a great dome with seven towers, 40 × 40 to 120 × 120 m')
+const hallSize = z.tuple([range(HALL), range(HALL)]).describe('Metres from front to back and from side to side; leave it out with a model'), hallTurn = range([-360, 360]).describe('Where the front looks, degrees from east to north; leave it out and it finds its front itself'), hallModel = z.string().regex(/^[a-z0-9-]{1,48}$/).describe('Number of an own building from list_models'), hallForm = told(HALL_FORMS, 'Ready look for a building without a model; left out, its name and size decide. Palaces look best from 50 × 60 to 90 × 110 m, great halls and town halls from 30 to 50 m, inns and manors from 16 to 30 m. An abbey is a whole monastery with church, cloister, garden and wall: 60 × 55 to 100 × 90 m, at least 46 m each way (smaller is only its church), and it may stand outside the town. A leper is a leper house with cabins around a green and a chapel, 36 × 38 m, away from the town at a road. An arena is rows of seats around sand: 40 × 40 to 190 × 230 m, at least 30 m each way; about twice as long as wide or more it is a race track (circus, hippodrome) with a wall along its middle; it may stand outside the town. A dome is a round temple under a great dome with seven towers, 40 × 40 to 120 × 120 m. A lighthouse is a tall round tower, 16 × 16 m, by the sea or a river; it may stand outside the town and its fire burns at night')
 const hall = z.strictObject({ at: point, model: hallModel, form: hallForm, size: hallSize, turn: hallTurn, name: z.string().max(60) }).partial().required({ at: true })
 const arms = z.strictObject({ field: one(TINCTURES), second: one(TINCTURES).describe('Second colour of a divided shield'), division: told(DIVISIONS, 'How the shield is divided'), charge: told(CHARGES, 'The figure'), ink: one(TINCTURES).describe('Colour of the figure') }).partial()
 export const conditions = z.strictObject({
@@ -105,6 +106,13 @@ export const houseSet = z.strictObject({
 /** Every field may be left out, and null gives the value back to the level above. */
 const loose = <S extends z.ZodRawShape>(o: z.ZodObject<S>) => z.strictObject(Object.fromEntries(Object.entries(o.shape).map(([k, v]) => [k, (v as z.ZodType).nullable().optional()])))
 const thingKind = z.union([z.enum(THING_KINDS as [string, ...string[]]), z.string().regex(/^own:[a-z0-9-]+$/)]).describe('An ordinary kind, or own: and the number of an own model, such as own:windmill-k3f9')
+const wallKey = z.string().regex(/^(w\d{1,4}\.\d{1,4}|f\d{1,6}|n\d{1,4})$/).describe('Key from editor_state with walls, such as w0.0, f12 or n1'), corners = z.array(z.int().min(0).max(MOST_NODES)).max(MOST_NODES)
+const wallSet = z.strictObject({
+  line: z.array(point).min(2).max(MOST_NODES).nullable().describe('All corners in order; null gives the line of the map back. Gates follow the streets that cross it, houses in the way are removed'), closed: z.boolean().describe('With line: the last corner is joined to the first'),
+  towers: corners.nullable().describe('Numbers of the corners from 0 that carry a tower; [] is a wall without towers'), open: corners.nullable().describe('Numbers of the corners after which nothing stands up to the next one: a breach, a missing stretch'),
+  height: range(WALL_HEIGHT).nullable().describe('Against the usual height'), thick: range(WALL_THICK).nullable().describe('Thickness of a wall against the usual one'), material: one(CHOICES.rampart).nullable(), top: told([...CHOICES.merlon, ['none', 'no battlements']], 'Battlements of a wall').nullable(),
+  kind: told(CHOICES.fence, 'What a fence is made of').nullable(), round: share.nullable().describe('0 straight from corner to corner, 1 a smooth curve through all corners'),
+}).partial()
 export const lookChange = {
   preset: told(PRESETS.map(p => [p.id, p.title] as const), 'Style of the whole city').optional(),
   options: z.record(z.string(), z.unknown()).optional().describe('Settings of the whole city by path, for example {"weather.kind": "rain", "buildings.roofPitch": 52}. editor_state with options: true lists them all with limits'),
@@ -135,7 +143,10 @@ export const lookChange = {
     z.strictObject({ do: z.literal('raze_tower'), at: point.describe('On the tower or within 5 m') }).describe('Removes one tower of a wall or a gate; the wall stays whole'), z.strictObject({ do: z.literal('rebuild_tower'), at: point }),
     z.strictObject({ do: z.literal('tower'), at: point.describe('On the tower or within 5 m'), height: range(TOWER_HEIGHT).optional().describe('Against its usual height, 1 = as it was'), size: range(TOWER_SIZE).optional().describe('Its radius against the usual one; not for gate towers'), roof: one(CHOICES.towerRoof), pitch: range(PITCH).optional().describe('Steepness of the roof, 1 = usual') }).describe('Gives one tower of a wall or a gate a look of its own'),
     z.strictObject({ do: z.literal('usual_tower'), at: point }).describe('Takes that look back'),
-  ])).max(40).optional().describe('Moves houses, repairs the land, and removes or changes single towers of the open city'),
+    z.strictObject({ do: z.literal('wall'), key: wallKey, set: wallSet }).describe('Changes one wall or fence: its course, towers, height, material. For all of them use the options walls.* and fences.*'),
+    z.strictObject({ do: z.literal('build'), sort: z.enum(['wall', 'fence']), line: z.array(point).min(2).max(MOST_NODES), closed: z.boolean().optional(), set: wallSet.optional() }).describe('A new wall with towers at its corners, or a new fence'),
+    z.strictObject({ do: z.literal('raze_wall'), key: wallKey }), z.strictObject({ do: z.literal('rebuild_wall'), key: wallKey }), z.strictObject({ do: z.literal('usual_wall'), key: wallKey }).describe('As on the map again'),
+  ])).max(40).optional().describe('Moves houses, repairs the land, removes or changes single towers, and changes, builds or removes walls and fences of the open city'),
 }
 export const hour = z.number().min(0).max(24)
 /** The look that a town keeps. Districts and houses are left out: their numbers change with the plan. */

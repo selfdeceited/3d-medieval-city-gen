@@ -28,7 +28,7 @@ A web app that makes up medieval towns and shows them in 3D. Draw the plan, choo
 
 And also:
 
-- maps from watabou's [Medieval Fantasy City Generator](https://watabou.itch.io/medieval-fantasy-city-generator) open in 3D;
+- maps from watabou's [Medieval Fantasy City Generator](https://watabou.itch.io/medieval-fantasy-city-generator) and `.mommap` files from [Canvas of Kings](https://store.steampowered.com/app/2498570/Canvas_of_Kings/) open in 3D;
 - a model of the whole city in GLB for Blender and game engines;
 - Claude changes the city by your words, right on the page or through MCP;
 - nine languages: English, Русский, Deutsch, Français, Español, Português, Polski, 简体中文, 日本語.
@@ -91,4 +91,4 @@ For Vercel, import the repository at [vercel.com/new](https://vercel.com/new): `
 
 The code is under the [MIT license](LICENSE), © 2026 selfdeceited.
 
-The idea began with [watabou](https://watabou.itch.io) and their city generator. Its code (GPL-3.0) is not used here; its author lets everybody use the maps freely, also commercially. Libraries, those maps, and the OpenStreetMap and elevation data stay under the terms of their authors: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The idea began with [watabou](https://watabou.itch.io) and their city generator. Its code (GPL-3.0) is not used here; its author lets everybody use the maps freely, also commercially. The project is not affiliated with watabou, nor with Canvas of Kings or its developer; it only opens the maps that people made there. Libraries, those maps, and the OpenStreetMap and elevation data stay under the terms of their authors: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

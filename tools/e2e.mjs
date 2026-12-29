@@ -61,7 +61,7 @@ async function scenario(name, run) {
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } }), errors = []
   page.on('pageerror', e => errors.push(e.message))
   page.on('console', m => { if (m.type() === 'error' && !/status of 5\d\d/.test(m.text())) errors.push(`${m.text().slice(0, 300)} ${m.location().url.slice(0, 160)}`) })
-  // Three scenarios talk to the server, each to its own page.
+  // Some scenarios talk to the server, each to its own page.
   let tab = ''
   page.on('request', q => { tab = /\/api\/editor\?tab=([\w-]+)/.exec(q.url())?.[1] ?? tab })
   /** A command of the assistant for this page. */
@@ -70,7 +70,7 @@ async function scenario(name, run) {
     await c.connect(new StreamableHTTPClientTransport(new URL(`mcp?tab=${tab}`, base)))
     try { const r = await c.callTool({ name: tool, arguments: args }); return { bad: !!r.isError, text: r.content.filter(b => b.type === 'text').map(b => b.text).join('\n'), picture: r.content.find(b => b.type === 'image')?.data } } finally { await c.close() }
   }
-  if (!['assistant', 'chat', 'marks', 'models', 'site', 'sources'].includes(name)) await page.route('**/api/editor**', r => r.fulfill({ status: 204 }))
+  if (!['assistant', 'chat', 'marks', 'models', 'site', 'sources', 'walls'].includes(name)) await page.route('**/api/editor**', r => r.fulfill({ status: 204 }))
   const name$ = () => page.textContent('#city-name')
   const built = () => page.waitForFunction('window.built', null, { timeout: 40000 })
   /** Runs an action and waits until the scene has been rebuilt. */
@@ -1590,6 +1590,34 @@ await Promise.all([
     check('site: a click on its place brings it back', !await gone())
     await page.keyboard.press('Escape'); await page.mouse.click(...await spot(start, 6)); await rebuilt(() => page.keyboard.press('Delete'))
     check('site: the key Delete removes it too', await gone())
+  }),
+  scenario('walls', async ({ page, call, rebuilt }) => {
+    const own = () => page.evaluate(() => window.engine.edits.site?.walls ?? {}), text = () => page.textContent('#handwork p'), press = t => rebuilt(() => page.locator('#handwork button', { hasText: t }).first().click())
+    const w = await page.evaluate(() => { const { land, centre: c } = window.engine.info, s = land.barriers.circuits.filter(o => o.role === 'city' && !o.solid).flatMap(o => o.spans).filter(([a, b]) => Math.hypot(a[0] - b[0], a[1] - b[1]) > 14), [a, b] = s[Math.floor(s.length / 2)], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], d = [m[0] - c[0], m[1] - c[1]], l = Math.hypot(...d); return { m, d: d.map(v => v / l) } })
+    const view = () => page.evaluate(({ m, d }) => { const s = window.scene, z = s.ground(...m), V = (x, y, q) => s.controls.target.clone().set(x, q, -y); s.lookFrom(V(m[0] + d[0] * 120, m[1] + d[1] * 120, z + 90), V(m[0], m[1], z), false) }, w).then(() => page.waitForTimeout(500)), spot = (at, up = 0) => page.evaluate(([at, up]) => window.scene.project([at[0], at[1], window.scene.ground(...at) + up]), [at, up])
+    await view(); await page.mouse.click(...await spot(w.m, 5))
+    check('walls: a click takes a wall in hand', /^Wall/.test(await text()) && await page.isVisible('#wall-look') && await page.locator('.course .dot:visible, .course .tower:visible').count() > 1, await text())
+    const dot = (await page.evaluate(() => [...document.querySelectorAll('.course button:not(.plus):not([hidden])')].map(b => { const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] }).filter(([x, y]) => x > innerWidth * 0.2 && x < innerWidth * 0.68 && y > innerHeight * 0.33 && y < innerHeight * 0.8)))[0]
+    await rebuilt(async () => { await page.mouse.move(...dot); await page.mouse.down(); await page.mouse.move(dot[0] + 20, dot[1] + 90, { steps: 6 }); await page.mouse.up() })
+    const [key, moved] = Object.entries(await own())[0] ?? []
+    check('walls: a corner is pulled away', !!moved?.line && /Moved/.test(await text()), await text())
+    await page.screenshot({ path: `${out}/walls.png` })
+    await press('Remove this corner'); check('walls: a corner goes', (await own())[key].line.length === moved.line.length - 1, await text())
+    await press('Undo'); await press('Undo'); check('walls: undone', !Object.keys(await own()).length)
+    await page.mouse.click(...await spot(w.m, 5)); await press('Remove this stretch'); check('walls: a breach', (await own())[key]?.open?.length === 1, await text())
+    await rebuilt(() => page.locator('#wall-look input[type=range]').first().fill('1.6')); check('walls: a height of its own', (await own())[key].height === 1.6)
+    await press('As on the map'); await press('Remove the wall'); check('walls: a wall goes', (await own())[key]?.gone === true && await page.isVisible('#handwork'))
+    await page.keyboard.press('Escape'); await page.mouse.click(...await spot(w.m)); await press('Bring it back'); check('walls: a click on its place brings it back', !Object.keys(await own()).length, await text())
+    await page.keyboard.press('Escape')
+    if (await page.locator('#panel-body').isHidden() || !await page.isVisible('#draw-wall')) { if (await page.locator('[data-stop=keep]').getAttribute('aria-expanded') !== 'true') await page.click('[data-stop=keep]'); await page.locator('.chips button', { hasText: 'Walls and towers' }).click() }
+    await page.click('#draw-wall')
+    const box = page.viewportSize(), at = (x, y) => [box.width * x, box.height * y]
+    for (const p of [at(0.36, 0.7), at(0.47, 0.84), at(0.62, 0.72)]) { await page.mouse.click(...p); await page.waitForTimeout(500) }
+    await rebuilt(() => page.click('#draw-end')); check('walls: a new wall by clicks', (await own()).n1?.sort === 'wall' && (await own()).n1.line.length === 3, await text())
+    const state = await call('editor_state', { walls: true }); check('walls: the state lists them', state.text.includes('n1  wall') && /Fences \d+/.test(state.text), state.text.slice(-300))
+    const made = await call('change_editor', { site: [{ do: 'wall', key: 'n1', set: { round: 1, top: 'swallow' } }, { do: 'build', sort: 'fence', line: [[w.m[0] + w.d[0] * 30, w.m[1] + w.d[1] * 30], [w.m[0] + w.d[0] * 60, w.m[1] + w.d[1] * 60]], set: { kind: 'hedge' } }], picture: false }), after = await own()
+    check('walls: and Claude changes them', !made.bad && after.n1.round === 1 && after.n2?.kind === 'hedge', made.text)
+    const wrong = await call('change_editor', { site: [{ do: 'wall', key: 'n2', set: { material: 'brick' } }], picture: false }); check('walls: a wrong wish is explained', wrong.bad && /no material/.test(wrong.text), wrong.text)
   }),
   scenario('marks', async ({ page, call }) => {
     /** Share of the ink of the pencil on a picture, in thousandths. */

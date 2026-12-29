@@ -65,14 +65,21 @@ function TradesPart() {
 }
 
 function WallsPart() {
-  const { settings } = useCity(), { watch } = usePart(settings.state, s => s.city)
+  const { settings, hand } = useCity(), { watch } = usePart(settings.state, s => s.city)
   return (
     <>
       <Options of={GROUPS['Walls and towers']!} />
       {watch.bridges && <Option c={{ kind: 'check', path: 'watch.bridges', label: tr('Drawbridges raised') }} />}
       {watch.chains && <Option c={{ kind: 'check', path: 'watch.chains', label: tr('Harbour chain raised') }} />}
+      <Note>{tr('Click a wall in the city to move, change or remove it.')}</Note>
+      <Button id="draw-wall" onClick={() => hand.draw('wall')}>{tr('Draw a wall')}</Button>
     </>
   )
+}
+
+function FencesPart() {
+  const { hand } = useCity()
+  return <><Options of={GROUPS['Fences']!} /><Note>{tr('Click a fence in the city to move, change or remove it.')}</Note><Button id="draw-fence" onClick={() => hand.draw('fence')}>{tr('Draw a fence')}</Button></>
 }
 
 function RoadsPart() {
@@ -130,7 +137,7 @@ const plain = (group: string, title: string) => [title, <Options of={GROUPS[grou
 const PAGES: readonly Page[] = [
   { id: 'style', name: tr('Style'), icon: 'style', parts: [[tr('Style'), <StylePart />], [tr('Fantasy'), <><Options of={GROUPS['Fantasy']!} /><Note>{tr('Goes over any style. Up to 30% mostly the colours change, up to 60% the houses and towers, and beyond that wonders appear. More fairy-tale objects turn up in the streets too.')}</Note></>]] },
   { id: 'houses', name: tr('Houses'), icon: 'house', parts: [plain('Walls', tr('Walls')), plain('Roofs', tr('Roofs')), plain('Facades', tr('Facades')), [tr('Trades'), <TradesPart />]] },
-  { id: 'keep', name: tr('Fortress'), icon: 'keep', parts: [plain('Castle and temples', tr('Castle and temples')), [tr('Walls and towers'), <WallsPart />]] },
+  { id: 'keep', name: tr('Fortress'), icon: 'keep', parts: [plain('Castle and temples', tr('Castle and temples')), [tr('Walls and towers'), <WallsPart />], [tr('Fences'), <FencesPart />]] },
   { id: 'streets', name: tr('Streets'), icon: 'street', parts: [[tr('Roads'), <RoadsPart />], [tr('Objects'), <ThingsPart />], [tr('Own models'), <OwnPart />, 'own']] },
   { id: 'nature', name: tr('Nature'), icon: 'tree', parts: [[tr('Terrain##section'), <LandPart />], [tr('Water'), <WaterPart />], plain('Greenery', tr('Greenery'))] },
   { id: 'sky', name: tr('Sky'), icon: 'sky', parts: [plain('Weather', tr('Weather')), plain('Night', tr('Night'))] },

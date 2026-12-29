@@ -22,6 +22,9 @@ export class Kit {
   private readonly hung: [from: number, to: number, top: number][] = []
   private marked(mode: number, draw: () => void): void { const from = this.b.vertexCount; draw(); this.marks.push([from, this.b.vertexCount, mode]) }
 
+  /** Hands the bare mesh to a builder that knows nothing of kits. Wood keeps its grain. */
+  raw(kind: 'wood' | 'plain' | 'glow', draw: (b: MeshBuffer) => void): void { if (kind === 'wood') draw(this.b); else this.marked(kind === 'glow' ? GLOW : PLAIN, () => draw(this.b)) }
+
   /** Draws in axes moved and turned within the current ones. */
   at(x: number, y: number, turn: number, draw: () => void): void {
     const f = this.f, c = Math.cos(turn), s = Math.sin(turn)

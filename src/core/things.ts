@@ -27,7 +27,7 @@ interface Spec {
 const spec = (group: ThingGroup, title: string, deep: number, long: number, far: 0 | 1 | 2 = 0, more: Pick<Spec, 'variants' | 'flat' | 'water'> = {}): Spec => ({ title, group, half: [deep, long], far, ...more })
 
 export const THINGS = {
-  crane: spec('harbour', tr('Harbour crane'), 2.3, 2.3, 2), derrick: spec('harbour', tr('Hoist'), 0.7, 0.7, 2),
+  lighthouse: spec('harbour', tr('Lighthouse'), 4.7, 4.7, 2, { variants: 4 }), crane: spec('harbour', tr('Harbour crane'), 2.3, 2.3, 2), derrick: spec('harbour', tr('Hoist'), 0.7, 0.7, 2),
   barge: spec('harbour', tr('River barge'), 2.1, 8, 2, { water: true, variants: 4 }), ship: spec('harbour', tr('Sailing boat'), 1.4, 4.2, 2, { water: true, variants: 4 }), cog: spec('harbour', tr('Cog##ship'), 3.5, 11.5, 2, { water: true, variants: 4 }), carrack: spec('harbour', tr('Carrack'), 4.6, 18.5, 2, { water: true, variants: 4 }), galley: spec('harbour', tr('Galley'), 5.2, 18, 2, { water: true, variants: 4 }), boat: spec('harbour', tr('Boat'), 0.95, 2.8, 1, { water: true, variants: 4 }), ferry: spec('harbour', tr('Ferry barge'), 1.7, 4.8, 2, { water: true }),
   nets: spec('harbour', tr('Drying nets'), 0.4, 1.7), fishrack: spec('harbour', tr('Dried fish'), 0.45, 1.5), creels: spec('harbour', tr('Wicker traps'), 0.5, 0.8), ropes: spec('harbour', tr('Coils of rope'), 0.45, 0.65, 0, { flat: true }), anchor: spec('harbour', tr('Anchor'), 0.45, 0.85),
 

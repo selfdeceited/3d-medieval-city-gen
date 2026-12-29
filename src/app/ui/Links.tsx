@@ -4,6 +4,8 @@ import { ButtonLink, Icon } from './controls.tsx'
 import { ICONS } from './icons.ts'
 
 const Away = ({ to, text }: { to: string; text: string }) => <ButtonLink href={to} target="_blank" rel="noopener">{text}</ButtonLink>
+/** A quiet link to the program a map comes from. */
+export const MapsFrom = ({ to, children }: { to: string; children: string }) => <a href={to} target="_blank" rel="noopener" className="text-accent underline underline-offset-2 hover:no-underline">{children}</a>
 export const Links = () => <>{<Away to={CODE} text={tr('Source code')} />}{SUPPORT && <Away to={SUPPORT} text={tr('Support the project')} />}</>
 
 /** Stands on the site where the app at home has the field for Claude. */

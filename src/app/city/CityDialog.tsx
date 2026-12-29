@@ -5,8 +5,8 @@ import { townName } from '../../core/townNames.ts'
 import { SITES } from '../../plan/brief.ts'
 import { fromFile, fromGenerator, newTown, sample, SAMPLES, type Source } from '../cities.ts'
 import { Button, ButtonLink, cx, WELL } from '../ui/controls.tsx'
-import { SITE } from '../home.ts'
-import { Links } from '../ui/Links.tsx'
+import { KINGS, SITE, WATABOU } from '../home.ts'
+import { Links, MapsFrom } from '../ui/Links.tsx'
 import { useCity } from './host.ts'
 
 const HEAD = 'text-md font-semibold', OTHER = 'grid content-start justify-items-start gap-2.25'
@@ -75,11 +75,14 @@ export function CityDialog({ ref }: { ref: Ref<HTMLDialogElement> }) {
           <section className={OTHER}>
             <h3 className={HEAD}>{tr('From a file')}</h3>
             <p className="text-muted">{tr('A city saved here, a JSON export from watabou’s generator or a .mommap map from Canvas of Kings. You can also drop the file right on the window.')}</p>
+            <p id="sources" className="flex flex-wrap gap-x-4 gap-y-1"><MapsFrom to={WATABOU}>{tr('watabou’s generator')}</MapsFrom><MapsFrom to={KINGS}>{tr('Canvas of Kings on Steam')}</MapsFrom></p>
+            <p className="text-sm text-muted">{tr('This app is not connected with either of them or their authors.')}</p>
             <label className="relative cursor-pointer rounded-md border border-line bg-raised px-3 py-1.75 hover:border-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">{tr('Choose file')}<input id="file" type="file" accept=".json,.mommap,application/json" className="absolute size-px opacity-0" onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void run('file', () => fromFile(file)) }} /></label>
           </section>
           <details id="watabou" className="border-t border-line">
             <summary className={cx('py-2.5', HEAD)}>{tr('City from watabou’s generator')}</summary>
             <div className="grid gap-5.5 pt-2">
+              <p><MapsFrom to={WATABOU}>{tr('Open the generator’s page')}</MapsFrom></p>
               {SITE ? <p className="text-muted">{tr('Cities by number come from the generator in the app on your own computer. Here, export the city from the generator’s page as JSON and open the file.')}</p> : <><form id="generate" noValidate onSubmit={sent('generate', generated)} className={OTHER}>
                 <h3 className={HEAD}>{tr('By features')}</h3>
                 <Sizes items={[['small', tr('Small')], ['medium', tr('Medium')], ['large', tr('Large')]]} first="medium" />

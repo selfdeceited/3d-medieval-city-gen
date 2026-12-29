@@ -1,3 +1,4 @@
+import { tracesOf } from '../core/walling.ts'
 import { tr } from '../core/lang.ts'
 import { speaking } from './words.ts'
 import { floorAt } from '../build/environment/floors.ts'
@@ -97,7 +98,7 @@ export class Engine {
     this.asked = this.wanted()
     this.onBusy?.(true)
     // Repainting the ground is the slow part and depends on few options.
-    const { trees: _t, flora: _f, goods: _g, relief: _r, waterColour: _w, ...look } = this.options.environment, streets = JSON.stringify([this.edits.streets, this.edits.site?.moved]), key = JSON.stringify([look, this.edits.halls]) + this.sequence + streets
+    const { trees: _t, flora: _f, goods: _g, relief: _r, waterColour: _w, ...look } = this.options.environment, streets = JSON.stringify([this.edits.streets, this.edits.site?.moved, tracesOf(this.edits.site?.walls)]), key = JSON.stringify([look, this.edits.halls]) + this.sequence + streets
     this.post({ type: 'build', id: this.sequence, options: forWorker(this.options), edits: this.edits, paint: key !== this.painted, fresh: this.fresh || streets !== this.streets, tiled: this.scene.tiled })
     this.painted = key
     this.streets = streets
@@ -149,6 +150,7 @@ export class Engine {
     if (m.type === 'failed') { this.repeat(); this.onError?.(m.message) }
     else if (this.shape && m.id === this.sequence) {
       try {
+        if (m.type === 'built') Object.assign(this.info!, m.gates)
         if (m.type === 'things') {
           if (m.things) { this.goals = m.things.goals; this.scene.showThings(m.things.list) }
           this.onBuilt?.(m.ms)

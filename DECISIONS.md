@@ -805,6 +805,18 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 618. **How soft a drawn surface is, is our estimate from the pictures** (cobbles 60%, slabs 35%, wood 0%): the file has no such number. The market place of the game takes the general settings.
 619. **Trodden dirt and footprints of Canvas of Kings are still left out.** They cover large parts of a town and would hide the streets.
 620. **The later square lies on the earlier one**, as in the game, and a click takes the upper one.
+621. **Canvas of Kings is linked by its Steam page**, the only official one we found, and the licences say that the two are not connected.
+622. **A lighthouse is a building of the plan and an object of the harbour.** On the plan it takes 16 × 16 m and may stand outside the town, where a road comes to it; as an object it can be put anywhere in 3D. The end of a breakwater uses the same model.
+623. **A wall in the editor is one line with corners**, put together from the walls, gates and river openings of the map. Corners that bend it by less than 1.4 m are left out, otherwise a wall of the generator would have hundreds of handles.
+624. **Changes of walls lie over the map** like all edits of a place: by key, each can be taken back alone, and old files open as before.
+625. **Gates of a moved wall follow the streets.** A gate that is still on the line stays; elsewhere one is made where a street crosses, and it keeps the name of an old gate within 70 m.
+626. **A wall wins over houses, a fence does not.** Houses under a new stretch of wall are removed and come back with it; a fence of the user breaks off at houses, streets and water.
+627. **Towers of a new wall stand at its corners but not closer than 17 m**, because two of them side by side merge into one lump. The user can still put one at any corner.
+628. **Roundness bends a wall through its corners, and cuts the corners of a fence.** A wall has towers that must stay where they are, a fence has none.
+629. **The city is built anew when the handle is let go**, not while it moves: that takes from one to five seconds, and a line shows the new course meanwhile.
+630. **A kind of fence chosen for one fence wins over the choice for the city**, also over “No fences”.
+631. **Hedges of Canvas of Kings maps are drawn as hedges** and no longer as plank fences.
+632. **Battlements now go through gentle bends** instead of breaking off at every point of a wall. Existing cities change by this a little.
 
 ## Measurements of the base version
 

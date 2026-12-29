@@ -2,10 +2,11 @@ import type { SquareEdit } from './paving.ts'
 import { edited, modelUses, type DistrictEdit, type Edits, type HouseEdit } from './edits.ts'
 import { formsFor, titleOf, type HallShape } from './halls.ts'
 import { landHeight, LIMITS, NATURAL, PRESETS, type LandShape, type Paving, type StyleOptions, type TowerRoof } from './options.ts'
-import { cleanEdits, cleanOptions, ENUMS } from './project.ts'
+import { cleanEdits, cleanOptions, cleanWall, ENUMS } from './project.ts'
+import { lengthOf, towersAlong, MOST_NODES, MOST_OWN_WALLS, unitNow, WALL_LENGTH, type Unit, type WallEdit, type Walling } from './walling.ts'
 import { MOST_MODELS, type Model } from './models.ts'
 import { bounds, centroid, dist, lineDistance, pointInRing, signedArea, type Pt } from './geom.ts'
-import { flightAt, isUsual, leadWay, MOST_WAYS, nearestStreet, noStreets, standing, WAY, WayError, type Terrain } from './relay.ts'
+import { flightAt, isUsual, leadWay, MOST_WAYS, nearestStreet, noStreets, standing, walledIn, WAY, WayError, type Terrain } from './relay.ts'
 import { LIFT, lookAt, MOST_LOOKS, MOST_PATCHES, nearestTower, noSite, overlap, PATCH, settle, settleNew, siteCount, towerName, type LandHow, type LandPatch, type Moved, type TowerLook } from './site.ts'
 import type { Flight } from './stairs.ts'
 import { FREE_PLACE, isPlace, isUsualThing, learnModels, modelOf, MOST_THINGS, outlineOf, ownKind, thing, THING_KINDS, type Thing, type ThingKind, type UsualKind } from './things.ts'
@@ -54,6 +55,15 @@ export type SiteChange =
   /** What one tower has of its own, against the usual one. */
   | { do: 'tower'; at: Spot; height?: number; size?: number; roof?: TowerRoof; pitch?: number }
   | { do: 'usual_tower'; at: Spot }
+  /** One wall or fence by its key, such as `w0.0`, `f12` or `n1`; null gives a value back to the map. `tower` and `stretch` turn the one at a point on or off. */
+  | { do: 'wall'; key: string; set: WallSet }
+  /** A new one along a line; its towers stand at the corners, not closer than 17 m, unless told otherwise. */
+  | { do: 'build'; sort: 'wall' | 'fence'; line: readonly Spot[]; closed?: boolean; set?: WallSet }
+  | { do: 'raze_wall'; key: string }
+  | { do: 'rebuild_wall'; key: string }
+  /** As on the map again. */
+  | { do: 'usual_wall'; key: string }
+export type WallSet = { [K in Exclude<keyof WallEdit, 'sort' | 'gone' | 'line' | 'closed'>]?: WallEdit[K] | null } & { line?: readonly Spot[] | null; closed?: boolean }
 export type ThingChange =
   | { do: 'add'; kind: string; at: readonly [number, number]; turn?: number; place?: string }
   /** Without a kind everything goes. */
@@ -291,6 +301,7 @@ function resite(edits: Edits, c: SiteChange, city: Scope, said: string[]): Edits
     said.push(`${named}: ${Object.entries(own).map(([k, v]) => `${k} ${typeof v === 'number' ? `${Math.round(v * 100)}%` : v}`).join(', ')}`)
     return keep([...others, { ...old, ...own, at: [...at] }])
   }
+  if (c.do === 'wall' || c.do === 'build' || c.do === 'raze_wall' || c.do === 'rebuild_wall' || c.do === 'usual_wall') return rewall(edits, c, map, now, said)
   if (c.do === 'unland') {
     const i = was.land.findLastIndex(p => pointInRing(c.at, p.ring))
     if (i < 0) throw new RestyleError(`At ${place(c.at)} the ground is as in the city.`)
@@ -310,6 +321,86 @@ function resite(edits: Edits, c: SiteChange, city: Scope, said: string[]): Edits
   const patch: LandPatch = { ring, how: c.how, ...(lift ? { by } : {}), ...(c.how === 'level' && c.to !== undefined ? { to: c.to } : {}) }, high = city.height ? [centroid(ring), ...ring].map(p => city.height!(...p)) : []
   said.push(`area of ground ${Math.round(wide)} × ${Math.round(deep)} m at ${place(centroid(ring))} ${HOW[c.how]}${lift ? ` by ${by} m` : patch.to !== undefined ? ` to ${patch.to} m` : ''}${high.length ? `; its height was ${Math.min(...high).toFixed(1)}–${Math.max(...high).toFixed(1)} m above the water` : ''}`)
   return next({ land: [...was.land, patch] })
+}
+
+/** The name of a wall in what is told about it. */
+export const wallTitle = (u: Unit): string => (u.sort === 'fence' ? `fence ${u.key}` : `${u.solid ? 'castle block' : u.wood ? 'palisade' : u.castle ? 'castle wall' : 'wall'} ${u.key}`)
+const FIELDS = ['height', 'thick', 'material', 'top', 'kind', 'round', 'towers', 'open'] as const, OF_FENCE: ReadonlySet<string> = new Set(['height', 'kind', 'round', 'open'])
+/** One change of a wall or a fence. */
+function rewall(edits: Edits, c: Extract<SiteChange, { do: 'wall' | 'build' | 'raze_wall' | 'rebuild_wall' | 'usual_wall' }>, map: Terrain, now: Terrain, said: string[]): Edits {
+  const w = map.barriers, site = edits.site ?? noSite(), was = site.walls ?? {}
+  if (!w) throw new RestyleError('The walls of this city cannot be changed.')
+  const keep = (walls: Walling, more: Partial<typeof site> = {}): Edits => {
+    const { walls: _, ...bare } = { ...site, ...more }, next = { ...bare, ...(Object.keys(walls).length ? { walls } : {}) }, { site: _s, ...rest } = edits, out: Edits = siteCount(next) ? { ...rest, site: next } : rest
+    vacant(map, now, out)
+    const then = standing(map, out.streets, out.site), lost = then.houses.flatMap((h, id) => (h.gone && !now.houses[id]!.gone ? [id] : [])), back = now.houses.flatMap((h, id) => (h.gone && !then.houses[id]!.gone ? [id] : []))
+    if (lost.length) said.push(`houses in the way are gone: ${lost.slice(0, 12).map(id => `#${id}`).join(', ')}${lost.length > 12 ? ` and ${lost.length - 12} more` : ''}`)
+    if (back.length) said.push(`houses are back: ${back.slice(0, 12).map(id => `#${id}`).join(', ')}${back.length > 12 ? ` and ${back.length - 12} more` : ''}`)
+    return out
+  }
+  const lined = (line: readonly Spot[], closed: boolean): Pt[] => {
+    const pts = line.map((p): Pt => [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100]).filter((p, i, all) => !i || dist(p, all[i - 1]!) > 0.5)
+    if (closed && pts.length > 2 && dist(pts[0]!, pts.at(-1)!) < 0.5) pts.pop()
+    const long = lengthOf({ line: pts, closed })
+    if (pts.length < (closed ? 3 : 2) || pts.length > MOST_NODES || long < WALL_LENGTH[0] || long > WALL_LENGTH[1]) throw new RestyleError(`A line of a wall or a fence needs ${closed ? 3 : 2}–${MOST_NODES} points and a length of ${WALL_LENGTH[0]}–${WALL_LENGTH[1]} m.`)
+    return pts
+  }
+  /** The edit with these values, checked as a file is. */
+  const dressed = (old: WallEdit, set: WallSet, sort: Unit['sort'], solid?: boolean): WallEdit => {
+    const next: Record<string, unknown> = { ...old }
+    for (const k of FIELDS) {
+      if (!(k in set) || set[k] === undefined) continue
+      if (set[k] !== null && (sort === 'fence' ? !OF_FENCE.has(k) : k === 'kind')) throw new RestyleError(sort === 'fence' ? `A fence has no ${k}. It has kind, height, round and open.` : 'Only fences have a kind; a wall has a material.')
+      if (set[k] !== null && solid && k !== 'height' && k !== 'top' && k !== 'material') throw new RestyleError('A solid block of a castle can only change its height, top and material, or be removed.')
+      if (set[k] === null) delete next[k]
+      else { next[k] = set[k]; const clean = (cleanWall({ ...next }) as Record<string, unknown>)[k]; if (clean === undefined && !(k === 'open' && !(set[k] as number[]).length)) throw new RestyleError(`${k}: ${JSON.stringify(set[k])} does not fit.`); if (typeof clean === 'number' && clean !== set[k]) throw new RestyleError(`${k}: ${clean} is the limit.`) }
+    }
+    return cleanWall(next)
+  }
+  if (c.do === 'build') {
+    const own = Object.keys(was).filter(k => k[0] === 'n')
+    if (own.length >= MOST_OWN_WALLS) throw new RestyleError(`A city can have no more than ${MOST_OWN_WALLS} walls and fences of your own.`)
+    const line = lined(c.line, !!c.closed), key = `n${Math.max(0, ...own.map(k => Number(k.slice(1)))) + 1}`, e = dressed({ sort: c.sort, line, ...(c.closed ? { closed: true } : {}), ...(c.sort === 'wall' ? { towers: towersAlong(line, !!c.closed) } : { kind: 'planks' }) }, c.set ?? {}, c.sort)
+    said.push(`new ${c.sort} ${key}, ${Math.round(lengthOf({ line, closed: !!c.closed }))} m long${c.closed ? ', closed' : ''}`)
+    const out = keep({ ...was, [key]: e })
+    if (c.sort === 'wall') { const made = walledIn(map, out.streets, out.site?.walls)!.circuits.at(-1)!; said.push(made.gates.length ? `gates where streets go through: ${made.gates.map(g => place(g.pos)).join(', ')}` : 'no street goes through it, so it has no gate') }
+    return out
+  }
+  const u = unitNow(w, was, c.key), old = was[c.key] ?? {}
+  if (!u) throw new RestyleError(`There is no wall or fence “${c.key}”. editor_state with walls lists them.`)
+  const { [c.key]: _, ...others } = was, named = wallTitle(u)
+  if (c.do === 'raze_wall') {
+    if (old.gone) throw new RestyleError(`The ${named} is gone already.`)
+    said.push(`removed ${named}`)
+    return keep(c.key[0] === 'n' ? others : { ...others, [c.key]: { ...old, gone: true } })
+  }
+  if (c.do === 'rebuild_wall') {
+    if (!old.gone) throw new RestyleError(`The ${named} stands already.`)
+    const { gone: _g, ...rest } = old
+    said.push(`${named} is back`)
+    return keep(Object.keys(rest).length ? { ...others, [c.key]: rest } : others)
+  }
+  if (c.do === 'usual_wall') {
+    if (c.key[0] === 'n') throw new RestyleError('A wall of your own has no other shape on the map; raze_wall removes it.')
+    if (!was[c.key]) throw new RestyleError(`The ${named} is as on the map.`)
+    said.push(`${named} is as on the map`)
+    return keep(others)
+  }
+  const { line, closed } = c.set, { gone: _g, ...bare } = old
+  let next: WallEdit = bare, looks = site.looks, towers = site.towers
+  if (line !== undefined) {
+    if (u.solid && line) throw new RestyleError('A solid block of a castle keeps its place.')
+    if (line === null) { const { line: _l, closed: _c, towers: _t, open: _o, ...rest } = bare; if (c.key[0] === 'n') throw new RestyleError('A wall of your own needs a line.'); next = rest } else {
+      const ring = closed ?? u.closed, to = lined(line, ring), { closed: _c, ...rest } = bare
+      next = { ...rest, line: to, ...(ring ? { closed: true } : {}), ...(u.sort === 'wall' ? { towers: c.set.towers ?? (to.length === u.line.length ? u.towers : to.flatMap((p, i) => (u.towers.some(k => dist(u.line[k]!, p) < 1) ? [i] : []))) } : {}), ...(to.length === u.line.length ? {} : { open: c.set.open ?? [] }) }
+      // A tower that moves takes its own look with it.
+      if (to.length === u.line.length && u.sort === 'wall') { const moved = (at: Pt): Pt => { const i = u.towers.find(k => dist(u.line[k]!, at) < 0.6); return i === undefined ? at : to[i]! }; looks = looks?.map(l => ({ ...l, at: moved(l.at) })); towers = towers.map(moved) }
+    }
+  } else if ((c.set.towers || c.set.open?.length) && !bare.line) next = { ...bare, line: u.line, ...(u.closed ? { closed: true } : {}), ...(u.sort === 'wall' ? { towers: u.towers } : {}) }
+  const e = dressed(next, c.set, u.sort, u.solid)
+  const told = FIELDS.filter(k => k in c.set && k !== 'towers' && k !== 'open').map(k => (c.set[k] === null ? `${k} as in the city` : `${k} ${typeof c.set[k] === 'number' ? `${Math.round((c.set[k] as number) * 100)}%` : String(c.set[k])}`))
+  said.push(`${named}: ${[...(line ? [`new line, ${Math.round(lengthOf({ line: e.line!, closed: !!e.closed }))} m`] : line === null ? ['line as on the map'] : []), ...(c.set.towers !== undefined ? [`${e.towers?.length ?? u.towers.length} towers`] : []), ...(c.set.open !== undefined ? [`${e.open?.length ?? 0} open stretches`] : []), ...told].join(', ') || 'nothing changed'}`)
+  return keep(Object.keys(e).length ? { ...others, [c.key]: e } : others, { towers, ...(looks ? { looks } : {}) })
 }
 
 const place = (p: Spot) => `[${p.map(Math.round).join(', ')}]`

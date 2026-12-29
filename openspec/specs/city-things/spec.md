@@ -109,3 +109,10 @@ The choice of things SHALL include a well, a string of flags, a statue of an ang
 #### Scenario: A horse in a yard
 - **WHEN** the user picks a horse and a place in a yard
 - **THEN** a horse stands there and stays after saving and opening the city
+
+### Requirement: Lighthouse as an object
+The system SHALL offer a lighthouse in several looks among the objects that the user can put into a finished city.
+
+#### Scenario: Put by hand
+- **WHEN** the user puts a lighthouse on a free place by the water
+- **THEN** it stands there and shines at night

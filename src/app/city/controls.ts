@@ -1,6 +1,7 @@
 import { tr } from '../../core/lang.ts'
 import { TURRET_SIZE } from '../../core/crowns.ts'
 import { PITCH, TOWER_HEIGHT, TOWER_SIZE } from '../../core/site.ts'
+import { WALL_HEIGHT, WALL_THICK } from '../../core/walling.ts'
 import { CHOICES, TEMPLE_STYLES } from '../../core/options.ts'
 import { degreeTitle } from '../../core/fantasy.ts'
 import { GROUP_TITLES, KINDS, type Kind, type KindGroup } from '../../core/trades.ts'
@@ -54,11 +55,15 @@ export const GROUPS: Readonly<Record<string, readonly Control[]>> = {
     { kind: 'colours', path: 'landmarks.stoneColour', label: tr('Stone') }, { kind: 'colours', path: 'landmarks.roofColour', label: tr('Roofs') },
   ],
   'Walls and towers': [
-    { kind: 'slider', path: 'walls.height', label: tr('Wall height'), step: 0.5, show: metres },
+    { kind: 'slider', path: 'walls.height', label: tr('Wall height'), step: 0.5, show: metres }, factor('walls.thickness', tr('Wall thickness')),
     { kind: 'slider', path: 'walls.towerHeight', label: tr('Tower height'), step: 0.5, show: metres },
     { kind: 'choice', path: 'walls.towerRoof', label: tr('Tower tops'), items: CHOICES.towerRoof }, factor('walls.towerPitch', tr('Steepness of tower roofs')),
-    { kind: 'check', path: 'walls.battlements', label: tr('Battlements') }, { kind: 'choice', path: 'walls.material', label: tr('Wall material'), items: CHOICES.rampart },
+    { kind: 'check', path: 'walls.battlements', label: tr('Battlements') }, { kind: 'choice', path: 'walls.merlons', label: tr('Shape of the battlements'), items: CHOICES.merlon }, { kind: 'choice', path: 'walls.material', label: tr('Wall material'), items: CHOICES.rampart },
     { kind: 'colours', path: 'walls.stoneColour', label: tr('Stone') }, { kind: 'colours', path: 'walls.roofColour', label: tr('Spires') },
+  ],
+  Fences: [
+    { kind: 'choice', path: 'fences.kind', label: tr('Kind of fence'), items: [['map', tr('As on the map')], ...CHOICES.fence, ['none', tr('No fences')]] },
+    factor('fences.height', tr('Fence height')), share('fences.round', tr('Rounded corners')),
   ],
   Roads: [
     { kind: 'choice', path: 'roads.main', label: tr('Main roads'), items: CHOICES.paving }, { kind: 'colours', path: 'roads.mainColour', label: tr('Colour of main roads') },
@@ -117,6 +122,13 @@ export const TOWER: readonly Control[] = [
   factor('height', tr('Height'), TOWER_HEIGHT), factor('size', tr('Width'), TOWER_SIZE),
   { kind: 'choice', path: 'roof', label: tr('Tower top'), items: CHOICES.towerRoof }, factor('pitch', tr('Steepness of its roof'), PITCH),
 ]
+/** Of one wall, and of one fence. */
+export const WALL: readonly Control[] = [
+  factor('height', tr('Height'), WALL_HEIGHT), factor('thick', tr('Thickness'), WALL_THICK),
+  { kind: 'choice', path: 'material', label: tr('Material'), items: CHOICES.rampart }, { kind: 'choice', path: 'top', label: tr('Battlements'), items: [...CHOICES.merlon, ['none', tr('None##battlements')]] },
+  share('round', tr('Roundness'), [0, 1]),
+]
+export const FENCE: readonly Control[] = [{ kind: 'choice', path: 'kind', label: tr('Kind of fence'), items: CHOICES.fence }, factor('height', tr('Height'), WALL_HEIGHT), share('round', tr('Rounded corners'), [0, 1])]
 /** The only fields that a church, a cathedral or a castle obeys. */
 export const GRAND = new Set(['kind', 'fantasy', 'wallColour', 'roofColour'])
 /** Of a district. */

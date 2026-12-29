@@ -67,6 +67,7 @@ export const ADD: readonly (readonly [id: string, name: string, title: string, i
     tool('embankment', tr('Quay'), tr('Draw a line along the shore: it becomes a stone wall with a paved walk and steps to the water')),
     tool('dock', tr('Shipyard'), tr('A slipway with a ship in scaffolding. It finds the nearest level shore, a road comes to it')),
     tool('mole', tr('Breakwater'), tr('A stone bank in the water with a lighthouse at the end. You can walk along it from the shore')),
+    { key: 'lighthouse', kind: 'hall', name: tr('Lighthouse'), title: tr('A tall tower with a fire on top. It can stand on a cape far from the houses, a road comes to its door'), icon: 'M6 13.500l.6-7.500h2.800l.6 7.500zM5.500 6h5M6.500 6V3.500L8 2l1.500 1.500V6M6.300 9.800h3.400M1.500 4h2.500M12 4h2.500M3.500 13.500h9', hall: { form: 'lighthouse', name: tr('Lighthouse') } },
     tool('ferry', tr('Ferry'), tr('Two points on different banks. Roads come to both landings')),
     tool('fort', tr('Fort'), tr('A round fort with cannons, on the shore or in the water')),
     tool('chain', tr('Chain'), tr('Two points on the sides of the harbour entrance. Towers are built at the ends')),

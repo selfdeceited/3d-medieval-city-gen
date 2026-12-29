@@ -312,8 +312,8 @@ export function assistantServer({ towns, tabs, models, sources, picture: draw }:
 
   server.registerTool('editor_state', {
     title: 'What is open in 3D', annotations: reading, description: 'The city in the 3D page: districts with their numbers, buildings by kind, style, edits, hour.',
-    inputSchema: z.strictObject({ options: z.boolean().default(false).describe('Also every setting with its value and limits') }),
-  }, guarded(({ options }) => editor({ do: 'state', options })))
+    inputSchema: z.strictObject({ options: z.boolean().default(false).describe('Also every setting with its value and limits'), walls: z.boolean().default(false).describe('Also all walls with their keys and corners, and the fences nearest to a point'), near: point.optional().describe('For the fences; without it the middle of the view') }),
+  }, guarded(({ options, walls, near }) => editor({ do: 'state', options, walls, ...(near ? { near } : {}) })))
 
   server.registerTool('find_buildings', {
     title: 'Find buildings', annotations: reading, description: 'Buildings of the open city with number, kind, floors, material, district and place, the nearest first.',

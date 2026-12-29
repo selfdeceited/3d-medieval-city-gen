@@ -14,6 +14,9 @@ export type Gables = 'plain' | 'stepped' | 'bell' | 'dragon'
 export type Framing = 'braced' | 'posts'
 export type Masonry = 'stone' | 'brick' | 'plaster' | 'logs'
 export type Rampart = 'stone' | 'brick' | 'logs' | 'palisade'
+/** Shape of the blocks on top of a wall. */
+export type Merlon = 'square' | 'swallow' | 'pointed' | 'round'
+export type FenceKind = 'planks' | 'pickets' | 'wattle' | 'rails' | 'hedge' | 'stone' | 'iron'
 /** Forms of a great church: two towers at the front, one, a high middle, or one simple body. */
 export type TemplePlan = 'twin' | 'west' | 'crossing' | 'hall'
 /** Forms of a castle: a square tower, a round one, ranges around a yard, or a ring of walls within the other. */
@@ -123,9 +126,14 @@ export interface StyleOptions {
     towerPitch: number
     material: Rampart
     battlements: boolean
+    merlons: Merlon
+    /** Against the usual thickness. */
+    thickness: number
     stoneColour: string
     roofColour: string
   }
+  /** Fences and low walls between yards: all of one kind or each as on the map, their height against the usual one, and how round their corners are. */
+  fences: { kind: FenceKind | 'map' | 'none'; height: number; round: number }
   /** What the watch has closed: leaves of the drawbridges are up, chains hang across the harbour. */
   watch: { bridges: boolean; chains: boolean }
   things: {
@@ -223,7 +231,7 @@ export const LIMITS: Record<string, readonly [number, number]> = {
   'buildings.roofs.gable': [0, 1], 'buildings.roofs.hip': [0, 1], 'buildings.roofs.pyramid': [0, 1], 'buildings.roofs.flat': [0, 1], 'buildings.roofPitch': [15, 65],
   'buildings.timber': [0, 1], 'buildings.stone': [0, 1], 'buildings.jetty': [0, 0.6], 'buildings.brick': [0, 1], 'buildings.logs': [0, 1], 'buildings.planks': [0, 1], 'buildings.base': [0, 1], 'buildings.carving': [0, 1], 'buildings.balconies': [0, 1], 'buildings.eaves': [0.2, 1.4], 'buildings.corners': [0, 1], 'buildings.roofStones': [0, 1], 'buildings.lattice': [0, 1], 'buildings.roofCurve': [0, 1], 'buildings.domes': [0, 1], 'buildings.terraces': [0, 1], 'buildings.turrets': [0, 1], 'buildings.crowns': [0, 1], 'buildings.finials': [0, 1], 'fantasy.degree': [0, 1], 'buildings.colourVariation': [0, 1],
   'trades.workshops': [0, 0.6], 'trades.shops': [0, 0.6], 'trades.civic': [0, 2],
-  'landmarks.heightScale': [0.6, 1.8], 'walls.height': [4, 20], 'walls.towerHeight': [6, 32], 'walls.towerPitch': [0.4, 2], 'buildings.crownPitch': [0.4, 2], 'roads.width': [0.6, 1.6], 'roads.wear': [0, 1], 'roads.blend': [0, 1], 'roads.squareBlend': [0, 1], 'roads.stairs': [0.08, NO_STAIRS], 'environment.relief': [0, 1], 'environment.orchards': [0, 1], 'land.height': [10, 500], 'land.castle': [0, 80], 'land.steep': [0, 1], 'land.snow': [0, 1], 'weather.power': [0, 1], 'weather.wind': [0, 1], 'water.flow': [0, 2], 'water.waves': [0, 2], 'water.level': [-0.9, 0.9], 'water.tide': [0, 1], 'night.lamps': [0, 2], 'night.dark': [0, 1], 'things.amount': [0, 2], ...Object.fromEntries(THING_KINDS.map(k => [`things.kinds.${k}`, [0, 2] as const])), 'environment.trees': [0, 1],
+  'landmarks.heightScale': [0.6, 1.8], 'walls.height': [4, 20], 'walls.thickness': [0.6, 1.8], 'fences.height': [0.5, 2.5], 'fences.round': [0, 1], 'walls.towerHeight': [6, 32], 'walls.towerPitch': [0.4, 2], 'buildings.crownPitch': [0.4, 2], 'roads.width': [0.6, 1.6], 'roads.wear': [0, 1], 'roads.blend': [0, 1], 'roads.squareBlend': [0, 1], 'roads.stairs': [0.08, NO_STAIRS], 'environment.relief': [0, 1], 'environment.orchards': [0, 1], 'land.height': [10, 500], 'land.castle': [0, 80], 'land.steep': [0, 1], 'land.snow': [0, 1], 'weather.power': [0, 1], 'weather.wind': [0, 1], 'water.flow': [0, 2], 'water.waves': [0, 2], 'water.level': [-0.9, 0.9], 'water.tide': [0, 1], 'night.lamps': [0, 2], 'night.dark': [0, 1], 'things.amount': [0, 2], ...Object.fromEntries(THING_KINDS.map(k => [`things.kinds.${k}`, [0, 2] as const])), 'environment.trees': [0, 1],
 }
 export const CHOICES = {
   roof: [['gable', tr('Gabled##roof')], ['hip', tr('Hipped##roof')], ['pyramid', tr('Pyramid##roof')], ['flat', tr('Flat##roof')]],
@@ -240,6 +248,8 @@ export const CHOICES = {
   turret: [['none', tr('None##turret')], ['cone', tr('Round with a cone')], ['tent', tr('Folded tent')], ['star', tr('Four-rayed spire')], ['dome', tr('Small dome')], ['tiers', tr('Tiers')], ['peak', tr('Square with a pyramid')], ['round', tr('Round with battlements')], ['square', tr('Square with battlements')], ['penta', tr('Pentagon with battlements')], ['skirt', tr('Drum in a wide roof')]],
   framing: [['braced', tr('With braces')], ['posts', tr('Posts only')]],
   rampart: [['stone', tr('Stone')], ['brick', tr('Brick')], ['logs', tr('Logs')], ['palisade', tr('Palisade')]],
+  merlon: [['square', tr('Square##battlements')], ['swallow', tr('Swallowtail')], ['pointed', tr('Pointed##battlements')], ['round', tr('Rounded##battlements')]],
+  fence: [['planks', tr('Planks')], ['pickets', tr('Pickets')], ['wattle', tr('Wattle')], ['rails', tr('Rails')], ['hedge', tr('Hedge')], ['stone', tr('Low stone wall')], ['iron', tr('Iron railings')]],
   masonry: [['stone', tr('Stone')], ['brick', tr('Brick')], ['plaster', tr('Whitewashed plaster')], ['logs', tr('Logs')]],
   cathedral: [['auto', tr('Every city its own')], ['twin', tr('Two towers')], ['west', tr('One tower')], ['crossing', tr('High middle')], ['hall', tr('One volume')]],
   castle: [['auto', tr('Every city its own')], ['keep', tr('Square tower')], ['donjon', tr('Round tower')], ['court', tr('Palace around a court')], ['shell', tr('Double walls')]],
@@ -278,7 +288,8 @@ const halfTimbered: StyleOptions = {
   },
   trades: { workshops: 0.11, shops: 0.14, civic: 1 },
   landmarks: { temple: 'gothic', masonry: 'stone', cathedral: 'auto', castle: 'auto', heightScale: 1, stoneColour: '#cbbfa8', roofColour: '#4d5a66' },
-  walls: { height: 9, towerHeight: 14, towerRoof: 'cone', towerPitch: 1, material: 'stone', battlements: true, stoneColour: '#b3a892', roofColour: '#8f4632' },
+  walls: { height: 9, towerHeight: 14, towerRoof: 'cone', towerPitch: 1, material: 'stone', battlements: true, merlons: 'square', thickness: 1, stoneColour: '#b3a892', roofColour: '#8f4632' },
+  fences: { kind: 'map', height: 1, round: 0 },
   watch: { bridges: false, chains: true },
   things: { amount: 1, kinds: Object.fromEntries(THING_KINDS.map(k => [k, 1])) as Record<UsualKind, number> },
   roads: {
@@ -305,6 +316,7 @@ const variant = (over: {
   trades: { ...halfTimbered.trades },
   landmarks: { ...halfTimbered.landmarks, ...over.landmarks },
   walls: { ...halfTimbered.walls, ...over.walls },
+  fences: { ...halfTimbered.fences },
   watch: { ...halfTimbered.watch },
   things: structuredClone(halfTimbered.things),
   roads: { ...halfTimbered.roads, ...over.roads },

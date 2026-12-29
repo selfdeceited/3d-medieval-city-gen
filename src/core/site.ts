@@ -3,6 +3,7 @@ import type { TowerRoof } from './options.ts'
 import type { City, WallCircuit } from './city.ts'
 import { bounds, centroid, dist, inWater, lerp, lineDistance, pointInRing, type Pt, type Ring } from './geom.ts'
 import type { Terrain } from './relay.ts'
+import type { Walling } from './walling.ts'
 
 /** A house in another place: its middle there, and degrees counterclockwise from how it stood on the map. */
 export interface Moved { at: Pt; turn: number }
@@ -13,9 +14,9 @@ export interface LandPatch { ring: Pt[]; how: LandHow; by?: number; to?: number 
 export interface TowerLook { at: Pt; height?: number; size?: number; roof?: TowerRoof; pitch?: number }
 export const TOWER_HEIGHT = [0.5, 2.5] as const, TOWER_SIZE = [0.6, 1.8] as const, PITCH = [0.4, 2] as const, MOST_LOOKS = 500
 /** Changes to the place itself, on top of the map. Towers are known by their middle: `towers` are gone, `looks` are changed. */
-export interface SiteEdits { moved: Record<string, Moved>; towers: Pt[]; land: LandPatch[]; looks?: TowerLook[] }
+export interface SiteEdits { moved: Record<string, Moved>; towers: Pt[]; land: LandPatch[]; looks?: TowerLook[]; /** Walls and fences, see walling.ts. */ walls?: Walling }
 export const noSite = (): SiteEdits => ({ moved: {}, towers: [], land: [] })
-export const siteCount = (s: SiteEdits | undefined): number => (s ? Object.keys(s.moved).length + s.towers.length + s.land.length + (s.looks?.length ?? 0) : 0)
+export const siteCount = (s: SiteEdits | undefined): number => (s ? Object.keys(s.moved).length + s.towers.length + s.land.length + (s.looks?.length ?? 0) + Object.keys(s.walls ?? {}).length : 0)
 export const MOST_PATCHES = 60, PATCH = [4, 150] as const, LIFT = [0.5, 40] as const
 
 export interface Tower { at: Pt; r: number; of: 'city' | 'citadel' | 'gate'; /** What the map gives this one of its own. */ look?: TowerLook }

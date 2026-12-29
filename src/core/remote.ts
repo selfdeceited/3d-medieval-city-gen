@@ -6,7 +6,7 @@ export type Spot = { building: number } | { district: number } | { place: string
 /** Requests of the MCP server to the open 3D page. */
 export type EditorAsk =
   | { do: 'open'; town: string; name: string; brief: Brief; discard: boolean; look?: TownLook }
-  | { do: 'state'; options: boolean }
+  | { do: 'state'; options: boolean; walls?: boolean; /** For the fences. */ near?: readonly [number, number] }
   | { do: 'change'; change: Restyle; hour?: number; picture: boolean }
   | { do: 'find'; kind?: string; group?: string; district?: number; near?: readonly [number, number]; limit: number }
   | { do: 'show'; spot?: Spot; /** The whole town. */ overview?: boolean; /** Where the eye is, seen from the spot, in degrees from east to north. */ from?: number; distance?: number; height?: number; hour?: number; picture: boolean }

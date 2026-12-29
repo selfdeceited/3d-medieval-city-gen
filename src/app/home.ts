@@ -7,6 +7,8 @@ export const SITE = __SITE__
 export const CODE = 'https://github.com/selfdeceited/3d-medieval-city-gen'
 /** How to run the app at home. */
 export const START = `${CODE}#run-it-at-home`
+/** Where the maps that open here are drawn. */
+export const WATABOU = 'https://watabou.itch.io/medieval-fantasy-city-generator', KINGS = 'https://store.steampowered.com/app/2498570/Canvas_of_Kings/'
 /** Where to thank for the app. Without an address nothing asks for it. */
 export const SUPPORT: string | null = 'https://boosty.to/selfdeceited'
 

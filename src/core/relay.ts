@@ -1,10 +1,11 @@
 import { tr } from './lang.ts'
-import type { Building, City, Line } from './city.ts'
+import type { Building, City, Fence, Line } from './city.ts'
 import type { Edits } from './edits.ts'
 import { reformed } from './halls.ts'
 import { bounds, centroid, dist, inWater, lerp, lineDistance, pointInRing, segmentDistance, type Box, type Pt, type Ring } from './geom.ts'
 import { edgesOf } from './interpret.ts'
-import { lookAt, placed, siteCount, without, type SiteEdits, type Tower } from './site.ts'
+import { lookAt, placed, siteCount, towersOf, without, type SiteEdits, type Tower } from './site.ts'
+import { rewalled, type Walled, type Walling, type Walls } from './walling.ts'
 import type { Flight } from './stairs.ts'
 
 /** A street laid by the user on a finished map. */
@@ -29,6 +30,8 @@ export interface Terrain {
   bridges: readonly Line[]
   citadel: Ring | null
   towers?: readonly Tower[]
+  /** Walls and fences of the map, whole, for those who change them. */
+  barriers?: Walls
   /** The part of the world on screen. */
   box?: Box
 }
@@ -151,27 +154,34 @@ class Heap {
   }
 }
 
-/** Everything that is gone: pulled down by name or standing in the way of a new street. */
-export function goneOf(houses: Terrain['houses'], s: StreetEdits | undefined): Set<number> {
-  return new Set(s ? [...s.razed.filter(id => id < houses.length), ...s.ways.flatMap(w => housesOn(w, houses).filter(id => houses[id]!.role === 'house'))] : [])
+/** Everything that is gone: pulled down by name or standing in the way of a new street or wall. */
+export function goneOf(houses: Terrain['houses'], s: StreetEdits | undefined, strips: readonly Line[] = []): Set<number> {
+  const plain = (w: OwnWay) => housesOn(w, houses).filter(id => houses[id]!.role === 'house')
+  return new Set([...(s ? [...s.razed.filter(id => id < houses.length), ...s.ways.flatMap(plain)] : []), ...strips.flatMap(l => plain({ line: [...l.pts], width: l.width }))])
 }
+/** The walls and fences of the map as the user has made them. */
+export const walledIn = (t: Pick<Terrain, 'barriers' | 'streets' | 'rivers' | 'water'>, s: StreetEdits | undefined, walls: Walling | undefined): Walled | null =>
+  t.barriers && walls && Object.keys(walls).length ? rewalled(t.barriers, walls, { streets: [...t.streets, ...(s?.ways ?? []).map(w => ({ pts: w.line, width: w.width }))], rivers: t.rivers, water: t.water }) : null
 
 /** The map as the user has made it: moved houses, houses that are gone, own streets, no removed towers. */
 export function standing(t: Terrain, s: StreetEdits | undefined, site: SiteEdits | undefined): Terrain {
-  const moved = site ? t.houses.map((h, id) => { const m = site.moved[id]; return m ? { ...h, ring: placed(h.ring, m) } : h }) : t.houses, gone = goneOf(moved, s)
+  const moved = site ? t.houses.map((h, id) => { const m = site.moved[id]; return m ? { ...h, ring: placed(h.ring, m) } : h }) : t.houses, made = walledIn(t, s, site?.walls), gone = goneOf(moved, s, made?.strips), all = made ? towersOf({ circuits: made.circuits, towerRadius: t.barriers!.towerRadius }) : t.towers
   return {
-    ...t, houses: gone.size ? moved.map((h, id) => (gone.has(id) ? { ...h, gone: true } : h)) : moved, streets: s ? [...t.streets, ...s.ways.map(w => ({ pts: w.line, width: w.width }))] : t.streets,
-    ...(t.towers && (site?.towers.length || site?.looks?.length) ? { towers: t.towers.filter(o => !site.towers.some(p => dist(p, o.at) < 0.6)).map(o => { const l = lookAt(site.looks, o.at); return l ? { ...o, r: (o.r / (o.look?.size ?? 1)) * (l.size ?? o.look?.size ?? 1), look: { ...o.look, ...l } } : o }) } : {}),
+    ...t, ...(made ? { walls: spansOf(made.circuits) } : {}), houses: gone.size ? moved.map((h, id) => (gone.has(id) ? { ...h, gone: true } : h)) : moved, streets: s ? [...t.streets, ...s.ways.map(w => ({ pts: w.line, width: w.width }))] : t.streets,
+    ...(all && (made || site?.towers.length || site?.looks?.length) ? { towers: all.filter(o => !site!.towers.some(p => dist(p, o.at) < 0.6)).map(o => { const l = lookAt(site!.looks, o.at); return l ? { ...o, r: (o.r / (o.look?.size ?? 1)) * (l.size ?? o.look?.size ?? 1), look: { ...o.look, ...l } } : o }) } : {}),
   }
 }
 
+export const spansOf = (circuits: City['circuits']): Line[] => circuits.flatMap(c => c.spans.map(s => ({ pts: s, width: c.width })))
+export const barriersOf = (c: City): Walls => ({ circuits: c.circuits, fences: c.given?.fences ?? [], towerRadius: c.towerRadius, centre: c.centre, ...(c.given?.ponds ? { ponds: c.given.ponds } : {}) })
+
 /** Parts of a line outside of a street and of houses that were moved there. */
-function beside(pts: readonly Pt[], ways: readonly OwnWay[], houses: readonly Ring[]): Pt[][] {
+function beside(pts: readonly Pt[], ways: readonly OwnWay[], houses: readonly Ring[], wet: (p: Pt) => boolean = () => false): Pt[][] {
   const near = ways.filter(w => { const a = bounds([pts]), b = bounds([w.line]), m = w.width / 2 + 1; return a.minX < b.maxX + m && a.maxX > b.minX - m && a.minY < b.maxY + m && a.maxY > b.minY - m })
   const c = bounds([pts]), under = houses.filter(r => { const b = bounds([r]); return c.minX < b.maxX + 1 && c.maxX > b.minX - 1 && c.minY < b.maxY + 1 && c.maxY > b.minY - 1 })
-  if (!near.length && !under.length) return [[...pts]]
+  if (!near.length && !under.length && !pts.some(wet)) return [[...pts]]
   const out: Pt[][] = [[]]
-  for (const p of walk(pts, 0.3)) if (near.some(w => lineDistance(p, w.line) < w.width / 2 + 0.15) || under.some(r => pointInRing(p, r) || lineDistance(p, r, true) < 0.2)) { if (out.at(-1)!.length) out.push([]) } else out.at(-1)!.push(p)
+  for (const p of walk(pts, 0.3)) if (near.some(w => lineDistance(p, w.line) < w.width / 2 + 0.15) || under.some(r => pointInRing(p, r) || lineDistance(p, r, true) < 0.2) || wet(p)) { if (out.at(-1)!.length) out.push([]) } else out.at(-1)!.push(p)
   return out.filter(l => l.length > 1 && lengthOf(l) > 0.8).map(l => thin(l, 0.02))
 }
 
@@ -180,15 +190,19 @@ export function relaid(base: City, s: StreetEdits | undefined, site?: SiteEdits,
   const city = halls && base.given?.built ? { ...base, given: { ...base.given, built: reformed(base.given.built, halls) } } : base
   if (isUsual(s) && !siteCount(site)) return city
   const { ways, plain } = s ?? noStreets(), shifts = site?.moved ?? {}, map = city.houses.map((h): Building => { const m = shifts[h.id]; if (!m) return h; const ring = placed(h.ring, m); return { ...h, ring, centre: centroid(ring), was: h } })
-  const gone = goneOf(map, s), lanes = ways.map((w): Line => ({ pts: w.line, width: w.width, foot: w.width < CARTS })), standing = map.filter(h => !gone.has(h.id)), moved = standing.filter(h => h.was)
+  const streets = [...city.roads, ...(city.given?.lanes ?? [])], made = walledIn({ barriers: barriersOf(city), streets, rivers: city.rivers, water: city.water }, s, site?.walls)
+  const gone = goneOf(map, s, made?.strips), lanes = ways.map((w): Line => ({ pts: w.line, width: w.width, foot: w.width < CARTS })), standing = map.filter(h => !gone.has(h.id)), moved = standing.filter(h => h.was)
   // Neighbours of a house that is gone get windows on the side that is free now, and those of a new neighbour lose them.
   const open = [...[...gone].map(id => city.houses[id]!.ring), ...moved.flatMap(h => [h.ring, h.was!.ring])].map(r => bounds([r])), fresh = new Set(standing.filter(h => { const b = bounds([h.ring]); return open.some(o => b.minX < o.maxX + 12 && b.maxX > o.minX - 12 && b.minY < o.maxY + 12 && b.maxY > o.minY - 12) }).map(h => h.id))
   const edges = edgesOf(standing, fresh)
   const houses = map.map((h): Building => (gone.has(h.id) ? { ...h, gone: true } : edges.has(h.id) ? { ...h, was: h.was ?? h, edges: edges.get(h.id)!.map((e, i) => (h.edges[i]!.street ? { ...e, street: true as const } : e)) } : h))
   const cut = (pts: readonly Pt[]) => beside(pts, ways, moved.map(h => h.ring))
+  // Fences drawn by hand give way to every street and house, and end at the water.
+  const paths = made?.drawn.length ? [...streets.map(l => ({ line: [...l.pts], width: l.width })), ...ways] : [], ponds = city.given?.ponds ?? [], wet = (p: Pt) => inWater(p, city.water) || ponds.some(r => pointInRing(p, r)) || city.rivers.some(r => lineDistance(p, r.pts) < r.width / 2)
+  const drawn = (made?.drawn ?? []).flatMap((f): Fence[] => beside(f.pts, paths, standing.map(h => h.ring), wet).map(pts => ({ ...f, pts })))
   return {
-    ...city, houses, buildings: standing.map(h => h.ring), circuits: without(city, site?.towers ?? [], site?.looks), ...(plain.length ? { plain } : {}), ...(site?.land.length ? { patches: site.land } : {}),
-    ...(city.given ? { given: { ...city.given, lanes: [...city.given.lanes, ...lanes], fences: city.given.fences.flatMap(f => cut(f.pts).map(pts => ({ ...f, pts }))) } } : ways.length ? { own: lanes } : {}),
+    ...city, ...(drawn.length ? { fences: drawn } : {}), houses, buildings: standing.map(h => h.ring), circuits: without(made ? { ...city, circuits: made.circuits } : city, site?.towers ?? [], site?.looks), ...(plain.length ? { plain } : {}), ...(site?.land.length ? { patches: site.land } : {}),
+    ...(city.given ? { given: { ...city.given, lanes: [...city.given.lanes, ...lanes], fences: (made?.fences ?? city.given.fences).flatMap(f => cut(f.pts).map(pts => ({ ...f, pts }))) } } : ways.length ? { own: lanes } : {}),
   }
 }
 

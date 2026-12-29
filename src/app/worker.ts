@@ -12,7 +12,7 @@ import type { City } from '../core/city.ts'
 import { linear } from '../core/colour.ts'
 import { centroid, dist, lerp, outward, pointInRing, signedArea, sub, unit, type Pt } from '../core/geom.ts'
 import { flowOf } from '../core/water.ts'
-import { relaid } from '../core/relay.ts'
+import { barriersOf as wallsOf, relaid, spansOf } from '../core/relay.ts'
 import { towersOf } from '../core/site.ts'
 import { stairsOf } from '../core/stairs.ts'
 import { prepareGround, type GroundGrid } from '../core/ground.ts'
@@ -66,13 +66,14 @@ function load(id: number, name: string, text: string): void {
       land: {
         houses: city.houses.map(({ ring, role }) => ({ ring, role })), towers: towersOf(city), box: city.extent,
         streets: [...city.roads, ...(city.given?.lanes ?? [])], main: city.roads.length, rivers: city.rivers, water: city.water, bridges: city.bridges.map(b => ({ pts: b.path, width: b.width })), citadel: city.citadel,
-        walls: city.circuits.flatMap(c => c.spans.map(s => ({ pts: s, width: c.width }))), fences: (city.given?.fences ?? []).map(f => f.pts),
+        walls: spansOf(city.circuits), fences: (city.given?.fences ?? []).map(f => f.pts), barriers: wallsOf(city),
       },
-      lanterns: city.circuits.flatMap(c => c.gates).flatMap(g => { const f = new Frame(g.pos, g.dir), y = g.roadWidth / 2 + 0.9; return [y, -y].map(s => { const [a, b] = f.pt(4.6, s); return { x: a, y: b, z: 3.9 } }) }),
+      lanterns: lanternsOf(city),
     },
   })
 }
 
+const lanternsOf = (city: City) => city.circuits.flatMap(c => c.gates).flatMap(g => { const f = new Frame(g.pos, g.dir), y = g.roadWidth / 2 + 0.9; return [y, -y].map(s => { const [a, b] = f.pt(4.6, s); return { x: a, y: b, z: 3.9 } }) })
 const plotsOf = (city: City): Plot[] => city.houses.map(h => {
   const { ring, edges } = tidy(h.ring, h.edges), k = Math.max(0, doorEdge(ring, edges)), a = ring[k]!, b = ring[(k + 1) % ring.length]!
   return { ring: h.ring, centre: h.centre, door: lerp(a, b, 0.5), front: outward(a, b), district: h.district, role: h.role, ...(h.gone ? { gone: true } : {}) }
@@ -91,7 +92,7 @@ function spotsOf(city: City): CityInfo['spots'] {
   const box = (f: Frame, x0: number, x1: number, half: number) => [f.pt(x0, -half), f.pt(x1, -half), f.pt(x1, half), f.pt(x0, half)]
   return [
     ...city.piers.map((p, i) => { const a = p.pts[0]!, b = p.pts.at(-1)!; return { key: `p${i}`, ring: box(new Frame(a, unit(sub(b, a))), 0, dist(a, b), pierHalf(p) + 0.3) } }),
-    ...city.circuits.filter(c => c.role === 'city').flatMap(c => c.gates).map((g, i) => ({ key: `g${i}`, ring: box(new Frame(g.pos, g.dir), -9, 9, g.roadWidth / 2 + 6) })),
+    ...city.circuits.filter(c => c.role === 'city').flatMap(c => c.gates).map((g, i) => ({ key: `g${g.no ?? i}`, ring: box(new Frame(g.pos, g.dir), -9, 9, g.roadWidth / 2 + 6) })),
     ...city.squares.map((ring, i) => ({ key: `s${i}`, ring })), ...city.greens.map((ring, i) => ({ key: `k${i}`, ring })),
   ]
 }
@@ -113,10 +114,11 @@ async function build(m: Extract<Request, { type: 'build' }>): Promise<void> {
 async function buildModels({ id, options, edits, paint, fresh, tiled }: Extract<Request, { type: 'build' }>, mine: Current): Promise<void> {
   const start = performance.now(), key = edits.streets || edits.site || edits.halls ? JSON.stringify([edits.streets, edits.site, edits.halls]) : ''
   if (key !== mine.relaid) {
-    const { ways } = mine.city.given?.lanes ? { ways: mine.city.given.lanes } : { ways: mine.city.own }, built = mine.city.buildings, city = relaid(mine.base, edits.streets, edits.site, edits.halls)
+    const { ways } = mine.city.given?.lanes ? { ways: mine.city.given.lanes } : { ways: mine.city.own }, built = mine.city.buildings, walls = mine.city.circuits, city = relaid(mine.base, edits.streets, edits.site, edits.halls)
     Object.assign(mine, { city, plots: plotsOf(city), relaid: key, last: null, layer: null, guide: null, layerKey: '', laid: '' })
     // Stairs alone change nothing in the masks.
-    if (JSON.stringify(ways) !== JSON.stringify(city.given?.lanes ?? city.own) || built.length !== city.buildings.length || built.some((r, i) => r !== city.buildings[i])) mine.masks = masksOf(city, mine.grid)
+    const rewalled = JSON.stringify(spansOf(walls)) !== JSON.stringify(spansOf(city.circuits))
+    if (rewalled || JSON.stringify(ways) !== JSON.stringify(city.given?.lanes ?? city.own) || built.length !== city.buildings.length || built.some((r, i) => r !== city.buildings[i])) mine.masks = masksOf(city, mine.grid)
   }
   const { city, grid, last, masks } = mine
   const patch = last && !paint && !fresh ? patchCity(city, last, options, edits) : null
@@ -137,7 +139,7 @@ async function buildModels({ id, options, edits, paint, fresh, tiled }: Extract<
   const pair = fresh ? await masks : null
   const roads = pair && { tiles: tiled ? null : await tiles, town: pair[0], all: pair[1] }
   const flights = stairsOf(city, (x, y) => built.ground.height(x, y), options.roads.stairs)
-  send({ type: 'built', id, meshes: { houses, parts, trees, wheels }, heights, pools: built.ground.pools, reaches: built.ground.cuts?.reaches ?? [], quarries: built.ground.cuts?.quarries ?? [], maps, roads, facts, plots: mine.plots, flights, floors: keepFloors(city, built.ground, options), ms: performance.now() - start }, transfer)
+  send({ type: 'built', id, meshes: { houses, parts, trees, wheels }, heights, pools: built.ground.pools, reaches: built.ground.cuts?.reaches ?? [], quarries: built.ground.cuts?.quarries ?? [], maps, roads, facts, plots: mine.plots, gates: { labels: labelsOf(city), spots: spotsOf(city), lanterns: lanternsOf(city) }, flights, floors: keepFloors(city, built.ground, options), ms: performance.now() - start }, transfer)
 }
 
 /** Things for the current look of the city; null when they stay as they are. */

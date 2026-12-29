@@ -7,6 +7,7 @@ import type { StyleOptions } from '../../core/options.ts'
 import { disc, Frame, frustum } from './frame.ts'
 import { IRON, TIMBER, TIMBER_DARK, VOID, wallColours } from './palette.ts'
 import { buildTower } from './tower.ts'
+import { teethOf } from './walls.ts'
 
 const FRESH = shade(TIMBER, 1.45), PLANK = shade(TIMBER, 1.2), TAR: Rgb = [54, 46, 40]
 
@@ -123,7 +124,7 @@ function fort(at: Pt, out: Pt, radius: number, ground: Ground, o: StyleOptions, 
   for (let i = -1; i <= 1; i++) f.box(metal, face, face + 0.48, -1.2, 1.2, level + 1.4 + i * 0.95, level + 1.52 + i * 0.95, IRON, true)
   const near = ground.height(...f.pt(face + 5, 0))
   if (!wet && near < level - 0.3) f.beam(sink.get('planks', 'base', at), [face + 0.2, 0, level - 0.05], [face + 6, 0, ground.height(...f.pt(face + 6, 0)) + 0.05], 2.6, 0.18, PLANK)
-  buildTower(sink, ground, { at, radius: radius * 0.34, top: wall + 5.6, roof: 'open', battlements: true, sides: 20, flare: 0.3, phase: 0, flag: true }, c)
+  buildTower(sink, ground, { at, radius: radius * 0.34, top: wall + 5.6, roof: 'open', battlements: teethOf(o) || 'square', sides: 20, flare: 0.3, phase: 0, flag: true }, c)
 }
 
 /** A heavy chain between two banks, hanging to the water, on floats. */
@@ -134,7 +135,7 @@ function chain(line: readonly Pt[], towers: readonly boolean[], city: City, grou
     const to: Pt = i ? [-d[0], -d[1]] : d
     if (!towers[i]) return { from: add(p, scale(to, (city.given?.moles ?? []).some(m => m.pts.some(q => dist(q, p) < 1)) ? 4.2 : 0.2)), z: WATER_LEVEL + 2.1 }
     const base = Math.max(ground.height(...p), WATER_LEVEL + 1), trim = sink.get('masonry', 'detail', p), f = new Frame(p, to)
-    buildTower(sink, ground, { at: p, radius: 4, top: base + 11, roof: o.walls.towerRoof, battlements: o.walls.battlements, sides: 12, flare: 1.1, phase: Math.atan2(to[1], to[0]) + Math.PI / 12, flag: true }, c)
+    buildTower(sink, ground, { at: p, radius: 4, top: base + 11, roof: o.walls.towerRoof, battlements: teethOf(o), sides: 12, flare: 1.1, phase: Math.atan2(to[1], to[0]) + Math.PI / 12, flag: true }, c)
     // Where the chain goes in to its windlass, and the door on the land side.
     f.box(trim, 3, 4.35, -0.95, 0.95, high - 0.9, high + 1.1, c.trim, true); f.box(trim, 3, 4.4, -0.55, 0.55, high - 0.5, high + 0.6, VOID, true)
     const back = new Frame(p, [-to[0], -to[1]]), z = Math.max(base, ground.height(...back.pt(5.4, 0))); back.box(trim, 3, 4.9, -1, 1, z - 0.6, z + 2.7, c.trim); back.box(sink.get('timber', 'detail', p), 3.2, 4.98, -0.65, 0.65, z, z + 2.2, TIMBER)

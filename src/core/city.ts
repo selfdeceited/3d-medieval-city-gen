@@ -9,6 +9,7 @@ import type { Turret } from './crowns.ts'
 import type { Make } from './makes.ts'
 import type { Thing } from './things.ts'
 import type { LandPatch, TowerLook } from './site.ts'
+import type { FenceKind, Merlon, Rampart } from './options.ts'
 import type { Ward } from './wards.ts'
 
 export const GREENS = [['park', tr('Park')], ['meadow', tr('Meadow')], ['cemetery', tr('Graveyard')], ['wood', tr('Woodland')], ['orchard', tr('Orchard')], ['tourney', tr('Tourney ground')], ['camp', tr('Army camp')]] as const
@@ -79,7 +80,7 @@ export interface Given {
   /** Land of the houses with everything on it, and yards of churches. */
   yards: Ring[]
   closes: Ring[]
-  fences: { pts: Pt[]; stone: boolean }[]
+  fences: Fence[]
   /** Lines of small flags over the streets, as somebody drew them; they are drawn out to the walls of the houses. */
   garlands?: (readonly [Pt, Pt])[]
   circuits: WallCircuit[]
@@ -168,7 +169,12 @@ export interface Building {
   centrality: number
 }
 
+/** A fence between yards or a low wall. Without a kind of its own it is of planks or of stone; height is against the usual one, `round` cuts its corners. */
+export interface Fence { pts: Pt[]; stone: boolean; kind?: FenceKind; height?: number; round?: number; /** The user chose its kind. */ own?: true }
+
 export interface Gate {
+  /** Its number, when the user has moved the walls: whatever stands at the gate is known by it. */
+  no?: number
   pos: Pt
   /** Unit vector along the road, pointing out of the walled area. */
   dir: Pt
@@ -213,6 +219,13 @@ export interface WallCircuit {
   solid?: Ring
   /** Towers that differ from the others. */
   looks?: TowerLook[]
+  /** What the user gave this wall of its own: height and thickness against the usual ones, stuff and top. */
+  tall?: number
+  thick?: number
+  material?: Rampart
+  top?: Merlon | 'none'
+  /** Every point of its line counts: the user has drawn or bent it. */
+  bent?: true
 }
 
 export interface Bridge {
@@ -239,6 +252,8 @@ export interface City extends RawCity {
   piers: Line[]
   /** Streets laid by the user on a map that does not name its side streets. */
   own?: Line[]
+  /** Fences that the user has put up or moved. */
+  fences?: Fence[]
   /** Points on stairs that the user made a slope again. */
   plain?: Pt[]
   /** Land put right by the user. */

@@ -9,8 +9,9 @@ import type { StyleOptions } from '../../core/options.ts'
 import { ownKind, thing } from '../../core/things.ts'
 import { isLandmark, type Kind } from '../../core/trades.ts'
 import { drawModelHouse } from '../models/house.ts'
-import { Brush } from './brush.ts'
-import { drawHouse, houseStyle, type HouseFact, type HouseStyle } from './house.ts'
+import { Brush, facade } from './brush.ts'
+import { lighthouseOn } from './halls.ts'
+import { doorEdge, drawHouse, houseStyle, type HouseFact, type HouseStyle } from './house.ts'
 import { drawRuin } from './ruin.ts'
 import { roomBefore } from './stoop.ts'
 import { drawLandmark, landmarkStyle } from './landmarks.ts'
@@ -42,6 +43,7 @@ export function buildBuildings(city: City, ground: Ground, options: StyleOptions
     // A ruin that the user changes in any way is built up again.
     const make = city.given?.makes?.[h.id]
     if (isRuin(make) && !edits.houses[h.id]) { facts.set(h.id, drawRuin(h, ground, styleOf(h.district), brush, make === 'stump')); continue }
+    if (make === 'beacon' && !edits.houses[h.id]) { facts.set(h.id, lighthouseOn(h.ring, facade(h.ring, Math.max(0, doorEdge(h.ring, h.edges))).n, h.id, ground, options, sink)); continue }
     if (own) { facts.set(h.id, drawModelHouse(h, ground, own, brush, kind)); continue }
     facts.set(h.id, isLandmark(kind) ? drawLandmark(h, ground, landmarkStyle(edit?.style ? { ...options, landmarks: { ...options.landmarks, temple: edit.style } } : options, degreeOf(h), city), brush, kind, edit) : drawHouse(h, ground, h.poor ? shack() : styleOf(h.district), brush, kind, edit, room, turretsOn(city, h).filter(t => !t.whole || !edits.houses[h.id]?.roof)))
   }

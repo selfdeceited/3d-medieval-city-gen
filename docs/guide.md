@@ -44,7 +44,7 @@ Everything is at the right edge, from top to bottom:
 
 ## Open a map from Canvas of Kings
 
-Open the `.mommap` file with the “Choose file” button in the “Another city” window, or drop it on the window. Every house, also those of quarters and roads, stands where it was drawn, with a roof of its kind: tiles, shingles, straw. Walls, palisades, gates, bridges, water, fields and trees are taken from the map too. A tower that you put on a house is a turret on its roof, with its own shape and size; one that stands apart is a tower of that shape. A closed wall is a solid part of the castle: a paved platform with battlements, on which houses, towers and catapults stand. Squares keep the surface you painted: cobbles have a soft edge with the roads over them, slabs lie in even rows, and wood is a deck of planks. “Squares paved as on the map” in the “Roads” section turns this off.
+This app has no connection with [Canvas of Kings](https://store.steampowered.com/app/2498570/Canvas_of_Kings/) or its developer; it only opens the maps you made there. Open the `.mommap` file with the “Choose file” button in the “Another city” window, or drop it on the window. Every house, also those of quarters and roads, stands where it was drawn, with a roof of its kind: tiles, shingles, straw. Walls, palisades, gates, bridges, water, fields and trees are taken from the map too. A tower that you put on a house is a turret on its roof, with its own shape and size; one that stands apart is a tower of that shape. A closed wall is a solid part of the castle: a paved platform with battlements, on which houses, towers and catapults stand. Squares keep the surface you painted: cobbles have a soft edge with the roads over them, slabs lie in even rows, and wood is a deck of planks. “Squares paved as on the map” in the “Roads” section turns this off.
 
 Raised plots become terraces, with cliffs where the map has them, and stairs climb them. One unit of height is 3.2 metres; the relief slider in the land settings changes that for the whole city. Stalls, tents, goods, carts, boats, ships, wells, cattle, bushes and flags stand where they were drawn, garlands hang over the streets from wall to wall, and ruined houses are ruins. The program adds nothing of its own to squares, jetties, shores and fields of such a map. People, birds, furniture and other small things are left out.
 
@@ -159,6 +159,7 @@ Use the “Jetties”, “Breakwater” and “Ferry” buttons in a draft or th
 
 - A line of jetties is drawn along the shore, and small jetties with boats line up on it by themselves.
 - A breakwater is stone in 3D, with a lighthouse at the far end; you can walk along it from the shore.
+- The “Lighthouse” button of the “Port” group puts up a lighthouse on its own, also on a cape far from the houses; a road comes to its door and its fire burns at night. In 3D a lighthouse is also among the objects of the harbour, in four looks.
 - A ferry needs two points on different banks: landings with a shelter are built there, a barge stands at one of them, and roads come to both.
 
 ### Large port
@@ -174,7 +175,7 @@ Cogs, carracks and galleys stand at the jetties, the quay and in the roadstead. 
 
 ## Big buildings and what a city gets by itself
 
-**Palaces and other big buildings.** There are eighteen ready kinds: palace with a forecourt, palace with an inner court, great hall, town hall, manor, inn, fortress, temple, monastery, barracks, arsenal, covered market, guild hall, customs house, granary, leper house, domed temple, arena. A building can be up to 300 m long. The kind is chosen by itself from the name and size, or by hand on the plans page; neighbouring buildings differ in towers, roofs and stone.
+**Palaces and other big buildings.** There are nineteen ready kinds: palace with a forecourt, palace with an inner court, great hall, town hall, manor, inn, fortress, temple, monastery, barracks, arsenal, covered market, guild hall, customs house, granary, leper house, domed temple, arena, lighthouse. A building can be up to 300 m long. The kind is chosen by itself from the name and size, or by hand on the plans page; neighbouring buildings differ in towers, roofs and stone.
 
 **Monasteries.** A church, a yard with a covered gallery, wings, a gate, vegetable beds, an orchard and a fence. A city of 5,000 inhabitants or more gets a monastery by itself, from 15,000 two. You can move it, remove it or put it outside the city, and the road to its gate is laid by itself.
 
@@ -260,6 +261,20 @@ A click on a building changes its use, floors, walls, roof, the turret on it (it
 “Move” in the card puts a house elsewhere, “Remove” or the Delete key takes it away. A click on its empty place offers to bring it back.
 
 A click on a tower of a wall, a gate or the castle changes that tower alone: its height, width, top and the steepness of its roof, or removes it. The steepness of all tower roofs is set in “Walls and towers”, that of the turrets on houses in “Facades”.
+
+### Walls and fences
+
+A click on a city wall, a castle wall, a palisade or a fence takes it in hand. Handles appear at its corners:
+
+- drag a corner to move it, or a plus between two corners to make a new one; the arrow keys move the chosen corner by a metre, with Shift by five;
+- a click on a corner lets you remove it, or put a tower there and take it away;
+- “Remove this stretch” makes a breach where you clicked; “Remove the wall” takes all of it, and a click on its place brings it back.
+
+Height, thickness, material, battlements (square, swallowtail, pointed, rounded or none) and roundness belong to this wall alone. A fence can be of planks, pickets, wattle, rails, a hedge, a low stone wall or iron railings. “As on the map” takes all changes of one wall back.
+
+“Draw a wall” in “Fortress” → “Walls and towers” and “Draw a fence” in “Fences” build new ones by clicks; a click on the first corner closes the ring. Gates appear where streets cross the wall, a river gets a water gate or a boom, and nothing is built in the water. Houses in the way of a wall go and come back with it; a fence itself stops at houses and streets.
+
+The same sections hold the settings of all walls and all fences at once. Solid blocks of a drawn castle only change their height, material and battlements, or go away.
 
 ### Objects
 

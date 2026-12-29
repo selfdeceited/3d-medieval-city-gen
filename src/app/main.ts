@@ -311,6 +311,9 @@ window.addEventListener('pointerup', e => {
   // A tower may stand close to a house or beside a gate, which has a card.
   const tower = hit && !engine.info?.plots.some(p => !p.gone && pointInRing(hit.at, p.ring)) ? hit.at : null, id = hit && plotAt(hit.at, hit.sight), spot = hit && spotAt(hit.at)
   if (tower && !spot && hand.find(tower)) { card.close(); hand.towerAt(tower); return }
+  // A wall or a fence is met before the slack around a house; a gate has a card of its own.
+  const wall = tower && !spot?.key.startsWith('g') ? hand.wallAt(tower, hit!.z) : null
+  if (wall) { card.close(); hand.openWall(wall.key, wall.leg); return }
   const empty = id === null && hit ? hand.razedAt(hit.at) : null
   if (empty !== null) { card.close(); hand.emptyAt(empty); return }
   const hall = id === null && hit ? hallAt(hit.at, hit.sight) : -1
@@ -320,7 +323,7 @@ window.addEventListener('pointerup', e => {
 window.addEventListener('keydown', e => {
   if (walk.active || photo.active || table.active || document.querySelector('dialog[open]')) return
   if (e.key === 'Escape') { if (placing || hand.active) stopPlacing(); else card.close() }
-  if (e.key === 'Delete' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)) { if (things.selected || card.id === null) things.remove(); else if (engine.info?.plots[card.id]?.role === 'house') { const id = card.id; card.close(); hand.razeHouse(id) } }
+  if (e.key === 'Delete' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)) { if (hand.remove()) return; if (things.selected || card.id === null) things.remove(); else if (engine.info?.plots[card.id]?.role === 'house') { const id = card.id; card.close(); hand.razeHouse(id) } }
 })
 window.addEventListener('beforeunload', e => { if (unsaved()) e.preventDefault() })
 
@@ -425,7 +428,7 @@ const marks = new Marks({
   },
 })
 marks.over(view)
-scene.onFrame = () => { table.draw(); if (walk.at && page.now.mode === 'walk' && page.now.compass) compass.update(walk.at, walk.facing); if (marks.list.length) marks.draw() }
+scene.onFrame = () => { table.draw(); hand.frame(); if (walk.at && page.now.mode === 'walk' && page.now.compass) compass.update(walk.at, walk.facing); if (marks.list.length) marks.draw() }
 window.addEventListener('keydown', e => { if (!SITE && e.code === 'KeyM' && walk.active && !photo.active && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('dialog[open]')) marks.toggle() })
 const worn = async (s: Promise<Source>, look?: TownLook): Promise<Source> => ({ ...(await s), ...(look ? { look } : {}) })
 const remote = new Remote({
@@ -440,7 +443,7 @@ const remote = new Remote({
   tell: text => { if (!talk.busy) say(`Claude: ${text}`) },
 })
 const hand = new Handwork(view, {
-  scene, info: () => engine.info, edits: () => engine.edits, walls: () => engine.options.walls, act: c => remote.byHand(c), put: e => { changeEdits(e); card.refresh() }, started: endPoint,
+  scene, info: () => engine.info, edits: () => engine.edits, walls: () => engine.options.walls, fences: () => engine.options.fences, act: c => remote.byHand(c), put: e => { changeEdits(e); card.refresh() }, started: endPoint,
   rest: () => { if (card.hall !== null) scene.mark(engine.info!.halls[card.hall]!.ring); else if (card.spot === null) scene.mark(null); else card.refresh() },
 })
 /** What Claude has to know about the page to understand "this house" and "here". */

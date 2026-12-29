@@ -1,11 +1,14 @@
 import type { Building, City } from '../../core/city.ts'
-import { add, centroid, dist, lerp, pointInRing, scale, signedArea, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
+import { add, centroid, dist, lerp, lineDistance, pointInRing, scale, signedArea, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
 import type { Ground } from '../../core/ground.ts'
 import { Lot, type HallShape } from '../../core/halls.ts'
 import { mix, rgb, shade, type MeshSink, type Rgb, type V3 } from '../../core/mesh.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import { Rng } from '../../core/random.ts'
-import { disc, frustum } from '../environment/frame.ts'
+import { disc, Frame, frustum } from '../environment/frame.ts'
+import { drawLighthouse } from '../environment/lighthouse.ts'
+import { wallColours } from '../environment/palette.ts'
+import { shining } from '../environment/glow.ts'
 import { abbeyOf } from '../../core/abbey.ts'
 import { leperOf } from '../../core/leper.ts'
 import { drawAbbey } from './abbey.ts'
@@ -17,7 +20,7 @@ import { block, Brush, facade, panel, plan as spot, type Facade } from './brush.
 import { turret } from './castles.ts'
 import { crestLine, drawCornerTurret, drawCrest, drawCupola } from './details.ts'
 import { arcade } from './fittings.ts'
-import { drawHouse, houseStyle, type HouseFact } from './house.ts'
+import { drawHouse, hex, houseStyle, type HouseFact } from './house.ts'
 import { band, bays, belltower, coverFor, drawLandmark, hall, landmarkStyle, domeOf, gabled, tip, wonder, type LandmarkStyle, type Site } from './landmarks.ts'
 import { drawArchWindow, drawPortal, drawRose, drawWindow } from './openings.ts'
 
@@ -36,6 +39,7 @@ export function buildHalls(city: City, ground: Ground, o: StyleOptions, sink: Me
 export function drawHall({ ring, form, seed }: HallShape, city: City, ground: Ground, o: StyleOptions, sink: MeshSink): HouseFact | void {
   if (!ring.every(p => ground.contains(...p))) return
   const lot = new Lot(ring), grand = o.landmarks.masonry === 'stone' ? sink : sink.swap('masonry', o.landmarks.masonry)
+  if (form === 'lighthouse') { lighthouseOn(ring, lot.d, seed, ground, o, sink); return }
   // On a small plot everything is a house.
   if (form === 'inn' || form === 'manor' || Math.min(lot.D, lot.W) < (form === 'guild' ? 4.5 : 6.5)) { household(lot, form === 'inn' ? form : 'manor', seed, ground, o, new Brush(sink, lot.at)); return }
   const base = landmarkStyle(o, o.fantasy.degree, city), brush = new Brush(grand, lot.at)
@@ -62,6 +66,17 @@ export function drawHall({ ring, form, seed }: HallShape, city: City, ground: Gr
   else if (form === 'guild') drawGuild(site, house, lot, seed)
   else house.palace(form === 'court')
   wonder(site)
+}
+
+/** A lighthouse as big as its plot allows, its door to the front. */
+export function lighthouseOn(ring: Ring, out: Pt, seed: number, ground: Ground, o: StyleOptions, sink: MeshSink): HouseFact {
+  const at = centroid(ring), room = Math.min(9, lineDistance(at, ring, true)), r = room * 0.62, { min, max } = ground.range(ring), c = wallColours(o)
+  const painted = o.landmarks.masonry === 'stone' && seed % 3 === 0, stone: Rgb = painted ? mix(c.stone, [240, 236, 226], 0.75) : c.stone
+  drawLighthouse((piece, draw) => {
+    const b = sink.get(piece === 'glow' ? 'glow' : piece === 'wood' ? 'timber' : piece === 'roof' ? c.cover : piece === 'stone' ? (painted ? 'plaster' : 'masonry') : 'masonry', piece === 'trim' || piece === 'wood' ? 'detail' : 'base', at)
+    if (piece === 'glow') shining(b, 0, 0, () => draw(b)); else draw(b)
+  }, new Frame(at, out), r, max + 0.05, min - 0.8, { stone, trim: c.trim, roof: c.roof, curve: Math.max(0.35, c.curve), ...(painted ? { band: [172, 70, 54] as Rgb } : {}) }, room * 0.2)
+  return { kind: 'house', floors: 7, walls: 'stone', roof: 'pyramid', cover: 'shingle', wallColour: hex(stone), roofColour: hex(c.roof) }
 }
 
 export const building = (seed: number, ring: Ring, front = 1, shared: readonly number[] = []): Building => ({ id: IDS + seed, ring, edges: ring.map((_, i) => ({ clearance: shared.includes(i) ? 0 : 12, open: shared.includes(i) ? 0 : 1, ...(i === front ? { street: true as const } : {}) })), area: signedArea(ring), centre: centroid(ring), role: 'house', district: 0, centrality: 0.8 })

@@ -7,8 +7,8 @@ import type { StyleOptions } from '../../core/options.ts'
 import { Frame } from './frame.ts'
 import { IRON, TIMBER, TIMBER_DARK, VOID, type WallColours } from './palette.ts'
 import { lookAt, type TowerLook } from '../../core/site.ts'
-import { buildTower, window } from './tower.ts'
-import { towerSides, type WallShape } from './walls.ts'
+import { buildTower, tooth, window } from './tower.ts'
+import { teethOf, towerSides, type WallShape } from './walls.ts'
 
 /** Centres of the flanking towers lie `flank` metres to both sides of the road axis. */
 export function gatePlan(g: Gate, radius: number): { frame: Frame; half: number; flank: number } {
@@ -30,7 +30,7 @@ export function buildGate(sink: MeshSink, ground: Ground, g: Gate, s: WallShape,
   for (const side of [-1, 1]) { const wall: V3[] = [[front, side * w, foot], [-front, side * w, foot], [-front, side * w, top], [front, side * w, top]]; f.poly(stone, side > 0 ? wall : wall.reverse(), shade(c.stone, 0.96)) }
   for (const side of ([-1, 1] as const).filter(s => !g.bare?.includes(s))) { const at = f.pt(1, side * flank), own = lookAt(looks, at); buildTower(sink, ground, {
     at, radius: s.gateRadius, top: Math.max(road + s.towerHeight * 0.98 * (own?.height ?? 1), floor + (roofed ? 3.2 : 2)), roof: own?.roof ?? o.walls.towerRoof,
-    battlements: o.walls.battlements, sides, flare: 0.3, phase: Math.atan2(f.dir[1], f.dir[0]) + Math.PI / sides, flag: side > 0,
+    battlements: teethOf(o), sides, flare: 0.3, phase: Math.atan2(f.dir[1], f.dir[0]) + Math.PI / sides, flag: side > 0,
   }, own?.pitch ? { ...c, pitch: own.pitch } : c) }
 
   const arch = Array.from({ length: ARCH + 1 }, (_, i): Pt => [-half * Math.cos((Math.PI * i) / ARCH), spring + rise * Math.sin((Math.PI * i) / ARCH)])
@@ -69,7 +69,8 @@ export function buildGate(sink: MeshSink, ground: Ground, g: Gate, s: WallShape,
     for (const out of [1, -1]) {
       const [x0, x1] = [out * front, out * (front - 0.55)].sort((a, b) => a - b) as [number, number]
       f.box(stone, x0, x1, -w, w, floor - 0.05, floor + 0.95, c.stone)
-      if (o.walls.battlements) for (let y = -half + 0.2; y < half; y += 2.55) f.box(stone, x0, x1, y, y + 1.4, floor + 0.9, floor + 1.9, c.stone)
+      const teeth = teethOf(o)
+      if (teeth) for (let y = -half + 0.2; y < half; y += 2.55) tooth(stone, [f.pt(x0, y), f.pt(x1, y), f.pt(x1, y + 1.4), f.pt(x0, y + 1.4)], floor + 0.9, floor + 1.9, c.stone, teeth)
     }
   }
 

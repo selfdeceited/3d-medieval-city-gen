@@ -149,7 +149,7 @@ export class ThingLayer {
     this.open = ([
       ...this.decks.map((d, i): [string, Candidate[]] => [`p${i}`, ground.contains(...d.f.pt(d.length, 0)) ? this.pier(d, i) : []]),
       ...city.squares.map((s, i): [string, Candidate[]] => [`s${i}`, this.square(s, i)]),
-      ...city.circuits.filter(c => c.role === 'city').flatMap(c => c.gates).map((g, i): [string, Candidate[]] => [`g${i}`, this.gate(g.pos, g.dir, g.roadWidth, i)]),
+      ...city.circuits.filter(c => c.role === 'city').flatMap(c => c.gates).map((g, i): [string, Candidate[]] => [`g${g.no ?? i}`, this.gate(g.pos, g.dir, g.roadWidth, i)]),
       ...this.bridges(),
       ...this.crossings(),
       ...this.promenades(),
