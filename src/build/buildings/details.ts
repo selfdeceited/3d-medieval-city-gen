@@ -16,10 +16,10 @@ export const apexOf = (p: Profile): [number, number] => p.reduce<[number, number
 /** Outline of the wall that hides the end of a gable roof, left to right: always above the roof line. */
 export function crestLine(p: Profile, len: number, style: Exclude<Gables, 'plain' | 'dragon'>): [number, number][] {
   const [ax, top] = apexOf(p), out: [number, number][] = [[0, -0.1]]
-  if (style === 'stepped') {
-    const n = Math.max(2, Math.min(5, Math.round(len / 2.6))) * 2 + 1, w = len / n
+  if (style === 'stepped' || style === 'horsehead') {
+    const n = style === 'horsehead' ? (len > 6 ? 5 : 3) : Math.max(2, Math.min(5, Math.round(len / 2.6))) * 2 + 1, w = len / n
     for (let i = 0; i < n; i++) {
-      const a = i * w, b = a + w, h = Math.max(profileAt(p, a), profileAt(p, b), ax >= a && ax <= b ? top : 0) + 0.35
+      const a = i * w, b = a + w, h = Math.max(profileAt(p, a), profileAt(p, b), ax >= a && ax <= b ? top : 0) + (style === 'horsehead' ? 0.6 : 0.35)
       out.push([a, h], [b, h])
     }
   } else {
@@ -35,13 +35,18 @@ export function crestLine(p: Profile, len: number, style: Exclude<Gables, 'plain
   return out.filter((q, i) => !i || Math.abs(q[0] - out[i - 1]![0]) > 1e-3 || Math.abs(q[1] - out[i - 1]![1]) > 1e-3)
 }
 
-export function drawCrest(brush: Brush, f: Facade, line: readonly [number, number][], eave: number, material: MaterialId, colour: Rgb, coping: Rgb): void {
+export function drawCrest(brush: Brush, f: Facade, line: readonly [number, number][], eave: number, material: MaterialId, colour: Rgb, coping: Rgb, /** How far tiles on the steps reach beyond the wall. */ cap = 0): void {
   const m = brush.base(material), front = 0.03, back = -0.36, at = (q: readonly [number, number], o: number) => point(f, q[0], eave + q[1], o)
+  const up = (q: readonly [number, number], o: number) => point(f, q[0], eave + q[1] + cap * 1.1, o)
   // Counter-clockwise from the front: along the bottom to the right, then back over the top.
   m.polygon(line.slice().reverse().map(q => at(q, front)), colour)
   brush.detail(material).polygon(line.map(q => at(q, back)), shade(colour, 0.92))
   for (let i = 0; i + 1 < line.length; i++) {
     const a = line[i]!, b = line[i + 1]!
+    if (cap && Math.abs(b[0] - a[0]) > 0.02) {
+      for (const [x, y, o, q] of [[a, b, front + cap, front], [b, a, back - cap, back]] as const) { plate(m, at(x, o), at(y, o), up(y, (front + back) / 2), up(x, (front + back) / 2), coping); plate(brush.detail(material), at(y, o), at(x, o), at(x, q), at(y, q), shade(coping, 0.7)) }
+      continue
+    }
     plate(m, at(b, front), at(b, back), at(a, back), at(a, front), Math.abs(b[0] - a[0]) > 0.02 ? coping : colour)
   }
 }

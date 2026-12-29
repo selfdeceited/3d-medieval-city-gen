@@ -6,7 +6,7 @@ import { measure, type Model } from './models.ts'
 export type ThingGroup = 'harbour' | 'cargo' | 'craft' | 'yard' | 'street' | 'guard' | 'country' | 'south' | 'gothic' | 'north' | 'east' | 'fable'
 export const THING_GROUPS: Record<ThingGroup, string> = {
   harbour: tr('Port and shore'), cargo: tr('Goods and carts'), craft: tr('Workshops'), yard: tr('Yards'), street: tr('Streets and square'), guard: tr('Guards'), country: tr('Fields and roads'),
-  south: tr('Desert and islands'), gothic: tr('Port and gothic'), north: tr('Wood, fjord and mountains'), east: tr('Far East'), fable: tr('Fairy tale'),
+  south: tr('Desert and islands'), gothic: tr('Port and gothic'), north: tr('Wood, fjord and mountains'), east: tr('China and Japan'), fable: tr('Fairy tale'),
 }
 
 interface Spec {

@@ -9,7 +9,7 @@ export const PAVINGS = ['cobble', 'setts', 'flags', 'brick', 'gravel', 'earth', 
 export type Paving = (typeof PAVINGS)[number]
 /** Heads of windows and doors. */
 export type Openings = 'square' | 'round' | 'pointed'
-export type Gables = 'plain' | 'stepped' | 'bell' | 'dragon'
+export type Gables = 'plain' | 'stepped' | 'bell' | 'dragon' | 'horsehead'
 /** Which way the roofs lie: as the outline of the house asks, with the gable or with the eaves to the street. */
 export type Ridges = 'free' | 'gables' | 'eaves'
 /** Outline of the towers of a wall: round, square, or a round one that narrows upwards. */
@@ -25,11 +25,11 @@ export type FenceKind = 'planks' | 'pickets' | 'wattle' | 'rails' | 'hedge' | 's
 export type TemplePlan = 'twin' | 'west' | 'crossing' | 'hall'
 /** Forms of a castle: a square tower, a round one, ranges around a yard, or a ring of walls within the other. */
 export type CastlePlan = 'keep' | 'donjon' | 'court' | 'shell'
-export type Temple = 'gothic' | 'domed' | 'minarets' | 'tented' | 'whitestone' | 'whitecathedral' | 'stave' | 'pagoda'
+export type Temple = 'gothic' | 'basilica' | 'domed' | 'minarets' | 'ottoman' | 'tented' | 'whitestone' | 'whitecathedral' | 'stave' | 'pagoda'
 export type TowerRoof = 'cone' | 'spire' | 'dome' | 'pagoda' | 'open'
 export type Flora = 'mixed' | 'palms' | 'cypress' | 'bare' | 'taiga' | 'pines' | 'blossom'
 /** Which things stand in the streets besides the usual ones. */
-export type Goods = 'common' | 'desert' | 'islands' | 'port' | 'gothic' | 'wooden' | 'fjord' | 'mountain' | 'east'
+export type Goods = 'common' | 'desert' | 'islands' | 'port' | 'gothic' | 'wooden' | 'fjord' | 'mountain' | 'east' | 'china' | 'balkan'
 /** What shops show to the street: striped awnings, plain cloth over arched openings, sails on poles over pointed ones, wooden hoods, or short curtains under a tiled hood. */
 export type Fronts = 'striped' | 'plain' | 'sails' | 'hoods' | 'curtains'
 export type RoofCover = 'tile' | 'slate' | 'thatch' | 'shingle' | 'turf'
@@ -107,6 +107,8 @@ export interface StyleOptions {
     /** Living rooms over a low cellar floor with a covered flight of steps, and roofed walks along the side walls. */
     undercroft: number
     galleries: number
+    /** Share of the houses whose upper floors reach over the street in a closed bay. */
+    bays: number
     windows: boolean
     chimneys: boolean
     wallColours: string[]
@@ -252,7 +254,7 @@ export const LIMITS: Record<string, readonly [number, number]> = {
   seed: [0, 2 ** 31 - 1],
   'buildings.wards': [0, 1], 'buildings.heightScale': [0.6, 1.8], 'buildings.minFloors': [1, 6], 'buildings.maxFloors': [1, 8], 'buildings.centreBias': [0, 1],
   'buildings.roofs.gable': [0, 1], 'buildings.roofs.hip': [0, 1], 'buildings.roofs.pyramid': [0, 1], 'buildings.roofs.flat': [0, 1], 'buildings.roofPitch': [15, 65],
-  'buildings.timber': [0, 1], 'buildings.stone': [0, 1], 'buildings.jetty': [0, 0.6], 'buildings.brick': [0, 1], 'buildings.logs': [0, 1], 'buildings.planks': [0, 1], 'buildings.base': [0, 1], 'buildings.carving': [0, 1], 'buildings.balconies': [0, 1], 'buildings.eaves': [0.2, 1.4], 'buildings.corners': [0, 1], 'buildings.roofStones': [0, 1], 'buildings.lattice': [0, 1], 'buildings.roofCurve': [0, 1], 'buildings.domes': [0, 1], 'buildings.terraces': [0, 1], 'buildings.turrets': [0, 1], 'buildings.crowns': [0, 1], 'buildings.finials': [0, 1], 'fantasy.degree': [0, 1], 'buildings.colourVariation': [0, 1], 'buildings.lowWindows': [0, 1], 'buildings.courts': [0, 1], 'buildings.vaults': [0, 1], 'buildings.stairs': [0, 1], 'buildings.towers': [0, 0.3], 'buildings.undercroft': [0, 1], 'buildings.galleries': [0, 1],
+  'buildings.timber': [0, 1], 'buildings.stone': [0, 1], 'buildings.jetty': [0, 0.6], 'buildings.brick': [0, 1], 'buildings.logs': [0, 1], 'buildings.planks': [0, 1], 'buildings.base': [0, 1], 'buildings.carving': [0, 1], 'buildings.balconies': [0, 1], 'buildings.eaves': [0.2, 1.4], 'buildings.corners': [0, 1], 'buildings.roofStones': [0, 1], 'buildings.lattice': [0, 1], 'buildings.roofCurve': [0, 1], 'buildings.domes': [0, 1], 'buildings.terraces': [0, 1], 'buildings.turrets': [0, 1], 'buildings.crowns': [0, 1], 'buildings.finials': [0, 1], 'fantasy.degree': [0, 1], 'buildings.colourVariation': [0, 1], 'buildings.lowWindows': [0, 1], 'buildings.courts': [0, 1], 'buildings.vaults': [0, 1], 'buildings.stairs': [0, 1], 'buildings.towers': [0, 0.3], 'buildings.undercroft': [0, 1], 'buildings.galleries': [0, 1], 'buildings.bays': [0, 1],
   'trades.workshops': [0, 0.6], 'trades.shops': [0, 0.6], 'trades.civic': [0, 2],
   'landmarks.heightScale': [0.6, 1.8], 'walls.height': [4, 20], 'walls.thickness': [0.6, 1.8], 'fences.height': [0.5, 2.5], 'fences.round': [0, 1], 'walls.towerHeight': [6, 32], 'walls.towerPitch': [0.4, 2], 'buildings.crownPitch': [0.4, 2], 'roads.width': [0.6, 1.6], 'roads.wear': [0, 1], 'roads.blend': [0, 1], 'roads.squareBlend': [0, 1], 'roads.stairs': [0.08, NO_STAIRS], 'environment.relief': [0, 1], 'environment.orchards': [0, 1], 'land.height': [10, 500], 'land.castle': [0, 80], 'land.steep': [0, 1], 'land.snow': [0, 1], 'weather.power': [0, 1], 'weather.wind': [0, 1], 'water.flow': [0, 2], 'water.waves': [0, 2], 'water.level': [-0.9, 0.9], 'water.tide': [0, 1], 'night.lamps': [0, 2], 'night.dark': [0, 1], 'things.amount': [0, 2], ...Object.fromEntries(THING_KINDS.map(k => [`things.kinds.${k}`, [0, 2] as const])), 'environment.trees': [0, 1],
 }
@@ -271,7 +273,7 @@ export const CHOICES = {
   lighthouse: [['beams', tr('Turning beams')], ['fire', tr('Flickering fire')], ['still', tr('Steady light')]],
   towerRoof: [['cone', tr('Pyramid##tower top')], ['spire', tr('Sharp spire')], ['dome', tr('Dome')], ['pagoda', tr('Tiers')], ['open', tr('Open platform')]],
   openings: [['square', tr('Rectangular')], ['round', tr('Arched')], ['pointed', tr('Pointed')]],
-  gables: [['plain', tr('Plain##gables')], ['stepped', tr('Stepped')], ['bell', tr('Curved')], ['dragon', tr('Dragon heads')]],
+  gables: [['plain', tr('Plain##gables')], ['stepped', tr('Stepped')], ['bell', tr('Curved')], ['dragon', tr('Dragon heads')], ['horsehead', tr('Fire walls in steps')]],
   turret: [['none', tr('None##turret')], ['cone', tr('Round with a cone')], ['tent', tr('Folded tent')], ['star', tr('Four-rayed spire')], ['dome', tr('Small dome')], ['tiers', tr('Tiers')], ['peak', tr('Square with a pyramid')], ['round', tr('Round with battlements')], ['square', tr('Square with battlements')], ['penta', tr('Pentagon with battlements')], ['skirt', tr('Drum in a wide roof')]],
   framing: [['braced', tr('With braces')], ['posts', tr('Posts only')]],
   rampart: [['stone', tr('Stone')], ['brick', tr('Brick')], ['logs', tr('Logs')], ['palisade', tr('Palisade')]],
@@ -280,9 +282,9 @@ export const CHOICES = {
   masonry: [['stone', tr('Stone')], ['brick', tr('Brick')], ['plaster', tr('Whitewashed plaster')], ['logs', tr('Logs')]],
   cathedral: [['auto', tr('Every city its own')], ['twin', tr('Two towers')], ['west', tr('One tower')], ['crossing', tr('High middle')], ['hall', tr('One volume')]],
   castle: [['auto', tr('Every city its own')], ['keep', tr('Square tower')], ['donjon', tr('Round tower')], ['court', tr('Palace around a court')], ['shell', tr('Double walls')]],
-  temple: [['gothic', tr('Gothic')], ['domed', tr('Domed with a bell tower')], ['minarets', tr('Domed with minarets')], ['tented', tr('Tent-roofed')], ['whitestone', tr('White stone with onion domes')], ['whitecathedral', tr('White-stone cathedral, tent-roofed churches')], ['stave', tr('Stave churches')], ['pagoda', tr('Pagodas')]],
+  temple: [['gothic', tr('Gothic')], ['basilica', tr('Basilicas with round arches')], ['domed', tr('Domed with a bell tower')], ['minarets', tr('Domed with minarets')], ['ottoman', tr('Low dome and pencil minarets')], ['tented', tr('Tent-roofed')], ['whitestone', tr('White stone with onion domes')], ['whitecathedral', tr('White-stone cathedral, tent-roofed churches')], ['stave', tr('Stave churches')], ['pagoda', tr('Pagodas')]],
   flora: [['mixed', tr('Usual##trees')], ['palms', tr('Palms')], ['cypress', tr('Cypresses')], ['bare', tr('Bare')], ['taiga', tr('Birches and spruces')], ['pines', tr('Conifers')], ['blossom', tr('Cherries and bamboo')]],
-  goods: [['common', tr('Usual##objects')], ['desert', tr('Desert')], ['islands', tr('Islands')], ['port', tr('Port')], ['gothic', tr('Gothic##style')], ['wooden', tr('Wooden city')], ['fjord', tr('Fjord')], ['mountain', tr('Mountains')], ['east', tr('Far East')]],
+  goods: [['common', tr('Usual##objects')], ['desert', tr('Desert')], ['islands', tr('Islands')], ['port', tr('Port')], ['gothic', tr('Gothic##style')], ['wooden', tr('Wooden city')], ['fjord', tr('Fjord')], ['mountain', tr('Mountains')], ['balkan', tr('Balkan city')], ['china', tr('Chinese city')], ['east', tr('Japanese city')]],
   flavour: [['elven', tr('Elven')], ['dwarven', tr('Dwarven')], ['arcane', tr('City of mages')]],
 } as const
 /** What one temple can be; a cathedral alone among wooden churches is a matter of the whole city. */
@@ -305,7 +307,7 @@ const halfTimbered: StyleOptions = {
   buildings: {
     wards: 1, heightScale: 1, minFloors: 1, maxFloors: 4, centreBias: 0.7,
     roofs: { gable: 0.78, hip: 0.2, pyramid: 0.02, flat: 0 }, roofPitch: 48, roofCover: 'tile', ridges: 'gables',
-    timber: 0.65, stone: 0.12, jetty: 0.28, lowWindows: 1, courts: 0, vaults: 0, stairs: 0, towers: 0, undercroft: 0, galleries: 0, windows: true, chimneys: true,
+    timber: 0.65, stone: 0.12, jetty: 0.28, lowWindows: 1, courts: 0, vaults: 0, stairs: 0, towers: 0, undercroft: 0, galleries: 0, bays: 0, windows: true, chimneys: true,
     logs: 0, planks: 0, base: 0.35, framing: 'braced', carving: 0, balconies: 0, eaves: 0.35, corners: 0, roofStones: 0,
     brick: 0, openings: 'square', lattice: 0, gables: 'plain', roofCurve: 0, domes: 0, terraces: 0, turrets: 0, crowns: 0.07, crownPitch: 1, finials: 0,
     brickColours: ['#a4553f', '#8f4634', '#b56a4c'],
@@ -367,7 +369,7 @@ export const PRESETS: readonly Preset[] = [
         wallColours: ['#f4eee2', '#f0dfc4', '#ecd2ae', '#f6f1ea', '#e8c9a6'], roofColours: ['#c8704a', '#bf6540', '#d08558', '#b65c3c'], colourVariation: 0.35,
       },
       trades: { fronts: 'plain' }, fences: { kind: 'stone' },
-      landmarks: { temple: 'domed', masonry: 'plaster', stoneColour: '#ecdfc4', roofColour: '#bb6a45' },
+      landmarks: { temple: 'basilica', masonry: 'plaster', stoneColour: '#ecdfc4', roofColour: '#bb6a45' },
       walls: { towerRoof: 'open', towerPlan: 'square', merlons: 'swallow', stoneColour: '#d8c6a2', roofColour: '#bb6a45' },
       roads: { main: 'flags', street: 'brick', mainColour: '#d6c6a6', streetColour: '#c4926f', squareColour: '#e4d7bc', countryColour: '#d2b98c', wear: 0.25 },
       environment: { orchards: 0.45, flora: 'cypress', goods: 'islands', grassColour: '#a3a861', fieldColours: ['#d6bf73', '#c7b061', '#9da65a', '#c79d63', '#b6b36a'], roadColour: '#d9c6a0', waterColour: '#2f8f9f' },
@@ -499,17 +501,59 @@ export const PRESETS: readonly Preset[] = [
     }),
   },
   {
-    id: 'east', title: tr('Far East'), hint: tr('Wide upturned roofs, white walls with red posts, pagodas, cherries and bamboo'),
+    id: 'east', title: tr('Japanese city'), hint: tr('White walls between dark posts, wide grey roofs, pagodas, cherries and bamboo'),
     options: variant({
       buildings: {
-        maxFloors: 2, roofs: { gable: 0.6, hip: 0.37, pyramid: 0.03, flat: 0 }, roofPitch: 32, roofCover: 'tile', ridges: 'eaves', roofCurve: 0.7, corners: 0.8, eaves: 1, timber: 0.72, framing: 'posts', stone: 0.02, planks: 0.55, base: 0, jetty: 0, lattice: 0.25, balconies: 0.15, chimneys: false, stoneColour: '#cfc8b8',
-        wallColours: ['#f3ede0', '#ece2cf', '#f6f2ea', '#dcc9a8'], roofColours: ['#4b555c', '#56616a', '#3f484f', '#5d5f5e'], timberColour: '#7c3326', colourVariation: 0.25,
+        maxFloors: 2, roofs: { gable: 0.6, hip: 0.37, pyramid: 0.03, flat: 0 }, roofPitch: 34, roofCover: 'tile', ridges: 'eaves', roofCurve: 0.45, corners: 0.35, eaves: 1, timber: 0.72, framing: 'posts', stone: 0.02, planks: 0.7, base: 0, jetty: 0, lattice: 0.25, balconies: 0.15, chimneys: false, stoneColour: '#cfc8b8',
+        wallColours: ['#f3ede0', '#ece2cf', '#f6f2ea', '#dcc9a8'], roofColours: ['#4b555c', '#56616a', '#3f484f', '#5d5f5e'], timberColour: '#4a382d', colourVariation: 0.25,
       },
       trades: { fronts: 'curtains' },
       landmarks: { temple: 'pagoda', masonry: 'stone', stoneColour: '#e9e0cd', roofColour: '#46545a' },
       walls: { towerRoof: 'pagoda', towerPlan: 'square', stoneColour: '#cfc8b8', roofColour: '#48555c' },
       roads: { main: 'flags', street: 'gravel', square: 'flags', mainColour: '#b9b4a8', streetColour: '#c2b79f', squareColour: '#cdc7b8', countryColour: '#b9a37c', kerb: false, wear: 0.2 },
       environment: { trees: 0.7, orchards: 0.35, flora: 'blossom', goods: 'east', grassColour: '#86a55a', fieldColours: ['#9fb45a', '#86a24c', '#c2b765'], roadColour: '#c4b394', waterColour: '#3d8590' },
+    }),
+  },
+  {
+    id: 'china', title: tr('Chinese city'), hint: tr('Grey brick, stepped fire walls under tiles, red posts, tiered gate towers'),
+    options: variant({
+      buildings: {
+        maxFloors: 2, roofs: { gable: 0.9, hip: 0.1, pyramid: 0, flat: 0 }, roofPitch: 30, roofCover: 'tile', ridges: 'eaves', gables: 'horsehead', roofCurve: 0.3, corners: 0.5, eaves: 0.7, timber: 0.3, framing: 'posts', stone: 0, brick: 0.6, planks: 0.1, base: 0, jetty: 0, lattice: 0.35, lowWindows: 0.6, chimneys: false, stoneColour: '#a3a29b',
+        wallColours: ['#eeece4', '#e4e1d7', '#f2f0ea', '#d5d1c5'], brickColours: ['#8b8d8a', '#7c7f7e', '#999a94', '#858279'], roofColours: ['#474c50', '#52575a', '#3d4246', '#5a5c5b'], timberColour: '#8c3024', colourVariation: 0.25,
+      },
+      trades: { fronts: 'curtains' }, fences: { kind: 'stone' },
+      landmarks: { temple: 'pagoda', masonry: 'stone', stoneColour: '#b26350', roofColour: '#b38a3c' },
+      walls: { material: 'brick', height: 12, towerHeight: 17, towerRoof: 'pagoda', towerPlan: 'square', stoneColour: '#8d8d87', roofColour: '#4c5254' },
+      roads: { main: 'flags', street: 'flags', square: 'flags', mainColour: '#aeaca4', streetColour: '#a09e96', squareColour: '#b9b6ac', countryColour: '#b5a07a', kerb: false, wear: 0.35 },
+      environment: { trees: 0.55, orchards: 0.3, flora: 'blossom', goods: 'china', grassColour: '#8ea35c', fieldColours: ['#a8b65a', '#8fa64e', '#c6b565'], roadColour: '#c2ae88', waterColour: '#4a8580' },
+    }),
+  },
+  {
+    id: 'balkan', title: tr('Balkan city'), hint: tr('White upper floors in bays over the street, stone below, wide low roofs, lead domes'),
+    options: variant({
+      buildings: {
+        minFloors: 2, maxFloors: 3, roofs: { gable: 0.12, hip: 0.85, pyramid: 0.03, flat: 0 }, roofPitch: 23, ridges: 'eaves', eaves: 0.95, bays: 0.65, timber: 0.28, framing: 'braced', stone: 0.08, base: 0.85, lowWindows: 0.5, jetty: 0, stoneColour: '#b3a890',
+        wallColours: ['#f5f0e4', '#efe6d2', '#f8f5ee', '#e6cfa6', '#d9a98a'], roofColours: ['#a8654a', '#9a5a42', '#b57356', '#8f5a46'], timberColour: '#5a3d2b', colourVariation: 0.35,
+      },
+      trades: { fronts: 'hoods' }, fences: { kind: 'stone' },
+      landmarks: { temple: 'ottoman', masonry: 'stone', stoneColour: '#d9cfb9', roofColour: '#76858c' },
+      walls: { height: 9, towerRoof: 'open', towerPlan: 'square', merlons: 'pointed', stoneColour: '#b3a890', roofColour: '#9a5a42' },
+      roads: { main: 'cobble', street: 'cobble', square: 'flags', mainColour: '#aaa294', streetColour: '#a0988a', squareColour: '#c9c0ab', countryColour: '#b89f77', kerb: false, wear: 0.35 },
+      environment: { trees: 0.6, orchards: 0.4, flora: 'cypress', goods: 'balkan', grassColour: '#8ba05a', fieldColours: ['#c4b160', '#a3a554', '#8c9a4c'], roadColour: '#c6b18a', waterColour: '#3b8494' },
+    }),
+  },
+  {
+    id: 'tuscan', title: tr('Tuscan hills'), hint: tr('Brick and stone, family towers, striped basilicas and cypresses'),
+    options: variant({
+      buildings: {
+        minFloors: 2, maxFloors: 4, centreBias: 0.7, roofs: { gable: 0.55, hip: 0.43, pyramid: 0.02, flat: 0 }, roofPitch: 21, ridges: 'eaves', eaves: 0.55, towers: 0.14, stairs: 0.06, timber: 0, stone: 0.42, brick: 0.5, base: 0, jetty: 0, openings: 'round', stoneColour: '#bfa67c',
+        wallColours: ['#dcb98a', '#d3a876', '#e5caa0', '#c99a6c'], brickColours: ['#b06f4e', '#a4634a', '#bd8060', '#9d6a50'], roofColours: ['#b06a4a', '#a56045', '#bb7a58', '#985a44'], colourVariation: 0.4,
+      },
+      trades: { fronts: 'plain' }, fences: { kind: 'stone' },
+      landmarks: { temple: 'basilica', masonry: 'stone', heightScale: 1.1, stoneColour: '#e6dcc8', roofColour: '#a8654a' },
+      walls: { material: 'brick', height: 10, towerRoof: 'open', towerPlan: 'square', merlons: 'swallow', stoneColour: '#ab7354', roofColour: '#a8654a' },
+      roads: { main: 'flags', street: 'brick', square: 'brick', mainColour: '#c2ae8e', streetColour: '#b88163', squareColour: '#bf8768', countryColour: '#cdb68a', kerb: false, wear: 0.25 },
+      environment: { orchards: 0.55, flora: 'cypress', goods: 'islands', grassColour: '#9ba45c', fieldColours: ['#d2bb6a', '#b9a859', '#94a056', '#c99a5a'], roadColour: '#d8c59c', waterColour: '#4a8a92' },
     }),
   },
 ]

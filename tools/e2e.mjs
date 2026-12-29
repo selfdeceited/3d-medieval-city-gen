@@ -139,7 +139,7 @@ await Promise.all([
   scenario('styles', async ({ page, rebuilt }) => {
     const shape = () => page.evaluate(() => { let n = 0, z = 0; window.scene.city.traverse(o => { if (o.geometry && !o.isInstancedMesh) { const p = o.geometry.attributes.position; n += p.count; o.geometry.computeBoundingBox(); z = Math.max(z, o.geometry.boundingBox.max.z) } }); return `${n}/${z.toFixed(1)}` })
     let last = await shape()
-    for (const title of ['Southern coast', 'Northern land', 'Desert city', 'White islands', 'Brick port', 'Dark gothic', 'Wooden city', 'Northern fjord', 'Mountain city', 'Far East', 'Stone capital']) {
+    for (const title of ['Southern coast', 'Northern land', 'Desert city', 'White islands', 'Brick port', 'Dark gothic', 'Wooden city', 'Northern fjord', 'Mountain city', 'Japanese city', 'Chinese city', 'Balkan city', 'Tuscan hills', 'Stone capital']) {
       await rebuilt(() => page.click(`.presets button:text-is("${title}")`))
       const now = await shape()
       check(`preset ${title} changes the models`, now !== last, now)

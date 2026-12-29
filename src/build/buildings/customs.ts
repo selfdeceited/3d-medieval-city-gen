@@ -13,7 +13,7 @@ import { mainAxis, Plan } from './plan.ts'
 // How people of one land build: yards inside, vaults, stairs outside, towers of the families.
 
 /** For shacks and for the houses of an abbey, a mill or a quarry. */
-export const NO_CUSTOMS = { courts: 0, vaults: 0, stairs: 0, towers: 0, undercroft: 0, galleries: 0 } as const
+export const NO_CUSTOMS = { courts: 0, vaults: 0, stairs: 0, towers: 0, undercroft: 0, galleries: 0, bays: 0 } as const
 export const plainly = (o: StyleOptions): StyleOptions => ({ ...o, buildings: { ...o.buildings, ...NO_CUSTOMS } })
 
 /** Rooms around a yard are at least this deep, metres. */

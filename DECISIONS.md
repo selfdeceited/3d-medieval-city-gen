@@ -871,6 +871,12 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 681. **Shacks, abbeys, mills and quarries have none of these customs.**
 682. **The underside of the eaves and the back of a stepped gable are details now.** Gables to the street broke the budget of 600,000 base triangles in two styles. These faces cannot be made out from 620 m, so they are hidden there. The budget stays.
 683. **A stepped gable stands over the front door and where a wall has more than 7 m before it.** Other walls get a plain one, but only in a town with a side for its roofs.
+684. **“Far East” is the Japanese city now, and China is a style of its own.** The key `east` stays, so links and files open. Its posts are dark and its roofs calmer; red posts, grey brick and stepped fire walls went to China.
+685. **The Balkan city stands for the Ottoman town house.** Stone below, white framed floors above, closed bays over the street, a wide low roof. Bays reach no further than the eaves over them.
+686. **An Ottoman mosque has a half-round lead-coloured dome and one or two pencil minarets.** The porch with its row of small domes is left out: the plots have no room for it.
+687. **Basilicas with round arches serve Tuscany and the southern coast.** This ends the compromise of item 671. Courses of two colours show only on bare stone, not on plaster.
+688. **Fire walls stand between neighbours too.** About two thirds of the gabled Chinese houses have them. White and grey houses are mixed, which joins the north and the Huizhou region in one style.
+689. **Tuscany has a family tower on about one house in nine.** That is more than a usual town had, but such towns are known for them.
 
 ## Measurements of the base version
 

@@ -28,7 +28,7 @@ describe('roofs and the street', () => {
   })
   it('leaves the roofs of an old file as they were', () => {
     const o = JSON.parse(JSON.stringify(defaultOptions())) as { buildings: Record<string, unknown>; walls: Record<string, unknown> }
-    for (const k of ['ridges', 'lowWindows', 'courts', 'vaults', 'stairs', 'towers', 'undercroft', 'galleries']) delete o.buildings[k]
+    for (const k of ['ridges', 'lowWindows', 'courts', 'vaults', 'stairs', 'towers', 'undercroft', 'galleries', 'bays']) delete o.buildings[k]
     delete o.walls.towerPlan
     const c = cleanOptions(o)
     expect(c.buildings.ridges).toBe('free')
@@ -38,7 +38,7 @@ describe('roofs and the street', () => {
 })
 
 describe('customs of a land', () => {
-  it.each([['desert', 'court', 100], ['islands', 'vaults', 50], ['islands', 'stairs', 15], ['southern', 'tower', 4], ['wooden', 'cellar', 80], ['fjord', 'galleries', 60]] as const)('%s has its %s', (id, custom, least) => {
+  it.each([['desert', 'court', 100], ['islands', 'vaults', 50], ['islands', 'stairs', 15], ['southern', 'tower', 4], ['wooden', 'cellar', 80], ['fjord', 'galleries', 60], ['balkan', 'bays', 120], ['tuscan', 'tower', 20]] as const)('%s has its %s', (id, custom, least) => {
     expect(count(id)[custom]).toBeGreaterThanOrEqual(least)
   })
   it('gives none to the half-timbered town', () => { expect(count('half-timbered')).toEqual({}) })
@@ -66,5 +66,25 @@ describe('towers of the wall', () => {
     expect(new Set(plans('half-timbered').map(t => t.sides))).toEqual(new Set([16]))
     expect(new Set(plans('islands').map(t => t.sides))).toEqual(new Set([4]))
     expect(plans('desert').every(t => t.tapered)).toBe(true)
+  })
+})
+
+describe('temples and gables of the new styles', () => {
+  const facts = (id: string) => [...buildBuildings(large.city, large.ground, preset(id), new MeshSink(), { edits: noEdits() }).values()]
+  it.each([['balkan', 'ottoman'], ['tuscan', 'basilica'], ['southern', 'basilica'], ['china', 'pagoda']] as const)('%s builds %s', (id, style) => {
+    const all = facts(id).filter(f => f.temple)
+    expect(all.length).toBeGreaterThan(0)
+    expect(new Set(all.map(f => f.style))).toEqual(new Set([style]))
+  })
+  it.each(['twin', 'west', 'crossing', 'hall'] as const)('builds a basilica and a mosque of the form %s', plan => {
+    for (const temple of ['basilica', 'ottoman'] as const) {
+      const o = preset('tuscan'); o.landmarks.temple = temple; o.landmarks.cathedral = plan
+      const sink = new MeshSink(); buildBuildings(large.city, large.ground, o, sink, { edits: noEdits() })
+      for (const p of sink.finish()) expect(p.positions.every(Number.isFinite)).toBe(true)
+    }
+  })
+  it('puts fire walls between Chinese houses only', () => {
+    expect(facts('china').filter(f => f.gables === 'horsehead').length).toBeGreaterThan(100)
+    expect(facts('east').some(f => f.gables === 'horsehead')).toBe(false)
   })
 })

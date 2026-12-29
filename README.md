@@ -14,9 +14,9 @@ A web app that makes up medieval towns and shows them in 3D. Draw the plan, choo
 
 ![From a sheet of variants to a changed plan and the same city in 3D](docs/images/plan.gif)
 
-**Twelve styles.** From half-timbered houses to white islands and the Far East, with a slider for fantasy. Every house, district and object can also be changed on its own.
+**Fifteen styles.** From half-timbered houses to white islands, the Balkans, China and Japan, with a slider for fantasy. Every house, district and object can also be changed on its own.
 
-![One town in twelve styles](docs/images/styles.gif)
+![One town in fifteen styles](docs/images/styles.gif)
 
 **Streets to walk.** Shops, workshops, signs, stairs, lamps, weather and any hour of the day. Photo mode saves large pictures.
 

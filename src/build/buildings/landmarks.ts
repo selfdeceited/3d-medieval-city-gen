@@ -1,3 +1,4 @@
+import { basilica } from './basilica.ts'
 import { armsFor, armsOf, numberOf, type Arms } from '../../core/arms.ts'
 import type { Building, BuildingRole } from '../../core/city.ts'
 import type { HouseEdit } from '../../core/edits.ts'
@@ -31,6 +32,8 @@ export interface LandmarkStyle { stone: Rgb; roof: Rgb; cover: MaterialId; scale
   lime: Rgb
   /** Form of all pointed roofs. */
   tops: 'cone' | 'swept' | 'stepped' | 'dome' | 'pagoda'
+  /** Basilicas show courses of two colours. */
+  striped: boolean
   /** Built of wood: roofs are shingled. */
   wooden: boolean
   /** The castle is a stockade. */
@@ -68,7 +71,7 @@ export function landmarkStyle(o: StyleOptions, degree = 0, city?: Parameters<typ
     tops: kind === 'elven' && degree > 0.25 || kind === 'arcane' && degree > 0.5 ? 'swept' : kind === 'dwarven' && degree > 0.45 ? 'stepped' : temple === 'pagoda' ? 'pagoda' : temple === 'domed' || temple === 'minarets' ? 'dome' : 'cone',
     stone, rubble: shade(stone, 0.88), roof, scale: o.landmarks.heightScale * (kind === 'elven' ? 1 + 0.25 * grown(degree, 0.3, 1) : 1),
     towerPitch: o.walls.towerPitch, flat: o.buildings.roofs.flat > 0.5, pitch: o.buildings.roofPitch < 36 ? Math.max(0.45, Math.tan((o.buildings.roofPitch * Math.PI) / 180) / Math.tan(Math.PI / 4.6)) : 1,
-    crests: temple === 'gothic' && o.buildings.roofs.flat <= 0.5 && o.buildings.roofPitch >= 36, town: city ? numberOf(city) : 0, arms: city ? armsOf(city) : armsFor(o.seed), temples: o.landmarks.cathedral, castles: o.landmarks.castle,
+    striped: o.landmarks.masonry === 'stone', crests: temple === 'gothic' && o.buildings.roofs.flat <= 0.5 && o.buildings.roofPitch >= 36, town: city ? numberOf(city) : 0, arms: city ? armsOf(city) : armsFor(o.seed), temples: o.landmarks.cathedral, castles: o.landmarks.castle,
     cover: coverFor(roof, wooden), wood: [92, 62, 42], windows: o.buildings.windows, seed: o.seed,
   }
 }
@@ -91,6 +94,7 @@ export function drawLandmark(h: Building, ground: Ground, base: LandmarkStyle, b
   else if (s.temple === 'tented') tentedTemple(site, kind === 'cathedral', temple)
   else if (s.temple === 'stave') staveTemple(site, kind === 'cathedral', temple)
   else if (s.temple === 'pagoda') pagodaTemple(site, kind === 'cathedral', temple)
+  else if (s.temple === 'basilica') basilica(site, kind === 'cathedral', temple)
   else if (s.temple !== 'gothic') domedTemple(site, kind === 'cathedral', temple)
   else if (kind === 'cathedral') cathedral(site, temple)
   else church(site, temple)
@@ -110,6 +114,7 @@ export function templePlan(s: LandmarkStyle, kind: string, id: number): TemplePl
   if (kind !== 'church' && s.temples !== 'auto') return s.temples
   const rng = new Rng(s.seed, s.town, kind === 'church' ? 41 + id : 40)
   if (kind === 'church') return drawn(rng, [['west', 5], ['crossing', 2], ['hall', 3], ['twin', 1]])
+  if (s.temple === 'basilica') return drawn(rng, [['west', 3], ['crossing', 3], ['twin', 2], ['hall', 1]])
   if (s.temple !== 'gothic') return drawn(rng, [['crossing', 3], ['west', 2], ['hall', 2], ['twin', 2]])
   return s.pitch < 1 ? drawn(rng, [['west', 3], ['crossing', 3], ['twin', 1], ['hall', 1]]) : drawn(rng, [['twin', 3], ['west', 2], ['crossing', 2], ['hall', 2]])
 }

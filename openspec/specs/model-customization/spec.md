@@ -74,10 +74,10 @@ The system SHALL allow changing the window shape and gable of a single building,
 - **THEN** it opens, and the new settings get their default values
 
 ### Requirement: Wooden, northern, mountain and eastern archetypes
-The system SHALL offer the styles “Wooden city”, “Northern fjord”, “Mountain city” and “Far East” together with their local things.
+The system SHALL offer the styles “Wooden city”, “Northern fjord”, “Mountain city”, “Japanese city”, “Chinese city”, “Balkan city” and “Tuscan hills” together with their local things.
 
 #### Scenario: Choosing the Far East
-- **WHEN** the user chooses “Far East”
+- **WHEN** the user chooses “Japanese city”
 - **THEN** roofs, temples, towers, trees and things change, and the plan of the city stays as it was
 
 #### Scenario: A project with brick walls
