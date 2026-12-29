@@ -1,7 +1,7 @@
 import { tr } from '../core/lang.ts'
 import { add, dist, lineDistance, nearestOf, pointInRing, scale, unit, type Pt } from '../core/geom.ts'
 import { noise2, Rng } from '../core/random.ts'
-import { hectares, landOf, SHARE, sideAngle, type Brief, type Isle, type Land, type NucleusWish, type Side } from './brief.ts'
+import { landFor, landOf, SHARE, sideAngle, type Brief, type Isle, type Land, type NucleusWish, type Side, type Size } from './brief.ts'
 import { contours, Grid, regions } from './field.ts'
 import { areaOf, band, cut, inShape, join, lengthOf, pieces, simplify, soften, walkLine, type Shape } from './poly.ts'
 
@@ -62,7 +62,7 @@ export const NEAR = { market: 45, nucleus: 40, harbour: 30 }
 /** Whether a marsh comes nearer to a point than this. */
 export const marshNear = (marsh: Shape, p: Pt, room: number): boolean => marsh.length > 0 && (inShape(p, marsh) || marsh.some(r => lineDistance(p, r, true) < room))
 /** Dry ground a castle needs around its middle. */
-export const castleRoom = (population: number): number => castleRadius(population) * 1.3 + glacis(population) + 14
+export const castleRoom = (s: Size): number => castleRadius(s) * 1.3 + glacis(s) + 14
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 /** The smaller of two distances without a sharp corner. */
@@ -113,7 +113,7 @@ function roomFor(brief: Brief): number | undefined {
   if (brief.roomy) return brief.roomy === true ? 3 : brief.roomy
   // A town with a given border needs land around it, wherever it lies.
   const drawn = [...(brief.outline ?? []), ...(brief.castles ?? []).map(c => c.line)]
-  if (drawn.length) { const far = Math.max(...drawn.flat().map(p => Math.max(Math.abs(p[0]), Math.abs(p[1])))) / (brief.ground ?? Math.sqrt((hectares(brief.population) * 1e4) / Math.PI)); if (far > 1.6) return Math.min(6, far + 0.5) }
+  if (drawn.length) { const far = Math.max(...drawn.flat().map(p => Math.max(Math.abs(p[0]), Math.abs(p[1])))) / (brief.ground ?? Math.sqrt((landFor(brief) * 1e4) / Math.PI)); if (far > 1.6) return Math.min(6, far + 0.5) }
   if (!brief.nuclei?.some(n => n.apart)) return landOf(brief).sea === 'isle' ? 2.6 : undefined
   const [main, off] = extents(brief)
   return Math.max(3, APART[1] * (main + off) + 1.4 * off)
@@ -121,7 +121,7 @@ function roomFor(brief: Brief): number | undefined {
 
 /** Every place is made in its own axes: u towards the sea or down the river, v to the left. The three parts, sea, rivers and relief, know nothing about each other. */
 export function makeSite(brief: Brief): Site {
-  const { seed } = brief, wanted = landOf(brief), town = Math.sqrt((hectares(brief.population) * 1e4) / Math.PI), R = brief.ground ?? town, roomy = roomAround(brief, town), grid = new Grid(R * (roomy ?? HALF) + AROUND, Math.max(3.5, Math.min(18, R / 60)))
+  const { seed } = brief, wanted = landOf(brief), town = Math.sqrt((landFor(brief) * 1e4) / Math.PI), R = brief.ground ?? town, roomy = roomAround(brief, town), grid = new Grid(R * (roomy ?? HALF) + AROUND, Math.max(3.5, Math.min(18, R / 60)))
   const r = new Rng(seed, 1), facing = brief.facing ? sideAngle(brief.facing) : r.range(0, Math.PI * 2), c = Math.cos(facing), s = Math.sin(facing), flip = brief.hand ?? handOf(brief, wanted, facing) ?? (r.chance(0.5) ? 1 : -1), tall = Math.min(1, R / 420)
   const own = (x: number, y: number): Pt => [x * c + y * s, y * c - x * s], world = ([u, v]: Pt): Pt => [u * c - v * s, u * s + v * c]
   const n = (u: number, v: number, size: number, k: number) => noise2(u / size + 50, v / size + 50, seed * 7 + k) * 2 - 1
@@ -168,9 +168,9 @@ export function makeSite(brief: Brief): Site {
 export const CHANNEL = 30
 /** An island in a river is this much longer and narrower than its radius. */
 const AIT = [1.45, 0.7] as const
-export const castleRadius = (population: number): number => Math.max(26, Math.min(80, 22 + Math.sqrt(population) * 0.42))
+export const castleRadius = (s: Size): number => { const usual = Math.max(26, Math.min(80, 22 + Math.sqrt(s.population) * 0.42)); return s.compact ? Math.max(22, Math.min(usual, 0.22 * Math.sqrt((landFor(s) * 1e4) / Math.PI))) : usual }
 /** Bare ground around a castle, in metres: nobody may build within a bowshot of its wall, and its hill needs a foot. */
-export const glacis = (population: number): number => Math.max(14, Math.min(30, castleRadius(population) * 0.42))
+export const glacis = (s: Size): number => Math.max(s.compact ? 10 : 14, Math.min(30, castleRadius(s) * 0.42))
 
 /** Puts the islands of the brief into the sea and into the rivers. */
 function makeIsles(brief: Brief, land: Land, { R, facing, grid, open, courses: given }: { R: number; facing: number; grid: Grid; open: (p: Pt) => number; courses: River[] }): Pick<Site, 'courses' | 'rivers' | 'isles' | 'lost'> & { raise: (p: Pt, far: number) => number } {
@@ -186,7 +186,7 @@ function makeIsles(brief: Brief, land: Land, { R, facing, grid, open, courses: g
   /** Metres to any land that is already there. */
   const clear = (p: Pt) => Math.min(-open(p), ...isles.filter(o => o.river < 0).map(o => beyond(o, p)))
   for (const w of wishes) {
-    const turn = w.turn ?? r.range(0, Math.PI), lonely = w.radius === undefined, need = castleRadius(brief.population) * 1.45 + 14
+    const turn = w.turn ?? r.range(0, Math.PI), lonely = w.radius === undefined, need = castleRadius(brief) * 1.45 + 14
     let at = w.at, radius = w.radius ?? (w.castle ? need : Math.max(60, 0.22 * R))
     if (!at) {
       // The nearest open water; the castle keeps to its side of the town.

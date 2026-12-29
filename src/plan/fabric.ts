@@ -1,6 +1,7 @@
 import { dist, lineDistance, signedArea, type Pt, type Ring } from '../core/geom.ts'
 import { Rng } from '../core/random.ts'
 import { layLanes, onStreet, reserved, roomOf, streetsOf, type Block, type Lane } from './blocks.ts'
+import { FABRIC, huddle } from './brief.ts'
 import { courtOn } from './courts.ts'
 import { densities, divide, heartOf, middle } from './districts.ts'
 import { boxOf, halve, isWedge, left, slice } from './faces.ts'
@@ -34,7 +35,7 @@ const STEEP = 0.45
 const EVEN = 0.13
 
 export function weave(p: Plan): Fabric {
-  const { brief } = p, usual = { density: brief.density ?? 1, houses: brief.houses ?? 1, seed: brief.seed, room: roomOf(p) }, own = densities(p), { lanes, blocks: all } = layLanes(p), { blocks, closes, naves } = parishes(p, all)
+  const { brief } = p, usual = { density: Math.min(FABRIC.density[1], (brief.density ?? 1) * huddle(brief)), houses: brief.houses ?? 1, seed: brief.seed, room: roomOf(p) }, own = densities(p), { lanes, blocks: all } = layLanes(p), { blocks, closes, naves } = parishes(p, all)
   const roads = streetsOf(p, lanes.filter(l => l.own)), streets = streetsOf(p, lanes), lots: Lot[] = [], houses: House[] = [...naves], courts: Yard[] = [], closed = new Set<number>()
   const { grid: g, height } = p.site, tilt = (r: Ring): number => { const [x, y] = middle(r), z = (u: number, v: number) => g.read(height, [x + u, y + v]); return Math.hypot(z(6, 0) - z(-6, 0), z(0, 6) - z(0, -6)) / 12 }
   for (const c of p.castles) houses.unshift({ ring: c.keep, front: -1, role: 'castle', district: '' })

@@ -31,7 +31,7 @@ const text = (f: FormData, name: string) => String(f.get(name) ?? '').trim()
 /** What the form of a new town asks for, as conditions of a plan. */
 function wanted(f: FormData): { site?: string } & Record<string, unknown> {
   const has = f.getAll('feature'), site = text(f, 'site')
-  return { ...(site ? { site } : {}), population: Number(f.get('size')), walls: has.includes('walls') ? 'land' : 'none', castle: has.includes('castle'), harbour: has.includes('harbour'), ...(has.includes('works') ? { works: true } : {}) }
+  return { ...(site ? { site } : {}), population: Number(f.get('size')), walls: has.includes('walls') ? 'land' : 'none', castle: has.includes('castle'), harbour: has.includes('harbour'), ...(has.includes('works') ? { works: true } : {}), compact: true }
 }
 /** The same conditions for the page of plans. */
 const plansOf = (f: FormData) => `/plan.html?${new URLSearchParams(Object.entries(wanted(f)).map(([k, v]) => [k, String(v)]))}`

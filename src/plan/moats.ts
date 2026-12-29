@@ -23,7 +23,7 @@ const LEAST = 34
 /** What a town digs when nobody says. */
 export function wantsMoats(brief: Brief, castle: boolean, equipped: boolean): Moats | undefined {
   if (brief.moats || !equipped) return brief.moats
-  const r = new Rng(brief.seed, 43), keep = castle && glacis(brief.population) >= 20 && r.chance(0.75), walls = brief.walls !== 'none' && brief.population >= WORKS.moat && r.chance(0.7)
+  const r = new Rng(brief.seed, 43), keep = castle && glacis(brief) >= 20 && r.chance(0.75), walls = brief.walls !== 'none' && brief.population >= WORKS.moat && r.chance(0.7)
   return keep && walls ? 'all' : keep ? 'castle' : walls ? 'walls' : undefined
 }
 
@@ -31,7 +31,7 @@ export function wantsMoats(brief: Brief, castle: boolean, equipped: boolean): Mo
 export function layMoats(site: Site, brief: Brief, want: Moats | undefined, { castle, stages, walls, towers, gates }: Pick<Town, 'castle' | 'stages' | 'walls' | 'towers' | 'gates'>, castleGate: { at: Pt; out: Pt } | null, roads: Road[], shut: Shape): Ditches {
   const out: Ditches = { moats: [], draws: [] }
   if (!want || want === 'none') return out
-  const g = site.grid, now = stages.at(-1) ?? [], main = roads.filter(isMain), room = glacis(brief.population), inMap = ([x, y]: Pt) => Math.max(Math.abs(x), Math.abs(y)) < g.half - 25
+  const g = site.grid, now = stages.at(-1) ?? [], main = roads.filter(isMain), room = glacis(brief), inMap = ([x, y]: Pt) => Math.max(Math.abs(x), Math.abs(y)) < g.half - 25
   const forbidden = shut.length ? nearestOf(shut.map(line => ({ line, width: 0, closed: true }))) : () => Infinity
   const dig = (ring: Ring, width: number, own: boolean, there: (p: Pt) => boolean): void => {
     const half = width / 2, closed: Pt[] = [...ring, ring[0]!], draws: (Draw & { a: number; b: number; road: Road; pts: Pt[] })[] = []

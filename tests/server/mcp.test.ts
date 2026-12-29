@@ -143,7 +143,7 @@ describe('towns through MCP', () => {
 
   it('keeps ground for a building of the library, with the size of its model', async () => {
     const made = await call('make_model', { name: 'town hall', title: 'Town hall', sort: 'building', parts: [{ shape: 'box', skin: 'stone', colour: '#cccccc', size: [18, 26, 9] }, { shape: 'door', at: [9, 0, 0], size: [1.4, 2.4] }] }), model = /[a-z0-9-]+-[a-z0-9]{4}/.exec(made.text)![0]
-    const square = [[-60, -40], [60, -40], [60, 40], [-60, 40]], r = await call('make_towns', { name: 'С ратушей', seed: 7, conditions: { ...small, pins: [{ what: 'market', at: [0, 0] }], squares: [square], halls: [{ at: [-35, 0], model }] } }), town = /\bt\d+\b/.exec(r.text)![0]
+    const square = [[-60, -40], [60, -40], [60, 40], [-60, 40]], r = await call('make_towns', { name: 'С ратушей', seed: 7, conditions: { ...small, compact: false, pins: [{ what: 'market', at: [0, 0] }], squares: [square], halls: [{ at: [-35, 0], model }] } }), town = /\bt\d+\b/.exec(r.text)![0]
     expect(r.bad, r.text).toBe(false)
     expect(r.text).toMatch(/square:0 {2}Square/)
     expect(r.text).toMatch(new RegExp(`hall:0 {2}Town hall.*(18|19) × 26 m, facing 0°, model ${model}`))
@@ -152,6 +152,13 @@ describe('towns through MCP', () => {
     expect((await new Towns(folder).get(town)).brief.halls!.map(h => [h.name, h.turn])).toEqual([['Town hall', 90], ['Вторая', undefined]])
     expect((await call('change_town', { town, edits: [{ do: 'add', kind: 'hall', at: [0, 100], hall: { model: 'no-such-one' } }] })).bad).toBe(true)
     await new Models(join(folder, 'models')).remove(model)
+  })
+
+  it('makes a small town compact, unless its border is given or it is told not to', async () => {
+    const made = async (more: object) => { const r = await call('make_towns', { name: 'Тесный', seed: 7, conditions: { ...small, ...more } }); expect(r.bad, r.text).toBe(false); return (await new Towns(folder).get(/\bt\d+\b/.exec(r.text)![0])).brief.compact }
+    expect(await made({})).toBe(true)
+    expect(await made({ compact: false })).toBeUndefined()
+    expect(await made({ outline: [[[-200, -200], [200, -200], [200, 200], [-200, 200]]] })).toBeUndefined()
   })
 
   it('lays marshes and tells of the causeway', async () => {
@@ -187,7 +194,7 @@ describe('towns through MCP', () => {
 
   it('lays parks and ponds of a description and changes them', async () => {
     const box = (x: number, y: number, a: number, b: number) => [[x - a, y - b], [x + a, y - b], [x + a, y + b], [x - a, y + b]]
-    const r = await call('make_towns', { name: 'С садом', seed: 7, conditions: { ...small, pins: [{ what: 'market', at: [0, 0] }], greens: [{ kind: 'park', name: 'Сад', line: box(90, 40, 35, 30) }], ponds: [box(90, 40, 12, 9)] } }), town = /\bt\d+\b/.exec(r.text)![0]
+    const r = await call('make_towns', { name: 'С садом', seed: 7, conditions: { ...small, compact: false, pins: [{ what: 'market', at: [0, 0] }], greens: [{ kind: 'park', name: 'Сад', line: box(90, 40, 35, 30) }], ponds: [box(90, 40, 12, 9)] } }), town = /\bt\d+\b/.exec(r.text)![0]
     expect(r.bad, r.text).toBe(false)
     expect(r.text).toMatch(/green:0 {2}Сад.*park/)
     expect(r.text).toMatch(/pond:0 {2}Pond 1/)

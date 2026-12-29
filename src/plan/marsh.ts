@@ -32,7 +32,7 @@ export function sink(site: Site, brief: Brief): Site {
   const { grid: g } = site, past = (v: number) => (Math.abs(v) > g.half - EDGE ? Math.sign(v) * (g.half + 50) : v), out = ([x, y]: Pt): Pt => [past(x), past(y)], free = !brief.outline
   // What the brief gives a place gets dry ground, but only where the marsh would come too near: a place the generator chose is never there.
   const wants: { at: Pt; near: number; dry: number }[] = [
-    ...brief.pins.flatMap(p => (p.at && p.strength !== 'free' ? p.what === 'market' ? [{ at: p.at, near: free ? NEAR.market : 0, dry: free ? 0.35 * site.R : 0 }] : p.what === 'castle' ? [{ at: p.at, near: castleRoom(brief.population), dry: castleRoom(brief.population) }] : p.what === 'harbour' ? [{ at: p.at, near: NEAR.harbour, dry: 55 }] : [] : [])),
+    ...brief.pins.flatMap(p => (p.at && p.strength !== 'free' ? p.what === 'market' ? [{ at: p.at, near: free ? NEAR.market : 0, dry: free ? 0.35 * site.R : 0 }] : p.what === 'castle' ? [{ at: p.at, near: castleRoom(brief), dry: castleRoom(brief) }] : p.what === 'harbour' ? [{ at: p.at, near: NEAR.harbour, dry: 55 }] : [] : [])),
     ...(free ? brief.nuclei ?? [] : []).flatMap(n => (n.at ? [{ at: n.at, near: NEAR.nucleus, dry: 0.3 * site.R * Math.sqrt(n.share ?? 0.3) }] : [])),
   ].filter(o => o.dry)
   const dry = join([], ...(brief.outline ?? []).map(r => grow([facing(r)], DRY)), ...(brief.squares ?? []).map(r => grow([facing(r)], DRY)), ...(brief.halls ?? []).map(h => round(h.at, Math.hypot(...h.size) / 2 + DRY)), ...(brief.castles ?? []).map(o => grow([facing(o.line)], DRY)), ...(brief.greens ?? []).map(o => grow([facing(o.line)], 4)))

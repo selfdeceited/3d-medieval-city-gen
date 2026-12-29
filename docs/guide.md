@@ -76,6 +76,8 @@ Checking hundreds of plans: `node tools/plans.ts cape 40`, random combinations: 
 
 The sliders are “Building density” (from 30 to 200%), “House size” and “Lane width”, and there is a choice of the “Old centre” (“Crooked lanes” or “Straight ancient grid”). The sliders do not move roads or walls.
 
+Towns of fewer than 8,000 people have the box “Compact small town” on the “City” page. It is on for new towns: 1,000 people live on about 7 hectares instead of 16, lots are narrow, houses stand almost wall to wall, and yards around great buildings are small. Without it a small town is loose, with large gardens. Saved drafts and old links stay as they were.
+
 “Long houses around yards” sets the share of blocks that long, bent houses close around a common yard with a way in. It is 0 at first. Small and steep blocks keep separate houses.
 
 In a draft, density can also be set for a single district: click a district on the plan or in the list; “Same as the city” returns the common value.

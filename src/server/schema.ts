@@ -11,7 +11,7 @@ import { WARDS } from '../core/wards.ts'
 import { WAY } from '../core/relay.ts'
 import { MOST_NODES, WALL_HEIGHT, WALL_THICK } from '../core/walling.ts'
 import { LIFT, PATCH, PITCH, TOWER_HEIGHT, TOWER_SIZE } from '../core/site.ts'
-import { AVENUE, BRIDGE, CALLED, CANAL, CENTRES, CORES, ENTRIES, EPOCHS, COURTS, FABRIC, FORT, HALL, HILL, ISLE, MOATS, MOLE, MOST, NUCLEI, OUTSKIRTS, PINNED, POPULATION, RELIEFS, RIVERS, SEAS, SIDES, SITES, SPANS, STREAM, STRENGTHS, VILLAGE, WALLS, YARDS } from '../plan/brief.ts'
+import { AVENUE, BRIDGE, CALLED, CANAL, CENTRES, CORES, ENTRIES, EPOCHS, COURTS, FABRIC, FORT, HALL, HILL, ISLE, MOATS, MOLE, MOST, NUCLEI, OUTSKIRTS, PINNED, POPULATION, RELIEFS, RIVERS, ROOMY, SEAS, SIDES, SITES, SPANS, STREAM, STRENGTHS, VILLAGE, WALLS, YARDS } from '../plan/brief.ts'
 import { KINDS as PLACES } from '../plan/edit.ts'
 
 /** Descriptions are read by the model; the lists come from the rules themselves, so the two cannot disagree. */
@@ -75,6 +75,7 @@ export const conditions = z.strictObject({
   labels: z.array(z.strictObject({ at: point, name: z.string().max(60) })).max(MOST.labels).describe('Names on the land for what is no place of its own: a bay, a ridge, a field. A hill of hills, a building, a green, a bridge and a district have a name themselves'),
   names: z.array(z.strictObject({ of: z.enum(CALLED), at: point, name: z.string().max(60) })).max(MOST.names).describe('Names of streets, gates and squares that a source tells, each with a point on it: the nearest one gets the name, a street within 25 m, a square within 30 m, a gate within 120 m. All others are named by themselves'),
   core: told(CORES, 'Streets of the oldest part'),
+  compact: z.boolean().describe(`A town of fewer than ${ROOMY} people huddles: about 7 ha instead of 16 for 1000 people, narrow lots with houses wall to wall, small yards around great buildings. New towns without an outline have it by themselves; false gives a loose town with gardens. Set it for a small dense town traced from a map too`),
   density: range(FABRIC.density).describe('Share of land under houses, 1 is usual'), houses: range(FABRIC.houses).describe('Size of houses, 1 is usual'), lanes: range(FABRIC.lanes).describe('Width of side streets, 1 is usual'), courts: range(COURTS).describe('Share of blocks that long houses, some with corners, close around a common yard with a way in; 0 is usual, 0.3 to 0.6 suits a rich or planned town. Steep, small and crooked blocks keep separate houses'),
 }).partial()
 

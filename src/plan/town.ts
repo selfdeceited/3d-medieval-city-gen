@@ -5,7 +5,7 @@ import { towersAlong } from './towers.ts'
 import { add, centroid as middle, dist, lerp, lineDistance, pointInRing, nearestOf, scale, unit, type Pt, type Ring } from '../core/geom.ts'
 import { noise2, Rng } from '../core/random.ts'
 import { marketArea, riverGap, type Anchors, type Nucleus, type Quay } from './anchors.ts'
-import { hectares, type Brief } from './brief.ts'
+import { landFor, type Brief } from './brief.ts'
 import { forecourt, type Castle } from './castle.ts'
 import { blur, contours, travel } from './field.ts'
 import { areaOf, band, common, crossings, cut, edgeDistance, grow, inShape, join, lengthOf, pieces, simplify, stretches, walkLine, type Shape } from './poly.ts'
@@ -136,7 +136,7 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
   /** An island where no part of the town grows. */
   const empty = site.isles.filter(o => o.land >= 0 && !nuclei.some(n => (o.river < 0 ? site.shores : site.parts)[g.near(n.at)] === o.land))
   const alone = (p: Shape) => empty.some(o => p[0]!.some(q => (o.river < 0 ? site.shores : site.parts)[g.near(q)] === o.land))
-  const solid = (s: Shape) => areaOf(cut(s, bare)), bare = unbuilt.length ? join(site.banks, unbuilt) : site.banks, target = drawn?.length ? solid(drawn) : hectares(brief.population) * 1e4
+  const solid = (s: Shape) => areaOf(cut(s, bare)), bare = unbuilt.length ? join(site.banks, unbuilt) : site.banks, target = drawn?.length ? solid(drawn) : landFor(brief) * 1e4
   /** Finds how far the town reaches when it covers this many square metres. */
   const cover = (area: number, stage: number): Shape => {
     const reach = reachAt(stage)
@@ -168,10 +168,10 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
   const today = owner.slice(), stages: Shape[] = [withCastle]
   for (let s = last - 1; s >= 1; s--) stages.unshift(ownParts(common(cover(target * shares[s - 1]!, s), stages[0]!), s, 0.05))
   const own = wanted.length ? inTown(plazas, withCastle, brief.walls !== 'none', anchors.issues) : plazas, open = [...own.squares], yards = [...own.yards], around = open.findIndex(r => inShape(heart, [r]))
-  const market = absorb(absorb(around >= 0 ? open.splice(around, 1)[0]! : marketRing(site, heart, roads, brief.seed, marketArea(brief.population), anchors.castles.map(c => c.ring)), open), yards), squares: Ring[] = open.map(r => absorb(r, yards))
+  const market = absorb(absorb(around >= 0 ? open.splice(around, 1)[0]! : marketRing(site, heart, roads, brief.seed, marketArea(brief), anchors.castles.map(c => c.ring)), open), yards), squares: Ring[] = open.map(r => absorb(r, yards))
   for (const n of nuclei.slice(1)) {
     if (n.kind !== 'market' || squares.some(r => inShape(n.at, [r]))) continue
-    const ring = marketRing(site, n.at, roads, brief.seed + 31 * n.id, marketArea(brief.population) * Math.min(0.8, 0.35 + 0.5 * n.share))
+    const ring = marketRing(site, n.at, roads, brief.seed + 31 * n.id, marketArea(brief) * Math.min(0.8, 0.35 + 0.5 * n.share))
     // A square has houses all around it.
     if (areaOf(cut(grow([ring], 6), withCastle)) < 1 && !areaOf(common([ring], join([market], ...squares.map(s => [s]), ...castles.map(c => [c]))))) squares.push(absorb(ring, yards))
   }

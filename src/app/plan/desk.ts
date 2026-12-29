@@ -71,7 +71,7 @@ function readAddress(query: URLSearchParams): void {
     const raw: Record<string, unknown> = {}
     for (const [k, v] of query) if (k !== 'from' && k !== 'sheet' && k !== 'draft' && k !== 'town' && k !== 'name') raw[k] = LISTS.has(k) ? JSON.parse(v) : v === 'true' ? true : v === 'false' ? false : /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v
     // A new sheet equips its large ports; an address from before keeps its towns as they were.
-    const brief = readBrief(location.search.length > 1 ? raw : { ...raw, works: true })
+    const brief = readBrief(location.search.length > 1 ? raw : { ...raw, works: true, compact: true })
     desk.set({ brief, ...(query.has('seed') ? { chosen: brief.seed } : {}), ...(query.get('sheet') === 'drafts' ? { sheet: 'drafts' } : {}), ...(/^\d{1,8}$/.test(query.get('from') ?? '') ? { from: Number(query.get('from')) } : {}) })
     if (!query.has('draft')) return
     const b = readBrief(JSON.parse(query.get('draft')!)), name = query.get('name')?.trim().slice(0, LONGEST)

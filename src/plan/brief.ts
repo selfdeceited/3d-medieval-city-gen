@@ -144,6 +144,8 @@ export interface Brief extends Partial<Land> {
   roomy?: boolean | number
   /** Streets of the oldest part: `lanes` nobody planned, or the straight `grid` of an ancient town. */
   core?: (typeof CORES)[number][0]
+  /** A town of fewer than `ROOMY` people huddles: less land, narrow lots, small yards around its great buildings. */
+  compact?: boolean
   /** How the blocks are filled, 1 is usual: the share of land under houses, the size of a house, the width of side streets. The skeleton does not depend on them. */
   density?: number
   houses?: number
@@ -236,7 +238,7 @@ const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null 
 /** Checks a brief from outside. Missing fields get their defaults, wrong ones stop the work with a reason. */
 export function readBrief(v: unknown): Brief {
   if (!isObject(v)) throw new BriefError('conditions', 'a JSON object is needed.')
-  const d = defaultBrief(), known = new Set(['site', 'arms', 'moats', 'outskirts', 'quarries', 'facing', 'population', 'epochs', 'walls', 'castle', 'harbour', 'entries', 'pins', 'seed', 'sea', 'river', 'relief', 'springs', 'centres', 'nuclei', 'widths', 'hills', 'rivers', 'canals', 'seas', 'isles', 'hand', 'ground', 'axis', 'roomy', 'core', 'density', 'houses', 'lanes', 'courts', 'areas', 'names', 'labels', 'spans', 'bridges', 'ways', 'avenues', 'outline', 'squares', 'halls', 'greens', 'ponds', 'marshes', 'wharves', 'moles', 'ferries', 'embankments', 'docks', 'mills', 'forts', 'castles', 'suburbs', 'villages', 'chains', 'works'])
+  const d = defaultBrief(), known = new Set(['site', 'arms', 'moats', 'outskirts', 'quarries', 'facing', 'population', 'epochs', 'walls', 'castle', 'harbour', 'entries', 'pins', 'seed', 'sea', 'river', 'relief', 'springs', 'centres', 'nuclei', 'widths', 'hills', 'rivers', 'canals', 'seas', 'isles', 'hand', 'ground', 'axis', 'roomy', 'core', 'compact', 'density', 'houses', 'lanes', 'courts', 'areas', 'names', 'labels', 'spans', 'bridges', 'ways', 'avenues', 'outline', 'squares', 'halls', 'greens', 'ponds', 'marshes', 'wharves', 'moles', 'ferries', 'embankments', 'docks', 'mills', 'forts', 'castles', 'suburbs', 'villages', 'chains', 'works'])
   for (const k of Object.keys(v)) if (!known.has(k)) throw new BriefError(k, `unknown. There are: ${[...known].join(', ')}.`)
   const among = <T extends string>(o: Json, k: string, items: readonly T[], name = k): T | undefined => {
     if (o[k] === undefined) return undefined
@@ -404,12 +406,12 @@ export function readBrief(v: unknown): Brief {
   const facing = among(v, 'facing', sides), entries = whole('entries', ENTRIES), centres = whole('centres', CENTRES), springs = flag('springs')
   const sea = among(v, 'sea', SEAS.map(([k]) => k)), river = among(v, 'river', RIVERS.map(([k]) => k)), relief = among(v, 'relief', RELIEFS.map(([k]) => k))
   return {
-    site: among(v, 'site', SITES.map(([k]) => k)) ?? d.site, population: whole('population', POPULATION) ?? (outline?.length ? peopleOn(outline, canals, [...(castles ?? []).map(c => c.line), ...(greens ?? []).map(g => g.line), ...(ponds ?? []).filter(r => !greens?.some(g => pointInRing(r[0]!, g.line)))]) : d.population), epochs: whole('epochs', EPOCHS) ?? d.epochs,
+    site: among(v, 'site', SITES.map(([k]) => k)) ?? d.site, population: whole('population', POPULATION) ?? (outline?.length ? peopleOn(outline, canals, [...(castles ?? []).map(c => c.line), ...(greens ?? []).map(g => g.line), ...(ponds ?? []).filter(r => !greens?.some(g => pointInRing(r[0]!, g.line)))], flag('compact')) : d.population), epochs: whole('epochs', EPOCHS) ?? d.epochs,
     ...(arms ? { arms } : {}), ...(v.outskirts === undefined ? {} : { outskirts: among(v, 'outskirts', OUTSKIRTS.map(([k]) => k))! }), ...(v.moats === undefined ? {} : { moats: among(v, 'moats', MOATS.map(([k]) => k))! }), walls: among(v, 'walls', WALLS.map(([k]) => k)) ?? d.walls, castle: castles?.length ? true : flag('castle') ?? d.castle, harbour: flag('harbour') ?? d.harbour, seed: whole('seed', [0, 2 ** 31 - 1]) ?? d.seed, pins,
     ...(facing ? { facing } : {}), ...(entries ? { entries } : {}), ...(centres ? { centres } : {}), ...(nuclei ? { nuclei } : {}),
     ...(sea ? { sea } : {}), ...(river ? { river } : {}), ...(relief ? { relief } : {}), ...(springs !== undefined ? { springs } : {}),
     ...(v.widths ? { widths: v.widths as number[] } : {}), ...(hills ? { hills } : {}), ...(rivers ? { rivers } : {}), ...(canals?.length ? { canals } : {}), ...(seas?.length ? { seas } : {}), ...(isles ? { isles } : {}), ...(hand ? { hand: hand as 1 | -1 } : {}), ...(ground ? { ground } : {}), ...(axis !== undefined ? { axis } : {}), ...(roomy ? { roomy } : {}),
-    ...(core ? { core } : {}), ...(density !== undefined ? { density } : {}), ...(houses !== undefined ? { houses } : {}), ...(lanes !== undefined ? { lanes } : {}), ...(courts ? { courts } : {}), ...(areas?.length ? { areas } : {}), ...(names?.length ? { names } : {}), ...(labels?.length ? { labels } : {}), ...(spans !== undefined ? { spans } : {}), ...(bridges ? { bridges } : {}), ...(ways?.length ? { ways } : {}), ...(avenues?.length ? { avenues } : {}), ...(outline?.length ? { outline } : {}), ...(squares?.length ? { squares } : {}), ...(halls?.length ? { halls } : {}), ...(greens?.length ? { greens } : {}), ...(ponds?.length ? { ponds } : {}), ...(marshes?.length ? { marshes } : {}), ...(wharves?.length ? { wharves } : {}), ...(moles?.length ? { moles } : {}), ...(ferries?.length ? { ferries } : {}), ...(embankments?.length ? { embankments } : {}), ...(docks?.length ? { docks } : {}), ...(mills?.length ? { mills } : {}), ...(quarries?.length ? { quarries } : {}), ...(forts?.length ? { forts } : {}), ...(castles?.length ? { castles } : {}), ...(suburbs ? { suburbs } : {}), ...(villages ? { villages } : {}), ...(chains?.length ? { chains } : {}), ...(flag('works') ? { works: true } : {}),
+    ...(core ? { core } : {}), ...(flag('compact') ? { compact: true } : {}), ...(density !== undefined ? { density } : {}), ...(houses !== undefined ? { houses } : {}), ...(lanes !== undefined ? { lanes } : {}), ...(courts ? { courts } : {}), ...(areas?.length ? { areas } : {}), ...(names?.length ? { names } : {}), ...(labels?.length ? { labels } : {}), ...(spans !== undefined ? { spans } : {}), ...(bridges ? { bridges } : {}), ...(ways?.length ? { ways } : {}), ...(avenues?.length ? { avenues } : {}), ...(outline?.length ? { outline } : {}), ...(squares?.length ? { squares } : {}), ...(halls?.length ? { halls } : {}), ...(greens?.length ? { greens } : {}), ...(ponds?.length ? { ponds } : {}), ...(marshes?.length ? { marshes } : {}), ...(wharves?.length ? { wharves } : {}), ...(moles?.length ? { moles } : {}), ...(ferries?.length ? { ferries } : {}), ...(embankments?.length ? { embankments } : {}), ...(docks?.length ? { docks } : {}), ...(mills?.length ? { mills } : {}), ...(quarries?.length ? { quarries } : {}), ...(forts?.length ? { forts } : {}), ...(castles?.length ? { castles } : {}), ...(suburbs ? { suburbs } : {}), ...(villages ? { villages } : {}), ...(chains?.length ? { chains } : {}), ...(flag('works') ? { works: true } : {}),
   }
 }
 
@@ -418,9 +420,27 @@ export const WORKS = { embankment: 6000, dock: 10000, /** Where a part grew arou
 
 /** Settled hectares of a town: a fit over 173 European towns around 1300 (PLOS ONE, PMC5051806). */
 export const hectares = (population: number): number => 0.119 * population ** 0.714
+/** From so many people on a compact town is as wide as any other. */
+export const ROOMY = 8000
+/** How much a compact town is pressed together: 1 is not at all. */
+const pressed = (population: number): number => Math.max(0.36, Math.min(1, (population / ROOMY) ** 0.436))
+/** What the measures of a town follow from. */
+export type Size = Pick<Brief, 'population' | 'compact' | 'outline'>
+/** Settled hectares of this town. A compact one with drawn borders is as large as they are. */
+export const landFor = ({ population, compact, outline }: Size): number => (compact && population < ROOMY && outline?.length ? outline.reduce((s, r) => s + Math.abs(signedArea(r)), 0) / 1e4 : hectares(population) * (compact ? pressed(population) : 1))
+/** How much closer than usual the houses of a compact town stand. */
+export const huddle = ({ population, compact }: Size): number => (compact ? 1 + 0.8 * (1 - pressed(population)) : 1)
+/** People who would live on so many hectares. */
+export function peopleFor(land: number, compact = false): number {
+  const usual = (land / 0.119) ** (1 / 0.714)
+  if (!compact || usual >= ROOMY) return usual
+  let low = 1, high = ROOMY
+  for (let i = 0; i < 40; i++) { const m = (low + high) / 2; if (landFor({ population: m, compact }) < land) low = m; else high = m }
+  return high
+}
 /** People who usually live inside these borders; canals with their quays, greens and ponds left out. */
-function peopleOn(outline: readonly (readonly Pt[])[], canals: readonly Canal[] = [], open: readonly (readonly Pt[])[] = []): number {
+function peopleOn(outline: readonly (readonly Pt[])[], canals: readonly Canal[] = [], open: readonly (readonly Pt[])[] = [], compact = false): number {
   const area = outline.reduce((s, r) => s + Math.abs(signedArea(r)), 0), wet = canals.reduce((s, o) => s + o.line.slice(1).reduce((l, p, i) => l + (outline.some(r => pointInRing(p, r)) ? Math.hypot(p[0] - o.line[i]![0], p[1] - o.line[i]![1]) : 0), 0) * (o.width + 14), 0) + open.reduce((s, r) => s + (outline.some(o => pointInRing(centroid(r), o)) ? Math.abs(signedArea(r)) : 0), 0)
-  const n = (Math.max(0.3 * area, area - wet) / 1e4 / 0.119) ** (1 / 0.714), step = 10 ** Math.max(1, Math.floor(Math.log10(n)) - 1)
+  const n = peopleFor(Math.max(0.3 * area, area - wet) / 1e4, compact), step = 10 ** Math.max(1, Math.floor(Math.log10(n)) - 1)
   return Math.max(POPULATION[0], Math.min(POPULATION[1], Math.round(n / step) * step))
 }

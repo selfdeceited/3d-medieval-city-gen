@@ -37,7 +37,7 @@ export const inOpen = ({ greens, ponds }: Pick<Brief, 'greens' | 'ponds'>): ((p:
 export function layOpen(site: Site, brief: Brief, issues: Issue[], castles: readonly Ring[], { squares, halls, yards }: Plazas, avenues: readonly Way[], /** Castles that lay the greens inside them themselves. */ homes: readonly { ring: Ring }[] = []): Open {
   const greens: Green[] = [], ponds: Pond[] = []
   if (!brief.greens && !brief.ponds) return { greens, ponds }
-  const taken = join(site.water, site.banks, ...castles.map(r => grow([r], glacis(brief.population))), ...[...squares, ...yards].map(r => [r]), ...halls.map(h => grow([h.ring], 5))), streets = (more: number) => avenues.map(w => band(w.line, w.width + more, true))
+  const taken = join(site.water, site.banks, ...castles.map(r => grow([r], glacis(brief))), ...[...squares, ...yards].map(r => [r]), ...halls.map(h => grow([h.ring], 5))), streets = (more: number) => avenues.map(w => band(w.line, w.width + more, true))
   const beside = join(grow(taken, 2), ...streets(2 * BANK))
   brief.ponds?.forEach((r, wish) => {
     const ring = largest(cut(common([facing(r)], site.firm), join(beside, ...ponds.map(o => grow([o.ring], 3)))))
@@ -62,7 +62,7 @@ const whole = (kind: GreenKind, s: Shape): Shape => (GATED.has(kind) ? pieces(s)
 export function leaveOpen({ greens, ponds }: Open, brief: Brief, town: Town, roads: readonly Road[], issues: Issue[]): Open {
   if (!greens.length && !ponds.length) return { greens, ponds }
   const near = bounds([...greens.flatMap(g => g.shape), ...ponds.map(o => o.ring)]), by = roads.filter(r => { const b = bounds([r.line]); return b.minX < near.maxX && b.maxX > near.minX && b.minY < near.maxY && b.maxY > near.minY })
-  const built = join([town.market], ...town.squares.map(s => [s]), ...town.walls.map(w => band(w.line, 13, true)), ...town.gates.map(g => band([[g.at[0] - 0.1, g.at[1]], [g.at[0] + 0.1, g.at[1]]], 28, true)), town.castle ? grow([town.castle], glacis(brief.population)) : [])
+  const built = join([town.market], ...town.squares.map(s => [s]), ...town.walls.map(w => band(w.line, 13, true)), ...town.gates.map(g => band([[g.at[0] - 0.1, g.at[1]], [g.at[0] + 0.1, g.at[1]]], 28, true)), town.castle ? grow([town.castle], glacis(brief)) : [])
   const land = join(built, ...by.map(r => band(r.line, widthOf(r), true))), wide = join(grow(built, BANK), ...by.map(r => band(r.line, widthOf(r) + 2 * BANK, true)))
   return {
     greens: greens.flatMap(g => { const shape = whole(g.kind, sound(cut(g.shape, land))); if (!shape.length) issues.push({ what: 'green', reason: tr('{0}streets and squares took all of it.', g.name ? `${tr('“{0}”', g.name)}: ` : ''), hard: true }); return shape.length ? [{ ...g, shape }] : [] }),

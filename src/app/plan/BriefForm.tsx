@@ -1,7 +1,7 @@
 import { count, tr } from '../../core/lang.ts'
 import { useState, type ReactNode } from 'react'
 import { armsFor, armsInWords, CHARGES, DIVISIONS, TINCTURES, type Arms } from '../../core/arms.ts'
-import { CORES, COURTS, FABRIC, landOf, MOATS, OUTSKIRTS, RELIEFS, RIVERS, SEAS, SITES, SPANS, WALLS, type Brief, type Land, type Moats, type Outskirts, type Pinned, type Side } from '../../plan/brief.ts'
+import { CORES, COURTS, FABRIC, landOf, MOATS, OUTSKIRTS, peopleFor, RELIEFS, RIVERS, ROOMY, SEAS, SITES, SPANS, WALLS, type Brief, type Land, type Moats, type Outskirts, type Pinned, type Side } from '../../plan/brief.ts'
 import { TOWNS } from '../../plan/towns.ts'
 import { SITE } from '../home.ts'
 import { Button, Icon, Note, Rose, Segments, Select, Slider, Tick, type Segment } from '../ui/controls.tsx'
@@ -73,8 +73,9 @@ export function townPages(brief: Brief, invent: (wish: string) => void): Page[] 
   const freed = without(brief, 'nuclei', 'sea', 'river', 'relief', 'springs'), dominant = <K extends 'sea' | 'river' | 'relief'>(k: K, label: string, items: readonly (readonly [Land[K], string])[]) => <Select label={label} id={k} items={items} value={land[k]} onPick={v => replace({ ...without(brief, 'nuclei'), [k]: v })} />
   return [
     { id: 'town', name: tr('City'), icon: 'town', fields: <>
-      <Select label={tr('Like a real one')} id="town" note={town?.why} items={[['', tr('A city of my own')], ...TOWNS.map(t => [t.id, `${t.name}, ${t.when}`] as const)]} value={town?.id ?? ''} onPick={v => { const t = TOWNS.find(o => o.id === v); replace(t ? { ...t.brief, seed: brief.seed, ...(brief.works ? { works: true } : {}) } : { ...freed, pins: [] }) }} />
+      <Select label={tr('Like a real one')} id="town" note={town?.why} items={[['', tr('A city of my own')], ...TOWNS.map(t => [t.id, `${t.name}, ${t.when}`] as const)]} value={town?.id ?? ''} onPick={v => { const t = TOWNS.find(o => o.id === v); replace(t ? { ...t.brief, seed: brief.seed, ...(brief.works ? { works: true } : {}), ...(brief.compact ? { compact: true } : {}) } : { ...freed, pins: [] }) }} />
       <Population value={brief.population} low={300} high={200000} onMove={population => change({ population })} />
+      {brief.population < ROOMY && <><Tick label={tr('Compact small town')} value={!!brief.compact} onPick={v => replace({ ...without(brief, 'compact'), ...(v ? { compact: true } : {}) })} /><Note>{tr('Less land, narrow lots, houses wall to wall and small yards around great buildings. Without it a small town is spread out like a village.')}</Note></>}
       <Segments label={tr('Age')} id="epochs" items={AGES} value={String(brief.epochs)} onPick={v => change({ epochs: Number(v) })} />
       <Select label={tr('Growth points')} id="centres" items={[['', tr('By site')], ['1', tr('One')], ...numbers(2, 3, 4, 5), ...(brief.nuclei ? [['own', tr('Named one by one')] as const] : [])]} value={brief.nuclei ? 'own' : String(brief.centres ?? '')} onPick={v => { if (v !== 'own') replace({ ...without(brief, 'nuclei', 'centres'), ...(v ? { centres: Number(v) } : {}) }) }} />
     </> },
@@ -108,7 +109,7 @@ export function townPages(brief: Brief, invent: (wish: string) => void): Page[] 
 
 /** A draft keeps its land, so only the town on it can be changed here. */
 export function draftPages({ brief: b }: Draft, invent: (wish: string) => void): Page[] {
-  const high = Math.min(200000, Math.floor((((Math.PI * (1.4 * (b.ground ?? 300)) ** 2) / 1e4 / 0.119) ** (1 / 0.714)) / 100) * 100)
+  const high = Math.min(200000, Math.floor(peopleFor((Math.PI * (1.4 * (b.ground ?? 300)) ** 2) / 1e4, b.compact) / 100) * 100)
   return [
     { id: 'town', name: tr('City'), icon: 'town', fields: <>
       <Population value={b.population} low={Math.min(300, b.population)} high={high} onSettle={population => alterTown({ population })} />

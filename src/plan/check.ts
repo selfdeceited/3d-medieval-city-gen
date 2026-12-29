@@ -2,7 +2,7 @@ import { isPrecinct } from '../core/halls.ts'
 import { castleFaults } from './citadel.ts'
 import { fosse, moatFaults } from './moats.ts'
 import { dist, type Pt } from '../core/geom.ts'
-import { hectares } from './brief.ts'
+import { landFor } from './brief.ts'
 import { portFaults, roomsOf } from './port.ts'
 import { shoreFaults } from './shore.ts'
 import type { Plan } from './plan.ts'
@@ -20,7 +20,7 @@ import { hasQuay, shoreGap } from './site.ts'
 export function faults(p: Plan): string[] {
   const out: string[] = [], { site, brief, roads } = p, { grid: g } = site, now = p.stages.at(-1) ?? []
   if (!now.length) return ['No town']
-  const norm = hectares(brief.population), off = p.facts.hectares / norm
+  const norm = landFor(brief), off = p.facts.hectares / norm
   if (!brief.outline && !brief.suburbs && (off < 0.75 || off > 1.25)) out.push(`Area ${p.facts.hectares.toFixed(0)} ha instead of ${norm.toFixed(0)}`)
   const trade = roads.filter(r => r.kind === 'trade')
   // Over a marsh a main street out to the edge of the map is a way in as well.

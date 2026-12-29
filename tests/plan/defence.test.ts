@@ -35,7 +35,7 @@ it.each([{ site: 'plain', river: 'stream', population: 5000 }, { site: 'fork', p
 
 it('keeps the ground around a castle bare and its own quarter off it', () => {
   for (const [site, population, seed] of [['hill', 5000, 1354], ['mouth', 8000, 1354], ['ford', 12000, 5]] as const) {
-    const p = plan({ site, population, seed }), belt = glacis(population), near = weave(p).houses.filter(h => h.role !== 'castle').map(h => Math.min(...h.ring.map(q => lineDistance(q, p.castle!, true))))
+    const p = plan({ site, population, seed }), belt = glacis({ population }), near = weave(p).houses.filter(h => h.role !== 'castle').map(h => Math.min(...h.ring.map(q => lineDistance(q, p.castle!, true))))
     expect(Math.min(...near), site).toBeGreaterThan(belt - 1)
     for (const n of p.nuclei) if (n.kind === 'castle') expect(lineDistance(n.at, p.castle!, true)).toBeGreaterThan(belt)
   }

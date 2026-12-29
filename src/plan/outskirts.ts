@@ -79,6 +79,8 @@ export function layCamps(site: Site, brief: Brief, want: Outskirts | undefined, 
       const x = r.range(-1, 1), y = r.range(-1, 1), wide = r.range(5.6, 8.2), deep = r.range(4.3, 5.4), at = add(p, add(scale(along, x * long), scale(across, y * 11 + 2))), turn = degrees(scale(across, y > 0 ? -1 : 1)) + r.range(-24, 24)
       const ring = rectOf(at, turn, [deep, wide]), about = rectOf(at, turn, [deep, wide], 0.8), reach = Math.hypot(deep, wide) / 2
       if (all.some(o => dist(o.at, at) < 13 && areaOf(common(grow([o.ring], 1.9), [ring])) > 0.01) || !about.every(dry) || !even(site, ring, 1.5) || [spine, ...trodden].some(l => lineDistance(at, l) < reach + TRAIL / 2 + 0.4)) continue
+      // The wall of a small town bends more than a camp does.
+      if (brief.compact && edgeDistance(at, now) < 12) continue
       if (about.some(q => inShape(q, taken)) || taken.some(t => t.some(q => pointInRing(q, about)))) continue
       huts.push({ ring }); all.push({ ring, at }); doors.push(lerp(ring[1]!, ring[2]!, 0.5))
     }

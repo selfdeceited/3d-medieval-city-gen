@@ -7,7 +7,7 @@ import { leastOf, sizeOf, type HallForm } from '../core/halls.ts'
 import type { Ward } from '../core/wards.ts'
 import { describeIssue } from './anchors.ts'
 import { ownAvenues } from './avenues.ts'
-import { BriefError, hectares, MOST, NUCLEI, readBrief, usual, VILLAGE, type Brief, type Called, type Canal, type CastleWish, type Crossing, type HallWish, type Moats, type Outskirts, type Hill, type Isle, type Pin, type Pinned, type Stream, type SuburbWish, type Walls, type Way } from './brief.ts'
+import { BriefError, landFor, MOST, NUCLEI, readBrief, usual, VILLAGE, type Brief, type Called, type Canal, type CastleWish, type Crossing, type HallWish, type Moats, type Outskirts, type Hill, type Isle, type Pin, type Pinned, type Stream, type SuburbWish, type Walls, type Way } from './brief.ts'
 import { districtAt, heartOf } from './districts.ts'
 import { callGates, gateCalls, gatesOf, squareCalls } from './names.ts'
 import { buildPlan, type Plan } from './plan.ts'
@@ -84,11 +84,11 @@ const must = (what: Pinned, at: Pt): Pin => ({ what, at, strength: 'must' })
 
 /** Writes down everything the generator chose. The new brief gives exactly the same plan, and one place can then change without the others. */
 export function settle({ brief, site, anchors, axis, harbours, halls: all, castles: drawn }: Plan): Brief {
-  const { site: preset, facing, population, epochs, walls, seed, sea, river, relief, springs, widths, hills, rivers, canals, seas, isles, core, density, houses, lanes, courts, areas, names, labels, spans, bridges, ways, avenues, outline, squares, greens, ponds, marshes, wharves, moles, ferries, embankments, docks, mills, quarries, forts, castles, suburbs, villages, chains, moats, outskirts } = brief, { market, castle, nuclei, entries } = anchors
+  const { site: preset, facing, population, epochs, walls, seed, sea, river, relief, springs, widths, hills, rivers, canals, seas, isles, core, compact, density, houses, lanes, courts, areas, names, labels, spans, bridges, ways, avenues, outline, squares, greens, ponds, marshes, wharves, moles, ferries, embankments, docks, mills, quarries, forts, castles, suburbs, villages, chains, moats, outskirts } = brief, { market, castle, nuclei, entries } = anchors
   // A building that had to go aside stays where it stands, and as it stands.
   const halls = brief.halls?.map((h, i) => { const now = all.find(o => o.wish === i) ?? drawn.flatMap(c => c.seats).find(o => o.wish === i); return now && dist(now.at, h.at) > 0.01 ? { ...h, at: now.at, turn: now.turn } : h })
   return readBrief({
-    site: preset, facing, population, epochs, walls, seed, sea, river, relief, springs, widths, hills, rivers, canals, seas, core, density, houses, lanes, courts, areas, names, labels, spans, bridges, ways, avenues, outline, squares, halls, greens, ponds, marshes, wharves, moles, ferries, embankments, docks, mills, quarries, forts, castles, suburbs, villages, chains, moats, outskirts, arms: townArms({ brief, site, anchors }), castle: !!castle, harbour: anchors.harbours.length > 0, hand: site.hand, ground: site.ground, axis, roomy: site.roomy || undefined, entries: Math.max(1, Math.min(6, entries.length)),
+    site: preset, facing, population, epochs, walls, seed, sea, river, relief, springs, widths, hills, rivers, canals, seas, core, compact, density, houses, lanes, courts, areas, names, labels, spans, bridges, ways, avenues, outline, squares, halls, greens, ponds, marshes, wharves, moles, ferries, embankments, docks, mills, quarries, forts, castles, suburbs, villages, chains, moats, outskirts, arms: townArms({ brief, site, anchors }), castle: !!castle, harbour: anchors.harbours.length > 0, hand: site.hand, ground: site.ground, axis, roomy: site.roomy || undefined, entries: Math.max(1, Math.min(6, entries.length)),
     nuclei: nuclei.map((n, i) => ({ kind: n.kind, id: n.id, stage: n.stage, share: n.share, ...(i ? { at: n.at } : {}), ...(n.open ? { open: true } : {}), ...(n.name === usual(n.kind) ? {} : { name: n.name }) })),
     ...(isles || site.isles.length ? { isles: site.isles.map(islandOf) } : {}),
     // A harbour without landing stages still draws the town to the shore, but nobody asked for it.
@@ -428,7 +428,7 @@ function change(p: Plan, e: Edit, b: Brief): unknown {
       // The castle that the town has by itself keeps its walls as an outline, unless the new one takes its place.
       const own = !b.castles && p.castle ? simplify(p.castle, 1, true).map((q): Pt => [Math.round(q[0]), Math.round(q[1])]) : null
       if (!e.line && !e.at) { if (!own) throw new EditError('A castle needs an outline line or a place at.'); return put([{ line: own }]) }
-      const size = 1.5 * castleRadius(b.population), line = e.line ? simplify(e.line, 1, true) : Array.from({ length: 7 }, (_, n): Pt => { const a = (n * 2 * Math.PI) / 7; return [Math.round(e.at![0] + Math.cos(a) * size), Math.round(e.at![1] + Math.sin(a) * size)] })
+      const size = 1.5 * castleRadius(b), line = e.line ? simplify(e.line, 1, true) : Array.from({ length: 7 }, (_, n): Pt => { const a = (n * 2 * Math.PI) / 7; return [Math.round(e.at![0] + Math.cos(a) * size), Math.round(e.at![1] + Math.sin(a) * size)] })
       return put([...(own && !common([own], [line]).length ? [{ line: own }] : castles), { line }])
     }
     const old = castles[i] ?? lost()
@@ -706,7 +706,7 @@ export const applyEdit = (p: Plan, e: Edit): Plan => rebuilt(p, written(p, e))
 
 /** Builds the changed brief of a plan, if everything has its place in it. */
 export function rebuilt(p: Plan, brief: Brief): Plan {
-  const wide = Math.sqrt((hectares(brief.population) * 1e4) / Math.PI) / p.site.ground
+  const wide = Math.sqrt((landFor({ population: brief.population, ...(brief.compact ? { compact: true } : {}) }) * 1e4) / Math.PI) / p.site.ground
   if (wide > 1.45) throw new EditError(tr('This land has no room for so many people. A large city needs a new variant.'))
   const before = new Set(p.issues.map(describeIssue)), next = buildPlan(brief), bad = [...new Set(next.issues.filter(i => i.hard).map(describeIssue))].filter(t => !before.has(t))
   if (bad.length) throw new EditError(bad.join(' '))

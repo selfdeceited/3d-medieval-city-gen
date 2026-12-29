@@ -4,7 +4,7 @@ import { isPrecinct } from '../core/halls.ts'
 import { leanOf } from '../core/grade.ts'
 import type { Anchors, Issue } from './anchors.ts'
 import { homeOf } from './citadel.ts'
-import type { Brief, HallWish, Way } from './brief.ts'
+import { ROOMY, type Brief, type HallWish, type Way } from './brief.ts'
 import { boxOf } from './faces.ts'
 import { areaOf, band, common, cut, grow, join, pieces, simplify, type Shape } from './poly.ts'
 import { widthOf, type Road } from './roads.ts'
@@ -16,7 +16,7 @@ export interface Hall extends HallWish { /** Its number in the brief. */ wish: n
 export interface Plazas { /** Drawn squares, with the halls that stand on their edges. */ squares: Ring[]; halls: Hall[]; /** Paved ground around halls that stand on no square. */ yards: Ring[] }
 
 /** A hall goes aside this far when its place is taken. */
-const ASIDE = 40, YARD = 9, FRONT = 13
+const ASIDE = 40, YARD = 9, /** The same in a compact town. */ NARROW = 3.5, FRONT = 13
 /** Ground in front of a building, as wide as it is. */
 const strip = ([, b, c]: Ring, deep: number): Ring => { const d = unit(sub(c!, b!)), out: Pt = [d[1] * deep, -d[0] * deep]; return [b!, add(b!, out), add(c!, out), c!] }
 export const MIN_SQUARE = 250
@@ -83,7 +83,7 @@ export function layPlazas(site: Site, brief: Brief, anchors: Anchors, castles: r
     halls.push(hall)
     // On the edge of a square the ground reaches around the building. A monastery has grass inside its wall and a small square before its gate.
     if (own) { const f = largest(dry([strip(hall.ring, FRONT)])); if (f && signedArea(f) > 0.6 * h.size[1] * FRONT) yards.push(f) } else if (k >= 0) squares[k] = largest(join([squares[k]!], common(dry([rectOf(at, turn, h.size, 5)]), site.firm))) ?? squares[k]!
-    else { const yard = largest(dry([rectOf(at, turn, h.size, YARD)])); if (yard) yards.push(yard) }
+    else { const yard = largest(dry([rectOf(at, turn, h.size, brief.compact && brief.population < ROOMY ? NARROW : YARD)])); if (yard) yards.push(yard) }
     // Roads lead to the middle of a part of the town, so that is in front of the door.
     for (const n of anchors.nuclei) if (pointInRing(n.at, rectOf(at, turn, h.size, 5))) {
       const a = (turn * Math.PI) / 180, front = [0, 180, 90, -90].map((b): Pt => { const c = a + (b * Math.PI) / 180, l = h.size[b % 180 ? 1 : 0]! / 2 + 12; return [at![0] + Math.cos(c) * l, at![1] + Math.sin(c) * l] }).find(p => shoreGap(site, p) > 8 && !halls.some(o => pointInRing(p, o.ring)))

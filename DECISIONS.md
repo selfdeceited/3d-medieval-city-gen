@@ -826,6 +826,11 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 639. **Maps of Watabou name only main roads**, so there the lanes between houses cannot be paved one by one. They keep the common setting, and the guide says so.
 640. **Where ways cross, the later one lies on top**, and main roads lie over streets. Splitting a crossing by the nearest line would cut both into triangles.
 641. **MCP names a road by a point on it**, not by a number: a map may have hundreds of roads, and a list of them would fill the answer.
+642. **Small towns were loose because of their land, not because of the castle.** In 30 generated towns the castle, the market and the churches took 5 to 8% of the land; but 500 people had 10 ha, and only 28% of the blocks was built over. The norm of area fits towns of all sizes, and for the smallest it is too generous. So the castle and the market are made smaller only a little, and the land much.
+643. **A condition `compact` of the brief, on for new towns.** The land is the norm times (people / 8000) to the power 0.436, at least 0.36: 1,000 people get 6.8 ha instead of 16.5. At 8,000 people it meets the norm, so there is no jump. Saved drafts and old links do not have the condition and do not change (15 hashes of plans and houses are the same); neither do towns traced from a map, unless asked.
+644. **In a compact town houses stand up to 1.5 times denser, and the slider multiplies that.** 1,000 people: 51% of the blocks is built over instead of 26%, five people in a house instead of four. A density set for a single district is still the last word.
+645. **Yards around great buildings are 3.5 m wide in a compact town instead of 9.** With 16 great buildings on 7.8 ha there are 175 houses instead of 132 (the middle of nine towns; single ones gain from 5 to 42%). A compact town with a drawn border is measured by that border, not by its people.
+646. **In a draft the condition is not offered:** its land, gates and market are already fixed. The assistant can set it for a new town.
 
 ## Measurements of the base version
 

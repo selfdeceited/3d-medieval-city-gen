@@ -164,7 +164,7 @@ export function assistantServer({ towns, tabs, models, sources, picture: draw }:
     // What was traced from a map or built before stays as it is.
     const equipped = !from && !given.seas && (!like || TOWNS.some(t => t.id === like))
     const first = seed ?? (like && start.seed !== undefined && variants === 1 ? start.seed : 1 + Math.floor(Math.random() * 99_000))
-    const briefs = Array.from({ length: variants }, (_, i) => readBrief({ works: equipped, ...start, ...given, seed: first + i })), made: { town: Town; report: Report; svg: string }[] = []
+    const briefs = Array.from({ length: variants }, (_, i) => readBrief({ works: equipped, ...(equipped && !given.outline ? { compact: true } : {}), ...start, ...given, seed: first + i })), made: { town: Town; report: Report; svg: string }[] = []
     // Counted before anything is saved: conditions that cannot be built leave no towns behind.
     const plans = await Promise.all(briefs.map(brief => plan({ brief, plain: variants > 1 })))
     for (const [i, p] of plans.entries()) made.push({ town: await towns.add(variants > 1 ? `${name}, variant ${i + 1}` : name, briefs[i]!, origin), ...p })

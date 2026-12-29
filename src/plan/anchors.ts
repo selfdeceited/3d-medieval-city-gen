@@ -1,7 +1,7 @@
 import { tr } from '../core/lang.ts'
 import { add, dist, lerp, lineDistance, pointInRing, scale, sub, unit, type Pt } from '../core/geom.ts'
 import { Rng } from '../core/random.ts'
-import { NUCLEI, PINNED, SHARE, sideAngle, type Brief, type NucleusKind, type NucleusWish, type Pin, type Pinned } from './brief.ts'
+import { landFor, NUCLEI, PINNED, SHARE, sideAngle, type Brief, type NucleusKind, type NucleusWish, type Pin, type Pinned, type Size } from './brief.ts'
 import { placeCastles, type Fortress } from './citadel.ts'
 import { heartOf } from './districts.ts'
 import { travel } from './field.ts'
@@ -57,7 +57,7 @@ const slopeAt = ({ grid: g, height }: Site, [x, y]: Pt): number => {
 /** Metres of water on the straight way between two points; `field` tells which water counts. */
 const waterBetween = (s: Site, a: Pt, b: Pt, field: Float32Array): number => { const n = Math.ceil(dist(a, b) / 12); let wet = 0; for (let i = 1; i < n; i++) if (s.grid.read(field, lerp(a, b, i / n)) < 0) wet += dist(a, b) / n; return wet }
 
-export const marketArea = (population: number): number => Math.min(15000, 1600 + population * 0.42)
+export const marketArea = (s: Size): number => { const usual = Math.min(15000, 1600 + s.population * 0.42); return s.compact ? Math.max(700, Math.min(usual, 400 * landFor(s))) : usual }
 
 /** Whether a point lies inside the given border of the town; without one any does. */
 const within = ({ outline }: Brief) => (p: Pt): boolean => !outline || outline.some(r => pointInRing(p, r))
@@ -91,7 +91,7 @@ export function chooseAnchors(site: Site, brief: Brief): Anchors {
       else if (what === 'market' && !mine(p)) fail(pin, tr('the place is outside the border of the city.'))
       else return p
     }
-    const shut = closed(site, brief, what === 'market' ? NEAR.market : castleRoom(brief.population))
+    const shut = closed(site, brief, what === 'market' ? NEAR.market : castleRoom(brief))
     let best: Pt | null = null, top = -Infinity
     cells.forEach((p, i) => {
       if (pin?.side && (dist(p, from) < 0.12 * R || turnBetween(angle(sub(p, from)), sideAngle(pin.side)) > 0.62)) return
@@ -119,13 +119,13 @@ export function chooseAnchors(site: Site, brief: Brief): Anchors {
   }) ?? [0, 0]
   const shore = site.shores[g.near(market)]!, side = site.parts[g.near(market)]!
 
-  const castles = drawn.filter(c => { const bad = nearFort([c], market, 0.5 * Math.sqrt(marketArea(brief.population)) + 8); if (bad) issues.push({ what: 'castle', reason: tr('the market is in this place.'), hard: true }); return !bad })
+  const castles = drawn.filter(c => { const bad = nearFort([c], market, 0.5 * Math.sqrt(marketArea(brief)) + 8); if (bad) issues.push({ what: 'castle', reason: tr('the market is in this place.'), hard: true }); return !bad })
   let castle: Anchors['castle'] = castles[0] ? { at: castles[0].at, radius: castles[0].radius } : null
   if (brief.castle && !brief.castles) {
-    const radius = castleRadius(brief.population), room = radius * 0.8
+    const radius = castleRadius(brief), room = radius * 0.8
     const free = cells.slice(0, near).filter(p => g.read(sea, p) > room && riverGap(site, p) > room), hs = free.map(p => g.read(height, p)), low = Math.min(...hs), span = Math.max(6, Math.max(...hs) - low)
     // Never on top of the market, even in a village.
-    const apart = radius * 1.45 + Math.sqrt(marketArea(brief.population)) * 0.8, most = Math.max((land.relief === 'heights' ? 1.6 : 1.2) * R, apart * 1.3)
+    const apart = radius * 1.45 + Math.sqrt(marketArea(brief)) * 0.8, most = Math.max((land.relief === 'heights' ? 1.6 : 1.2) * R, apart * 1.3)
     // Below a long slope the castle takes its first spur, not the plateau far above.
     const slope = land.relief === 'slope' || land.relief === 'bowl', usual = slope ? 0.5 : Math.max(0.4, Math.min(1.15, 0.72 * looseness(brief)))
     // Over the river stands only a castle on the heights there; elsewhere it guards the bank of its town.
@@ -255,7 +255,7 @@ function chooseNuclei(site: Site, brief: Brief, { market, castle, castles, harbo
     for (const sector of [0.7, 1.25]) if (!best) cells.forEach((p, i) => {
       const d = dist(p, market) / R, gap = shoreGap(site, p)
       if (!w.apart && d > 1.85) return
-      if (d < (w.apart ? Math.max(1.4, 0.95 * APART[0] * near) : far) || out.some(o => dist(o.at, p) < 0.34 * R) || (castles.length ? nearFort(castles, p, glacis(brief.population) + 22) : castle && dist(castle.at, p) < castle.radius * 1.2 + glacis(brief.population) + 22)) return
+      if (d < (w.apart ? Math.max(1.4, 0.95 * APART[0] * near) : far) || out.some(o => dist(o.at, p) < 0.34 * R) || (castles.length ? nearFort(castles, p, glacis(brief) + 22) : castle && dist(castle.at, p) < castle.radius * 1.2 + glacis(brief) + 22)) return
       if (w.side && turnBetween(angle(sub(p, market)), sideAngle(w.side)) > sector) return
       if (w.across !== undefined && w.across !== over[i]) return
       if (wetSea[i]! > 40 && !straits && !(w.across && site.isles.length)) return
