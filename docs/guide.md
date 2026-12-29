@@ -68,6 +68,15 @@ This is a collapsed section in the “New city” window. Open a city by its fea
 
 The plans page (`/plan.html`, linked from the “New city” window) belongs to the app's own generator.
 
+### New cities and the open city
+
+The page has two sides, and the words at the top of the settings tell which one you see.
+
+- **Conditions of new cities.** The page shows six variants. Each change of size, land or walls builds all of them anew; “Other variants” shows six more.
+- **The open city.** Open a variant, and the settings change this city only. Its land stays. With the first change it becomes a draft, and the variant itself stays on the sheet. “New city” at the top leads back to the conditions.
+
+On the first visit three steps over the variants show the way. They go away once you open a city or close them. On a phone the settings are folded into a strip of icons, so that the map is seen first.
+
 ### What the plan contains
 
 It builds the frame of the city: terrain, roads, bridges, fords, walls, gates, castle, harbour and districts, and inside them lanes, plots, houses, yards, churches and fields. The road to the castle arrives right at its gate, and an open space is left in front of it; houses on slanted plots stand straight.

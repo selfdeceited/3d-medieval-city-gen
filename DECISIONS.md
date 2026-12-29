@@ -905,6 +905,14 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 709. **Word endings: the last two letters of a word of five or more letters may differ**, and exact matches stand first. That is enough for Russian and Polish without a dictionary for each language.
 710. **The plans page has no search.** Its sections hold up to six fields. When 3D finds nothing, it tells what is changed on the plan.
 
+**Two sides of the plans page**
+
+711. **An open variant shows the settings of a city, not the conditions.** The same fields used to mean “six new cities” on the sheet and “this one with another land” in an open variant. To change the land of a variant, go back to the sheet.
+712. **A setting changed in an open variant makes a draft**, as an edit on the plan does. The conditions of the sheet stay as they were.
+713. **The camera in 3D stays by the land of the town** (seed, ground, site and side), not by its name as in item 700: a variant gets another name when it becomes a draft.
+714. **The three steps are shown until a city was opened or they were closed.** The browser remembers it. There is no tour with pop-ups: they cover what they explain.
+715. **On a phone the settings begin folded**, and the way back stands over the map.
+
 ## Measurements of the base version
 
 Ashhill, 3780 buildings, 1920×1080, RTX 3050 Ti: 104 frames per second median, 36 in the worst 5%. A change of a setting is visible after 1.1-1.7 s, the longest interface pause is about 0.2 s. The frame rate on integrated graphics was not measured.

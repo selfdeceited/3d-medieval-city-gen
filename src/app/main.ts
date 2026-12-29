@@ -504,6 +504,8 @@ let turn = 0
 const MODES = new Set<string>(['walk', 'photo', 'table'])
 /** The city of this plan is open already. */
 const stands = (text: string, name: string) => source?.name === name && (text === source.plan || text === source.asked)
+/** What stays when a town is changed. Its name does not: a variant becomes a draft with the first edit. */
+const land = (text: string): string => { const { seed, ground, site, facing } = JSON.parse(text) as Record<string, unknown>; return JSON.stringify([seed, ground, site, facing]) }
 /** Opens the town of an address, unless it stands here already. */
 async function visit(q: URLSearchParams, at: { search: string; hash: string }): Promise<void> {
   const mode = q.get('mode'), then: PageState['mode'] = MODES.has(mode ?? '') ? mode as PageState['mode'] : 'city', mine = ++turn, town = q.get('town'), stood = 'built' in window ? window.built : undefined, was = { search, hash }
@@ -517,7 +519,7 @@ async function visit(q: URLSearchParams, at: { search: string; hash: string }): 
     const next = await fromPlan(text, name)
     if (mine !== turn) return
     // The same town after a change is looked at from the same place.
-    const changed = old?.plan !== undefined && old.name === name && old.seed === next.seed
+    const changed = !!old?.plan && !!next.plan && land(old.plan) === land(next.plan)
     if (then !== 'city') wished = then
     await open(Promise.resolve({ ...next, ...(t?.look ? { look: t.look } : {}) }))
     keep(at)

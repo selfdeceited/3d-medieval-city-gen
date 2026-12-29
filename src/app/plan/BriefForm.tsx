@@ -9,7 +9,7 @@ import { ICONS } from '../ui/icons.ts'
 import type { Stop } from '../ui/Rail.tsx'
 import { Shield } from '../ui/Shield.tsx'
 import { useStore } from '../ui/store.ts'
-import { alone, alterTown, change, desk, replace, townOf, type Draft } from './desk.ts'
+import { alone, alterTown, change, desk, replace, townOf } from './desk.ts'
 
 export interface Page extends Stop { fields: ReactNode }
 
@@ -107,15 +107,15 @@ export function townPages(brief: Brief, invent: (wish: string) => void): Page[] 
   ]
 }
 
-/** A draft keeps its land, so only the town on it can be changed here. */
-export function draftPages({ brief: b }: Draft, invent: (wish: string) => void): Page[] {
+/** An open town keeps its land, so only the town on it can be changed here. */
+export function openPages(b: Brief, invent: (wish: string) => void): Page[] {
   const high = Math.min(200000, Math.floor(peopleFor((Math.PI * (1.4 * (b.ground ?? 300)) ** 2) / 1e4, b.compact) / 100) * 100)
   return [
     { id: 'town', name: tr('City'), icon: 'town', fields: <>
       <Population value={b.population} low={Math.min(300, b.population)} high={high} onSettle={population => alterTown({ population })} />
       {b.population < ROOMY && !b.outline && <><Tick label={tr('Compact small town')} value={!!b.compact} onPick={compact => alterTown({ compact })} /><Note>{tr('The castle and the centres move nearer to the market or away from it. What stands on a hill, by the water or was put by hand stays.')}</Note></>}
       <Segments label={tr('Age')} id="epochs" items={AGES} value={String(b.epochs)} onPick={v => alterTown({ epochs: Number(v) })} />
-      <Note>{tr('The land of a draft is fixed. Markets, harbours, hills and rivers are changed right on the plan.')}</Note>
+      <Note>{tr('The land of an open city is fixed. Markets, harbours, hills and rivers are changed right on the plan.')}</Note>
     </> },
     { id: 'streets', name: tr('Streets'), icon: 'street', fields: <WeaveFields brief={b} go={alterTown} /> },
     { id: 'keep', name: tr('Fortress'), icon: 'keep', fields: <>

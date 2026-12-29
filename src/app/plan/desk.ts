@@ -193,10 +193,11 @@ async function alter(plan: Shown, e: Edit, keep: { key: string | null; known: st
   await show()
   return null
 }
-/** Changes the open draft as a whole. */
+/** Changes the open town as a whole. */
 export async function alterTown(to: Extract<Edit, { do: 'town' }>['to']): Promise<void> {
-  const { open } = now(), a = open && await ask(open.brief)
-  if (!open || !a || 'error' in a || now().open?.id !== open.id) return
+  if (!alone(now())) return
+  const { open, chosen } = now(), a = await ask(present().brief)
+  if ('error' in a || now().open?.id !== open?.id || now().chosen !== chosen) return
   desk.set({ fault: await alter(a, { do: 'town', to }, { key: null, known: [] }) ?? '' })
 }
 export function undo(): void {
@@ -219,7 +220,7 @@ export function rename(to: string): boolean {
 }
 
 let timer = 0
-/** A new brief shows on the sheet; a plan already open is built again with the same seed. */
+/** A new brief shows on the sheet. */
 export function change(part: Partial<Brief> | Brief): void {
   desk.set({ brief: { ...now().brief, ...part }, sheet: 'new', fault: '' })
   clearTimeout(timer)

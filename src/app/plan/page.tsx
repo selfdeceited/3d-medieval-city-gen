@@ -1,5 +1,5 @@
 import { tr } from '../../core/lang.ts'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { EditorAnswer, EditorAsk } from '../../core/remote.ts'
 import { AiButton } from '../chat/AiButton.tsx'
 import { Chat, quiet } from '../chat/Chat.tsx'
@@ -14,7 +14,7 @@ import { Rail, useKept } from '../ui/Rail.tsx'
 import { Shield } from '../ui/Shield.tsx'
 import { useStore } from '../ui/store.ts'
 import { onScreen, stage, type View } from '../views.ts'
-import { draftPages, townPages } from './BriefForm.tsx'
+import { openPages, townPages } from './BriefForm.tsx'
 import { about, alone, begin, complete, desk, enter, follow, look, marks, origins, others, present, rest, show, there, undo, VARIANTS, type Card } from './desk.ts'
 import { Tools } from './Tools.tsx'
 import { facts, TownView } from './TownView.tsx'
@@ -37,12 +37,14 @@ function Top() {
 
 /** The conditions by what they are about, one page at a time, with a strip of icons beside them. */
 function Conditions() {
-  const { brief, open } = useStore(desk), pages = open ? draftPages(open, invent) : townPages(brief, invent), [at, go] = useKept('plan-form', pages, 'town')
+  const d = useStore(desk), town = alone(d), pages = town ? openPages(d.open?.brief ?? d.shown?.plan.settled ?? present().brief, invent) : townPages(d.brief, invent), [at, go] = useKept('plan-form', pages, innerWidth < 720 ? null : 'town')
   return (
     <aside aria-label={tr('Conditions')} className="flex border-line max-md:flex-col max-md:border-b md:sticky md:top-13 md:h-[calc(100vh-52px)] md:self-start md:border-r">
       <div id="plan-rail" className={cx('[scrollbar-width:none] md:overflow-y-auto md:pt-3.5', at && 'border-line md:border-r')}><Rail label={tr('Conditions')} stops={pages} open={at} onOpen={go} /></div>
       <div hidden={!at} className="grid content-start gap-4.5 overflow-y-auto px-4.5 py-5 [scrollbar-width:thin] md:w-68.5">
         <form id="brief" noValidate onSubmit={e => e.preventDefault()}>
+          {/* The same words at the left mean another thing once a city is open, so it is told first. */}
+          <div id="about-form" className="mb-4 grid gap-0.75 border-b border-line pb-3.5"><b className="font-semibold text-accent">{town ? tr('The open city') : tr('Conditions of new cities')}</b><Note>{town ? (d.open ? tr('What you change here changes this city.') : tr('What you change here changes this city, and it is kept among the drafts.')) : tr('Each change builds all variants anew.')}</Note></div>
           {pages.map(p => <section key={p.id} hidden={at !== p.id} className="fields grid gap-3.75"><h2 className="font-display text-2xl/[1.1]">{p.name}</h2>{p.fields}</section>)}
         </form>
       </div>
@@ -50,11 +52,13 @@ function Conditions() {
   )
 }
 
+/** The browser remembers that the steps were read, or that a city was opened without them. */
+const READ = 'plan-steps'
 function Variant({ card: { name, answer, open } }: { card: Card }) {
   const box = useRef<HTMLButtonElement>(null), plan = answer && !('error' in answer) ? answer : null
   useEffect(() => { if (desk.now.returned === name) { box.current!.focus(); desk.set({ returned: null }) } }, [name])
   return (
-    <button ref={box} type="button" aria-label={name} disabled={!!answer && !plan} onClick={open} className="variant relative grid content-start gap-0.75 overflow-hidden rounded-lg border border-line bg-raised pb-3 text-left not-disabled:hover:border-muted disabled:opacity-55">
+    <button ref={box} type="button" aria-label={name} disabled={!!answer && !plan} onClick={() => { localStorage.setItem(READ, 'yes'); open() }} className="variant relative grid content-start gap-0.75 overflow-hidden rounded-lg border border-line bg-raised pb-3 text-left not-disabled:hover:border-muted disabled:opacity-55">
       <span className="picture mb-1.75 block aspect-square overflow-hidden bg-paper" dangerouslySetInnerHTML={{ __html: plan?.small ?? '' }} />
       <span className="name px-3.25 font-display text-lg/[1.2]">{name}</span>
       <span className="px-3.25 text-muted">{answer && 'error' in answer ? answer.error : plan ? facts(plan) : tr('Building…')}{plan?.issues[0] && <span className="issue block text-bad">{plan.issues[0].text}</span>}</span>
@@ -62,12 +66,25 @@ function Variant({ card: { name, answer, open } }: { card: Card }) {
     </button>
   )
 }
+const STEPS = [[tr('Set the conditions'), tr('Size, land, walls and more, in the sections of this page. You can leave them as they are.')], [tr('Choose a variant'), tr('Each is a city of its own. “Other variants” shows more of them.')], [tr('Change it or go into 3D'), tr('Drag what stands on the plan, add streets and buildings, then press “City” at the top.')]] as const
+/** The way from nothing to a city, until it has been gone once. */
+function Steps() {
+  const [read, setRead] = useState(localStorage.getItem(READ) !== null)
+  return !read && (
+    <section id="steps" aria-label={tr('How to make a city')} className="relative mb-4 rounded-lg border border-line bg-raised py-3.5 pr-11 pl-4">
+      <ol className="grid grid-cols-3 gap-x-5 gap-y-3 max-lg:grid-cols-1">{STEPS.map(([name, more], i) => <li key={name} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2.5"><span aria-hidden="true" className="grid size-6 place-content-center rounded-full bg-accent text-sm font-semibold text-on-accent">{i + 1}</span><span><b className="font-semibold">{name}</b><Note className="max-md:hidden">{more}</Note></span></li>)}</ol>
+      <button type="button" id="steps-read" aria-label={tr('Hide the steps')} title={tr('Hide the steps')} onClick={() => { localStorage.setItem(READ, 'yes'); setRead(true) }} className="absolute top-2 right-2 grid size-8 place-content-center rounded-md text-muted hover:text-chalk"><Icon d={ICONS.cross} size={14} /></button>
+    </section>
+  )
+}
+
 /** New towns and drafts lie on sheets of their own. */
 function Sheet() {
   const d = useStore(desk), away = alone(d), chip = (id: typeof d.sheet, text: string) => <Button look="chip" size="tab" data-sheet={id} aria-pressed={d.sheet === id} onClick={() => enter(null, null, { sheet: id })}>{text}</Button>
   return (
     <>
       <div id="sheets" role="group" aria-label={tr('What the sheet shows')} hidden={away} className="mb-4 flex flex-wrap gap-1.25">{chip('new', tr('New cities'))}{chip('drafts', d.drafts.length ? tr('Drafts, {0}', d.drafts.length) : tr('Drafts'))}</div>
+      {!away && d.sheet === 'new' && <Steps />}
       <section id="sheet" aria-label={tr('Plan variants')} hidden={away} className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,330px),1fr))] gap-4.5">
         {d.cards.map((c, i) => <Variant key={`${i} ${c.name}`} card={c} />)}
         {d.sheet === 'drafts' && !d.drafts.length && <Note>{tr('No drafts yet. Open any new city and change it or give it a name: it will show up here.')}</Note>}

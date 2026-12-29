@@ -722,22 +722,27 @@ await Promise.all([
     await page.screenshot({ path: `${out}/plan.png` })
     await page.reload(); await ready()
     check('the address opens the same plan', await picture() === shown)
-    await openField(page, '#river'); await changed(() => page.selectOption('#river', 'ford'))
+    await changed(() => page.click('#back')); await openField(page, '#river'); await changed(() => page.selectOption('#river', 'ford'))
     check('a river joins the sea of the cape', page.url().includes('river=ford') && await page.locator('#sea').inputValue() === 'cape')
-    await openField(page, '#town'); await changed(() => page.selectOption('#town', 'istanbul'))
-    check('a real town fills the brief', /Galata/.test(await page.textContent('.centres')) && await page.locator('#site').inputValue() === 'straits' && await page.locator('#centres').inputValue() === 'own')
+    await openField(page, '#town'); await page.selectOption('#town', 'istanbul'); await page.waitForFunction(() => location.search.includes('straits'))
+    // Six cities of 200,000 take long, so the first one is opened before the rest are there.
+    const filled = await page.locator('#site').inputValue() === 'straits' && await page.locator('#centres').inputValue() === 'own'
+    await changed(() => page.locator('.variant').first().click())
+    check('a real town fills the brief', filled && /Galata/.test(await page.textContent('.centres')))
     await page.screenshot({ path: `${out}/plan-town.png` })
     const town = await picture()
     await page.reload(); await ready()
-    check('the address keeps its centres', await picture() === town && await page.locator('#town').inputValue() === 'istanbul')
+    check('the address keeps its centres', await picture() === town && /Galata/.test(await page.textContent('.centres')))
     // Streets and houses follow their sliders, roads and walls stay.
     const number = async title => Number((await page.textContent('#one')).split(title)[1].match(/[\d,]+/)[0].replace(/,/g, '')), slide = (title, v) => page.locator('label.field', { hasText: title }).locator('input').evaluate((i, x) => { i.value = String(x); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })) }, v)
     const homes = await number('Houses'), wall = await number('Length of walls')
     await changed(() => slide('Building density', 60))
-    check('the density slider changes houses and not walls', homes > 1000 && await number('Houses') < 0.9 * homes && await number('Length of walls') === wall && page.url().includes('density=0.6'), `${homes} → ${await number('Houses')}`)
-    await openField(page, '#site'); await changed(() => page.selectOption('#site', 'plain'))
-    check('other land drops them', await page.locator('.centres li').count() >= 1 && !/Galata/.test(await page.textContent('.centres')) && await page.locator('#town').inputValue() === '')
-    await openField(page, '#harbour-side'); await changed(() => choose(page, '#harbour-side', 'n'))
+    check('the density slider changes houses and not walls', homes > 1000 && await number('Houses') < 0.9 * homes && await number('Length of walls') === wall && JSON.parse(new URL(page.url()).searchParams.get('draft')).density === 0.6, `${homes} → ${await number('Houses')}`)
+    await page.click('#new-city'); const kept = await page.locator('#town').inputValue() === 'istanbul'
+    await openField(page, '#site'); await page.selectOption('#site', 'plain')
+    check('other land drops them', kept && await page.locator('#town').inputValue() === '')
+    await page.goto(`${base}plan.html?site=plain&population=3000&harbour=true`); await ready()
+    await openField(page, '#harbour-side'); await changed(() => choose(page, '#harbour-side', 'n')); await changed(() => page.locator('.variant').first().click())
     check('a condition that cannot be met is named', (await page.textContent('.issues')).includes('Harbour'), await page.textContent('.issues'))
     await changed(() => page.click('#back'))
     check('and on the sheet', await cards() === 6 && await page.locator('.variant .issue').count() === 6)
@@ -1519,7 +1524,7 @@ await Promise.all([
     // A changed plan builds the city anew, seen from the same place.
     await page.click('#to-plan'); await ready()
     const count = () => page.evaluate(() => window.engine.info.buildings)
-    await openField(page, '#walls'); await choose(page, '#walls', 'none'); await ready(); await page.waitForTimeout(300); await ready()
+    await openField(page, '#walls'); await choose(page, '#walls', 'none'); await page.waitForFunction(() => location.search.includes('draft=')); await ready()
     await page.click('#to-city'); await city(); await still()
     check('views: a changed plan is built anew and seen from the same place', await same() && await page.evaluate(() => window.info !== window.engine.info) && near(await eye(), at), `${await count()} ${at} / ${await eye()}`)
     for (const [mode, on] of [['#photo', () => document.querySelector('#photo').getAttribute('aria-current') === 'page'], ['#table', () => !!window.scene.table], ['#walk', () => window.walk.active]]) {
@@ -1575,6 +1580,23 @@ await Promise.all([
     await page.goto(`${base}?lang=ru&graphics=simple#plan=${encodeURIComponent(plan)}`); await built()
     await find('крыша'); const cased = await hits(); await find('река')
     check('find: endings of words do not matter, and the plan is offered', cased > 3 && await hits() + await page.locator('#found a').count() > 0, `${cased}`)
+  }),
+  scenario('two sides of the plan', async ({ page }) => {
+    const ready = () => page.waitForSelector('body[data-view=plan][data-ready=yes]', { timeout: 40000 }), told = () => page.textContent('#about-form'), url = () => new URL(page.url()).searchParams
+    await page.goto(`${base}plan.html?population=1500&from=5`); await ready()
+    check('plan: a first visit shows the way in three steps', await page.locator('#steps li').count() === 3 && /Conditions of new cities/.test(await told()) && await page.locator('#site').count() === 1)
+    await page.locator('.variant').first().click(); await ready()
+    check('plan: an open variant offers only what changes it', /The open city/.test(await told()) && await page.locator('#site').count() === 0 && await page.locator('#walls').count() === 1)
+    await openField(page, '#walls'); await choose(page, '#walls', 'none'); await page.waitForFunction(() => location.search.includes('draft=')); await ready()
+    check('plan: a change of a variant makes a draft and leaves the conditions', JSON.parse(url().get('draft')).walls === 'none' && !url().has('walls'), page.url().slice(0, 200))
+    await page.click('#undo'); await ready()
+    check('plan: it can be undone', JSON.parse(url().get('draft')).walls !== 'none')
+    await page.click('#new-city'); await ready()
+    check('plan: the steps are gone after the first city', await page.locator('#steps').count() === 0 && await page.locator('.variant').count() > 3)
+    await page.evaluate(() => localStorage.clear()); await page.setViewportSize({ width: 390, height: 844 }); await page.goto(`${base}plan.html?population=1500&from=5&seed=5`); await ready()
+    check('plan: a phone shows the map at once', await page.evaluate(() => { const r = document.querySelector('.picture').getBoundingClientRect(), b = document.querySelector('#back').getBoundingClientRect(); return r.top < 300 && r.bottom < innerHeight && b.bottom < r.top && document.documentElement.scrollWidth <= innerWidth }))
+    await page.goto(`${base}plan.html?population=1500&from=5`); await ready(); await page.click('#steps-read')
+    check('plan: the steps can be hidden', await page.locator('#steps').count() === 0)
   }),
   scenario('languages', async ({ page, built }) => {
     const plan = encodeURIComponent(JSON.stringify({ site: 'ford', population: 1500, seed: 5, walls: 'land' })), pages = [], faults = []

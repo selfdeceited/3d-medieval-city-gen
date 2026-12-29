@@ -121,7 +121,7 @@ function Streets({ plan, editor }: { plan: Shown; editor: Editor }) {
 function Steps({ open, name }: { open: Draft | null; name: string }) {
   const { past } = useStore(desk), drop = (d: Draft) => { if (confirm(tr('Delete “{0}”? It can only be brought back by a saved address.', name))) dropDraft(d) }
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-2 max-lg:-order-1">
       <Button id="back" onClick={back}>{open ? tr('To drafts') : tr('To variants')}</Button>
       {open && <><Button id="undo" title="Ctrl+Z" disabled={!past.length} onClick={undo}>{tr('Undo edit')}</Button><Button id="drop-draft" onClick={() => drop(open)}>{tr('Delete draft')}</Button></>}
     </div>
@@ -136,7 +136,7 @@ function Town({ plan, editor }: { plan: Shown; editor: Editor }) {
   return (
     <>
       <div className="map relative w-full max-w-[max(320px,calc(100vh-108px-var(--chat,54px)))] justify-self-center max-lg:max-w-none lg:sticky lg:top-[74px]"><Picture key={editor.serial} plan={plan} editor={editor} /><Status editor={editor} /></div>
-      <div className="about grid justify-items-start gap-3.5">
+      <div className="about grid justify-items-start gap-3.5 max-lg:contents">
         <Steps open={open} name={name} />
         <div className="flex w-full items-center justify-between gap-3"><TownName name={name} /><Shield arms={plan.arms} height={64} className="flex-none" /></div>
         <ButtonLink id="to-3d" look="primary" href={there(plan)}>{tr('Open in 3D')}</ButtonLink>
@@ -154,7 +154,7 @@ export function TownView() {
   useEffect(() => { const e = root.current!, size = new ResizeObserver(() => marks.draw()); marks.over(e); size.observe(e); return () => size.disconnect() }, [])
   const away = !open && chosen === null
   return (
-    <section ref={root} id="one" aria-label={tr('Chosen plan')} hidden={away} className="grid grid-cols-[minmax(0,1fr)_270px] items-start gap-5.5 max-lg:grid-cols-[minmax(0,1fr)]">
+    <section ref={root} id="one" aria-label={tr('Chosen plan')} hidden={away} className="grid grid-cols-[minmax(0,1fr)_270px] items-start gap-5.5 max-lg:grid-cols-[minmax(0,1fr)] max-lg:justify-items-start max-lg:gap-3.5">
       {!away && (shown ? <Town plan={shown.plan} editor={shown.editor} /> : <><Button id="back" className="justify-self-start" onClick={back}>{open ? tr('To drafts') : tr('To variants')}</Button><p>{failed || tr('Building…')}</p></>)}
     </section>
   )

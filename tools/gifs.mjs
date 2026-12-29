@@ -90,15 +90,17 @@ const films = {
     const card = page.locator('.variant').nth(1), at = await card.boundingBox()
     await page.mouse.move(at.x + at.width / 2, at.y + 120, { steps: 3 }); await film.frame(500)
     await card.click(); await page.waitForTimeout(400); await page.waitForFunction(planned, null, { timeout: 60_000 }); await page.waitForTimeout(500); await film.frame(1500)
+    // The address tells that the change is there; the old plan stays on the screen until then.
+    const changed = async act => { const was = page.url(); await act(); await page.waitForFunction(u => location.href !== u && document.body.dataset.ready === 'yes', was, { timeout: 60_000 }); await page.waitForTimeout(500) }
     const drag = async (selector, dx, dy) => {
       const b = await page.locator(selector).first().boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2
       await page.mouse.move(x, y); await film.frame(500); await page.mouse.down()
       for (let i = 1; i <= 5; i++) { await page.mouse.move(x + (dx * i) / 5, y + (dy * i) / 5); await film.frame(110) }
-      await page.mouse.up(); await page.waitForTimeout(400); await page.waitForFunction(planned, null, { timeout: 60_000 }); await page.waitForTimeout(400); await film.frame(1400)
+      await changed(() => page.mouse.up()); await film.frame(1400)
     }
     await drag('[data-key="market"]', -70, 30)
     await page.locator('#plan-rail button').nth(await page.locator('#density').evaluate(e => [...document.querySelectorAll('#brief > .fields')].indexOf(e.closest('.fields')))).click()
-    for (const v of ['140', '190']) { await page.locator('#density').evaluate((e, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, v); e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })) }, v); await page.waitForTimeout(500); await page.waitForFunction(planned, null, { timeout: 60_000 }); await page.waitForTimeout(400); await film.frame(1200) }
+    for (const v of ['140', '190']) { await changed(() => page.locator('#density').evaluate((e, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, v); e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })) }, v)); await film.frame(1200) }
     const go = await page.locator('#to-3d').boundingBox()
     await page.mouse.move(go.x + go.width / 2, go.y + go.height / 2); await film.frame(700)
     await page.click('#to-3d'); await page.waitForFunction(() => window.built, null, { timeout: 60_000 }); await page.waitForTimeout(1500); await film.frame(2800)
