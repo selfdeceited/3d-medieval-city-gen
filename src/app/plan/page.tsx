@@ -7,15 +7,15 @@ import { Chat, quiet } from '../chat/Chat.tsx'
 import { Talk } from '../chat/talk.ts'
 import { SITE } from '../home.ts'
 import { link } from '../link.ts'
-import { Button, cx, Icon, Note } from '../ui/controls.tsx'
+import { Bar, Gear, Word } from '../ui/Bar.tsx'
+import { Button, cx, Icon, Labelled, Note } from '../ui/controls.tsx'
 import { ICONS } from '../ui/icons.ts'
 import { Elsewhere } from '../ui/Links.tsx'
 import { Rail, useKept } from '../ui/Rail.tsx'
 import { Shield } from '../ui/Shield.tsx'
-import { Tongue } from '../ui/Tongue.tsx'
 import { useStore } from '../ui/store.ts'
 import { draftPages, townPages } from './BriefForm.tsx'
-import { about, alone, begin, complete, desk, enter, follow, look, marks, origins, others, show, undo, VARIANTS, type Card } from './desk.ts'
+import { about, alone, begin, complete, desk, enter, follow, look, marks, origins, others, present, show, there, undo, VARIANTS, type Card } from './desk.ts'
 import { Tools } from './Tools.tsx'
 import { facts, TownView } from './TownView.tsx'
 import '../ui/theme.css'
@@ -24,14 +24,25 @@ const talk = new Talk({ about, marks, examples: [tr('Add a second market across 
 /** Asks Claude for arms. The answer comes with the plan, as every change of its. */
 const invent = (wish: string) => void talk.ask(tr('Make up a coat of arms for this city: choose the field, the division, the charge and the colours by its place, history and name{0}. Give it to the city and say in one sentence why it looks so. Change nothing else.', wish ? tr('. My wish: {0}', wish) : ''))
 
+/** The same bar as on the 3D page. */
+function Top() {
+  const d = useStore(desk), open = alone(d), plan = d.shown?.plan, to = (mode?: string) => (plan ? { href: there(plan, mode) } : { why: tr('Open one of the cities first') })
+  return (
+    <Bar name={open ? present().name : tr('City plans')} mode="plan" className="sticky top-0 max-md:static" ways={{ plan: {}, city: to(), walk: to('walk'), photo: to('photo'), table: to('table') }}>
+      <Labelled id="new-city" icon="town" disabled={!open && d.sheet === 'new'} title={tr('Variants of a new city to choose from')} className="min-h-9 px-2.5!" onClick={() => enter(null, null, { sheet: 'new' })}><Word>{tr('New city')}</Word></Labelled>
+      <AiButton talk={talk} className="h-9" />
+      <Gear keys={[tr('Wheel, + and −: zoom. 0: the whole plan'), tr('Drag a mark to move it, click it to change it. Delete removes it'), tr('Ctrl+Z: undo the last edit')]} />
+    </Bar>
+  )
+}
+
 /** The conditions by what they are about, one page at a time, with a strip of icons beside them. */
 function Conditions() {
   const { brief, open } = useStore(desk), pages = open ? draftPages(open, invent) : townPages(brief, invent), [at, go] = useKept('plan-form', pages, 'town')
   return (
-    <aside aria-label={tr('Conditions')} className="flex border-line max-md:flex-col max-md:border-b md:sticky md:top-0 md:h-screen md:self-start md:border-r">
+    <aside aria-label={tr('Conditions')} className="flex border-line max-md:flex-col max-md:border-b md:sticky md:top-13 md:h-[calc(100vh-52px)] md:self-start md:border-r">
       <div id="plan-rail" className={cx('[scrollbar-width:none] md:overflow-y-auto md:pt-3.5', at && 'border-line md:border-r')}><Rail label={tr('Conditions')} stops={pages} open={at} onOpen={go} /></div>
       <div hidden={!at} className="grid content-start gap-4.5 overflow-y-auto px-4.5 py-5 [scrollbar-width:thin] md:w-68.5">
-        <div className="flex items-start justify-between gap-2"><h1 className="font-display text-3xl/[1.1]">{tr('City plans')}</h1><Tongue className="flex-none" /></div>
         <form id="brief" noValidate onSubmit={e => e.preventDefault()}>
           {pages.map(p => <section key={p.id} hidden={at !== p.id} className="fields grid gap-3.75"><h2 className="font-display text-2xl/[1.1]">{p.name}</h2>{p.fields}</section>)}
         </form>
@@ -72,23 +83,23 @@ function PlanPage() {
   useEffect(() => { const size = new ResizeObserver(([e]) => document.body.style.setProperty('--chat', `${Math.ceil(e!.contentRect.height)}px`)); size.observe(bottom.current!); return () => size.disconnect() }, [])
   useEffect(() => { if (complete(d.ready)) document.body.dataset.ready = 'yes' }, [d.ready])
   return (
-    <div className="grid min-h-screen grid-cols-[auto_minmax(0,1fr)] max-md:block">
+    <><Top />
+    <div className="grid min-h-[calc(100vh-52px)] grid-cols-[auto_minmax(0,1fr)] max-md:block">
       <Conditions />
-      <main className="flex min-h-screen min-w-0 flex-col px-5.5 pt-5.5 max-md:px-4 max-md:pt-4">
+      <main className="flex min-h-[calc(100vh-52px)] min-w-0 flex-col px-5.5 pt-5.5 max-md:px-4 max-md:pt-4">
         <Sheet />
         <TownView />
         <p id="fault" role="alert" className="text-bad not-empty:mt-3.5">{d.fault}</p>
-        {/* One strip under the plan: what to add, what to ask for, other towns, and the assistant in the corner. */}
+        {/* One strip under the plan: what to add, what to ask for, and other towns. */}
         <div ref={bottom} className="bottom sticky bottom-0 z-2 mt-auto flex flex-wrap items-end gap-2.5 bg-linear-to-b from-transparent to-ink to-[12px] py-3.5">
           {d.shown && <div id="tools" className="max-md:w-full"><Tools editor={d.shown.editor} /></div>}
           <section id="chat" hidden={!shown} aria-label={tr('Change the city with words')} data-busy={busy ? '' : undefined} onKeyDown={keys} className="relative grid max-w-190 min-w-0 flex-[1_1_min(320px,100%)] grid-cols-[minmax(0,1fr)] gap-2">{SITE ? <Elsewhere /> : <Chat talk={talk} above />}</section>
           <div className="ml-auto flex gap-2.5">
             <Button id="more" look="primary" size="big" hidden={alone(d) || d.sheet === 'drafts'} title={tr('Other cities for the same conditions, {0} at once', VARIANTS)} onClick={others} className="flex items-center gap-2.25"><Icon d={ICONS.dice} size={21} weight={1.5} />{tr('Other variants')}</Button>
-            <AiButton talk={talk} className="min-h-12.5 w-14" />
           </div>
         </div>
       </main>
-    </div>
+    </div></>
   )
 }
 

@@ -91,6 +91,8 @@ engine.onBuilt = ms => {
   const [kind, nth] = (query.get('visit') ?? '').split(',')
   if (isKind(kind) && !('built' in window)) { const id = ofKind(kind)[Number(nth ?? 0)]; if (id !== undefined) { const p = engine.info!.plots[id]!; if (query.has('walk')) card.open(id); scene.visit(p.door, p.front, false) } }
   if (query.has('walk') && !('built' in window)) startWalk()
+  if (wished === 'walk' || wished === 'photo' || wished === 'table') go(wished)
+  wished = null
   Object.assign(window, { built: ms })
 }
 
@@ -174,9 +176,9 @@ const own = new OwnModels({
 })
 function changeEdits(e: Edits): void { const full = own.supply(e); engine.restyle(engine.options, full); settings.state.set({ edits: full }); own.refresh() }
 const putThing = (kind: ThingKind) => point(kind, t => { changeEdits(withThing(engine.edits, FREE_PLACE, scene.things.of(FREE_PLACE), t)); openAt(FREE_PLACE, t) })
-/** The city stands in the middle of what the panel leaves free. */
+/** The city stands in the middle of what the panel at the left leaves free. */
 let panelWidth = 0
-function inset(): void { scene.setInset(page.now.mode !== 'city' || query.has('bare') || innerWidth < 900 ? 0 : panelWidth + 16) }
+function inset(): void { scene.setInset(page.now.mode !== 'city' || query.has('bare') || innerWidth < 900 ? 0 : -panelWidth - 16) }
 /** The filter of the picture, for the panel and for the photo mode. */
 const look = new Store<Look>(lookOf({ ...graphics }))
 const settings = new Settings(options, graphics, {
@@ -381,6 +383,20 @@ function startWalk(): void {
   const near: Pt = plot ? [plot.door[0] + plot.front[0] * 6, plot.door[1] + plot.front[1] * 6] : middle
   if (!walk.start(near, plot && plot.door, plots) && !walk.start(centre, null, plots)) warn(tr('There is no free ground to walk on nearby. Move the view to a street.'))
 }
+/** From any mode to any other. A map that is just being drawn is not left. */
+function go(mode: PageState['mode']): void {
+  if (mode === page.now.mode || !engine.info) return
+  photo.leave()
+  table.leave()
+  if (table.active) return
+  // The photo mode and the map can begin on foot and take their place from there.
+  if (walk.active && mode === 'city') walk.stop()
+  if (mode === 'walk' && !walk.active) startWalk()
+  if (mode === 'photo') photo.enter()
+  if (mode === 'table') void table.enter()
+}
+/** The plan page can lead right into a walk, a photo or the map. */
+let wished = new URLSearchParams(location.hash.slice(1)).get('mode')
 walk.onChange = on => { if (!on) card.close(); show() }
 
 function setHour(h: number): void { const hour = Math.round(h * 20) / 20; page.set({ hour }); scene.setHour(hour) }
@@ -472,7 +488,7 @@ mountPage($('#page'), {
   act: {
     find: findNext, findThing, putThing, cancel: stopPlacing, openPlace: goTo, placeName,
     dropEdits: () => { if (confirm(tr('Return all changed buildings, districts and objects to the general settings?'))) { changeEdits(noEdits()); card.refresh() } },
-    overview: () => scene.overview(), walk: () => { if (walk.active) walk.stop(); else startWalk() }, forward: on => { walk.forward = on }, compass: turnCompass,
+    overview: () => scene.overview(), zoom: by => { scene.zoom(by); page.set({ moved: true }) }, go, forward: on => { walk.forward = on }, compass: turnCompass,
     hour: setHour, run, save, saveModel: () => void saveModel(), open, resized: w => { if (w) panelWidth = w; inset() },
   },
 })

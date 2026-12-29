@@ -15,7 +15,7 @@ export function HandTools({ hidden }: { hidden: boolean }) {
     <label className="grid grid-cols-[64px_1fr_48px] items-center gap-2.5">{name}<input type="range" aria-label={label} min={min} max={max} step={step} value={value} onChange={e => set(e.target.valueAsNumber)} /><span className="tabular-nums">{value} {tr('m')}</span></label>
   )
   return (
-    <div id="handwork" role="group" aria-label={tr('Edit place')} hidden={hidden || !mode} className="fixed top-5 left-1/2 z-3 grid max-w-[min(520px,90vw)] -translate-x-1/2 justify-items-center gap-2 rounded-lg border border-accent bg-ink px-4 py-2.5">
+    <div id="handwork" role="group" aria-label={tr('Edit place')} hidden={hidden || !mode} className="fixed top-16 left-1/2 max-md:top-28 z-3 grid max-w-[min(520px,90vw)] -translate-x-1/2 justify-items-center gap-2 rounded-lg border border-accent bg-ink px-4 py-2.5">
       <p role="status" className="text-center">{text}</p>
       {doing === 'land' && (
         <div className="brush grid w-full gap-1.5">

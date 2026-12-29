@@ -9,7 +9,6 @@ import { drawn, LEVELS, levelOf, type Graphics } from '../graphics.ts'
 import { Button, ButtonLink, cx, Note } from '../ui/controls.tsx'
 import type { ICONS } from '../ui/icons.ts'
 import { Rail, useKept } from '../ui/Rail.tsx'
-import { Tongue } from '../ui/Tongue.tsx'
 import { factor, metres, percent, Row, share } from '../ui/rows.tsx'
 import { usePart } from '../ui/store.ts'
 import { GRAPHICS, GROUPS, PEN } from './controls.ts'
@@ -119,7 +118,7 @@ function WaterPart() {
   )
 }
 
-function GraphicsPart() {
+export function GraphicsPart() {
   const { settings } = useCity(), graphics = usePart(settings.state, s => s.graphics), level = levelOf(graphics)
   const rows = [...GRAPHICS, ...(drawn(graphics.grade) ? PEN : [])]
   return (
@@ -141,7 +140,6 @@ const PAGES: readonly Page[] = [
   { id: 'streets', name: tr('Streets'), icon: 'street', parts: [[tr('Roads'), <RoadsPart />], [tr('Objects'), <ThingsPart />], [tr('Own models'), <OwnPart />, 'own']] },
   { id: 'nature', name: tr('Nature'), icon: 'tree', parts: [[tr('Terrain##section'), <LandPart />], [tr('Water'), <WaterPart />], plain('Greenery', tr('Greenery'))] },
   { id: 'sky', name: tr('Sky'), icon: 'sky', parts: [plain('Weather', tr('Weather')), plain('Night', tr('Night'))] },
-  { id: 'graphics', name: tr('Graphics'), icon: 'screen', parts: [[tr('Graphics'), <GraphicsPart />, 'graphics']] },
 ]
 
 /** A page with a tab for each of its parts. */
@@ -170,17 +168,14 @@ function EditLine() {
 
 export const useSettingsPage = () => useKept('panel', PAGES, innerWidth < 720 ? null : 'style')
 
-/** The settings of the city, one page at a time, with a strip of icons beside them and the language over them. */
+/** The settings of the city, one page at a time, with a strip of icons before them, as on the plan. */
 export function Panel({ at, go, className }: { at: string | null; go: (id: string | null) => void; className?: string }) {
   const { act } = useCity(), root = useRef<HTMLElement>(null)
   useEffect(() => { const size = new ResizeObserver(() => act.resized(root.current!.offsetWidth)); size.observe(root.current!); return () => size.disconnect() }, [act])
   return (
-    <aside ref={root} id="panel" aria-label={tr('Look of the city')} className={cx('flex min-h-0 rounded-xl border border-line bg-ink/94 max-md:max-h-[46vh] max-md:w-full md:flex-col', at ? 'w-full flex-col' : 'closed max-md:items-center', className)}>
-      <div className={cx('flex-none', at ? 'border-b border-line p-2' : 'p-1.5 max-md:pr-0 md:pb-0')}><Tongue short={!at} className="max-md:min-h-11.5" /></div>
-      <div className="flex min-h-0 min-w-0 flex-auto max-md:flex-col">
-        <div id="panel-body" hidden={!at} className="flex min-h-0 min-w-0 flex-1 flex-col pt-3.5">{PAGES.map(p => <PageView key={p.id} page={p} hidden={p.id !== at} />)}<EditLine /></div>
-        <div className={cx('rail max-md:flex-none md:overflow-y-auto border-line [scrollbar-width:none]', at && 'max-md:border-t md:border-l')}><Rail label={tr('Sections')} stops={PAGES} open={at} onOpen={go} /></div>
-      </div>
+    <aside ref={root} id="panel" aria-label={tr('Look of the city')} className={cx('flex min-h-0 rounded-xl border border-line bg-ink/94 max-md:max-h-[46vh] max-md:w-full max-md:flex-col', at ? 'w-full' : 'closed', className)}>
+      <div id="panel-body" hidden={!at} className="flex min-h-0 min-w-0 flex-1 flex-col pt-3.5">{PAGES.map(p => <PageView key={p.id} page={p} hidden={p.id !== at} />)}<EditLine /></div>
+      <div className={cx('rail flex-none border-line [scrollbar-width:none] md:order-first md:overflow-y-auto', at && 'max-md:border-t md:border-r')}><Rail label={tr('Sections')} stops={PAGES} open={at} onOpen={go} /></div>
     </aside>
   )
 }

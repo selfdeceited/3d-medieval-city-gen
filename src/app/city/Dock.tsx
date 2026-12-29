@@ -60,7 +60,6 @@ function TableTools() {
       <LookTools look={table.look} id="table" />
       <Button id="table-shot" look="primary" disabled={off} onClick={() => void table.picture()}>{busy === 'shot' ? tr('Drawing…') : tr('Save picture')}</Button>
       <output id="table-size" className={cx('tabular-nums', much ? 'text-bad' : 'text-muted')}>{much ? tr('{0}×{1}: too many, make the board or the cell smaller', w, h) : tr('{0}×{1} pixels', w, h)}</output>
-      <Button id="leave-table" title={tr('Esc key')} onClick={() => table.leave()}>{tr('Exit')}</Button>
       <div className={cx(TOOLS, 'basis-full gap-x-3.5 border-t border-line pt-2')}>
         <b>Foundry</b>
         {PARTS.map(([id, label]) => <Mark key={id} id={`table-${id}`} label={label} checked={now[id]} onChange={e => table.state.set({ [id]: e.target.checked })} />)}
@@ -72,16 +71,13 @@ function TableTools() {
   )
 }
 
-/** The lower strip for a walk, the photo mode and the map, where the panels at the right edge are away. */
+/** The lower strip for a walk, the photo mode and the map, where the panels are away. */
 export function Dock() {
   const { page, photo, table, marks, act } = useCity(), { compass } = useStore(page), mode = usePart(page, s => s.mode), still = usePart(photo.state, s => s.still), named = usePart(table.state, s => s.named), street = mode === 'walk'
   return (
-    <div id="dock" hidden={mode === 'city'} className={cx('dock fixed flex items-center rounded-xl border border-line bg-ink/94 max-md:bottom-2.5', street ? 'bottom-5 left-6 gap-2 py-2 pr-3.5 pl-2 max-md:inset-x-2.5 max-md:flex-wrap max-md:p-2' : 'bottom-5 left-1/2 w-max max-w-[calc(100vw-20px)] -translate-x-1/2 flex-wrap justify-center gap-x-3.5 gap-y-2 px-3 py-2 transition-opacity duration-500 motion-reduce:transition-none', still && 'pointer-events-none opacity-0')}>
+    <div id="dock" hidden={mode === 'city'} className={cx('dock fixed flex items-center rounded-xl border border-line bg-ink/94 max-md:bottom-2.5', street ? 'bottom-5 left-1/2 -translate-x-1/2 gap-2 py-2 pr-3.5 pl-2 max-md:inset-x-2.5 max-md:translate-x-0 max-md:flex-wrap max-md:p-2' : 'bottom-5 left-1/2 w-max max-w-[calc(100vw-20px)] -translate-x-1/2 flex-wrap justify-center gap-x-3.5 gap-y-2 px-3 py-2 transition-opacity duration-500 motion-reduce:transition-none', still && 'pointer-events-none opacity-0')}>
       {street && <>
-        <Labelled id="walk" icon="back" onClick={act.walk}>{tr('End walk')}</Labelled>
         <Labelled id="mark" icon="pencil" title={tr('Stop and draw marks for Claude. Key M')} onClick={() => marks.toggle()}>{tr('Mark')}</Labelled>
-        <Labelled id="photo" icon="camera" title={tr('Full screen without panels, with music. The camera can be locked. Key P')} onClick={() => photo.enter()}>{tr('Photo mode')}</Labelled>
-        <Labelled id="table" icon="board" title={tr('A view straight down with a grid, and a picture for a virtual tabletop')} onClick={() => void table.enter()}>{tr('Battle map')}</Labelled>
         <Labelled id="toggle-compass" icon="compass" look="toggle" aria-pressed={compass} title={tr('Compass directions and places around (key C)')} onClick={act.compass}>{tr('Compass')}</Labelled>
       </>}
       {mode === 'table' && <Labelled id="names" icon="tag" look="toggle" aria-pressed={named} title={tr('Name of the city and its districts')} onClick={() => table.name()}>{tr('Names')}</Labelled>}

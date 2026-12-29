@@ -56,7 +56,10 @@ export interface Actions {
   placeName: (place: string) => string
   dropEdits: () => void
   overview: () => void
-  walk: () => void
+  /** Below one is nearer. */
+  zoom: (by: number) => void
+  /** To another way of seeing the city. */
+  go: (mode: PageState['mode']) => void
   /** The button for those who have no keys. */
   forward: (on: boolean) => void
   compass: () => void

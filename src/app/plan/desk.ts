@@ -110,7 +110,7 @@ let ahead: Making | null = null, pause = 0
 function foresee(text: string, name: string): void { pause = window.setTimeout(() => { ahead = mapOfPlan(text, name); ahead.map.catch(() => {}) }, 2500) }
 
 /** The town that the page is about: the open one, or the first one on the sheet. */
-function present(): { name: string; brief: Brief } {
+export function present(): { name: string; brief: Brief } {
   const { open, chosen, from, brief } = now()
   return open ? { name: titleOf(open), brief: open.brief } : { name: tr('Variant {0}', chosen ?? from), brief: { ...brief, seed: chosen ?? from } }
 }
@@ -153,6 +153,12 @@ const centresOf = (b: object) => JSON.stringify(readBrief(b).nuclei)
 export const townOf = (brief: Brief): Town | undefined => (brief.nuclei && TOWNS.find(t => centresOf(t.brief) === centresOf(brief)))
 /** A variant of a real town takes its name along. */
 export const calledIn3D = (): string => (now().open ? undefined : townOf(now().brief)?.name) ?? present().name
+
+/** Where the open town stands in 3D. The brief goes after the hash: the address may be long, and no server has to see it. */
+export function there(plan: Shown, mode?: string): string {
+  const { open } = now()
+  return `/#${new URLSearchParams({ ...(open?.town ? { town: open.town } : { plan: JSON.stringify(plan.settled), name: calledIn3D() }), ...(mode ? { mode } : {}) })}`
+}
 
 /** Opens a draft or a variant; without both, the sheet. */
 export function enter(open: Draft | null, chosen: number | null, more: Partial<Desk> = {}): void {

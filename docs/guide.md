@@ -9,6 +9,7 @@ The app is a web application that makes up medieval cities and shows them in 3D 
 ## Contents
 
 - [Choose the language](#choose-the-language)
+- [Find your way](#find-your-way)
 - [Make a city](#make-a-city)
 - [Open a city from watabou's generator](#open-a-city-from-watabous-generator)
 - [Plan a city](#plan-a-city)
@@ -24,27 +25,32 @@ The app is a web application that makes up medieval cities and shows them in 3D 
 
 ## Choose the language
 
-The app has nine languages: English, Russian, German, French, Spanish, Portuguese, Polish, Chinese and Japanese. Both the 3D page and the plans page have a list with flags to choose one; in 3D it is at the top of the settings.
+The app has nine languages: English, Russian, German, French, Spanish, Portuguese, Polish, Chinese and Japanese. To choose one, press the button with the flag and the gear at the top right, on either page.
 
-## Find your way in 3D
+## Find your way
 
-Everything is at the right edge, from top to bottom:
+The plans page and the 3D page have the same frame.
 
-- **“Back to plan”** opens the plan of this city. A city without a plan leads to the page of all plans.
-- **Settings**: the language, then the look of the city by sections. A second click on a section hides its settings.
-- **“View”**: the whole city, a walk, photo mode, battle map, names, and the time of day.
-- **“Actions”**: another city, save, download the 3D model.
-- **AI** in the corner opens the assistant. A second click or Esc folds it.
+**At the top** is one bar:
+
+- the name of the city;
+- the ways to see it: **Plan**, **City**, **Walk**, **Photo** and **Battle map**. You can go from any of them to any other, also from a plan right into a walk. A city from another program has no plan, so “Plan” is off there;
+- **“New city”**: a new city, a file or an example; on the plans page, variants to choose from;
+- **“Save”** (in 3D): the city file, the 3D model, a picture, a map for a virtual tabletop;
+- **AI** opens the assistant. A second click or Esc folds it;
+- **the flag and the gear**: language, graphics, mouse and keys, links.
+
+**At the left** are the settings by sections. A second click on a section hides them. **At the right** is the card of what you have chosen: a house, a street, a gate. **In the lower right corner** of the map is the zoom; in 3D the whole city, the names and the time of day are there too.
 
 ## Make a city
 
-**“Another city”** creates a new city in the app's own generator: size, place, walls, castle, harbour, name and seed. Without a name, the city names itself. Detailed settings and drafts are on the plans page.
+**“New city”** creates a new city in the app's own generator: size, place, walls, castle, harbour, name and seed. Without a name, the city names itself. Detailed settings and drafts are on the plans page.
 
-**Name of the city.** “Back to plan” in 3D opens the city's plan, with the “Name of the city” field on the right. Type a name and press Enter: it is saved in the draft and in the address.
+**Name of the city.** “Plan” in 3D opens the city's plan, with the “Name of the city” field on the right. Type a name and press Enter: it is saved in the draft and in the address.
 
 ## Open a map from Canvas of Kings
 
-This app has no connection with [Canvas of Kings](https://store.steampowered.com/app/2498570/Canvas_of_Kings/) or its developer; it only opens the maps you made there. Open the `.mommap` file with the “Choose file” button in the “Another city” window, or drop it on the window. Every house, also those of quarters and roads, stands where it was drawn, with a roof of its kind: tiles, shingles, straw. Walls, palisades, gates, bridges, water, fields and trees are taken from the map too. A tower that you put on a house is a turret on its roof, with its own shape and size; one that stands apart is a tower of that shape. A closed wall is a solid part of the castle: a paved platform with battlements, on which houses, towers and catapults stand. Squares keep the surface you painted: cobbles have a soft edge with the roads over them, slabs lie in even rows, and wood is a deck of planks. Roads keep their drawing as well: dense paving with a clean edge, scattered cobbles, gravel, a cart road, a footpath or two ruts, each as wide as it was drawn. “Roads and squares paved as on the map” in the “Roads” section turns this off.
+This app has no connection with [Canvas of Kings](https://store.steampowered.com/app/2498570/Canvas_of_Kings/) or its developer; it only opens the maps you made there. Open the `.mommap` file with the “Choose file” button in the “New city” window, or drop it on the window. Every house, also those of quarters and roads, stands where it was drawn, with a roof of its kind: tiles, shingles, straw. Walls, palisades, gates, bridges, water, fields and trees are taken from the map too. A tower that you put on a house is a turret on its roof, with its own shape and size; one that stands apart is a tower of that shape. A closed wall is a solid part of the castle: a paved platform with battlements, on which houses, towers and catapults stand. Squares keep the surface you painted: cobbles have a soft edge with the roads over them, slabs lie in even rows, and wood is a deck of planks. Roads keep their drawing as well: dense paving with a clean edge, scattered cobbles, gravel, a cart road, a footpath or two ruts, each as wide as it was drawn. “Roads and squares paved as on the map” in the “Roads” section turns this off.
 
 Raised plots become terraces, with cliffs where the map has them, and stairs climb them. One unit of height is 3.2 metres; the relief slider in the land settings changes that for the whole city. Stalls, tents, goods, carts, boats, ships, wells, cattle, bushes and flags stand where they were drawn, garlands hang over the streets from wall to wall, and ruined houses are ruins. The program adds nothing of its own to squares, jetties, shores and fields of such a map. People, birds, furniture and other small things are left out.
 
@@ -52,13 +58,13 @@ After opening, the city can be edited and saved like any other. Click a thing to
 
 ## Open a city from watabou's generator
 
-This is a collapsed section in the “Another city” window. Open a city by its features (“By features”), by a permanent link (“By link”) or from three examples (“Examples”). A JSON file (in the generator: right button, Export, JSON) opens with the “Choose file” button.
+This is a collapsed section in the “New city” window. Open a city by its features (“By features”), by a permanent link (“By link”) or from three examples (“Examples”). A JSON file (in the generator: right button, Export, JSON) opens with the “Choose file” button.
 
 **The bridge to the generator.** A browser does not let a page read data from another site, so the local server fetches the city: it opens the generator in a hidden Edge or Chrome window and saves the generator's own export. The request is made only on your command and takes 5 to 7 seconds. Without the internet, files and examples work.
 
 ## Plan a city
 
-The plans page (`/plan.html`, linked from the “Another city” window) belongs to the app's own generator.
+The plans page (`/plan.html`, linked from the “New city” window) belongs to the app's own generator.
 
 ### What the plan contains
 
@@ -250,7 +256,7 @@ Main roads, streets, the square and country tracks are set separately: cobbles, 
 
 ### Graphics
 
-Simple, normal or high (trees with leaves and bark, grass, shadows in corners, glow, reflections in water, sharp shadows), separate effects and the colour of the picture. The choice is kept in the browser. An address with `?graphics=simple`, `normal` or `high` sets the level at once.
+Under the gear at the top right: simple, normal or high (trees with leaves and bark, grass, shadows in corners, glow, reflections in water, sharp shadows), separate effects and the colour of the picture. The choice is kept in the browser. An address with `?graphics=simple`, `normal` or `high` sets the level at once.
 
 ### Night
 
@@ -258,7 +264,7 @@ Lamps, braziers and bonfires light the paving and walls around them; brightness 
 
 ### “Paper” filter
 
-A city drawn by hand: ink outlines, pale paints, an old sheet. “Old engraving” draws the same in ink alone with hatching. The strength of the outline and the old edges are adjustable. The filter is chosen in photo mode, in the “Graphics” section and separately for the battle map, from which it goes into the picture and into the scene for Foundry.
+A city drawn by hand: ink outlines, pale paints, an old sheet. “Old engraving” draws the same in ink alone with hatching. The strength of the outline and the old edges are adjustable. The filter is chosen in photo mode, in “Graphics” under the gear and separately for the battle map, from which it goes into the picture and into the scene for Foundry.
 
 ### Names and labels
 
@@ -300,7 +306,7 @@ In the “Objects” section you can change the total number, each group and eac
 
 ## Change things by words
 
-The AI button in the lower right corner of both pages opens the “What to change?” field. The question mark beside it explains what it is and how it works. Write “give this house a blue roof” or “add a market across the river”, and Claude does it before your eyes. More in [Claude and MCP](claude-and-mcp.md).
+The AI button in the bar at the top of both pages opens the “What to change?” field. The question mark beside it explains what it is and how it works. Write “give this house a blue roof” or “add a market across the river”, and Claude does it before your eyes. More in [Claude and MCP](claude-and-mcp.md).
 
 ## View and walk the city
 
@@ -312,7 +318,7 @@ The AI button in the lower right corner of both pages opens the “What to chang
 
 ## Take photos
 
-Press the “Photo mode” button or the P key. The city fills the screen, only time, weather and filter remain of the settings, and calm music plays.
+Press “Photo” at the top or the P key. The city fills the screen, only time, weather and filter remain of the settings, and calm music plays.
 
 - “Save picture” saves a clean frame as PNG, at least 3840 pixels on the long side.
 - Without mouse movement the controls disappear.
@@ -333,6 +339,6 @@ Put the `city3d` folder from the archive into the Data folder of your Foundry, t
 
 ## Export and save
 
-**Saving.** The “Save” button writes the map, settings, edits, time, camera angle and shots into one file. It opens in the same place as maps.
+**Saving.** “Save” → “City file” writes the map, settings, edits, time, camera angle and shots into one file. It opens in the same place as maps.
 
-**Model export.** The “Download 3D model” button saves the whole city to a GLB file for Blender, game engines and other programs. Buildings, fortifications, bridges, trees, objects, ground and water are in it as separate groups.
+**Model export.** “Save” → “3D model” saves the whole city to a GLB file for Blender, game engines and other programs. Buildings, fortifications, bridges, trees, objects, ground and water are in it as separate groups.

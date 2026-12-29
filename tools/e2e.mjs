@@ -29,7 +29,9 @@ const addTool = async (page, kind) => {
   if (!await b.isVisible()) await page.locator('.add [data-stop]').nth(await b.evaluate(e => [...document.querySelectorAll('.flyout')].indexOf(e.closest('.flyout')))).click()
   await b.click()
 }
-/** Unfolds the assistant in the corner of the page. */
+/** Takes a line of the “Save” menu. */
+const keep = async (page, line) => { await page.click('#keep'); await page.click(line) }
+/** Unfolds the assistant in the bar of the page. */
 const openAi = async page => { if (await page.getAttribute('#ai', 'aria-expanded') !== 'true') await page.click('#ai') }
 /** Opens a tab of the panel of the city by its name. */
 const openPart = async (page, title) => {
@@ -231,7 +233,7 @@ await Promise.all([
     check('a district edit stays in the district', Object.keys(now).every(k => district[k] || JSON.stringify(now[k]) === JSON.stringify(before[k])) && Object.keys(now).some(k => k !== String(id) && JSON.stringify(now[k]) !== JSON.stringify(before[k])))
     check('edits are counted', (await page.textContent('.edit-line span')).includes('1 building, 1 district'))
     await page.screenshot({ path: `${out}/district.png` })
-    const [file] = await Promise.all([page.waitForEvent('download'), page.click('#save')])
+    const [file] = await Promise.all([page.waitForEvent('download'), keep(page, '#save')])
     await file.saveAs(`${out}/project.json`)
     await rebuilt(() => page.click('.page:not([hidden]) .reset'))
     await page.click('.tabs button:first-child')
@@ -287,7 +289,7 @@ await Promise.all([
     check('a district can be magical', many > one, `${one} -> ${many}`)
     await openPart(page, 'Fantasy')
     await rebuilt(() => slider.fill('0.4'))
-    const [file] = await Promise.all([page.waitForEvent('download'), page.click('#save')]), saved = await glow()
+    const [file] = await Promise.all([page.waitForEvent('download'), keep(page, '#save')]), saved = await glow()
     await file.saveAs(`${out}/fantasy.json`)
     await rebuilt(() => slider.fill('0'))
     await page.click('#open-city')
@@ -390,7 +392,7 @@ await Promise.all([
     await rebuilt(() => barrel.fill('1'))
     await rebuilt(() => page.locator('#card .thing-all button', { hasText: 'Remove all' }).click())
     check('a place is cleared', at(await all(), place).length === 0 && (await page.textContent('.edit-line span')).includes('objects in 1 place'))
-    const [file] = await Promise.all([page.waitForEvent('download'), page.click('#save')])
+    const [file] = await Promise.all([page.waitForEvent('download'), keep(page, '#save')])
     await file.saveAs(`${out}/things.json`)
     const saved = (await all()).join('|')
     await rebuilt(() => page.locator('#card .thing-all button', { hasText: 'Bring back' }).click())
@@ -416,7 +418,7 @@ await Promise.all([
     const peak = () => page.evaluate(() => { const { heights: h, shape: s } = window.scene.terrain, k = h.reduce((m, z, i) => (z > h[m] ? i : m), 0); return [s.x0 + (k % s.nx) * s.cell - window.engine.info.centre[0], s.y0 + Math.floor(k / s.nx) * s.cell - window.engine.info.centre[1]] })
     await rebuilt(() => choose(page, '#land-side', 'e'))
     check('it moves to the chosen side', (await peak())[0] > 200)
-    const [file] = await Promise.all([page.waitForEvent('download'), page.click('#save')])
+    const [file] = await Promise.all([page.waitForEvent('download'), keep(page, '#save')])
     await file.saveAs(`${out}/land.json`)
     await rebuilt(() => row('Terrain').locator('select').selectOption('plain'))
     const flat = await land()
@@ -498,7 +500,7 @@ await Promise.all([
     await page.mouse.move(800, 400); await page.mouse.down(); await page.mouse.move(1000, 380, { steps: 5 }); await page.mouse.up()
     check('the mouse looks around', Math.abs((await pose()).look[0] - before.look[0]) + Math.abs((await pose()).look[2] - before.look[2]) > 0.1)
     await page.evaluate(() => document.exitPointerLock())
-    await page.click('#walk')
+    await page.click('#to-city')
     await page.waitForFunction(() => !window.scene.flight)
     check('the end returns the overview', await page.evaluate(() => !window.walk.active && window.scene.controls.enabled && window.scene.camera.fov === 42) && await page.isVisible('#panel'))
   }),
@@ -651,10 +653,10 @@ await Promise.all([
     await page.click('#leave-photo')
     await page.waitForFunction(() => !document.fullscreenElement && !window.photo.active)
     check('a walk goes on after the photo mode', await page.evaluate(() => window.walk.active && !window.photo.active))
-    await page.click('#walk')
+    await page.click('#to-city')
     await still()
     // The points travel in the city file.
-    const [file] = await Promise.all([page.waitForEvent('download'), page.click('#save')])
+    const [file] = await Promise.all([page.waitForEvent('download'), keep(page, '#save')])
     await file.saveAs(`${out}/points.json`)
     await page.click('#photo')
     await page.click('#shots button:nth-child(1)'); await page.click('#drop-shot')
@@ -1209,7 +1211,7 @@ await Promise.all([
     await page.screenshot({ path: `${out}/hall-look.png` })
     await rebuilt(() => page.click('#card button:has-text("Back to the look from the plan")'))
     check('and given back', await page.evaluate(() => window.engine.edits.halls) === undefined)
-    const [file] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click('#export')])
+    const [file] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), keep(page, '#export')])
     await file.saveAs(`${out}/city.glb`)
     const bytes = new Uint8Array(await readFile(`${out}/city.glb`)), { issues } = await validator.validateBytes(bytes, { ignoredIssues: ['MESH_PRIMITIVE_GENERATED_TANGENT_SPACE'] }), json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + new DataView(bytes.buffer).getUint32(12, true)))), groups = json.nodes.find(n => n.name === 'city').children.map(i => json.nodes[i].name)
     check('the city is saved as a sound GLB', file.suggestedFilename() === 'Trial.glb' && issues.numErrors === 0 && issues.numWarnings === 0, JSON.stringify(issues.messages.slice(0, 3)))
@@ -1237,8 +1239,8 @@ await Promise.all([
     check('it can be walked', await page.evaluate(a => Math.hypot(window.walk.at[0] - a[0], window.walk.at[1] - a[1]), from) > 0.5)
     await page.screenshot({ path: `${out}/own-walk.png` })
     await page.evaluate(() => document.exitPointerLock())
-    await page.click('#walk')
-    const [file] = await Promise.all([page.waitForEvent('download'), page.click('#save')])
+    await page.click('#to-city')
+    const [file] = await Promise.all([page.waitForEvent('download'), keep(page, '#save')])
     await file.saveAs(`${out}/own.json`)
     await page.click('#open-city'); await page.click('#watabou summary'); await rebuilt(() => page.click('#samples button:nth-child(1)'))
     check('another city clears the address', !page.url().includes('plan='), page.url())
@@ -1291,13 +1293,13 @@ await Promise.all([
     check('an empty name gives the usual one back', true)
     await page.goto(`${base}?city=lowfair&graphics=simple`); await built()
     await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(300)
-    check('the assistant waits folded in the corner', !await page.isVisible('.chat-line') && await page.evaluate(() => { const a = document.querySelector('#ai').getBoundingClientRect(); return innerWidth - a.right < 20 && innerHeight - a.bottom < 20 }))
-    check('on a phone the buttons fit the screen', await page.evaluate(() => [...document.querySelectorAll('#side button, #side a')].every(e => { const r = e.getBoundingClientRect(); return !r.width || e.closest('.rail') || (r.left >= 0 && r.right <= innerWidth && r.top > 60 && r.bottom <= innerHeight) })))
+    check('the assistant waits folded in the bar', !await page.isVisible('.chat-line') && await page.locator('#bar #ai').isVisible())
+    check('on a phone the buttons fit the screen', await page.evaluate(() => [...document.querySelectorAll('#bar button, #bar a, #side button, #view-tools button')].every(e => { const r = e.getBoundingClientRect(); return !r.width || e.closest('.rail') || (r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight) })))
     await page.click('#ai')
-    check('and the field for words has a line of its own', await page.evaluate(() => { const c = document.querySelector('.chat-line').getBoundingClientRect(), d = document.querySelector('#actions').getBoundingClientRect(); return c.width > 340 && c.bottom <= d.top && document.querySelector('.chat-line textarea').clientHeight > 30 }))
+    check('and the field for words has a line of its own', await page.evaluate(() => { const c = document.querySelector('.chat-line').getBoundingClientRect(), d = document.querySelector('#side').getBoundingClientRect(); return c.width > 340 && c.bottom <= d.top && document.querySelector('.chat-line textarea').clientHeight > 30 }))
     await page.keyboard.press('Escape')
     check('Esc folds it again', !await page.isVisible('.chat-line') && await page.evaluate(() => document.activeElement.id) === 'ai')
-    check('from a town of watabou the way leads to all plans', await name() !== 'Old Ford' && await page.getAttribute('#to-plan', 'href') === '/plan.html', await name())
+    check('a town of watabou has no plan to go to', await name() !== 'Old Ford' && await page.isDisabled('#to-plan') && (await page.getAttribute('#to-plan', 'title')).includes('without a plan'), await name())
   }),
   scenario('names', async ({ page, built }) => {
     await page.goto(`${base}#${new URLSearchParams({ plan: JSON.stringify({ site: 'ford', population: 4000, seed: 3, walls: 'land', works: true }), name: 'Ford' })}`); await built()
@@ -1368,6 +1370,7 @@ await Promise.all([
     const state = () => page.evaluate(() => { const s = window.scene, u = s.air.uniforms, boat = [...s.things.batches.values()].find(b => b.water && b.shown.length), at = s.things.list[boat.shown[0]]; return { level: s.level, wet: u.wetness.value, snow: u.snowing.value, rain: s.air.fall.visible, time: u.airTime.value, boat: boat.meshes[0].instanceMatrix.array[14], bed: s.ground(at.x, at.y), effects: { ...s.effects } } })
     await openAll(page); await page.evaluate(() => { window.built = 0 })
     check('simple graphics stand still', !(await state()).effects.motion)
+    await page.click('#gear')
     await page.locator('#graphics button', { hasText: 'Normal' }).click()
     await row(/^Weather/).locator('select').selectOption('rain'); await later()
     const rain = await state()
@@ -1460,6 +1463,37 @@ await Promise.all([
       check('assistant: a short address opens the town in 3D', await name() === 'Check, variant 2')
     } finally { for (const town of made) await call('remove_town', { town }) }
   }),
+  scenario('frame', async ({ page, name, built }) => {
+    const at = id => page.locator(id).evaluate(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round) }), side = async id => { const [l, , r] = await at(id); return (l + r) / 2 < 800 ? 'left' : 'right' }
+    const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), same = ['#to-plan', '#to-city', '#walk', '#photo', '#table', '#ai', '#gear'], places = () => Promise.all(same.map(at))
+    await page.goto(`${base}plan.html?site=ford&population=1500&from=5&seed=5`); await ready()
+    const plan = await places(), sides = [await side('#plan-rail'), await side('.about'), await side('.zoom')]
+    await page.goto(`${base}plan.html?site=ford&population=1500&from=5`); await ready()
+    check('without an open city only its plans are there', await page.isDisabled('#walk') && await page.isDisabled('#new-city') && await page.textContent('#city-name') === 'City plans')
+    await page.locator('.variant').first().click(); await ready()
+    check('the bar names the open city', await page.textContent('#city-name') === await page.inputValue('#town-name'))
+    await page.click('#walk'); await built(); await page.waitForFunction(() => window.walk.active)
+    check('the plan leads right into a walk', await name() === 'Variant 5' && await page.getAttribute('#walk', 'aria-current') === 'page' && !await page.isVisible('#panel'))
+    await page.evaluate(() => document.exitPointerLock())
+    await page.click('#table'); await page.waitForFunction(() => window.scene.table && !window.walk.active)
+    check('a walk goes over into the map', await page.isVisible('#table-shot') && await page.getAttribute('#table', 'aria-current') === 'page')
+    await page.click('#walk'); await page.waitForFunction(() => window.walk.active && !window.scene.table)
+    await page.evaluate(() => document.exitPointerLock()); await page.click('#to-city'); await page.waitForFunction(() => !window.scene.flight)
+    check('both pages have the same buttons in the same places', (await places()).every((p, i) => p.every((v, k) => Math.abs(v - plan[i][k]) < 3)), `${plan} / ${await places()}`)
+    await openPart(page, 'Trades'); await page.locator('#kinds button').first().click(); await page.waitForFunction(() => !window.scene.flight); await page.waitForSelector('#card:not([hidden])')
+    check('settings at the left, the chosen thing and the zoom at the right', `${sides}` === 'left,right,right' && await side('#panel') === 'left' && await side('#card') === 'right' && await side('#view-tools') === 'right' && (await at('#card'))[3] <= (await at('#view-tools'))[1], `${sides}`)
+    await page.click('#gear')
+    check('language and graphics are under the gear', await page.isVisible('#gear-sheet #graphics') && await page.locator('#gear-sheet .tongue').isVisible() && await page.locator('#panel .tongue').count() === 0)
+    await page.keyboard.press('Escape')
+    check('Esc closes the sheet and leaves the card', !await page.isVisible('#gear-sheet') && await page.isVisible('#card'))
+    const far = () => page.evaluate(() => window.scene.camera.position.distanceTo(window.scene.controls.target)), still = () => page.waitForFunction(() => !window.scene.flight)
+    await page.click('#overview'); await page.waitForTimeout(100); await still(); const whole = await far()
+    await page.click('#closer'); await page.click('#closer'); await page.waitForTimeout(100); await still(); const near = await far()
+    await page.click('#further'); await page.waitForTimeout(100); await still()
+    check('the buttons zoom', Math.abs(whole / near - 1.96) < 0.05 && Math.abs(await far() / near - 1.4) < 0.03, `${whole} ${near} ${await far()}`)
+    await page.setViewportSize({ width: 800, height: 700 }); await page.waitForTimeout(200)
+    check('a narrow window holds the bar', await page.evaluate(() => [...document.querySelectorAll('#bar button, #bar a')].every(e => { const r = e.getBoundingClientRect(); return !r.width || (r.left >= 0 && r.right <= innerWidth && r.bottom <= 52) })))
+  }),
   scenario('languages', async ({ page, built }) => {
     const plan = encodeURIComponent(JSON.stringify({ site: 'ford', population: 1500, seed: 5, walls: 'land' })), pages = [], faults = []
     // Words that stick out of what holds them, on every page of a strip of icons.
@@ -1469,16 +1503,18 @@ await Promise.all([
       await page.goto(`${base}?lang=${lang}&graphics=simple#plan=${plan}`); await built()
       if (await page.evaluate(() => document.documentElement.lang) !== lang || await page.locator('#panel h2').first().textContent() !== word) faults.push(`3D in ${lang}`)
       await through('#panel .rail button', '#panel .page:not([hidden]) .chips button')
+      for (const b of ['#keep', '#gear']) { await page.click(b); faults.push(...await wide()) }
       await page.goto(`${base}plan.html?lang=${lang}&site=ford&population=1500&from=5&seed=5`); await page.waitForFunction(() => document.body?.dataset.ready === 'yes', null, { timeout: 40000 })
       await through('#plan-rail button', '#none')
+      await page.click('#gear'); faults.push(...await wide())
       pages.push(await page.title())
     }
     check('every language opens both pages, and its words fit', !faults.length && new Set(pages).size === 8, [...new Set(faults)].join(' | ') || pages.join(', '))
-    await page.goto(`${base}plan.html`); await page.waitForSelector('#language')
+    await page.goto(`${base}plan.html`); await page.waitForSelector('#language', { state: 'attached' })
     check('English comes first', await page.title() === 'City plans' && await page.inputValue('#language') === 'en')
-    await page.selectOption('#language', 'fr'); await page.waitForFunction(() => document.documentElement.lang === 'fr')
+    await page.click('#gear'); await page.selectOption('#language', 'fr'); await page.waitForFunction(() => document.documentElement.lang === 'fr')
     await page.goto(`${base}?city=lowfair&graphics=simple`); await built()
-    check('the chosen language is kept', await page.inputValue('#language') === 'fr' && await page.locator('#open-city').textContent() === 'Autre ville')
+    check('the chosen language is kept', await page.inputValue('#language') === 'fr' && await page.locator('#open-city').textContent() === 'Nouvelle ville')
   }),
   scenario('models', async ({ page, name, rebuilt, built, call }) => {
     const made = [], example = async file => { const { id: _, ...m } = JSON.parse(await readFile(`tests/fixtures/models/${file}.json`, 'utf8')); return { name: `e2e ${file}`, ...m } }
@@ -1508,7 +1544,7 @@ await Promise.all([
       await page.waitForFunction(id => window.engine.edits.models[id].parts.some(p => p.name === 'ball'), lantern.id, { timeout: 40000 })
       check('models: a changed model changes in the open city', !tall.bad && await count(lantern.id) > before * 0.8, tall.text)
       // The file brings its models along.
-      const [file] = await Promise.all([page.waitForEvent('download'), page.click('#save')]), path = `${out}/models.city3d.json`
+      const [file] = await Promise.all([page.waitForEvent('download'), keep(page, '#save')]), path = `${out}/models.city3d.json`
       await file.saveAs(path)
       for (let gone = 1; made.length; gone++) {
         await call('remove_model', { model: made.pop() })
@@ -1567,7 +1603,7 @@ await Promise.all([
       check('sources: new findings show at once', true)
       await page.screenshot({ path: `${out}/origin.png` })
       await page.goto(`${base}?graphics=simple#town=${t}`); await built()
-      check('sources: the version opens in its own look', await name() === 'From sources' && await page.evaluate(() => window.engine.options.weather.kind === 'rain' && document.querySelector('#hour').value === '8' && document.querySelector('.presets [aria-pressed=true]')?.textContent === 'Dark gothic'))
+      check('sources: the version opens in its own look', await name() === 'From sources' && await page.evaluate(() => window.engine.options.weather.kind === 'rain' && document.querySelector('#hour').value === '8' && document.querySelector('#panel .presets [aria-pressed=true]')?.textContent === 'Dark gothic'))
       const stone = await call('make_model', { name: 'e2e stone', title: 'Stone', sort: 'thing', parts: [{ shape: 'box', size: [1, 1, 2] }] }), model = /^([\w-]+) “/.exec(stone.text)[1]
       try {
         await call('dress_town', { town: t, look: { preset: 'desert', things: [{ kind: `own:${model}`, at: [0, 0] }] } })

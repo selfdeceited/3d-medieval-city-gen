@@ -745,12 +745,18 @@ export class CityScene {
     if (!this.info) return
     const { centre, radius } = this.info
     const target = new THREE.Vector3(centre[0], this.foreign ? 0 : this.ground(...centre), -centre[1])
-    const fit = radius / Math.tan((this.camera.fov * Math.PI) / 360) / Math.min(1, this.camera.aspect * (1 - this.inset / this.renderer.domElement.clientWidth))
+    const fit = radius / Math.tan((this.camera.fov * Math.PI) / 360) / Math.min(1, this.camera.aspect * (1 - Math.abs(this.inset) / this.renderer.domElement.clientWidth))
     // High land is looked at from the opposite side and from lower down, so that its height shows.
     const land = this.foreign ? null : this.terrain!.rise(...centre), high = land ? Math.min(1, Math.max(0, (land.height - 25) / 35)) : 0, from = new THREE.Vector3(-0.35, 0, 0.85)
     if (land && land.above > 22) from.lerp(new THREE.Vector3(-land.dir[0], 0, land.dir[1]), 0.85)
     this.lookFrom(target.clone().add(from.normalize().setY(0.78 - 0.36 * high).normalize().multiplyScalar(fit * 1.12)), target, animate)
     this.controls.maxDistance = fit * 3
+  }
+
+  /** Nearer to what the camera looks at, or further from it. */
+  zoom(by: number): void {
+    const { target, minDistance, maxDistance } = this.controls, sight = (this.flight?.to ?? this.camera.position).clone().sub(this.flight?.toTarget ?? target), far = Math.min(maxDistance, Math.max(minDistance, sight.length() * by)), middle = (this.flight?.toTarget ?? target).clone()
+    this.lookFrom(middle.clone().add(sight.setLength(far)), middle, true)
   }
 
   lookFrom(position: THREE.Vector3, target: THREE.Vector3, animate: boolean): void {

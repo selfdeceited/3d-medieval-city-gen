@@ -877,6 +877,13 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 687. **Basilicas with round arches serve Tuscany and the southern coast.** This ends the compromise of item 671. Courses of two colours show only on bare stone, not on plaster.
 688. **Fire walls stand between neighbours too.** About two thirds of the gabled Chinese houses have them. White and grey houses are mixed, which joins the north and the Huizhou region in one style.
 689. **Tuscany has a family tower on about one house in nine.** That is more than a usual town had, but such towns are known for them.
+690. **Both pages have one frame.** A bar at the top, settings at the left, the chosen thing at the right, zoom in the lower right corner. Before, the settings, the language and the card changed sides between the plan and 3D.
+691. **A walk, a photo and the battle map are ways to see the city, as the plan is.** They stand in one switch and lead into each other. From the plan the wish goes in the address after the hash and is used once.
+692. **A way that is not available stays in the bar and tells why.** A city from another program has no plan; “Plan” used to lead to the page of all plans there, which looked like a loss of the city.
+693. **Language, graphics and help are under the gear.** They are set once. The button shows the flag, so that a person who cannot read the page finds the language.
+694. **“Save” lists results, not modes.** The picture and the map for a tabletop are there too, although they open modes that the bar has as well: people look for them by what they get.
+695. **The plans page has no “Save”.** Drafts are kept by the browser at once, and the file of a city is made in 3D.
+696. **Photo mode hides the bar.** The frame has to be clean; “Exit” stays in its lower strip. The walk and the map lost their buttons to leave, because “City” in the bar does it.
 
 ## Measurements of the base version
 

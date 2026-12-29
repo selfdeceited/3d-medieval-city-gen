@@ -111,7 +111,7 @@ The field for requests SHALL open beside the other controls if there is room, an
 - **THEN** the field takes a row of its own and is not squeezed
 
 ### Requirement: Folded assistant
-On both pages the assistant SHALL be folded into a button in the lower right corner until it is asked for. A click SHALL open the field, a second click or Esc SHALL fold it. The page SHALL remember this for the tab, and the button SHALL show that Claude works.
+On both pages the assistant SHALL be folded into a button in the bar at the top until it is asked for. A click SHALL open the field, a second click or Esc SHALL fold it. The page SHALL remember this for the tab, and the button SHALL show that Claude works.
 
 #### Scenario: The first visit
 - **WHEN** a user opens the 3D page or the plan page for the first time

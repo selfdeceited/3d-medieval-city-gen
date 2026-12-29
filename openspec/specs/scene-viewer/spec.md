@@ -103,17 +103,39 @@ The system SHALL let the user choose a filter of its own for the grid map, show 
 - **WHEN** the user chooses “Paper” and saves a picture of the field
 - **THEN** the size of the picture does not change, the edges of the houses are outlined in ink, and the grid lies over the drawing
 
-### Requirement: Controls at the right edge
-The 3D page SHALL have its controls in one column at the right edge, from top to bottom: the way back to the plan, the language, the settings of the look, the ways to view the city, and the actions with it. The buttons for viewing and the actions SHALL have pictures. All of them MUST fit the screen of a phone.
+### Requirement: One bar over both pages
+Both pages SHALL have the same bar at the top: the name of the city, the ways to see it (plan, city, walk, photo, battle map), a new city, the assistant, and a gear. The present way SHALL be marked, and each SHALL be reachable from any other with one click. A way that is not available MUST stay in its place and tell why. The bar SHALL be away in photo mode and MUST fit the screen of a phone.
+
+#### Scenario: From the plan into a walk
+- **WHEN** a city is open on the plan page and the user presses “Walk”
+- **THEN** the 3D page opens this city and the walk begins
+
+#### Scenario: From a walk to the map
+- **WHEN** the user presses “Battle map” during a walk
+- **THEN** the walk ends and the map is shown
 
 #### Scenario: Back to the plan
-- **WHEN** the open city has a plan and the user presses “Back to plan”
+- **WHEN** the open city has a plan and the user presses “Plan”
 - **THEN** the plan of this city opens
 
 #### Scenario: A city without a plan
 - **WHEN** the open city comes from a file of watabou's generator
-- **THEN** the same place leads to the page of all plans
+- **THEN** “Plan” cannot be pressed and tells that this city came without one
 
-#### Scenario: Settings are hidden
-- **WHEN** the user closes the settings
-- **THEN** the ways to view the city and the actions stay in reach
+### Requirement: A side for each kind of controls
+On both pages the settings SHALL be at the left, what is chosen in the city at the right, and the zoom in the lower right corner of the map. On the 3D page the zoom, the whole city, the names and the hour SHALL stand together there and MUST NOT be covered by the card.
+
+#### Scenario: A house is chosen
+- **WHEN** the user clicks a house in 3D
+- **THEN** its card opens at the right, and the settings at the left stay as they were
+
+#### Scenario: Zoom with buttons
+- **WHEN** the user presses “+” in 3D
+- **THEN** the camera comes nearer to the place it looks at
+
+### Requirement: Menu of what can be saved
+The 3D page SHALL gather in one menu the file of the city, the 3D model, a picture and the map for a virtual tabletop, each with a line that tells what it is.
+
+#### Scenario: A map for a game
+- **WHEN** the user opens “Save” and chooses “Map for a virtual tabletop”
+- **THEN** the battle map opens with its tools

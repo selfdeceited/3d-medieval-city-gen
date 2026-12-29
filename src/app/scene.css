@@ -32,7 +32,8 @@
   body:is(.photo, .table) .course { display: none; }
 
   /* A ribbon like a surveyor's tape: the notch marks the direction of sight. */
-  #compass { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); width: min(920px, calc(100vw - 28px)); pointer-events: none; text-align: center; }
+  #compass { position: fixed; top: 62px; left: 50%; transform: translateX(-50%); width: min(920px, calc(100vw - 28px)); pointer-events: none; text-align: center; }
+  @media (width < 720px) { #compass { top: 112px; } }
   #compass .strip { position: relative; height: 62px; overflow: hidden; background: rgb(27 35 36 / 0.78); border-radius: 8px; }
   #compass .strip::after { content: ''; position: absolute; left: 50%; top: 0; transform: translateX(-50%); border: 6px solid transparent; border-top: 8px solid var(--color-accent); border-bottom: 0; }
   #compass .strip > span { position: absolute; left: 0; white-space: nowrap; will-change: transform; }

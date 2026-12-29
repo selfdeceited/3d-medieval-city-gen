@@ -114,10 +114,10 @@ export class Table {
   }
   name(): void { const named = !this.state.now.named; this.state.set({ named }); try { localStorage.setItem(NAMED, named ? '1' : '0') } catch { /* storage is closed */ } }
 
-  /** The whole board on the page, with room for the tools below it. */
+  /** The whole board on the page, with room for the bar above it and the tools below it. */
   private fit(): void {
     const { cols, rows, cell } = this.board, { clientWidth: w, clientHeight: h } = this.canvas
-    this.scale = Math.max(FAR, Math.min(NEAR, (w * 0.92) / (cols * cell), Math.max(120, h - 350) / (rows * cell)))
+    this.scale = Math.max(FAR, Math.min(NEAR, (w * 0.92) / (cols * cell), Math.max(120, h - 420) / (rows * cell)))
     if (this.source.scene.table) this.place()
   }
   private zoom(by: number): void { this.scale = Math.max(FAR, Math.min(NEAR, this.scale * by)); this.place() }

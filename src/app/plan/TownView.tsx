@@ -8,7 +8,7 @@ import type { Shown } from '../plans.worker.ts'
 import { Button, ButtonLink, cx } from '../ui/controls.tsx'
 import { Shield } from '../ui/Shield.tsx'
 import { useStore } from '../ui/store.ts'
-import { back, calledIn3D, desk, dropDraft, lens, LONGEST, marks, origins, rename, titleOf, undo, type Draft } from './desk.ts'
+import { back, desk, dropDraft, lens, LONGEST, marks, origins, rename, there, titleOf, undo, type Draft } from './desk.ts'
 import type { Editor } from './editor.ts'
 import { districtOf, isWay } from './editor.ts'
 import { PlacePanel } from './PlacePanel.tsx'
@@ -23,10 +23,10 @@ export const facts = ({ facts: f }: Shown): string => [hectares(f.hectares), f.w
 function ZoomBar() {
   const { closer, further } = useStore(lens.state), look = 'rounded-md border border-line bg-raised leading-none text-chalk not-disabled:hover:border-muted disabled:cursor-default disabled:opacity-50'
   return (
-    <div role="group" aria-label={tr('Plan zoom')} className="zoom absolute top-3 right-3 grid grid-cols-[38px_38px] gap-1.5">
-      <button type="button" id="zoom-in" title={tr('Zoom in: wheel or the + key')} aria-label={tr('Zoom in')} disabled={!closer} onClick={() => lens.closer()} className={cx(look, 'h-9.5 text-xl/none')}>+</button>
-      <button type="button" id="zoom-out" title={tr('Zoom out: wheel or the − key')} aria-label={tr('Zoom out')} disabled={!further} onClick={() => lens.further()} className={cx(look, 'h-9.5 text-xl/none')}>−</button>
-      <button type="button" id="zoom-all" title={tr('Show the whole plan: the 0 key')} disabled={!further} onClick={() => lens.whole()} className={cx(look, 'col-span-full h-7.5 text-xs/none')}>{tr('Whole plan')}</button>
+    <div role="group" aria-label={tr('Plan zoom')} className="zoom absolute right-3 bottom-3 flex gap-1.5 rounded-xl border border-line bg-ink/94 p-1.5">
+      <button type="button" id="zoom-in" title={tr('Zoom in: wheel or the + key')} aria-label={tr('Zoom in')} disabled={!closer} onClick={() => lens.closer()} className={cx(look, 'size-9 text-xl/none')}>+</button>
+      <button type="button" id="zoom-out" title={tr('Zoom out: wheel or the − key')} aria-label={tr('Zoom out')} disabled={!further} onClick={() => lens.further()} className={cx(look, 'size-9 text-xl/none')}>−</button>
+      <button type="button" id="zoom-all" title={tr('Show the whole plan: the 0 key')} disabled={!further} onClick={() => lens.whole()} className={cx(look, 'h-9 px-2.5 text-sm/none')}>{tr('Whole plan')}</button>
     </div>
   )
 }
@@ -49,7 +49,7 @@ function Picture({ plan, editor }: { plan: Shown; editor: Editor }) {
 function Status({ editor }: { editor: Editor }) {
   const { said, bad, adding } = useStore(editor.state)
   return (
-    <div className="status pointer-events-none absolute top-3 left-3 z-1 flex max-w-[calc(100%-128px)] flex-wrap items-center gap-2 rounded-lg border border-line bg-ink/94 px-3 py-1.75" hidden={!said}>
+    <div className="status pointer-events-none absolute top-3 left-3 z-1 flex max-w-[calc(100%-24px)] flex-wrap items-center gap-2 rounded-lg border border-line bg-ink/94 px-3 py-1.75" hidden={!said}>
       <p role="status" className={cx('edit-note', bad && 'bad text-bad')}>{said}</p>
       {adding && editor.drawn(adding.kind) && <Button id="finish" look="primary" size="small" className="pointer-events-auto" onClick={() => editor.finish()}>{editor.finishing}</Button>}
       {adding && <Button id="stop-adding" size="small" className="pointer-events-auto" onClick={() => editor.cancel()}>{tr('Cancel')}</Button>}
@@ -132,16 +132,14 @@ function Steps({ open, name }: { open: Draft | null; name: string }) {
 function Town({ plan, editor }: { plan: Shown; editor: Editor }) {
   const { open, chosen, page, ready } = useStore(desk), { selected } = useStore(editor.state), quarter = districtOf(selected) !== null, way = isWay(selected), name = open ? titleOf(open) : tr('Variant {0}', chosen), origin = open?.town ? origins.get(open.town) : undefined
   useLayoutEffect(() => { if (quarter) desk.set({ page: 'parts' }); else if (way) desk.set({ page: 'ways' }) }, [quarter, way, selected, editor])
-  // The brief goes after the hash: the address may be long, and no server has to see it.
-  const there = new URLSearchParams(open?.town ? { town: open.town } : { plan: JSON.stringify(plan.settled), name: calledIn3D() })
   const tab = (id: typeof page, text: ReactNode) => <Button look="chip" size="tab" data-tab={id} aria-pressed={page === id} onClick={() => desk.set({ page: id })}>{text}</Button>, story = 'story grid w-full justify-items-start gap-3.5', place = <PlacePanel editor={editor} />
   return (
     <>
-      <div className="map relative w-full max-w-[max(400px,calc(100vh-56px-var(--chat,54px)))] justify-self-center max-lg:max-w-none lg:sticky lg:top-5.5"><Picture key={editor.serial} plan={plan} editor={editor} /><Status editor={editor} /></div>
+      <div className="map relative w-full max-w-[max(320px,calc(100vh-108px-var(--chat,54px)))] justify-self-center max-lg:max-w-none lg:sticky lg:top-[74px]"><Picture key={editor.serial} plan={plan} editor={editor} /><Status editor={editor} /></div>
       <div className="about grid justify-items-start gap-3.5">
         <Steps open={open} name={name} />
         <div className="flex w-full items-center justify-between gap-3"><TownName name={name} /><Shield arms={plan.arms} height={64} className="flex-none" /></div>
-        <ButtonLink id="to-3d" look="primary" href={`/#${there}`}>{tr('Open in 3D')}</ButtonLink>
+        <ButtonLink id="to-3d" look="primary" href={there(plan)}>{tr('Open in 3D')}</ButtonLink>
         {!quarter && !way && place}
         <div role="group" aria-label={tr('About the city')} className="flex flex-wrap gap-1.25">{tab('story', tr('Description'))}{tab('parts', tr('Districts, {0}', plan.districts.length))}{tab('ways', tr('Streets, {0}', plan.streets.length))}</div>
         <section className={story} hidden={page !== 'story'}>{origin && <Origin id={origin.sources} idea={origin.idea} news={ready} />}<Story plan={plan} /></section>
