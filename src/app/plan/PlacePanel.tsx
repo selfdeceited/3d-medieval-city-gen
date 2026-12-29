@@ -39,8 +39,8 @@ const NOTES: Partial<Record<PlaceKind, string>> = {
   suburb: tr('Drag the label to move the whole suburb. The city, water and other buildings are cut out of it. Its density is set by a click on its houses.'),
   village: tr('Drag the label along a road or into the fields: a road comes to it. It stands at least 60 m away from the city.'),
   chain: tr('An end by a fort or by the head of a breakwater holds on to it, elsewhere a tower is built.'),
-  ravine: tr('The town keeps off its sides. Water is level everywhere, so with a stream the ravine is cut down to the water.'),
-  oxbow: tr('Still water, the town goes around it. Rotation sets where the open side looks.'),
+  ravine: tr('In every bend the outer side is steep and the inner one gentle. The town keeps off both. Water is level everywhere, so with a stream the ravine is cut down to the water.'),
+  oxbow: tr('Drag the label to move the whole lake. The town goes around it.'),
   backwater: tr('It opens into the nearest river and moves with it.'),
   mole: tr('The lighthouse stands on the end farther from the shore.'),
   isle: tr('Everything on the island moves with it.'),
@@ -50,7 +50,7 @@ const NOTES: Partial<Record<PlaceKind, string>> = {
   bridge: tr('The bridge goes to the nearest river or strait by an island. After the first change of bridges, roads cross water only on them.'),
 }
 const WIDTHS: Partial<Record<PlaceKind, Range>> = { street: STREET, avenue: AVENUE, bridge: BRIDGE, canal: CANAL, mole: MOLE, ridge: RIDGE, ravine: RAVINE.width, oxbow: OXBOW.width }
-const RADII: Partial<Record<PlaceKind, Range>> = { isle: [ISLE[0], HILL.radius[1]], oxbow: OXBOW.radius, backwater: BACKWATER }
+const RADII: Partial<Record<PlaceKind, Range>> = { isle: [ISLE[0], HILL.radius[1]], backwater: BACKWATER }
 
 /** Own models that are buildings, from the library of this computer. */
 let buildings: Promise<Model[]> | null = null
@@ -162,9 +162,9 @@ function PlaceFields({ editor, place: p }: { editor: Editor; place: Place }) {
       {p.width !== undefined && <Measure label={tr('Width')} value={p.width} range={WIDTHS[kind] ?? [STREAM[0], Math.max(p.width, Math.min(STREAM[1], Math.round(view * 0.5)))]} say={metres} onSettle={width => set({ width })} />}
       {p.top !== undefined && <LandForm place={p} set={set} />}
       {p.depth !== undefined && <Measure label={tr('Depth')} value={p.depth} range={RAVINE.depth} say={metres} onSettle={depth => set({ depth })} />}
+      {p.wind !== undefined && <Slider label={tr('Bends##ravine')} id="ravine-wind" range={RAVINE.wind} step={0.05} value={p.wind} say={v => (v ? `${Math.round(v * 100)}%` : tr('as drawn##ravine'))} onSettle={wind => set({ wind })} />}
       {p.brook !== undefined && <Tick label={tr('A stream at the bottom')} value={p.brook} onPick={brook => set({ brook })} />}
       {p.banks !== undefined && <Slider label={tr('Height of the banks')} id="river-banks" range={BANKS} step={1} value={p.banks} say={v => (v ? metres(v) : tr('gentle##banks'))} onSettle={banks => set({ banks })} />}
-      {kind === 'oxbow' && <Slider label={tr('Rotation')} id="oxbow-turn" range={[0, 359]} step={1} value={Math.round(p.turn!)} say={v => `${v}°`} onSettle={turn => set({ turn })} />}
       {(kind === 'suburb' || kind === 'village') && <TextField label={tr('Name')} id="outer-name" value={(kind === 'suburb' ? settled.suburbs : settled.villages)?.[index]?.name ?? ''} maxLength={40} placeholder={p.name} onSettle={name => set({ name })} />}
       {p.houses !== undefined && <Slider label={tr('Houses##village')} id="village-houses" range={VILLAGE.houses} step={1} value={p.houses} say={v => tr('about {0}', v)} onSettle={houses => set({ houses })} />}
       {kind === 'citadel' && <CastleFields place={p} wish={settled.castles![index]!} set={set} />}

@@ -23,7 +23,7 @@ import { layCamps, layInns, wantsOutskirts, type Camp, type Inn } from './outski
 import { layMole, layWharves, type Mole, type Pier } from './shore.ts'
 import { pickLeper, pickMilitary, pickTrade, Seats } from './seats.ts'
 import { facing, layVillages, ownSuburbs, pickVillages, type Suburb, type Village } from './villages.ts'
-import { lookAt, overRavines } from './brooks.ts'
+import { overRavines } from './brooks.ts'
 import { isMinor, makeSite, type Site } from './site.ts'
 import { buildTown, type Gate, type Wall } from './town.ts'
 import type { WaterGate } from './watergate.ts'
@@ -183,7 +183,7 @@ function settled(site: Site, brief: Brief): Site {
   if (ridges.length) brief.ridges ??= [...ridges]
   if (ravines.length) brief.ravines ??= ravines
   if (backwaters.length) brief.backwaters ??= backwaters
-  if (oxbows.length) brief.oxbows = oxbows.map(o => (o.turn === undefined ? { ...o, turn: lookAt(o.at, site.courses) } : o))
+  if (oxbows.length) brief.oxbows ??= oxbows
   return site
 }
 

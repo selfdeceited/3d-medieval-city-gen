@@ -1067,13 +1067,19 @@ await Promise.all([
     check('a ravine is drawn', draft().ravines?.length === 1 && await page.locator('#one .ravine').count() > 0, JSON.stringify(draft().ravines))
     await addTool(page, 'oxbow'); await changed(() => click(-260, -60))
     check('an oxbow lake is set', draft().oxbows?.length === 1, JSON.stringify(draft().oxbows))
+    const lay = draft().oxbows[0].line, box = await page.locator('.handle[data-key="oxbow:0"]').boundingBox(), [ox, oy] = [box.x + box.width / 2, box.y + box.height / 2]
+    await changed(async () => { await page.mouse.move(ox, oy); await page.mouse.down(); await page.mouse.move(ox - 12, oy - 8, { steps: 4 }); await page.mouse.up() })
+    const laid = draft().oxbows[0].line
+    check('its label moves all of it', laid.length === lay.length && laid.every((q, i) => q[0] < lay[i][0] - 4 && q[1] > lay[i][1] + 2), JSON.stringify([lay[0], laid[0]]))
     await addTool(page, 'backwater'); await changed(() => click(90, -215))
     check('a backwater is set', draft().backwaters?.length === 1, JSON.stringify(draft().backwaters))
     await page.locator('.handle[data-key="river:0"]').click(); await slide('#river-banks', '10')
     check('the river gets steep banks', draft().rivers[0].banks === 10, JSON.stringify(draft().rivers))
     await page.screenshot({ path: `${out}/lands-draft.png` })
+    const old = draft().oxbows[0].line, bed = old[old.length >> 1]
+    check('the oxbow is a narrow bed of several points', old.length > 5 && draft().oxbows[0].width < 24, JSON.stringify(draft().oxbows))
     await page.click('#to-3d'); await built()
-    const land = await page.evaluate(() => { const g = (x, y) => window.scene.ground(x, y); return { ridge: g(-25, 316) - g(0, 0), ravine: g(200, 30) - g(234, 30), oxbow: g(-261, -58) - g(-261, -58 + 49), backwater: g(89, -170) - g(89, -218), notice: document.querySelector('#notice:not([hidden])')?.textContent } })
+    const land = await page.evaluate(bed => { const g = (x, y) => window.scene.ground(x, y); return { ridge: g(-25, 316) - g(0, 0), ravine: g(195, 30) - Math.min(...Array.from({ length: 30 }, (_, i) => g(205 + i * 2, 30))), oxbow: g(bed[0], bed[1] + 22) - g(...bed), backwater: g(89, -170) - g(89, -218), notice: document.querySelector('#notice:not([hidden])')?.textContent } }, bed)
     check('all of it stands in 3D', land.ridge > 25 && land.ravine > 4 && land.oxbow > 0.5 && land.backwater > 2 && !land.notice, JSON.stringify(land))
     const lit = () => page.evaluate(() => { let on = false; window.scene.scene.traverse(o => { if (o.material?.uniforms?.turning && o.visible && o.parent.visible) on = true }); return on })
     const hour = h => page.evaluate(h => { const i = document.querySelector('#hour'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, h); i.dispatchEvent(new Event('input', { bubbles: true })) }, h)

@@ -679,7 +679,7 @@ The system SHALL accept in the brief ravines, each a line with a width, a depth 
 - **THEN** no house stands in it, and the main road goes over it on a bridge
 
 ### Requirement: Oxbow lakes and backwaters
-The system SHALL accept in the brief oxbow lakes, crescents of still water that roads and houses go around, and backwaters, bays that open into the nearest river and have no current. A backwater with no river in reach SHALL be reported with the reason.
+The system SHALL accept in the brief oxbow lakes, former river beds with still water that roads and houses go around, and backwaters, bays that open into the nearest river and have no current. A backwater with no river in reach SHALL be reported with the reason.
 
 #### Scenario: Backwater far from a river
 - **WHEN** a backwater is asked for 500 m from the only river
@@ -691,3 +691,17 @@ The system SHALL let a river have steep banks of a given height, and SHALL offer
 #### Scenario: Winding river
 - **WHEN** the site “Winding river with oxbow lakes” is chosen
 - **THEN** the river bends beside the city, and still water lies in its former bends
+
+### Requirement: Natural form of ravines
+A ravine SHALL wind between its points as much as the brief says, from exactly as drawn to many bends. In a bend its outer side SHALL be steeper than its inner one, and a long ravine SHALL have short side gullies.
+
+#### Scenario: Bend of a ravine
+- **WHEN** a ravine turns to the left
+- **THEN** its right side falls steeply and its left side gently
+
+### Requirement: Natural form of oxbow lakes
+An oxbow lake SHALL be a former river bed: a line with a width smaller than the river's, tapering at both ends, which point at the river and stop before it. When only a place is given, the lake SHALL take the shape of a bend of the nearest river. A brief with a middle, a radius and a direction SHALL still be read.
+
+#### Scenario: Oxbow beside a river
+- **WHEN** the user points at a place beside a river 24 m wide
+- **THEN** a loop about 14 m wide and many times longer appears there, with both ends towards the river

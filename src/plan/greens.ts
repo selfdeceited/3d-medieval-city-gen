@@ -10,7 +10,7 @@ import type { Plan } from './plan.ts'
 import { largest, type Plazas } from './plazas.ts'
 import { areaOf, band, common, cut, grow, inShape, join, lengthOf, pieces, simplify, soften, stretches, walkLine, type Shape } from './poly.ts'
 import { widthOf, type Road } from './roads.ts'
-import { oxbowRing } from './brooks.ts'
+import { oxbowRing } from './oxbows.ts'
 import { glacis, SETBACK, type Site } from './site.ts'
 import type { Town } from './town.ts'
 

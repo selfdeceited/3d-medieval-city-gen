@@ -1,8 +1,9 @@
 import { tr } from '../core/lang.ts'
 import { add, dist, lineDistance, sub, type Pt } from '../core/geom.ts'
-import { MOST, type Backwater, type Brief, type Hill, type HillLook, type Oxbow, type Ravine, type Ridge, type Stream } from './brief.ts'
+import { MOST, WINDING, type Backwater, type Brief, type Hill, type HillLook, type Oxbow, type Ravine, type Ridge, type Stream } from './brief.ts'
 import type { Change, Edit, Place } from './edit.ts'
 import type { Plan } from './plan.ts'
+import { bendAt } from './oxbows.ts'
 import { simplify } from './poly.ts'
 import { middle } from './names.ts'
 import { nearestOn } from './spans.ts'
@@ -14,7 +15,7 @@ export const isLand = (k: string | undefined): k is LandKind => (LAND_KINDS as r
 
 /** What of a hill can be changed. */
 export const HILL_SET = ['radius', 'height', 'long', 'turn', 'top', 'steep', 'rough', 'name'] as const
-const FIELDS: Record<LandKind, readonly string[]> = { ridge: ['width', 'height', 'top', 'steep', 'rough', 'name'], ravine: ['width', 'depth', 'brook'], oxbow: ['radius', 'width', 'turn'], backwater: ['radius'] }
+const FIELDS: Record<LandKind, readonly string[]> = { ridge: ['width', 'height', 'top', 'steep', 'rough', 'name'], ravine: ['width', 'depth', 'wind', 'brook'], oxbow: ['width'], backwater: ['radius'] }
 
 const look = ({ top, steep, rough }: HillLook): Pick<Place, 'top' | 'steep' | 'rough'> => ({ top: top ?? 'round', steep: steep ?? 1, rough: rough ?? 0 })
 export const hillLook = (h: Hill): Pick<Place, 'top' | 'steep' | 'rough' | 'long' | 'turn'> => ({ ...look(h), long: h.long ?? 1, turn: h.turn ?? 0 })
@@ -23,8 +24,8 @@ export const hillLook = (h: Hill): Pick<Place, 'top' | 'steep' | 'rough' | 'long
 export function landPlaces({ brief: b }: Plan): Place[] {
   return [
     ...(b.ridges ?? []).map((o, i, all): Place => ({ key: `ridge:${i}`, kind: 'ridge', name: o.name ?? (all.length > 1 ? tr('Ridge {0}', i + 1) : tr('Ridge')), called: o.name ?? '', at: middle(o.line), removable: true, width: o.width, height: o.height, line: o.line, ...look(o) })),
-    ...(b.ravines ?? []).map((o, i, all): Place => ({ key: `ravine:${i}`, kind: 'ravine', name: all.length > 1 ? tr('Ravine {0}', i + 1) : tr('Ravine'), at: middle(o.line), removable: true, width: o.width, depth: o.depth, brook: !!o.brook, line: o.line })),
-    ...(b.oxbows ?? []).map((o, i, all): Place => ({ key: `oxbow:${i}`, kind: 'oxbow', name: all.length > 1 ? tr('Oxbow lake {0}', i + 1) : tr('Oxbow lake'), at: o.at, removable: true, radius: o.radius, width: o.width, turn: o.turn ?? 0 })),
+    ...(b.ravines ?? []).map((o, i, all): Place => ({ key: `ravine:${i}`, kind: 'ravine', name: all.length > 1 ? tr('Ravine {0}', i + 1) : tr('Ravine'), at: middle(o.line), removable: true, width: o.width, depth: o.depth, wind: o.wind ?? WINDING, brook: !!o.brook, line: o.line })),
+    ...(b.oxbows ?? []).map((o, i, all): Place => ({ key: `oxbow:${i}`, kind: 'oxbow', name: all.length > 1 ? tr('Oxbow lake {0}', i + 1) : tr('Oxbow lake'), at: middle(o.line), removable: true, width: o.width, line: o.line })),
     ...(b.backwaters ?? []).map((o, i, all): Place => ({ key: `backwater:${i}`, kind: 'backwater', name: all.length > 1 ? tr('Backwater {0}', i + 1) : tr('Backwater'), at: o.at, removable: true, radius: o.radius })),
   ]
 }
@@ -69,18 +70,18 @@ export function changedLand(p: Plan, e: Exclude<Edit, { do: 'town' }>, b: Brief,
       const old = ravines[i] ?? lost()
       if (e.do === 'remove') ravines.splice(i, 1)
       else if (e.do === 'move') old.line = bent(old.line) ?? lost()
-      else { const { width = old.width, depth = old.depth, brook = !!old.brook } = e.to; ravines[i] = { line: old.line, width, depth, ...(brook ? { brook } : {}) } }
+      else { const { width = old.width, depth = old.depth, brook = !!old.brook, wind = old.wind } = e.to; ravines[i] = { line: old.line, width, depth, ...(brook ? { brook } : {}), ...(wind === undefined || wind === WINDING ? {} : { wind }) } }
     }
     return { ...b, ravines }
   }
   if (kind === 'oxbow') {
     const oxbows = (b.oxbows ?? []).map((o): Oxbow => ({ ...o }))
-    if (e.do === 'add') { limit(oxbows.length, MOST.oxbows, tr('oxbow lakes##no more than')); oxbows.push({ at: spot(e.at), radius: between(0.13 * R + 14, 38, 110), width: between((p.site.courses[0]?.width ?? 22) * 0.8, 9, 28) }) }
+    if (e.do === 'add') { limit(oxbows.length, MOST.oxbows, tr('oxbow lakes##no more than')); oxbows.push(e.line ? { line: course(e.line), width: bendAt(middle(e.line), p.site.rivers).width } : bendAt(spot(e.at), p.site.rivers)) }
     else {
       const old = oxbows[i] ?? lost()
       if (e.do === 'remove') oxbows.splice(i, 1)
-      else if (e.do === 'move') old.at = e.at
-      else { const { radius = old.radius, width = old.width, turn = old.turn } = e.to; oxbows[i] = { at: old.at, radius, width: Math.min(width, Math.round(radius * 0.9)), ...(turn === undefined || turn === null ? {} : { turn }) } }
+      else if (e.do === 'move') { const by = sub(e.at, middle(old.line)); old.line = e.key.split(':')[2] === undefined ? old.line.map((q): Pt => { const [x, y] = add(q, by); return [Math.round(x), Math.round(y)] }) : bent(old.line) ?? lost() }
+      else old.width = e.to.width ?? old.width
     }
     return { ...b, oxbows }
   }

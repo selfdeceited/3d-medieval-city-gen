@@ -1,7 +1,8 @@
 import { tr } from '../core/lang.ts'
 import { add, dist, lineDistance, nearestOf, pointInRing, scale, unit, type Pt } from '../core/geom.ts'
 import { noise2, Rng } from '../core/random.ts'
-import { backwaterOf, banksOf, bedOf, brookOf, cutRavines, gullyOf, leftBehind, type Gully } from './brooks.ts'
+import { backwaterOf, banksOf, bedOf, brookOf, cutRavines, gullyOf, sideGullies, type Gully } from './brooks.ts'
+import { leftBehind } from './oxbows.ts'
 import { landFor, landOf, SHARE, sideAngle, type Backwater, type Brief, type Isle, type Land, type NucleusWish, type Oxbow, type Ravine, type Ridge, type Side, type Size } from './brief.ts'
 import { contours, Grid, regions } from './field.ts'
 import { risesOf, type Rise } from './hills.ts'
@@ -152,10 +153,12 @@ export function makeSite(brief: Brief): Site {
   }
   const open = (p: Pt) => (sea ? sea.far(...own(...p)) : NO_WATER), mine = makeIsles(brief, wanted, { R, facing, grid, open, courses: brief.rivers ? ownRivers(brief.rivers, grid.half, p => open(p) < 0) : natural })
   // What small waters bring along: ravines with their streams and quiet arms.
-  const near = (p: Pt) => Math.max(Math.abs(p[0]), Math.abs(p[1])) < grid.half - 60, wild = !brief.rivers && !brief.seas?.length ? wanted.river : 'none', left = wild === 'winding' && natural[0] ? leftBehind(natural[0], R, seed, (p, room) => near(p) && open(p) > room + 20 && lineDistance(p, natural[0]!.line) > natural[0]!.width / 2 + 0.7 * room) : null
+  const near = (p: Pt) => Math.max(Math.abs(p[0]), Math.abs(p[1])) < grid.half - 60, wild = !brief.rivers && !brief.seas?.length ? wanted.river : 'none', left = wild === 'winding' && natural[0] ? leftBehind(natural[0], R, new Rng(seed, 15), (p, room) => near(p) && open(p) > room + 20) : null
   const brooks = { ridges, ravines: brief.ravines ?? (wild === 'ravine' && natural[0] ? sideRavines(natural[0], new Rng(seed, 14), R, near) : []), oxbows: brief.oxbows ?? left?.oxbows ?? [], backwaters: brief.backwaters ?? left?.backwaters ?? [] }, stray: string[] = []
   const quiet = brooks.backwaters.flatMap(o => { const b = backwaterOf(o, mine.rivers); if (typeof b === 'string') { stray.push(b); return [] } return b })
-  const gullies: Gully[] = [...mine.courses.filter(o => o.banks).map(o => banksOf(o)), ...brooks.ravines.map((o, i) => gullyOf({ ...o, width: Math.max(o.width, 2.8 * grid.cell) }, i, mine.rivers, open, grid.half))], springs = gullies.filter(g => g.wish >= 0 && g.water).map(brookOf), main = [...mine.rivers, ...quiet]
+  // Sun, wind and snow wear the slopes of one side of the world more than the others; which one differs from land to land.
+  const worn = new Rng(seed, 16).range(0, Math.PI * 2), face: Pt = [Math.cos(worn), Math.sin(worn)], own2 = brooks.ravines.map((o, i) => gullyOf({ ...o, width: Math.max(o.width, 2.8 * grid.cell) }, i, mine.rivers, open, grid.half, face))
+  const gullies: Gully[] = [...mine.courses.filter(o => o.banks).map(o => banksOf(o, face)), ...own2, ...own2.flatMap(g => sideGullies(g, seed, 2.4 * grid.cell))], springs = gullies.filter(g => g.wish >= 0 && g.water).map(brookOf), main = [...mine.rivers, ...quiet]
   const { isles, lost } = mine, dug = dig(brief.canals ?? [], mine.rivers, open), courses = [...mine.courses, ...dug], rivers = [...main, ...springs, ...dug], calm = toBank(main), stream = springs.length ? toBank([...main, ...springs]) : calm, canal = !dug.length ? toBank(dug) : grid.make(nearestOf(dug)), bank = dug.length ? stream.map((d, k) => Math.min(d, canal[k]!)) : stream, tame = !springs.length ? bank : dug.length ? calm.map((d, k) => Math.min(d, canal[k]!)) : calm, changed = !!brief.rivers || mine.rivers.length > mine.courses.length || quiet.length + springs.length > 0, bed = changed ? toBank(natural) : stream
   const land = brief.rivers ? { ...wanted, river: kindOf(mine.courses, wanted.river) } : wanted
   const far = sea ? grid.make((x, y) => mine.raise([x, y], sea.far(...own(x, y)))) : new Float32Array(grid.size).fill(NO_WATER), steep = sea ? grid.make((x, y) => sea.cliff(...own(x, y))) : new Float32Array(grid.size)
@@ -431,7 +434,7 @@ function makeRivers({ sea: atSea, river: kind }: Land, r: Rng, R: number, flip: 
     for (let s = -reach; s <= reach; s += R / 18) { const a = s / long + turn; out.push([s + 0.42 * swing * Math.sin(2 * a), flip * (off + swing * Math.cos(a) * (1 + 0.2 * Math.sin(a * 0.37 + phase)))]) }
     return [{ width: w, line: out }]
   }
-  if (kind === 'ravine') { const w = widths[0] ?? r.range(6, 9), off = -r.range(0.62, 0.74) * R; return [{ width: w, banks: Math.round(Math.max(7, Math.min(20, 5 + 0.02 * R + r.range(0, 3)))), line: curve(u => off + 0.1 * R * Math.sin(u / (0.42 * R) + phase) + 0.035 * R * Math.sin(u / (0.17 * R) + phase * 2)) }] }
+  if (kind === 'ravine') { const w = widths[0] ?? r.range(6, 9), off = -r.range(0.62, 0.74) * R; return [{ width: w, banks: Math.round(Math.max(7, Math.min(20, 5 + 0.02 * R + r.range(0, 3)))), line: curve(u => off + 0.1 * R * Math.sin(u / (0.42 * R) + phase) + 0.035 * R * Math.sin(u / (0.17 * R) + phase * 2) + 0.05 * R * Math.sin(u / (0.075 * R) + phase * 3 + 1.4 * Math.sin(u / (0.31 * R)))) }] }
   if (kind === 'stream') { const off = r.range(-0.1, 0.1) * R; return [{ width, line: curve(u => off + 0.12 * R * Math.sin(u / (0.5 * R) + phase) + 0.05 * R * Math.sin(u / (0.21 * R) + phase * 2)) }] }
   // An island stands in the middle of the town.
   if (kind === 'isle') { const bend = r.range(0.06, 0.16) * R; return [{ width: widths[0] ?? Math.max(18, usual), line: curve(u => bend * Math.sin(u / (0.7 * R) + phase) - bend * Math.sin(phase)) }] }

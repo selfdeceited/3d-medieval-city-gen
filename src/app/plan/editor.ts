@@ -18,6 +18,8 @@ export interface Host {
 }
 /** Rings that their mark moves as one. */
 const whole = (k: PlaceKind) => k === 'square' || k === 'green' || k === 'pond' || k === 'marsh' || k === 'citadel' || k === 'suburb'
+/** Lines that their mark moves as one. */
+const carried = (k: PlaceKind) => whole(k) || k === 'oxbow'
 /** They stand where the town puts them. */
 const fixed = (k: PlaceKind) => k === 'gate'
 /** Drawn as a ring. */
@@ -110,7 +112,7 @@ export class Editor {
   mark(district: string, on: boolean): void { this.canvas?.querySelector(`[data-district="${district}"]`)?.classList.toggle('marked', on) }
 
   /** Kinds that are drawn point by point. */
-  drawn(k: PlaceKind): boolean { return k in DRAWN && (k !== 'outline' || !!this.shown.settled.outline) }
+  drawn(k: PlaceKind): boolean { return k in DRAWN && k !== 'oxbow' && (k !== 'outline' || !!this.shown.settled.outline) }
   open(group: string | null): void { if (group && this.state.now.adding) this.cancel(); this.state.set({ group }) }
   start(t: Tool): void {
     const { busy } = this.state.now, { kind } = t, d = wordsOf(kind, t.green)
@@ -211,7 +213,7 @@ export class Editor {
     const held = layer.contains(document.activeElement) ? document.activeElement!.getAttribute('data-key') : null
     layer.replaceChildren()
     const sign = ({ kind, green }: { kind: PlaceKind; green?: GreenKind }) => [svg('circle', { r: 12 }), svg('path', { d: iconOf(kind, green), transform: 'translate(-8 -8)' })]
-    const put = (all: typeof places) => { for (const p of all) if (visible(p.mark)) layer.append(this.handle(p.key, p.mark, p.name, p.key === selected ? 'on' : '', sign(p), () => this.choose(p.key), (p.line && !whole(p.kind)) || fixed(p.kind) ? null : p.key)) }
+    const put = (all: typeof places) => { for (const p of all) if (visible(p.mark)) layer.append(this.handle(p.key, p.mark, p.name, p.key === selected ? 'on' : '', sign(p), () => this.choose(p.key), (p.line && !carried(p.kind)) || fixed(p.kind) ? null : p.key)) }
     // A gate stands on the border, so it lies below the points that are dragged.
     put(places.filter(p => fixed(p.kind)))
     const one = places.find(p => p.key === selected)

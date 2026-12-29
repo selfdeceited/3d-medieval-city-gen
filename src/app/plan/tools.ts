@@ -79,7 +79,7 @@ export const ADD: readonly (readonly [id: string, name: string, title: string, i
     tool('river', tr('River'), tr('A river bed through several points')),
     tool('canal', tr('Canal'), tr('Runs through the city: embankments and bridges are set along it')),
     tool('pond', tr('Pond'), tr('Water inside the city, through several points. Roads go around it')),
-    tool('oxbow', tr('Oxbow lake'), tr('A crescent of still water where a river once ran. Roads go around it')),
+    tool('oxbow', tr('Oxbow lake'), tr('The narrow bed of a former bend. Point beside a river: it takes the shape of its bends. Roads go around it')),
     tool('backwater', tr('Backwater'), tr('A quiet bay in the bank of the nearest river, with reeds and boats')),
     tool('isle', tr('Island'), tr('In the sea or in the middle of a river')),
     tool('bridge', tr('Bridge'), tr('Across a river or a strait by an island, roads come to it')),
@@ -110,6 +110,7 @@ export const DRAWN: Partial<Record<PlaceKind, Words>> = {
   square: { of: tr('of the square##points'), what: tr('the square##bend'), to: tr('A square needs##points'), course: tr('the square##draw') },
   green: { of: tr('of the park##points'), what: tr('the park##bend'), to: tr('A park needs##points'), course: tr('the park##draw') }, pond: { of: tr('of the pond##points'), what: tr('the pond##bend'), to: tr('A pond needs##points'), course: tr('the pond##draw') }, citadel: { of: tr('of the castle##points'), what: tr('the castle##bend'), to: tr('A castle needs##points'), course: tr('the castle walls##draw') }, bailey: { of: tr('of the wall##points'), what: tr('the wall##bend'), to: tr('A wall needs##points'), course: tr('the wall##draw') }, marsh: { of: tr('of the marsh##points'), what: tr('the marsh##bend'), to: tr('A marsh needs##points'), course: tr('the marsh##draw') },
   ridge: { of: tr('of the ridge##points'), what: tr('the ridge##bend'), to: tr('A ridge needs##points'), course: tr('the ridge##draw') }, ravine: { of: tr('of the ravine##points'), what: tr('the ravine##bend'), to: tr('A ravine needs##points'), course: tr('the ravine##draw') },
+  oxbow: { of: tr('of the oxbow lake##points'), what: tr('the oxbow lake##bend'), to: tr('An oxbow lake needs##points'), course: tr('the oxbow lake##draw') },
   wharf: { of: tr('of the shore##points'), what: tr('the jetties##bend'), to: tr('Jetties need##points'), course: tr('the shore##draw') }, mole: { of: tr('of the breakwater##points'), what: tr('the breakwater##bend'), to: tr('A breakwater needs##points'), course: tr('the breakwater##draw') }, ferry: { of: tr('of the ferry##points'), what: tr('the ferry##bend'), to: tr('A ferry needs##points'), course: tr('the ferry route##draw') },
   embankment: { of: tr('of the shore##quay, points'), what: tr('the quay##bend'), to: tr('A quay needs##points'), course: tr('the shore##quay, draw') }, suburb: { of: tr('of the suburb##points'), what: tr('the suburb##bend'), to: tr('A suburb needs##points'), course: tr('the suburb##draw') }, chain: { of: tr('of the chain##points'), what: tr('the chain##bend'), to: tr('A chain needs##points'), course: tr('the line of the chain##draw') },
 }

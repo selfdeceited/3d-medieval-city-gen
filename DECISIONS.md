@@ -846,6 +846,11 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 659. **Main roads cross a ravine only on straight bridges.** From a drop of 5.5 m the bridge is a viaduct. Small lanes end at the edge.
 660. **A number typed as a seed picks among the first 15 places,** as before, so an old number gives the same town. The three new places come up in random towns and in the list.
 661. **The 3D scene is not made larger for a far ridge.** It shows the land around the city as before, and what lies beyond is cut off.
+662. **An oxbow lake is a line with a width now,** not a circle with a gap. Its shape was checked against 31 real ones of the Tisza and the Bug on OpenStreetMap (measured only, not in the repository): 10 to 30 times longer than wide, 19 in the middle, with arms of unequal length and thin ends. It takes 0.58 of the width of its river. Old briefs with a radius are read and turned into a line.
+663. **The loop is the sine-generated curve of Langbein and Leopold,** leaning up or down the river, and as sharp as the river's own bends within 2.3 to 6 widths. The ends are cut where they would come too near to the river.
+664. **Both sides of a ravine have their own width.** The outer side of a bend is steep and the inner one gentle. Besides, one side is a little steeper all along; which side of the world that is differs from town to town, because in nature it differs from region to region.
+665. **Ravines wind by 50% when nothing is said,** also in drafts made before. “Bends” at zero follows the drawn line exactly.
+666. **Side gullies are not places of their own.** They follow from the ravine and cannot be moved one by one.
 
 ## Measurements of the base version
 

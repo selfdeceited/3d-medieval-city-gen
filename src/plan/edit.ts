@@ -70,7 +70,7 @@ export interface Place {
   /** Of a hill: how many times longer than wide. */
   long?: number
   /** Of a ravine. */
-  depth?: number
+  depth?: number; wind?: number
   brook?: boolean
   /** Of a river: height of its steep banks. */
   banks?: number
@@ -78,7 +78,7 @@ export interface Place {
 /** What a building on the plan is like. */
 export interface HallSet { size?: readonly [number, number]; /** Null: it finds its front itself. */ turn?: number | null; model?: string | null; /** Null: the name and the size decide. */ form?: HallForm | null; name?: string }
 
-export interface Change extends HallSet { /** Of a village: how many. */ houses?: number; green?: GreenKind; name?: string; stage?: number; share?: number; open?: boolean; radius?: number; height?: number; width?: number; /** Of a castle with an outline; null lets its size decide. */ yards?: number | null; bastions?: boolean; /** Null: also at even distances. */ towers?: 'corners' | null; bare?: boolean; /** Of a district, `district:1-3`; null gives back the one of the town. */ density?: number | null; /** Who lives in a district; null lets its place decide. */ ward?: Ward | null; /** Of a hill or a ridge. */ top?: HillTop; steep?: number; rough?: number; long?: number; /** Of a ravine. */ depth?: number; brook?: boolean; /** Of a river, 0 for flat ones. */ banks?: number }
+export interface Change extends HallSet { /** Of a village: how many. */ houses?: number; green?: GreenKind; name?: string; stage?: number; share?: number; open?: boolean; radius?: number; height?: number; width?: number; /** Of a castle with an outline; null lets its size decide. */ yards?: number | null; bastions?: boolean; /** Null: also at even distances. */ towers?: 'corners' | null; bare?: boolean; /** Of a district, `district:1-3`; null gives back the one of the town. */ density?: number | null; /** Who lives in a district; null lets its place decide. */ ward?: Ward | null; /** Of a hill or a ridge. */ top?: HillTop; steep?: number; rough?: number; long?: number; /** Of a ravine. */ depth?: number; wind?: number; brook?: boolean; /** Of a river, 0 for flat ones. */ banks?: number }
 export type Edit =
   | { do: 'move'; key: string; at: Pt }
   | { do: 'add'; kind: PlaceKind; at?: Pt; /** For a river, a street or a border. A border without it is the one the town has now. */ line?: Pt[]; /** For a building. */ hall?: HallSet; /** For a green; without it a park. */ green?: { kind?: GreenKind; name?: string }; /** For a name on the land. */ name?: string }
