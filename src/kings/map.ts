@@ -3,11 +3,13 @@ import type { Bridge, Gate, Line, WallCircuit } from '../core/city.ts'
 import { bounds, centroid, dist, inWater, lineDistance, pointInRing, scale, signedArea, sub, unit, type Box, type Pt, type Ring } from '../core/geom.ts'
 import type { Ward } from '../core/wards.ts'
 import type { OwnMap } from '../core/ownMap.ts'
+import { bodyRadius } from '../core/crowns.ts'
 import { Run } from '../plan/passage.ts'
 import { areaOf, common, crossings, cut, grow, join, lengthOf, simplify, walkLine, type Shape } from '../plan/poly.ts'
-import { frontOf, houses, lookup } from './houses.ts'
+import { frontOf, lookup } from './houses.ts'
 import { isBush, isSnag, oldWallsOf, poolsOf, thingsOf } from './things.ts'
-import { KingsError, readKings, RISE, UNIT, type Kings, type Path } from './read.ts'
+import { KingsError, readKings, RISE, UNIT, type Item, type Kings, type Path } from './read.ts'
+import { crowned } from './turrets.ts'
 
 /** Land without a terrace, metres above the water. */
 const SHORE = 1.6
@@ -97,16 +99,21 @@ function circuitsOf(k: Kings, ways: readonly Line[]): WallCircuit[] {
 }
 
 /** Towers put on the map one by one, by their size. Where a wall already has a tower, there is no second one. */
-function towersOf(k: Kings, walls: readonly WallCircuit[]): WallCircuit[] {
+function towersOf(k: Kings, walls: readonly WallCircuit[], taken: ReadonlySet<Item>): WallCircuit[] {
   const groups = new Map<string, WallCircuit>(), done = walls.flatMap(w => w.towers)
   for (const o of k.items) {
-    const m = /^wall_stone_tower_([abc])|^palisade_wood_(tower)/.exec(o.kind)
-    if (!m) continue
-    const wood = !!m[2], r = Math.round((wood ? 2.6 : { a: 4.2, b: 4.75, c: 3.6 }[m[1] as 'a' | 'b' | 'c']) * o.long * 2) / 2, key = `${wood} ${r}`
-    if (done.some(t => dist(t, o.at) < r * 1.6)) continue
-    done.push(o.at)
-    const c: WallCircuit = groups.get(key) ?? { role: 'citadel', width: wood ? 5 : 5.8, spans: [], towers: [], gates: [], slim: Math.max(1.5, Math.min(12, r)), ...(wood ? { wood: true as const } : {}) }
-    c.towers.push(o.at)
+    const m = /^wall_stone_tower_([abc])(_[bcd])?|^palisade_wood_(tower)/.exec(o.kind)
+    if (!m || taken.has(o)) continue
+    // A letter at the end is a roof; without it the tower is open.
+    const wood = !!m[3], r = Math.round((wood ? 2.6 : { a: 4.2, b: 4.75, c: 3.6 }[m[1] as 'a' | 'b' | 'c']) * o.long * 2) / 2, square = m[1] === 'c', crown = square ? (m[2] ? 'peak' : 'square') : m[2] ? 'cone' : undefined, turn = square ? Math.round((((o.turn % 90) + 90) % 90) * (Math.PI / 180) * 20) / 20 : undefined, key = `${wood} ${r} ${crown} ${turn}`
+    // A roof drawn over a tower of the wall belongs to it.
+    const under = crown && crown !== 'square' ? walls.find(w => w.towers.some(t => dist(t, o.at) < r * 0.6)) : undefined
+    let at = o.at
+    if (under) { const i = under.towers.findIndex(t => dist(t, o.at) < r * 0.6); at = under.towers[i]!; under.towers.splice(i, 1); done.splice(done.indexOf(at), 1) }
+    if (done.some(t => dist(t, at) < r * 1.6)) continue
+    done.push(at)
+    const c: WallCircuit = groups.get(key) ?? { role: 'citadel', width: wood ? 5 : 5.8, spans: [], towers: [], gates: [], slim: Math.max(1.5, Math.min(12, r)), ...(wood ? { wood: true as const } : {}), ...(crown ? { crown } : {}), ...(turn === undefined ? {} : { turn }) }
+    c.towers.push(at)
     groups.set(key, c)
   }
   return [...groups.values()]
@@ -116,7 +123,7 @@ const WARDS: Record<string, readonly [string, Ward]> = { craftmen: [tr('Craftsme
 
 /** Turns a map of Canvas of Kings into a map of ours, with every house, wall and tree where its author put it. */
 export function mapOfKings(text: string, name: string): OwnMap {
-  const k = readKings(text), homes = houses(k), of = (test: RegExp) => k.paths.filter(p => test.test(p.kind))
+  const k = readKings(text), { homes, turrets, taken } = crowned(k), of = (test: RegExp) => k.paths.filter(p => test.test(p.kind))
   if (!homes.length) throw new KingsError(tr('There are no houses on this map.'))
   const trees = k.items.filter(o => /^tree_|^fir tree/.test(o.kind)).map(o => o.at)
   // The drawing ends where its last houses, roads and trees are: the sea and lone birds go further.
@@ -137,12 +144,12 @@ export function mapOfKings(text: string, name: string): OwnMap {
   const bridges: Bridge[] = of(/^bridge/).filter(p => p.line.length > 1 && lengthOf(p.line) > 3).map(p => { const a = p.line[0]!, b = p.line.at(-1)!, d = unit(sub(b, a)); return { path: [[a[0] - d[0] * 2, a[1] - d[1] * 2], ...p.line.slice(1, -1), [b[0] + d[0] * 2, b[1] + d[1] * 2]], width: Math.max(3.5, Math.min(14, widthOf(p, 1.1))), kind: 'road' } })
   // A jetty with corners is made of straight ones that overlap by half of their width.
   const piers: Line[] = of(/^quay/).filter(p => p.line.length > 1).flatMap(p => { const line = simplify(p.line, 0.8), width = Math.max(2.4, Math.min(6.4, widthOf(p, 0.55))); return line.slice(1).map((b, i): Line => { const over = inWater(b, seas) && inWater(line[i]!, seas); const a = line[i]!, d = unit(sub(b, a)), more = (at: number) => (at > 0 && at < line.length - 1 ? width / 2 : 0); return { pts: [[a[0] - d[0] * more(i), a[1] - d[1] * more(i)], [b[0] + d[0] * more(i + 1), b[1] + d[1] * more(i + 1)]], width, ...(over ? { over: true as const } : {}) } }) }).filter(l => dist(l.pts[0]!, l.pts[1]!) > 3)
-  const ringed = circuitsOf(k, [...roads, ...stairs.map(s => ({ pts: s.line, width: s.width }))]), walls = [...ringed, ...towersOf(k, ringed)], rings = of(/^stone_wall/).filter(p => p.closed && Math.abs(signedArea(p.line)) > 9000).map(p => ({ ring: counter(p.line), width: 7 }))
+  const lone = turrets.filter(t => t.whole), ringed = circuitsOf(k, [...roads, ...stairs.map(s => ({ pts: s.line, width: s.width }))]).map(w => ({ ...w, towers: w.towers.filter(t => lone.every(l => dist(l.at, t) > bodyRadius(l))) })), walls = [...ringed, ...towersOf(k, ringed, taken)], rings = of(/^stone_wall/).filter(p => p.closed && Math.abs(signedArea(p.line)) > 9000).map(p => ({ ring: counter(p.line), width: 7 }))
   return {
     name, version: '', roadWidth: 6, riverWidth: Math.max(5, ...rivers.map(r => r.width)), wallThickness: 7, towerRadius: 6.4,
     roads: highs, walls: rings, rivers, planks: piers, buildings: homes.map(h => h.ring), prisms: [], squares, greens: [], fields: of(/^field/).filter(p => p.closed && !trees.some(t => pointInRing(t, p.line))).map(p => simplify(counter(p.line), 0.6, true)).filter(r => r.length > 2 && signedArea(r) > 60), trees, districts: quarters, water: seas,
     given: {
-      roles: homes.map(() => 'house'), fronts: homes.map(h => frontOf(h.ring, all, way)), homes: town.map(c => quarters.findIndex(q => pointInRing(c, q.ring))), makes: homes.map(h => h.make), drawn: boxRing(drawn), things, bushes: plants(isBush), snags: plants(isSnag),
+      roles: homes.map(() => 'house'), fronts: homes.map(h => frontOf(h.ring, all, way)), homes: town.map(c => quarters.findIndex(q => pointInRing(c, q.ring))), makes: homes.map(h => h.make), ...(turrets.length ? { turrets } : {}), drawn: boxRing(drawn), things, bushes: plants(isBush), snags: plants(isSnag),
       lanes, yards: [], closes: [], fences: [...of(/^(fence|hedge)/).filter(p => p.line.length > 1).map(p => ({ pts: p.closed ? [...p.line, p.line[0]!] : p.line, stone: false })), ...oldWallsOf(k).map(pts => ({ pts, stone: true }))], circuits: walls, bridges, piers, citadel: null, ...(lakes.length ? { ponds: lakes } : {}), centre, land: landOf(k, land, stairs),
     },
   }

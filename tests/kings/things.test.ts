@@ -64,7 +64,10 @@ describe('things of a drawn map', () => {
     expect(count('vine')).toBe(0)
   })
   it('keeps towers apart from walls, one in a place', () => {
-    expect(c.circuits.filter(k => !k.spans.length).flatMap(k => k.towers)).toHaveLength(2)
+    // The roofed one at the end of the wall takes the place of the tower there.
+    const towers = c.circuits.flatMap(k => k.towers)
+    expect(c.circuits.filter(k => !k.spans.length).flatMap(k => k.towers)).toHaveLength(3)
+    towers.forEach((a, i) => towers.slice(i + 1).forEach(b => expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThan(5)))
     expect(c.circuits.some(k => k.wood && !k.spans.length)).toBe(true)
   })
   it('makes a jetty with a corner of two straight ones', () => {

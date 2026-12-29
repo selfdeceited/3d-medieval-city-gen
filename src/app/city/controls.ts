@@ -1,4 +1,5 @@
 import { tr } from '../../core/lang.ts'
+import { TURRET_SIZE } from '../../core/crowns.ts'
 import { CHOICES, TEMPLE_STYLES } from '../../core/options.ts'
 import { degreeTitle } from '../../core/fantasy.ts'
 import { GROUP_TITLES, KINDS, type Kind, type KindGroup } from '../../core/trades.ts'
@@ -38,7 +39,7 @@ export const GROUPS: Readonly<Record<string, readonly Control[]>> = {
   Facades: [
     { kind: 'few', path: 'buildings.openings', label: tr('Windows and doors'), items: [['square', tr('Straight'), 'square', tr('Rectangular')], ['round', tr('Arched'), 'arch'], ['pointed', tr('Pointed'), 'lancet']] },
     share('buildings.carving', tr('Carved surrounds')), share('buildings.balconies', tr('Balconies')),
-    share('buildings.lattice', tr('Carved screens')), share('buildings.turrets', tr('Corner turrets')), share('buildings.finials', tr('Wrought-iron finials')),
+    share('buildings.lattice', tr('Carved screens')), share('buildings.turrets', tr('Corner turrets')), share('buildings.crowns', tr('Roof turrets')), share('buildings.finials', tr('Wrought-iron finials')),
     share('buildings.timber', tr('Timber-framed houses')),
     { kind: 'colours', path: 'buildings.timberColour', label: tr('Beams') }, { kind: 'few', path: 'buildings.framing', label: tr('Beam pattern'), items: [['braced', tr('With braces'), 'braced'], ['posts', tr('Posts only'), 'posts']] },
     { kind: 'slider', path: 'buildings.jetty', label: tr('Jettied floors'), step: 0.02, show: metres },
@@ -95,6 +96,7 @@ export const HOUSE: readonly Control[] = [
   { kind: 'choice', path: 'roof', label: tr('Roof shape'), items: CHOICES.roof },
   { kind: 'choice', path: 'cover', label: tr('Roof covering'), items: CHOICES.cover },
   { kind: 'choice', path: 'openings', label: tr('Windows and doors'), items: CHOICES.openings }, { kind: 'choice', path: 'gables', label: tr('Gables'), items: CHOICES.gables },
+  { kind: 'choice', path: 'turret', label: tr('Turret on the roof'), items: CHOICES.turret }, { kind: 'slider', path: 'turretSize', label: tr('Turret size'), range: TURRET_SIZE, step: 0.05, show: percent },
   { kind: 'choice', path: 'style', label: tr('Temple style'), items: TEMPLE_STYLES },
   { kind: 'choice', path: 'temple', label: tr('Temple shape'), items: CHOICES.cathedral.slice(1) }, { kind: 'choice', path: 'castle', label: tr('Castle shape'), items: CHOICES.castle.slice(1) },
   { kind: 'slider', path: 'fantasy', label: tr('Fantasy strength'), range: [0, 1], step: 0.05, show: degree },

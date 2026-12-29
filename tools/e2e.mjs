@@ -208,6 +208,16 @@ await Promise.all([
     check('a click selects the building', await shown() && await title() === 'Carpentry', await title())
     await page.mouse.move(at.x, at.y); await page.mouse.down(); await page.mouse.move(at.x + 60, at.y + 10, { steps: 4 }); await page.mouse.up()
     check('a drag keeps the selection', await shown() && await title() === 'Carpentry')
+    const turret = () => page.locator('#card label', { hasText: /^Turret on the roof/ }).locator('select'), size = () => page.locator('#card label', { hasText: /^Turret size/ }).locator('input')
+    await rebuilt(() => turret().selectOption('star'))
+    const small = (await facts())[id], sized = await size().count() === 1
+    await rebuilt(() => size().fill('1.5'))
+    const wide = (await facts())[id]
+    await page.screenshot({ path: `${out}/turret.png` })
+    check('a house gets a turret of a chosen shape and size', small.turret === 'star' && small.turretSize === 1 && sized && wide.turretSize === 1.5, JSON.stringify(wide))
+    await rebuilt(() => turret().selectOption('none'))
+    check('a house without a turret has no size for it', await size().count() === 0 && (await facts())[id].turret === 'none')
+    await rebuilt(() => page.click('.page:not([hidden]) .reset'))
     await rebuilt(() => page.selectOption('#card select >> nth=0', 'church'))
     let now = await facts()
     check('a changed setting can be returned on its own', await page.locator('#card .changed').count() === 1 && await page.locator('#card .undo').count() === 1)

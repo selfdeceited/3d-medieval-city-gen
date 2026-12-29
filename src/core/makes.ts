@@ -18,9 +18,9 @@ export function lookOf(make: Make, area: number): HouseEdit {
   if (make === 'manor') return { kind: 'house', floors: 3, roof: 'hip' }
   if (make === 'flat') return { roof: 'flat', walls: 'plaster', floors: 2 }
   if (make === 'mill') return { kind: 'mill' }
-  if (make === 'dome') return { kind: 'house', walls: 'stone', floors: 3, roof: 'pyramid', openings: 'round' }
+  if (make === 'dome') return { kind: 'house', walls: 'stone', floors: area < 30 ? 1 : 3, roof: 'pyramid', openings: 'round' }
   if (make === 'beacon') return { kind: 'house', walls: 'stone', floors: 7, roof: 'pyramid' }
-  return { kind: 'house', walls: 'stone', floors: area > 90 ? 5 : 4, roof: 'pyramid' }
+  return { kind: 'house', walls: 'stone', floors: area > 90 ? 5 : area > 30 ? 4 : 3, roof: 'pyramid' }
 }
 
 /** Changes of the user to one building over what its map tells of it. */

@@ -4,6 +4,7 @@ import type { Moat } from './cuts.ts'
 import { quarryRing, type Quarry } from './quarry.ts'
 import type { Box, Pt, Ring } from './geom.ts'
 import type { HallShape } from './halls.ts'
+import type { Turret } from './crowns.ts'
 import type { Make } from './makes.ts'
 import type { Thing } from './things.ts'
 import type { LandPatch } from './site.ts'
@@ -55,6 +56,8 @@ export interface Given {
   homes: number[]
   /** By building, on maps drawn in other programs: what kind of a house it is. */
   makes?: Make[]
+  /** Turrets on their roofs, and the tops of lone towers. */
+  turrets?: Turret[]
   /** The part of the land that somebody drew to the last tree and barrel: nothing comes there by chance. Its cliffs stay sharp. */
   drawn?: Ring
   /** Things that the author put on the map, in lists of neighbours. Each is a place that the user can change. */
@@ -192,6 +195,9 @@ export interface WallCircuit {
   /** Radius of the towers where the usual one does not fit. */
   slim?: number
   gates: Gate[]
+  /** Lone towers of a drawn map: under a roof of their own, or square, and how they are turned. */
+  crown?: 'cone' | 'peak' | 'square'
+  turn?: number
   /** A palisade, whatever the walls of the town are made of. */
   wood?: true
   /** Only own maps know them. */

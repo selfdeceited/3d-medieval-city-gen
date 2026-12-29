@@ -20,8 +20,8 @@ const ROOFS: Record<string, Roof> = {
 }
 /** Objects of the workshop by their titles, as houses. The size is of one with the scale 1, in units. */
 const STEAM: readonly (readonly [RegExp, Make, Roof | number])[] = [
-  [/ruined house|burned ruin/, 'ruin', mid(2, 1.6)], [/tower in ruin|broken tower/, 'stump', 1], [/lighthouse/, 'beacon', 0.9], [/church dome/, 'dome', 1], [/moulin|windmill/, 'mill', 1.1],
-  [/tower|pentagon/, 'tower', 1], [/warehouse/, 'store', mid(3.4, 2)], [/manor|highborn/, 'manor', mid(3.6, 2.6)], [/arab house/, 'flat', mid(2, 1.8)], [/\bhouse\b|\bhut\b|cottage/, 'wood', mid(2, 1.6)],
+  [/ruined house|burned ruin/, 'ruin', mid(2, 1.6)], [/tower in ruin|broken tower/, 'stump', 1], [/lighthouse/, 'beacon', 0.9], [/moulin|windmill/, 'mill', 1.1],
+  [/warehouse/, 'store', mid(3.4, 2)], [/manor|highborn/, 'manor', mid(3.6, 2.6)], [/arab house/, 'flat', mid(2, 1.8)], [/\bhouse\b|\bhut\b|cottage/, 'wood', mid(2, 1.6)],
 ]
 
 const put = ({ at, turn, long, wide }: Item, [x0, x1, y0, y1]: Roof[number], inset: number): Ring => {
@@ -66,8 +66,9 @@ function sound(ring: Ring): Ring | null {
 }
 
 /** Houses drawn over one another become one house where the roofs are alike, and otherwise the smaller one ends at the wall of the larger. */
-export function houses({ items, paths }: Kings): Home[] {
-  const drawn = [...paths.flatMap(strips), ...items.flatMap(o => { const h = homeOf(o); return h ? [h] : [] })].filter(h => signedArea(h.ring) > LEAST)
+/** `towers` stand there already. */
+export function houses({ items, paths }: Kings, towers: readonly Home[] = []): Home[] {
+  const drawn = [...towers, ...paths.flatMap(strips), ...items.flatMap(o => { const h = homeOf(o); return h ? [h] : [] })].filter(h => signedArea(h.ring) > LEAST)
   // Towers win the ground they stand on, then the largest.
   const order = drawn.map(h => ({ ...h, area: signedArea(h.ring), first: KEPT.has(h.make) })).sort((a, b) => Number(b.first) - Number(a.first) || b.area - a.area)
   const done: (Home & { box: Box; area: number })[] = [], cells = new Map<string, Set<number>>(), SIDE = 25

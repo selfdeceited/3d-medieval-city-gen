@@ -1,4 +1,5 @@
 import type { Building, City } from './city.ts'
+import type { Crown } from './crowns.ts'
 import type { HallShape } from './halls.ts'
 import type { Model } from './models.ts'
 import type { CastlePlan, Gables, Openings, RoofCover, RoofType, StyleOptions, Temple, TemplePlan } from './options.ts'
@@ -20,6 +21,9 @@ export interface HouseEdit {
   cover?: RoofCover
   openings?: Openings
   gables?: Gables
+  /** What stands on the roof, and how large it is against its usual size. */
+  turret?: Crown | 'none'
+  turretSize?: number
   /** Form of a church or a cathedral, and of a castle. */
   temple?: TemplePlan
   /** Style of this temple, instead of the one of the city. */

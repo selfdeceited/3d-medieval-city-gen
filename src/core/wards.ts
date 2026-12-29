@@ -29,9 +29,9 @@ export function wardLook({ buildings: b, trades: t }: Pick<StyleOptions, 'buildi
   const looks: Record<Exclude<Ward, 'plain'>, Partial<StyleOptions['buildings']>> = {
     merchant: { minFloors: Math.round(towards(lo, Math.min(hi, lo + 1), k)), stone: more(b.stone, 0.12 * wooden), base: more(b.base, 0.3), centreBias: less(b.centreBias, 0.5) },
     craft: { base: more(b.base, 0.12), wallColours: tinted(b.wallColours, [176, 140, 100], 0.14) },
-    rich: { minFloors: Math.round(towards(lo, Math.min(hi, lo + 1), k)), stone: more(b.stone, 0.42 * wooden), base: more(b.base, 0.55), planks: less(b.planks, 0.5), carving: b.carving && more(b.carving, 0.4), balconies: b.balconies && more(b.balconies, 0.3), turrets: more(b.turrets, 0.07), wallColours: tinted(b.wallColours, [250, 244, 230], 0.25) },
+    rich: { minFloors: Math.round(towards(lo, Math.min(hi, lo + 1), k)), stone: more(b.stone, 0.42 * wooden), base: more(b.base, 0.55), planks: less(b.planks, 0.5), carving: b.carving && more(b.carving, 0.4), balconies: b.balconies && more(b.balconies, 0.3), turrets: more(b.turrets, 0.07), crowns: b.crowns && Math.min(1, b.crowns * (1 + 1.5 * k)), wallColours: tinted(b.wallColours, [250, 244, 230], 0.25) },
     poor: {
-      minFloors: Math.round(towards(lo, 1, k)), maxFloors: Math.round(towards(hi, Math.max(1, hi * 0.5), k)), stone: less(b.stone, 0.75), brick: less(b.brick, 0.6), base: less(b.base, 0.7), planks: more(b.planks, 0.3), jetty: less(b.jetty, 0.5), carving: less(b.carving, 0.8), balconies: less(b.balconies, 0.9), turrets: less(b.turrets, 1), domes: less(b.domes, 0.8),
+      minFloors: Math.round(towards(lo, 1, k)), maxFloors: Math.round(towards(hi, Math.max(1, hi * 0.5), k)), stone: less(b.stone, 0.75), brick: less(b.brick, 0.6), base: less(b.base, 0.7), planks: more(b.planks, 0.3), jetty: less(b.jetty, 0.5), carving: less(b.carving, 0.8), balconies: less(b.balconies, 0.9), turrets: less(b.turrets, 1), crowns: less(b.crowns, 1), domes: less(b.domes, 0.8),
       wallColours: tinted(b.wallColours, [138, 122, 100], 0.32),
     },
     port: { stone: more(b.stone, 0.08 * wooden), planks: more(b.planks, 0.28), wallColours: tinted(b.wallColours, [150, 142, 128], 0.16) },

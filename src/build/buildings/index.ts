@@ -1,5 +1,6 @@
 import { armsOf } from '../../core/arms.ts'
 import type { City } from '../../core/city.ts'
+import { turretsOn } from '../../core/crowns.ts'
 import { districtLook, kindsOf, noEdits, wardIn, type Edits } from '../../core/edits.ts'
 import type { Ground } from '../../core/ground.ts'
 import { editOf, isRuin } from '../../core/makes.ts'
@@ -31,7 +32,7 @@ export function buildBuildings(city: City, ground: Ground, options: StyleOptions
   const shack = (): HouseStyle => {
     if (hut) return hut
     const { buildings: b, thatch } = districtLook(options, 'poor', undefined)
-    return (hut = houseStyle({ ...options, buildings: { ...b, minFloors: 1, maxFloors: 1, heightScale: b.heightScale * 0.84, stone: 0, brick: 0, base: 0, planks: Math.max(b.planks, 0.6), timber: b.timber * 0.5, jetty: 0, turrets: 0, balconies: 0, carving: 0 } }, median, thatch && 0.8))
+    return (hut = houseStyle({ ...options, buildings: { ...b, minFloors: 1, maxFloors: 1, heightScale: b.heightScale * 0.84, stone: 0, brick: 0, base: 0, planks: Math.max(b.planks, 0.6), timber: b.timber * 0.5, jetty: 0, turrets: 0, crowns: 0, balconies: 0, carving: 0 } }, median, thatch && 0.8))
   }
   let hut: HouseStyle | null = null
   const room = roomBefore(city)
@@ -42,7 +43,7 @@ export function buildBuildings(city: City, ground: Ground, options: StyleOptions
     const make = city.given?.makes?.[h.id]
     if (isRuin(make) && !edits.houses[h.id]) { facts.set(h.id, drawRuin(h, ground, styleOf(h.district), brush, make === 'stump')); continue }
     if (own) { facts.set(h.id, drawModelHouse(h, ground, own, brush, kind)); continue }
-    facts.set(h.id, isLandmark(kind) ? drawLandmark(h, ground, landmarkStyle(edit?.style ? { ...options, landmarks: { ...options.landmarks, temple: edit.style } } : options, degreeOf(h), city), brush, kind, edit) : drawHouse(h, ground, h.poor ? shack() : styleOf(h.district), brush, kind, edit, room))
+    facts.set(h.id, isLandmark(kind) ? drawLandmark(h, ground, landmarkStyle(edit?.style ? { ...options, landmarks: { ...options.landmarks, temple: edit.style } } : options, degreeOf(h), city), brush, kind, edit) : drawHouse(h, ground, h.poor ? shack() : styleOf(h.district), brush, kind, edit, room, turretsOn(city, h).filter(t => !t.whole || !edits.houses[h.id]?.roof)))
   }
   return facts
 }

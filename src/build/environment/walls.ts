@@ -90,8 +90,8 @@ export function buildWalls(city: City, ground: Ground, o: StyleOptions, all: Mes
     for (const at of circuit.towers) {
       const r = new Rng(o.seed, 31, at[0] * 10, at[1] * 10), radius = shape.towerRadius * r.range(0.94, 1.06), own = ground.height(...at) + shape.towerHeight * r.range(0.95, 1.08), high = walks.filter(w => dist(w.at, at) < 1).map(w => w.z + 2.6)
       buildTower(sink, ground, {
-        at, radius, top: Math.max(own, ...high), roof: o.walls.towerRoof,
-        battlements: o.walls.battlements, sides, flare: wood ? 0.15 : 0.9, phase: r.next(), flag: r.chance(circuit.role === 'citadel' ? 0.8 : 0.3),
+        at, radius: circuit.crown && circuit.crown !== 'cone' ? radius * 1.3 : radius, top: Math.max(own, ...high), roof: circuit.crown === 'cone' || circuit.crown === 'peak' ? 'cone' : o.walls.towerRoof,
+        battlements: o.walls.battlements, sides: circuit.crown && circuit.crown !== 'cone' ? 4 : sides, flare: wood ? 0.15 : 0.9, phase: circuit.turn === undefined ? r.next() : circuit.turn + Math.PI / 4, flag: r.chance(circuit.role === 'citadel' ? 0.8 : 0.3),
       }, c)
     }
     for (const g of circuit.gates) buildGate(sink, ground, g, shape, o, c)

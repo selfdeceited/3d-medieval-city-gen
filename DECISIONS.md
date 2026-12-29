@@ -779,6 +779,12 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 592. **Cliffs of a drawn map are bare rock.** In our own towns a steep bank between houses is faced with stones, but the author of a drawing asked for a cliff.
 593. **No orchards on drawn fields.** The share of orchards in the settings does not touch them.
 594. **Bent jetties are cut into straight parts.** The sea end of one is the shore end of the next, and a part wholly over the water has no slope.
+595. **A tower drawn on a house is a turret of that house**, when at least half of it lies there. The house is no longer cut out for it. Elsewhere it is a building of its own shape.
+596. **Shapes and sizes of towers are measured on finished pictures**, since the file gives only a name and a scale. A last letter in the names of wall towers means a roof, without it the platform is open.
+597. **Turrets near an edge are moved inwards** and reach over the wall by a metre at most, on a corbel. On a narrow house they shrink to 62 % at the least; below that the tower stands apart.
+598. **The colour of a turret follows its house.** The drawing has pale, dark and grey roofs, but on a house of one colour they look foreign.
+599. **7 % of houses have a turret by default**, large ones twice as often, rich districts more, poor ones none. Old links get them too: they are few, nothing else changes, and the slider at zero takes them away.
+600. **Four-rayed spires and battlements never come by chance** on houses, only from a map or by choice.
 
 ## Measurements of the base version
 

@@ -1,5 +1,6 @@
 import { tr } from './lang.ts'
 import type { DistrictEdit, Edits, HouseEdit } from './edits.ts'
+import { TURRET_SIZE } from './crowns.ts'
 import { TEMPLE_STYLES, CHOICES, defaultOptions, LIMITS, type CastlePlan, type StyleOptions, type TemplePlan } from './options.ts'
 import { CityFormatError } from './parse.ts'
 import { HALL_FORMS } from './halls.ts'
@@ -138,7 +139,7 @@ export function cleanEdits(v: unknown): Edits {
     ...(streets ? { streets } : {}), ...(site ? { site } : {}), ...(Object.keys(halls).length ? { halls } : {}),
     houses: clean(given.houses, (e): { [K in keyof HouseEdit]: HouseEdit[K] | undefined } => ({
       kind: isKind(e.kind) ? e.kind : undefined, floors: whole(e.floors, 8), walls: among(CHOICES.walls, e.walls), roof: among(CHOICES.roof, e.roof), cover: among(CHOICES.cover, e.cover),
-      openings: among(CHOICES.openings, e.openings), gables: among(CHOICES.gables, e.gables), temple: among(CHOICES.cathedral.slice(1), e.temple) as TemplePlan | undefined, style: among(TEMPLE_STYLES, e.style), castle: among(CHOICES.castle.slice(1), e.castle) as CastlePlan | undefined, fantasy: number(e.fantasy, 0, 1),
+      openings: among(CHOICES.openings, e.openings), gables: among(CHOICES.gables, e.gables), turret: among(CHOICES.turret, e.turret), turretSize: number(e.turretSize, ...TURRET_SIZE), temple: among(CHOICES.cathedral.slice(1), e.temple) as TemplePlan | undefined, style: among(TEMPLE_STYLES, e.style), castle: among(CHOICES.castle.slice(1), e.castle) as CastlePlan | undefined, fantasy: number(e.fantasy, 0, 1),
       wallColour: colour(e.wallColour), roofColour: colour(e.roofColour), model: known(e.model) ? e.model : undefined,
     })) as Record<string, HouseEdit>,
     districts: clean(given.districts, (e): { [K in keyof DistrictEdit]: DistrictEdit[K] | undefined } => ({

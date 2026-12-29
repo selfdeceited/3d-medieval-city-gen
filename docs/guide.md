@@ -44,7 +44,7 @@ Everything is at the right edge, from top to bottom:
 
 ## Open a map from Canvas of Kings
 
-Open the `.mommap` file with the “Choose file” button in the “Another city” window, or drop it on the window. Every house, also those of quarters and roads, stands where it was drawn, with a roof of its kind: tiles, shingles, straw. Walls, palisades, gates, bridges, water, fields and trees are taken from the map too.
+Open the `.mommap` file with the “Choose file” button in the “Another city” window, or drop it on the window. Every house, also those of quarters and roads, stands where it was drawn, with a roof of its kind: tiles, shingles, straw. Walls, palisades, gates, bridges, water, fields and trees are taken from the map too. A tower that you put on a house is a turret on its roof, with its own shape and size; one that stands apart is a tower of that shape.
 
 Raised plots become terraces, with cliffs where the map has them, and stairs climb them. One unit of height is 1.5 metres; the relief slider in the land settings changes that for the whole city. Stalls, tents, goods, carts, boats, ships, wells, cattle, bushes and flags stand where they were drawn, and ruined houses are ruins. The program adds nothing of its own to squares, jetties, shores and fields of such a map. People, birds, furniture and other small things are left out.
 
@@ -251,7 +251,7 @@ Twenty types: workshops, shops, taverns, a hospital, a school, a town hall, a ba
 
 ### Buildings
 
-A click on a building changes its use, floors, walls, roof and colours; the second tab changes the whole district, the third the objects around it. The building outranks the district, the district outranks the city, and everything can be brought back.
+A click on a building changes its use, floors, walls, roof, the turret on it and colours; the second tab changes the whole district, the third the objects around it. The building outranks the district, the district outranks the city, and everything can be brought back.
 
 ### Objects
 
