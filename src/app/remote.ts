@@ -1,9 +1,10 @@
 import * as THREE from 'three'
-import { centroid, type Pt } from '../core/geom.ts'
+import { centroid, pointInRing, type Pt } from '../core/geom.ts'
 import { describeMarks, whatIsAt, type Under } from '../core/marks.ts'
 import { CHOICES, PRESETS } from '../core/options.ts'
 import type { EditorAnswer, EditorAsk, Spot } from '../core/remote.ts'
 import { optionTable, restyle, RestyleError, withPreset, type Look, type Restyle, type Scope } from '../core/restyle.ts'
+import { squareLooks } from '../core/paving.ts'
 import { standing } from '../core/relay.ts'
 import { houseOf, ownKind, thing, type Thing } from '../core/things.ts'
 import { KINDS, type Kind } from '../core/trades.ts'
@@ -85,7 +86,7 @@ export class Remote {
   scope(): Scope {
     const { engine, scene } = this.host, info = engine.info!
     return {
-      radius: info.radius, houses: info.plots.length, districts: info.districts.length, halls: info.halls, blocked: this.host.blocked, terrain: () => info.land, flights: () => engine.flights, height: (x, y) => scene.ground(x, y),
+      radius: info.radius, houses: info.plots.length, districts: info.districts.length, halls: info.halls, squares: info.squares, blocked: this.host.blocked, terrain: () => info.land, flights: () => engine.flights, height: (x, y) => scene.ground(x, y),
       thingsOf: (p): Thing[] => scene.things.of(p).map(({ kind, x, y, turn, v, up }) => ({ kind, x, y, turn, v, ...(up === undefined ? {} : { up }) })),
     }
   }
@@ -132,6 +133,7 @@ export class Remote {
       ...(edits.site ? [`Moved houses: ${Object.keys(edits.site.moved).join(', ') || 'none'}. Removed towers: ${edits.site.towers.map(round).join(', ') || 'none'}.${edits.site.looks?.length ? ` Changed towers: ${edits.site.looks.map(({ at, ...l }) => `${round(at)} ${JSON.stringify(l)}`).join('; ')}.` : ''} Ground edits: ${edits.site.land.map(p => `${p.how}${p.by ? ` ${p.by} m` : ''} at ${round(centroid(p.ring))}`).join('; ') || 'none'}.`] : []),
       ...(edits.models ? [`Own models in the city: ${Object.values(edits.models).map(m => { const at = scene.things.all.filter(t => t.kind === ownKind(m.id)); return `${m.id} “${m.title}”, on houses ${Object.entries(edits.houses).filter(([, h]) => h.model === m.id).map(([k]) => `#${k}`).join(' ') || 'none'}, standing alone ${at.length}${at.length ? ` (${at.slice(0, 5).map(t => `${t.place} ${round([t.x, t.y])}`).join('; ')})` : ''}` }).join('. ')}.`] : []),
       ...(info.labels.length ? [`Names of the user: ${info.labels.map(l => `${l.of} “${l.name}” ${round(l.at)}`).join('; ')}`] : []),
+      ...(info.squares ? [`Squares: ${squareLooks(engine.options, Math.min(info.squares, 60), info.grounds, edits.squares).map((l, i) => { const s = info.spots.find(o => o.key === `s${i}`); return `${i} ${info.labels.find(n => n.of === 'square' && s && pointInRing(n.at, s.ring))?.name ?? ''}${s ? ` ${round(centroid(s.ring))}` : ''} ${l.paving} ${l.colour} blend ${l.blend}${l.roads ? ', roads over it' : ''}${edits.squares?.[i] ? ', changed by hand' : ''}` }).join('; ')}`] : []),
       ...(info.halls.length ? [`Great buildings (halls): ${info.halls.map((h, i) => `${i} ${h.name ? `“${h.name}” ` : ''}${edits.halls?.[i] ?? h.form} ${round(centroid(h.ring))}`).join('; ')}`] : []),
       ...(edits.swaps ? [`Replaced things: ${JSON.stringify(edits.swaps)}`] : []),
       `Edited houses: ${JSON.stringify(edits.houses).slice(0, 3000)}`, ...(places.length ? [`Places with changed things: ${places.slice(0, 60).join(', ')}`] : []),

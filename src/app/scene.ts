@@ -10,6 +10,7 @@ import type { Quarry } from '../core/quarry.ts'
 import type { Pool } from '../core/land.ts'
 import { lineDistance, pointInRing, type Pt, type Ring } from '../core/geom.ts'
 import { CELL, offsetRing, type MaterialId, type MeshArrays, type MeshPart } from '../core/mesh.ts'
+import type { Edits } from '../core/edits.ts'
 import { defaultOptions, type StyleOptions } from '../core/options.ts'
 import { under } from '../core/table.ts'
 import { waterLevel } from '../core/water.ts'
@@ -379,13 +380,16 @@ export class CityScene {
   /** Height of the water now. */
   get level(): number { return this.sea.level }
 
+  /** Surfaces of single squares, shown by the next `style`. */
+  squares: Edits['squares']
+
   /** Everything that needs no new models: roads, snow, weather, water and the night. */
   style(options: StyleOptions): void {
     this.options = options
     this.air.set(options.weather, this.effects.clouds)
     this.sea.style(options, this.air.rain)
     this.flood()
-    this.pavement.style(options, this.info?.roadWidth ?? 8, this.info?.cliffs === true)
+    this.pavement.style(options, this.info ?? { roadWidth: 8, squares: 0 }, this.squares)
     this.grass.style(this.pavement.halfWidth, this.pavement.snowFrom)
     this.dirty = true
   }

@@ -797,6 +797,14 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 610. **One way of a slider is one step to undo.** Every step in between would fill the history.
 611. **Removing a house is the edit that Claude already had** (`streets.razed`). Special buildings such as the cathedral keep their place and have no such button.
 612. **A click on the empty place brings the house back**, before the card of the square there. Otherwise a removed house could only be found through the undo button.
+613. **25% is the former look of an edge.** All cities made before stay as they were; the slider goes from there to a clean cut and to a wide transition.
+614. **Softness is stones that thin out one by one, not a blurred picture.** Earth and gravel fade evenly, because they have no stones to lose.
+615. **Two sliders for the whole city, roads and squares apart**, and one more for every single square. A road that crosses a square takes the softness of that square.
+616. **A drawn map brings its surfaces, but not as edits.** The order is city, map, user, so “Reset” returns a square to what its author drew, and one switch turns the map off.
+617. **Cobbles, setts and slabs of a drawn map take the colour of the squares of the style**; wood, brick, gravel and earth have their own. Canvas of Kings colours its textures itself, and one tint for the whole town looks calmer than guesses.
+618. **How soft a drawn surface is, is our estimate from the pictures** (cobbles 60%, slabs 35%, wood 0%): the file has no such number. The market place of the game takes the general settings.
+619. **Trodden dirt and footprints of Canvas of Kings are still left out.** They cover large parts of a town and would hide the streets.
+620. **The later square lies on the earlier one**, as in the game, and a click takes the upper one.
 
 ## Measurements of the base version
 

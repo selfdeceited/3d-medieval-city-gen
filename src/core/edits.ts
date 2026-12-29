@@ -1,5 +1,6 @@
 import type { Building, City } from './city.ts'
 import type { Crown } from './crowns.ts'
+import type { SquareEdit } from './paving.ts'
 import type { HallShape } from './halls.ts'
 import type { Model } from './models.ts'
 import type { CastlePlan, Gables, Openings, RoofCover, RoofType, StyleOptions, Temple, TemplePlan } from './options.ts'
@@ -66,9 +67,9 @@ export interface DistrictEdit {
  * Keys are building ids and district indices; '-1' is the land outside all districts.
  * `places` holds the whole list of things of every place the user changed, so nothing there depends on the settings any more.
  */
-export interface Edits { districts: Record<string, DistrictEdit>; houses: Record<string, HouseEdit>; places: Record<string, Thing[]>; streets?: StreetEdits; site?: SiteEdits; /** Ready looks chosen for the big buildings of the plan, by their number. */ halls?: Record<string, HallShape['form']>; /** Own models used here, so that the file needs no library. */ models?: Record<string, Model>; /** Own models that stand wherever an ordinary thing would. */ swaps?: Partial<Record<UsualKind, string>> }
+export interface Edits { /** Surfaces of single squares, by their number. */ squares?: Record<string, SquareEdit>; districts: Record<string, DistrictEdit>; houses: Record<string, HouseEdit>; places: Record<string, Thing[]>; streets?: StreetEdits; site?: SiteEdits; /** Ready looks chosen for the big buildings of the plan, by their number. */ halls?: Record<string, HallShape['form']>; /** Own models used here, so that the file needs no library. */ models?: Record<string, Model>; /** Own models that stand wherever an ordinary thing would. */ swaps?: Partial<Record<UsualKind, string>> }
 export const noEdits = (): Edits => ({ districts: {}, houses: {}, places: {} })
-export const countEdits = (e: Edits): { districts: number; houses: number; places: number; streets: number; site: number; swaps: number; halls: number } => ({ halls: Object.keys(e.halls ?? {}).length, swaps: Object.keys(e.swaps ?? {}).length, site: siteCount(e.site), streets: e.streets ? e.streets.ways.length + e.streets.razed.length + e.streets.plain.length : 0, districts: Object.keys(e.districts).length, houses: Object.keys(e.houses).length, places: Object.keys(e.places).length })
+export const countEdits = (e: Edits): { districts: number; houses: number; places: number; streets: number; site: number; swaps: number; halls: number; squares: number } => ({ squares: Object.keys(e.squares ?? {}).length, halls: Object.keys(e.halls ?? {}).length, swaps: Object.keys(e.swaps ?? {}).length, site: siteCount(e.site), streets: e.streets ? e.streets.ways.length + e.streets.razed.length + e.streets.plain.length : 0, districts: Object.keys(e.districts).length, houses: Object.keys(e.houses).length, places: Object.keys(e.places).length })
 
 /** Copy with one field changed; `undefined` returns the field to the level above. */
 export function edited<T extends object>(all: Record<string, T>, id: string, field: keyof T, value: unknown): Record<string, T> {

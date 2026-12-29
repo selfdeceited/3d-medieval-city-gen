@@ -1,3 +1,4 @@
+import type { SquareEdit } from './paving.ts'
 import { edited, modelUses, type DistrictEdit, type Edits, type HouseEdit } from './edits.ts'
 import { formsFor, titleOf, type HallShape } from './halls.ts'
 import { landHeight, LIMITS, NATURAL, PRESETS, type LandShape, type Paving, type StyleOptions, type TowerRoof } from './options.ts'
@@ -26,6 +27,8 @@ export interface Restyle {
   /** Own models to take out of the city with everything made of them. */
   drop?: string[]
   streets?: StreetChange[]
+  /** Surfaces of single squares; null gives a square back to the city. */
+  squares?: { square: number; set: { [K in keyof SquareEdit]?: SquareEdit[K] | null } | null }[]
   site?: SiteChange[]
 }
 type Spot = readonly [number, number]
@@ -59,7 +62,7 @@ export type ThingChange =
   | { do: 'reset'; place: string }
 
 /** What the open city is made of, so that a change cannot name something that is not there. */
-export interface Scope { radius: number; houses: number; districts: number; /** Things that stand at a place now. */ thingsOf: (place: string) => readonly Thing[]; halls?: readonly HallShapeOf[]; /** Why a thing cannot stand here, or null. */ blocked: (kind: string, at: readonly [number, number]) => string | null; /** The map as it was opened, with its streets, walls and water. */ terrain?: () => Terrain; /** Height of the land now. */ height?: (x: number, y: number) => number; /** Stairs that stand now. */ flights?: () => readonly Flight[] }
+export interface Scope { radius: number; houses: number; squares?: number; districts: number; /** Things that stand at a place now. */ thingsOf: (place: string) => readonly Thing[]; halls?: readonly HallShapeOf[]; /** Why a thing cannot stand here, or null. */ blocked: (kind: string, at: readonly [number, number]) => string | null; /** The map as it was opened, with its streets, walls and water. */ terrain?: () => Terrain; /** Height of the land now. */ height?: (x: number, y: number) => number; /** Stairs that stand now. */ flights?: () => readonly Flight[] }
 
 type HallShapeOf = Omit<HallShape, 'seed'>
 export class RestyleError extends Error {}
@@ -147,6 +150,19 @@ function change(now: Look, c: Restyle, city: Scope): Look & { said: string[] } {
   }
   for (const { district, set } of c.districts ?? []) alter('districts', district, set)
   for (const { house, set } of c.houses ?? []) alter('houses', house, set)
+  for (const { square, set } of c.squares ?? []) {
+    const name = `Square ${square}`, id = String(square), had = city.squares ?? 0
+    if (!Number.isInteger(square) || square < 0 || square >= had) throw new RestyleError(`${name}: there is none. ${had ? `editor_state gives the numbers from 0 to ${had - 1}.` : 'This city has none at all.'}`)
+    let all = { ...edits.squares }
+    if (set) for (const [field, raw] of Object.entries(set)) {
+      const value = raw ?? undefined, clean = value === undefined ? undefined : (cleanEdits({ squares: { 0: { [field]: value } } }).squares?.[0] as Record<string, unknown> | undefined)?.[field]
+      if (!same(clean, value)) throw new RestyleError(`${name}, field “${field}”: ${show(value)} does not fit.`)
+      all = edited(all, id, field as keyof SquareEdit, value)
+      said.push(`${name}, ${field}: ${value === undefined ? 'same as the city' : show(value)}`)
+    } else { delete all[id]; said.push(`${name}: same as the city`) }
+    const { squares: _q, ...others } = edits
+    edits = Object.keys(all).length ? { ...others, squares: all } : others
+  }
   for (const { hall, form } of c.halls ?? []) {
     const h = city.halls?.[hall], all = { ...edits.halls }
     if (!h) throw new RestyleError(`There is no great building ${hall}. ${city.halls?.length ? `editor_state gives the numbers from 0 to ${city.halls.length - 1}.` : 'This city has none at all.'}`)

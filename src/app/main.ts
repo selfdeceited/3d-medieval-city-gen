@@ -219,6 +219,8 @@ function showCounts(): void {
   settings.state.set({ kinds: n, placed })
 }
 
+/** The place that was clicked. Squares may lie on one another, and the top one comes last. */
+const spotAt = (p: Pt) => { const all = (engine.info?.spots ?? []).filter(s => pointInRing(p, s.ring)), first = all[0]; return first?.key.startsWith('s') ? all.filter(s => s.key.startsWith('s')).at(-1) : first }
 const spotRing = (key: string | null) => engine.info?.spots.find(s => s.key === key)?.ring ?? null
 function placeName(key: string): string { const id = houseOf(key), f = id === null ? undefined : engine.facts.get(id); return f ? KINDS[f.kind].title : placeTitle(key) }
 /** Opens the card at the things of a place, with one of them selected. */
@@ -307,7 +309,7 @@ window.addEventListener('pointerup', e => {
   hand.stop()
   if (hit?.thing) { openAt(hit.thing.place, hit.thing); return }
   // A tower may stand close to a house or beside a gate, which has a card.
-  const tower = hit && !engine.info?.plots.some(p => !p.gone && pointInRing(hit.at, p.ring)) ? hit.at : null, id = hit && plotAt(hit.at, hit.sight), spot = hit && engine.info?.spots.find(s => pointInRing(hit.at, s.ring))
+  const tower = hit && !engine.info?.plots.some(p => !p.gone && pointInRing(hit.at, p.ring)) ? hit.at : null, id = hit && plotAt(hit.at, hit.sight), spot = hit && spotAt(hit.at)
   if (tower && !spot && hand.find(tower)) { card.close(); hand.towerAt(tower); return }
   const empty = id === null && hit ? hand.razedAt(hit.at) : null
   if (empty !== null) { card.close(); hand.emptyAt(empty); return }

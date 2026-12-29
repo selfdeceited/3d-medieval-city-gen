@@ -18,6 +18,7 @@ import type { Flight } from '../core/stairs.ts'
 import type { StreetMask } from '../core/streets.ts'
 import type { PlacedThing } from '../core/things.ts'
 import type { Goal } from '../build/things/guide.ts'
+import type { Ground } from '../core/paving.ts'
 import type { Ward } from '../core/wards.ts'
 
 /** Outline of a building for picking; `door` is the middle of its street wall and `front` points away from it. The index is the building id. */
@@ -37,6 +38,9 @@ export interface CityInfo {
   /** Radius around `centre` that holds the built-up area. */
   radius: number
   roadWidth: number
+  /** How many squares there are, and the surfaces that a drawn map brings for them. */
+  squares: number
+  grounds?: readonly (Ground | null)[]
   /** Steep land in the town is bare rock, not a bank faced with stones. */
   cliffs?: true
   citadel: boolean

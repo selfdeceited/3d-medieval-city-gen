@@ -76,8 +76,8 @@ function WallsPart() {
 }
 
 function RoadsPart() {
-  const { settings } = useCity(), { lanes } = usePart(settings.state, s => s.city)
-  return <><Options of={GROUPS['Roads']!} />{lanes && <Option c={{ kind: 'slider', path: 'roads.stairs', label: tr('Stairs on lanes steeper than'), step: 0.02, show: v => (v >= NO_STAIRS ? tr('none') : percent(v)) }} />}</>
+  const { settings } = useCity(), { lanes, grounds } = usePart(settings.state, s => s.city)
+  return <><Options of={GROUPS['Roads']!} />{grounds && <Option c={{ kind: 'check', path: 'roads.drawn', label: tr('Squares paved as on the map') }} />}<Note>{tr('Click a square in the city to pave it on its own.')}</Note>{lanes && <Option c={{ kind: 'slider', path: 'roads.stairs', label: tr('Stairs on lanes steeper than'), step: 0.02, show: v => (v >= NO_STAIRS ? tr('none') : percent(v)) }} />}</>
 }
 
 function LandPart() {
@@ -153,9 +153,9 @@ function PageView({ page: { name, parts }, hidden }: { page: Page; hidden: boole
 
 /** Tells what was changed by hand, and takes it all back. */
 function EditLine() {
-  const { settings, act } = useCity(), { houses, districts, places, streets, site, swaps, halls } = countEdits(usePart(settings.state, s => s.edits)), fixes = (n: number) => many(n, '{0} edit|{0} edits')
+  const { settings, act } = useCity(), { houses, districts, places, streets, site, swaps, halls, squares } = countEdits(usePart(settings.state, s => s.edits)), fixes = (n: number) => many(n, '{0} edit|{0} edits')
   const all = [
-    houses + halls ? many(houses + halls, '{0} building|{0} buildings') : '', districts ? many(districts, '{0} district|{0} districts') : '', places ? many(places, 'objects in {0} place|objects in {0} places') : '',
+    houses + halls ? many(houses + halls, '{0} building|{0} buildings') : '', districts ? many(districts, '{0} district|{0} districts') : '', squares ? many(squares, '{0} square|{0} squares') : '', places ? many(places, 'objects in {0} place|objects in {0} places') : '',
     streets ? tr('streets: {0}', fixes(streets)) : '', site ? tr('site: {0}', fixes(site)) : '', swaps ? tr('replaced objects: {0}', swaps) : '',
   ].filter(Boolean)
   return <div hidden={!all.length} className="edit-line flex items-center justify-between gap-2.5 border-t border-line px-4 py-2.5"><span>{tr('Changed:')} {all.join(', ')}</span><Button id="drop-edits" className="flex-none" onClick={act.dropEdits}>{tr('Reset edits')}</Button></div>

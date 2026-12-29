@@ -8,7 +8,7 @@ import type { CityInfo } from '../protocol.ts'
 import { Store } from '../ui/store.ts'
 
 /** What the settings have to know about the open city. */
-type City = Pick<CityInfo, 'citadel' | 'planned' | 'lanes' | 'watch' | 'radius' | 'sea' | 'wet' | 'flow'>
+type City = Pick<CityInfo, 'citadel' | 'planned' | 'lanes' | 'watch' | 'radius' | 'sea' | 'wet' | 'flow' | 'squares' | 'grounds'>
 interface Shown {
   options: StyleOptions
   preset: Preset
@@ -37,7 +37,7 @@ export class Settings {
     this.host = host
     this.state = new Store<Shown>({
       options: structuredClone(first), preset: presetOf(first) ?? PRESETS[0]!, graphics, kinds: new Map(), placed: new Map(), edits: noEdits(),
-      city: { citadel: true, planned: false, lanes: false, watch: { bridges: false, chains: false }, radius: 300, sea: true, wet: true, flow: null },
+      city: { citadel: true, planned: false, lanes: false, watch: { bridges: false, chains: false }, radius: 300, sea: true, wet: true, flow: null, squares: 0 },
     })
   }
 

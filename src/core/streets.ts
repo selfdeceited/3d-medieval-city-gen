@@ -12,7 +12,12 @@ export interface MaskBox { x0: number; y0: number; w: number; h: number }
  * `around`: r = distance to the nearest wall of a building, 0..8 m; g = 255 in town, 0 in the country;
  *           b = the same without a sharp border, for pavement that ends stone by stone; a = side streets, signed distance to the edge like in `zones`.
  */
-export interface StreetMask { nx: number; ny: number; zones: Uint8Array; around: Uint8Array }
+export interface StreetMask { nx: number; ny: number; zones: Uint8Array; around: Uint8Array;
+  /**
+   * Which squares lie here, null without any: r = the one whose edge is the nearest and g = the one under or beside it, counted from 1, 0 for none;
+   * b = signed distance to that edge, 128 at the edge, 16 per metre, larger inside. A square lies on those before it.
+   */
+  grounds: Uint8Array | null }
 
 /** The parts of a city that shape its streets. */
 export type StreetSource = Pick<City, 'roads' | 'buildings' | 'circuits' | 'walls' | 'greens' | 'squares'> & { extent?: City['extent']; /** Ditches, where nothing is paved. */ moats?: readonly { pts: readonly Pt[]; width: number }[]; /** Side streets, where the map has them; without them gaps between houses are streets. */ lanes?: readonly Line[]; /** Streets laid by the user where the map does not name any. */ own?: readonly Line[] }
@@ -30,6 +35,10 @@ const FADE = 17, TAPER = 9
 const THIN = 7
 /** Paved gaps up to twice this wide between squares belong to them. */
 const POCKET = 5
+/** Squares with a gap up to this wide between them lie side by side. */
+const TOUCH = 1.5
+/** Squares after this many share one number and look. */
+export const MOST_SQUARES = 255
 
 /** Ends of lines that lead to no other way, square, house or border of the map. */
 export function freeEnds({ roads, lanes = [], squares, buildings, extent }: Pick<StreetSource, 'roads' | 'lanes' | 'squares' | 'buildings' | 'extent'>, of: 'roads' | 'lanes'): { at: Pt; width: number }[] {
@@ -102,7 +111,20 @@ export function streetMask(city: StreetSource, { x0, y0, w, h }: MaskBox, most: 
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) each(j * nx + i, [x0 + (i + 0.5) * sx, y0 + (j + 0.5) * sy])
   }
   // Squares that touch are one: no edge runs between them.
-  for (const s of city.squares) cells(bounds([s]), 9, (i, p) => { const d = s.reduce((m, a, k) => Math.min(m, segmentDistance(p, a, s[(k + 1) % s.length]!)), Infinity); square[i] = Math.max(square[i]!, pointInRing(p, s) ? d : -d) })
+  const grounds = city.squares.length ? new Uint8Array(n * 4) : null, size = city.squares.length ? n : 0
+  // Of the squares seen so far: the top one here with the one under it, the nearest of those that lie higher and of those that lie lower.
+  const top = new Uint8Array(size), under = new Uint8Array(size), high = new Uint8Array(size), low = new Uint8Array(size), topAt = new Float32Array(size), highAt = new Float32Array(size).fill(-1e3), lowAt = new Float32Array(size).fill(-1e3)
+  city.squares.forEach((s, k) => cells(bounds([s]), 9, (i, p) => {
+    const away = s.reduce((m, a, q) => Math.min(m, segmentDistance(p, a, s[(q + 1) % s.length]!)), Infinity), inside = pointInRing(p, s), d = inside ? away : -away, id = Math.min(k + 1, MOST_SQUARES)
+    square[i] = Math.max(square[i]!, d)
+    if (!inside) { if (d > highAt[i]!) { highAt[i] = d; high[i] = id } return }
+    if (highAt[i]! > lowAt[i]!) { lowAt[i] = highAt[i]!; low[i] = high[i]! }
+    under[i] = top[i]!; top[i] = id; topAt[i] = d; high[i] = 0; highAt[i] = -1e3
+  }))
+  if (grounds) for (let i = 0; i < n; i++) {
+    const t = top[i]!, over = high[i]! > 0 && (!t || -highAt[i]! < topAt[i]! + (under[i] ? 0 : TOUCH)), a = over ? high[i]! : t, b = over ? t : under[i]! || (lowAt[i]! > -topAt[i]! - TOUCH ? low[i]! : 0), d = over ? highAt[i]! : topAt[i]!
+    grounds[i * 4] = a; grounds[i * 4 + 1] = b; grounds[i * 4 + 2] = Math.max(0, Math.min(255, Math.round(128 + (a ? d : -8) * PER_METRE))); grounds[i * 4 + 3] = 255
+  }
   const lane = far(), known = city.lanes
   for (const l of known ?? city.own ?? []) stroke(lane, l.pts, l.width / 2 + 9, l.width / 2)
   const spot = ([x, y]: Pt) => ({ minX: x, minY: y, maxX: x, maxY: y }), left = new Float32Array(n).fill(1)
@@ -162,7 +184,7 @@ export function streetMask(city: StreetSource, { x0, y0, w, h }: MaskBox, most: 
     around[i * 4 + 2] = byte(thin[i]! * 255)
     around[i * 4 + 3] = byte(128 - lane[i]! * PER_METRE)
   }
-  return { nx, ny, zones, around }
+  return { nx, ny, zones, around, grounds }
 }
 
 /** Distances are exact up to this many cells and "far" beyond; nothing asks for more. */

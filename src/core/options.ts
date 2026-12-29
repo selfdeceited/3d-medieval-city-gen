@@ -5,7 +5,7 @@ import { THING_KINDS, type UsualKind } from './things.ts'
 
 export type RoofType = 'gable' | 'hip' | 'pyramid' | 'flat'
 /** In texture order; see build/environment/pavement.ts. */
-export const PAVINGS = ['cobble', 'setts', 'flags', 'brick', 'gravel', 'earth'] as const
+export const PAVINGS = ['cobble', 'setts', 'flags', 'brick', 'gravel', 'earth', 'planks'] as const
 export type Paving = (typeof PAVINGS)[number]
 /** Heads of windows and doors. */
 export type Openings = 'square' | 'round' | 'pointed'
@@ -148,6 +148,11 @@ export interface StyleOptions {
     width: number
     /** Kerb stones along paved main roads and squares. */
     kerb: boolean
+    /** How far the edges of roads and streets, and those of squares, melt into what lies beside them, 0..1. */
+    blend: number
+    squareBlend: number
+    /** Squares of a drawn map keep the surfaces that their author chose. */
+    drawn: boolean
     /** 0 = swept, 1 = half buried in dirt. */
     wear: number
     /** Lanes steeper than this become stairs, metres of rise per metre; NO_STAIRS means none. */
@@ -218,13 +223,13 @@ export const LIMITS: Record<string, readonly [number, number]> = {
   'buildings.roofs.gable': [0, 1], 'buildings.roofs.hip': [0, 1], 'buildings.roofs.pyramid': [0, 1], 'buildings.roofs.flat': [0, 1], 'buildings.roofPitch': [15, 65],
   'buildings.timber': [0, 1], 'buildings.stone': [0, 1], 'buildings.jetty': [0, 0.6], 'buildings.brick': [0, 1], 'buildings.logs': [0, 1], 'buildings.planks': [0, 1], 'buildings.base': [0, 1], 'buildings.carving': [0, 1], 'buildings.balconies': [0, 1], 'buildings.eaves': [0.2, 1.4], 'buildings.corners': [0, 1], 'buildings.roofStones': [0, 1], 'buildings.lattice': [0, 1], 'buildings.roofCurve': [0, 1], 'buildings.domes': [0, 1], 'buildings.terraces': [0, 1], 'buildings.turrets': [0, 1], 'buildings.crowns': [0, 1], 'buildings.finials': [0, 1], 'fantasy.degree': [0, 1], 'buildings.colourVariation': [0, 1],
   'trades.workshops': [0, 0.6], 'trades.shops': [0, 0.6], 'trades.civic': [0, 2],
-  'landmarks.heightScale': [0.6, 1.8], 'walls.height': [4, 20], 'walls.towerHeight': [6, 32], 'walls.towerPitch': [0.4, 2], 'buildings.crownPitch': [0.4, 2], 'roads.width': [0.6, 1.6], 'roads.wear': [0, 1], 'roads.stairs': [0.08, NO_STAIRS], 'environment.relief': [0, 1], 'environment.orchards': [0, 1], 'land.height': [10, 500], 'land.castle': [0, 80], 'land.steep': [0, 1], 'land.snow': [0, 1], 'weather.power': [0, 1], 'weather.wind': [0, 1], 'water.flow': [0, 2], 'water.waves': [0, 2], 'water.level': [-0.9, 0.9], 'water.tide': [0, 1], 'night.lamps': [0, 2], 'night.dark': [0, 1], 'things.amount': [0, 2], ...Object.fromEntries(THING_KINDS.map(k => [`things.kinds.${k}`, [0, 2] as const])), 'environment.trees': [0, 1],
+  'landmarks.heightScale': [0.6, 1.8], 'walls.height': [4, 20], 'walls.towerHeight': [6, 32], 'walls.towerPitch': [0.4, 2], 'buildings.crownPitch': [0.4, 2], 'roads.width': [0.6, 1.6], 'roads.wear': [0, 1], 'roads.blend': [0, 1], 'roads.squareBlend': [0, 1], 'roads.stairs': [0.08, NO_STAIRS], 'environment.relief': [0, 1], 'environment.orchards': [0, 1], 'land.height': [10, 500], 'land.castle': [0, 80], 'land.steep': [0, 1], 'land.snow': [0, 1], 'weather.power': [0, 1], 'weather.wind': [0, 1], 'water.flow': [0, 2], 'water.waves': [0, 2], 'water.level': [-0.9, 0.9], 'water.tide': [0, 1], 'night.lamps': [0, 2], 'night.dark': [0, 1], 'things.amount': [0, 2], ...Object.fromEntries(THING_KINDS.map(k => [`things.kinds.${k}`, [0, 2] as const])), 'environment.trees': [0, 1],
 }
 export const CHOICES = {
   roof: [['gable', tr('Gabled##roof')], ['hip', tr('Hipped##roof')], ['pyramid', tr('Pyramid##roof')], ['flat', tr('Flat##roof')]],
   cover: [['tile', tr('Tiles')], ['slate', tr('Slate')], ['thatch', tr('Thatch')], ['shingle', tr('Shingles')], ['turf', tr('Turf')]],
   walls: [['plaster', tr('Plaster')], ['timber', tr('Timber frame')], ['stone', tr('Stone')], ['brick', tr('Brick')], ['planks', tr('Planks')], ['logs', tr('Logs')]],
-  paving: [['cobble', tr('Cobbles')], ['setts', tr('Setts')], ['flags', tr('Stone slabs')], ['brick', tr('Herringbone brick')], ['gravel', tr('Gravel')], ['earth', tr('Trodden earth')]],
+  paving: [['cobble', tr('Cobbles')], ['setts', tr('Setts')], ['flags', tr('Stone slabs')], ['brick', tr('Herringbone brick')], ['gravel', tr('Gravel')], ['earth', tr('Trodden earth')], ['planks', tr('Planks')]],
   land: [['plain', tr('Plain')], ['hill', tr('City on a hill')], ['mesa', tr('City on a plateau')], ['slope', tr('City on a slope')], ['foothill', tr('At the foot of a mountain')], ['valley', tr('In a mountain valley')]],
   side: [['auto', tr('Choose for me')], ['n', tr('North')], ['ne', tr('North-east')], ['e', tr('East')], ['se', tr('South-east')], ['s', tr('South')], ['sw', tr('South-west')], ['w', tr('West')], ['nw', tr('North-west')]],
   weather: [['clear', tr('Clear')], ['cloudy', tr('Cloudy')], ['rain', tr('Rain')], ['storm', tr('Thunderstorm')], ['fog', tr('Fog')], ['snow', tr('Snow')]],
@@ -247,7 +252,7 @@ export const CHOICES = {
 export const TEMPLE_STYLES = CHOICES.temple.filter(([k]) => k !== 'whitecathedral')
 
 /** What each paving looks like when nobody chose a colour. */
-export const NATURAL: Record<Paving, string> = { cobble: '#a0958a', setts: '#a8a196', flags: '#c9bfa9', brick: '#b4694b', gravel: '#b3a78f', earth: '#a5835a' }
+export const NATURAL: Record<Paving, string> = { cobble: '#a0958a', setts: '#a8a196', flags: '#c9bfa9', brick: '#b4694b', gravel: '#b3a78f', earth: '#a5835a', planks: '#a08058' }
 
 /** Height that suits a shape when nobody chose one. */
 export const LAND_HEIGHT: Record<LandShape, number> = { plain: 60, hill: 60, mesa: 45, slope: 70, foothill: 190, valley: 160 }
@@ -278,7 +283,7 @@ const halfTimbered: StyleOptions = {
   things: { amount: 1, kinds: Object.fromEntries(THING_KINDS.map(k => [k, 1])) as Record<UsualKind, number> },
   roads: {
     main: 'setts', street: 'cobble', square: 'flags', country: 'earth',
-    mainColour: '#a8a196', streetColour: '#a0958a', squareColour: '#c9bfa9', countryColour: '#b89c70', width: 1, kerb: true, wear: 0.35, stairs: USUAL_STAIRS,
+    mainColour: '#a8a196', streetColour: '#a0958a', squareColour: '#c9bfa9', countryColour: '#b89c70', width: 1, kerb: true, blend: 0.25, squareBlend: 0.25, drawn: true, wear: 0.35, stairs: USUAL_STAIRS,
   },
   weather: { kind: 'clear', power: 0.5, wind: 0.3, from: 'w' },
   water: { flow: 1, waves: 1, level: 0, tide: 0.5 },

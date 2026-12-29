@@ -3,6 +3,7 @@ import type { Arms } from './arms.ts'
 import type { Moat } from './cuts.ts'
 import { quarryRing, type Quarry } from './quarry.ts'
 import type { Box, Pt, Ring } from './geom.ts'
+import type { Ground } from './paving.ts'
 import type { HallShape } from './halls.ts'
 import type { Turret } from './crowns.ts'
 import type { Make } from './makes.ts'
@@ -71,6 +72,8 @@ export interface Given {
   streets?: NamedStreet[]
   /** Names of the `squares` of the map, empty where one has none. */
   titles?: string[]
+  /** Surfaces of the `squares` that the author of a drawn map chose, null where the map says nothing. */
+  grounds?: (Ground | null)[]
   /** Hills and other parts of the land that the user named. */
   labels?: { at: Pt; name: string }[]
   /** Land of the houses with everything on it, and yards of churches. */

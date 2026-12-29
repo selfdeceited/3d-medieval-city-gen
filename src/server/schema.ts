@@ -3,7 +3,7 @@ import { GREENS } from '../core/city.ts'
 import { HALL_FORMS } from '../core/halls.ts'
 import { CHARGES, DIVISIONS, TINCTURES } from '../core/arms.ts'
 import { TURRET_SIZE } from '../core/crowns.ts'
-import { CHOICES, PRESETS, TEMPLE_STYLES } from '../core/options.ts'
+import { CHOICES, PAVINGS, PRESETS, TEMPLE_STYLES } from '../core/options.ts'
 import { MOST_PARTS, SHAPE_NAMES, SKINS } from '../core/models.ts'
 import { THING_KINDS } from '../core/things.ts'
 import { GROUP_TITLES, KINDS } from '../core/trades.ts'
@@ -110,6 +110,9 @@ export const lookChange = {
   options: z.record(z.string(), z.unknown()).optional().describe('Settings of the whole city by path, for example {"weather.kind": "rain", "buildings.roofPitch": 52}. editor_state with options: true lists them all with limits'),
   districts: z.array(z.strictObject({ district: z.int().min(-1).describe('Number from editor_state; -1 is the land outside'), set: loose(districtSet).nullable().describe('null drops all changes of the district') })).max(80).optional(),
   houses: z.array(z.strictObject({ house: z.int().min(0).describe('Number from find_buildings'), set: loose(houseSet).nullable().describe('null drops all changes of the house') })).max(200).optional(),
+  squares: z.array(z.strictObject({ square: z.int().min(0).describe('Number from editor_state'), set: z.strictObject({
+    paving: z.enum(PAVINGS).nullable().optional(), colour: z.string().regex(/^#[0-9a-f]{6}$/i).nullable().optional(), blend: z.number().min(0).max(1).nullable().optional().describe('Softness of its edge against roads, grass and other squares: 0 a clean cut, 0.25 usual, 1 melts over 4 m to each side'), roads: z.boolean().nullable().optional().describe('Streets and roads are seen on it'),
+  }).nullable().describe('Null gives the square back to the city, a null field only that field') })).max(60).optional().describe('Paving of single squares. For all of them use the options roads.square, roads.squareColour and roads.squareBlend; roads.blend is the softness of road edges'),
   halls: z.array(z.strictObject({ hall: z.int().min(0).describe('Number from editor_state'), form: hallForm.nullable().describe('Ready look; null gives back the one of the plan') })).max(40).optional().describe('Big buildings of a town of the plan (palace, town hall, monastery) with another ready look on the same ground'),
   things: z.array(z.discriminatedUnion('do', [
     z.strictObject({ do: z.literal('add'), kind: thingKind, at: point, turn: z.number().optional().describe('Where its front looks, degrees from east to north. Leave it out for an own building: it then faces the nearest street'), place: z.string().optional().describe('h12 for the yard of house 12') }),

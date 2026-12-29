@@ -3,6 +3,7 @@ import type { HouseFact } from '../../build/buildings/house.ts'
 import { formsFor, titleOf, type HallShape } from '../../core/halls.ts'
 import { isOpen } from '../../core/crowns.ts'
 import { CHOICES, type RoofType } from '../../core/options.ts'
+import type { SquareEdit } from '../../core/paving.ts'
 import { placeTitle } from '../../core/things.ts'
 import { isLandmark, KINDS } from '../../core/trades.ts'
 import type { CityInfo, Plot } from '../protocol.ts'
@@ -10,7 +11,7 @@ import { Button, cx, Note, Select } from '../ui/controls.tsx'
 import { Row } from '../ui/rows.tsx'
 import { useStore } from '../ui/store.ts'
 import type { Card } from './card.ts'
-import { DISTRICT, GRAND, HOUSE, LONE } from './controls.ts'
+import { DISTRICT, GRAND, HOUSE, LONE, SQUARE } from './controls.ts'
 import { useCity } from './host.ts'
 import { PlacePage } from './Things.tsx'
 
@@ -54,6 +55,19 @@ function HallPage({ card, hall }: { card: Card; hall: CityInfo['halls'][number] 
   )
 }
 
+/** The surface of a square, above its things. */
+function SquarePage({ card }: { card: Card }) {
+  const edit = card.squareEdit, look = card.squareLook
+  return (
+    <>
+      {SQUARE.map(c => { const field = c.path as keyof SquareEdit; return <Row key={field} c={c} value={look[field]} changed={field in edit} onSet={(_, v) => card.pave(field, v)} onClear={() => card.pave(field)} /> })}
+      <Button id="square-reset" className="reset" disabled={!Object.keys(edit).length} onClick={() => card.pave()}>{tr('Reset this square')}</Button>
+      <hr className="border-line" />
+      <PlacePage />
+    </>
+  )
+}
+
 const TABS = [tr('Building'), tr('District'), tr('Objects')]
 /** The card of what is selected in the city. */
 export function CardPanel() {
@@ -68,7 +82,7 @@ export function CardPanel() {
       {place && <Note className="px-4 pb-2.5">{place}</Note>}
       {fact && <div role="group" aria-label={tr('What to change')} className="tabs flex px-4">{TABS.map((t, i) => <Button key={t} look="choice" aria-pressed={i === tab} onClick={() => card.state.set({ tab: i as 0 | 1 | 2 })} className={cx('grow px-1.5!', i > 0 && '-ml-px rounded-l-none', i < 2 && 'rounded-r-none')}>{t}</Button>)}</div>}
       <div key={`${id} ${spot} ${at} ${tab}`} className="page grid grid-cols-[minmax(0,1fr)] gap-3 overflow-x-hidden overflow-y-auto px-4 pt-3.5 pb-4 [scrollbar-width:thin]">
-        {hall ? <HallPage card={card} hall={hall} /> : !plot || !fact || tab === 2 ? <PlacePage /> : tab === 0 ? <HousePage card={card} plot={plot} fact={fact} /> : <DistrictPage card={card} />}
+        {hall ? <HallPage card={card} hall={hall} /> : !plot || !fact || tab === 2 ? card.square === null ? <PlacePage /> : <SquarePage card={card} /> : tab === 0 ? <HousePage card={card} plot={plot} fact={fact} /> : <DistrictPage card={card} />}
       </div>
     </aside>
   )

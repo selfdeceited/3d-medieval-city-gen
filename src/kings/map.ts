@@ -3,6 +3,7 @@ import type { Bridge, Gate, Line, WallCircuit } from '../core/city.ts'
 import { bounds, centroid, dist, inWater, lineDistance, pointInRing, scale, signedArea, sub, unit, type Box, type Pt, type Ring } from '../core/geom.ts'
 import type { Ward } from '../core/wards.ts'
 import type { OwnMap } from '../core/ownMap.ts'
+import type { Ground } from '../core/paving.ts'
 import { bodyRadius } from '../core/crowns.ts'
 import { Run } from '../plan/passage.ts'
 import { areaOf, common, crossings, cut, grow, join, lengthOf, simplify, walkLine, type Shape } from '../plan/poly.ts'
@@ -168,6 +169,9 @@ function towersOf(k: Kings, walls: readonly WallCircuit[], taken: ReadonlySet<It
 
 const WARDS: Record<string, readonly [string, Ward]> = { craftmen: [tr('Craftsmen’s quarter'), 'craft'], merchants: [tr('Merchants’ quarter'), 'merchant'], farmers: [tr('Farmers’ quarter'), 'plain'] }
 
+/** Surfaces as Canvas of Kings paints them: cobbles melt into the ground and roads run over them, slabs keep closer to their edge, a deck of boards ends at once. */
+const GROUNDS: Record<string, Ground> = { stones: { paving: 'cobble', blend: 0.6, roads: true }, paving_stones: { paving: 'flags', blend: 0.35 }, wood: { paving: 'planks', blend: 0 } }
+
 /** Turns a map of Canvas of Kings into a map of ours, with every house, wall and tree where its author put it. */
 export function mapOfKings(text: string, name: string): OwnMap {
   const k = readKings(text), { homes, turrets, taken } = crowned(k), of = (test: RegExp) => k.paths.filter(p => test.test(p.kind))
@@ -182,7 +186,7 @@ export function mapOfKings(text: string, name: string): OwnMap {
   const rivers: Line[] = of(/^river/).filter(p => p.line.length > 1).map(p => ({ pts: eased(p.line), width: Math.max(4, Math.min(120, widthOf(p, 3))) }))
   const stairs = stairsOf(k), roads = of(/^road/).filter(p => p.line.length > 1 && lengthOf(p.line) > 3).map(p => ({ pts: eased(p.line), width: Math.max(2.6, Math.min(16, widthOf(p, 0.9))) })).filter(l => l.pts.length > 1)
   const main = (l: Line) => lengthOf(l.pts) > 90 || l.width > 6.4, highs = roads.filter(main), lanes = [...roads.filter(l => !main(l)).map(l => ({ ...l, foot: l.width < 3.6 })), ...stairs.map(s => ({ pts: eased(s.line), width: s.width, foot: true }))].filter(l => l.pts.length > 1)
-  const squares = of(/^(stones|paving_stones|market|wood)$/).filter(p => p.closed).map(p => simplify(counter(p.line), 0.4, true)).filter(r => r.length > 2 && signedArea(r) > 60)
+  const floors = of(/^(stones|paving_stones|market|wood)$/).filter(p => p.closed).map(p => ({ ring: simplify(counter(p.line), 0.4, true), ground: GROUNDS[p.kind] ?? null })).filter(({ ring: r }) => r.length > 2 && signedArea(r) > 60), squares = floors.map(f => f.ring)
   const quarters = k.paths.filter(p => p.closed && WARDS[p.kind]).map(p => ({ name: WARDS[p.kind]![0], ward: WARDS[p.kind]![1], ring: counter(p.line) }))
   const all = lookup(homes.map(h => h.ring)), streets = [...roads, ...squares.map(r => ({ pts: [...r, r[0]!], width: 0 }))].map(l => ({ ...l, box: grown(bounds([l.pts]), 40) }))
   const way = (p: Pt) => streets.reduce((m, l) => (p[0] > l.box.minX && p[0] < l.box.maxX && p[1] > l.box.minY && p[1] < l.box.maxY ? Math.min(m, lineDistance(p, l.pts) - l.width / 2) : m), Infinity)
@@ -203,7 +207,7 @@ export function mapOfKings(text: string, name: string): OwnMap {
     roads: highs, walls: rings, rivers, planks: piers, buildings: homes.map(h => h.ring), prisms: [], squares, greens: [], fields: of(/^field/).filter(p => p.closed && !trees.some(t => pointInRing(t, p.line))).map(p => simplify(counter(p.line), 0.6, true)).filter(r => r.length > 2 && signedArea(r) > 60), trees, districts: quarters, water: seas,
     given: {
       roles: homes.map(() => 'house'), fronts: homes.map(h => { const own = levelAt(centroid(h.ring), 3); return frontOf(h.ring, all, p => way(p) + (Math.abs(levelAt(p) - own) > 1.5 ? 25 : 0)) }), homes: town.map(c => quarters.findIndex(q => pointInRing(c, q.ring))), makes: homes.map(h => h.make), ...(turrets.length ? { turrets } : {}), ...(garlands.length ? { garlands } : {}), drawn: boxRing(drawn), things, bushes: plants(isBush), snags: plants(isSnag),
-      lanes, yards: [], closes: [], fences: [...of(/^(fence|hedge)/).filter(p => p.line.length > 1).map(p => ({ pts: p.closed ? [...p.line, p.line[0]!] : p.line, stone: false })), ...oldWallsOf(k).map(pts => ({ pts, stone: true }))], circuits: walls, bridges, piers, citadel: null, ...(lakes.length ? { ponds: lakes } : {}), centre, land: landOf(k, land, stairs, homes.map(h => h.ring)),
+      ...(floors.some(f => f.ground) ? { grounds: floors.map(f => f.ground) } : {}), lanes, yards: [], closes: [], fences: [...of(/^(fence|hedge)/).filter(p => p.line.length > 1).map(p => ({ pts: p.closed ? [...p.line, p.line[0]!] : p.line, stone: false })), ...oldWallsOf(k).map(pts => ({ pts, stone: true }))], circuits: walls, bridges, piers, citadel: null, ...(lakes.length ? { ponds: lakes } : {}), centre, land: landOf(k, land, stairs, homes.map(h => h.ring)),
     },
   }
 }

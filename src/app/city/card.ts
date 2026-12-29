@@ -4,6 +4,7 @@ import type { HallShape } from '../../core/halls.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import type { Model } from '../../core/models.ts'
 import type { CityInfo } from '../protocol.ts'
+import { squareLooks, type SquareEdit, type SquareLook } from '../../core/paving.ts'
 import { Store } from '../ui/store.ts'
 import type { ThingList } from './things.ts'
 
@@ -77,6 +78,17 @@ export class Card {
   drop(level: Level): void {
     const e = this.source.edits(), { [level === 'houses' ? String(this.id) : this.district]: _, ...rest } = e[level]
     this.source.change({ ...e, [level]: rest })
+    this.refresh()
+  }
+  /** Number of the selected square. */
+  get square(): number | null { const m = /^s(\d+)$/.exec(this.spot ?? ''); return m ? Number(m[1]) : null }
+  /** What was chosen for this square, and how it looks now. */
+  get squareEdit(): SquareEdit { return this.source.edits().squares?.[this.square!] ?? {} }
+  get squareLook(): SquareLook { return squareLooks(this.source.options(), this.square! + 1, this.source.info()?.grounds, this.source.edits().squares)[this.square!]! }
+  /** Changes one field of the square; without a field all of it follows the city again. */
+  pave(field?: keyof SquareEdit, value?: unknown): void {
+    const { squares = {}, ...others } = this.source.edits(), id = String(this.square), { [id]: _, ...rest } = squares, next = field ? edited(squares, id, field, value) : rest
+    this.source.change(Object.keys(next).length ? { ...others, squares: next } : others)
     this.refresh()
   }
   /** Another look of a big building; without one it returns to the plan. */

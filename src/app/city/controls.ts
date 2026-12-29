@@ -66,6 +66,7 @@ export const GROUPS: Readonly<Record<string, readonly Control[]>> = {
     { kind: 'choice', path: 'roads.street', label: tr('Streets'), items: CHOICES.paving }, { kind: 'colours', path: 'roads.streetColour', label: tr('Colour of streets') },
     { kind: 'choice', path: 'roads.square', label: tr('Square'), items: CHOICES.paving }, { kind: 'colours', path: 'roads.squareColour', label: tr('Colour of the square') },
     { kind: 'choice', path: 'roads.country', label: tr('Outside the town'), items: CHOICES.paving }, { kind: 'colours', path: 'roads.countryColour', label: tr('Colour outside the town') },
+    share('roads.blend', tr('Softness of road edges')), share('roads.squareBlend', tr('Softness of square edges')),
     share('roads.wear', tr('Wear and dirt')), { kind: 'check', path: 'roads.kerb', label: tr('Kerb') },
   ],
   Weather: [
@@ -90,6 +91,11 @@ export const GRAPHICS: readonly Control[] = [
 export const PEN: readonly Control[] = [{ kind: 'slider', path: 'lines', label: tr('Outline'), step: 0.05, range: [0, 1.5], show: percent }, { kind: 'check', path: 'worn', label: tr('Old sheet edges') }]
 const kindsIn = (g: KindGroup) => (Object.keys(KINDS) as Kind[]).filter(k => KINDS[k].group === g).map(k => [k, KINDS[k].title] as const)
 /** Of one house. */
+/** Surface of one square. */
+export const SQUARE: Control[] = [
+  { kind: 'choice', path: 'paving', label: tr('Paving'), items: CHOICES.paving }, { kind: 'colours', path: 'colour', label: tr('Colour of the paving') },
+  share('blend', tr('Softness of the edge'), [0, 1]), { kind: 'check', path: 'roads', label: tr('Roads run over it') },
+]
 export const HOUSE: readonly Control[] = [
   { kind: 'choice', path: 'kind', label: tr('Use'), items: kindsIn('home'), groups: (['workshop', 'shop', 'civic', 'landmark'] as const).map(g => ({ title: GROUP_TITLES[g], items: kindsIn(g) })) },
   { kind: 'slider', path: 'floors', label: tr('Floors'), range: [1, 8], step: 1 },

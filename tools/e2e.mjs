@@ -307,6 +307,19 @@ await Promise.all([
     check('it brings its own colour', await page.evaluate(() => window.engine.options.roads.squareColour) === '#b4694b')
     await page.waitForTimeout(400)
     check('roads change without a rebuild', await page.evaluate(() => window.built) === 0)
+    // One square on its own.
+    await page.mouse.click(720, 450)
+    const card = page.locator('#card'), own = () => page.evaluate(() => window.engine.edits.squares ?? null), edge = card.locator('label', { hasText: /^Softness of the edge/ }).locator('input')
+    check('a click on a square opens its paving', await card.locator('label', { hasText: /^Paving/ }).locator('select').inputValue() === 'brick')
+    await card.locator('label', { hasText: /^Paving/ }).locator('select').selectOption('planks'); await card.locator('input[type=color]').fill('#2040c0'); await edge.fill('0.8')
+    const blue = await look(), id = Object.keys(await own())[0]
+    check('one square takes another surface at once', blue[2] > blue[0] + 20, `${blue.map(Math.round)}`)
+    check('it is kept as a change of this square', JSON.stringify((await own())[id]) === '{"paving":"planks","colour":"#2040c0","blend":0.8}', JSON.stringify(await own()))
+    await page.waitForTimeout(400)
+    check('a square changes without a rebuild', await page.evaluate(() => window.built) === 0)
+    await page.click('#square-reset')
+    const back = await look()
+    check('a square returns to the city', await own() === null && Math.abs(back[0] - after[0]) < 3, `${back.map(Math.round)}`)
   }),
   scenario('things', async ({ page, name, rebuilt }) => {
     const all = () => page.evaluate(() => window.scene.things.all.map(t => [t.place, t.kind, t.x, t.y, t.turn, t.z].join())), at = (list, place) => list.filter(t => t.startsWith(`${place},`)), kinds = list => list.map(t => t.split(',')[1])
@@ -1357,6 +1370,9 @@ await Promise.all([
       check('assistant: a key of the plan gets a helpful refusal', plain.bad && /key of the plan/.test(plain.text))
       const back = await call('undo_in_editor')
       check('assistant: takes its change back', !back.bad && await page.evaluate(() => window.engine.options.weather.kind === 'clear' && !Object.keys(window.engine.edits.houses).length))
+      const paved = await call('change_editor', { squares: [{ square: 0, set: { paving: 'planks', blend: 0 } }] }), list = (await call('editor_state')).text
+      check('assistant: paves one square', !paved.bad && JSON.stringify(await page.evaluate(() => window.engine.edits.squares)) === '{"0":{"paving":"planks","blend":0}}' && /Squares: 0 .*planks .* blend 0, changed by hand/.test(list), /Squares:.*/.exec(list)?.[0].slice(0, 160))
+      await call('undo_in_editor')
       check('assistant: another town opens then', !(await call('open_in_editor', { town: made[1] })).bad && await name() === 'Check, variant 2')
       // The plan page follows the assistant, and the assistant sees what was done by hand.
       await page.goto(`${base}plan.html?town=${made[0]}`)

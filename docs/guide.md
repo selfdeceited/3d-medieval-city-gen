@@ -44,7 +44,7 @@ Everything is at the right edge, from top to bottom:
 
 ## Open a map from Canvas of Kings
 
-Open the `.mommap` file with the “Choose file” button in the “Another city” window, or drop it on the window. Every house, also those of quarters and roads, stands where it was drawn, with a roof of its kind: tiles, shingles, straw. Walls, palisades, gates, bridges, water, fields and trees are taken from the map too. A tower that you put on a house is a turret on its roof, with its own shape and size; one that stands apart is a tower of that shape. A closed wall is a solid part of the castle: a paved platform with battlements, on which houses, towers and catapults stand.
+Open the `.mommap` file with the “Choose file” button in the “Another city” window, or drop it on the window. Every house, also those of quarters and roads, stands where it was drawn, with a roof of its kind: tiles, shingles, straw. Walls, palisades, gates, bridges, water, fields and trees are taken from the map too. A tower that you put on a house is a turret on its roof, with its own shape and size; one that stands apart is a tower of that shape. A closed wall is a solid part of the castle: a paved platform with battlements, on which houses, towers and catapults stand. Squares keep the surface you painted: cobbles have a soft edge with the roads over them, slabs lie in even rows, and wood is a deck of planks. “Squares paved as on the map” in the “Roads” section turns this off.
 
 Raised plots become terraces, with cliffs where the map has them, and stairs climb them. One unit of height is 3.2 metres; the relief slider in the land settings changes that for the whole city. Stalls, tents, goods, carts, boats, ships, wells, cattle, bushes and flags stand where they were drawn, garlands hang over the streets from wall to wall, and ruined houses are ruins. The program adds nothing of its own to squares, jetties, shores and fields of such a map. People, birds, furniture and other small things are left out.
 
@@ -220,7 +220,11 @@ On high graphics, grass grows up to 160 metres around the place you look at, wit
 
 ### Roads
 
-Main roads, streets, the square and country tracks are set separately: cobbles, setts, stone slabs, brick, gravel or earth, their own colour, width of the main roads, wear and kerb. They change at once, without rebuilding.
+Main roads, streets, the square and country tracks are set separately: cobbles, setts, stone slabs, brick, gravel, earth or planks, their own colour, width of the main roads, wear and kerb. They change at once, without rebuilding.
+
+**Soft edges.** “Softness of road edges” and “Softness of square edges” set how far paving melts into what lies beside it. 0% is a clean cut, 25% is the usual look, and at 100% the stones thin out over about four metres to each side. A soft edge has no kerb.
+
+**One square.** Click a square in the city: its card has the paving, colour, softness of the edge and “Roads run over it” for this square alone. With the last one the streets are seen across the square. The “Reset” button beside a setting returns it to the general value. Where squares lie on one another, a click takes the upper one.
 
 ### Weather, wind and water
 

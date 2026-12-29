@@ -2,19 +2,26 @@ import * as THREE from 'three'
 import { layerMetres, LAYERS, LAYER_SIZE, SLOPE } from '../build/environment/pavement.ts'
 import { WATER_LEVEL } from '../core/ground.ts'
 import type { StyleOptions } from '../core/options.ts'
+import { squareLooks, USUAL_BLEND, type Ground } from '../core/paving.ts'
+import type { Edits } from '../core/edits.ts'
 import type { RoadData } from './protocol.ts'
-import type { StreetMask } from '../core/streets.ts'
+import { MOST_SQUARES, type StreetMask } from '../core/streets.ts'
 
-const EARTH = LAYERS.indexOf('earth'), TURF = LAYERS.indexOf('turf'), GRAVEL = LAYERS.indexOf('gravel'), FLAGS = LAYERS.indexOf('flags'), RUBBLE = LAYERS.indexOf('cobble')
+const EARTH = LAYERS.indexOf('earth'), TURF = LAYERS.indexOf('turf'), GRAVEL = LAYERS.indexOf('gravel'), FLAGS = LAYERS.indexOf('flags'), RUBBLE = LAYERS.indexOf('cobble'), PLANKS = LAYERS.indexOf('planks')
+/** How far the softest edge spreads to each side, metres. */
+const SPREAD = 4
 
 const HEAD = /* glsl */ `
 uniform sampler2D zones, around;
+// Which squares lie where, and what every one looks like: colour with paving, then softness and whether roads run over it.
+uniform sampler2D plots;
+uniform highp sampler2D looks;
 uniform highp sampler2DArray tiles;
 uniform float metres[${LAYERS.length}];
 uniform int kinds[4];
 uniform vec3 tints[4];
 uniform vec3 soil;
-uniform float halfWidth, kerb, wear, snowFrom, waterAt, banks;
+uniform float halfWidth, blend, kerb, wear, snowFrom, waterAt, banks;
 varying vec3 vPlace;
 varying vec3 vFacing;
 varying vec3 vEast, vNorth;
@@ -23,9 +30,28 @@ float roughHere;
 
 vec4 tile(int kind, vec2 dx, vec2 dy) { float m = metres[kind]; return textureGrad(tiles, vec3(vPlace.xy / m, float(kind)), dx / m, dy / m); }
 bool loose(int kind) { return kind == ${EARTH} || kind == ${GRAVEL}; }
+// How far an edge of this softness spreads to each side, metres; up to the usual one it does not.
+float spread(float softness) { return max(0.0, softness - ${USUAL_BLEND}) * ${(SPREAD / (1 - USUAL_BLEND)).toFixed(4)}; }
 // How much of a surface lies at a distance d inside its edge: stones end one by one, gravel and earth fade out.
-float cover(float d, float soft, bool isLoose, float height, float patches) {
-  return isLoose ? smoothstep(-0.55 - soft, 0.45 + soft, d + (patches - 0.5) * 2.2 + (height - 0.5) * 0.5) : smoothstep(-0.03 - soft, 0.03 + soft, d + (height - 0.6) * 0.22);
+float cover(float d, float soft, bool isLoose, float height, float patches, float softness) {
+  float uneven = min(1.0, softness * ${(1 / USUAL_BLEND).toFixed(1)}), wide = spread(softness);
+  if (isLoose) return smoothstep(-0.03 - 0.52 * uneven - soft - wide, 0.03 + 0.42 * uneven + soft + wide, d + (patches - 0.5) * (2.2 * uneven + wide * 0.8) + (height - 0.5) * 0.5 * uneven);
+  return smoothstep(-0.03 - soft - wide * 0.55, 0.03 + soft + wide * 0.55, d + (height - 0.6) * (0.22 * uneven + wide * 0.9) + (patches - 0.5) * wide * 0.8);
+}
+// The two squares here and the distance to the edge between them; only texels with the same two are mixed.
+vec3 plotAt(vec2 spot) {
+  ivec2 size = textureSize(plots, 0), most = size - 1;
+  vec2 at = spot * vec2(size) - 0.5, f = fract(at);
+  ivec2 o = ivec2(floor(at));
+  vec4 home = texelFetch(plots, clamp(ivec2(spot * vec2(size)), ivec2(0), most), 0);
+  float sum = 0.0, all = 0.0;
+  for (int k = 0; k < 4; k++) {
+    ivec2 step = ivec2(k & 1, k >> 1);
+    vec4 t = texelFetch(plots, clamp(o + step, ivec2(0), most), 0);
+    float w = (step.x == 1 ? f.x : 1.0 - f.x) * (step.y == 1 ? f.y : 1.0 - f.y);
+    if (t.rg == home.rg) { sum += t.b * w; all += w; }
+  }
+  return vec3(floor(home.rg * 255.0 + 0.5), ((all > 0.0 ? sum / all : home.b) * 255.0 - 128.0) / 16.0);
 }
 `
 
@@ -74,20 +100,35 @@ float white = smoothstep(-16.0, 16.0, vPlace.z - snowFrom + (wide - 0.5) * 70.0 
 colour = mix(colour, vec3(0.86, 0.9, 0.95), white);
 slopeHere *= 1.0 - white * 0.8;
 
-// Streets first, then country roads, main roads of the town and squares, each over the last.
-for (int pass = 0; pass < 4; pass++) {
-  bool onSquare = pass == 3, country = pass == 1;
-  int zoneId = pass == 0 ? 1 : onSquare ? 2 : country ? 3 : 0, kind = kinds[zoneId];
-  float d = pass == 0 ? street : onSquare ? square : road;
-  if (d < -3.0 || dry <= 0.0 || country && near.b > 0.97 || pass == 2 && near.b < 0.08) continue;
+// Streets first, then country roads, main roads of the town and squares, each over the last. A square that lies on another one or beside it comes after that one.
+vec3 plot = square > -${(3 + SPREAD).toFixed(1)} ? plotAt(spot) : vec3(0.0);
+// Roads that run over a square go on under its fading edge, so that no soil shows between the two.
+vec4 upper = texelFetch(looks, ivec2(int(plot.x), 1), 0), lower = plot.y > 0.0 ? texelFetch(looks, ivec2(int(plot.y), 1), 0) : upper;
+float beneath = plot.x > 0.0 && max(upper.g, lower.g) > 0.5 ? smoothstep(-1.0, 1.0, square) * (1.0 + spread(blend) * 1.4 + spread(max(upper.r, lower.r)) * 1.4) : 0.0;
+for (int pass = 0; pass < 5; pass++) {
+  bool onSquare = pass > 2, country = pass == 1, onTop = pass == 4;
+  if (onTop && plot.y == 0.0) break;
+  int zoneId = pass == 0 ? 1 : country ? 3 : 0, kind = kinds[zoneId];
+  vec3 tint = tints[zoneId];
+  float other = max(road, way), softness = blend, d = onSquare ? square : pass == 0 ? (beneath > 0.0 ? max(street, way + beneath) : street) : road + beneath;
+  if (onSquare) {
+    if (plot.x == 0.0) break;
+    int which = int(onTop || plot.y == 0.0 ? plot.x : plot.y);
+    vec4 look = texelFetch(looks, ivec2(which, 0), 0), more = texelFetch(looks, ivec2(which, 1), 0);
+    tint = look.rgb; kind = int(look.a + 0.5); softness = more.r;
+    if (onTop) d = min(d, plot.z);
+    if (more.g > 0.5) d = min(d, -other);
+  }
+  float reach = spread(softness);
+  if (d < -3.0 - reach || dry <= 0.0 || country && near.b > 0.97 || pass == 2 && near.b < 0.08) continue;
   // Where a road runs out in the fields it grows narrow and patchy.
   if (country) d -= (1.0 - zone.a) * 1.3;
   // Where another way comes onto a square there is no kerb, and the stones of both are mixed.
-  float other = max(road, way), joint = onSquare ? smoothstep(-1.2, 0.2, other) : 0.0;
+  float joint = onSquare ? smoothstep(-1.2, 0.2, other) : 0.0;
   bool isLoose = loose(kind);
   vec4 t = tile(kind, dx, dy);
   float worn = clamp(wear * 1.5 - 0.25 + (patches - 0.5) * 1.6 + (wide - 0.5) + (onSquare ? 0.55 * smoothstep(-5.0, 0.0, other) : pass == 2 ? 0.4 * smoothstep(-5.0, 0.0, square) : 0.0), 0.0, 1.0) * wear;
-  vec3 c = mix(tints[zoneId], tints[0], onSquare ? 0.3 * smoothstep(-6.0, 0.5, other) : 0.0) * t.b * 2.0 * (0.86 + 0.28 * wide);
+  vec3 c = mix(tint, tints[0], onSquare && kind != ${PLANKS} ? 0.3 * smoothstep(-6.0, 0.5, other) : 0.0) * t.b * 2.0 * (0.86 + 0.28 * wide);
   vec2 s = (t.rg * 255.0 - 128.0) / 127.0 * ${SLOPE};
   float rough = isLoose ? 1.0 : 0.82;
   if (country || pass == 2) {
@@ -105,20 +146,21 @@ for (int pass = 0; pass < 4; pass++) {
   // A trodden verge outside the edge.
   float verge = (1.0 - smoothstep(0.0, 1.0, -d / 2.4 + (patches - 0.5) * 0.9)) * step(d, 0.4) * dry * even * (pass == 0 ? 0.55 : 0.8);
   if (pass == 0 || country) colour = mix(colour, dirt, verge * (country ? zone.a * (1.0 - near.b) : 1.0));
-  float w = cover(d + joint * ((patches - 0.5) * 1.8 + (t.a - 0.6) * 0.5), soft, isLoose, t.a, patches) * dry * even;
+  float w = cover(d + joint * ((patches - 0.5) * 1.8 + (t.a - 0.6) * 0.5), soft, isLoose, t.a, patches, softness) * dry * even;
   // Pavement of the town ends stone by stone on the way out.
   if (pass == 2) w *= smoothstep(0.4, 0.6, near.b + (t.a - 0.6) * 0.5 + (patches - 0.5) * 0.45);
   if (country) w *= smoothstep(0.1, 0.65, zone.a + (patches - 0.5) * 0.5 + (t.a - 0.5) * 0.2);
   colour = mix(colour, c, w);
   slopeHere = mix(slopeHere, s, w);
   roughHere = mix(roughHere, rough, w);
-  if (pass > 1 && kerb > 0.5 && !isLoose) {
+  if (pass > 1 && !onTop && kerb > 0.5 && !isLoose && kind != ${PLANKS} && reach < 0.6) {
     float edged = onSquare ? 1.0 - joint : smoothstep(0.65, 0.9, near.b) * (1.0 - smoothstep(-1.8, -0.7, square)) * (1.0 - smoothstep(0.1, 0.7, way));
+    edged *= 1.0 - reach / 0.6;
     // Gutter inside, a row of long light stones outside.
     colour *= 1.0 - 0.3 * edged * smoothstep(0.45 + soft, 0.1, d) * smoothstep(-0.02 - soft, 0.02 + soft, d) * dry;
     float band = smoothstep(-0.34 - soft, -0.3 + soft, d) * smoothstep(0.02 + soft, -0.02 - soft, d) * dry * edged;
     vec4 k = tile(${FLAGS}, dx, dy);
-    colour = mix(colour, mix(tints[zoneId], vec3(0.62, 0.59, 0.53), 0.6) * k.b * 2.0, band);
+    colour = mix(colour, mix(tint, vec3(0.62, 0.59, 0.53), 0.6) * k.b * 2.0, band);
     slopeHere = mix(slopeHere, (k.rg * 255.0 - 128.0) / 127.0 * ${SLOPE}, band);
   }
 }
@@ -133,20 +175,21 @@ diffuseColor.rgb *= colour;
 
 const VERTEX_HEAD = 'varying vec3 vPlace, vFacing;\nvarying vec3 vEast, vNorth;'
 
-interface MaskTextures { zones: THREE.Texture; around: THREE.Texture }
+const MASKS = ['zones', 'around', 'plots'] as const
+type MaskTextures = Record<(typeof MASKS)[number], THREE.Texture>
 export interface RoadTextures { tiles: THREE.DataArrayTexture | null; town: MaskTextures; whole: MaskTextures; all: THREE.Texture[] }
 
 /** Not yet on the GPU, so the caller can send them one by one. */
 export function roadTextures({ tiles: data, town, all }: RoadData): RoadTextures {
-  const mask = ({ nx, ny, zones, around }: StreetMask): MaskTextures => {
-    const texture = (pixels: Uint8Array, format: THREE.PixelFormat) => {
-      const t = new THREE.DataTexture(pixels as Uint8Array<ArrayBuffer>, nx, ny, format)
-      t.magFilter = t.minFilter = THREE.LinearFilter
+  const mask = ({ nx, ny, zones, around, grounds }: StreetMask): MaskTextures => {
+    const texture = (pixels: Uint8Array, wide = nx, high = ny, filter: THREE.MagnificationTextureFilter = THREE.LinearFilter) => {
+      const t = new THREE.DataTexture(pixels as Uint8Array<ArrayBuffer>, wide, high, THREE.RGBAFormat)
+      t.magFilter = t.minFilter = filter
       t.unpackAlignment = 1
       t.needsUpdate = true
       return t
     }
-    return { zones: texture(zones, THREE.RGBAFormat), around: texture(around, THREE.RGBAFormat) }
+    return { zones: texture(zones), around: texture(around), plots: grounds ? texture(grounds, nx, ny, THREE.NearestFilter) : texture(new Uint8Array(4), 1, 1, THREE.NearestFilter) }
   }
   let tiles: THREE.DataArrayTexture | null = null
   if (data) {
@@ -159,17 +202,20 @@ export function roadTextures({ tiles: data, town, all }: RoadData): RoadTextures
     tiles.needsUpdate = true
   }
   const a = mask(town), b = mask(all)
-  return { tiles, town: a, whole: b, all: [...(tiles ? [tiles] : []), a.zones, a.around, b.zones, b.around] }
+  return { tiles, town: a, whole: b, all: [...(tiles ? [tiles] : []), ...MASKS.map(k => a[k]), ...MASKS.map(k => b[k])] }
 }
+
+const empty = (): Record<(typeof MASKS)[number], { value: THREE.Texture | null }> => ({ zones: { value: null }, around: { value: null }, plots: { value: null } })
 
 /** Everything drawn on the ground. Road settings are uniforms, so changing them needs no rebuild. */
 export class Pavement {
   private readonly shared = {
     tiles: { value: null as THREE.DataArrayTexture | null }, metres: { value: layerMetres },
     kinds: { value: [0, 0, 0, 0] }, tints: { value: [0, 1, 2, 3].map(() => new THREE.Color()) }, soil: { value: new THREE.Color() },
-    halfWidth: { value: 4 }, kerb: { value: 1 }, wear: { value: 0.4 }, snowFrom: { value: 1e6 }, waterAt: { value: WATER_LEVEL }, banks: { value: 1 },
+    looks: { value: new THREE.DataTexture(new Float32Array((MOST_SQUARES + 1) * 8), MOST_SQUARES + 1, 2, THREE.RGBAFormat, THREE.FloatType) },
+    halfWidth: { value: 4 }, blend: { value: USUAL_BLEND }, kerb: { value: 1 }, wear: { value: 0.4 }, snowFrom: { value: 1e6 }, waterAt: { value: WATER_LEVEL }, banks: { value: 1 },
   }
-  private readonly masks = { town: { zones: { value: null as THREE.Texture | null }, around: { value: null as THREE.Texture | null } }, all: { zones: { value: null as THREE.Texture | null }, around: { value: null as THREE.Texture | null } } }
+  private readonly masks = { town: empty(), all: empty() }
 
   /** Distances to houses in town, for the shadows of lamplight. */
   get around(): THREE.Texture | null { return this.masks.town.around.value }
@@ -184,12 +230,15 @@ export class Pavement {
 
   use({ tiles, town, whole }: RoadTextures): void {
     if (tiles) { this.shared.tiles.value?.dispose(); this.shared.tiles.value = tiles }
-    for (const [to, from] of [[this.masks.town, town], [this.masks.all, whole]] as const) for (const k of ['zones', 'around'] as const) { to[k].value?.dispose(); to[k].value = from[k] }
+    for (const [to, from] of [[this.masks.town, town], [this.masks.all, whole]] as const) for (const k of MASKS) { to[k].value?.dispose(); to[k].value = from[k] }
   }
 
-  /** With `cliffs` steep land in the town stays bare rock. */
-  style({ roads, environment, land }: StyleOptions, roadWidth: number, cliffs = false): void {
-    const u = this.shared
+  /** With `cliffs` steep land in the town stays bare rock; `grounds` are surfaces that the map brings for its squares. */
+  style({ roads, environment, land }: StyleOptions, { roadWidth, cliffs = false, squares, grounds }: { roadWidth: number; cliffs?: boolean; squares: number; grounds?: readonly (Ground | null)[] }, edits: Edits['squares']): void {
+    const u = this.shared, looks = u.looks.value, cells = looks.image.data as Float32Array, colour = new THREE.Color(), plain = squareLooks({ roads }, 1, undefined, undefined)[0]!
+    squareLooks({ roads }, Math.min(squares, MOST_SQUARES - 1), grounds, edits).concat(plain).forEach((l, i) => { colour.set(l.colour); cells.set([colour.r, colour.g, colour.b, LAYERS.indexOf(l.paving)], (i + 1) * 4); cells.set([l.blend, l.roads ? 1 : 0, 0, 0], (MOST_SQUARES + 1 + i + 1) * 4) })
+    looks.needsUpdate = true
+    u.blend.value = roads.blend
     u.banks.value = cliffs ? 0 : 1
     ;(['main', 'street', 'square', 'country'] as const).forEach((z, i) => { u.kinds.value[i] = LAYERS.indexOf(roads[z]); u.tints.value[i]!.set(roads[`${z}Colour`]) })
     u.soil.value.set(environment.roadColour).lerp(new THREE.Color('#6d5639'), 0.5)

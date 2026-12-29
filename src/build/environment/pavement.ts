@@ -52,6 +52,8 @@ const coursed = (rows: number, cols: number, gap: number, round: number, spread:
   return [d < 0 ? 0.12 * rough : 0.14 + smooth(0, round * 1.1, d) * (0.6 + sunk * 0.16) + rough * 0.1, d < 0 ? 0.5 : (1 + (rand(id, row, seed + 3) - 0.5) * spread) * (0.9 + rough * 0.2)]
 }
 
+const BOARDS = coursed(20, 2, 0.07, 0.05, 0.34, 83)
+
 const RECIPES: Record<Layer, Recipe> = {
   cobble: {
     metres: 2.6, relief: 0.045, at: (u, v) => {
@@ -80,6 +82,13 @@ const RECIPES: Record<Layer, Recipe> = {
     metres: 5, relief: 0.05, at: (u, v) => {
       const [d, id] = cells(u, v, 72, 0.9, 61), base = cloud(u, v, 7, 62), fine = cloud(u, v, 64, 65), grit = noise(u, v, 256, 69), pebble = rand(id, 0, 63) > 0.86 ? smooth(0.2, 0.7, d) : 0
       return [base * 0.5 + fine * 0.24 + grit * 0.08 + pebble * 0.18, 0.5 + base * 0.36 + fine * 0.44 + grit * 0.22 + pebble * (0.15 + rand(id, 1, 63) * 0.45)]
+    },
+  },
+  // Boards of a deck with the grain along them.
+  planks: {
+    metres: 4.8, relief: 0.014, at: (u, v) => {
+      const [h, tone] = BOARDS(u, v), grain = noise(u, v, 10, 81, 240) * 0.6 + noise(u, v, 26, 82, 480) * 0.4
+      return [h * 0.86 + grain * 0.14, tone * (0.8 + grain * 0.4)]
     },
   },
   turf: {

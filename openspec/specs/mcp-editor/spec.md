@@ -58,3 +58,10 @@ The edit tool SHALL change the look of a large building by its number. The state
 #### Scenario: An unsuitable look
 - **WHEN** the assistant asks for a look for which the plot is too small
 - **THEN** the edit is rejected, and the answer lists the suitable looks
+
+### Requirement: Paving of a square through MCP
+The system SHALL list the squares of the open city with number, place and surface, and SHALL let an MCP client change the surface, colour, edge and roads of one square or give it back to the city.
+
+#### Scenario: An unknown square
+- **WHEN** a client names a square that does not exist
+- **THEN** nothing changes and the answer names the possible numbers

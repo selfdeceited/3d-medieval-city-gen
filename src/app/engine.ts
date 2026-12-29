@@ -80,6 +80,7 @@ export class Engine {
     this.edits = edits
     learnModels(edits.models)
     // Roads and light are drawn by the scene, so they change at once.
+    this.scene.squares = edits.squares
     this.scene.style(options)
     if (this.shape && this.wanted() !== this.asked) this.build()
   }
@@ -88,7 +89,7 @@ export class Engine {
   idle(): Promise<void> { return this.busy || this.loading ? new Promise(ok => this.resting.push(ok)) : Promise.resolve() }
   private rest(): void { for (const f of this.resting.splice(0)) f() }
 
-  private wanted(): string { return JSON.stringify([this.sequence, forWorker(this.options), this.edits]) }
+  private wanted(): string { const { squares: _, ...edits } = this.edits; return JSON.stringify([this.sequence, forWorker(this.options), edits]) }
 
   private build(): void {
     if (this.busy) { this.queued = true; return }
@@ -133,6 +134,7 @@ export class Engine {
       learnModels(this.edits.models)
       this.info = m.info
       this.facts = new Map()
+      this.scene.squares = this.edits.squares
       this.scene.showCity(m.info)
       this.loading.resolve(m.info)
       this.loading = null
