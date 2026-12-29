@@ -101,7 +101,7 @@ function bastion(site: Site, at: Pt, dir: Pt, side: number, z0: number, z1: numb
   for (let i = 0; i < 4; i++) { const f = facade(ring, i); for (const h of [4.2, 9]) if (z1 - h > site.floor) slit(site, f, f.len / 2, z1 - h) }
   if (!hat) { crown(site, ring, z1, 0.4, 0.9, 1.5); if (side > 4.6) standard(site, at, z1 + 0.2); return }
   band(brush, ring, z1 - 0.5, 0.5, 0.3, shade(s.stone, 1.07))
-  cone(site, ring, z1, z1 + side * 1.25 * Math.max(0.6, s.pitch), 0.45)
+  cone(site, ring, z1, z1 + side * 1.25 * Math.max(0.6, s.pitch) * s.towerPitch, 0.45)
 }
 
 /** The flag of the town on a pole. */
@@ -118,7 +118,7 @@ function donjon(site: Site, at: Pt, r: number, z0: number, z1: number): void {
   const top = circle(at, r * 0.62, 16), high = z1 + 5.5
   top.forEach((a, i) => m.wall(a, box(top, i + 1), z1, high, light))
   if (s.windows) for (let i = 1; i < 16; i += 4) { const f = facade(top, i); drawArchWindow(brush, f, f.len / 2, z1 + 2, Math.min(0.9, f.len * 0.6), 2, s.stone, rng, false) }
-  cone(site, top, high, high + r * 1.9 * Math.max(0.55, s.pitch), 0.6)
+  cone(site, top, high, high + r * 1.9 * Math.max(0.55, s.pitch) * s.towerPitch, 0.6)
   standard(site, add(at, [r * 0.86, 0]), z1 + 0.2)
 }
 
@@ -208,7 +208,7 @@ export function turret(site: Site, at: Pt, r: number, z0: number, z1: number, ha
   ring.forEach((a, i) => m.wall(a, box(ring, i + 1), z0, z1, s.stone))
   crown(site, ring, z1, 0.5, 0.9, 1.45)
   for (let i = 0; i < 14; i += 3) { const f = facade(ring, i); slit(site, f, f.len / 2, z1 - 4.2) }
-  if (hat) cone(site, circle(at, r * 0.86, 14), z1 + 1.9, z1 + 1.9 + r * 2.5, 0.25)
+  if (hat) cone(site, circle(at, r * 0.86, 14), z1 + 1.9, z1 + 1.9 + r * 2.5 * s.towerPitch, 0.25)
   if (hat) circle(at, r * 0.8, 14).forEach((a, i, all) => m.wall(a, box(all, i + 1), z1, z1 + 2, shade(s.stone, 0.92)))
 }
 
@@ -229,7 +229,7 @@ function keep(site: Site, p: Plan, slot: Slot, z0: number, z1: number): void {
     const r = 1.9, hat = add(a, [0, 0])
     const shaft = circle(hat, r, 12)
     shaft.forEach((q, j) => m.wall(q, box(shaft, j + 1), z0, z1 + 3.4, shade(s.stone, 1.02)))
-    cone(site, shaft, z1 + 3.4, z1 + 3.4 + r * 3.4, 0.35)
+    cone(site, shaft, z1 + 3.4, z1 + 3.4 + r * 3.4 * s.towerPitch, 0.35)
   })
   // Roofed lodge on the platform.
   const inner = safeOffset(ring, () => -2.6)

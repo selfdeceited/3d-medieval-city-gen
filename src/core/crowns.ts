@@ -2,7 +2,7 @@ import type { Building, City } from './city.ts'
 import { centroid, type Pt, type Ring } from './geom.ts'
 
 /** Shapes of the turrets that stand on roofs, and of the tops of lone towers. */
-export const CROWNS = ['cone', 'tent', 'star', 'dome', 'tiers', 'peak', 'round', 'square', 'penta'] as const
+export const CROWNS = ['cone', 'tent', 'star', 'dome', 'tiers', 'peak', 'round', 'square', 'penta', 'skirt'] as const
 export type Crown = (typeof CROWNS)[number]
 export const isCrown = (v: unknown): v is Crown => typeof v === 'string' && (CROWNS as readonly string[]).includes(v)
 /** An open platform behind battlements: something else may stand on it. */
@@ -27,7 +27,7 @@ export interface Turret {
 export type Shape = Pick<Turret, 'at' | 'r' | 'turn' | 'form'>
 
 /** Walls under a roof of the reach 1, and how many there are. */
-const BODY: Record<Crown, readonly [sides: number, reach: number]> = { cone: [10, 0.86], tent: [8, 0.7], star: [8, 0.22], dome: [12, 0.92], tiers: [4, 0.7], peak: [4, 0.86], round: [12, 0.94], square: [4, 0.94], penta: [5, 0.95] }
+const BODY: Record<Crown, readonly [sides: number, reach: number]> = { cone: [10, 0.86], tent: [8, 0.7], star: [8, 0.22], dome: [12, 0.92], tiers: [4, 0.7], peak: [4, 0.86], round: [12, 0.94], square: [4, 0.94], penta: [5, 0.95], skirt: [12, 0.92] }
 export const sidesOf = (c: Crown): number => BODY[c][0]
 /** From the middle to a corner of the walls. */
 export const bodyRadius = ({ form, r }: Pick<Shape, 'form' | 'r'>): number => r * BODY[form][1] * (BODY[form][0] === 4 ? Math.SQRT2 : 1)

@@ -1,5 +1,6 @@
 import { tr } from '../../core/lang.ts'
 import { TURRET_SIZE } from '../../core/crowns.ts'
+import { PITCH, TOWER_HEIGHT, TOWER_SIZE } from '../../core/site.ts'
 import { CHOICES, TEMPLE_STYLES } from '../../core/options.ts'
 import { degreeTitle } from '../../core/fantasy.ts'
 import { GROUP_TITLES, KINDS, type Kind, type KindGroup } from '../../core/trades.ts'
@@ -39,7 +40,7 @@ export const GROUPS: Readonly<Record<string, readonly Control[]>> = {
   Facades: [
     { kind: 'few', path: 'buildings.openings', label: tr('Windows and doors'), items: [['square', tr('Straight'), 'square', tr('Rectangular')], ['round', tr('Arched'), 'arch'], ['pointed', tr('Pointed'), 'lancet']] },
     share('buildings.carving', tr('Carved surrounds')), share('buildings.balconies', tr('Balconies')),
-    share('buildings.lattice', tr('Carved screens')), share('buildings.turrets', tr('Corner turrets')), share('buildings.crowns', tr('Roof turrets')), share('buildings.finials', tr('Wrought-iron finials')),
+    share('buildings.lattice', tr('Carved screens')), share('buildings.turrets', tr('Corner turrets')), share('buildings.crowns', tr('Roof turrets')), factor('buildings.crownPitch', tr('Steepness of turret roofs')), share('buildings.finials', tr('Wrought-iron finials')),
     share('buildings.timber', tr('Timber-framed houses')),
     { kind: 'colours', path: 'buildings.timberColour', label: tr('Beams') }, { kind: 'few', path: 'buildings.framing', label: tr('Beam pattern'), items: [['braced', tr('With braces'), 'braced'], ['posts', tr('Posts only'), 'posts']] },
     { kind: 'slider', path: 'buildings.jetty', label: tr('Jettied floors'), step: 0.02, show: metres },
@@ -55,7 +56,7 @@ export const GROUPS: Readonly<Record<string, readonly Control[]>> = {
   'Walls and towers': [
     { kind: 'slider', path: 'walls.height', label: tr('Wall height'), step: 0.5, show: metres },
     { kind: 'slider', path: 'walls.towerHeight', label: tr('Tower height'), step: 0.5, show: metres },
-    { kind: 'choice', path: 'walls.towerRoof', label: tr('Tower tops'), items: CHOICES.towerRoof },
+    { kind: 'choice', path: 'walls.towerRoof', label: tr('Tower tops'), items: CHOICES.towerRoof }, factor('walls.towerPitch', tr('Steepness of tower roofs')),
     { kind: 'check', path: 'walls.battlements', label: tr('Battlements') }, { kind: 'choice', path: 'walls.material', label: tr('Wall material'), items: CHOICES.rampart },
     { kind: 'colours', path: 'walls.stoneColour', label: tr('Stone') }, { kind: 'colours', path: 'walls.roofColour', label: tr('Spires') },
   ],
@@ -97,10 +98,18 @@ export const HOUSE: readonly Control[] = [
   { kind: 'choice', path: 'cover', label: tr('Roof covering'), items: CHOICES.cover },
   { kind: 'choice', path: 'openings', label: tr('Windows and doors'), items: CHOICES.openings }, { kind: 'choice', path: 'gables', label: tr('Gables'), items: CHOICES.gables },
   { kind: 'choice', path: 'turret', label: tr('Turret on the roof'), items: CHOICES.turret }, { kind: 'slider', path: 'turretSize', label: tr('Turret size'), range: TURRET_SIZE, step: 0.05, show: percent },
+  { kind: 'slider', path: 'turretPitch', label: tr('Steepness of its roof'), range: PITCH, step: 0.05, show: percent },
   { kind: 'choice', path: 'style', label: tr('Temple style'), items: TEMPLE_STYLES },
   { kind: 'choice', path: 'temple', label: tr('Temple shape'), items: CHOICES.cathedral.slice(1) }, { kind: 'choice', path: 'castle', label: tr('Castle shape'), items: CHOICES.castle.slice(1) },
   { kind: 'slider', path: 'fantasy', label: tr('Fantasy strength'), range: [0, 1], step: 0.05, show: degree },
   { kind: 'colours', path: 'wallColour', label: tr('Wall colour') }, { kind: 'colours', path: 'roofColour', label: tr('Roof colour') },
+]
+/** Of a house that is a tower: the same fields by other names. */
+export const LONE: Readonly<Record<string, string>> = { floors: tr('Height, floors'), turret: tr('Tower top'), turretSize: tr('Tower size') }
+/** Of one tower of a wall. */
+export const TOWER: readonly Control[] = [
+  factor('height', tr('Height'), TOWER_HEIGHT), factor('size', tr('Width'), TOWER_SIZE),
+  { kind: 'choice', path: 'roof', label: tr('Tower top'), items: CHOICES.towerRoof }, factor('pitch', tr('Steepness of its roof'), PITCH),
 ]
 /** The only fields that a church, a cathedral or a castle obeys. */
 export const GRAND = new Set(['kind', 'fantasy', 'wallColour', 'roofColour'])

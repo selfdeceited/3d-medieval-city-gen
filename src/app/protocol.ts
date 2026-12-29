@@ -1,5 +1,6 @@
 import type { PartGroup } from '../build/environment/index.ts'
 import type { Barriers } from '../core/foundry.ts'
+import type { Floor } from '../build/environment/floors.ts'
 import type { HouseFact } from '../build/buildings/house.ts'
 import type { CityMeshes } from '../build/result.ts'
 import type { BuildingRole, NamedStreet } from '../core/city.ts'
@@ -80,7 +81,7 @@ export type Request =
 
 export type Response =
   | { type: 'loaded'; id: number; info: CityInfo; grid: Omit<GroundGrid, 'shore'> }
-  | { type: 'built'; id: number; meshes: CityMeshes; heights: Float32Array; pools: Pool[]; /** Ditches with their water. */ reaches: readonly Reach[]; quarries: readonly Quarry[]; maps: GroundMaps | null; roads: RoadData | null; facts: Map<number, HouseFact>; /** Every house where it stands now, and stairs in the streets. */ plots: Plot[]; flights: Flight[]; ms: number }
+  | { type: 'built'; id: number; meshes: CityMeshes; heights: Float32Array; pools: Pool[]; /** Ditches with their water. */ reaches: readonly Reach[]; quarries: readonly Quarry[]; maps: GroundMaps | null; roads: RoadData | null; facts: Map<number, HouseFact>; /** Every house where it stands now, and stairs in the streets. */ plots: Plot[]; flights: Flight[]; /** Platforms of castles. */ floors: Floor[]; ms: number }
   /** New houses for some map cells; everything else stays. */
   | { type: 'patched'; id: number; cells: string[]; houses: MeshPart[]; facts: Map<number, HouseFact>; ms: number }
   /** Ends every build; null when nothing about the things changed. */

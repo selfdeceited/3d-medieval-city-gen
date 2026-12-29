@@ -6,7 +6,7 @@ import { facade, plan, type Brush } from './brush.ts'
 import { spike } from './details.ts'
 import { archOutline } from './openings.ts'
 
-export interface CrownLook { wall: Rgb; body: MaterialId; roof: Rgb; cover: MaterialId; pointed: boolean; /** Without them the drum is blind. */ windows: boolean; metal?: Rgb; /** Posts at the corners of a framed drum. */ timber?: Rgb }
+export interface CrownLook { wall: Rgb; body: MaterialId; roof: Rgb; cover: MaterialId; pointed: boolean; /** Without them the drum is blind. */ windows: boolean; /** Steepness of the roof against the usual one. */ pitch?: number; metal?: Rgb; /** Posts at the corners of a framed drum. */ timber?: Rgb }
 
 /** A folded roof: rings of corners and hollows between them, one above another, up to a tip. */
 function folded(m: MeshBuffer, at: Pt, turn: number, points: number, levels: readonly (readonly [corner: number, hollow: number, z: number])[], tip: number, c: Rgb): void {
@@ -36,7 +36,7 @@ function battlements(brush: Brush, ring: Ring, inner: Ring, z: number, c: Rgb, b
 
 /** The top of a turret, or of a tower: `z` is where its walls end. Returns the height of its tip. */
 export function drawCrown(brush: Brush, t: Shape, z: number, look: CrownLook): number {
-  const { at, r, form } = t, n = sidesOf(form), phase = phaseOf(t), roof = brush.base(look.cover), c = look.roof, wide = n === 4 ? r * Math.SQRT2 : r
+  const { at, r, form } = t, n = sidesOf(form), phase = phaseOf(t), roof = brush.base(look.cover), c = look.roof, wide = n === 4 ? r * Math.SQRT2 : r, up = r * (look.pitch ?? 1)
   if (form === 'round' || form === 'square' || form === 'penta') {
     const body = bodyOf(t), out = circle(at, wide, n, phase), inside = circle(at, Math.max(0.3, wide - (n === 4 ? 0.7 : 0.5)), n, phase), m = brush.base(look.body)
     body.forEach((a, i) => { const k = (i + 1) % n; m.polygon([[...a, z - 0.7], [...body[k]!, z - 0.7], [...out[k]!, z], [...out[i]!, z]], shade(look.wall, 1.06)) })
@@ -45,15 +45,15 @@ export function drawCrown(brush: Brush, t: Shape, z: number, look: CrownLook): n
     return z + 1.65
   }
   if (form === 'tent') {
-    const tip = z + r * 1.3
-    folded(roof, at, t.turn, 8, [[r, r * 0.76, z - r * 0.05], [r * 0.66, r * 0.53, z + r * 0.24], [r * 0.32, r * 0.27, z + r * 0.68]], tip, c)
+    const tip = z + up * 1.3
+    folded(roof, at, t.turn, 8, [[r, r * 0.76, z - r * 0.05], [r * 0.66, r * 0.53, z + up * 0.24], [r * 0.32, r * 0.27, z + up * 0.68]], tip, c)
     spike(brush, at, tip - 0.25, 0.7 + r * 0.16, look.metal)
     return tip
   }
   if (form === 'star') {
     // Four long blades that sweep down from the spire and rest on thin buttresses.
-    const tip = z + r * 1.35, b = bodyRadius(t), m = brush.base(look.body)
-    folded(roof, at, t.turn, 4, [[r, r * 0.25, z], [r * 0.56, r * 0.215, z + r * 0.13], [r * 0.24, r * 0.17, z + r * 0.42], [r * 0.1, r * 0.09, z + r * 0.85]], tip, c)
+    const tip = z + up * 1.35, b = bodyRadius(t), m = brush.base(look.body)
+    folded(roof, at, t.turn, 4, [[r, r * 0.25, z], [r * 0.56, r * 0.215, z + up * 0.13], [r * 0.24, r * 0.17, z + up * 0.42], [r * 0.1, r * 0.09, z + up * 0.85]], tip, c)
     for (let i = 0; i < 4; i++) {
       const a = t.turn + (i * Math.PI) / 2, d: Pt = [Math.cos(a), Math.sin(a)], w = Math.min(0.22, r * 0.03), p = (x: number, s: number, h: number): V3 => [at[0] + d[0] * x - d[1] * s, at[1] + d[1] * x + d[0] * s, h], low = z - r * 0.22
       m.polygon([p(b * 0.8, -w, low), p(r * 0.86, -w, z - 0.02), p(b * 0.8, -w, z - 0.02)], look.wall); m.polygon([p(b * 0.8, w, z - 0.02), p(r * 0.86, w, z - 0.02), p(b * 0.8, w, low)], look.wall)
@@ -73,21 +73,34 @@ export function drawCrown(brush: Brush, t: Shape, z: number, look: CrownLook): n
     return tip
   }
   disc(roof, at, wide, z - 0.02, n, shade(c, 0.5), phase, 0, true)
+  if (form === 'skirt') {
+    // A wide roof around a drum with battlements, and a small cone inside them.
+    const b = r * 0.5, eave = z + up * 0.45, top = eave + 1 + r * 0.12, m = brush.base(look.body), rim = circle(at, b * 1.08, n, phase), tip = top + 0.4 + up * 0.66
+    frustum(roof, at, r, z - 0.02, r, z + 0.14, n, shade(c, 0.75), phase); frustum(roof, at, r, z + 0.14, b * 0.98, eave, n, c, phase)
+    const rib = brush.detail(look.cover)
+    for (let i = 0; i < n; i++) { const a = phase + (i * 2 * Math.PI) / n, p = (x: number, h: number): V3 => [at[0] + Math.cos(a) * x, at[1] + Math.sin(a) * x, h]; rib.beam(p(r, z + 0.16), p(b, eave + 0.02), 0.16, 0.14, shade(c, 0.78)) }
+    frustum(m, at, b, eave - 0.6, b, top - 0.4, n, look.wall, phase); frustum(m, at, b, top - 0.4, b * 1.08, top, n, shade(look.wall, 1.06), phase)
+    battlements(brush, rim, circle(at, b * 1.08 - 0.45, n, phase), top, look.wall, look.body)
+    frustum(m, at, b * 0.72, top, b * 0.72, top + 0.42, n, shade(look.wall, 0.9), phase); disc(roof, at, b * 0.8, top + 0.4, n, shade(c, 0.5), phase, 0, true)
+    frustum(roof, at, b * 0.8, top + 0.4, 0, tip, n, shade(c, 1.05), phase)
+    spike(brush, at, tip - 0.25, 0.6 + r * 0.16, look.metal)
+    return tip
+  }
   if (form === 'tiers') {
     let low = z - 0.02, w = wide
     for (let k = 0; k < 2; k++) {
-      const eave = low + r * 0.1, mid = eave + r * 0.42, top = mid + r * 0.42
+      const eave = low + r * 0.1, mid = eave + up * 0.42, top = mid + r * 0.42
       frustum(roof, at, w, low, w * 0.9, eave, 4, shade(c, 0.94), phase); frustum(roof, at, w * 0.9, eave, w * 0.52, mid, 4, c, phase)
       frustum(brush.base(look.body), at, w * 0.52, mid - 0.05, w * 0.52, top, 4, look.wall, phase)
       w *= 0.76; low = top - 0.02
       disc(roof, at, w, low, 4, shade(c, 0.5), phase, 0, true)
     }
-    const tip = low + r * 0.85
-    frustum(roof, at, w, low, w * 0.42, low + r * 0.3, 4, c, phase); frustum(roof, at, w * 0.42, low + r * 0.3, 0, tip, 4, c, phase)
+    const tip = low + up * 0.85
+    frustum(roof, at, w, low, w * 0.42, low + up * 0.3, 4, c, phase); frustum(roof, at, w * 0.42, low + up * 0.3, 0, tip, 4, c, phase)
     spike(brush, at, tip - 0.25, 0.6 + r * 0.2, look.metal ?? [196, 160, 84])
     return tip
   }
-  const tip = z + r * (form === 'peak' ? 1.45 : 1.6)
+  const tip = z + up * (form === 'peak' ? 1.45 : 1.6)
   frustum(roof, at, wide, z - 0.02, wide * 0.72, z + (tip - z) * 0.22, n, c, phase); frustum(roof, at, wide * 0.72, z + (tip - z) * 0.22, 0, tip, n, c, phase)
   spike(brush, at, tip - 0.25, 0.6 + r * 0.16, look.metal)
   return tip

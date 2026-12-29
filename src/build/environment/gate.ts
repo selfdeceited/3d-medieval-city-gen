@@ -6,6 +6,7 @@ import { GLASS_LIT, shade, type MeshSink, type V3 } from '../../core/mesh.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import { Frame } from './frame.ts'
 import { IRON, TIMBER, TIMBER_DARK, VOID, type WallColours } from './palette.ts'
+import { lookAt, type TowerLook } from '../../core/site.ts'
 import { buildTower, window } from './tower.ts'
 import { towerSides, type WallShape } from './walls.ts'
 
@@ -17,7 +18,7 @@ export function gatePlan(g: Gate, radius: number): { frame: Frame; half: number;
 
 const DEPTH = 8, SPRING = 3.7, ARCH = 9
 
-export function buildGate(sink: MeshSink, ground: Ground, g: Gate, s: WallShape, o: StyleOptions, c: WallColours): void {
+export function buildGate(sink: MeshSink, ground: Ground, g: Gate, s: WallShape, o: StyleOptions, c: WallColours, looks?: readonly TowerLook[]): void {
   const { frame: f, half, flank } = gatePlan(g, s.gateRadius), at = g.pos, front = DEPTH / 2, w = half + 2.6
   const stone = sink.get('masonry', 'base', at), trim = sink.get('masonry', 'detail', at), wood = sink.get('planks', 'detail', at), iron = sink.get('metal', 'detail', at)
   const area = ground.range([f.pt(-front, -half), f.pt(front, -half), f.pt(front, half), f.pt(-front, half)])
@@ -27,10 +28,10 @@ export function buildGate(sink: MeshSink, ground: Ground, g: Gate, s: WallShape,
 
   // The towers are round and cover only a part of the sides.
   for (const side of [-1, 1]) { const wall: V3[] = [[front, side * w, foot], [-front, side * w, foot], [-front, side * w, top], [front, side * w, top]]; f.poly(stone, side > 0 ? wall : wall.reverse(), shade(c.stone, 0.96)) }
-  for (const side of ([-1, 1] as const).filter(s => !g.bare?.includes(s))) buildTower(sink, ground, {
-    at: f.pt(1, side * flank), radius: s.gateRadius, top: Math.max(road + s.towerHeight * 0.98, floor + (roofed ? 3.2 : 2)), roof: o.walls.towerRoof,
+  for (const side of ([-1, 1] as const).filter(s => !g.bare?.includes(s))) { const at = f.pt(1, side * flank), own = lookAt(looks, at); buildTower(sink, ground, {
+    at, radius: s.gateRadius, top: Math.max(road + s.towerHeight * 0.98 * (own?.height ?? 1), floor + (roofed ? 3.2 : 2)), roof: own?.roof ?? o.walls.towerRoof,
     battlements: o.walls.battlements, sides, flare: 0.3, phase: Math.atan2(f.dir[1], f.dir[0]) + Math.PI / sides, flag: side > 0,
-  }, c)
+  }, own?.pitch ? { ...c, pitch: own.pitch } : c) }
 
   const arch = Array.from({ length: ARCH + 1 }, (_, i): Pt => [-half * Math.cos((Math.PI * i) / ARCH), spring + rise * Math.sin((Math.PI * i) / ARCH)])
   const hole: Pt[] = [[-half, foot], ...arch, [half, foot]], outline: Pt[] = [[-w, foot], ...hole, [w, foot], [w, top], [-w, top]]

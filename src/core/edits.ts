@@ -24,6 +24,8 @@ export interface HouseEdit {
   /** What stands on the roof, and how large it is against its usual size. */
   turret?: Crown | 'none'
   turretSize?: number
+  /** Steepness of its roof against the usual one. */
+  turretPitch?: number
   /** Form of a church or a cathedral, and of a castle. */
   temple?: TemplePlan
   /** Style of this temple, instead of the one of the city. */

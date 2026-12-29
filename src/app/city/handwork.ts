@@ -1,9 +1,10 @@
 import { tr } from '../../core/lang.ts'
 import type { Edits } from '../../core/edits.ts'
-import { centroid, dist, type Pt } from '../../core/geom.ts'
+import { centroid, dist, pointInRing, type Pt } from '../../core/geom.ts'
 import { standing } from '../../core/relay.ts'
+import type { StyleOptions } from '../../core/options.ts'
 import type { Restyle } from '../../core/restyle.ts'
-import { nearestTower, settle, towerName, type LandHow, type Tower } from '../../core/site.ts'
+import { lookAt, nearestTower, placed, settle, towerName, type LandHow, type Tower, type TowerLook } from '../../core/site.ts'
 import type { CityInfo } from '../protocol.ts'
 import type { CityScene } from '../scene.ts'
 import { Store } from '../ui/store.ts'
@@ -12,6 +13,7 @@ export interface HandHost {
   scene: CityScene
   info: () => CityInfo | null
   edits: () => Edits
+  walls: () => StyleOptions['walls']
   /** Makes a change by the common rules and tells what was done; throws with a reason. */
   act: (c: Restyle) => string[]
   put: (e: Edits) => void
@@ -20,7 +22,7 @@ export interface HandHost {
   /** The glow goes back to what is selected. */
   rest: () => void
 }
-type Mode = { do: 'move'; id: number; /** Turned by hand, degrees. */ turn: number | undefined } | { do: 'land' } | { do: 'tower'; tower: Tower; gone: boolean } | { do: 'done' }
+type Mode = { do: 'move'; id: number; /** Turned by hand, degrees. */ turn: number | undefined } | { do: 'land' } | { do: 'tower'; tower: Tower; gone: boolean } | { do: 'house'; id: number; gone: boolean } | { do: 'done' }
 const circle = ([x, y]: Pt, r: number): Pt[] => Array.from({ length: 28 }, (_, i): Pt => [x + Math.cos((i * Math.PI) / 14) * r, y + Math.sin((i * Math.PI) / 14) * r])
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
@@ -33,12 +35,14 @@ interface Shown {
   how: LandHow
   size: number
   lift: number
+  /** The edits that are shown. */
+  edits: Edits | null
   /** The last step by hand can be taken back. */
   back: boolean
 }
 /** Tools of the hand for the place itself: moves a house, repairs the land, takes a tower away. */
 export class Handwork {
-  readonly state = new Store<Shown>({ mode: null, text: '', how: 'smooth', size: 14, lift: 3, back: false })
+  readonly state = new Store<Shown>({ mode: null, text: '', how: 'smooth', size: 14, lift: 3, edits: null, back: false })
   private readonly host: HandHost
   /** Edits before and after the last steps by hand. */
   private past: { before: Edits; after: Edits }[] = []
@@ -80,6 +84,48 @@ export class Handwork {
     this.say(hit.gone ? tr('This was a {0}', towerName(hit.tower)) : capital(towerName(hit.tower)))
     this.host.scene.mark(circle(hit.tower.at, hit.tower.r + 0.4))
   }
+  /** What the tower has now: its own values over those of the city. */
+  get tower(): { own: Partial<TowerLook>; now: TowerLook & { of: Tower['of'] } } | null {
+    const m = this.mode
+    if (m?.do !== 'tower') return null
+    const own = lookAt(this.host.edits().site?.looks, m.tower.at) ?? {}, { towerRoof, towerPitch } = this.host.walls()
+    return { own, now: { height: 1, size: 1, roof: towerRoof, pitch: towerPitch, ...m.tower.look, ...own, at: m.tower.at, of: m.tower.of } }
+  }
+  /** Another height, width, top or steepness of the tower; without a value it returns to that of the city. */
+  shape(field: 'height' | 'size' | 'roof' | 'pitch', value: unknown): void {
+    const m = this.mode, at = m?.do === 'tower' ? m.tower.at : null
+    if (!at) return
+    const { at: _, [field]: _old, ...rest } = this.tower!.own as TowerLook, next = value === undefined ? rest : { ...rest, [field]: value }, had = lookAt(this.host.edits().site?.looks, at), before = this.host.edits(), last = this.past.at(-1)
+    // A slider sends every step of its way; together they are one change.
+    const same = this.shaping === field && last?.after === before
+    this.act({ site: [...(had ? [{ do: 'usual_tower' as const, at }] : []), ...(Object.keys(next).length ? [{ do: 'tower' as const, at, ...next }] : [])] }, true)
+    if (same) this.past = [...this.past.slice(0, -2), { before: last.before, after: this.host.edits() }]
+    this.shaping = field
+    const size = (lookAt(this.host.edits().site?.looks, at)?.size ?? 1)
+    this.host.scene.mark(circle(at, m!.do === 'tower' ? (m as { tower: Tower }).tower.r * size + 0.4 : 1))
+  }
+  private shaping = ''
+  /** Takes the house away or brings it back. */
+  razeHouse(id: number): void {
+    const m = this.mode, gone = m?.do === 'house' && m.id === id && m.gone
+    if (!gone) this.start({ do: 'house', id, gone: false })
+    if (!this.act({ streets: [{ do: gone ? 'rebuild' : 'raze', house: id }] })) return
+    this.become({ do: 'house', id, gone: !gone })
+    this.say(gone ? tr('The house is back') : tr('The house is removed. Click its place later to bring it back'))
+    this.glow(id)
+  }
+  private glow(id: number): void { this.host.scene.mark(placed(this.host.info()!.land.houses[id]!.ring, this.host.edits().site?.moved[id])) }
+  /** The house that the user removed from this point. */
+  razedAt(at: Pt): number | null {
+    const { streets, site } = this.host.edits(), houses = this.host.info()?.land.houses
+    return streets?.razed.find(id => houses?.[id] && pointInRing(at, placed(houses[id]!.ring, site?.moved[id]))) ?? null
+  }
+  /** Its place was clicked. */
+  emptyAt(id: number): void {
+    this.start({ do: 'house', id, gone: true })
+    this.say(tr('A house stood here'))
+    this.glow(id)
+  }
   /** True when the click was for this tool. */
   click(x: number, y: number): boolean {
     if (!this.aiming) return false
@@ -105,12 +151,13 @@ export class Handwork {
   private start(m: Mode): void { this.host.started(); this.over = null; this.become(m) }
   private say(t: string): void { this.state.set({ text: t }) }
   private become(mode: Mode | null): void {
-    this.state.set({ mode, back: this.past.at(-1)?.after === this.host.edits() })
+    this.state.set({ mode, edits: this.host.edits(), back: this.past.at(-1)?.after === this.host.edits() })
     document.body.classList.toggle('placing', this.aiming)
   }
-  private act(c: Restyle): boolean {
+  private act(c: Restyle, quiet = false): boolean {
     const before = this.host.edits()
-    try { this.say(capital(this.host.act(c).join('; '))) } catch (e) { this.say((e as Error).message); return false }
+    this.shaping = ''
+    try { const said = capital(this.host.act(c).join('; ')); if (!quiet) this.say(said) } catch (e) { this.say((e as Error).message); return false }
     this.past = [...this.past, { before, after: this.host.edits() }].slice(-40)
     this.become(this.mode)
     return true
@@ -121,7 +168,7 @@ export class Handwork {
     this.host.put(last.before)
     this.say(tr('Undone'))
     const m = this.mode
-    this.become(m?.do === 'tower' ? { ...m, gone: !m.gone } : m)
+    this.become(m?.do === 'house' ? { ...m, gone: !!this.host.edits().streets?.razed.includes(m.id) } : m?.do === 'tower' ? { ...m, gone: !!this.host.edits().site?.towers.some(p => dist(p, m.tower.at) < 0.6) } : m)
   }
   /** Takes the tower away or puts it back. */
   raze(): void {

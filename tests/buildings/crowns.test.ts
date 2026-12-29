@@ -26,6 +26,10 @@ const broken = (parts: readonly MeshPart[]): number => parts.reduce((bad, { posi
 const plain = draw({}, () => true), house = town.city.houses.filter(h => plain.facts.get(h.id)?.kind === 'house' && plain.facts.get(h.id)!.roof !== 'flat').reduce((a, b) => (b.area > a.area ? b : a)), id = house.id
 
 describe('turrets on roofs', () => {
+  it('have a roof as steep as is asked, one or all of them', () => {
+    const tall = (form: Crown, turretPitch?: number, crownPitch = 1) => { const p = structuredClone(quiet); p.buildings.crownPitch = crownPitch; return top(draw({ [id]: { turret: form, ...(turretPitch ? { turretPitch } : {}) } }, i => i === id, p).parts) }
+    for (const form of ['cone', 'skirt'] as const) { expect(tall(form, 1.8)).toBeGreaterThan(tall(form) + 0.5); expect(tall(form, 0.5)).toBeLessThan(tall(form)); expect(tall(form, undefined, 1.8)).toBeCloseTo(tall(form, 1.8), 4) }
+  })
   it('have walls of the right shape', () => {
     for (const form of CROWNS) { const t = { at: [3, 4] as Pt, r: 2, turn: 0.4, form }; expect(signedArea(bodyOf(t))).toBeGreaterThan(0.1); for (const p of bodyOf(t)) expect(Math.hypot(p[0] - 3, p[1] - 4)).toBeCloseTo(bodyRadius(t), 6) }
   })

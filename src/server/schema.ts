@@ -9,7 +9,7 @@ import { THING_KINDS } from '../core/things.ts'
 import { GROUP_TITLES, KINDS } from '../core/trades.ts'
 import { WARDS } from '../core/wards.ts'
 import { WAY } from '../core/relay.ts'
-import { LIFT, PATCH } from '../core/site.ts'
+import { LIFT, PATCH, PITCH, TOWER_HEIGHT, TOWER_SIZE } from '../core/site.ts'
 import { AVENUE, BRIDGE, CALLED, CANAL, CENTRES, CORES, ENTRIES, EPOCHS, COURTS, FABRIC, FORT, HALL, HILL, ISLE, MOATS, MOLE, MOST, NUCLEI, OUTSKIRTS, PINNED, POPULATION, RELIEFS, RIVERS, SEAS, SIDES, SITES, SPANS, STREAM, STRENGTHS, VILLAGE, WALLS, YARDS } from '../plan/brief.ts'
 import { KINDS as PLACES } from '../plan/edit.ts'
 
@@ -99,7 +99,7 @@ export const districtSet = z.strictObject({
   workshops: z.number().min(0).max(0.6), shops: z.number().min(0).max(0.6), things: z.number().min(0).max(2).describe('Multiplies things in the streets'),
 })
 export const houseSet = z.strictObject({
-  kind: keys(KINDS), floors: z.int().min(1).max(8), walls: one(CHOICES.walls), roof: one(CHOICES.roof), cover: one(CHOICES.cover), openings: one(CHOICES.openings), gables: one(CHOICES.gables), turret: told(CHOICES.turret, 'Turret on the roof'), turretSize: z.number().min(TURRET_SIZE[0]).max(TURRET_SIZE[1]).describe('Size of the turret against its usual one'), temple: told(CHOICES.cathedral.slice(1), 'Form of a church or a cathedral'), style: told(TEMPLE_STYLES, 'Style of this temple instead of the one of the city'), castle: told(CHOICES.castle.slice(1), 'Form of a castle'), fantasy: share, wallColour: colour, roofColour: colour,
+  kind: keys(KINDS), floors: z.int().min(1).max(8), walls: one(CHOICES.walls), roof: one(CHOICES.roof), cover: one(CHOICES.cover), openings: one(CHOICES.openings), gables: one(CHOICES.gables), turret: told(CHOICES.turret, 'Turret on the roof'), turretSize: z.number().min(TURRET_SIZE[0]).max(TURRET_SIZE[1]).describe('Size of the turret against its usual one'), turretPitch: range(PITCH).describe('Steepness of its roof against the usual one'), temple: told(CHOICES.cathedral.slice(1), 'Form of a church or a cathedral'), style: told(TEMPLE_STYLES, 'Style of this temple instead of the one of the city'), castle: told(CHOICES.castle.slice(1), 'Form of a castle'), fantasy: share, wallColour: colour, roofColour: colour,
   model: z.string().describe('Number of an own model that stands on this plot instead of the house, its front to the street; its size is fitted to the plot. null gives the house back'),
 })
 /** Every field may be left out, and null gives the value back to the level above. */
@@ -130,7 +130,9 @@ export const lookChange = {
     z.strictObject({ do: z.literal('land'), how: z.enum(['smooth', 'level', 'raise', 'lower']).describe('smooth takes away a step, a bump or a pit; level makes it flat'), ring: z.array(point).min(3).max(80).optional().describe('Outline of the land, such as a ring drawn by the user'), at: point.optional().describe('Instead of ring, with radius'), radius: range(PATCH).optional().describe('Metres, 12 by default'), by: range(LIFT).optional().describe('Metres for raise and lower, 3 by default'), to: z.number().min(0).max(300).optional().describe('For level: height above the water, usual is the middle height there') }).describe('Puts a patch of land right; its edge runs out softly, houses on it follow'),
     z.strictObject({ do: z.literal('unland'), at: point }).describe('Takes the last such patch at the point back'),
     z.strictObject({ do: z.literal('raze_tower'), at: point.describe('On the tower or within 5 m') }).describe('Removes one tower of a wall or a gate; the wall stays whole'), z.strictObject({ do: z.literal('rebuild_tower'), at: point }),
-  ])).max(40).optional().describe('Moves houses, repairs the land and removes single towers of the open city'),
+    z.strictObject({ do: z.literal('tower'), at: point.describe('On the tower or within 5 m'), height: range(TOWER_HEIGHT).optional().describe('Against its usual height, 1 = as it was'), size: range(TOWER_SIZE).optional().describe('Its radius against the usual one; not for gate towers'), roof: one(CHOICES.towerRoof), pitch: range(PITCH).optional().describe('Steepness of the roof, 1 = usual') }).describe('Gives one tower of a wall or a gate a look of its own'),
+    z.strictObject({ do: z.literal('usual_tower'), at: point }).describe('Takes that look back'),
+  ])).max(40).optional().describe('Moves houses, repairs the land, and removes or changes single towers of the open city'),
 }
 export const hour = z.number().min(0).max(24)
 /** The look that a town keeps. Districts and houses are left out: their numbers change with the plan. */

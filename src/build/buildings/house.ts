@@ -93,7 +93,7 @@ export function entrance(ring: Ring, entry: Doorway | null, ground: Ground, room
 }
 
 /** What the interface shows about a finished building. */
-export interface HouseFact { kind: Kind; /** Form of a church or a castle. */ temple?: TemplePlan; style?: Temple; castle?: CastlePlan; floors: number; walls: WallKind; roof: RoofType; cover: RoofCover; openings?: Openings; gables?: Gables; fantasy?: number; wallColour: string; roofColour: string; /** What stands on the roof. */ turret?: Crown | 'none'; turretSize?: number; smoke?: V3; /** Of big buildings only. */ door?: Door; /** Height of the paved ward of a castle. */ deck?: number; /** An own model stands here; `tight` when the plot is too small for it. */ model?: { id: string; title: string; scale: number; tight: boolean } }
+export interface HouseFact { kind: Kind; /** Form of a church or a castle. */ temple?: TemplePlan; style?: Temple; castle?: CastlePlan; floors: number; /** Height of the eaves above the water. */ eave?: number; walls: WallKind; roof: RoofType; cover: RoofCover; openings?: Openings; gables?: Gables; fantasy?: number; wallColour: string; roofColour: string; /** What stands on the roof. */ turret?: Crown | 'none'; turretSize?: number; turretPitch?: number; /** The whole building is a tower. */ tower?: true; smoke?: V3; /** Of big buildings only. */ door?: Door; /** Height of the paved ward of a castle. */ deck?: number; /** An own model stands here; `tight` when the plot is too small for it. */ model?: { id: string; title: string; scale: number; tight: boolean } }
 
 export const hex = (c: Rgb): string => '#' + c.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('')
 
@@ -120,6 +120,9 @@ function pickRoof(weights: Record<RoofType, number>, t: number): RoofType {
 export function easeRise(run: number): number { return run <= EASY_RISE ? run : Math.min(TOP_RISE, EASY_RISE + (run - EASY_RISE) * 0.45) }
 
 export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Brush, use: Kind = 'house', edit: HouseEdit = {}, roomAt: (at: Pt, clearance: number) => number = () => Infinity, own: readonly Turret[] = []): HouseFact {
+  const lone = own.find(t => t.whole), scaled = lone ? edit.turretSize ?? 1 : 1
+  // A tower grows with its walls, not only with its roof.
+  if (lone && scaled !== 1) h = { ...h, area: h.area * scaled ** 2, ring: h.ring.map(([x, y]): Pt => [lone.at[0] + (x - lone.at[0]) * scaled, lone.at[1] + (y - lone.at[1]) * scaled]) }
   const o = s.options, profile = PROFILES[use] ?? {}, rng = (k: number) => new Rng(s.seed, h.id, k), straw = !edit.cover && rng(STREAM.straw).next() < s.thatch, cover = edit.cover ?? (straw ? 'thatch' : o.roofCover)
   const { ring, edges } = tidy(h.ring, h.edges), n = ring.length
   const free = edges.map(e => e.clearance > 0.9), airy = edges.map(e => e.clearance > AIR)
@@ -186,7 +189,7 @@ export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Bru
   const corner = new Rng(s.seed, h.id, STREAM.turret), towered = corner.next() < Math.max(o.turrets, spell?.turrets ?? 0), spiked = corner.next() < Math.max(o.finials, spell?.finials ?? 0)
   const nook = towered && floors > 1 && use !== 'mill' && !whole ? openCorner(top, edges.map(e => e.clearance), 3) : null
   const cw = rng(STREAM.crown), large = h.area / s.medianArea, chosen = cw.next() < o.crowns * (large > 1.3 ? 2.2 : large > 0.8 ? 1 : 0) && use === 'house' && floors > 1 && !flat && !nook && !spell?.ziggurat
-  const crowns = crownsOn(roof, top, own.filter(t => !t.whole), edit, chosen, cw, o.corners > 0.3), crownLook: CrownLook = { wall, body: body === 'logs' ? 'planks' : body, roof: roofColour, cover: cover === 'thatch' || cover === 'turf' ? 'shingle' : cover, pointed: (edit.openings ?? (o.openings === 'square' ? spell?.openings : undefined) ?? o.openings) === 'pointed', windows: o.windows, ...(framed ? { timber: s.timber } : {}), ...(spell?.metal ? { metal: spell.metal } : {}) }
+  const crowns = crownsOn(roof, top, own.filter(t => !t.whole), edit, chosen, cw, o.corners > 0.3), crownLook: CrownLook = { wall, body: body === 'logs' ? 'planks' : body, roof: roofColour, cover: cover === 'thatch' || cover === 'turf' ? 'shingle' : cover, pointed: (edit.openings ?? (o.openings === 'square' ? spell?.openings : undefined) ?? o.openings) === 'pointed', windows: o.windows, pitch: edit.turretPitch ?? o.crownPitch, ...(framed ? { timber: s.timber } : {}), ...(spell?.metal ? { metal: spell.metal } : {}) }
   if (whole) {
     const form = edit.turret && edit.turret !== 'none' ? edit.turret : whole.form
     drawCrown(brush, { ...whole, form, r: whole.r * (bodyRadius(whole) / bodyRadius({ form, r: whole.r })) * (edit.turretSize ?? 1) }, eave - TUCK, crownLook)
@@ -272,8 +275,8 @@ export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Bru
   }
 
   const fact: HouseFact = {
-    kind: use, floors, walls: brick ? 'brick' : stone ? 'stone' : logs ? 'logs' : planked ? 'planks' : framed ? 'timber' : 'plaster', roof: roof.type, cover, wallColour: hex(wall), roofColour: hex(roofColour), openings: look.head!, gables, fantasy: spell?.degree ?? 0,
-    turret: whole || crowns.length ? (edit.turret && edit.turret !== 'none' ? edit.turret : (whole ?? crowns[0]!.t).form) : 'none', turretSize: edit.turretSize ?? 1,
+    kind: use, floors, eave, walls: brick ? 'brick' : stone ? 'stone' : logs ? 'logs' : planked ? 'planks' : framed ? 'timber' : 'plaster', roof: roof.type, cover, wallColour: hex(wall), roofColour: hex(roofColour), openings: look.head!, gables, fantasy: spell?.degree ?? 0,
+    turret: whole || crowns.length ? (edit.turret && edit.turret !== 'none' ? edit.turret : (whole ?? crowns[0]!.t).form) : 'none', turretSize: edit.turretSize ?? 1, turretPitch: edit.turretPitch ?? o.crownPitch, ...(whole ? { tower: true as const } : {}),
   }
   if (use !== 'house') drawTrade(use, {
     arms: s.arms,
@@ -283,7 +286,7 @@ export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Bru
   const metal = spell?.metal
   if (nook) {
     const r = Math.min(1.7, corner.range(1.15, 1.6)), from = floor0 + Math.max(1, floors - 2) * storey + 0.4
-    drawCornerTurret(brush, nook, r, from, eave + Math.max(1.2, Math.min(3.2, roof.rise * 0.45)), { wall, body, roof: roofColour, cover, curve, tip: 2.6 + (o.roofPitch / 65) * 1.4 + 1.6 * (spell?.curve ?? 0), head: look.head!, metal: metal ?? [58, 58, 62] })
+    drawCornerTurret(brush, nook, r, from, eave + Math.max(1.2, Math.min(3.2, roof.rise * 0.45)), { wall, body, roof: roofColour, cover, curve, tip: (2.6 + (o.roofPitch / 65) * 1.4 + 1.6 * (spell?.curve ?? 0)) * o.crownPitch, head: look.head!, metal: metal ?? [58, 58, 62] })
   }
   for (const { t, sticks } of crowns) {
     const heights = [t.at, ...bodyOf(t)].map(p => roofHeight(roof, p)?.z ?? 0), high = Math.max(...heights), b = bodyRadius(t)

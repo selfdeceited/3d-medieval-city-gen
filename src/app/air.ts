@@ -113,7 +113,14 @@ if (uv.x > 4000.0) {
   transformed.xy = pole + to * (0.05 + l * mix(0.22, 0.98, open)) + across * wave * 0.13 * l * (0.35 + open * 0.65);
   transformed.z -= l * (1.0 - open) * 0.95 + l * l * 0.03 * (1.0 - wind.z);
   vNormal = normalize(normalMatrix * vec3(vec2(to.y, -to.x) * side, 0.0) + normalMatrix * vec3(to * 0.35 * cos(l * 2.9 - airTime * (2.5 + 7.0 * wind.z) + pole.y), 0.0) * side);
-}`,
+}
+#ifndef USE_INSTANCING
+else if (uv.x < -4000.0) {
+  float blow = wind.z * (0.42 + 0.3 * sin(airTime * 1.3 + transformed.x * 0.4) + 0.2 * sin(airTime * (3.0 + 4.0 * wind.z) + transformed.y * 3.0));
+  transformed.xy += wind.xy * blow * uv.y;
+  transformed.z += blow * blow * uv.y * 0.3;
+}
+#endif`,
   cloth: /* glsl */ `
 #ifdef USE_INSTANCING
 if (uv.x < -260.0 && uv.x > -300.0) {

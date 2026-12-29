@@ -5,8 +5,8 @@ import { houses, type Home } from './houses.ts'
 import { UNIT, type Item, type Kings } from './read.ts'
 
 /** Towers by their titles: the shape of the top and its reach in units, measured on finished pictures. */
-const TOWERS: readonly (readonly [RegExp, Crown, number])[] = [[/star tower/, 'star', 1.75], [/oriental tower/, 'tiers', 0.56], [/church dome/, 'dome', 0.46], [/pentagon/, 'penta', 1.5], [/stone tower variant/, 'tent', 1.02], [/tower/, 'cone', 0.94]]
-const NONE = /ruin|broken|lighthouse/
+const TOWERS: readonly (readonly [RegExp, Crown, number])[] = [[/^lighthouse2/, 'skirt', 1.57], [/star tower/, 'star', 1.75], [/oriental tower/, 'tiers', 0.56], [/church dome/, 'dome', 0.46], [/pentagon/, 'penta', 1.5], [/stone tower variant/, 'tent', 1.02], [/tower/, 'cone', 0.94]]
+const NONE = /ruin|broken|lighthouse(?!2)/
 function towerOf(o: Item): Shape | null {
   const turn = (o.turn * Math.PI) / 180, by = (o.long + o.wide) / 2, wall = /^wall_stone_tower_([abc])(_[bcd])?/.exec(o.kind)
   if (wall) return { at: o.at, turn, r: { a: 4.3, b: 4.75, c: 3.8 }[wall[1] as 'a' | 'b' | 'c'] * by, form: wall[1] === 'c' ? (wall[2] ? 'peak' : 'square') : wall[2] ? 'cone' : 'round' }

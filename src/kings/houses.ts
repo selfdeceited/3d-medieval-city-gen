@@ -20,7 +20,7 @@ const ROOFS: Record<string, Roof> = {
 }
 /** Objects of the workshop by their titles, as houses. The size is of one with the scale 1, in units. */
 const STEAM: readonly (readonly [RegExp, Make, Roof | number])[] = [
-  [/ruined house|burned ruin/, 'ruin', mid(2, 1.6)], [/tower in ruin|broken tower/, 'stump', 1], [/lighthouse/, 'beacon', 0.9], [/moulin|windmill/, 'mill', 1.1],
+  [/ruined house|burned ruin/, 'ruin', mid(2, 1.6)], [/tower in ruin|broken tower/, 'stump', 1], [/lighthouse(?!2)/, 'beacon', 0.9], [/moulin|windmill/, 'mill', 1.1],
   [/warehouse/, 'store', mid(3.4, 2)], [/manor|highborn/, 'manor', mid(3.6, 2.6)], [/arab house/, 'flat', mid(2, 1.8)], [/\bhouse\b|\bhut\b|cottage/, 'wood', mid(2, 1.6)],
 ]
 

@@ -51,7 +51,7 @@ export function buildTower(sink: MeshSink, ground: Ground, t: TowerSpec, c: Wall
 
   if (t.battlements) frustum(stone, at, head - THICK - 0.35, top, head - THICK - 0.35, eave, sides, VOID, phase)
   else for (let i = 0; i < sides; i += 2) window(trim, facet(at, head, sides, phase, i), top + 0.2, 0.8, 0.9)
-  const roof = sink.get(c.cover, 'base', at), rim = head + 0.65, h = t.roof === 'spire' ? rim * 3.1 : rim * (1.75 + c.curve)
+  const roof = sink.get(c.cover, 'base', at), rim = head + 0.65, h = (t.roof === 'spire' ? rim * 3.1 : rim * (1.75 + c.curve)) * c.pitch
   disc(sink.get('timber', 'base', at), at, rim, eave - 0.02, sides, [92, 72, 54], phase, 0, true)
   frustum(roof, at, rim, eave - 0.02, rim, eave + 0.14, sides, shade(c.roof, 0.75), phase)
   if (t.roof === 'dome') {
@@ -67,8 +67,9 @@ export function buildTower(sink: MeshSink, ground: Ground, t: TowerSpec, c: Wall
     frustum(roof, at, low, z, rim * 0.82, z + rim * 0.2, sides, c.roof, phase); frustum(roof, at, rim * 0.82, z + rim * 0.2, rim * 0.6, mid, sides, c.roof, phase)
     frustum(sink.get('plaster', 'base', at), at, rim * 0.6, mid - 0.1, rim * 0.6, top, sides, shade(c.trim, 1.05), phase)
     disc(roof, at, rim * 0.95, top - 0.02, sides, shade(c.roof, 0.5), phase, 0, true)
-    sweep(roof, at, rim * 0.95, top - 0.02, top + rim * 1.05, sides, c.roof, 0.7, phase)
-    frustum(sink.get('metal', 'detail', at), at, 0.13, top + rim * 1.05 - 0.4, 0, top + rim * 1.05 + 1.6, 5, c.metal ?? [214, 176, 88])
+    const tip = top + rim * 1.05 * c.pitch
+    sweep(roof, at, rim * 0.95, top - 0.02, tip, sides, c.roof, 0.7, phase)
+    frustum(sink.get('metal', 'detail', at), at, 0.13, tip - 0.4, 0, tip + 1.6, 5, c.metal ?? [214, 176, 88])
     return
   }
   if (c.stepped) {

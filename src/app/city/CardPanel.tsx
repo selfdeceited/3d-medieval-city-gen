@@ -1,6 +1,7 @@
 import { low, many, tr } from '../../core/lang.ts'
 import type { HouseFact } from '../../build/buildings/house.ts'
 import { formsFor, titleOf, type HallShape } from '../../core/halls.ts'
+import { isOpen } from '../../core/crowns.ts'
 import { CHOICES, type RoofType } from '../../core/options.ts'
 import { placeTitle } from '../../core/things.ts'
 import { isLandmark, KINDS } from '../../core/trades.ts'
@@ -9,7 +10,7 @@ import { Button, cx, Note, Select } from '../ui/controls.tsx'
 import { Row } from '../ui/rows.tsx'
 import { useStore } from '../ui/store.ts'
 import type { Card } from './card.ts'
-import { DISTRICT, GRAND, HOUSE } from './controls.ts'
+import { DISTRICT, GRAND, HOUSE, LONE } from './controls.ts'
 import { useCity } from './host.ts'
 import { PlacePage } from './Things.tsx'
 
@@ -17,13 +18,13 @@ const ROOFS = Object.fromEntries(CHOICES.roof) as Record<RoofType, string>
 
 function HousePage({ card, plot, fact }: { card: Card; plot: Plot; fact: HouseFact }) {
   const { hand } = useCity(), edit = card.houseEdit, { model: built } = fact, kind = edit.kind ?? fact.kind, grand = isLandmark(kind), models = card.source.models(), castle = plot.role === 'castle'
-  const shown = HOUSE.filter(({ path: p }) => p === 'kind' || (!built && (p === 'temple' || p === 'style' ? fact.temple : p === 'castle' ? fact.castle : p === 'turretSize' ? fact.turret && fact.turret !== 'none' : !grand || GRAND.has(p))))
+  const shown = HOUSE.filter(({ path: p }) => p === 'kind' || (!built && (p === 'temple' || p === 'style' ? fact.temple : p === 'castle' ? fact.castle : p === 'turretSize' ? fact.turret && fact.turret !== 'none' : p === 'turretPitch' ? fact.turret && fact.turret !== 'none' && fact.turret !== 'dome' && !isOpen(fact.turret) : fact.tower && (p === 'roof' || p === 'gables') ? false : !grand || GRAND.has(p))))
   const note = built ? (built.tight ? tr('The plot is too small for this model, it sticks out over the edges.') : tr('Scaled to fit the plot: {0}%.', Math.round(built.scale * 100)))
     : !grand && edit.roof && edit.roof !== fact.roof && fact.kind === kind ? tr('{0} roof does not fit this outline, so it was built {1}.', ROOFS[edit.roof], low(ROOFS[fact.roof])) : ''
-  const [first, ...rest] = shown.map(c => <Row key={c.path} c={c} value={({ ...fact, ...edit } as Record<string, unknown>)[c.path]} changed={c.path in edit} onSet={(k, v) => card.set('houses', k, v)} onClear={k => card.set('houses', k, undefined)} />)
+  const [first, ...rest] = shown.map(c => (fact.tower && LONE[c.path] ? { ...c, label: LONE[c.path]! } : c)).map(c => <Row key={c.path} c={c} value={({ ...fact, ...edit } as Record<string, unknown>)[c.path]} changed={c.path in edit} onSet={(k, v) => card.set('houses', k, v)} onClear={k => card.set('houses', k, undefined)} />)
   return (
     <>
-      {!castle && <div className="tools flex gap-1.5"><Button id="house-move" size="small" className="grow" onClick={() => hand.move(card.id!)}>{tr('Move')}</Button><Button id="house-home" size="small" className="grow" disabled={!card.source.edits().site?.moved[card.id!]} onClick={() => hand.home(card.id!)}>{tr('Put back')}</Button></div>}
+      {!castle && <div className="tools flex gap-1.5"><Button id="house-move" size="small" className="grow" onClick={() => hand.move(card.id!)}>{tr('Move')}</Button><Button id="house-home" size="small" className="grow" disabled={!card.source.edits().site?.moved[card.id!]} onClick={() => hand.home(card.id!)}>{tr('Put back')}</Button>{plot.role === 'house' && <Button id="house-raze" size="small" className="grow" title={tr('Remove this house from the city, key Delete')} onClick={() => { const id = card.id!; card.close(); hand.razeHouse(id) }}>{tr('Remove')}</Button>}</div>}
       {first}
       {!castle && (models.length > 0 || edit.model) && <Select id="house-model" label={tr('Own model instead of the house')} value={edit.model ?? ''} items={[['', tr('None')], ...models.map(m => [m.id, m.title] as const)]} onPick={v => card.set('houses', 'model', v || undefined)} />}
       {rest}

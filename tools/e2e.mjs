@@ -1553,6 +1553,27 @@ await Promise.all([
     await view(t.at, [(d[0] / l) * 50, (d[1] / l) * 50], 30); await page.mouse.click(...await spot(t.at, 6))
     await rebuilt(() => page.click('#handwork .ends button:first-child'))
     check('site: a tower by hand', await page.evaluate(() => window.engine.edits.site?.towers.length) === 1, await page.textContent('#handwork p'))
+    await rebuilt(() => page.click('#handwork .ends button:first-child'))
+    const slide = (i, v) => rebuilt(() => page.locator('#tower-look input[type=range]').nth(i).fill(String(v)))
+    await slide(0, 1.3); await slide(0, 1.7); await slide(1, 1.2)
+    const own = await page.evaluate(() => window.engine.edits.site?.looks)
+    check('site: a tower grows and widens', own?.length === 1 && own[0].height === 1.7 && own[0].size === 1.2 && /170%/.test(await page.textContent('#tower-look')), JSON.stringify(own))
+    await page.screenshot({ path: `${out}/tower.png` })
+    const undo = () => rebuilt(() => page.locator('#handwork .ends button', { hasText: /^Undo/ }).click())
+    await undo(); await undo()
+    check('site: one way of a slider is one step back', await page.evaluate(() => !window.engine.edits.site?.looks))
+    await page.keyboard.press('Escape'); await page.keyboard.press('Escape')
+    // A house goes and comes back by a click on its empty place.
+    await view(start, [10, -10], 90); await page.mouse.click(...await spot(start, 6))
+    const gone = () => page.evaluate(id => window.engine.info.plots[id].gone === true, id)
+    await rebuilt(() => page.click('#house-raze'))
+    check('site: a house is removed by hand', await gone() && !await page.isVisible('#card') && await page.isVisible('#house-back'))
+    await page.screenshot({ path: `${out}/razed.png` })
+    await page.locator('#handwork .ends button', { hasText: /^Done/ }).click(); await page.mouse.click(...await spot(start))
+    await rebuilt(() => page.click('#house-back'))
+    check('site: a click on its place brings it back', !await gone())
+    await page.keyboard.press('Escape'); await page.mouse.click(...await spot(start, 6)); await rebuilt(() => page.keyboard.press('Delete'))
+    check('site: the key Delete removes it too', await gone())
   }),
   scenario('marks', async ({ page, call }) => {
     /** Share of the ink of the pencil on a picture, in thousandths. */

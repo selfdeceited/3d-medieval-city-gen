@@ -44,9 +44,9 @@ Everything is at the right edge, from top to bottom:
 
 ## Open a map from Canvas of Kings
 
-Open the `.mommap` file with the “Choose file” button in the “Another city” window, or drop it on the window. Every house, also those of quarters and roads, stands where it was drawn, with a roof of its kind: tiles, shingles, straw. Walls, palisades, gates, bridges, water, fields and trees are taken from the map too. A tower that you put on a house is a turret on its roof, with its own shape and size; one that stands apart is a tower of that shape.
+Open the `.mommap` file with the “Choose file” button in the “Another city” window, or drop it on the window. Every house, also those of quarters and roads, stands where it was drawn, with a roof of its kind: tiles, shingles, straw. Walls, palisades, gates, bridges, water, fields and trees are taken from the map too. A tower that you put on a house is a turret on its roof, with its own shape and size; one that stands apart is a tower of that shape. A closed wall is a solid part of the castle: a paved platform with battlements, on which houses, towers and catapults stand.
 
-Raised plots become terraces, with cliffs where the map has them, and stairs climb them. One unit of height is 1.5 metres; the relief slider in the land settings changes that for the whole city. Stalls, tents, goods, carts, boats, ships, wells, cattle, bushes and flags stand where they were drawn, and ruined houses are ruins. The program adds nothing of its own to squares, jetties, shores and fields of such a map. People, birds, furniture and other small things are left out.
+Raised plots become terraces, with cliffs where the map has them, and stairs climb them. One unit of height is 3.2 metres; the relief slider in the land settings changes that for the whole city. Stalls, tents, goods, carts, boats, ships, wells, cattle, bushes and flags stand where they were drawn, garlands hang over the streets from wall to wall, and ruined houses are ruins. The program adds nothing of its own to squares, jetties, shores and fields of such a map. People, birds, furniture and other small things are left out.
 
 After opening, the city can be edited and saved like any other. Click a thing to move or remove it. Any change to a ruin builds the house up again.
 
@@ -251,7 +251,11 @@ Twenty types: workshops, shops, taverns, a hospital, a school, a town hall, a ba
 
 ### Buildings
 
-A click on a building changes its use, floors, walls, roof, the turret on it and colours; the second tab changes the whole district, the third the objects around it. The building outranks the district, the district outranks the city, and everything can be brought back.
+A click on a building changes its use, floors, walls, roof, the turret on it (its shape, size and the steepness of its roof) and colours; the second tab changes the whole district, the third the objects around it. The building outranks the district, the district outranks the city, and everything can be brought back.
+
+“Move” in the card puts a house elsewhere, “Remove” or the Delete key takes it away. A click on its empty place offers to bring it back.
+
+A click on a tower of a wall, a gate or the castle changes that tower alone: its height, width, top and the steepness of its roof, or removes it. The steepness of all tower roofs is set in “Walls and towers”, that of the turrets on houses in “Facades”.
 
 ### Objects
 

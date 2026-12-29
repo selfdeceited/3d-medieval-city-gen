@@ -1,5 +1,6 @@
 import { tr } from '../core/lang.ts'
 import { buildCity, groupsOf, patchCity, type Built } from '../build/index.ts'
+import { keepFloors } from '../build/environment/walls.ts'
 import { barriersOf } from '../build/barriers.ts'
 import { doorEdge } from '../build/buildings/house.ts'
 import { tidy } from '../build/buildings/plan.ts'
@@ -136,13 +137,13 @@ async function buildModels({ id, options, edits, paint, fresh, tiled }: Extract<
   const pair = fresh ? await masks : null
   const roads = pair && { tiles: tiled ? null : await tiles, town: pair[0], all: pair[1] }
   const flights = stairsOf(city, (x, y) => built.ground.height(x, y), options.roads.stairs)
-  send({ type: 'built', id, meshes: { houses, parts, trees, wheels }, heights, pools: built.ground.pools, reaches: built.ground.cuts?.reaches ?? [], quarries: built.ground.cuts?.quarries ?? [], maps, roads, facts, plots: mine.plots, flights, ms: performance.now() - start }, transfer)
+  send({ type: 'built', id, meshes: { houses, parts, trees, wheels }, heights, pools: built.ground.pools, reaches: built.ground.cuts?.reaches ?? [], quarries: built.ground.cuts?.quarries ?? [], maps, roads, facts, plots: mine.plots, flights, floors: keepFloors(city, built.ground, options), ms: performance.now() - start }, transfer)
 }
 
 /** Things for the current look of the city; null when they stay as they are. */
 async function layThings({ options, edits, fresh }: Extract<Request, { type: 'build' }>, mine: Current): Promise<{ list: PlacedThing[]; goals: Goal[] } | null> {
   const { city, grid, masks } = mine, { ground, kinds } = mine.last!, { seed, land, fantasy, environment: { relief, trees, orchards, flora, goods } } = options
-  const layerKey = JSON.stringify([seed, relief, land, orchards, options.roads.width]), districts = Object.entries(edits.districts).map(([k, e]) => [k, e.things ?? 1, e.fantasy, e.ward]).filter(([, n, f, w]) => n !== 1 || f !== undefined || w), tales = Object.entries(edits.houses).flatMap(([k, e]) => (e.fantasy === undefined ? [] : [[k, e.fantasy]]))
+  const layerKey = JSON.stringify([seed, relief, land, orchards, options.roads.width, city.given?.things ? options.walls : 0]), districts = Object.entries(edits.districts).map(([k, e]) => [k, e.things ?? 1, e.fantasy, e.ward]).filter(([, n, f, w]) => n !== 1 || f !== undefined || w), tales = Object.entries(edits.houses).flatMap(([k, e]) => (e.fantasy === undefined ? [] : [[k, e.fantasy]]))
   const laid = JSON.stringify([layerKey, trees, flora, goods, fantasy, tales, options.things, options.buildings.wards, edits.places, edits.models, edits.swaps, districts, kinds])
   if (laid === mine.laid && !fresh) return null
   if (!mine.layer || mine.layerKey !== layerKey) {

@@ -3,8 +3,8 @@ import { add, dist, scale, type Pt } from '../core/geom.ts'
 
 /** Maps drawn in the program Canvas of Kings (`.mommap`). The file is plain JSON of somebody else, so nothing in it is taken on trust. */
 
-/** Metres in a unit of such a map across the land, and metres of height for a unit of height. */
-export const UNIT = 5, RISE = 1.5
+/** Metres in a unit of such a map across the land, and metres of height for a unit of height: less, or the cliffs would be higher than the towers on them. */
+export const UNIT = 5, RISE = 3.2
 
 /** A thing put on the map: a house, a tree, a cart. */
 export interface Item { /** `hut_tiles_a`, or the title of a workshop object in small letters. */ kind: string; /** From the Steam workshop. */ steam: boolean; at: Pt; /** Height the author gave it, in units. */ up: number; /** Degrees from east to north. */ turn: number; /** Size next to a usual one, along the thing and across it. */ long: number; wide: number; /** The kind of the quarter, road or wood that brought it. */ of: string }

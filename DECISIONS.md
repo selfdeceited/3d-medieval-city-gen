@@ -785,6 +785,18 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 598. **The colour of a turret follows its house.** The drawing has pale, dark and grey roofs, but on a house of one colour they look foreign.
 599. **7 % of houses have a turret by default**, large ones twice as often, rich districts more, poor ones none. Old links get them too: they are few, nothing else changes, and the slider at zero takes them away.
 600. **Four-rayed spires and battlements never come by chance** on houses, only from a map or by choice.
+601. **A unit of height on a drawn map is 3.2 metres**, not 1.5. The top terrace of a hill town then stands about 25 metres over the lowest one, which is what the author meant by three levels; with less the levels merge from afar.
+602. **A road over a cliff gets a profile of its own.** Dips are closed, spurs are cut and the climb is spread along the road. Where two roads meet at a cliff one short stretch stays steep.
+603. **A house at a cliff stands on the level of its middle**, and its door looks to the side of the same level. Its plinth hides the rest of the step.
+604. **A closed wall on a drawn map is a solid part of the castle**, not a yard. Its platform is as high as the walks of the walls that come to it.
+605. **Open towers with a ballista have no roof**, since the weapon is drawn on the platform. The user can still give them one.
+606. **Garlands hang from the nearest wall within 11 metres**, turned aside a little if needed. The drawn pieces rarely reach the houses; a pole stands only where there is no wall.
+607. **Pennons are marked for the wind by a texture coordinate of −5000.** Walls have metres of the map there. With the mark of the things (−280) the wind also moved house walls about 280 metres west of the middle.
+608. **One tower keeps its look by its point**, like removed towers. Values of the map lie under those of the user.
+609. **The width of gate towers cannot be changed**: the arch, the leaves and the road fit between them.
+610. **One way of a slider is one step to undo.** Every step in between would fill the history.
+611. **Removing a house is the edit that Claude already had** (`streets.razed`). Special buildings such as the cathedral keep their place and have no such button.
+612. **A click on the empty place brings the house back**, before the card of the square there. Otherwise a removed house could only be found through the undo button.
 
 ## Measurements of the base version
 

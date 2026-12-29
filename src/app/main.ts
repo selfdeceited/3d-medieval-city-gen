@@ -309,6 +309,8 @@ window.addEventListener('pointerup', e => {
   // A tower may stand close to a house or beside a gate, which has a card.
   const tower = hit && !engine.info?.plots.some(p => !p.gone && pointInRing(hit.at, p.ring)) ? hit.at : null, id = hit && plotAt(hit.at, hit.sight), spot = hit && engine.info?.spots.find(s => pointInRing(hit.at, s.ring))
   if (tower && !spot && hand.find(tower)) { card.close(); hand.towerAt(tower); return }
+  const empty = id === null && hit ? hand.razedAt(hit.at) : null
+  if (empty !== null) { card.close(); hand.emptyAt(empty); return }
   const hall = id === null && hit ? hallAt(hit.at, hit.sight) : -1
   if (hall >= 0) { card.openHall(hall); scene.mark(engine.info!.halls[hall]!.ring); page.set({ moved: true }); return }
   if (id !== null) select(id); else if (spot) { card.openPlace(spot.key); page.set({ moved: true }); hand.towerAt(hit!.at) } else card.close()
@@ -316,7 +318,7 @@ window.addEventListener('pointerup', e => {
 window.addEventListener('keydown', e => {
   if (walk.active || photo.active || table.active || document.querySelector('dialog[open]')) return
   if (e.key === 'Escape') { if (placing || hand.active) stopPlacing(); else card.close() }
-  if (e.key === 'Delete' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)) things.remove()
+  if (e.key === 'Delete' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)) { if (things.selected || card.id === null) things.remove(); else if (engine.info?.plots[card.id]?.role === 'house') { const id = card.id; card.close(); hand.razeHouse(id) } }
 })
 window.addEventListener('beforeunload', e => { if (unsaved()) e.preventDefault() })
 
@@ -436,7 +438,7 @@ const remote = new Remote({
   tell: text => { if (!talk.busy) say(`Claude: ${text}`) },
 })
 const hand = new Handwork(view, {
-  scene, info: () => engine.info, edits: () => engine.edits, act: c => remote.byHand(c), put: e => { changeEdits(e); card.refresh() }, started: endPoint,
+  scene, info: () => engine.info, edits: () => engine.edits, walls: () => engine.options.walls, act: c => remote.byHand(c), put: e => { changeEdits(e); card.refresh() }, started: endPoint,
   rest: () => { if (card.hall !== null) scene.mark(engine.info!.halls[card.hall]!.ring); else if (card.spot === null) scene.mark(null); else card.refresh() },
 })
 /** What Claude has to know about the page to understand "this house" and "here". */

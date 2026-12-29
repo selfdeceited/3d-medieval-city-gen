@@ -4,7 +4,7 @@ import type { Edits } from './edits.ts'
 import { reformed } from './halls.ts'
 import { bounds, centroid, dist, inWater, lerp, lineDistance, pointInRing, segmentDistance, type Box, type Pt, type Ring } from './geom.ts'
 import { edgesOf } from './interpret.ts'
-import { placed, siteCount, without, type SiteEdits, type Tower } from './site.ts'
+import { lookAt, placed, siteCount, without, type SiteEdits, type Tower } from './site.ts'
 import type { Flight } from './stairs.ts'
 
 /** A street laid by the user on a finished map. */
@@ -161,7 +161,7 @@ export function standing(t: Terrain, s: StreetEdits | undefined, site: SiteEdits
   const moved = site ? t.houses.map((h, id) => { const m = site.moved[id]; return m ? { ...h, ring: placed(h.ring, m) } : h }) : t.houses, gone = goneOf(moved, s)
   return {
     ...t, houses: gone.size ? moved.map((h, id) => (gone.has(id) ? { ...h, gone: true } : h)) : moved, streets: s ? [...t.streets, ...s.ways.map(w => ({ pts: w.line, width: w.width }))] : t.streets,
-    ...(t.towers && site?.towers.length ? { towers: t.towers.filter(o => !site.towers.some(p => dist(p, o.at) < 0.6)) } : {}),
+    ...(t.towers && (site?.towers.length || site?.looks?.length) ? { towers: t.towers.filter(o => !site.towers.some(p => dist(p, o.at) < 0.6)).map(o => { const l = lookAt(site.looks, o.at); return l ? { ...o, r: (o.r / (o.look?.size ?? 1)) * (l.size ?? o.look?.size ?? 1), look: { ...o.look, ...l } } : o }) } : {}),
   }
 }
 
@@ -187,7 +187,7 @@ export function relaid(base: City, s: StreetEdits | undefined, site?: SiteEdits,
   const houses = map.map((h): Building => (gone.has(h.id) ? { ...h, gone: true } : edges.has(h.id) ? { ...h, was: h.was ?? h, edges: edges.get(h.id)!.map((e, i) => (h.edges[i]!.street ? { ...e, street: true as const } : e)) } : h))
   const cut = (pts: readonly Pt[]) => beside(pts, ways, moved.map(h => h.ring))
   return {
-    ...city, houses, buildings: standing.map(h => h.ring), circuits: without(city, site?.towers ?? []), ...(plain.length ? { plain } : {}), ...(site?.land.length ? { patches: site.land } : {}),
+    ...city, houses, buildings: standing.map(h => h.ring), circuits: without(city, site?.towers ?? [], site?.looks), ...(plain.length ? { plain } : {}), ...(site?.land.length ? { patches: site.land } : {}),
     ...(city.given ? { given: { ...city.given, lanes: [...city.given.lanes, ...lanes], fences: city.given.fences.flatMap(f => cut(f.pts).map(pts => ({ ...f, pts }))) } } : ways.length ? { own: lanes } : {}),
   }
 }

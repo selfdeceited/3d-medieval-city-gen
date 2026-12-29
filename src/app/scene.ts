@@ -530,6 +530,9 @@ export class CityScene {
     return hit && [hit.point.x, -hit.point.z]
   }
 
+  /** Height of a castle platform over a point. */
+  floors: (x: number, y: number) => number = () => -Infinity
+
   /** Glowing fence around a building or, lower and closer, around a thing. On the `ground` it follows the slope. */
   mark(ring: Ring | null, how: { foot: number } | 'ground' | null = null): void {
     const thing = how === 'ground' ? null : how
@@ -537,7 +540,7 @@ export class CityScene {
     if (this.fence) this.root.remove(this.fence)
     this.fence = null
     if (ring && this.terrain) {
-      const wide = offsetRing(ring, () => (thing ? 0.25 : 0.7)), z = thing ? [thing.foot] : wide.map(p => this.terrain!.height(p[0], p[1])), low = Math.min(...z) - (thing ? 0.3 : 1), high = Math.max(...z) + (thing ? 1.5 : 4)
+      const wide = offsetRing(ring, () => (thing ? 0.25 : 0.7)), z = thing ? [thing.foot] : wide.map(p => Math.max(this.terrain!.height(p[0], p[1]), how ? -Infinity : this.floors(p[0], p[1]))), low = Math.min(...z) - (thing ? 0.3 : 1), high = Math.max(...z) + (thing ? 1.5 : 4)
       const pos: number[] = [], alpha: number[] = []
       wide.forEach((a, i) => {
         const b = wide[(i + 1) % wide.length]!, flat = how !== 'ground', [la, ha, lb, hb] = flat ? [low, high, low, high] : [z[i]! - 0.6, z[i]! + 2.4, z[(i + 1) % z.length]! - 0.6, z[(i + 1) % z.length]! + 2.4]

@@ -98,6 +98,24 @@ describe('changes of the place', () => {
       expect(tops(c).length).not.toBe(tops(walled).length)
     }
   })
+  it('give one tower a height, a width, a roof and a steepness of its own', () => {
+    const walled = cities.map(c => c.city).find(c => c.circuits.some(k => k.role === 'city' && k.towers.length > 3 && k.gates.length))!, all = towersOf(walled), t = all.find(x => x.of === 'city')!, gate = all.find(x => x.of === 'gate')!
+    const near = { ...scope, terrain: (): Terrain => ({ ...terrain(), towers: all }) }, does = (edits: Edits, ...site: SiteChange[]) => restyle({ options: o, edits }, { site }, near)
+    const g = new Ground(walled, prepareGround(walled), o), high = (at: Pt, e?: Edits) => { const s = new MeshSink(); buildWalls(relaid(walled, undefined, e?.site), g, o, s); let top = -Infinity; for (const { positions: p } of s.finish()) for (let i = 0; i < p.length; i += 3) if (dist([p[i]!, p[i + 1]!], at) < 3) top = Math.max(top, p[i + 2]!); return top }
+    const first = does(noEdits(), { do: 'tower', at: [t.at[0] + 1, t.at[1]], height: 1.8, size: 1.3 }), then = does(first.edits, { do: 'tower', at: t.at, roof: 'cone', pitch: 1.6 })
+    expect(then.edits.site!.looks).toEqual([{ at: t.at, height: 1.8, size: 1.3, roof: 'cone', pitch: 1.6 }])
+    expect(first.said.join()).toContain('height 180%')
+    expect(cleanEdits(JSON.parse(JSON.stringify(then.edits)))).toEqual(then.edits)
+    expect(high(t.at, first.edits)).toBeGreaterThan(high(t.at) + 4)
+    const low = does(then.edits, { do: 'tower', at: t.at, pitch: 0.5 }).edits
+    expect(high(t.at, then.edits)).toBeGreaterThan(high(t.at, low) + 2)
+    expect(towersOf(relaid(walled, undefined, then.edits.site)).find(x => x.at === t.at)!.r).toBeCloseTo(t.r * 1.3)
+    expect(high(gate.at, does(noEdits(), { do: 'tower', at: gate.at, height: 1.6 }).edits)).toBeGreaterThan(high(gate.at) + 3)
+    expect(does(then.edits, { do: 'usual_tower', at: t.at }).edits).toEqual(noEdits())
+    expect(() => does(noEdits(), { do: 'tower', at: gate.at, size: 1.2 })).toThrow('gate')
+    expect(() => does(noEdits(), { do: 'tower', at: t.at })).toThrow('what to change')
+    expect(() => does(noEdits(), { do: 'usual_tower', at: t.at })).toThrow('already')
+  })
   it('live in the file, and bad ones are dropped', () => {
     const e = make(noEdits(), { do: 'move', house: id, to: far.centre }, { do: 'land', how: 'smooth', at: [0, 0] }).edits
     expect(cleanEdits(JSON.parse(JSON.stringify(e)))).toEqual(e)

@@ -1,5 +1,6 @@
 import { tr } from '../core/lang.ts'
 import { speaking } from './words.ts'
+import { floorAt } from '../build/environment/floors.ts'
 import type { HouseFact } from '../build/buildings/house.ts'
 import type { Barriers } from '../core/foundry.ts'
 import type { Ring } from '../core/geom.ts'
@@ -154,7 +155,7 @@ export class Engine {
         // Things of another city must not stay on these streets.
         if (m.id !== this.shown) this.scene.showThings([])
         this.shown = m.id
-        if (m.type === 'built') { this.flights = m.flights; this.info!.plots = m.plots; m.plots.forEach((p, id) => { if (p.gone) this.facts.delete(id) }) }
+        if (m.type === 'built') { this.flights = m.flights; this.scene.floors = floorAt(m.floors); this.info!.plots = m.plots; m.plots.forEach((p, id) => { if (p.gone) this.facts.delete(id) }) }
         if (m.type !== 'things') for (const [id, f] of m.facts) this.facts.set(id, f)
       } catch (e) { this.repeat(); this.onError?.(tr('The city could not be shown: {0}', (e as Error).message)) }
     }

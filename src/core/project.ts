@@ -7,7 +7,7 @@ import { HALL_FORMS } from './halls.ts'
 import { cleanModels, type Model } from './models.ts'
 import { isPlace, isUsualThing, modelOf, MOST_THINGS, type Thing, type ThingKind } from './things.ts'
 import { isUsual, LONGEST, MOST_WAYS, WAY, type StreetEdits } from './relay.ts'
-import { LIFT, MOST_PATCHES, noSite, siteCount, type LandHow, type SiteEdits } from './site.ts'
+import { LIFT, MOST_LOOKS, MOST_PATCHES, noSite, PITCH, siteCount, TOWER_HEIGHT, TOWER_SIZE, type LandHow, type SiteEdits, type TowerLook } from './site.ts'
 import { isKind } from './trades.ts'
 import { isWard } from './wards.ts'
 
@@ -107,6 +107,13 @@ function cleanSite(v: unknown): SiteEdits | undefined {
     const by = number((p as Json).by, ...LIFT), to = number((p as Json).to, 0, 300)
     return (how === 'raise' || how === 'lower') && by === undefined ? [] : [{ ring, how, ...(by === undefined ? {} : { by }), ...(to === undefined ? {} : { to }) }]
   })
+  const looks = (Array.isArray(v.looks) ? v.looks.slice(0, MOST_LOOKS) : []).flatMap((l): TowerLook[] => {
+    const at = isObject(l) ? pointOf(l.at) : undefined
+    if (!at) return []
+    const o = l as Json, height = number(o.height, ...TOWER_HEIGHT), size = number(o.size, ...TOWER_SIZE), pitch = number(o.pitch, ...PITCH), roof = among(CHOICES.towerRoof, o.roof)
+    return height ?? size ?? pitch ?? roof ? [{ at, ...(height ? { height } : {}), ...(size ? { size } : {}), ...(pitch ? { pitch } : {}), ...(roof ? { roof } : {}) }] : []
+  })
+  if (looks.length) s.looks = looks
   return siteCount(s) ? s : undefined
 }
 
@@ -139,7 +146,7 @@ export function cleanEdits(v: unknown): Edits {
     ...(streets ? { streets } : {}), ...(site ? { site } : {}), ...(Object.keys(halls).length ? { halls } : {}),
     houses: clean(given.houses, (e): { [K in keyof HouseEdit]: HouseEdit[K] | undefined } => ({
       kind: isKind(e.kind) ? e.kind : undefined, floors: whole(e.floors, 8), walls: among(CHOICES.walls, e.walls), roof: among(CHOICES.roof, e.roof), cover: among(CHOICES.cover, e.cover),
-      openings: among(CHOICES.openings, e.openings), gables: among(CHOICES.gables, e.gables), turret: among(CHOICES.turret, e.turret), turretSize: number(e.turretSize, ...TURRET_SIZE), temple: among(CHOICES.cathedral.slice(1), e.temple) as TemplePlan | undefined, style: among(TEMPLE_STYLES, e.style), castle: among(CHOICES.castle.slice(1), e.castle) as CastlePlan | undefined, fantasy: number(e.fantasy, 0, 1),
+      openings: among(CHOICES.openings, e.openings), gables: among(CHOICES.gables, e.gables), turret: among(CHOICES.turret, e.turret), turretSize: number(e.turretSize, ...TURRET_SIZE), turretPitch: number(e.turretPitch, ...PITCH), temple: among(CHOICES.cathedral.slice(1), e.temple) as TemplePlan | undefined, style: among(TEMPLE_STYLES, e.style), castle: among(CHOICES.castle.slice(1), e.castle) as CastlePlan | undefined, fantasy: number(e.fantasy, 0, 1),
       wallColour: colour(e.wallColour), roofColour: colour(e.roofColour), model: known(e.model) ? e.model : undefined,
     })) as Record<string, HouseEdit>,
     districts: clean(given.districts, (e): { [K in keyof DistrictEdit]: DistrictEdit[K] | undefined } => ({

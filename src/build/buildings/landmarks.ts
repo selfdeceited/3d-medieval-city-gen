@@ -42,6 +42,8 @@ export interface LandmarkStyle { stone: Rgb; roof: Rgb; cover: MaterialId; scale
   degree: number
   /** Flat roofs with a parapet, as on the houses around. */
   flat: boolean
+  /** The same of the roofs of castle towers alone. */
+  towerPitch: number
   /** How steep roofs are against the usual ones: less than 1 in the south and in the mountains. */
   pitch: number
   /** Gables that rise above the roof belong here. */
@@ -65,7 +67,7 @@ export function landmarkStyle(o: StyleOptions, degree = 0, city?: Parameters<typ
     temple, white, lime: mix(o.landmarks.masonry === 'logs' ? LIME : mix(rgb(o.landmarks.stoneColour), LIME, 0.75), rgb(look.stone), much), wooden, stockade: o.landmarks.masonry === 'logs', flavour: kind, degree, light: degree > 0 ? rgb(look.light) : null, metal: degree > 0 ? rgb(look.metal) : [214, 176, 88],
     tops: kind === 'elven' && degree > 0.25 || kind === 'arcane' && degree > 0.5 ? 'swept' : kind === 'dwarven' && degree > 0.45 ? 'stepped' : temple === 'pagoda' ? 'pagoda' : temple === 'domed' || temple === 'minarets' ? 'dome' : 'cone',
     stone, rubble: shade(stone, 0.88), roof, scale: o.landmarks.heightScale * (kind === 'elven' ? 1 + 0.25 * grown(degree, 0.3, 1) : 1),
-    flat: o.buildings.roofs.flat > 0.5, pitch: o.buildings.roofPitch < 36 ? Math.max(0.45, Math.tan((o.buildings.roofPitch * Math.PI) / 180) / Math.tan(Math.PI / 4.6)) : 1,
+    towerPitch: o.walls.towerPitch, flat: o.buildings.roofs.flat > 0.5, pitch: o.buildings.roofPitch < 36 ? Math.max(0.45, Math.tan((o.buildings.roofPitch * Math.PI) / 180) / Math.tan(Math.PI / 4.6)) : 1,
     crests: temple === 'gothic' && o.buildings.roofs.flat <= 0.5 && o.buildings.roofPitch >= 36, town: city ? numberOf(city) : 0, arms: city ? armsOf(city) : armsFor(o.seed), temples: o.landmarks.cathedral, castles: o.landmarks.castle,
     cover: coverFor(roof, wooden), wood: [92, 62, 42], windows: o.buildings.windows, seed: o.seed,
   }

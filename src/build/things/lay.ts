@@ -19,6 +19,8 @@ import { LOW } from '../result.ts'
 import { AISLE, greenKind } from '../environment/graveyard.ts'
 import { obstaclesOf, type Obstacles } from '../environment/obstacles.ts'
 import { topOf } from '../environment/quays.ts'
+import { onFloors } from '../environment/floors.ts'
+import { keepFloors, towerFloors } from '../environment/walls.ts'
 import { DECK, footOf, isLanding, pierHalf, pierLine, SHELTER } from '../environment/props.ts'
 import type { TreeBatch } from '../result.ts'
 import { localKind } from './local.ts'
@@ -122,6 +124,8 @@ interface Deck { f: Frame; length: number; half: number; z0: number }
 export class ThingLayer {
   private readonly city: City
   private readonly ground: Ground
+  /** The ground with what the castle has over it. */
+  private readonly over: Ground
   private readonly ways: Ways
   private readonly seed: number
   private readonly wider: number
@@ -133,6 +137,7 @@ export class ThingLayer {
   constructor(city: City, ground: Ground, ways: Ways, options: StyleOptions) {
     this.city = city
     this.ground = ground
+    this.over = onFloors(ground, city.given?.things?.length ? [...keepFloors(city, ground, options), ...towerFloors(city, ground, options)] : [])
     this.ways = ways
     this.seed = options.seed
     this.wider = Math.max(0, (city.roadWidth * (options.roads.width - 1)) / 2)
@@ -202,7 +207,9 @@ export class ThingLayer {
 
   /** Height a thing stands on: water, the deck of a pier or the lowest ground under it. */
   private level(t: Thing): number {
-    if (t.up !== undefined) return round(this.ground.height(t.x, t.y) + t.up)
+    const floor = this.over.height(t.x, t.y)
+    if (t.up !== undefined) return round(floor + t.up)
+    if (floor > this.ground.height(t.x, t.y)) return round(floor)
     const { water, model } = thing(t.kind)
     if (water) return WATER_LEVEL
     for (const d of this.decks) {

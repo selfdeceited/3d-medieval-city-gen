@@ -1,11 +1,11 @@
 import { edited, modelUses, type DistrictEdit, type Edits, type HouseEdit } from './edits.ts'
 import { formsFor, titleOf, type HallShape } from './halls.ts'
-import { landHeight, LIMITS, NATURAL, PRESETS, type LandShape, type Paving, type StyleOptions } from './options.ts'
+import { landHeight, LIMITS, NATURAL, PRESETS, type LandShape, type Paving, type StyleOptions, type TowerRoof } from './options.ts'
 import { cleanEdits, cleanOptions, ENUMS } from './project.ts'
 import { MOST_MODELS, type Model } from './models.ts'
 import { bounds, centroid, dist, lineDistance, pointInRing, signedArea, type Pt } from './geom.ts'
 import { flightAt, isUsual, leadWay, MOST_WAYS, nearestStreet, noStreets, standing, WAY, WayError, type Terrain } from './relay.ts'
-import { LIFT, MOST_PATCHES, nearestTower, noSite, overlap, PATCH, settle, settleNew, siteCount, towerName, type LandHow, type LandPatch, type Moved } from './site.ts'
+import { LIFT, lookAt, MOST_LOOKS, MOST_PATCHES, nearestTower, noSite, overlap, PATCH, settle, settleNew, siteCount, towerName, type LandHow, type LandPatch, type Moved, type TowerLook } from './site.ts'
 import type { Flight } from './stairs.ts'
 import { FREE_PLACE, isPlace, isUsualThing, learnModels, modelOf, MOST_THINGS, outlineOf, ownKind, thing, THING_KINDS, type Thing, type ThingKind, type UsualKind } from './things.ts'
 
@@ -48,6 +48,9 @@ export type SiteChange =
   | { do: 'unland'; at: Spot }
   | { do: 'raze_tower'; at: Spot }
   | { do: 'rebuild_tower'; at: Spot }
+  /** What one tower has of its own, against the usual one. */
+  | { do: 'tower'; at: Spot; height?: number; size?: number; roof?: TowerRoof; pitch?: number }
+  | { do: 'usual_tower'; at: Spot }
 export type ThingChange =
   | { do: 'add'; kind: string; at: readonly [number, number]; turn?: number; place?: string }
   /** Without a kind everything goes. */
@@ -258,6 +261,19 @@ function resite(edits: Edits, c: SiteChange, city: Scope, said: string[]): Edits
     if (there >= 0 && was.moved[there]) throw new RestyleError(`The place of the tower is taken by the moved house #${there}. Move it first.`)
     said.push(`${towerName(n.tower)} ${place(n.tower.at)} is back`)
     return next({ towers: was.towers.filter(p => dist(p, n.tower.at) >= 0.6) })
+  }
+  if (c.do === 'tower' || c.do === 'usual_tower') {
+    const n = nearestTower(c.at, now.towers ?? [])
+    if (!n || n.away > 5) throw new RestyleError(`There is no tower near ${place(c.at)}.${n ? ` The nearest one: ${towerName(n.tower)} ${place(n.tower.at)}, ${Math.round(n.away)} m away.` : ''}`)
+    const at = n.tower.at, others = (was.looks ?? []).filter(l => dist(l.at, at) >= 0.6), old = lookAt(was.looks, at), { looks: _, ...bare } = was, named = `${towerName(n.tower)} ${place(at)}`
+    const keep = (looks: TowerLook[]): Edits => { const site = { ...bare, ...(looks.length ? { looks } : {}) }, { site: _s, ...rest } = edits; return siteCount(site) ? { ...rest, site } : rest }
+    if (c.do === 'usual_tower') { if (!old) throw new RestyleError(`The ${named} is as the others already.`); said.push(`${named} is as it was`); return keep(others) }
+    if (c.size !== undefined && n.tower.of === 'gate') throw new RestyleError('The size of a gate tower follows from its gate. Height, roof and pitch can be changed.')
+    const own = { ...(c.height === undefined ? {} : { height: c.height }), ...(c.size === undefined ? {} : { size: c.size }), ...(c.roof === undefined ? {} : { roof: c.roof }), ...(c.pitch === undefined ? {} : { pitch: c.pitch }) }
+    if (!Object.keys(own).length) throw new RestyleError('It is not said what to change in the tower: height, size, roof or pitch.')
+    if (!old && others.length >= MOST_LOOKS) throw new RestyleError(`No more than ${MOST_LOOKS} towers can have a look of their own.`)
+    said.push(`${named}: ${Object.entries(own).map(([k, v]) => `${k} ${typeof v === 'number' ? `${Math.round(v * 100)}%` : v}`).join(', ')}`)
+    return keep([...others, { ...old, ...own, at: [...at] }])
   }
   if (c.do === 'unland') {
     const i = was.land.findLastIndex(p => pointInRing(c.at, p.ring))

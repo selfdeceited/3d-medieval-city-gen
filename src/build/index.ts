@@ -9,25 +9,28 @@ import type { HouseFact } from './buildings/house.ts'
 import { buildHalls } from './buildings/halls.ts'
 import { buildBuildings } from './buildings/index.ts'
 import { buildEnvironment, type PartGroup } from './environment/index.ts'
+import { strung } from './environment/garlands.ts'
+import { onFloors } from './environment/floors.ts'
+import { keepFloors } from './environment/walls.ts'
 import type { CityMeshes } from './result.ts'
 
 /** What an edit needs to know about the city it changes. */
-export interface Built { ground: Ground; options: StyleOptions; edits: Edits; kinds: Kind[] }
+export interface Built { ground: Ground; options: StyleOptions; edits: Edits; kinds: Kind[]; /** Heights of the eaves that garlands hang from, by house. */ eaves?: ReadonlyMap<number, number> }
 
 export function buildCity(city: City, grid: GroundGrid, options: StyleOptions, edits: Edits): CityMeshes & { built: Built; facts: Map<number, HouseFact> } {
   learnModels(edits.models)
   const ground = new Ground(city, grid, options), houses = new MeshSink(), rest = new MeshSink(), kinds = kindsOf(city, options, edits)
-  const facts = buildBuildings(city, ground, options, houses, { edits, kinds })
+  const facts = buildBuildings(city, onFloors(ground, keepFloors(city, ground, options)), options, houses, { edits, kinds })
   buildHalls(city, ground, options, rest)
-  const trees = buildEnvironment(city, ground, options, rest)
-  return { houses: houses.finish(), parts: rest.finish(), trees, wheels: rest.wheels, facts, built: { ground, options, edits, kinds } }
+  const eaves = new Map(strung(city).flatMap(({ a, b }) => [a.house, b.house]).flatMap(id => { const z = id === undefined ? undefined : facts.get(id)?.eave; return z === undefined ? [] : [[id!, z] as const] })), trees = buildEnvironment(city, ground, options, rest, eaves)
+  return { houses: houses.finish(), parts: rest.finish(), trees, wheels: rest.wheels, facts, built: { ground, options, edits, kinds, eaves } }
 }
 
 /** Everything but the houses once more, sorted by what it is. */
-export function groupsOf(city: City, { ground, options }: Built): { group: PartGroup; parts: MeshPart[] }[] {
+export function groupsOf(city: City, { ground, options, eaves }: Built): { group: PartGroup; parts: MeshPart[] }[] {
   const sinks = new Map<PartGroup, MeshSink>(), to = (group: PartGroup) => { let s = sinks.get(group); if (!s) sinks.set(group, (s = new MeshSink())); return s }
   buildHalls(city, ground, options, to('landmarks'))
-  buildEnvironment(city, ground, options, to)
+  buildEnvironment(city, ground, options, to, eaves)
   return [...sinks].map(([group, s]) => ({ group, parts: s.finish() })).filter(g => g.parts.length)
 }
 
@@ -39,7 +42,9 @@ export function patchCity(city: City, last: Built, options: StyleOptions, edits:
   learnModels(edits.models)
   const kinds = kindsOf(city, options, edits), cells = new Set(changedHouses(city, last.edits, edits).map(id => cellOf(city.houses[id]!.centre)))
   kinds.forEach((k, id) => { if (k !== last.kinds[id]) cells.add(cellOf(city.houses[id]!.centre)) })
-  const sink = new MeshSink(), facts = buildBuildings(city, last.ground, options, sink, { edits, kinds, only: id => cells.has(cellOf(city.houses[id]!.centre)) })
+  const sink = new MeshSink(), facts = buildBuildings(city, onFloors(last.ground, keepFloors(city, last.ground, options)), options, sink, { edits, kinds, only: id => cells.has(cellOf(city.houses[id]!.centre)) })
+  // Garlands hang from the eaves of these houses.
+  for (const [id, z] of last.eaves ?? []) if (facts.has(id) && facts.get(id)!.eave !== z) return null
   return { cells: [...cells], houses: sink.finish(), facts, built: { ...last, options, edits, kinds } }
 }
 

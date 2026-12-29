@@ -7,7 +7,7 @@ import type { HallShape } from './halls.ts'
 import type { Turret } from './crowns.ts'
 import type { Make } from './makes.ts'
 import type { Thing } from './things.ts'
-import type { LandPatch } from './site.ts'
+import type { LandPatch, TowerLook } from './site.ts'
 import type { Ward } from './wards.ts'
 
 export const GREENS = [['park', tr('Park')], ['meadow', tr('Meadow')], ['cemetery', tr('Graveyard')], ['wood', tr('Woodland')], ['orchard', tr('Orchard')], ['tourney', tr('Tourney ground')], ['camp', tr('Army camp')]] as const
@@ -77,6 +77,8 @@ export interface Given {
   yards: Ring[]
   closes: Ring[]
   fences: { pts: Pt[]; stone: boolean }[]
+  /** Lines of small flags over the streets, as somebody drew them; they are drawn out to the walls of the houses. */
+  garlands?: (readonly [Pt, Pt])[]
   circuits: WallCircuit[]
   bridges: Bridge[]
   piers: Line[]
@@ -204,6 +206,10 @@ export interface WallCircuit {
   waters?: WaterGate[]
   /** Corners of the wall that are filled with earth up to the walk, with the wall around them. */
   bastions?: Ring[]
+  /** A solid part of a castle inside the spans: filled with stone up to the walk. */
+  solid?: Ring
+  /** Towers that differ from the others. */
+  looks?: TowerLook[]
 }
 
 export interface Bridge {

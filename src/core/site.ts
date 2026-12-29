@@ -1,4 +1,5 @@
 import { tr } from './lang.ts'
+import type { TowerRoof } from './options.ts'
 import type { City, WallCircuit } from './city.ts'
 import { bounds, centroid, dist, inWater, lerp, lineDistance, pointInRing, type Pt, type Ring } from './geom.ts'
 import type { Terrain } from './relay.ts'
@@ -8,34 +9,39 @@ export interface Moved { at: Pt; turn: number }
 export type LandHow = 'smooth' | 'level' | 'raise' | 'lower'
 /** Land put right by the user. `by` metres up or down, `to` metres above the water. */
 export interface LandPatch { ring: Pt[]; how: LandHow; by?: number; to?: number }
-/** Changes to the place itself, on top of the map. Towers are known by their middle. */
-export interface SiteEdits { moved: Record<string, Moved>; towers: Pt[]; land: LandPatch[] }
+/** What one tower of a wall has of its own. Height, reach and steepness of the roof are against the usual ones. */
+export interface TowerLook { at: Pt; height?: number; size?: number; roof?: TowerRoof; pitch?: number }
+export const TOWER_HEIGHT = [0.5, 2.5] as const, TOWER_SIZE = [0.6, 1.8] as const, PITCH = [0.4, 2] as const, MOST_LOOKS = 500
+/** Changes to the place itself, on top of the map. Towers are known by their middle: `towers` are gone, `looks` are changed. */
+export interface SiteEdits { moved: Record<string, Moved>; towers: Pt[]; land: LandPatch[]; looks?: TowerLook[] }
 export const noSite = (): SiteEdits => ({ moved: {}, towers: [], land: [] })
-export const siteCount = (s: SiteEdits | undefined): number => (s ? Object.keys(s.moved).length + s.towers.length + s.land.length : 0)
+export const siteCount = (s: SiteEdits | undefined): number => (s ? Object.keys(s.moved).length + s.towers.length + s.land.length + (s.looks?.length ?? 0) : 0)
 export const MOST_PATCHES = 60, PATCH = [4, 150] as const, LIFT = [0.5, 40] as const
 
-export interface Tower { at: Pt; r: number; of: 'city' | 'citadel' | 'gate' }
+export interface Tower { at: Pt; r: number; of: 'city' | 'citadel' | 'gate'; /** What the map gives this one of its own. */ look?: TowerLook }
 /** Middle of the towers beside a gate, as metres along the road and to its side, and their radius. */
 export const gateTower = (city: Pick<City, 'towerRadius'>, roadWidth: number, strong: boolean) => { const r = city.towerRadius * (strong ? 0.6 : 0.5); return { r, along: 1, side: roadWidth / 2 + 0.35 + r + 0.15 } }
 export const towerSize = (city: Pick<City, 'towerRadius'>, c: Pick<WallCircuit, 'role' | 'slim'>): number => c.slim ?? city.towerRadius * (c.role === 'citadel' ? 0.86 : 0.7)
+const here = (a: Pt, b: Pt): boolean => dist(a, b) < 0.6
+export const lookAt = (looks: readonly TowerLook[] | undefined, at: Pt): TowerLook | undefined => looks?.find(l => here(l.at, at))
 /** All towers of the walls. A tower of the castle building itself is a part of that house. */
 export function towersOf(city: Pick<City, 'circuits' | 'towerRadius'>): Tower[] {
   return city.circuits.flatMap(c => {
     const strong = c.role === 'citadel'
     return [
-      ...c.towers.map((at): Tower => ({ at, r: towerSize(city, c), of: c.role })),
+      ...c.towers.map((at): Tower => ({ at, r: towerSize(city, c) * (lookAt(c.looks, at)?.size ?? 1), of: c.role, ...(lookAt(c.looks, at) ? { look: lookAt(c.looks, at)! } : {}) })),
       ...c.gates.flatMap(g => [1, -1].filter(s => !g.bare?.includes(s as 1 | -1)).map((s): Tower => { const { r, along, side } = gateTower(city, g.roadWidth, strong); return { at: [g.pos[0] + g.dir[0] * along - g.dir[1] * s * side, g.pos[1] + g.dir[1] * along + g.dir[0] * s * side], r, of: 'gate' } })),
     ]
   })
 }
 export const towerName = (t: Tower): string => ({ city: tr('tower of the city wall'), citadel: tr('tower of the castle wall'), gate: tr('gate tower') })[t.of]
 export const nearestTower = (at: Pt, towers: readonly Tower[]): { tower: Tower; away: number } | null => towers.map(tower => ({ tower, away: Math.max(0, dist(at, tower.at) - tower.r) })).sort((a, b) => a.away - b.away || dist(at, a.tower.at) - dist(at, b.tower.at))[0] ?? null
-/** The walls without some of their towers. */
-export function without(city: City, gone: readonly Pt[]): City['circuits'] {
-  if (!gone.length) return city.circuits
+/** The walls without some of their towers, and with others changed. */
+export function without(city: City, gone: readonly Pt[], looks: readonly TowerLook[] = []): City['circuits'] {
+  if (!gone.length && !looks.length) return city.circuits
   const off = (p: Pt) => gone.some(q => dist(p, q) < 0.6), strong = (r: string) => r === 'citadel'
   return city.circuits.map(c => ({
-    ...c, towers: c.towers.filter(t => !off(t)),
+    ...c, towers: c.towers.filter(t => !off(t)), ...(looks.length ? { looks: [...(c.looks ?? []).filter(l => !lookAt(looks, l.at)), ...looks.map(l => ({ ...lookAt(c.looks, l.at), ...l }))] } : {}),
     gates: c.gates.map(g => { const { along, side } = gateTower(city, g.roadWidth, strong(c.role)), bare = ([1, -1] as const).filter(s => off([g.pos[0] + g.dir[0] * along - g.dir[1] * s * side, g.pos[1] + g.dir[1] * along + g.dir[0] * s * side])); return bare.length ? { ...g, bare } : g }),
   }))
 }

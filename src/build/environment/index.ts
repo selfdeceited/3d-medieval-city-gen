@@ -7,6 +7,7 @@ import { buildBridges } from './bridges.ts'
 import { buildCamps } from './camps.ts'
 import { buildCauseways } from './causeways.ts'
 import { buildFences } from './fences.ts'
+import { buildGarlands } from './garlands.ts'
 import { buildMills } from './mills.ts'
 import { buildMoats } from './moats.ts'
 import { buildMoles } from './moles.ts'
@@ -23,7 +24,7 @@ import { buildWonders } from './wonders.ts'
 /** Parts of a city as a program that opens its model lists them. */
 export type PartGroup = 'landmarks' | 'fortifications' | 'fences' | 'bridges' | 'waterfront' | 'mills' | 'quarries' | 'streets' | 'props' | 'camps' | 'wonders'
 
-export function buildEnvironment(city: City, ground: Ground, options: StyleOptions, to: MeshSink | ((group: PartGroup) => MeshSink)): TreeBatch[] {
+export function buildEnvironment(city: City, ground: Ground, options: StyleOptions, to: MeshSink | ((group: PartGroup) => MeshSink), eaves: ReadonlyMap<number, number> = new Map()): TreeBatch[] {
   const obstacles = obstaclesOf(city), sink = to instanceof MeshSink ? () => to : to
   buildWalls(city, ground, options, sink('fortifications'))
   buildFences(city, ground, options, sink('fences'))
@@ -39,6 +40,7 @@ export function buildEnvironment(city: City, ground: Ground, options: StyleOptio
   buildPiers(city, ground, options, sink('waterfront'))
   buildStairs(city, ground, options, sink('streets'))
   buildProps(city, ground, options, sink('props'))
+  buildGarlands(city, ground, eaves, sink('props'))
   const { trees, posts } = buildWonders(city, ground, options, sink('wonders'), obstacles)
   return [...plantTrees(city, ground, options, obstacles, posts), ...trees]
 }

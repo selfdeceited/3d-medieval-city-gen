@@ -10,7 +10,7 @@ const RULES: readonly (readonly [RegExp, Rule])[] = [
   [/^horse_cart_[a-z]b$|^ox_cart_[a-z]b$/, one('cart')], [/^horse_cart_/, { kinds: ['cart'], ahead: 'horse' }], [/^ox_cart_/, { kinds: ['cart'], ahead: 'ox' }], [/^horse carriage/, { kinds: ['wagon'], ahead: 'horse' }], [/^hand_cart_/, one('handcart')],
   [/^ship_a_[bd]/, { kinds: ['cog'], beached: 1.5 }], [/^ship_|^steamboat/, { kinds: ['carrack'], beached: 1.8 }], [/^ship under construction/, { kinds: ['cog'], beached: 1.5 }], [/^boat_[ef]|sailing raft/, { kinds: ['ship'], beached: 0.7 }], [/^boat_|^rowboat/, { kinds: ['boat'], beached: 0.3 }], [/^drakkar/, { kinds: ['drakkar'], beached: 0.7 }],
   [/^crane_c/, one('crane')], [/^crane_/, one('derrick')], [/^well_/, one('well')], [/^wood_pile_/, one('woodpile')], [/^trunk_/, one('logs')], [/^tool_axe/, one('block')], [/^anvil_/, one('anvil')], [/^campfire_/, one('campfire')],
-  [/^straw_stuff_/, one('haystack', 'sheaves')], [/^goods_/, one('sacks', 'baskets')], [/^table_/, one('table')], [/^cloth_rope_/, one('laundry')], [/^flag_rope_/, one('bunting')],
+  [/^straw_stuff_/, one('haystack', 'sheaves')], [/^goods_/, one('sacks', 'baskets')], [/^table_/, one('table')], [/^cloth_rope_/, one('laundry')],
   [/^horse_/, one('horse')], [/^ox_/, one('ox')], [/^sheep/, one('sheep')], [/^pig/, one('pig')], [/^training dummy/, one('target')], [/^cage/, one('gibbet')], [/^ballista/, one('ballista')], [/^angel sta/, one('statue')],
 ]
 const ruleOf = (kind: string): Rule | undefined => RULES.find(([r]) => r.test(kind))?.[1]
