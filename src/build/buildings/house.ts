@@ -190,9 +190,10 @@ export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Bru
   const nook = towered && floors > 1 && use !== 'mill' && !whole ? openCorner(top, edges.map(e => e.clearance), 3) : null
   const cw = rng(STREAM.crown), large = h.area / s.medianArea, chosen = cw.next() < o.crowns * (large > 1.3 ? 2.2 : large > 0.8 ? 1 : 0) && use === 'house' && floors > 1 && !flat && !nook && !spell?.ziggurat
   const crowns = crownsOn(roof, top, own.filter(t => !t.whole), edit, chosen, cw, o.corners > 0.3), crownLook: CrownLook = { wall, body: body === 'logs' ? 'planks' : body, roof: roofColour, cover: cover === 'thatch' || cover === 'turf' ? 'shingle' : cover, pointed: (edit.openings ?? (o.openings === 'square' ? spell?.openings : undefined) ?? o.openings) === 'pointed', windows: o.windows, pitch: edit.turretPitch ?? o.crownPitch, ...(framed ? { timber: s.timber } : {}), ...(spell?.metal ? { metal: spell.metal } : {}) }
+  const tonedLook = (t: Shape): CrownLook => (!t.tone || edit.roofColour ? crownLook : { ...crownLook, roof: mix(roofColour, LEAD, t.tone === 'pale' ? 0.8 : 0.42) })
   if (whole) {
     const form = edit.turret && edit.turret !== 'none' ? edit.turret : whole.form
-    drawCrown(brush, { ...whole, form, r: whole.r * (bodyRadius(whole) / bodyRadius({ form, r: whole.r })) * (edit.turretSize ?? 1) }, eave - TUCK, crownLook)
+    drawCrown(brush, { ...whole, form, r: whole.r * (bodyRadius(whole) / bodyRadius({ form, r: whole.r })) * (edit.turretSize ?? 1) }, eave - TUCK, tonedLook(whole))
   } else if (flat) {
     const rim = drawParapet(brush, top, eave - TUCK, eave + 0.55, 0.3, body, wall, shade(s.stone, 1.02))
     brush.base('paving').polygon(rim.map(([x, y]): V3 => [x, y, eave + 0.04]), mix(plaster, s.stone, 0.5))
@@ -290,7 +291,7 @@ export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Bru
   }
   for (const { t, sticks } of crowns) {
     const heights = [t.at, ...bodyOf(t)].map(p => roofHeight(roof, p)?.z ?? 0), high = Math.max(...heights), b = bodyRadius(t)
-    drawTurret(brush, t, sticks > 0.02 ? eave - 1.2 : eave + Math.max(0, Math.min(...heights) - 0.4), eave + high + 1.3 + b * 0.5 + (t.form === 'star' ? t.r * 0.2 : 0), sticks, { ...crownLook, ...(spell?.metal ? {} : { metal: [58, 58, 62] as const }) }, p => eave + (roofHeight(roof, p)?.z ?? -9))
+    drawTurret(brush, t, sticks > 0.02 ? eave - 1.2 : eave + Math.max(0, Math.min(...heights) - 0.4), eave + high + 1.3 + b * 0.5 + (t.form === 'star' ? t.r * 0.2 : 0), sticks, { ...tonedLook(t), ...(spell?.metal ? {} : { metal: [58, 58, 62] as const }) }, p => eave + (roofHeight(roof, p)?.z ?? -9))
   }
   if (spiked && !flat) drawFinials(brush, roof, eave, metal ? 2 : 1.5, metal)
   if (spell) drawSpell(brush, spell, {
@@ -447,6 +448,8 @@ function drawGableFrame(brush: Brush, f: Facade, p: readonly [number, number][],
   if (rails.length > 1 && t.style !== POSTS) { const [a, b] = span(rails[1]!), z = rails[0]!; beam(lerp([a, 0], [b, 0], 0.5)[0] - 1.4, z, a + (b - a) * 0.3, rails[1]!, 0.16); beam((a + b) / 2 + 1.4, z, b - (b - a) * 0.3, rails[1]!, 0.16) }
 }
 
+/** What the light roofs of drawn towers go towards. */
+const LEAD: Rgb = [200, 196, 180]
 /** A turret may reach this far over a wall, on a corbel. */
 const CORBEL = 1.1
 /** Turrets on the roof of one house: those of the map, or one of its own. A turret too wide for its house is made smaller. */

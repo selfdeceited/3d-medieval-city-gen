@@ -209,6 +209,12 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
   } else if (formOf(h, h.wish) === 'lighthouse' && !h.model) {
     const l = new Lot(h.ring), r = Math.min(l.D, l.W)
     path(move(discOf(l.at, r * 0.82), true), `fill="#e0d3ac" stroke="#26222b" stroke-width="${f(thick * 0.25)}" class="hall lighthouse"`); path(move(discOf(l.at, r * 0.6), true), 'fill="#5a4a63" stroke="#26222b" stroke-width="1"'); path(move(discOf(l.at, r * 0.26), true), 'fill="#ffc45a"')
+  } else if (formOf(h, h.wish) === 'round' && !h.model) {
+    const l = new Lot(h.ring), r = Math.min(l.D, l.W) - 0.6, across = l.W >= l.D, end = Math.max(l.D, l.W) - 0.6, half = Math.max(4, Math.min(8, r * 0.42)), dark = `fill="#5a4a63" stroke="#26222b" stroke-width="${f(thick * 0.25)}"`
+    // The same wings as those of the building in the scene.
+    if (end - r > 6) path(move(across ? l.box(-half, half, -end, end) : l.box(-end, 0, -half, half), true), dark)
+    path(move(l.box(0, Math.min(l.D - 0.2, r + 0.4), -r * 0.2, r * 0.2), true), dark); path(move(discOf(l.at, r), true), `${dark} class="hall round"`)
+    path(move(discOf(l.at, r * 0.68), true), 'fill="#83708d" stroke="#26222b" stroke-width="1"'); path(move(discOf(l.at, r * 0.1), true), 'fill="#26222b"')
   } else if (formOf(h, h.wish) === 'dome' && !h.model) {
     const l = new Lot(h.ring), r = Math.min(l.D, l.W) - 0.6
     path(move(discOf(l.at, r), true), `fill="#5a4a63" stroke="#26222b" stroke-width="${f(thick * 0.25)}" class="hall dome"`)

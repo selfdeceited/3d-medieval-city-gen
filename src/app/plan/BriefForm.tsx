@@ -113,6 +113,7 @@ export function draftPages({ brief: b }: Draft, invent: (wish: string) => void):
   return [
     { id: 'town', name: tr('City'), icon: 'town', fields: <>
       <Population value={b.population} low={Math.min(300, b.population)} high={high} onSettle={population => alterTown({ population })} />
+      {b.population < ROOMY && !b.outline && <><Tick label={tr('Compact small town')} value={!!b.compact} onPick={compact => alterTown({ compact })} /><Note>{tr('The castle and the centres move nearer to the market or away from it. What stands on a hill, by the water or was put by hand stays.')}</Note></>}
       <Segments label={tr('Age')} id="epochs" items={AGES} value={String(b.epochs)} onPick={v => alterTown({ epochs: Number(v) })} />
       <Note>{tr('The land of a draft is fixed. Markets, harbours, hills and rivers are changed right on the plan.')}</Note>
     </> },

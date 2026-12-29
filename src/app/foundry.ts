@@ -16,7 +16,7 @@ const FOLDER = 'city3d'
 /** More walls than this make Foundry slow on usual machines. */
 const MANY = 6000
 
-const HALL_ICONS: Partial<Record<HallForm, string>> = { inn: 'tankard', barracks: 'sword', arsenal: 'sword', market: 'coins', guild: 'hanging-sign', customs: 'coins', granary: 'barrel', keep: 'castle', lighthouse: 'tower', arena: 'sword', dome: 'temple', temple: 'temple', abbey: 'temple', leper: 'heal', manor: 'house', townhall: 'city' }
+const HALL_ICONS: Partial<Record<HallForm, string>> = { inn: 'tankard', barracks: 'sword', arsenal: 'sword', market: 'coins', guild: 'hanging-sign', customs: 'coins', granary: 'barrel', keep: 'castle', lighthouse: 'tower', arena: 'sword', dome: 'temple', round: 'city', temple: 'temple', abbey: 'temple', leper: 'heal', manor: 'house', townhall: 'city' }
 
 export async function packScene(scene: CityScene, engine: Engine, { board, look, units, grid, doors, lamps, places }: FoundryWish): Promise<{ file: Blob; told: string }> {
   // Another part of the same city gets another name, or its picture would take the place of this one.

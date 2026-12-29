@@ -831,6 +831,13 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 644. **In a compact town houses stand up to 1.5 times denser, and the slider multiplies that.** 1,000 people: 51% of the blocks is built over instead of 26%, five people in a house instead of four. A density set for a single district is still the last word.
 645. **Yards around great buildings are 3.5 m wide in a compact town instead of 9.** With 16 great buildings on 7.8 ha there are 175 houses instead of 132 (the middle of nine towns; single ones gain from 5 to 42%). A compact town with a drawn border is measured by that border, not by its people.
 646. **In a draft the condition is not offered:** its land, gates and market are already fixed. The assistant can set it for a new town.
+647. **The box “Compact small town” works in an open draft too**, in place of decision 646. The land stays as it is; the castle and the centres go towards the market or away from it in the same proportion as the town. A castle on a hill, harbours, road ends and everything drawn by hand stay. Of 90 towns made compact this way 3 got a small fault; made loose, 3 of 90 answer with an error instead, because a village, a harbour or the water is in the way.
+648. **A town that was made compact on its land may become loose there**, up to 1.7 radii of that land instead of 1.45. On an island it stays denser than usual: there is no more ground.
+649. **The roofs of drawn turrets have three tones, not three colours.** The drawing is sepia, so only its lightness says something. The dark tone is that of the houses and keeps their colour; the middle and the pale one go towards the grey of lead. This replaces decision 598. A roof colour that the user gives to a house wins, and towers of walls keep the colour of the walls.
+650. **A round hall is a look of its own**, not a variant of the great hall, so nobody's great hall changes its shape. “Rotunda” still means the domed temple.
+651. **Foam of piers is a layer of its own on the water**, not a part of the water and not of the model: it goes with the tide and with the speed of the rivers, and is left out of files and reflections. Rivers here are level and have no rapids, so there is nothing else for it to break on.
+652. **Streaks of foam in the middle of a river come in patches now**, because evenly spread they looked like a printed pattern from above.
+653. **A failed picture of a plan is drawn once more by a fresh browser.** Without any browser there is no second try. A third one would only make the assistant wait.
 
 ## Measurements of the base version
 

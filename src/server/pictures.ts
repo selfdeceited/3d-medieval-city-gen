@@ -1,5 +1,5 @@
 import type { Browser } from 'playwright-core'
-import { launch } from './browser.ts'
+import { launch, NoBrowserError } from './browser.ts'
 
 export interface Frame { svg: string; title: string }
 const REST = 120_000
@@ -30,7 +30,8 @@ async function shoot(frames: readonly Frame[]): Promise<Buffer> {
 
 /** Plans side by side as one JPEG, drawn by the hidden browser of the user. Null when there is no browser. */
 export function picture(frames: readonly Frame[]): Promise<Buffer | null> {
-  const mine = line.then(() => shoot(frames)).catch((e: unknown) => { console.error('The picture of the plan failed:', (e as Error).message); return null })
+  // A browser that slept or was closed from outside fails once; a second try starts a fresh one. Without any browser there is nothing to repeat.
+  const mine = line.then(() => shoot(frames)).catch((e: unknown) => { if (e instanceof NoBrowserError) throw e; return shoot(frames) }).catch((e: unknown) => { console.error('The picture of the plan failed:', (e as Error).message); return null })
   line = mine
   return mine
 }

@@ -27,6 +27,10 @@ describe('ready looks of the buildings of a plan', () => {
     expect([formOf({ size: [60, 60] }, 0), formOf({ size: [28, 30] }, 0), formOf({ size: [20, 24] }, 0), formOf({ name: 'Серебряный дельфин', size: [14, 18] }, 0)]).toEqual(['palace', 'townhall', 'manor', 'inn'])
     expect(formOf({ name: 'Town hall', size: [30, 30], form: 'great' }, 0)).toBe('great')
   })
+  it('may be round, in any language, when there is room', () => {
+    for (const name of ['Круглый зал', 'Круглая палата совета', 'The Round Hall', 'Rundhalle', 'Salle ronde', 'Sala redonda', 'Salão redondo', 'Okrągła sala', '圆形大厅', '円形の広間']) expect(formOf({ name, size: [36, 36] }, 0), name).toBe('round')
+    expect([formOf({ name: 'Круглый зал', size: [12, 14] }, 0), formOf({ name: 'Большой зал Совета', size: [36, 36] }, 0), formOf({ name: 'Rotunda', size: [60, 60] }, 0)]).toEqual(['great', 'great', 'dome'])
+  })
   it('stay on their ground in every size, whole and not too heavy', () => {
     const wrong: string[] = []
     for (const [form] of HALL_FORMS) if (form !== 'none') for (const [deep, wide] of [[6, 7], [14, 18], [26, 30], [46, 50], [90, 120], [16, 70], [70, 18]] as const) for (const seed of [0, 1, 2, 3, 4, 5]) {

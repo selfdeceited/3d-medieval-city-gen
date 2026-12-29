@@ -5,6 +5,9 @@ import { centroid, type Pt, type Ring } from './geom.ts'
 export const CROWNS = ['cone', 'tent', 'star', 'dome', 'tiers', 'peak', 'round', 'square', 'penta', 'skirt'] as const
 export type Crown = (typeof CROWNS)[number]
 export const isCrown = (v: unknown): v is Crown => typeof v === 'string' && (CROWNS as readonly string[]).includes(v)
+/** Tones of drawn roofs that are lighter than those of the houses. */
+export const TONES = ['mid', 'pale'] as const
+export type Tone = (typeof TONES)[number]
 /** An open platform behind battlements: something else may stand on it. */
 export const isOpen = (c: Crown): boolean => c === 'round' || c === 'square' || c === 'penta'
 
@@ -21,10 +24,12 @@ export interface Turret {
   /** Radians. */
   turn: number
   form: Crown
+  /** Lighter than the roof of its house. */
+  tone?: Tone
   /** The whole building is this tower. */
   whole?: true
 }
-export type Shape = Pick<Turret, 'at' | 'r' | 'turn' | 'form'>
+export type Shape = Pick<Turret, 'at' | 'r' | 'turn' | 'form' | 'tone'>
 
 /** Walls under a roof of the reach 1, and how many there are. */
 const BODY: Record<Crown, readonly [sides: number, reach: number]> = { cone: [10, 0.86], tent: [8, 0.7], star: [8, 0.22], dome: [12, 0.92], tiers: [4, 0.7], peak: [4, 0.86], round: [12, 0.94], square: [4, 0.94], penta: [5, 0.95], skirt: [12, 0.92] }

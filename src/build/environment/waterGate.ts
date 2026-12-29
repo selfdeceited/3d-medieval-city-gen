@@ -40,7 +40,7 @@ export function buildWaterGate(sink: MeshSink, all: MeshSink, ground: Ground, g:
     for (const z of [WATER_LEVEL + 0.45, WATER_LEVEL + 1.7]) { const w = Math.min(open / 2, z <= spring ? open / 2 : (open / 2) * Math.sqrt(Math.max(0, 1 - ((z - spring) / k.rise) ** 2))); f.box(iron, x - 0.08, x + 0.08, k.m - w, k.m + w, z, z + 0.14, IRON, true) }
   }
   // Pointed piers part the stream.
-  for (const k of arches.slice(1)) { const y = k.m - open / 2 - PIER / 2; for (const out of [1, -1]) { const ring: Pt[] = [f.pt(out * half, y - PIER / 2), f.pt(out * (half + 1.7), y), f.pt(out * half, y + PIER / 2)]; stone.prism(out > 0 ? ring : ring.reverse(), foot, spring + 0.3, c.base) } }
+  for (const k of arches.slice(1)) { const y = k.m - open / 2 - PIER / 2; all.piers.push({ from: f.pt(half + 1.7, y), to: f.pt(-half - 1.7, y), half: PIER / 2 }); for (const out of [1, -1]) { const ring: Pt[] = [f.pt(out * half, y - PIER / 2), f.pt(out * (half + 1.7), y), f.pt(out * half, y + PIER / 2)]; stone.prism(out > 0 ? ring : ring.reverse(), foot, spring + 0.3, c.base) } }
   // Parapet and walk, as on the wall next to it.
   const lip = half + 0.35, inner = lip - 0.55, sill = battlements ? 0.95 : 1.2, rows: [number, number, Rgb][] = [[half, -0.6, c.trim], [lip, -0.1, c.stone], [lip, sill, c.trim], [inner, sill, c.stone], [inner, 0, c.walk], [-half, 0, c.walk]]
   for (let i = 0; i + 1 < rows.length; i++) { const [x0, z0, colour] = rows[i]!, [x1, z1] = rows[i + 1]!; f.poly(stone, [[x0, -e, walk(-e) + z0], [x0, e, walk(e) + z0], [x1, e, walk(e) + z1], [x1, -e, walk(-e) + z1]], colour) }

@@ -25,6 +25,7 @@ import { Post, type Sheet } from './post.ts'
 import type { CityInfo, GroundMaps, RoadData } from './protocol.ts'
 import { outlineOf, thing, type PlacedThing } from '../core/things.ts'
 import { Solid, type World } from '../core/walk.ts'
+import { Wakes } from './wakes.ts'
 import { Sea } from './sea.ts'
 import { Terrain } from './terrain.ts'
 import { surface } from './textures.ts'
@@ -71,6 +72,7 @@ export class CityScene {
   private readonly lamps = new Lamplight()
   private readonly air = new Air()
   private readonly sea = new Sea(this.air)
+  private readonly wakes = new Wakes(this.air, this.sea)
   private readonly plants = new Plants(geometry, this.air.uniforms.sunWay, m => { this.lamps.shine(m); this.air.touch(m, 'tree') })
   private readonly grass = new Grass(m => { this.lamps.shine(m); this.air.touch(m, 'grass') })
   private readonly post: Post
@@ -251,6 +253,8 @@ export class CityScene {
       return { group, axis: new THREE.Vector3(axis[0], axis[1], 0), speed: Math.sign(along || 1) * Math.min(0.9, 0.35 + Math.hypot(fx, fy) * 0.4) }
     })
     for (const w of wheels) { batch.push(w.group); await upload() }
+    const wakes = this.wakes.lay(meshes.piers, p => this.current(shape, ...p))
+    if (wakes) await add(wakes, 1000)
     if (batch.length) await upload()
     if (!stale()) await this.compile(city)
     if (stale()) { release(city); maps?.town.close(); maps?.all.close(); return }
@@ -297,6 +301,8 @@ export class CityScene {
     if (stale()) return
     this.details = details
     this.wheels = wheels
+    this.wakes.mesh = wakes
+    this.wakes.level = this.sea.level
     this.dirty = true
   }
 
@@ -399,7 +405,7 @@ export class CityScene {
 
   private flood(): void {
     const z = waterLevel(this.options.water, this.hour, this.info?.sea ?? false), moved = Math.abs(z - this.sea.level) > 0.004
-    this.sea.level = this.pavement.level = z
+    this.sea.level = this.pavement.level = this.wakes.level = z
     this.terrain?.flood(z)
     if (moved) this.onLevel?.()
   }
@@ -881,7 +887,7 @@ export class CityScene {
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2())
     if (!on) { this.sea.reflect(this.renderer, this.scene, null, size); return }
     this.plants.show(false)
-    const small = [...this.grass.meshes, this.air.dome, this.air.drifting, ...this.details.map(d => d.mesh), ...(this.fence ? [this.fence] : [])].filter(o => o.visible)
+    const small = [...this.grass.meshes, this.air.dome, this.air.drifting, ...this.details.map(d => d.mesh), ...(this.fence ? [this.fence] : []), ...(this.wakes.mesh ? [this.wakes.mesh] : [])].filter(o => o.visible)
     for (const o of small) o.visible = false
     this.things.mirrored(true)
     this.terrain!.mirrored = true

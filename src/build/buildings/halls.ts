@@ -15,7 +15,7 @@ import { drawAbbey } from './abbey.ts'
 import { drawLeper } from './leper.ts'
 import { drawArsenal, drawBarracks } from './military.ts'
 import { drawCustoms, drawGranary, drawGuild, drawMarket } from './commerce.ts'
-import { drawArena, drawDome } from './round.ts'
+import { drawArena, drawDome, drawRound } from './round.ts'
 import { block, Brush, facade, panel, plan as spot, type Facade } from './brush.ts'
 import { turret } from './castles.ts'
 import { crestLine, drawCornerTurret, drawCrest, drawCupola } from './details.ts'
@@ -56,6 +56,7 @@ export function drawHall({ ring, form, seed }: HallShape, city: City, ground: Gr
   if (form === 'barracks') { drawBarracks(site, house, seed); return }
   if (form === 'leper') { drawLeper(site, leperOf(ring, seed), (r, id, front) => { drawHouse(building(seed + 5000 * id, r, front), ground, houseStyle({ ...o, buildings: { ...o.buildings, minFloors: 1, maxFloors: 1, stone: 0, jetty: 0, turrets: 0 } }, 90, 1), new Brush(sink, lot.at), 'house', { floors: 1 }) }); return }
   if (form === 'arena') { drawArena(site, seed); return }
+  if (form === 'round') { drawRound(site, house, lot, seed); return }
   if (form === 'dome') { drawDome(site, house, lot, seed); wonder(site); return }
   if (form === 'arsenal') { drawArsenal(site, house, lot); return }
   if (form === 'granary') { drawGranary(site, house, lot); return }

@@ -198,3 +198,64 @@ export function drawDome(site: Site, house: Mansion, l: Lot, seed: number): void
   house.door(face, half, Math.min(3.6, half * 0.7), Math.min(6, (low1 - floor) * 0.7))
   const badge = facade([f.pt(x1, -half), f.pt(x1, half), c], 0); fine.polygon(Array.from({ length: 14 }, (_, i): V3 => { const t = (i / 14) * Math.PI * 2, p = [half + Math.cos(t) * rise * 0.3, Math.sin(t) * rise * 0.3] as const; return [badge.a[0] + badge.d[0] * p[0] + badge.n[0] * 0.05, badge.a[1] + badge.d[1] * p[0] + badge.n[1] * 0.05, eave + rise * 0.36 + p[1]] }), gold)
 }
+
+/** A round hall of stone: tall windows between buttresses, a great pointed roof with a lantern, and a porch. Wide ones have a lower walk around them. */
+export function drawRound(site: Site, house: Mansion, l: Lot, seed: number): void {
+  const { s, brush, floor, low, rng } = site, k = s.scale, R = Math.min(l.D, l.W) - 0.6, m = brush.base('masonry'), cover = brush.base(s.cover), c = l.at, turn = Math.atan2(l.d[1], l.d[0]), trim = shade(s.stone, 1.08)
+  // An even number of bays with a corner on both sides of the door.
+  const N = Math.max(10, Math.min(28, 2 * Math.round((Math.PI * R) / 5.4))), phase = turn + Math.PI / N, deep = Math.max(0.8, Math.min(1.7, R * 0.075)), wide = R - deep - 0.3, aisle = R > 15
+  const inner = aisle ? wide * 0.7 : wide, low1 = floor + (aisle ? Math.max(5.5, R * 0.3) : 0) * k, foot = aisle ? low1 + (wide - inner) * 0.5 : floor, eave = foot + Math.max(6.5, Math.min(12, R * (aisle ? 0.3 : 0.62))) * k, walled = seed % 3 === 1, pointed = seed % 2 === 0
+  // A plot longer than wide has room for wings.
+  const across = l.W >= l.D, long = Math.max(l.D, l.W), end = long - 0.6
+  if (end - R > 6) { const half = Math.max(4, Math.min(8, R * 0.42)); for (const t of across ? [-1, 1] : [-1]) { const [a, b] = t < 0 ? [-end, -wide * 0.8] : [wide * 0.8, end]; house.wing(across ? l.box(-half, half, a, b) : l.box(a, b, -half, half), [[Math.min(5.2, (aisle ? low1 : eave) - floor - 1) * k, 'tall']], 0.9, { type: 'gable', rise: 6, pilasters: true }) } }
+  frustum(m, c, R, low, R, floor - 0.25, N, shade(s.stone, 0.86), phase); disc(m, c, R, floor - 0.25, N, shade(s.stone, 0.96), phase)
+  const wall = (r: number, z0: number, z1: number) => { frustum(m, c, r, z0, r, z1, N, s.stone, phase); frustum(m, c, r + 0.3, z1 - 0.55, r + 0.3, z1, N, trim, phase); disc(m, c, r + 0.3, z1 - 0.55, N, shade(s.stone, 0.6), phase, r - 0.05, true); disc(m, c, r + 0.3, z1, N, trim, phase, r - 0.6) }
+  /** Buttresses on the corners and a window between two of them. */
+  const bays = (r: number, z0: number, z1: number, out: number, base: number) => {
+    circle(c, r, N, phase).forEach(p => {
+      const d = unit(sub(p, c)), w = Math.min(1.15, r * 0.09), at = (x: number): Pt => [p[0] + d[0] * x, p[1] + d[1] * x], split = z0 + (z1 - z0) * 0.6
+      m.box(at(out / 2 - 0.2), d, out + 0.4, w, base, split, trim); m.box(at(out * 0.3 - 0.2), d, out * 0.6 + 0.4, w, split, z1 - 0.2, trim)
+      // Sloping stones shed the rain.
+      const slope = (x0: number, x1: number, z: number, up: number) => { const q = (x: number, y: number, h: number): V3 => [p[0] + d[0] * x - d[1] * y, p[1] + d[1] * x + d[0] * y, h]; const a = w / 2 + 0.06; m.polygon([q(x1, -a, z), q(x1, a, z), q(x0, a, z + up), q(x0, -a, z + up)], shade(trim, 1.03)); m.polygon([q(x1, a, z), q(x0, a, z), q(x0, a, z + up)], trim); m.polygon([q(x0, -a, z), q(x1, -a, z), q(x0, -a, z + up)], trim) }
+      slope(out * 0.55, out + 0.08, split, out * 0.55); slope(-0.1, out * 0.6 + 0.08, z1 - 0.2, out * 0.6)
+    })
+    if (s.windows) { const p = circle(c, r, N, phase); p.forEach((_, i) => { const f = facade(p, i), door = i === N - 1 && base < floor; if (f.len > 1.7 && !door) drawArchWindow(brush, f, f.len / 2, z0 + 1.5, Math.min(2.2, f.len * 0.4), z1 - z0 - 3, s.stone, rng, pointed) }) }
+  }
+  if (aisle) { wall(wide, low, low1); bays(wide, floor, low1, deep, low); disc(cover, c, wide + 0.55, low1 - 0.02, N, shade(s.roof, 0.5), phase, wide - 0.4, true); frustum(cover, c, wide + 0.55, low1, inner - 0.05, foot + 0.35, N, s.roof, phase) }
+  wall(inner, aisle ? low1 - 0.5 : low, eave); bays(inner, foot, eave, aisle ? deep * 0.6 : deep, aisle ? foot - 0.3 : low)
+  // Some have a walk behind battlements, and the roof stands back from it.
+  if (walled) {
+    const out = inner + 0.55, rim = circle(c, out, N, phase); frustum(m, c, inner, eave - 0.3, out, eave + 0.25, N, trim, phase)
+    frustum(m, c, out, eave + 0.25, out, eave + 1.1, N, s.stone, phase); frustum(m, c, out - 0.5, eave + 0.2, out - 0.5, eave + 1.1, N, shade(s.stone, 0.9), phase, true); disc(m, c, out, eave + 1.1, N, trim, phase, out - 0.5); disc(m, c, out - 0.5, eave + 0.2, N, shade(s.stone, 0.95), phase)
+    rim.forEach((_, i) => { const f = facade(rim, i), n = Math.max(1, Math.round(f.len / 2)); for (let j = 0; j < n; j++) { const a = ((j + 0.22) * f.len) / n, b = ((j + 0.78) * f.len) / n; m.box(lerp(add(f.a, scale(f.d, a)), add(f.a, scale(f.d, b)), 0.5).map((v, q) => v - f.n[q]! * 0.25) as unknown as Pt, f.d, b - a, 0.5, eave + 1.08, eave + 1.95, s.stone, { top: true }) } })
+  }
+  const r = walled ? inner - 1.6 : inner + 0.75, z = walled ? eave + 0.2 : eave - 0.05, round = s.flat || s.temple === 'minarets', gold = s.metal
+  let peak: number
+  if (round) { frustum(m, c, r - 0.9, z, r - 0.9, z + 1.4, N, trim, phase); disc(m, c, r - 0.9, z + 1.4, N, trim, phase); peak = vault(brush.base('plaster'), c, r - 1, z + 1.4, s.temple === 'minarets' ? 'pointed' : 'half', s.roof, N, phase) - 0.3 } else {
+    const pitch = [1.05, 0.95, 1.3][seed % 3]!, small = Math.max(0.9, r * 0.13), knee = z + r * 0.16
+    if (!walled) disc(cover, c, r, z, N, shade(s.roof, 0.5), phase, inner - 0.4, true)
+    frustum(cover, c, r, z, r * 0.82, knee, N, s.roof, phase)
+    peak = z + r * pitch; frustum(cover, c, r * 0.82, knee, small, peak, N, s.roof, phase)
+    const rib = brush.detail(s.cover)
+    circle(c, 1, N, phase).forEach(p => { const d = sub(p, c), at = (x: number, h: number): V3 => [c[0] + d[0] * x, c[1] + d[1] * x, h]; rib.beam(at(r * 0.82, knee + 0.04), at(small, peak), 0.2, 0.16, shade(s.roof, 0.8)) })
+    // Dormers let light into the loft of a large one.
+    if (r > 9 && !walled && s.windows) for (let i = 0; i < N; i += 2) {
+      const t = turn + (i * 2 * Math.PI) / N, f = new Frame(c, [Math.cos(t), Math.sin(t)]), h = 0.3, x = small + (r * 0.82 - small) * (1 - h), base = knee + (peak - knee) * h, slope = (peak - knee) / (r * 0.82 - small), w = 0.75, wall = 1.5, back = x - (wall + 0.9) / slope
+      f.poly(m, [[x, -w, base - 0.3], [x, w, base - 0.3], [x, w, base + wall], [x, 0, base + wall + 0.9], [x, -w, base + wall]], s.stone)
+      for (const e of [-1, 1]) { const q = [[x, e * w, base - 0.3], [x - wall / slope, e * w, base + wall], [x, e * w, base + wall]] as V3[]; f.poly(m, e > 0 ? [q[0]!, q[1]!, q[2]!] : [q[0]!, q[2]!, q[1]!], shade(s.stone, 0.9)); const g: V3[] = [[x + 0.25, 0, base + wall + 1], [back - 0.3, 0, base + wall + 1], [x - wall / slope - 0.3, e * (w + 0.2), base + wall - 0.12], [x + 0.25, e * (w + 0.2), base + wall - 0.12]]; f.poly(cover, e > 0 ? g : [...g].reverse(), s.roof) }
+      const face = facade([f.pt(x, -w), f.pt(x, w), c], 0); brush.detail('glass').polygon(archOutline(face, w, base, 0.8, wall * 0.95, 0.05, pointed, 2), i % 4 ? GLASS_DARK : GLASS_LIT)
+    }
+  }
+  // The lantern over the hearth.
+  const lamp = Math.max(0.85, r * 0.12), high = lamp * 1.9, tall = lamp * 2.6
+  frustum(m, c, lamp, peak - 0.6, lamp, peak + high, 8, trim); if (s.windows) { const p = circle(c, lamp, 8); p.forEach((_, i) => { const f = facade(p, i); brush.detail('glass').polygon(archOutline(f, f.len / 2, peak + 0.2, f.len * 0.6, high - 0.5, 0.04, pointed, 2), GLASS_LIT) }) }
+  disc(cover, c, lamp * 1.35, peak + high, 8, shade(s.roof, 0.5), 0, 0, true)
+  if (round) tip(site, c, vault(brush.base('metal'), c, lamp * 1.2, peak + high, s.temple === 'minarets' ? 'pointed' : 'half', gold, 10)); else { frustum(cover, c, lamp * 1.35, peak + high, 0, peak + high + tall, 8, s.roof); tip(site, c, peak + high + tall) }
+  // The porch stands between two buttresses and reaches the front of the plot.
+  const half = Math.max(2.1, Math.min(4.6, R * 0.2)), x1 = Math.min(l.D - 0.2, R + 0.4), x0 = wide * Math.cos(Math.PI / N) - 0.6, top = floor + Math.min((aisle ? low1 : eave) - floor - 1.2, Math.max(4, half * 1.35)), f = new Frame(c, l.d), rise = half * 1.05, over = 0.35
+  f.box(m, x0, x1, -half, half, low, top, s.stone); f.poly(m, [[x1, -half, top], [x1, half, top], [x1, 0, top + rise]], s.stone)
+  for (const t of [-1, 1]) { const e: V3 = [x1 + over, t * (half + over), top - rise * 0.05], g: V3 = [x0 - rise, t * (half + over), top - rise * 0.05], p: V3 = [x1 + over, 0, top + rise + 0.15], q: V3 = [x0 - rise, 0, top + rise + 0.15]; f.poly(cover, t > 0 ? [e, g, q, p] : [g, e, p, q], s.roof); f.poly(cover, t > 0 ? [p, q, g, e] : [q, p, e, g], shade(s.roof, 0.5)) }
+  const face = facade([f.pt(x1, -half), f.pt(x1, half), c], 0)
+  house.door(face, half, Math.min(2.8, half * 0.95), Math.min(4.6, top - floor - 0.6))
+  tip(site, f.pt(x1 + 0.1, 0), top + rise + 0.1)
+}

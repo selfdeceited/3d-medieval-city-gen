@@ -107,6 +107,7 @@ function stoneBridge(b: Bridge, ground: Ground, o: StyleOptions, sink: MeshSink)
   }
   arches.slice(1).forEach((k, i) => {
     const m = (arches[i]!.b + k.a) / 2, z = Math.max(0.1, Math.min(deck(m) - 1.4, 0.9)), [p, q] = [t.point(m, 1), t.point(m, -1)], across = unit(sub(q, p))
+    sink.piers.push({ from: t.point(m, edge + 2), to: t.point(m, -edge - 2), half: PIER / 2 })
     for (const side of [-1, 1]) {
       const f = new Frame(t.point(m), scale(across, -side)), ring = [f.pt(edge - 0.3, -PIER / 2), f.pt(edge + 2, 0), f.pt(edge - 0.3, PIER / 2)]
       stone.prism(ring, bed, z, c.base, {})
@@ -144,6 +145,7 @@ function footBridge(b: Bridge, ground: Ground, sink: MeshSink): void {
   const bents = Math.max(2, Math.round(L / 6.5))
   for (let i = 1; i < bents; i++) {
     const s = (i * L) / bents, top = deck(s) - 0.15
+    if (ground.height(...t.point(s)) < WATER_LEVEL) sink.piers.push({ from: t.point(s, half), to: t.point(s, -half), half: 0.2 })
     for (const side of [-1, 1]) wood.box(t.point(s, side * (half - 0.1)), t.dir(s), 0.34, 0.34, Math.min(BED_LEVEL, ground.height(...t.point(s))) - 0.5, top, TIMBER_DARK)
     wood.beam(v(s, -half - 0.3, top - 0.22), v(s, half + 0.3, top - 0.22), 0.28, 0.3, TIMBER_DARK)
     if (top - WATER_LEVEL > 1) small.beam(v(s, -half + 0.1, WATER_LEVEL + 0.1), v(s, half - 0.1, top - 0.3), 0.12, 0.14, TIMBER_DARK)

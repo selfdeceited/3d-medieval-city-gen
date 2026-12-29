@@ -46,6 +46,8 @@ function mill(at: Pt, out: Pt, id: number, ground: Ground, o: StyleOptions, sink
   }
   const [hx, hy] = f.pt((x0 + x1) / 2, 0), parts = wheel.finish()
   for (const { positions: p } of parts) for (let i = 0; i < p.length; i += 3) { p[i]! -= hx; p[i + 1]! -= hy; p[i + 2]! -= hub }
+  // The corner of the foot and the paddles stir up the water.
+  sink.piers.push({ from: f.pt(edge + 0.1, -half - 0.5), to: f.pt(edge + 0.1, half + 0.5), half: 0.7, stir: 1.7 }, { from: f.pt((x0 + x1) / 2, -1.3), to: f.pt((x0 + x1) / 2, 1.3), half: 0.75, stir: 1.8 })
   sink.wheels.push({ at: [hx, hy, hub], axis: f.dir, parts })
   // An outer stand holds the axle.
   for (const y of [-1.5, 1.5]) f.beam(wood, [x1 + 0.6, y, z(x1 + 0.6, y) - 0.4], [x1 + 0.6, 0, hub - 0.2], 0.3, 0.3, TIMBER_DARK)

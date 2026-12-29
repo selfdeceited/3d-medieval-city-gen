@@ -23,7 +23,7 @@ export function buildCity(city: City, grid: GroundGrid, options: StyleOptions, e
   const facts = buildBuildings(city, onFloors(ground, keepFloors(city, ground, options)), options, houses, { edits, kinds })
   buildHalls(city, ground, options, rest)
   const eaves = new Map(strung(city).flatMap(({ a, b }) => [a.house, b.house]).flatMap(id => { const z = id === undefined ? undefined : facts.get(id)?.eave; return z === undefined ? [] : [[id!, z] as const] })), trees = buildEnvironment(city, ground, options, rest, eaves)
-  return { houses: houses.finish(), parts: rest.finish(), trees, wheels: rest.wheels, facts, built: { ground, options, edits, kinds, eaves } }
+  return { houses: houses.finish(), parts: rest.finish(), trees, wheels: rest.wheels, piers: rest.piers, facts, built: { ground, options, edits, kinds, eaves } }
 }
 
 /** Everything but the houses once more, sorted by what it is. */

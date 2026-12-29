@@ -1,17 +1,20 @@
-import { bodyOf, bodyRadius, isOpen, type Crown, type Shape, type Turret } from '../core/crowns.ts'
+import { bodyOf, bodyRadius, isOpen, type Crown, type Shape, type Tone, type Turret } from '../core/crowns.ts'
 import { dist, lineDistance, pointInRing, signedArea, type Pt, type Ring } from '../core/geom.ts'
 import { areaOf, common } from '../plan/poly.ts'
 import { houses, type Home } from './houses.ts'
 import { UNIT, type Item, type Kings } from './read.ts'
 
-/** Towers by their titles: the shape of the top and its reach in units, measured on finished pictures. */
-const TOWERS: readonly (readonly [RegExp, Crown, number])[] = [[/^lighthouse2/, 'skirt', 1.57], [/star tower/, 'star', 1.75], [/oriental tower/, 'tiers', 0.56], [/church dome/, 'dome', 0.46], [/pentagon/, 'penta', 1.5], [/stone tower variant/, 'tent', 1.02], [/tower/, 'cone', 0.94]]
+/** Towers by their titles: the shape of the top, its reach in units and its tone, measured on finished pictures. */
+const TOWERS: readonly (readonly [RegExp, Crown, number, Tone?])[] = [[/^lighthouse2/, 'skirt', 1.57, 'mid'], [/star tower/, 'star', 1.75, 'mid'], [/oriental tower/, 'tiers', 0.56, 'pale'], [/church dome/, 'dome', 0.46], [/pentagon/, 'penta', 1.5], [/stone tower variant/, 'tent', 1.02], [/tower/, 'cone', 0.94]]
+/** The roofs of wall towers by the last letter of their name; `d` is as dark as the houses. */
+const ROOFS: Record<string, Tone> = { _b: 'pale', _c: 'mid' }
+const toned = (tone: Tone | undefined) => (tone ? { tone } : {})
 const NONE = /ruin|broken|lighthouse(?!2)/
 function towerOf(o: Item): Shape | null {
   const turn = (o.turn * Math.PI) / 180, by = (o.long + o.wide) / 2, wall = /^wall_stone_tower_([abc])(_[bcd])?/.exec(o.kind)
-  if (wall) return { at: o.at, turn, r: { a: 4.3, b: 4.75, c: 3.8 }[wall[1] as 'a' | 'b' | 'c'] * by, form: wall[1] === 'c' ? (wall[2] ? 'peak' : 'square') : wall[2] ? 'cone' : 'round' }
+  if (wall) return { at: o.at, turn, r: { a: 4.3, b: 4.75, c: 3.8 }[wall[1] as 'a' | 'b' | 'c'] * by, form: wall[1] === 'c' ? (wall[2] ? 'peak' : 'square') : wall[2] ? 'cone' : 'round', ...toned(ROOFS[wall[2] ?? '']) }
   const known = o.steam && !NONE.test(o.kind) ? TOWERS.find(([r]) => r.test(o.kind)) : undefined
-  return known ? { at: o.at, turn, r: known[2] * UNIT * by, form: known[1] } : null
+  return known ? { at: o.at, turn, r: known[2] * UNIT * by, form: known[1], ...toned(known[3]) } : null
 }
 
 /** At least this much of a tower lies on the house whose turret it is. */
@@ -41,7 +44,7 @@ export function crowned(k: Kings): { homes: Home[]; turrets: Turret[]; taken: Re
     if (below) { taken.add(o); if (isOpen(below.form) && over.every(p => dist(p.at, t.at) > p.r)) { const s = seated(t, bodyOf(below)); if (s) over.push({ ...s, r: Math.min(s.r, below.r * 0.8) }) } continue }
     // Two towers in one place are a tower and its roof.
     const twin = on.findIndex(p => dist(p.at, t.at) < p.r * 0.5)
-    if (twin >= 0) { taken.add(o); if (isOpen(on[twin]!.form) && !isOpen(t.form)) on[twin] = { ...on[twin]!, form: t.form }; continue }
+    if (twin >= 0) { taken.add(o); if (isOpen(on[twin]!.form) && !isOpen(t.form)) on[twin] = { ...on[twin]!, form: t.form, ...toned(t.tone) }; continue }
     const home = hosts(t), body = bodyOf(t), seat = home && areaOf(common([body], [home.ring])) >= SHARE * signedArea(body) ? seated(t, home.ring) : null
     if (seat) { on.push(seat); taken.add(o) } else if (o.steam) { lone.push(t); taken.add(o) }
   }

@@ -1118,6 +1118,8 @@ await Promise.all([
     await addTool(page, 'arena'); await changed(() => click(560, -60))
     await addTool(page, 'dome'); await changed(() => click(90, 90))
     check('an arena and a domed temple have buttons', draft().halls.map(h => [h.form, ...h.size].join()).join(' ') === 'arena,96,116 dome,64,64' && await page.locator('#one .arena').count() === 1 && await page.locator('#one .dome').count() === 1, JSON.stringify(draft().halls))
+    await addTool(page, 'round'); await changed(() => click(-100, -90))
+    check('a round hall has a button', draft().halls.at(-1).form === 'round' && await page.locator('#one .round').count() === 1, JSON.stringify(draft().halls.at(-1)))
     const { at: heart, turn = 180 } = draft().halls[0], a = (turn * Math.PI) / 180, gate = [heart[0] + Math.cos(a) * 54, heart[1] + Math.sin(a) * 54]
     await page.click('#to-3d'); await built()
     await page.evaluate(([g, h]) => window.walk.start(g, h, []), [gate, heart]); await page.waitForFunction(() => window.walk.active)
@@ -1132,6 +1134,12 @@ await Promise.all([
     await page.locator('.handle[data-key="village:0"]').click()
     await changed(async () => { await page.fill('#outer-name', 'Elm End'); await page.keyboard.press('Enter') })
     check('a village takes a name', draft().villages[0].name === 'Elm End' && (await page.locator('#one svg').first().textContent()).includes('Elm End'))
+    await openField(page, '#epochs')
+    const roomy = draft(), away = b => { const at = k => b.pins.find(o => o.what === k)?.at, c = at('castle'), m = at('market'); return c ? Math.hypot(c[0] - m[0], c[1] - m[1]) : 0 }
+    await changed(() => page.locator('.tick', { hasText: 'Compact small town' }).click())
+    check('an open draft becomes compact and its castle comes nearer', draft().compact === true && draft().ground === roomy.ground && (!away(roomy) || away(draft()) < away(roomy)), JSON.stringify([away(roomy), away(draft())]))
+    await changed(() => page.keyboard.press('Control+z'))
+    check('and an undo brings the old one back', !draft().compact && away(draft()) === away(roomy))
     await page.click('[data-tab=parts]'); await page.click('.districts [data-id="s-1"]')
     await changed(() => page.click('#suburb-outline'))
     check('suburbs of the town become outlines', draft().suburbs?.length === before && await page.locator('.handle[data-key="suburb:0"]').count() === 1, JSON.stringify([before, draft().suburbs?.length]))

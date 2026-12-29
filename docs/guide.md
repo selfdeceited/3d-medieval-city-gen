@@ -76,7 +76,7 @@ Checking hundreds of plans: `node tools/plans.ts cape 40`, random combinations: 
 
 The sliders are “Building density” (from 30 to 200%), “House size” and “Lane width”, and there is a choice of the “Old centre” (“Crooked lanes” or “Straight ancient grid”). The sliders do not move roads or walls.
 
-Towns of fewer than 8,000 people have the box “Compact small town” on the “City” page. It is on for new towns: 1,000 people live on about 7 hectares instead of 16, lots are narrow, houses stand almost wall to wall, and yards around great buildings are small. Without it a small town is loose, with large gardens. Saved drafts and old links stay as they were.
+Towns of fewer than 8,000 people have the box “Compact small town” on the “City” page. It is on for new towns: 1,000 people live on about 7 hectares instead of 16, lots are narrow, houses stand almost wall to wall, and yards around great buildings are small. Without it a small town is loose, with large gardens. Saved drafts and old links stay as they were. The box is also there in an open draft: the land stays the same, the castle and the centres move nearer to the market or away from it, and what stands on a hill, by the water or was put by hand keeps its place.
 
 “Long houses around yards” sets the share of blocks that long, bent houses close around a common yard with a way in. It is 0 at first. Small and steep blocks keep separate houses.
 
@@ -177,9 +177,11 @@ Cogs, carracks and galleys stand at the jetties, the quay and in the roadstead. 
 
 ## Big buildings and what a city gets by itself
 
-**Palaces and other big buildings.** There are nineteen ready kinds: palace with a forecourt, palace with an inner court, great hall, town hall, manor, inn, fortress, temple, monastery, barracks, arsenal, covered market, guild hall, customs house, granary, leper house, domed temple, arena, lighthouse. A building can be up to 300 m long. The kind is chosen by itself from the name and size, or by hand on the plans page; neighbouring buildings differ in towers, roofs and stone.
+**Palaces and other big buildings.** There are twenty ready kinds: palace with a forecourt, palace with an inner court, great hall, round hall, town hall, manor, inn, fortress, temple, monastery, barracks, arsenal, covered market, guild hall, customs house, granary, leper house, domed temple, arena, lighthouse. A building can be up to 300 m long. The kind is chosen by itself from the name and size, or by hand on the plans page; neighbouring buildings differ in towers, roofs and stone.
 
 **Monasteries.** A church, a yard with a covered gallery, wings, a gate, vegetable beds, an orchard and a fence. A city of 5,000 inhabitants or more gets a monastery by itself, from 15,000 two. You can move it, remove it or put it outside the city, and the road to its gate is laid by itself.
+
+**Round hall.** A stone hall in the shape of a circle: tall windows between buttresses, a high pointed roof with a lantern and a porch. A large one has a lower walk around it, some have battlements, and on a long plot it gets side wings. It needs 16 m each way, 36 by 36 m is usual. There is a “Round hall” button in the “Buildings” group, and a name such as “Round hall” chooses this look by itself.
 
 **Arena and domed temple.** The “Arena” button of the “Buildings” group puts up rows of seats around a floor of sand, with two passages you can walk through, a seat for the lord of the city and flags in the colours of its arms. When it is about twice as long as wide, it is a race track with a wall and turning posts in the middle. It can stand in the city or outside the walls. A domed temple is round, with seven towers and a porch. Neither appears by itself: they are put on the plans page or by words.
 
@@ -234,7 +236,7 @@ Main roads, streets, the square and country tracks are set separately: cobbles, 
 ### Weather, wind and water
 
 - **Weather and wind:** clear, cloudy, rain, thunderstorm, fog or snow. Rain wets roofs and paving, snow settles on top. Wind sways trees, flags and laundry, and drives clouds and smoke.
-- **Water:** flow of rivers, waves, foam at the shore, water level. Cities by the sea have high and low tides, which depend on the time of day.
+- **Water:** flow of rivers, waves, foam at the shore, water level. Where a river runs fast, it foams at the piers of bridges, at water gates and at mills; with the flow at zero this foam is gone. Cities by the sea have high and low tides, which depend on the time of day.
 
 ### Graphics
 

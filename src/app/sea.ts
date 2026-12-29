@@ -41,7 +41,7 @@ if (level > 0.5) normal = normalize((viewMatrix * vec4(seaN, 0.0)).xyz);
 float body = smoothstep(0.0, 1.9, deep), torn = mix(texture2D(airNoise, (seaAt - run * t0 * 5.0) / 6.0).r, texture2D(airNoise, (seaAt - run * t1 * 5.0) / 6.0 + 0.3).r, blend);
 float fine = texture2D(airNoise, seaAt / 2.3 + slopes * 0.12).r;
 float lap = 0.16 + 0.1 * sin(airTime * 0.9 + torn * 6.0 + (seaAt.x + seaAt.y) * 0.05), crest = smoothstep(0.75, 1.3, length(slopes) * rough * 3.2) * smoothstep(0.35, 0.9, wind.z);
-foamy = level * clamp(smoothstep(lap + 0.16, lap - 0.06, deep) * smoothstep(0.38, 0.72, torn * 0.45 + fine * 0.55) * min(1.0, 0.35 + waves * 0.5) + smoothstep(0.8, 0.98, torn) * smoothstep(0.9, 2.2, speed) * 0.5 + crest * 0.6, 0.0, 1.0) * (1.0 - 0.85 * vStill);
+foamy = level * clamp(smoothstep(lap + 0.16, lap - 0.06, deep) * smoothstep(0.38, 0.72, torn * 0.45 + fine * 0.55) * min(1.0, 0.35 + waves * 0.5) + smoothstep(0.8, 0.98, torn) * smoothstep(0.9, 2.2, speed) * 0.5 * smoothstep(0.46, 0.6, texture2D(airNoise, (seaAt - run * airTime * 0.12) / 71.0).r) + crest * 0.6, 0.0, 1.0) * (1.0 - 0.85 * vStill);
 diffuseColor.rgb = mix(mix(diffuseColor.rgb * 1.35 + vec3(0.02, 0.05, 0.04), diffuseColor.rgb * 0.62, body), vec3(0.82, 0.87, 0.88), foamy * 0.85);
 
 vec3 toEye = normalize(cameraPosition - vAirAt), bounce = reflect(-toEye, seaN);
@@ -83,6 +83,8 @@ export class Sea {
     this.own.downpour.value = rain
   }
 
+  /** Speed of the rivers as the user set it. */
+  get current(): { value: number } { return this.own.current }
   set level(z: number) { this.own.waterAt.value = z }
   get level(): number { return this.own.waterAt.value }
 

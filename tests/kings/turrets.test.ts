@@ -24,6 +24,11 @@ describe('towers of a drawn map', () => {
     expect(of('Church dome', 1.4).r / of('Church dome').r).toBeCloseTo(1.4, 5)
     expect(['b_c', 'c_d', 'c'].map(k => read(item(`wall_stone_tower_${k}`, 0, 0, { scale_x: 0.7, scale_z: 0.7 })).given.turrets![0]!.form)).toEqual(['cone', 'peak', 'square'])
   })
+  it('are as light as they are drawn, and the dark ones are like their house', () => {
+    const tone = (k: string) => read(item(`wall_stone_tower_${k}`, 0, 0, { scale_x: 0.7, scale_z: 0.7 })).given.turrets![0]!.tone
+    expect(['a_b', 'a_c', 'a_d', 'c'].map(tone)).toEqual(['pale', 'mid', undefined, undefined])
+    expect(['Church dome', 'Star Tower', 'Oriental tower 2', 'Stone tower'].map(n => read(steam(n, 0, 0)).given.turrets![0]!.tone)).toEqual([undefined, 'mid', 'pale', undefined])
+  })
   it('are moved inwards from the edge of the house', () => {
     const m = read(steam('Church dome', 1.4, 0)), [t] = m.given.turrets!
     expect(t!.at[0]).toBeLessThan(7)
@@ -43,7 +48,8 @@ describe('towers of a drawn map', () => {
   })
   it('survive a file', () => {
     const m = read(steam('Star Tower', 0, 0), steam('pentagon_2', 0, 20)), back = interpret(parseCityText(writeMap(m), 'x')).given!.turrets!
-    expect(back.map(t => [t.house, t.form, t.whole])).toEqual(m.given.turrets!.map(t => [t.house, t.form, t.whole]))
+    expect(back.map(t => [t.house, t.form, t.whole, t.tone])).toEqual(m.given.turrets!.map(t => [t.house, t.form, t.whole, t.tone]))
+    expect(back.some(t => t.tone === 'mid')).toBe(true)
     const j = JSON.parse(writeMap(m)) as { given: { turrets: { form: string }[] } }; j.given.turrets[0]!.form = 'odd'
     expect(() => parseCityText(JSON.stringify(j), 'x')).toThrow('turret')
   })

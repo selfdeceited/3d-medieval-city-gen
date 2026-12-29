@@ -5,7 +5,7 @@ import { GREENS, type GreenKind } from '../core/city.ts'
 import { centroid, dist, pointInRing, signedArea, type Pt } from '../core/geom.ts'
 import { leastOf, sizeOf, type HallForm } from '../core/halls.ts'
 import type { Ward } from '../core/wards.ts'
-import { describeIssue } from './anchors.ts'
+import { describeIssue, marketArea } from './anchors.ts'
 import { ownAvenues } from './avenues.ts'
 import { BriefError, landFor, MOST, NUCLEI, readBrief, usual, VILLAGE, type Brief, type Called, type Canal, type CastleWish, type Crossing, type HallWish, type Moats, type Outskirts, type Hill, type Isle, type Pin, type Pinned, type Stream, type SuburbWish, type Walls, type Way } from './brief.ts'
 import { districtAt, heartOf } from './districts.ts'
@@ -15,7 +15,7 @@ import { areaOf, common, crossings, pieces, simplify, soften, walkLine } from '.
 import { isMain } from './roads.ts'
 import { borderOf } from './outline.ts'
 import { rectOf } from './plazas.ts'
-import { castleRadius, makeSite, type Holm } from './site.ts'
+import { castleRadius, makeSite, shoreGap, type Holm } from './site.ts'
 import { endsOf, nearestOn, spotOn } from './spans.ts'
 import { facing, villageAt } from './villages.ts'
 import { wayFault } from './ways.ts'
@@ -73,7 +73,7 @@ export type Edit =
   | { do: 'remove'; key: string }
   | { do: 'set'; key: string; to: Change }
   /** The town itself, on the same land. */
-  | { do: 'town'; to: { population?: number; epochs?: number; walls?: Walls; moats?: Moats; outskirts?: Outskirts; arms?: Partial<Arms>; core?: Brief['core']; density?: number; houses?: number; lanes?: number; courts?: number; /** Metres between bridges over canals. */ spans?: number } }
+  | { do: 'town'; to: { /** Less land for the same people; its parts then come nearer to the market. */ compact?: boolean; population?: number; epochs?: number; walls?: Walls; moats?: Moats; outskirts?: Outskirts; arms?: Partial<Arms>; core?: Brief['core']; density?: number; houses?: number; lanes?: number; courts?: number; /** Metres between bridges over canals. */ spans?: number } }
 
 /** Size of a green that is put on a point, metres. */
 const ROOM: Record<GreenKind, readonly [number, number]> = { park: [80, 110], meadow: [80, 110], cemetery: [80, 110], wood: [170, 230], orchard: [80, 110], tourney: [130, 170], camp: [110, 130] }
@@ -626,7 +626,7 @@ function change(p: Plan, e: Edit, b: Brief): unknown {
   /** Back into the brief. The natural river is written down only with a change of its own. */
   const water = (touched: Course) => ({ ...(touched.canal ? {} : { rivers: rivers.filter(o => !o.canal) }), canals: rivers.filter(o => o.canal).map(({ line, width, given }): Canal => ({ line, width, ...(given ? { given } : {}) })) })
   if (e.do === 'town' && e.to.spans !== undefined && !b.canals?.some(o => !o.given)) throw new EditError(b.canals?.length ? 'The bridges over the canals are set by hand already, the step does not act on them.' : 'The step of bridges is only for a town with canals.')
-  if (e.do === 'town') return { ...b, ...e.to, ...(e.to.arms ? { arms: e.to.arms } : {}), ...(e.to.epochs ? { nuclei: nuclei.map(n => ({ ...n, stage: Math.min(n.stage!, e.to.epochs!) })) } : {}) }
+  if (e.do === 'town') return { ...b, ...e.to, ...(e.to.arms ? { arms: e.to.arms } : {}), ...(e.to.compact === undefined ? {} : regathered(p, b, { ...b, ...e.to })), ...(e.to.epochs ? { nuclei: (e.to.compact === undefined ? nuclei : regathered(p, b, { ...b, ...e.to }).nuclei!).map(n => ({ ...n, stage: Math.min(n.stage!, e.to.epochs!) })) } : {}) }
   if (e.do === 'move') {
     if (what === 'entry') pins[pinAt()] = must('entry', border(e.at))
     else if (pinned) pins[pinAt()] = must(what as Pinned, e.at)
@@ -687,6 +687,30 @@ function change(p: Plan, e: Edit, b: Brief): unknown {
 
 /** Things that only a list of the brief knows about: an edit of one asks nothing of a plan built after the edits before it. */
 const LISTED: readonly string[] = ['hall', 'square', 'green', 'pond', 'marsh', 'wharf', 'embankment', 'mole', 'dock', 'mill', 'quarry', 'fort', 'chain', 'avenue', 'outline', 'citadel', 'bailey', 'suburb', 'village', 'gate', 'label', 'way'] satisfies (PlaceKind | 'way')[]
+/** The castle and the centres of a town whose land has become smaller or larger: they come nearer to the market or go away from it, over dry ground on their own bank. What stands on a hill, at a harbour or was drawn by hand keeps its place. Villages make way for a town that spreads. */
+function regathered(p: Plan, was: Brief, now: Brief): Pick<Brief, 'pins' | 'nuclei' | 'villages'> {
+  const { site, anchors: { market } } = p, { grid: g } = site, k = Math.sqrt(landFor(now) / landFor(was)), high = (q: Pt) => g.read(site.height, q), rise = Math.max(8, 0.06 * site.R)
+  if (Math.abs(k - 1) < 0.02) return { pins: was.pins, nuclei: was.nuclei! }
+  const forts = fortsOf(p), moved = (at: Pt, room: number, least: number): Pt => {
+    const d = dist(at, market), far = Math.max(d * k, Math.min(d, least)), goal: Pt = d ? [market[0] + ((at[0] - market[0]) * far) / d, market[1] + ((at[1] - market[1]) * far) / d] : at
+    if (high(at) - high(market) > rise) return at
+    // Not all the way when water lies there.
+    for (const t of [1, 0.75, 0.5, 0.25]) {
+      const q: Pt = [at[0] + (goal[0] - at[0]) * t, at[1] + (goal[1] - at[1]) * t]
+      if (Math.max(Math.abs(q[0]), Math.abs(q[1])) < g.half - room - 20 && site.parts[g.near(q)] === site.parts[g.near(at)] && shoreGap(site, q) > Math.min(room, shoreGap(site, at) - 2)) return q.map(v => Math.round(v * 10) / 10) as unknown as Pt
+    }
+    return at
+  }
+  const wall = castleRadius(now), apart = wall * 1.45 + Math.sqrt(marketArea(now)) * 0.8 + 6, from = p.anchors.castle?.at
+  const grown = Math.sqrt((landFor(now) * 1e4) / Math.PI) - Math.sqrt((landFor(was) * 1e4) / Math.PI), roads = grown > 0 && was.villages ? p.roads.filter(isMain).flatMap(r => walkLine(r.line, 10)) : []
+  // They go out along their own road.
+  const villages = was.villages?.map(v => { const goal = dist(v.at, market) + grown + 20, at = grown > 0 ? roads.filter(q => dist(q, market) > goal && Math.max(Math.abs(q[0]), Math.abs(q[1])) < g.half - 90).sort((a, b) => dist(a, v.at) - dist(b, v.at))[0] : undefined; return at ? { ...v, at } : v })
+  const pins = was.pins.map(o => (o.what === 'castle' && o.at ? { ...o, at: moved(o.at, wall + 8, apart) } : o)), to = pins.find(o => o.what === 'castle')?.at
+  return { ...(villages ? { villages } : {}), pins, nuclei: was.nuclei!.map(n => (!n.at || n.kind === 'harbour' || n.kind === 'springs' || (n.kind !== 'castle' && forts.some(r => pointInRing(n.at!, r))) ? n
+    // The suburb of the castle goes along with it.
+    : n.kind === 'castle' && from && to ? { ...n, at: [n.at[0] + to[0] - from[0], n.at[1] + to[1] - from[1]] as Pt } : { ...n, at: moved(n.at, 30, 0) })) }
+}
+
 /** Whether an edit can be written down before the ones ahead of it are built. */
 export function isSimple(e: Edit): boolean {
   if (e.do === 'town') return false
@@ -707,7 +731,8 @@ export const applyEdit = (p: Plan, e: Edit): Plan => rebuilt(p, written(p, e))
 /** Builds the changed brief of a plan, if everything has its place in it. */
 export function rebuilt(p: Plan, brief: Brief): Plan {
   const wide = Math.sqrt((landFor({ population: brief.population, ...(brief.compact ? { compact: true } : {}) }) * 1e4) / Math.PI) / p.site.ground
-  if (wide > 1.45) throw new EditError(tr('This land has no room for so many people. A large city needs a new variant.'))
+  // A town that huddled on its land may spread as far as the same people did before.
+  if (wide > (p.brief.compact && !brief.compact && brief.population === p.brief.population ? 1.7 : 1.45)) throw new EditError(tr('This land has no room for so many people. A large city needs a new variant.'))
   const before = new Set(p.issues.map(describeIssue)), next = buildPlan(brief), bad = [...new Set(next.issues.filter(i => i.hard).map(describeIssue))].filter(t => !before.has(t))
   if (bad.length) throw new EditError(bad.join(' '))
   if (next.castle && areaOf(common([next.castle], [next.market])) > 1 && !(p.castle && areaOf(common([p.castle], [p.market])) > 1)) throw new EditError(tr('The castle and the market do not fit next to each other. Move them apart.'))
