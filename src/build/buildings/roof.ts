@@ -32,6 +32,8 @@ export interface RoofSpec {
   shared?: readonly boolean[]
   /** Share of the gable cut off by a small hip, 0 = plain gable. */
   clip?: number
+  /** Direction that the ridge should take where the outline allows it. */
+  along?: Pt
 }
 
 interface Draft { pts: V3[]; tags: number[]; edge: number }
@@ -106,7 +108,7 @@ function nearlyConvex(ring: Ring): boolean {
 
 /** Four corners: level ridge along the long side, even when the sides are not parallel. */
 function quadRoof(ring: Ring, spec: RoofSpec, hipped: boolean): Draft[] | null {
-  const axis = mainAxis(ring, spec.shared), d0 = unit(sub(ring[1]!, ring[0]!)), d1 = unit(sub(ring[2]!, ring[1]!))
+  const axis = mainAxis(ring, spec.shared, spec.along), d0 = unit(sub(ring[1]!, ring[0]!)), d1 = unit(sub(ring[2]!, ring[1]!))
   const s = Math.abs(dot(d0, axis)) >= Math.abs(dot(d1, axis)) ? 0 : 1
   // Eaves are a -> b and c -> e; the gables stand on b -> c and e -> a.
   const id = [0, 1, 2, 3].map(i => (i + s) % 4), [a, b, c, e] = id.map(i => ring[i]!) as [Pt, Pt, Pt, Pt]
@@ -146,7 +148,7 @@ function quadRoof(ring: Ring, spec: RoofSpec, hipped: boolean): Draft[] | null {
  * skeleton and cannot fail; shallow dents just get a slightly higher eave. For gables the end walls carry no plane.
  */
 function envelope(ring: Ring, spec: RoofSpec, gabled: boolean): Draft[] | null {
-  const h = hull(ring), axis = mainAxis(ring, spec.shared)
+  const h = hull(ring), axis = mainAxis(ring, spec.shared, spec.along)
   let planes = h.map((a, i) => ({ a, n: scale(outward(a, h[(i + 1) % h.length]!), -1), len: dist(a, h[(i + 1) % h.length]!) }))
   if (gabled) {
     const side: Pt = [-axis[1], axis[0]], eaves = planes.filter(p => Math.abs(dot(p.n, side)) > 0.8)

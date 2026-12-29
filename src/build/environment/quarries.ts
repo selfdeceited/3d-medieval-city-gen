@@ -1,3 +1,4 @@
+import { NO_CUSTOMS } from '../buildings/customs.ts'
 import type { City } from '../../core/city.ts'
 import type { Pt } from '../../core/geom.ts'
 import type { Ground } from '../../core/ground.ts'
@@ -88,7 +89,7 @@ function quarry(pit: Pit, id: number, ground: Ground, o: StyleOptions, sink: Mes
   }
   // A house for the tools and the overseer.
   const hv = side * 23, ring = [[24, -3.6], [30.5, -3.6], [30.5, 3.6], [24, 3.6]].map(([u, v]) => f.pt(u!, hv + v!))
-  drawHouse(building(IDS + id, ring, side > 0 ? 0 : 2), ground, houseStyle({ ...o, buildings: { ...o.buildings, stone: 1, jetty: 0 } }, 90), new Brush(sink, pit.at), 'house', { floors: 1 })
+  drawHouse(building(IDS + id, ring, side > 0 ? 0 : 2), ground, houseStyle({ ...o, buildings: { ...o.buildings, ...NO_CUSTOMS, stone: 1, jetty: 0 } }, 90), new Brush(sink, pit.at), 'house', { floors: 1 })
   // Dressed blocks wait for the carts, by size.
   for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) for (let h = 0; h < (i + j < 3 ? 2 : 1); h++) {
     const u = 33.4 + i * 1.75 - (h ? 0.4 : 0), v = -side * (5.5 + j * 1.3), g = z(33.4 + i * 1.75, v); f.box(cut, u - 0.75, u + 0.75, v - 0.52, v + 0.52, g - 0.2 + h * 0.8, g + 0.8 + h * 0.8, shade(rock, r.range(1, 1.14)))

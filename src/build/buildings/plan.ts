@@ -133,7 +133,7 @@ export class Plan {
 }
 
 /** Long axis of the tightest box around the ring. Near-square outlines prefer an axis that ends in shared walls. */
-export function mainAxis(ring: Ring, shared?: readonly boolean[]): Pt {
+export function mainAxis(ring: Ring, shared?: readonly boolean[], wish?: Pt): Pt {
   let best: Pt = [1, 0], min = Infinity, len: [number, number] = [1, 1]
   ring.forEach((a, i) => {
     const d = unit(sub(ring[(i + 1) % ring.length]!, a)), n: Pt = [-d[1], d[0]]
@@ -141,6 +141,8 @@ export function mainAxis(ring: Ring, shared?: readonly boolean[]): Pt {
     if (s < min - 1e-6) { min = s; best = d; len = [u[1] - u[0], v[1] - v[0]] }
   })
   const other: Pt = [-best[1], best[0]]
+  // A wish counts unless the ridge would become a mere stub.
+  if (wish) { const first = Math.abs(dot(best, wish)) >= Math.abs(dot(other, wish)); if (first ? len[0] > len[1] * 0.62 : len[1] > len[0] * 0.62) return first ? best : other }
   const weight = (d: Pt) => {
     let closed = 0, total = 0
     if (shared) ring.forEach((a, i) => {

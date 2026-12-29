@@ -9,7 +9,7 @@ import { PER_METRE, type MaskBox, type StreetMask } from '../../core/streets.ts'
 import { circlesOf, learnModels, outlineOf, ownKind, thing, type PlacedThing, type Thing, type UsualKind } from '../../core/things.ts'
 import { isLandmark, type Kind } from '../../core/trades.ts'
 import type { Ward } from '../../core/wards.ts'
-import { doorOf, entrance } from '../buildings/house.ts'
+import { doorOf, entrance, liftOf } from '../buildings/house.ts'
 import { roomBefore } from '../buildings/stoop.ts'
 import { tidy } from '../buildings/plan.ts'
 import { Frame } from '../environment/frame.ts'
@@ -129,6 +129,7 @@ export class ThingLayer {
   private readonly ways: Ways
   private readonly seed: number
   private readonly wider: number
+  private readonly undercroft: number
   private readonly obstacles: Obstacles
   private readonly decks: Deck[]
   private readonly houses = new Map<number, { kind: Kind; ward: Ward; items: Candidate[]; door: Circle | null }>()
@@ -140,6 +141,7 @@ export class ThingLayer {
     this.over = onFloors(ground, city.given?.things?.length ? [...keepFloors(city, ground, options), ...towerFloors(city, ground, options)] : [])
     this.ways = ways
     this.seed = options.seed
+    this.undercroft = options.buildings.undercroft
     this.wider = Math.max(0, (city.roadWidth * (options.roads.width - 1)) / 2)
     this.obstacles = obstaclesOf(city)
     this.decks = city.piers.map(p => { const [land, sea] = pierLine(p, ground); return { f: new Frame(land, sub(sea, land)), length: dist(land, sea), half: pierHalf(p), z0: footOf(p, land, ground) } })
@@ -236,7 +238,7 @@ export class ThingLayer {
     const yards = sides.filter(s => s.yard), walls = sides.filter(s => s.i !== front), door = sides.find(s => s.i === front)
     // Without a yard its things go to a side wall, and as a last resort to the street.
     const zones: Record<Zone, typeof sides> = { front: door ? [door] : walls, yard: yards.length ? yards : walls.length ? walls : door ? [door] : [], wall: walls.length ? walls : door ? [door] : [] }
-    const corner = new Corner(this.land, this.seed, h.id, 200), stoop = door && entry ? entrance(ring, entry, this.ground, roomBefore(this.city)([door.a[0] + door.d[0] * entry.x, door.a[1] + door.d[1] * entry.x], edges[front]!.clearance)).stoop : null
+    const corner = new Corner(this.land, this.seed, h.id, 200), stoop = door && entry ? entrance(ring, entry, this.ground, roomBefore(this.city)([door.a[0] + door.d[0] * entry.x, door.a[1] + door.d[1] * entry.x], edges[front]!.clearance), h.poor ? 0 : liftOf(h, this.seed, this.undercroft, kind)).stoop : null
     /** Part of the wall behind the steps of the door. */
     const steps = stoop?.way === 'along' ? [Math.min(...stoop.steps.map(s => s.x0)), Math.max(...stoop.steps.map(s => s.x1))] as const : null
     const list = [...AT_BUILDING[kind], ...(h.district < 0 && ['house', 'mill', 'stable'].includes(kind) ? RURAL : []), ...(kind === 'house' ? AT_HOME[ward] ?? [] : [])]

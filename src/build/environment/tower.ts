@@ -20,6 +20,8 @@ export interface TowerSpec {
   flare: number
   phase: number
   flag: boolean
+  /** The wall leans inwards all the way up, without a foot or belts. */
+  tapered?: boolean
 }
 
 const PARAPET = 0.95, MERLON = 0.95, OVERHANG = 0.55, THICK = 0.55
@@ -28,15 +30,21 @@ export function buildTower(sink: MeshSink, ground: Ground, t: TowerSpec, c: Wall
   const { at, radius: r, top, sides, phase } = t
   const stone = sink.get('masonry', 'base', at), trim = sink.get('masonry', 'detail', at)
   const around = ground.range(circle(at, r + t.flare, 12)), foot = around.min - 0.8, base = Math.max(around.max, ground.height(...at))
-  const knee = base + Math.min(3, (top - base) * 0.25), neck = top - 1.2, head = r + OVERHANG
-  frustum(stone, at, r + t.flare, foot, r, knee, sides, c.base, phase)
-  frustum(stone, at, r, knee, r, neck, sides, c.stone, phase)
-  frustum(stone, at, r, neck, head, top - 0.2, sides, c.trim, phase)
+  const knee = base + Math.min(3, (top - base) * 0.25), neck = top - 1.2, head = r + (t.tapered ? 0.12 : OVERHANG)
+  const wide = r * 1.3, reach = (z: number) => (t.tapered ? wide + ((r - wide) * (z - foot)) / (neck - foot) : r)
+  if (t.tapered) frustum(stone, at, wide, foot, r, neck, sides, c.stone, phase)
+  else {
+    frustum(stone, at, r + t.flare, foot, r, knee, sides, c.base, phase)
+    frustum(stone, at, r, knee, r, neck, sides, c.stone, phase)
+  }
+  frustum(stone, at, r, neck, head, top - 0.2, sides, t.tapered ? c.stone : c.trim, phase)
   const belt = knee + (neck - knee) * 0.58
-  frustum(trim, at, r + 0.02, belt - 0.28, r + 0.2, belt - 0.12, sides, c.trim, phase)
-  frustum(trim, at, r + 0.2, belt - 0.12, r + 0.02, belt + 0.16, sides, c.trim, phase)
+  if (!t.tapered) {
+    frustum(trim, at, r + 0.02, belt - 0.28, r + 0.2, belt - 0.12, sides, c.trim, phase)
+    frustum(trim, at, r + 0.2, belt - 0.12, r + 0.02, belt + 0.16, sides, c.trim, phase)
+  }
   for (let i = 0; i + 2 < sides; i += Math.round(sides / 6)) for (const z of [knee + (belt - knee) * 0.5, belt + (neck - belt) * 0.5]) {
-    if (neck - knee > 4) slit(trim, facet(at, r, sides, phase, i + (z > belt ? 1 : 0)), z, c.trim)
+    if (neck - knee > 4) slit(trim, facet(at, reach(z), sides, phase, i + (z > belt ? 1 : 0)), z, c.trim)
   }
 
   const eave = top + PARAPET + (t.battlements ? MERLON : 0.5)

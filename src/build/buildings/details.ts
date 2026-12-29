@@ -39,7 +39,7 @@ export function drawCrest(brush: Brush, f: Facade, line: readonly [number, numbe
   const m = brush.base(material), front = 0.03, back = -0.36, at = (q: readonly [number, number], o: number) => point(f, q[0], eave + q[1], o)
   // Counter-clockwise from the front: along the bottom to the right, then back over the top.
   m.polygon(line.slice().reverse().map(q => at(q, front)), colour)
-  m.polygon(line.map(q => at(q, back)), shade(colour, 0.92))
+  brush.detail(material).polygon(line.map(q => at(q, back)), shade(colour, 0.92))
   for (let i = 0; i + 1 < line.length; i++) {
     const a = line[i]!, b = line[i + 1]!
     plate(m, at(b, front), at(b, back), at(a, back), at(a, front), Math.abs(b[0] - a[0]) > 0.02 ? coping : colour)

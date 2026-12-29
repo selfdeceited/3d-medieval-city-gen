@@ -213,6 +213,8 @@ Cogs, carracks and galleys stand at the jetties, the quay and in the roadstead. 
 
 There are twelve styles (half-timbered, southern coast, northern land, stone capital, desert city, white islands, brick port, dark gothic, wooden city, northern fjord, mountain city, Far East) and settings for houses, roofs, facades, the castle and temples, walls, trees and colours. The “Shuffle” button changes the houses but not the plan. Shops follow the style too: striped awnings, plain cloth over arches, sails on poles, wooden hoods or short curtains (“Houses”, “Trades”, “Shop fronts”). The colour of bare stone on houses and bridges is set apart from that of the town walls.
 
+Styles also differ in the shape of the houses. Under “Roofs” you choose whether gables or eaves face the street, and how many flat-roofed houses have a yard inside or vaults. Under “Facades” there are stairs outside, living rooms over a cellar, galleries, family towers and the windows of the ground floor. Under “Walls” the towers can be round, square or narrowing upwards.
+
 Temples have a style of their own under “Castle and temples”. In the wooden city two of them fit well: “White stone with onion domes” turns every church into white stone, and “White-stone cathedral, tent-roofed churches” leaves the parish churches of logs. The castle and the walls stay of logs either way. The card of a church has “Temple style” for this one building.
 
 ### Fantasy

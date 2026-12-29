@@ -1,3 +1,4 @@
+import { NO_CUSTOMS, plainly } from './customs.ts'
 import type { Building, City } from '../../core/city.ts'
 import { add, centroid, dist, lerp, lineDistance, pointInRing, scale, signedArea, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
 import type { Ground } from '../../core/ground.ts'
@@ -52,9 +53,9 @@ export function drawHall({ ring, form, seed }: HallShape, city: City, ground: Gr
   const s: LandmarkStyle = { ...base, stone, roof, rubble: shade(stone, 0.88), cover: top ? coverFor(roof, base.wooden) : base.cover }, { min, max } = ground.range(ring)
   const site: Site = { grand: true, kind: s.flavour, ring, clear: ring.map(() => 12), floor: max + (form === 'dome' ? 0.75 : form === 'abbey' || form === 'barracks' || form === 'leper' ? 0.35 : form === 'arsenal' || form === 'granary' ? 0.25 : form === 'market' || form === 'customs' || form === 'guild' ? 0.4 : 0.7), low: min - 0.6, ground, rng, s, brush }
   const house = new Mansion(site, lot, seed)
-  if (form === 'abbey') { drawAbbey(site, house, abbeyOf(ring, seed), o, (r, id, front, kind, floors) => { drawHouse(building(seed + 5000 * id, r, front), ground, houseStyle(o, 90), new Brush(sink, lot.at), kind, { floors }) }); return }
+  if (form === 'abbey') { drawAbbey(site, house, abbeyOf(ring, seed), o, (r, id, front, kind, floors) => { drawHouse(building(seed + 5000 * id, r, front), ground, houseStyle(plainly(o), 90), new Brush(sink, lot.at), kind, { floors }) }); return }
   if (form === 'barracks') { drawBarracks(site, house, seed); return }
-  if (form === 'leper') { drawLeper(site, leperOf(ring, seed), (r, id, front) => { drawHouse(building(seed + 5000 * id, r, front), ground, houseStyle({ ...o, buildings: { ...o.buildings, minFloors: 1, maxFloors: 1, stone: 0, jetty: 0, turrets: 0 } }, 90, 1), new Brush(sink, lot.at), 'house', { floors: 1 }) }); return }
+  if (form === 'leper') { drawLeper(site, leperOf(ring, seed), (r, id, front) => { drawHouse(building(seed + 5000 * id, r, front), ground, houseStyle({ ...o, buildings: { ...o.buildings, ...NO_CUSTOMS, minFloors: 1, maxFloors: 1, stone: 0, jetty: 0, turrets: 0 } }, 90, 1), new Brush(sink, lot.at), 'house', { floors: 1 }) }); return }
   if (form === 'arena') { drawArena(site, seed); return }
   if (form === 'round') { drawRound(site, house, lot, seed); return }
   if (form === 'dome') { drawDome(site, house, lot, seed); wonder(site); return }
@@ -84,7 +85,7 @@ export const building = (seed: number, ring: Ring, front = 1, shared: readonly n
 
 /** Inns and manors are big houses of the town, around a yard when there is room for one. */
 function household(l: Lot, form: 'inn' | 'manor', seed: number, ground: Ground, o: StyleOptions, brush: Brush): void {
-  const { D, W } = l, s = houseStyle(o, 90), draw = (ring: Ring, front: number, kind: 'house' | 'tavern' | 'stable', id = seed, shared: readonly number[] = []) => drawHouse(building(id, ring, front, shared), ground, s, brush, kind, { floors: kind === 'stable' ? 1 : Math.max(2, Math.min(3, Math.round(o.buildings.maxFloors))) })
+  const { D, W } = l, s = houseStyle(plainly(o), 90), draw = (ring: Ring, front: number, kind: 'house' | 'tavern' | 'stable', id = seed, shared: readonly number[] = []) => drawHouse(building(id, ring, front, shared), ground, s, brush, kind, { floors: kind === 'stable' ? 1 : Math.max(2, Math.min(3, Math.round(o.buildings.maxFloors))) })
   const use = form === 'inn' ? 'tavern' : 'house', yard = Math.min(D, W) >= 9.5
   if (!yard) { const deep = Math.min(D, 7); draw(l.box(D - 2 * deep + 0.4, D - 0.4, -W + 0.4, W - 0.4), 1, use); return }
   const t = Math.min(9, 0.42 * D + 3), side = seed % 2 ? 1 : -1, wide = Math.min(8, 0.62 * W), stone = shade(rgb(o.buildings.stoneColour), 0.95), m = brush.base('masonry')

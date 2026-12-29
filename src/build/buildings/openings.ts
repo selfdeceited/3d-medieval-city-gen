@@ -25,7 +25,7 @@ export function drawWindow(brush: Brush, f: Facade, x: number, z: number, look: 
 }
 
 /** `low` is the ground under the steps. */
-export function drawDoor(brush: Brush, f: Facade, x: number, high: number, stoop: Stoop, low: number, width: number, wood: Rgb, frame: Rgb, stone: Rgb, head: Openings = 'square'): void {
+export function drawDoor(brush: Brush, f: Facade, x: number, high: number, stoop: Stoop, low: number, width: number, wood: Rgb, frame: Rgb, stone: Rgb, head: Openings = 'square', boards = false): void {
   const m = brush.detail('planks'), h = 2.1, w = width / 2, floor = stoop.way === 'low' ? stoop.floor : high
   // The foot of the wall stands out a little.
   const off = stoop.way === 'low' ? 0.1 : 0
@@ -38,7 +38,7 @@ export function drawDoor(brush: Brush, f: Facade, x: number, high: number, stoop
     m.polygon(archOutline(f, x, floor, width, h + 0.12, 0.08 + off, head === 'pointed'), wood)
     strip(m, f, x, floor, x, floor + h, 0.06, 0.09 + off, shade(wood, 0.6))
   }
-  const steps = brush.detail('masonry')
+  const steps = brush.detail(boards ? 'planks' : 'masonry')
   if (stoop.way === 'out') for (let k = 0; k < stoop.steps; k++) block(steps, f, x - w - 0.3, x + w + 0.3, low - 0.3, floor - k * 0.2, 0.55 + k * 0.32, shade(stone, 1 - k * 0.02))
   if (stoop.way !== 'along') return
   block(steps, f, x - w - 0.3, x + w + 0.3, low - 0.3, floor, stoop.deep, stone)

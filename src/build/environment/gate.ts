@@ -8,7 +8,7 @@ import { Frame } from './frame.ts'
 import { IRON, TIMBER, TIMBER_DARK, VOID, type WallColours } from './palette.ts'
 import { lookAt, type TowerLook } from '../../core/site.ts'
 import { buildTower, tooth, window } from './tower.ts'
-import { teethOf, towerSides, type WallShape } from './walls.ts'
+import { SQUARE, teethOf, towerSides, type WallShape } from './walls.ts'
 
 /** Centres of the flanking towers lie `flank` metres to both sides of the road axis. */
 export function gatePlan(g: Gate, radius: number): { frame: Frame; half: number; flank: number } {
@@ -29,7 +29,7 @@ export function buildGate(sink: MeshSink, ground: Ground, g: Gate, s: WallShape,
   // The towers are round and cover only a part of the sides.
   for (const side of [-1, 1]) { const wall: V3[] = [[front, side * w, foot], [-front, side * w, foot], [-front, side * w, top], [front, side * w, top]]; f.poly(stone, side > 0 ? wall : wall.reverse(), shade(c.stone, 0.96)) }
   for (const side of ([-1, 1] as const).filter(s => !g.bare?.includes(s))) { const at = f.pt(1, side * flank), own = lookAt(looks, at); buildTower(sink, ground, {
-    at, radius: s.gateRadius, top: Math.max(road + s.towerHeight * 0.98 * (own?.height ?? 1), floor + (roofed ? 3.2 : 2)), roof: own?.roof ?? o.walls.towerRoof,
+    at, radius: s.gateRadius * (sides === 4 ? SQUARE : 1), ...(o.walls.towerPlan === 'tapered' ? { tapered: true } : {}), top: Math.max(road + s.towerHeight * 0.98 * (own?.height ?? 1), floor + (roofed ? 3.2 : 2)), roof: own?.roof ?? o.walls.towerRoof,
     battlements: teethOf(o), sides, flare: 0.3, phase: Math.atan2(f.dir[1], f.dir[0]) + Math.PI / sides, flag: side > 0,
   }, own?.pitch ? { ...c, pitch: own.pitch } : c) }
 

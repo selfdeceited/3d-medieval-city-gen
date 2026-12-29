@@ -1,3 +1,4 @@
+import { plainly } from '../buildings/customs.ts'
 import type { City } from '../../core/city.ts'
 import { WATER_LEVEL, type Ground } from '../../core/ground.ts'
 import { MeshSink, shade, type Rgb, type V3 } from '../../core/mesh.ts'
@@ -31,7 +32,7 @@ function mill(at: Pt, out: Pt, id: number, ground: Ground, o: StyleOptions, sink
   const ring = [f.pt(back + 0.25, -half + 0.2), f.pt(edge - 0.2, -half + 0.2), f.pt(edge - 0.2, half - 0.2), f.pt(back + 0.25, half - 0.2)]
   // Its own ground is the even top of the foot.
   const even = Object.assign(Object.create(ground) as Ground, { height: () => top - 0.02, range: () => ({ min: top - 0.02, max: top }) })
-  drawHouse(building(IDS + id, ring, 3), even, houseStyle(o, 90), new Brush(sink, at), 'house', { floors: 2 })
+  drawHouse(building(IDS + id, ring, 3), even, houseStyle(plainly(o), 90), new Brush(sink, at), 'house', { floors: 2 })
 
   // The wheel turns along the stream, half a metre from the wall and three quarters of a metre deep.
   const R = 2.9, hub = WATER_LEVEL - 0.75 + R, x0 = edge + 0.75, x1 = x0 + 1.5, n = 16, on = (t: number, r: number, x: number): V3 => [x, Math.cos(t) * r, hub + Math.sin(t) * r]

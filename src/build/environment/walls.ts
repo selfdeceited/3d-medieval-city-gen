@@ -75,12 +75,12 @@ export function towerPlans(city: City, ground: Ground, all: StyleOptions): { cir
     }
   }
   return city.circuits.flatMap(circuit => {
-    const o = styleOf(circuit, all), wood = o.walls.material === 'logs' || o.walls.material === 'palisade', shape = wallShape(city, circuit, o), { crown } = circuit, four = crown === 'square' || crown === 'peak'
+    const o = styleOf(circuit, all), wood = o.walls.material === 'logs' || o.walls.material === 'palisade', shape = wallShape(city, circuit, o), { crown } = circuit, four = crown === 'square' || crown === 'peak', square = four || towerSides(o) === 4
     return circuit.towers.map(at => {
       const own = lookAt(circuit.looks, at), r = new Rng(o.seed, 31, at[0] * 10, at[1] * 10), radius = shape.towerRadius * r.range(0.94, 1.06) * (own?.size ?? 1), land = ground.height(...at), usual = land + shape.towerHeight * r.range(0.95, 1.08), least = Math.max(-Infinity, ...walks.filter(w => dist(w.at, at) < 1).map(w => w.z + 2.6))
       return { circuit, pitch: own?.pitch ?? o.walls.towerPitch, spec: {
-        at, radius: four ? radius * 1.3 : radius, top: Math.max(land + (Math.max(usual, least) - land) * (own?.height ?? 1), least), roof: own?.roof ?? (crown === 'cone' || crown === 'peak' ? 'cone' : o.walls.towerRoof),
-        battlements: teethOf(o), sides: four ? 4 : towerSides(o), flare: wood ? 0.15 : 0.9, phase: circuit.turn === undefined ? r.next() : circuit.turn + Math.PI / 4, flag: r.chance(circuit.role === 'citadel' ? 0.8 : 0.3),
+        at, radius: four ? radius * 1.3 : square ? radius * SQUARE : radius, top: Math.max(land + (Math.max(usual, least) - land) * (own?.height ?? 1), least), roof: own?.roof ?? (crown === 'cone' || crown === 'peak' ? 'cone' : o.walls.towerRoof),
+        battlements: teethOf(o), sides: four ? 4 : towerSides(o), flare: wood ? 0.15 : 0.9, ...(o.walls.towerPlan === 'tapered' && !four ? { tapered: true } : {}), phase: circuit.turn === undefined ? (square ? alongWall(circuit.spans, at) : r.next()) : circuit.turn + Math.PI / 4, flag: r.chance(circuit.role === 'citadel' ? 0.8 : 0.3),
       } }
     })
   })
@@ -152,8 +152,17 @@ function bastion(sink: MeshSink, ground: Ground, ring: Ring, circuit: WallCircui
   buildTower(sink, ground, { at: tip, radius: 1.7, top: level(tip) + 3.6, roof: 'cone', battlements, sides: 8, flare: 0.3, phase: 0, flag: false }, c)
 }
 
+/** A square tower stands with one side along the longest wall that meets it. */
+const alongWall = (spans: readonly (readonly [Pt, Pt])[], at: Pt): number => {
+  let most = 0, turn = 0
+  for (const [a, b] of spans) if (dist(a, b) > most && lineDistance(at, [a, b], false) < 2.5) { most = dist(a, b); turn = Math.atan2(b[1] - a[1], b[0] - a[0]) }
+  return turn + Math.PI / 4
+}
+
 /** Log towers have eight walls, stone ones are round. */
-export const towerSides = (o: StyleOptions): number => (o.walls.material === 'logs' || o.walls.material === 'palisade' || o.walls.towerRoof === 'pagoda' ? 8 : 16)
+export const towerSides = (o: StyleOptions): number => (o.walls.towerPlan === 'square' ? 4 : o.walls.material === 'logs' || o.walls.material === 'palisade' || o.walls.towerRoof === 'pagoda' ? 8 : 16)
+/** Radius of the corners of a square tower as wide as a round one. */
+export const SQUARE = 1.25
 
 /** Where the wall meets the gate: in the middle of its tower, or in the side of the gatehouse. */
 function gateEnd(g: Gate, r: number, side: 0 | 1): { p: Pt; hidden: number } {

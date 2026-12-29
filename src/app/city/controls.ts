@@ -29,6 +29,8 @@ export const GROUPS: Readonly<Record<string, readonly Control[]>> = {
   ],
   Trades: [share('trades.workshops', tr('Workshops')), share('trades.shops', tr('Shops')), factor('trades.civic', tr('Public buildings')), { kind: 'choice', path: 'trades.fronts', label: tr('Shop fronts'), items: CHOICES.fronts }],
   Roofs: [
+    { kind: 'choice', path: 'buildings.ridges', label: tr('Roofs and the street'), items: CHOICES.ridges },
+    share('buildings.courts', tr('Yards inside (flat roofs)')), share('buildings.vaults', tr('Vaults (flat roofs)')),
     { kind: 'slider', path: 'buildings.roofPitch', label: tr('Pitch'), step: 1, show: v => `${v}°` },
     { kind: 'choice', path: 'buildings.roofCover', label: tr('Covering'), items: CHOICES.cover },
     share('buildings.roofs.gable', tr('Gabled')), share('buildings.roofs.hip', tr('Hipped')),
@@ -40,6 +42,7 @@ export const GROUPS: Readonly<Record<string, readonly Control[]>> = {
   ],
   Facades: [
     { kind: 'few', path: 'buildings.openings', label: tr('Windows and doors'), items: [['square', tr('Straight'), 'square', tr('Rectangular')], ['round', tr('Arched'), 'arch'], ['pointed', tr('Pointed'), 'lancet']] },
+    share('buildings.lowWindows', tr('Windows of the ground floor')), share('buildings.stairs', tr('Stairs outside')), share('buildings.undercroft', tr('Living rooms over a cellar')), share('buildings.galleries', tr('Galleries along the sides')), share('buildings.towers', tr('Family towers'), [0, 0.3]),
     share('buildings.carving', tr('Carved surrounds')), share('buildings.balconies', tr('Balconies')),
     share('buildings.lattice', tr('Carved screens')), share('buildings.turrets', tr('Corner turrets')), share('buildings.crowns', tr('Roof turrets')), factor('buildings.crownPitch', tr('Steepness of turret roofs')), share('buildings.finials', tr('Wrought-iron finials')),
     share('buildings.timber', tr('Timber-framed houses')),
@@ -57,7 +60,7 @@ export const GROUPS: Readonly<Record<string, readonly Control[]>> = {
   'Walls and towers': [
     { kind: 'slider', path: 'walls.height', label: tr('Wall height'), step: 0.5, show: metres }, factor('walls.thickness', tr('Wall thickness')),
     { kind: 'slider', path: 'walls.towerHeight', label: tr('Tower height'), step: 0.5, show: metres },
-    { kind: 'choice', path: 'walls.towerRoof', label: tr('Tower tops'), items: CHOICES.towerRoof }, factor('walls.towerPitch', tr('Steepness of tower roofs')),
+    { kind: 'choice', path: 'walls.towerRoof', label: tr('Tower tops'), items: CHOICES.towerRoof }, { kind: 'choice', path: 'walls.towerPlan', label: tr('Shape of the towers'), items: CHOICES.towerPlan }, factor('walls.towerPitch', tr('Steepness of tower roofs')),
     { kind: 'check', path: 'walls.battlements', label: tr('Battlements') }, { kind: 'choice', path: 'walls.merlons', label: tr('Shape of the battlements'), items: CHOICES.merlon }, { kind: 'choice', path: 'walls.material', label: tr('Wall material'), items: CHOICES.rampart },
     { kind: 'colours', path: 'walls.stoneColour', label: tr('Stone') }, { kind: 'colours', path: 'walls.roofColour', label: tr('Spires') },
   ],

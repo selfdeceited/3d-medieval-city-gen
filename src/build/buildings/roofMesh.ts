@@ -17,7 +17,7 @@ export interface RoofLook {
 
 /** Roof planes, eaves with a visible edge, and ridge tiles. */
 export function drawRoof(brush: Brush, roof: Roof, eave: number, look: RoofLook): void {
-  const { ring, faces } = roof, n = ring.length, m = brush.base(look.cover)
+  const { ring, faces } = roof, n = ring.length, m = brush.base(look.cover), low = brush.detail(look.cover)
   const out = offsetRing(ring, look.overhang), edgeColour = shade(look.colour, 0.72), under = shade(look.colour, 0.5)
   const flick = look.corners ?? 0
   /** Only a real outer corner turns up, not a bend in a long wall. */
@@ -67,12 +67,13 @@ export function drawRoof(brush: Brush, roof: Roof, eave: number, look: RoofLook)
           const [u, h] = stops[j]!, [w, g] = stops[j + 1]!, p0 = between(qa, qb, u), p1 = between(qa, qb, w), i0 = between(a, b, u), i1 = between(a, b, w)
           plate(m, lift(p0, h), lift(p1, g), lift(i1), lift(i0), look.colour, f.along)
           plate(m, lift(p0, h + th), lift(p1, g + th), lift(p1, g), lift(p0, h), edgeColour)
-          plate(m, lift(p1, g + th), lift(p0, h + th), lift(i0, th), lift(i1, th), under)
+          plate(low, lift(p1, g + th), lift(p0, h + th), lift(i0, th), lift(i1, th), under)
         }
       } else {
         plate(m, lift(qa), lift(qb), lift(b), lift(a), look.colour, f.along)
         plate(m, lift(qa, th), lift(qb, th), lift(qb), lift(qa), edgeColour)
-        plate(m, lift(qb, th), lift(qa, th), lift(a, th), lift(b, th), under)
+        // Seen only from below, so never from afar.
+        plate(low, lift(qb, th), lift(qa, th), lift(a, th), lift(b, th), under)
       }
       // Close the strip where the next edge has none.
       if (near(a, ring[t]!) && !look.overhang((t + n - 1) % n)) plate(m, lift(a, th), lift(qa, th), lift(qa), lift(a), edgeColour)

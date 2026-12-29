@@ -1,3 +1,4 @@
+import { NO_CUSTOMS } from './customs.ts'
 import { armsOf } from '../../core/arms.ts'
 import type { City } from '../../core/city.ts'
 import { turretsOn } from '../../core/crowns.ts'
@@ -33,7 +34,7 @@ export function buildBuildings(city: City, ground: Ground, options: StyleOptions
   const shack = (): HouseStyle => {
     if (hut) return hut
     const { buildings: b, thatch } = districtLook(options, 'poor', undefined)
-    return (hut = houseStyle({ ...options, buildings: { ...b, minFloors: 1, maxFloors: 1, heightScale: b.heightScale * 0.84, stone: 0, brick: 0, base: 0, planks: Math.max(b.planks, 0.6), timber: b.timber * 0.5, jetty: 0, turrets: 0, crowns: 0, balconies: 0, carving: 0 } }, median, thatch && 0.8))
+    return (hut = houseStyle({ ...options, buildings: { ...b, minFloors: 1, maxFloors: 1, heightScale: b.heightScale * 0.84, stone: 0, brick: 0, base: 0, planks: Math.max(b.planks, 0.6), timber: b.timber * 0.5, jetty: 0, turrets: 0, crowns: 0, balconies: 0, carving: 0, ...NO_CUSTOMS } }, median, thatch && 0.8))
   }
   let hut: HouseStyle | null = null
   const room = roomBefore(city)

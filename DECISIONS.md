@@ -861,6 +861,16 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 671. **The southern coast has cypresses, olives, jars and churches with a dome and a bell tower.** It used to have spruces and Gothic churches, left over from the half-timbered style. The dome is a compromise: there is no Romanesque basilica yet.
 672. **Ready styles did change this time.** A saved city keeps its own colours and numbers. The panel shows the style it has most in common with.
 673. **Market stalls keep their striped cloth in every style.** They are things, and own things by style are a matter of “Local objects”.
+674. **Roofs have a side to the street.** Gables in the half-timbered, brick, Gothic towns, eaves in the south, the north, the capital and the Far East, free elsewhere. About one house in eight goes its own way, and a house too long for a gable keeps its ridge.
+675. **Old files keep their roofs.** Without the new field the roofs lie as before; the shares of all new customs are zero by default.
+676. **Yards are open holes, not drawings.** The roof has a real opening with arcades and a pool or a few plants below. Rooms around it are at least 2.2 m deep, so small houses have none. The arches are dark panels without a walk behind them.
+677. **Ground floors of the desert are nearly blind.** One window in seven of the usual number.
+678. **The wooden city stands on cellars.** The rooms are 1.2-1.9 m higher, with a covered flight of steps. Where the street has no room for the steps, the house stays down.
+679. **Outer stairs and family towers are rare on purpose.** They need a free wall or a large house; about one house in fifty of the south has a tower.
+680. **Three outlines of wall towers.** Square ones on the south, the islands, in the north, the mountains, the wooden towns and the Far East, narrowing ones in the desert, round ones elsewhere. A drawn or user-made tower with its own outline keeps it.
+681. **Shacks, abbeys, mills and quarries have none of these customs.**
+682. **The underside of the eaves and the back of a stepped gable are details now.** Gables to the street broke the budget of 600,000 base triangles in two styles. These faces cannot be made out from 620 m, so they are hidden there. The budget stays.
+683. **A stepped gable stands over the front door and where a wall has more than 7 m before it.** Other walls get a plain one, but only in a town with a side for its roofs.
 
 ## Measurements of the base version
 
