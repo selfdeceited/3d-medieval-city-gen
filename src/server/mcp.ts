@@ -24,7 +24,7 @@ import { chatRoute } from './chat.ts'
 import { BodyError, readJson, rejectForeign, rejectSite, reply } from './guard.ts'
 import { Models } from './models.ts'
 import { compared, gridded, ruled } from './overlay.ts'
-import { portrait, thumbnail } from './preview.ts'
+import { portrait } from './preview.ts'
 import { picture, type Frame } from './pictures.ts'
 import { planned } from './plans.ts'
 import { SourceError, Sources, type Collection, type Given } from './sources.ts'
@@ -424,15 +424,12 @@ export function assistantRoutes(desk: Desk): Record<string, Handler> {
       } catch (e) { if (e instanceof TownError || e instanceof BriefError || e instanceof BodyError) reply(res, 400, { error: e.message }); else throw e }
     },
     '/api/models': async (req, res) => {
-      const foreign = req.method === 'POST' ? rejectForeign(req.headers) : rejectSite(req.headers), { pathname, searchParams } = new URL(req.url ?? '/', 'http://localhost')
+      const foreign = req.method === 'POST' ? rejectForeign(req.headers) : rejectSite(req.headers)
       if (foreign) return reply(res, 403, { error: foreign })
       try {
         if (req.method === 'POST') { const m = await desk.models.keep(await readJson(req, 500_000)); desk.tabs.library(); return reply(res, 200, { id: m.id }) }
         if (req.method !== 'GET') return reply(res, 405, { error: 'GET or POST is needed.' })
-        if (!pathname.endsWith('/picture')) return reply(res, 200, { models: await desk.models.all() })
-        const png = thumbnail(await desk.models.get(searchParams.get('id') ?? ''))
-        res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-cache' })
-        res.end(png)
+        reply(res, 200, { models: await desk.models.all() })
       } catch (e) { if (e instanceof ModelError || e instanceof BodyError) reply(res, 400, { error: e.message }); else throw e }
     },
     '/api/sources': async (req, res) => {

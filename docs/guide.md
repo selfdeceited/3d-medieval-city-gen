@@ -313,7 +313,9 @@ The same sections hold the settings of all walls and all fences at once. Solid b
 
 There are more than a hundred kinds; some depend on the style (camels in the desert, cannons in the port) and on fantasy (telescopes for mages). They stand where they belong: cranes, crates and boats by the jetties, barrels in a tavern yard, an anvil by the smithy, stalls on the square, lamps along the roads, haystacks in the fields.
 
-In the “Objects” section you can change the total number, each group and each kind, down to zero; the number next to a kind leads to the next such object. A click on an object opens the list of its place: turn, move, replace, remove (or the Delete key), put a new one, remove all, bring back.
+The “Objects” section is a catalogue with pictures drawn from the models themselves. A closed group shows three of its objects and how many stand in the city; the field above finds an object by a word. A click on a tile opens what can be done with this kind: its number, down to zero, “Place” to put one with a click in the city, and “Show in the city” to go from one such object to the next. The total number and the number of each group are there too.
+
+A click on an object in the city opens the list of its place: turn, move, replace, remove (or the Delete key), add an object, remove all, bring back. Replacing and adding use the same catalogue.
 
 ## Change things by words
 

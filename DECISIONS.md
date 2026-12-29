@@ -913,6 +913,15 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 714. **The three steps are shown until a city was opened or they were closed.** The browser remembers it. There is no tour with pop-ups: they cover what they explain.
 715. **On a phone the settings begin folded**, and the way back stands over the map.
 
+**Objects with pictures**
+
+716. **The pictures are drawn on the page from the models of the city themselves**, by the small painter that the server had for own models. Nothing is stored, nothing can go out of date, and the site without a server has them too. A picture takes about 4 ms; only those on the screen are drawn, in turns of 8 ms.
+717. **One catalogue for every choice of an object**: the settings, “Add an object” and “Replace with” of a place, and “Instead of an object” of the own models. A click on a tile does the thing at once where there is nothing else to ask.
+718. **In the settings a tile opens its tools below its row**: how many, place one, show in the city. A slider for each of 140 kinds at once was a wall of sliders.
+719. **Pictures lie on a light ground.** Most objects are of dark wood and would drown in the dark panel.
+720. **A closed group shows three of its objects**, so that it can be told what is inside without opening it.
+721. **The address `/api/models/picture` is gone**: only the page used it.
+
 ## Measurements of the base version
 
 Ashhill, 3780 buildings, 1920×1080, RTX 3050 Ti: 104 frames per second median, 36 in the worst 5%. A change of a setting is visible after 1.1-1.7 s, the longest interface pause is about 0.2 s. The frame rate on integrated graphics was not measured.

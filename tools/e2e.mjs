@@ -149,7 +149,7 @@ await Promise.all([
     }
     await openAll(page)
     const dead = []
-    for (const input of await page.$$('#panel-body .part:not(#graphics) input:not(#land-shape input), #panel-body .part:not(#graphics) select:not([data-tool])')) {
+    for (const input of await page.$$('#panel-body .part:not(#graphics) input:not(#land-shape input, [data-tool]), #panel-body .part:not(#graphics) select:not([data-tool])')) {
       // One other choice of a group speaks for all of them.
       if (await input.evaluate(e => e.type === 'radio' && (e.checked || !!e.closest('fieldset').dataset.tried || !(e.closest('fieldset').dataset.tried = 'yes')))) continue
       const label = await input.evaluate(e => e.ariaLabel || e.closest('label').textContent), sent = await page.evaluate(() => JSON.stringify(window.engine.options))
@@ -355,6 +355,8 @@ await Promise.all([
     const before = await all()
     await openPart(page, 'things')
     await page.locator('.thing-group summary', { hasText: 'Goods and carts' }).click()
+    check('things have pictures', await page.waitForFunction(() => { const l = [...document.querySelectorAll('.tile img')]; return l.length > 8 && l.every(i => i.naturalWidth > 50) }).then(() => true))
+    await page.click('#panel [data-thing=barrels]')
     await page.click('.thing-kind button[aria-label^="Group of barrels"]')
     await still()
     const chosen = await page.evaluate(() => { const t = window.scene.things.all.filter(t => t.kind === 'barrels'), c = window.scene.controls.target; return t.find(o => Math.hypot(o.x - c.x, -o.y - c.z) < 0.1) }), place = chosen.place
@@ -374,7 +376,8 @@ await Promise.all([
     await rebuilt(() => page.mouse.click(spot.x, spot.y))
     now = await all()
     check('a thing moves to the click', at(now, place).some(t => { const [, k, x, y] = t.split(','); return k === 'barrels' && Math.hypot(x - spot.p[0], y - spot.p[1]) < 0.4 }))
-    await rebuilt(() => page.selectOption('.thing-tools select', 'crates'))
+    await page.click('.thing-tools .pick-thing > button'); await page.fill('.thing-tools input[role=searchbox]', 'crate'); check('the catalogue finds by a word', (await page.locator('.thing-tools .tile').evaluateAll(l => l.map(e => e.dataset.thing))).slice(0, 2).join() === 'crate,crates', await page.locator('.thing-tools .tile').allTextContents().then(l => l.join()))
+    await rebuilt(() => page.click('.thing-tools [data-thing=crates]'))
     check('a thing is replaced', kinds(at(await all(), place)).filter(k => k === 'crates').length > kinds(at(before, place)).filter(k => k === 'crates').length)
     await page.focus('#view')
     await rebuilt(() => page.keyboard.press('Delete'))
@@ -386,6 +389,7 @@ await Promise.all([
     check('no amount leaves only the edited place', at(await all(), place).join('|') === kept && (await all()).length === at(now, place).length)
     await rebuilt(() => amount.fill('1'))
     check('the settings bring the same things back', others(await all()) === others(now))
+    await page.click('#panel [data-thing=barrel]')
     const barrel = page.locator('label', { hasText: /^Barrel(?!s)/ }).locator('input')
     await rebuilt(() => barrel.fill('0'))
     check('one kind disappears', !(await all()).some(t => t.split(',')[1] === 'barrel' && !t.startsWith(place)))
@@ -918,7 +922,6 @@ await Promise.all([
     const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), changed = async action => { const old = page.url(); await action(); await page.waitForFunction(o => location.href !== o && document.body?.dataset.ready === 'yes', old, { timeout: 40000 }) }
     const draft = () => JSON.parse(new URL(page.url()).searchParams.get('draft')), hold = 'e2e-hall-zz11', model = { id: hold, title: 'Palace of checks', sort: 'building', parts: [{ shape: 'box', skin: 'plaster', colour: '#eeeeee', size: [20, 34, 12] }, { shape: 'door', at: [10, 0, 0], size: [2, 4] }] }
     await page.route('**/api/models', r => r.fulfill({ json: { models: [model] } }))
-    await page.route('**/api/models/picture?*', r => r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }))
     const centre = async key => { const b = await page.locator(`.handle[data-key="${key}"]`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2] }
     await page.goto(`${base}plan.html?site=plain&epochs=2&population=8000&from=5&seed=5`); await ready()
     const [x, y] = await centre('market')

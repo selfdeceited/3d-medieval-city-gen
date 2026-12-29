@@ -1,18 +1,19 @@
 import { many, tr } from '../../core/lang.ts'
 import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { PRESETS } from '../../core/options.ts'
-import { ownKind, THING_KINDS, THINGS } from '../../core/things.ts'
+import { ownKind, THING_GROUPS, THING_KINDS, THINGS } from '../../core/things.ts'
 import { KINDS, type Kind } from '../../core/trades.ts'
 import { drawn, type Graphics } from '../graphics.ts'
 import { Button, ButtonLink, cx, Icon, Note } from '../ui/controls.tsx'
 import { ICONS } from '../ui/icons.ts'
-import { factor, Row, type Control } from '../ui/rows.tsx'
+import { Row, type Control } from '../ui/rows.tsx'
 import { usePart, useStore } from '../ui/store.ts'
 import { GRAPHICS, PEN } from './controls.ts'
 import { useCity, type City } from './host.ts'
 import { Option } from './Option.tsx'
 import { choicesOf, controlsOf, fitter, isMain, PAGES, type Fit, type PartId } from './sections.ts'
 import type { Shown } from './settings.ts'
+import { KindTools } from './Things.tsx'
 
 const MOST = 30
 interface Hit { fit: number; key: string; body: ReactNode; /** Lies folded in its part. */ rare?: boolean }
@@ -29,8 +30,8 @@ function others(part: PartId, now: Shown, { settings, act, hand, own }: City): {
   switch (part) {
     case 'style': return PRESETS.map(p => button(p.title, () => settings.preset(p), p.hint))
     case 'trades': return (Object.keys(KINDS) as Kind[]).filter(k => now.kinds.get(k)).map(k => button(KINDS[k].title, () => act.find(k), tr('Click to go to a building'), sum(now.kinds.get(k)!)))
-    case 'things': return THING_KINDS.map(k => ({ name: THINGS[k].title, body: <Option c={factor(`things.kinds.${k}`, THINGS[k].title)} /> }))
-    case 'own': return own.state.now.all.map(m => button(m.title, () => own.host.put(ownKind(m.id)), tr('Place')))
+    case 'things': return THING_KINDS.map(k => ({ name: THINGS[k].title, about: THING_GROUPS[THINGS[k].group], body: <KindTools kind={k} pictured /> }))
+    case 'own': return own.state.now.all.map(m => ({ name: m.title, body: <KindTools kind={ownKind(m.id)} pictured /> }))
     case 'ramparts': return [button(tr('Draw a wall'), () => hand.draw('wall'))]
     case 'fences': return [button(tr('Draw a fence'), () => hand.draw('fence'))]
     case 'land': return [button(tr('Shape the ground'), () => hand.land(), tr('Smooth, level, raise or lower the ground in one place'))]

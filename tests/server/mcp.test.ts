@@ -295,8 +295,6 @@ describe('own models through MCP', () => {
     expect(r.text).toContain('height 3.4 m')
     expect((await call('list_models')).text).toContain(id)
     expect((await call('look_at_models', { models: [id] })).text).toContain('2  {"shape":"box"')
-    const png = await fetch(`${base}/api/models/picture?id=${id}`)
-    expect([png.status, png.headers.get('content-type')]).toEqual([200, 'image/png'])
     expect((await (await fetch(`${base}/api/models`)).json() as { models: unknown[] }).models).toHaveLength(1)
   })
   it('says which part is wrong and saves nothing', async () => {
@@ -328,7 +326,6 @@ describe('own models through MCP', () => {
     const post = (body: object) => fetch(`${base}/api/models`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
     expect((await post({ id: 'came-with-a-file', title: 'Crate', sort: 'thing', parts: [{ shape: 'crate' }] })).status).toBe(200)
     expect((await post({ id: '../../x', title: 'Crate', sort: 'thing', parts: [{ shape: 'crate' }] })).status).toBe(400)
-    expect((await fetch(`${base}/api/models/picture?id=..%2F..%2Ft1`)).status).toBe(400)
     expect((await call('remove_model', { model: 'came-with-a-file' })).text).toContain('is removed')
   })
 })

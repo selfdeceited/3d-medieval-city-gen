@@ -21,13 +21,11 @@ interface Shown {
   library: readonly Model[]
   counts: ReadonlyMap<string, number>
   edits: Edits
-  /** Changes with every new list, so that the browser asks for the pictures again. */
-  round: number
 }
 
 /** Things and buildings made by description: those of the library on this computer and those that came with the city. */
 export class OwnModels {
-  readonly state = new Store<Shown>({ all: [], library: [], counts: new Map(), edits: noEdits(), round: 0 })
+  readonly state = new Store<Shown>({ all: [], library: [], counts: new Map(), edits: noEdits() })
   readonly host: OwnHost
   constructor(host: OwnHost) { this.host = host; void this.load() }
   get all(): readonly Model[] { return this.state.now.all }
@@ -35,7 +33,6 @@ export class OwnModels {
   async load(): Promise<void> {
     // Without the server the models of the city are still there.
     try { this.state.set({ library: await library() }) } catch { /* offline */ }
-    this.state.set({ round: this.state.now.round + 1 })
     this.refresh()
   }
   /** Adds the models that the edits name and do not have yet. */
