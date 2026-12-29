@@ -17,7 +17,9 @@ export interface StreetMask { nx: number; ny: number; zones: Uint8Array; around:
    * Which squares lie here, null without any: r = the one whose edge is the nearest and g = the one under or beside it, counted from 1, 0 for none;
    * b = signed distance to that edge, 128 at the edge, 16 per metre, larger inside. A square lies on those before it.
    */
-  grounds: Uint8Array | null }
+  grounds: Uint8Array | null
+  /** Which way the ground belongs to, null without any, on a grid twice as coarse: rg = the main road and ba = the street that lies here or is the nearest, counted from 1 in the order main roads, streets; the low byte first, 0 for none. */
+  owners: { nx: number; ny: number; ids: Uint8Array } | null }
 
 /** The parts of a city that shape its streets. */
 export type StreetSource = Pick<City, 'roads' | 'buildings' | 'circuits' | 'walls' | 'greens' | 'squares'> & { extent?: City['extent']; /** Ditches, where nothing is paved. */ moats?: readonly { pts: readonly Pt[]; width: number }[]; /** Side streets, where the map has them; without them gaps between houses are streets. */ lanes?: readonly Line[]; /** Streets laid by the user where the map does not name any. */ own?: readonly Line[] }
@@ -37,6 +39,8 @@ const THIN = 7
 const POCKET = 5
 /** Squares with a gap up to this wide between them lie side by side. */
 const TOUCH = 1.5
+/** Pavement beside a way belongs to it up to this far from its edge. */
+const VERGE = 10
 /** Squares after this many share one number and look. */
 export const MOST_SQUARES = 255
 
@@ -184,7 +188,30 @@ export function streetMask(city: StreetSource, { x0, y0, w, h }: MaskBox, most: 
     around[i * 4 + 2] = byte(thin[i]! * 255)
     around[i * 4 + 3] = byte(128 - lane[i]! * PER_METRE)
   }
-  return { nx, ny, zones, around, grounds }
+  return { nx, ny, zones, around, grounds, owners: ownersOf(city.roads, known ?? city.own ?? [], { x0, y0, w, h }, nx >> 1, ny >> 1) }
+}
+
+function ownersOf(roads: readonly Line[], lanes: readonly Line[], { x0, y0, w, h }: MaskBox, nx: number, ny: number): StreetMask['owners'] {
+  if (!roads.length && !lanes.length) return null
+  const ids = new Uint8Array(nx * ny * 4), sx = w / nx, sy = h / ny, away = new Float32Array(nx * ny)
+  const mark = (lines: readonly Line[], from: number, channel: 0 | 2) => {
+    away.fill(VERGE)
+    lines.forEach(({ pts, width }, k) => {
+      const id = from + k + 1, half = width / 2, reach = half + VERGE
+      for (let s = 1; s < pts.length; s++) {
+        const a = pts[s - 1]!, b = pts[s]!, i0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - reach - x0) / sx)), i1 = Math.min(nx - 1, Math.ceil((Math.max(a[0], b[0]) + reach - x0) / sx)), j0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - reach - y0) / sy)), j1 = Math.min(ny - 1, Math.ceil((Math.max(a[1], b[1]) + reach - y0) / sy))
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+          const c = j * nx + i, d = segmentDistance([x0 + (i + 0.5) * sx, y0 + (j + 0.5) * sy], a, b) - half
+          // Where ways cross, the later one lies on top.
+          if (d > 0 && d >= away[c]!) continue
+          away[c] = Math.max(0, d); ids[c * 4 + channel] = id & 255; ids[c * 4 + channel + 1] = id >> 8
+        }
+      }
+    })
+  }
+  mark(roads, 0, 0)
+  mark(lanes, roads.length, 2)
+  return { nx, ny, ids }
 }
 
 /** Distances are exact up to this many cells and "far" beyond; nothing asks for more. */

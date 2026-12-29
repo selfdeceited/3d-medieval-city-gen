@@ -3,7 +3,7 @@ import type { HouseFact } from '../../build/buildings/house.ts'
 import { formsFor, titleOf, type HallShape } from '../../core/halls.ts'
 import { isOpen } from '../../core/crowns.ts'
 import { CHOICES, type RoofType } from '../../core/options.ts'
-import type { SquareEdit } from '../../core/paving.ts'
+import type { SquareEdit, WayEdit } from '../../core/paving.ts'
 import { placeTitle } from '../../core/things.ts'
 import { isLandmark, KINDS } from '../../core/trades.ts'
 import type { CityInfo, Plot } from '../protocol.ts'
@@ -11,7 +11,7 @@ import { Button, cx, Note, Select } from '../ui/controls.tsx'
 import { Row } from '../ui/rows.tsx'
 import { useStore } from '../ui/store.ts'
 import type { Card } from './card.ts'
-import { DISTRICT, GRAND, HOUSE, LONE, SQUARE } from './controls.ts'
+import { DISTRICT, GRAND, HOUSE, LONE, SQUARE, WAY } from './controls.ts'
 import { useCity } from './host.ts'
 import { PlacePage } from './Things.tsx'
 
@@ -68,21 +68,34 @@ function SquarePage({ card }: { card: Card }) {
   )
 }
 
+const WAYS = { main: tr('Main road'), street: tr('Street'), country: tr('Road outside the town') }
+/** The surface of a road or street. */
+function WayPage({ card }: { card: Card }) {
+  const edit = card.wayEdit, look = card.wayLook
+  return (
+    <>
+      {WAY.map(c => { const field = c.path as keyof WayEdit; return <Row key={field} c={c} value={look[field]} changed={field in edit} onSet={(_, v) => card.surface(field, v)} onClear={() => card.surface(field)} /> })}
+      <Note>{tr('Applies to the whole road, from one end to the other.')}</Note>
+      <Button id="way-reset" className="reset" disabled={!Object.keys(edit).length} onClick={() => card.surface()}>{tr('Reset this road')}</Button>
+    </>
+  )
+}
+
 const TABS = [tr('Building'), tr('District'), tr('Objects')]
 /** The card of what is selected in the city. */
 export function CardPanel() {
-  const { card } = useCity(), { tab, id, spot, hall: at } = useStore(card.state), info = card.source.info()
+  const { card } = useCity(), { tab, id, spot, hall: at, way } = useStore(card.state), info = card.source.info(), road = card.road
   const hall = at === null ? undefined : info?.halls[at], plot = id === null ? undefined : info?.plots[id], fact = id === null ? undefined : card.source.facts().get(id)
-  if (!hall && (id === null ? spot === null : !plot || !fact)) return <aside id="card" hidden />
-  const kind = hall && titleOf(card.source.edits().halls?.[at!] ?? hall.form), title = hall ? hall.name ?? kind : fact ? fact.model?.title ?? KINDS[card.houseEdit.kind ?? fact.kind].title : placeTitle(spot!)
-  const place = hall ? kind : plot && fact ? [info!.districts[plot.district]?.name ?? tr('Outskirts'), fact.floors ? many(fact.floors, '{0} floor|{0} floors') : ''].filter(Boolean).join(', ') : ''
+  if (!hall && !road && (id === null ? spot === null : !plot || !fact)) return <aside id="card" hidden />
+  const kind = hall && titleOf(card.source.edits().halls?.[at!] ?? hall.form), title = road ? road.name ?? WAYS[road.part] : hall ? hall.name ?? kind : fact ? fact.model?.title ?? KINDS[card.houseEdit.kind ?? fact.kind].title : placeTitle(spot!)
+  const place = road ? (road.name ? WAYS[road.part] : '') : hall ? kind : plot && fact ? [info!.districts[plot.district]?.name ?? tr('Outskirts'), fact.floors ? many(fact.floors, '{0} floor|{0} floors') : ''].filter(Boolean).join(', ') : ''
   return (
     <aside id="card" aria-label={tr('Selected place')} className="pointer-events-auto flex min-h-0 w-75 flex-col rounded-xl border border-line bg-ink/94 max-md:fixed max-md:inset-x-2.5 max-md:bottom-2.5 max-md:z-2 max-md:max-h-[60vh] max-md:w-auto">
       <div className="flex items-center justify-between py-2.5 pr-2.5 pl-4"><h2 className="font-display text-[19px]/[1.2]">{title}</h2><Button id="close-card" size="small" onClick={() => card.close()}>{tr('Close')}</Button></div>
       {place && <Note className="px-4 pb-2.5">{place}</Note>}
       {fact && <div role="group" aria-label={tr('What to change')} className="tabs flex px-4">{TABS.map((t, i) => <Button key={t} look="choice" aria-pressed={i === tab} onClick={() => card.state.set({ tab: i as 0 | 1 | 2 })} className={cx('grow px-1.5!', i > 0 && '-ml-px rounded-l-none', i < 2 && 'rounded-r-none')}>{t}</Button>)}</div>}
-      <div key={`${id} ${spot} ${at} ${tab}`} className="page grid grid-cols-[minmax(0,1fr)] gap-3 overflow-x-hidden overflow-y-auto px-4 pt-3.5 pb-4 [scrollbar-width:thin]">
-        {hall ? <HallPage card={card} hall={hall} /> : !plot || !fact || tab === 2 ? card.square === null ? <PlacePage /> : <SquarePage card={card} /> : tab === 0 ? <HousePage card={card} plot={plot} fact={fact} /> : <DistrictPage card={card} />}
+      <div key={`${id} ${spot} ${at} ${way} ${tab}`} className="page grid grid-cols-[minmax(0,1fr)] gap-3 overflow-x-hidden overflow-y-auto px-4 pt-3.5 pb-4 [scrollbar-width:thin]">
+        {road ? <WayPage card={card} /> : hall ? <HallPage card={card} hall={hall} /> : !plot || !fact || tab === 2 ? card.square === null ? <PlacePage /> : <SquarePage card={card} /> : tab === 0 ? <HousePage card={card} plot={plot} fact={fact} /> : <DistrictPage card={card} />}
       </div>
     </aside>
   )

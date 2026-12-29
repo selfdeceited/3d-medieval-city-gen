@@ -320,6 +320,30 @@ await Promise.all([
     await page.click('#square-reset')
     const back = await look()
     check('a square returns to the city', await own() === null && Math.abs(back[0] - after[0]) < 3, `${back.map(Math.round)}`)
+    // One road on its own: a point of a main road far from squares, gates and houses, right under the eye.
+    await page.click('#close-card')
+    const spot = await page.evaluate(() => {
+      const { land, spots, plots } = window.engine.info, far = (p, r) => r.every(q => Math.hypot(p[0] - q[0], p[1] - q[1]) > 22), s = window.scene
+      for (const { pts } of land.streets.slice(0, land.main)) for (let i = 1; i < pts.length; i++) for (let t = 0.1; t < 1; t += 0.2) {
+        const p = [0, 1].map(k => pts[i - 1][k] + (pts[i][k] - pts[i - 1][k]) * t)
+        if (Math.hypot(...p) > 900 || spots.some(o => !far(p, o.ring)) || plots.some(h => h.ring.some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < 9)) || land.rivers.some(l => !far(p, l.pts))) continue
+        const to = s.controls.target.clone().set(p[0], s.ground(...p), -p[1]); s.lookFrom(to.clone().add({ x: 0, y: 22, z: 4 }), to, false); return p
+      }
+      return null
+    })
+    check('there is a road to click', spot !== null)
+    const grey = await look(), kept = () => page.evaluate(() => window.engine.edits.ways ?? null)
+    await page.mouse.click(720, 450)
+    await card.locator('label', { hasText: /^Paving/ }).locator('select').selectOption('brick'); await edge.fill('0.6')
+    const red = await look(), key = Object.keys(await kept() ?? {})[0]
+    check('one road takes another surface at once', red[0] - red[2] > grey[0] - grey[2] + 20, `${grey.map(Math.round)} -> ${red.map(Math.round)}`)
+    check('it is kept as a change of this road', JSON.stringify((await kept())?.[key]) === '{"paving":"brick","blend":0.6}', JSON.stringify(await kept()))
+    check('and told under the settings', /1 road/.test(await page.locator('.edit-line').innerText()))
+    await page.waitForTimeout(400)
+    check('a road changes without a rebuild', await page.evaluate(() => window.built) === 0)
+    await page.click('#way-reset')
+    const grey2 = await look()
+    check('a road returns to the city', await kept() === null && Math.abs(grey2[0] - grey[0]) < 3, `${grey2.map(Math.round)}`)
   }),
   scenario('things', async ({ page, name, rebuilt }) => {
     const all = () => page.evaluate(() => window.scene.things.all.map(t => [t.place, t.kind, t.x, t.y, t.turn, t.z].join())), at = (list, place) => list.filter(t => t.startsWith(`${place},`)), kinds = list => list.map(t => t.split(',')[1])
@@ -1372,6 +1396,9 @@ await Promise.all([
       check('assistant: takes its change back', !back.bad && await page.evaluate(() => window.engine.options.weather.kind === 'clear' && !Object.keys(window.engine.edits.houses).length))
       const paved = await call('change_editor', { squares: [{ square: 0, set: { paving: 'planks', blend: 0 } }] }), list = (await call('editor_state')).text
       check('assistant: paves one square', !paved.bad && JSON.stringify(await page.evaluate(() => window.engine.edits.squares)) === '{"0":{"paving":"planks","blend":0}}' && /Squares: 0 .*planks .* blend 0, changed by hand/.test(list), /Squares:.*/.exec(list)?.[0].slice(0, 160))
+      await call('undo_in_editor')
+      const at = await page.evaluate(() => { const { pts } = window.engine.info.land.streets[0]; return pts[pts.length >> 1] }), road = await call('change_editor', { roads: [{ at, set: { paving: 'earth', blend: 1 } }] })
+      check('assistant: paves one road', !road.bad && Object.values(await page.evaluate(() => window.engine.edits.ways ?? {})).some(w => w.paving === 'earth' && w.blend === 1) && /changed by hand .*earth/.test((await call('editor_state')).text), road.text?.slice(0, 160))
       await call('undo_in_editor')
       check('assistant: another town opens then', !(await call('open_in_editor', { town: made[1] })).bad && await name() === 'Check, variant 2')
       // The plan page follows the assistant, and the assistant sees what was done by hand.

@@ -11,6 +11,8 @@ export interface Item { /** `hut_tiles_a`, or the title of a workshop object in 
 export interface Path {
   /** `road`, `stone_wall_2`, `roof_tiles`, `ocean`. */
   kind: string
+  /** One letter for the drawing of a road, by its pieces. */
+  look?: string
   /** Bends are drawn as many short parts. A closed one does not repeat its first point. */
   line: Pt[]
   closed: boolean
@@ -90,9 +92,10 @@ export function readKings(text: string): Kings {
     const last = handles.get(all.length - 1)
     if (repeated && last) { const first = handles.get(0); handles.set(0, { in: dist(last.in, [0, 0]) > 0.01 ? last.in : first?.in ?? [0, 0], out: first && dist(first.out, [0, 0]) > 0.01 ? first.out : last.out }) }
     if (at.length > 1) {
+      const look = kind === 'road' ? list(p.lines_objects).filter(isObject).flatMap(l => list(l.objects)).filter(isObject).map(o => /^wo_road_([a-z])$/.exec(nameOf(o.filename))?.[1]).find(Boolean) : undefined
       const line = bent(at, handles, repeated || closed), width = typeof p.width === 'number' && p.width > 0 && p.width < 100 ? { width: p.width } : {}
       paths.push({
-        kind, line, closed, up: num(p.height_changing_position_y, 0, -100, 100), cliffs: p.has_cliffs === true, ...width,
+        kind, ...(look ? { look } : {}), line, closed, up: num(p.height_changing_position_y, 0, -100, 100), cliffs: p.has_cliffs === true, ...width,
         knots: at.map((q, i) => { const m = marks[i], w = m && num(m.scale_custom_x, 0, 0, 100); return { at: q, tower: nameOf(m?.filename).includes('tower'), up: num(m?.position_y, 0, -100, 100), ...(w ? { width: w } : {}) } }),
         pieces: list(p.lines_objects).filter(isObject).flatMap(l => list(l.objects)).filter(isObject).map(o => num(o.scale_z, 1, 0.05, 40)),
       })

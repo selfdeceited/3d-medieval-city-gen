@@ -1,4 +1,4 @@
-import type { SquareEdit } from './paving.ts'
+import type { SquareEdit, WayEdit } from './paving.ts'
 import { edited, modelUses, type DistrictEdit, type Edits, type HouseEdit } from './edits.ts'
 import { formsFor, titleOf, type HallShape } from './halls.ts'
 import { landHeight, LIMITS, NATURAL, PRESETS, type LandShape, type Paving, type StyleOptions, type TowerRoof } from './options.ts'
@@ -9,6 +9,7 @@ import { bounds, centroid, dist, lineDistance, pointInRing, signedArea, type Pt 
 import { flightAt, isUsual, leadWay, MOST_WAYS, nearestStreet, noStreets, standing, walledIn, WAY, WayError, type Terrain } from './relay.ts'
 import { LIFT, lookAt, MOST_LOOKS, MOST_PATCHES, nearestTower, noSite, overlap, PATCH, settle, settleNew, siteCount, towerName, type LandHow, type LandPatch, type Moved, type TowerLook } from './site.ts'
 import type { Flight } from './stairs.ts'
+import { wayAt } from './ways.ts'
 import { FREE_PLACE, isPlace, isUsualThing, learnModels, modelOf, MOST_THINGS, outlineOf, ownKind, thing, THING_KINDS, type Thing, type ThingKind, type UsualKind } from './things.ts'
 
 export interface Look { options: StyleOptions; edits: Edits }
@@ -30,6 +31,8 @@ export interface Restyle {
   streets?: StreetChange[]
   /** Surfaces of single squares; null gives a square back to the city. */
   squares?: { square: number; set: { [K in keyof SquareEdit]?: SquareEdit[K] | null } | null }[]
+  /** Surface of the road or street at a point; null gives it back to the city. */
+  roads?: { at: Spot; set: { [K in keyof WayEdit]?: WayEdit[K] | null } | null }[]
   site?: SiteChange[]
 }
 type Spot = readonly [number, number]
@@ -72,7 +75,7 @@ export type ThingChange =
   | { do: 'reset'; place: string }
 
 /** What the open city is made of, so that a change cannot name something that is not there. */
-export interface Scope { radius: number; houses: number; squares?: number; districts: number; /** Things that stand at a place now. */ thingsOf: (place: string) => readonly Thing[]; halls?: readonly HallShapeOf[]; /** Why a thing cannot stand here, or null. */ blocked: (kind: string, at: readonly [number, number]) => string | null; /** The map as it was opened, with its streets, walls and water. */ terrain?: () => Terrain; /** Height of the land now. */ height?: (x: number, y: number) => number; /** Stairs that stand now. */ flights?: () => readonly Flight[] }
+export interface Scope { radius: number; houses: number; squares?: number; districts: number; /** Things that stand at a place now. */ thingsOf: (place: string) => readonly Thing[]; halls?: readonly HallShapeOf[]; /** Why a thing cannot stand here, or null. */ blocked: (kind: string, at: readonly [number, number]) => string | null; /** The map as it was opened, with its streets, walls and water. */ terrain?: () => Terrain; /** Height of the land now. */ height?: (x: number, y: number) => number; /** Half the width of a main road as it is drawn. */ halfRoad?: number; /** Stairs that stand now. */ flights?: () => readonly Flight[] }
 
 type HallShapeOf = Omit<HallShape, 'seed'>
 export class RestyleError extends Error {}
@@ -215,6 +218,7 @@ function change(now: Look, c: Restyle, city: Scope): Look & { said: string[] } {
     said.push(model === null ? `${thing(kind).title}: the usual thing again` : `${thing(kind).title}: own model “${offered[model]!.title}” everywhere`)
   }
   for (const s of c.streets ?? []) edits = relay(edits, s, city, said)
+  for (const { at, set } of c.roads ?? []) edits = repave(edits, at, set, city, said)
   for (const s of c.site ?? []) edits = resite(edits, s, city, said)
   // The city keeps what it uses and what it had.
   const uses = modelUses(edits), models = Object.fromEntries(Object.entries(offered).filter(([id]) => uses.has(id) || (now.edits.models && Object.hasOwn(now.edits.models, id))))
@@ -404,6 +408,20 @@ function rewall(edits: Edits, c: Extract<SiteChange, { do: 'wall' | 'build' | 'r
 }
 
 const place = (p: Spot) => `[${p.map(Math.round).join(', ')}]`
+/** Another surface of the way at a point. */
+function repave(edits: Edits, at: Spot, set: NonNullable<Restyle['roads']>[number]['set'], city: Scope, said: string[]): Edits {
+  const land = city.terrain?.(), key = land && wayAt(at, { ...land, main: land.main ?? 0, own: edits.streets?.ways ?? [], half: city.halfRoad ?? 3 }, 12)
+  if (!key) throw new RestyleError(`There is no road or street near ${place(at)}. Gaps between houses that the map does not name follow the option roads.street.`)
+  const name = `Road ${key} at ${place(at)}`, { ways: was, ...others } = edits
+  let all: Record<string, WayEdit> = { ...was }
+  if (set) for (const [field, raw] of Object.entries(set)) {
+    const value = raw ?? undefined, clean = value === undefined ? undefined : (cleanEdits({ ways: { 0: { [field]: value } } }).ways?.[0] as Record<string, unknown> | undefined)?.[field]
+    if (!same(clean, value)) throw new RestyleError(`${name}, field “${field}”: ${show(value)} does not fit.`)
+    all = edited(all, key, field as keyof WayEdit, value)
+    said.push(`${name}, ${field}: ${value === undefined ? 'same as the city' : show(value)}`)
+  } else { delete all[key]; said.push(`${name}: same as the city`) }
+  return Object.keys(all).length ? { ...others, ways: all } : others
+}
 /** One change of the streets of a finished map. */
 function relay(edits: Edits, c: StreetChange, city: Scope, said: string[]): Edits {
   const land = city.terrain?.(), was = edits.streets ?? noStreets()
@@ -425,7 +443,11 @@ function relay(edits: Edits, c: StreetChange, city: Scope, said: string[]): Edit
     const n = nearestStreet(c.at, was.ways.map(w => ({ pts: w.line, width: w.width })))
     if (!n || n.away > 12) throw new RestyleError(`There is no street laid by hand near ${place(c.at)}. Streets of the city itself cannot be removed here, that is done in the plan.`)
     said.push(`removed the own street at ${place(n.at)}, the houses razed for it are back`)
-    return next({ ways: was.ways.filter(w => w.line !== n.street.pts) })
+    // The surfaces of the later ones move up with them.
+    const i = was.ways.findIndex(w => w.line === n.street.pts), left = next({ ways: was.ways.filter((_, k) => k !== i) }), { ways, ...rest } = left
+    if (!ways) return left
+    const moved = Object.fromEntries(Object.entries(ways).flatMap(([k, e]) => { const o = k.startsWith('o') ? Number(k.slice(1)) : -1; return o === i ? [] : [[o > i ? `o${o - 1}` : k, e]] }))
+    return Object.keys(moved).length ? { ...rest, ways: moved } : rest
   }
   if (c.do === 'raze') {
     if (houseOf(c.house).role !== 'house') throw new RestyleError(`Building ${c.house}: the castle and churches cannot be razed.`)

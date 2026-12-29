@@ -8,7 +8,7 @@ import type { CityInfo } from '../protocol.ts'
 import { Store } from '../ui/store.ts'
 
 /** What the settings have to know about the open city. */
-type City = Pick<CityInfo, 'citadel' | 'planned' | 'lanes' | 'watch' | 'radius' | 'sea' | 'wet' | 'flow' | 'squares' | 'grounds'>
+type City = Pick<CityInfo, 'citadel' | 'planned' | 'lanes' | 'watch' | 'radius' | 'sea' | 'wet' | 'flow' | 'squares' | 'grounds' | 'surfaces'>
 interface Shown {
   options: StyleOptions
   preset: Preset

@@ -23,7 +23,7 @@ self.onmessage = (first: MessageEvent<MessagePort>) => {
     try {
       if (m.type === 'tiles') { const t = pavementTiles(); reply(t, [t.buffer]) }
       else if (m.type === 'paint') { const maps = paintMaps(m.city, m.grid, m.options); reply(maps, [maps.town, maps.all]) }
-      else { const s = streetMask(m.city, m.box, m.most); reply(s, [s.zones.buffer, s.around.buffer, ...(s.grounds ? [s.grounds.buffer] : [])]) }
+      else { const s = streetMask(m.city, m.box, m.most); reply(s, [s.zones.buffer, s.around.buffer, ...(s.grounds ? [s.grounds.buffer] : []), ...(s.owners ? [s.owners.ids.buffer] : [])]) }
     } catch (error) { reply({ error: (error as Error).message }) }
   }
 }

@@ -817,6 +817,15 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 630. **A kind of fence chosen for one fence wins over the choice for the city**, also over “No fences”.
 631. **Hedges of Canvas of Kings maps are drawn as hedges** and no longer as plank fences.
 632. **Battlements now go through gentle bends** instead of breaking off at every point of a wall. Existing cities change by this a little.
+633. **Roads follow the rules of squares**: the city, then the drawn map, then the user, field by field. One switch, `roads.drawn`, turns the surfaces of the map off for both.
+634. **A road takes the pavement beside it along**, up to 5 m from its edge. Otherwise an earthen street would keep cobbled sides.
+635. **The six kinds of roads in Canvas of Kings were read from the two maps of the user**: a cart road is earth, dense courses are setts, scattered stones are cobbles, a gritty band is gravel, a thin footpath and two ruts are earth. The names of the kinds are not in the file, so this is a judgement by eye; softness is an estimate. The letter `d` did not occur and follows the city.
+636. **The width of a road in that file multiplies the usual width of its kind.** It was read as a size before, which made wide streets a quarter too wide and paths twice too wide.
+637. **Footpaths, gravel paths and ruts are never main roads**, however long. A track of 300 m used to become a paved road of 6 m.
+638. **Main roads keep one common width**, as before; only their surface is their own.
+639. **Maps of Watabou name only main roads**, so there the lanes between houses cannot be paved one by one. They keep the common setting, and the guide says so.
+640. **Where ways cross, the later one lies on top**, and main roads lie over streets. Splitting a crossing by the nearest line would cut both into triangles.
+641. **MCP names a road by a point on it**, not by a number: a map may have hundreds of roads, and a list of them would fill the answer.
 
 ## Measurements of the base version
 

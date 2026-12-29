@@ -95,12 +95,14 @@ export const GRAPHICS: readonly Control[] = [
 /** Of the filters that draw with a pen. */
 export const PEN: readonly Control[] = [{ kind: 'slider', path: 'lines', label: tr('Outline'), step: 0.05, range: [0, 1.5], show: percent }, { kind: 'check', path: 'worn', label: tr('Old sheet edges') }]
 const kindsIn = (g: KindGroup) => (Object.keys(KINDS) as Kind[]).filter(k => KINDS[k].group === g).map(k => [k, KINDS[k].title] as const)
-/** Of one house. */
 /** Surface of one square. */
 export const SQUARE: Control[] = [
   { kind: 'choice', path: 'paving', label: tr('Paving'), items: CHOICES.paving }, { kind: 'colours', path: 'colour', label: tr('Colour of the paving') },
   share('blend', tr('Softness of the edge'), [0, 1]), { kind: 'check', path: 'roads', label: tr('Roads run over it') },
 ]
+/** Surface of one road or street. */
+export const WAY = SQUARE.slice(0, 3)
+/** Of one house. */
 export const HOUSE: readonly Control[] = [
   { kind: 'choice', path: 'kind', label: tr('Use'), items: kindsIn('home'), groups: (['workshop', 'shop', 'civic', 'landmark'] as const).map(g => ({ title: GROUP_TITLES[g], items: kindsIn(g) })) },
   { kind: 'slider', path: 'floors', label: tr('Floors'), range: [1, 8], step: 1 },

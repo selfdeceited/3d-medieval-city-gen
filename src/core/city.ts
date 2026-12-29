@@ -75,6 +75,8 @@ export interface Given {
   titles?: string[]
   /** Surfaces of the `squares` that the author of a drawn map chose, null where the map says nothing. */
   grounds?: (Ground | null)[]
+  /** The same for `roads` and after them `lanes`. */
+  surfaces?: (Ground | null)[]
   /** Hills and other parts of the land that the user named. */
   labels?: { at: Pt; name: string }[]
   /** Land of the houses with everything on it, and yards of churches. */

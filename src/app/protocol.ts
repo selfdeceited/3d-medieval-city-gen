@@ -41,6 +41,10 @@ export interface CityInfo {
   /** How many squares there are, and the surfaces that a drawn map brings for them. */
   squares: number
   grounds?: readonly (Ground | null)[]
+  /** The same for the ways of `land.streets`. */
+  surfaces?: readonly (Ground | null)[]
+  /** Whether a main road runs mostly outside the town, by its number. */
+  country: readonly boolean[]
   /** Steep land in the town is bare rock, not a bank faced with stones. */
   cliffs?: true
   citadel: boolean

@@ -6,11 +6,13 @@ import { centroid, lineDistance, pointInRing, type Pt } from '../core/geom.ts'
 import { WATER_LEVEL } from '../core/ground.ts'
 import { CHOICES, defaultOptions, PRESETS } from '../core/options.ts'
 import { writeProject } from '../core/project.ts'
+import { squareLooks } from '../core/paving.ts'
 import { standing } from '../core/relay.ts'
 import { builtIn } from '../core/restyle.ts'
 import { settleNew } from '../core/site.ts'
 import { FREE_PLACE, houseOf, modelOf, ownKind, placeTitle, thing, type Thing, type ThingKind } from '../core/things.ts'
 import { isKind, KINDS, type Kind } from '../core/trades.ts'
+import { stripOf, wayAt } from '../core/ways.ts'
 import { Card } from './city/card.ts'
 import { Handwork } from './city/handwork.ts'
 import { FIRST_PAGE, type PageState } from './city/host.ts'
@@ -197,7 +199,7 @@ const things = new ThingList({
     if (fly) scene.approach({ ...t, z: foot, place: '' })
   },
 })
-const card = new Card({ info: () => engine.info, facts: () => engine.facts, options: () => engine.options, edits: () => engine.edits, change: changeEdits, things, models: () => own.all.filter(m => m.sort === 'building' && !m.floats), closed: () => { stopPlacing(); scene.mark(null); view.focus() } })
+const card = new Card({ info: () => engine.info, facts: () => engine.facts, options: () => engine.options, edits: () => engine.edits, change: changeEdits, things, halfRoad: () => scene.halfRoad, models: () => own.all.filter(m => m.sort === 'building' && !m.floats), closed: () => { stopPlacing(); scene.mark(null); view.focus() } })
 
 /** Buildings of a kind, the most central first. */
 function ofKind(kind: Kind): number[] {
@@ -284,6 +286,8 @@ function select(id: number): void {
   if (!engine.facts.has(id)) return
   card.open(id)
 }
+/** Light along the selected road. */
+function glowWay(): void { const w = card.road; if (w) scene.mark(stripOf(w.pts, w.width / 2), 'ground') }
 /** Big building of the plan under a point, or just behind its wall. */
 const hallAt = (p: Pt, sight: Pt): number => [0, 0.8, 2].map(k => (engine.info?.halls ?? []).findIndex(h => pointInRing([p[0] + sight[0] * k, p[1] + sight[1] * k], h.ring))).find(i => i >= 0) ?? -1
 /** Building under a point on its wall or roof; eaves and signs reach a little past the outline. */
@@ -318,6 +322,9 @@ window.addEventListener('pointerup', e => {
   if (empty !== null) { card.close(); hand.emptyAt(empty); return }
   const hall = id === null && hit ? hallAt(hit.at, hit.sight) : -1
   if (hall >= 0) { card.openHall(hall); scene.mark(engine.info!.halls[hall]!.ring); page.set({ moved: true }); return }
+  // A road is met before the square that it runs over; a gate has a card of its own.
+  const way = id === null && hit && Math.abs(hit.z - scene.ground(...hit.at)) < 0.7 && !spot?.key.startsWith('g') && (!spot?.key.startsWith('s') || squareLooks(engine.options, Number(spot.key.slice(1)) + 1, engine.info!.grounds, engine.edits.squares).at(-1)!.roads) ? wayAt(hit.at, card.net!) : null
+  if (way) { card.openWay(way); glowWay(); page.set({ moved: true }); return }
   if (id !== null) select(id); else if (spot) { card.openPlace(spot.key); page.set({ moved: true }); hand.towerAt(hit!.at) } else card.close()
 })
 window.addEventListener('keydown', e => {
@@ -444,7 +451,7 @@ const remote = new Remote({
 })
 const hand = new Handwork(view, {
   scene, info: () => engine.info, edits: () => engine.edits, walls: () => engine.options.walls, fences: () => engine.options.fences, act: c => remote.byHand(c), put: e => { changeEdits(e); card.refresh() }, started: endPoint,
-  rest: () => { if (card.hall !== null) scene.mark(engine.info!.halls[card.hall]!.ring); else if (card.spot === null) scene.mark(null); else card.refresh() },
+  rest: () => { if (card.way !== null) glowWay(); else if (card.hall !== null) scene.mark(engine.info!.halls[card.hall]!.ring); else if (card.spot === null) scene.mark(null); else card.refresh() },
 })
 /** What Claude has to know about the page to understand "this house" and "here". */
 async function about(): Promise<string> {
@@ -455,7 +462,7 @@ async function about(): Promise<string> {
   if (!town && q.has('plan')) { town = await saveTown(info.name, JSON.parse(q.get('plan')!)); address(`town=${town}`) }
   const f = card.id === null ? undefined : facts.get(card.id)
   return [`The 3D page. The open city is “${info.name}”${town ? `, its plan: ${town}` : '. It has no plan (a city from a file or another generator): streets and districts cannot be changed, only the look can'}.`,
-    f ? `Selected building #${card.id}: ${KINDS[f.kind].title.toLowerCase()}, district ${info.plots[card.id!]!.district}.` : card.spot ? `Selected place ${card.spot}: ${placeTitle(card.spot)}.` : 'Nothing is selected.',
+    f ? `Selected building #${card.id}: ${KINDS[f.kind].title.toLowerCase()}, district ${info.plots[card.id!]!.district}.` : card.spot ? `Selected place ${card.spot}: ${placeTitle(card.spot)}.` : card.road ? `Selected road ${card.road.name ?? card.way} at [${card.road.pts[card.road.pts.length >> 1]!.map(Math.round).join(', ')}].` : 'Nothing is selected.',
     ...(remote.marked() ? [remote.marked()] : []),
     `Middle of the view: [${Math.round(t.x)}, ${Math.round(-t.z)}]. Unsaved edits: ${unsaved() ? 'yes' : 'no'}.`].join('\n')
 }

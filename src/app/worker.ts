@@ -59,7 +59,7 @@ function load(id: number, name: string, text: string): void {
     type: 'loaded', id, grid: shape,
     info: {
       name, buildings: city.houses.length, districts: city.districts.map(d => { const c = centroid(d.ring), at = pointInRing(c, d.ring) ? c : city.houses.filter(h => pointInRing(h.centre, d.ring)).reduce<Pt>((b, h) => (dist(h.centre, c) < dist(b, c) ? h.centre : b), d.ring[0]!); return { name: d.name, ward: d.ward ?? 'plain', at, area: Math.abs(signedArea(d.ring)) } }), extent: city.extent, streets: city.given?.streets ?? [], labels: labelsOf(city),
-      centre: city.centre, radius: reach[Math.floor(reach.length * 0.95)]! + 20, roadWidth: city.roadWidth, squares: city.squares.length, ...(city.given?.grounds ? { grounds: city.given.grounds } : {}), ...(city.given?.drawn ? { cliffs: true as const } : {}), citadel: city.citadel !== null, planned: !!city.given?.land, watch: { bridges: city.bridges.some(b => b.kind === 'draw'), chains: !!city.given?.chains?.length }, lanes: !!city.given, sea: city.water.length > 0, wet: city.water.length > 0 || city.rivers.length > 0, flow,
+      centre: city.centre, radius: reach[Math.floor(reach.length * 0.95)]! + 20, roadWidth: city.roadWidth, squares: city.squares.length, ...(city.given?.grounds ? { grounds: city.given.grounds } : {}), ...(city.given?.surfaces ? { surfaces: city.given.surfaces } : {}), country: outsideOf(city), ...(city.given?.drawn ? { cliffs: true as const } : {}), citadel: city.citadel !== null, planned: !!city.given?.land, watch: { bridges: city.bridges.some(b => b.kind === 'draw'), chains: !!city.given?.chains?.length }, lanes: !!city.given, sea: city.water.length > 0, wet: city.water.length > 0 || city.rivers.length > 0, flow,
       plots: current.plots,
       spots: spotsOf(city),
       halls: (city.given?.built ?? []).map(({ ring, form, name }) => ({ ring, form, ...(name ? { name } : {}) })),
@@ -71,6 +71,12 @@ function load(id: number, name: string, text: string): void {
       lanterns: lanternsOf(city),
     },
   })
+}
+
+/** Main roads that have no houses beside most of their way. */
+function outsideOf({ roads, houses }: City): boolean[] {
+  const boxes = new Set(houses.flatMap(h => { const [x, y] = [Math.floor(h.centre[0] / 20), Math.floor(h.centre[1] / 20)]; return [-1, 0, 1].flatMap(i => [-1, 0, 1].map(j => `${x + i} ${y + j}`)) }))
+  return roads.map(({ pts }) => { let all = 0, town = 0; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1]!, b = pts[i]!, l = dist(a, b), n = Math.max(1, Math.ceil(l / 10)); for (let k = 0; k < n; k++) { const [x, y] = lerp(a, b, (k + 0.5) / n); all += l / n; if (boxes.has(`${Math.floor(x / 20)} ${Math.floor(y / 20)}`)) town += l / n } } return town < all * 0.4 })
 }
 
 const lanternsOf = (city: City) => city.circuits.flatMap(c => c.gates).flatMap(g => { const f = new Frame(g.pos, g.dir), y = g.roadWidth / 2 + 0.9; return [y, -y].map(s => { const [a, b] = f.pt(4.6, s); return { x: a, y: b, z: 3.9 } }) })

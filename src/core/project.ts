@@ -5,7 +5,7 @@ import { TURRET_SIZE } from './crowns.ts'
 import { TEMPLE_STYLES, CHOICES, defaultOptions, LIMITS, type CastlePlan, type StyleOptions, type TemplePlan } from './options.ts'
 import { CityFormatError } from './parse.ts'
 import { HALL_FORMS } from './halls.ts'
-import type { SquareEdit } from './paving.ts'
+import type { SquareEdit, WayEdit } from './paving.ts'
 import { cleanModels, type Model } from './models.ts'
 import { isPlace, isUsualThing, modelOf, MOST_THINGS, type Thing, type ThingKind } from './things.ts'
 import { isUsual, LONGEST, MOST_WAYS, WAY, type StreetEdits } from './relay.ts'
@@ -167,10 +167,16 @@ export function cleanEdits(v: unknown): Edits {
   const swaps = isObject(given.swaps) ? Object.fromEntries(Object.entries(given.swaps).filter(([k, id]) => isUsualThing(k) && known(id))) as Edits['swaps'] & object : {}
   const halls = isObject(given.halls) ? Object.fromEntries(Object.entries(given.halls).filter(([k, form]) => /^\d{1,3}$/.test(k) && form !== 'none' && HALL_FORMS.some(([f]) => f === form))) as Edits['halls'] & object : {}
   const squares = clean(given.squares, (e): { [K in keyof SquareEdit]: SquareEdit[K] | undefined } => ({ paving: among(CHOICES.paving, e.paving), colour: colour(e.colour), blend: number(e.blend, 0, 1), roads: typeof e.roads === 'boolean' ? e.roads : undefined })) as Record<string, SquareEdit>
+  const ways = isObject(given.ways) ? Object.fromEntries(Object.entries(given.ways).flatMap(([k, e]): [string, WayEdit][] => {
+    // One laid by the user has a surface only as long as it is there.
+    if (!/^(\d{1,6}|o\d{1,2})$/.test(k) || !isObject(e) || (k.startsWith('o') && Number(k.slice(1)) >= (streets?.ways.length ?? 0))) return []
+    const paving = among(CHOICES.paving, e.paving), tint = colour(e.colour), blend = number(e.blend, 0, 1), kept = { ...(paving ? { paving } : {}), ...(tint ? { colour: tint } : {}), ...(blend === undefined ? {} : { blend }) }
+    return Object.keys(kept).length ? [[k, kept]] : []
+  })) : {}
   return {
     ...(Object.keys(models).length ? { models } : {}), ...(Object.keys(swaps).length ? { swaps } : {}),
     ...(streets ? { streets } : {}), ...(site ? { site } : {}), ...(Object.keys(halls).length ? { halls } : {}),
-    ...(Object.keys(squares).length ? { squares } : {}),
+    ...(Object.keys(squares).length ? { squares } : {}), ...(Object.keys(ways).length ? { ways } : {}),
     houses: clean(given.houses, (e): { [K in keyof HouseEdit]: HouseEdit[K] | undefined } => ({
       kind: isKind(e.kind) ? e.kind : undefined, floors: whole(e.floors, 8), walls: among(CHOICES.walls, e.walls), roof: among(CHOICES.roof, e.roof), cover: among(CHOICES.cover, e.cover),
       openings: among(CHOICES.openings, e.openings), gables: among(CHOICES.gables, e.gables), turret: among(CHOICES.turret, e.turret), turretSize: number(e.turretSize, ...TURRET_SIZE), turretPitch: number(e.turretPitch, ...PITCH), temple: among(CHOICES.cathedral.slice(1), e.temple) as TemplePlan | undefined, style: among(TEMPLE_STYLES, e.style), castle: among(CHOICES.castle.slice(1), e.castle) as CastlePlan | undefined, fantasy: number(e.fantasy, 0, 1),

@@ -374,14 +374,17 @@ export class CityScene {
   /** True in a pond, whose water stands at a height of its own. */
   pond(x: number, y: number): boolean { return this.terrain?.pond(x, y) ?? false }
 
+  /** Half the width of a main road. */
+  get halfRoad(): number { return this.pavement.halfWidth }
+
   /** True when the paving tiles are on the GPU. */
   get tiled(): boolean { return this.pavement.tiled }
 
   /** Height of the water now. */
   get level(): number { return this.sea.level }
 
-  /** Surfaces of single squares, shown by the next `style`. */
-  squares: Edits['squares']
+  /** Surfaces of single squares and ways, shown by the next `style`. */
+  paved: Pick<Edits, 'squares' | 'ways' | 'streets'> = {}
 
   /** Everything that needs no new models: roads, snow, weather, water and the night. */
   style(options: StyleOptions): void {
@@ -389,7 +392,7 @@ export class CityScene {
     this.air.set(options.weather, this.effects.clouds)
     this.sea.style(options, this.air.rain)
     this.flood()
-    this.pavement.style(options, this.info ?? { roadWidth: 8, squares: 0 }, this.squares)
+    this.pavement.style(options, this.info ?? { roadWidth: 8, squares: 0 }, this.paved)
     this.grass.style(this.pavement.halfWidth, this.pavement.snowFrom)
     this.dirty = true
   }

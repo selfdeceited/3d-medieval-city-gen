@@ -22,6 +22,8 @@ export const WAY = [1.5, 12] as const, MOST_WAYS = 40, LONGEST = 600
 /** What stands in the way, from the open map. */
 export interface Terrain {
   streets: readonly Line[]
+  /** How many of the streets, the first ones, are main roads. */
+  main?: number
   houses: readonly { ring: Ring; role: string; gone?: boolean }[]
   /** Town walls and the like: nobody gets through. */
   walls: readonly Line[]

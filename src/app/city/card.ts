@@ -4,7 +4,9 @@ import type { HallShape } from '../../core/halls.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import type { Model } from '../../core/models.ts'
 import type { CityInfo } from '../protocol.ts'
-import { squareLooks, type SquareEdit, type SquareLook } from '../../core/paving.ts'
+import { squareLooks, wayLook, type SquareEdit, type SquareLook, type WayEdit, type WayPart } from '../../core/paving.ts'
+import { lineDistance } from '../../core/geom.ts'
+import { wayOf, type Net } from '../../core/ways.ts'
 import { Store } from '../ui/store.ts'
 import type { ThingList } from './things.ts'
 
@@ -15,6 +17,8 @@ export interface CardSource {
   edits: () => Edits
   change: (e: Edits) => void
   closed: () => void
+  /** Half the width of a main road now. */
+  halfRoad: () => number
   things: ThingList
   /** Own models that can stand on a plot. */
   models: () => readonly Model[]
@@ -29,35 +33,39 @@ interface Shown {
   spot: string | null
   /** Selected big building of the plan. */
   hall: number | null
+  /** Selected road or street, by its key. */
+  way: string | null
   /** Grows when the city has changed. */
   turn: number
 }
 
 /** What is selected in the city: a building with its district and its things, another place that has only things, or a big building of the plan. */
 export class Card {
-  readonly state = new Store<Shown>({ tab: 0, id: null, spot: null, hall: null, turn: 0 })
+  readonly state = new Store<Shown>({ tab: 0, id: null, spot: null, hall: null, way: null, turn: 0 })
   readonly source: CardSource
   constructor(source: CardSource) { this.source = source }
   get id(): number | null { return this.state.now.id }
   get spot(): string | null { return this.state.now.spot }
   get hall(): number | null { return this.state.now.hall }
+  get way(): string | null { return this.state.now.way }
 
-  open(id: number, things = false): void { this.state.set({ id, spot: `h${id}`, hall: null, ...(things ? { tab: 2 } : {}) }); this.refresh() }
+  open(id: number, things = false): void { this.state.set({ id, spot: `h${id}`, hall: null, way: null, ...(things ? { tab: 2 } : {}) }); this.refresh() }
   /** Card of a place without a building. */
-  openPlace(spot: string): void { this.state.set({ id: null, spot, hall: null }); this.refresh() }
+  openPlace(spot: string): void { this.state.set({ id: null, spot, hall: null, way: null }); this.refresh() }
   openHall(hall: number): void { this.close(); this.state.set({ hall }); this.refresh() }
+  openWay(way: string): void { this.close(); this.state.set({ way }); this.refresh() }
   close(): void {
-    if (this.spot === null && this.hall === null) return
-    this.state.set({ id: null, spot: null, hall: null })
+    if (this.spot === null && this.hall === null && this.way === null) return
+    this.state.set({ id: null, spot: null, hall: null, way: null })
     this.source.things.leave()
     this.source.closed()
   }
   /** The city, its edits or its settings are other ones. */
   refresh(): void {
-    const { id, spot, hall, turn } = this.state.now, info = this.source.info()
-    if ((hall !== null && !info?.halls[hall]) || (id !== null && info?.plots[id]?.gone)) { this.close(); return }
+    const { id, spot, hall, way, turn } = this.state.now, info = this.source.info()
+    if ((hall !== null && !info?.halls[hall]) || (way !== null && !this.road) || (id !== null && info?.plots[id]?.gone)) { this.close(); return }
     if (spot !== null) this.source.things.show(spot)
-    if (spot !== null || hall !== null) this.state.set({ turn: turn + 1 })
+    if (spot !== null || hall !== null || way !== null) this.state.set({ turn: turn + 1 })
   }
 
   get district(): string { return String(this.id === null ? -1 : this.source.info()?.plots[this.id]?.district ?? -1) }
@@ -89,6 +97,23 @@ export class Card {
   pave(field?: keyof SquareEdit, value?: unknown): void {
     const { squares = {}, ...others } = this.source.edits(), id = String(this.square), { [id]: _, ...rest } = squares, next = field ? edited(squares, id, field, value) : rest
     this.source.change(Object.keys(next).length ? { ...others, squares: next } : others)
+    this.refresh()
+  }
+  /** The selected road or street with its place in the city. */
+  get road(): (NonNullable<ReturnType<typeof wayOf>> & { part: WayPart; /** Its name, where it has one. */ name?: string }) | null {
+    const info = this.source.info(), w = info && this.way !== null ? wayOf(this.way, this.net!) : null
+    if (!w) return null
+    const middle = w.pts[w.pts.length >> 1]!, name = info!.streets.find(s => lineDistance(middle, s.pts) < 1)?.name
+    return { ...w, part: w.n >= info!.land.main ? 'street' : info!.country[w.n] ? 'country' : 'main', ...(name ? { name } : {}) }
+  }
+  /** All roads and streets as they are now. */
+  get net(): Net | null { const land = this.source.info()?.land; return land ? { ...land, own: this.source.edits().streets?.ways ?? [], half: this.source.halfRoad() } : null }
+  get wayEdit(): WayEdit { return this.source.edits().ways?.[this.way!] ?? {} }
+  get wayLook(): Required<WayEdit> { const { n, part } = this.road!; return wayLook(this.source.options().roads, part, this.source.info()!.surfaces?.[n], this.wayEdit) }
+  /** Changes one field of the road; without a field all of it follows the city again. */
+  surface(field?: keyof WayEdit, value?: unknown): void {
+    const { ways = {}, ...others } = this.source.edits(), id = this.way!, { [id]: _, ...rest } = ways, next = field ? edited(ways, id, field, value) : rest
+    this.source.change(Object.keys(next).length ? { ...others, ways: next } : others)
     this.refresh()
   }
   /** Another look of a big building; without one it returns to the plan. */
