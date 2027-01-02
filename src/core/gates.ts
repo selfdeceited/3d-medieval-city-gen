@@ -19,8 +19,8 @@ export function namesOfGates(gates: readonly { pos: Pt; name?: string }[], centr
   }
   return out
 }
-/** Gates of the town wall with what they are called. */
+/** Gates of the town wall with what they are called; those of an old wall inside lead nowhere but on. */
 export function gateNames(city: Pick<City, 'circuits' | 'centre'>): { title: string; at: Pt }[] {
-  const gates = city.circuits.filter(c => c.role === 'city').flatMap(c => c.gates), names = namesOfGates(gates, city.centre)
+  const gates = city.circuits.filter(c => c.role === 'city' && !c.inner).flatMap(c => c.gates), names = namesOfGates(gates, city.centre)
   return gates.map((g, i) => ({ title: names[i]!, at: g.pos }))
 }

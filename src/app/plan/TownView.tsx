@@ -78,7 +78,7 @@ function Story({ plan }: { plan: Shown }) {
       {plan.issues.length > 0 && <div className="issues grid gap-1 text-bad"><h3 className={head}>{tr('Not met')}</h3>{plan.issues.map((o, i) => <p key={i}>{o.text}</p>)}</div>}
       <dl className="grid w-full grid-cols-[1fr_auto] gap-x-3 gap-y-1.25">
         {row(tr('Population'), count(f.population))}{row(tr('Area'), hectares(f.hectares))}{row(tr('People per hectare'), Math.round(f.population / f.hectares))}
-        {row(tr('Length of walls'), f.wall ? tr('{0} m', round(f.wall)) : tr('none'))}{row(tr('Moats'), !!f.moat && tr('{0} m', round(f.moat)))}{row(tr('Causeways through the marsh'), !!f.causeway && tr('{0} m', round(f.causeway)))}{row(tr('Jetties'), f.jetties)}{row(tr('Gates'), f.gates)}
+        {row(tr('Length of walls'), f.wall ? tr('{0} m', round(f.wall)) : tr('none'))}{row(tr('Wall of the old town'), !!f.old && tr('{0} m', round(f.old)))}{row(tr('Moats'), !!f.moat && tr('{0} m', round(f.moat)))}{row(tr('Causeways through the marsh'), !!f.causeway && tr('{0} m', round(f.causeway)))}{row(tr('Jetties'), f.jetties)}{row(tr('Gates'), f.gates)}
         {row(tr('Houses'), count(f.houses))}{row(tr('Back houses in yards'), !!f.backs && count(f.backs))}{row(tr('People per house'), tens(f.people))}{row(tr('Usual house'), tr('{0} m²', Math.round(f.size)))}{row(tr('Under houses'), tr('{0}% of block land', Math.round(f.built * 100)))}
       </dl>
       <h3 className={head}>{tr('Growth points')}</h3>

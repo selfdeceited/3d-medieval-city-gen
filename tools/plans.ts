@@ -1,17 +1,18 @@
 // Builds many plans of one site and lists what is wrong with them: node tools/plans.ts cape [count] [first seed] [works]
 // With `works` the towns equip themselves, as new towns on the page do.
+// A fifth word, `parts` or `whole`, leaves the old wall standing.
 // The site `mix` takes any dominants together, `towns` goes through the briefs after real towns.
 import { readBrief, RELIEFS, RIVERS, SEAS } from '../src/plan/brief.ts'
 import { faults } from '../src/plan/check.ts'
 import { buildPlan } from '../src/plan/plan.ts'
 import { TOWNS } from '../src/plan/towns.ts'
 
-const [site = 'ford', count = '40', first = '1000', works = ''] = process.argv.slice(2), all = new Map<string, string[]>()
+const [site = 'ford', count = '40', first = '1000', works = '', inner = ''] = process.argv.slice(2), all = new Map<string, string[]>()
 let bad = 0, spent = 0
 for (let i = 0; i < Number(count); i++) {
   const any = <T extends readonly (readonly [string, string])[]>(l: T, k: number) => l[(k * 2654435761 >>> 8) % l.length]![0], n = Number(first) + i, town = TOWNS[i % TOWNS.length]!
   const land = site === 'mix' ? { site: 'plain', sea: any(SEAS, n), river: any(RIVERS, n * 3 + 1), relief: any(RELIEFS, n * 7 + 2), springs: n % 4 === 0, ...(n % 3 ? {} : { centres: 1 + (n % 5) }) } : { site }
-  const brief = site === 'towns' ? { ...town.brief, seed: n } : { ...land, seed: Number(first) + i, population: [400, 1200, 3000, 8000, 15000, 5000][i % 6], epochs: 1 + (i % 3), walls: ['land', 'full', 'land', 'none'][i % 4] }, start = performance.now()
+  const brief = site === 'towns' ? { ...town.brief, seed: n, ...(inner ? { inner } : {}) } : { ...land, seed: Number(first) + i, population: [400, 1200, 3000, 8000, 15000, 5000][i % 6], epochs: 1 + (i % 3), walls: ['land', 'full', 'land', 'none'][i % 4], ...(inner ? { inner } : {}) }, start = performance.now()
   let found: string[]
   try { found = faults(buildPlan(readBrief(works ? { ...brief, works: true } : brief))) } catch (e) { found = [`crash: ${(e as Error).stack?.split('\n').slice(0, 2).join(' ')}`] }
   spent += performance.now() - start

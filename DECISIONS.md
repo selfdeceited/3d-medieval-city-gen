@@ -996,6 +996,16 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 784. **Fallen city walls** go by stretches from tower to tower, each with one or two breaches; gates stay. The walls of a castle fall only at 100 %. One can walk through a breach, and in Foundry it is open too, as both follow the model.
 785. **A ruin has no trade:** no goods at its door, no smoke, no sign, no mark in Foundry. Its walls in Foundry are cut from the model 0.8 m above the ground, below the windows, so the gaps are open and there is no door. Ruins of drawn maps go the same way.
 
+### The wall of the old town
+786. **Off unless chosen.** Cities made before stay exactly as they were (48 compared byte by byte). The choice shows only for walled cities of two or three eras.
+787. **Only the last former wall stands.** With three eras the innermost one stays a street: two rings in a town of a kilometre would leave more walls than houses.
+788. **The street moves to the outer foot of the wall,** where the ditch was; 6.5 m on both sides stay free of houses, as at the outer wall.
+789. **Its ends go on** to the castle, the water or the wall of today, whichever is near and free. About a quarter of the ends still stop at a road, a square or a great building; there stands a tower.
+790. **Gates stand on main roads.** A road along the wall, or two roads closer than 45 m, leave a gap instead. Side streets get a gate where the next one is over 90 m away, or where a wall longer than 150 m would have none. A few such walls, closed in by buildings, still have none; one walks around their end.
+791. **Nearer than 62 m to the outer wall the old one is left out.** Otherwise a strip one house deep would lie between two walls.
+792. **“Parts are left”** keeps most gates with a piece of wall on both sides, and a few pieces between them.
+793. **It is a little lower** than the wall of today and gives no names to the signs in the streets: those lead out of the city.
+
 ## Measurements of the base version
 
 Ashhill, 3780 buildings, 1920×1080, RTX 3050 Ti: 104 frames per second median, 36 in the worst 5%. A change of a setting is visible after 1.1-1.7 s, the longest interface pause is about 0.2 s. The frame rate on integrated graphics was not measured.

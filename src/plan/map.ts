@@ -13,7 +13,7 @@ import { callSquares, gateCalls, gatesOf, labelsOf, nameStreets } from './names.
 import { clearOfWalls, FLAT, PASSAGE, Run } from './passage.ts'
 import type { Plan } from './plan.ts'
 import { TRAIL } from './outskirts.ts'
-import { areaOf, inShape, pieces, simplify, walkLine } from './poly.ts'
+import { areaOf, inShape, pieces, simplify, walkLine, type Shape } from './poly.ts'
 import { isMain, WIDTH, widthOf } from './roads.ts'
 import { stageOf } from './shore.ts'
 import { spotOn } from './spans.ts'
@@ -95,7 +95,11 @@ function landOf({ site: { grid: g, height } }: Plan): OwnMap['given']['land'] {
 
 /** Walls as straight pieces between towers, corners and gates. */
 function circuitsOf(p: Plan): WallCircuit[] {
-  const real = gatesOf(p), calls = gateCalls(real, p.brief), town = p.stages.at(-1) ?? [], used = new Set<Pt>(), city: WallCircuit = { role: 'city', width: WALL, spans: [], towers: [], gates: [], waters: [] }
+  const real = gatesOf(p), calls = gateCalls(real, p.brief), { old } = p, core = p.stages.at(-2) ?? []
+  return [...circuit({ ...p, home: p.stages.at(-1) ?? [] }, o => calls.get(real.indexOf(o))?.name), ...(old ? circuit({ walls: old.lines.map(line => ({ line })), gates: old.gates, towers: old.towers, waters: [], home: core }).map(c => ({ ...c, inner: true as const })) : [])]
+}
+function circuit(p: { walls: readonly { line: Pt[] }[]; gates: Plan['gates']; towers: readonly Pt[]; waters: Plan['waters']; /** The land behind the wall. */ home: Shape }, nameOf: (g: Plan['gates'][number]) => string | undefined = () => undefined): WallCircuit[] {
+  const town = p.home, used = new Set<Pt>(), city: WallCircuit = { role: 'city', width: WALL, spans: [], towers: [], gates: [], waters: [] }
   for (const { line } of p.walls) {
     const closed = line.length > 3 && dist(line[0]!, line.at(-1)!) < 0.5
     let pts: Pt[] = [...line]
@@ -110,8 +114,8 @@ function circuitsOf(p: Plan): WallCircuit[] {
       const a = run.point(Math.max(0, s - PASSAGE)), b = run.point(Math.min(run.length, s + PASSAGE)), along = unit(sub(b, a)), across: Pt = [along[1], -along[0]], out = inShape(add(o.at, scale(across, 7)), town) ? scale(across, -1) : across
       // A road that meets the wall aslant still goes straight through the gate.
       const dir = Math.abs(o.out[0] * along[0] + o.out[1] * along[1]) > FLAT ? out : o.out
-      const mine = calls.get(real.indexOf(o))
-      city.gates.push({ pos: o.at, dir, jambs: [a, b], roadWidth: ROAD, ...(mine ? { name: mine.name } : {}) })
+      const name = nameOf(o)
+      city.gates.push({ pos: o.at, dir, jambs: [a, b], roadWidth: ROAD, ...(name ? { name } : {}) })
     }
     const stops: { s: number; tower: boolean }[] = [...run.at.map(s => ({ s, tower: false })), ...p.towers.map(t => run.near(t)).filter(o => o.d < 0.6).map(o => ({ s: o.s, tower: true }))].filter(o => !inside(o.s, o.tower ? 13 : PASSAGE + 1.5)), nodes: typeof stops = []
     // A tower stands on the corner itself.

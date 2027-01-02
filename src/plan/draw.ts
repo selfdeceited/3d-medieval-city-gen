@@ -248,6 +248,7 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
     path(rings(a.beds), 'fill="#8f9f5c"')
     path(rings([a.church, ...a.ranges, a.gate, a.barn, ...(a.infirmary ? [a.infirmary] : [])]), 'fill="#5a4a63" stroke="#26222b" stroke-width="1"')
   } else path(move(h.ring, true), `fill="#5a4a63" stroke="#26222b" stroke-width="${f(thick * 0.25)}" class="hall"`)
+  for (const l of p.old?.lines ?? []) path(move(l), `fill="none" stroke="#5c5346" stroke-width="${f(thick * 0.75)}" stroke-linejoin="round" class="old-wall"`)
   for (const w of p.walls) path(move(w.line), `fill="none" stroke="#33302b" stroke-width="${f(thick)}" stroke-linejoin="round"`)
   for (const w of p.waters) if (!w.arches) path(move([w.a, w.b]), `fill="none" stroke="#33302b" stroke-width="${f(thick * 0.45)}" stroke-dasharray="${f(thick * 0.9)} ${f(thick * 0.7)}"`)
   for (const c of p.castles) drawCastle(c, path, thick)
@@ -260,6 +261,8 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
   }
   const dot = (q: Pt, r: number, c: string) => out.push(`<circle cx="${f(q[0])}" cy="${f(-q[1])}" r="${f(r)}" fill="${c}"/>`)
   for (const t of p.towers) dot(t, thick * 0.95, '#33302b')
+  for (const o of p.old?.gates ?? []) { const n: Pt = [-o.out[1], o.out[0]]; for (const s of [-1, 1]) dot(add(o.at, scale(n, s * (WIDTH.trade / 2 + thick * 0.4))), thick * 0.9, '#8c2f22') }
+  for (const t of p.old?.towers ?? []) dot(t, thick * 0.72, '#5c5346')
   for (const o of gatesOf(p)) { const n: Pt = [-o.out[1], o.out[0]]; for (const s of [-1, 1]) dot(add(o.at, scale(n, s * (WIDTH.trade / 2 + thick * 0.6))), thick * 1.25, '#8c2f22') }
   for (const n of p.nuclei.slice(1)) out.push(n.kind === 'springs' ? `<g fill="none" stroke="#2f6f86" stroke-width="${f(thick * 0.5)}">${[-1, 0, 1].map(k => `<path d="M${f(n.at[0] + k * thick * 1.5)} ${f(-n.at[1] + thick * 1.6)}q${f(-thick)} ${f(-thick)} 0 ${f(-thick * 1.6)}t0 ${f(-thick * 1.6)}"/>`).join('')}</g>` : `<circle cx="${f(n.at[0])}" cy="${f(-n.at[1])}" r="${f(thick * 1.5)}" fill="#fffaf0" stroke="#7c6547" stroke-width="${f(thick * 0.5)}"/>`)
   if (labels) {

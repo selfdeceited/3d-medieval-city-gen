@@ -740,3 +740,14 @@ A town that lacks land between rivers and the sea SHALL go on over the river, up
 #### Scenario: Cape between two rivers
 - **WHEN** the market lies between two arms of a river at the sea, with too little land for the population
 - **THEN** a part of the town stands on another bank
+
+### Requirement: Wall of the old town
+A walled town of two or three eras SHALL offer what became of the wall before its last growth: pulled down, parts left or standing; without a choice it is pulled down. The wall SHALL run between the old quarters and the new ones with a street along its foot. Every main road SHALL pass it through a gate or a gap. It MUST NOT cross water, squares, great buildings or the outer wall, and no house SHALL stand in it.
+
+#### Scenario: A standing wall
+- **WHEN** a walled town of two eras is built with the old wall standing
+- **THEN** a wall with gates on the main roads parts the old town from the new one
+
+#### Scenario: No choice
+- **WHEN** the brief says nothing about the old wall
+- **THEN** the plan is the same as before, with a street in its place

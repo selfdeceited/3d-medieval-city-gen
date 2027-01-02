@@ -47,29 +47,37 @@ function finely(line: readonly Pt[], at: Pt, far: number): Pt[] {
 
 /** Where a road meets the wall at a flat angle it turns before the gate, goes straight through and comes back to its way. The streets that join it there turn as well. */
 export function straighten(site: Site, town: Town, roads: readonly Road[], keepOff: Shape): void {
-  const now = town.stages.at(-1) ?? [], still = [[town.market], ...town.squares.map(r => [r]), ...town.halls.map(h => [h.ring]), ...(town.castle ? [[town.castle]] : []), keepOff].filter(s => s.length)
-  for (const gate of town.gates) {
-    const out = square(town, now, gate)
+  const still = [[town.market], ...town.squares.map(r => [r]), ...town.halls.map(h => [h.ring]), ...(town.castle ? [[town.castle]] : []), keepOff].filter(s => s.length)
+  town.rings = turnRoads(site, { gates: town.gates, walls: town.walls.map(w => w.line), home: town.stages.at(-1) ?? [], still }, roads, town.rings)
+}
+
+/** The same for the gates of any walls. `home` is the land behind them, `others` are gates that stay as they are; other lines near by turn along. */
+export function turnRoads(site: Site, { gates, walls, home, still, others = [] }: { gates: readonly Gate[]; walls: readonly (readonly Pt[])[]; home: Shape; still: readonly Shape[]; others?: readonly Gate[] }, roads: readonly Road[], lines: readonly Pt[][] = []): Pt[][] {
+  const all = [...gates, ...others]
+  let along = [...lines]
+  for (const gate of gates) {
+    const out = square(walls, home, gate)
     if (!out) continue
     const angle = Math.atan2(gate.out[0] * out[1] - gate.out[1] * out[0], dot(gate.out, out))
     for (const far of TURNS) {
-      if (still.some(s => edgeDistance(gate.at, s) < far) || town.gates.some(o => o !== gate && dist(o.at, gate.at) < far + STRAIGHT)) continue
+      if (still.some(s => edgeDistance(gate.at, s) < far) || all.some(o => o !== gate && dist(o.at, gate.at) < far + STRAIGHT)) continue
       const near = roads.filter(r => lineDistance(gate.at, r.line) < far)
       const turned = near.map(r => finely(r.line, gate.at, far).map(p => swirl(gate.at, angle, far, p)))
       // Neither into the water nor through the wall at another place.
-      const holds = (r: Road, line: Pt[]) => !walkLine(line, 3).some(p => dist(p, gate.at) < far && shoreGap(site, p) < widthOf(r) / 2 + 1) && town.walls.every(w => crossings(line, w.line).length <= crossings(r.line, w.line).length)
+      const holds = (r: Road, line: Pt[]) => !walkLine(line, 3).some(p => dist(p, gate.at) < far && shoreGap(site, p) < widthOf(r) / 2 + 1) && walls.every(w => crossings(line, w).length <= crossings(r.line, w).length)
       if (!near.every((r, i) => holds(r, turned[i]!))) continue
       near.forEach((r, i) => { r.line = turned[i]! })
-      town.rings = town.rings.map(l => (lineDistance(gate.at, l) < far ? finely(l, gate.at, far).map(p => swirl(gate.at, angle, far, p)) : l))
+      along = along.map(l => (lineDistance(gate.at, l) < far ? finely(l, gate.at, far).map(p => swirl(gate.at, angle, far, p)) : l))
       gate.out = out
       break
     }
   }
+  return along
 }
 
 /** The way straight out of the wall at a gate, if its road is too flat to it; null if the road goes through well enough. */
-function square(town: Town, now: Shape, gate: Gate): Pt | null {
-  for (const { line } of town.walls) {
+function square(walls: readonly (readonly Pt[])[], now: Shape, gate: Gate): Pt | null {
+  for (const line of walls) {
     if (lengthOf(line) < 2 * PASSAGE) continue
     const run = new Run(line), { s, d } = run.near(gate.at)
     if (d >= 1.5) continue

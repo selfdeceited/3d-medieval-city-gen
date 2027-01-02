@@ -12,6 +12,7 @@ import { areaOf, band, common, crossings, cut, edgeDistance, grow, inShape, join
 import { isMain, type Road } from './roads.ts'
 import { wholeIsles } from './canals.ts'
 import { drawnTown } from './outline.ts'
+import type { OldWall } from './oldWall.ts'
 import { absorb, inTown, type Hall, type Plazas } from './plazas.ts'
 import { isMinor, SETBACK, shoreGap, type Site } from './site.ts'
 import { overRivers, type WaterGate } from './watergate.ts'
@@ -40,6 +41,8 @@ export interface Town {
   suburbs: Suburb[]
   /** Number of the nucleus each cell of the map belongs to. */
   owner: Uint8Array
+  /** Of the stage before, if the brief leaves it standing. */
+  old?: OldWall | null
 }
 
 /** The town spreads from its nuclei as far as people walk: faster along roads, slower uphill. */

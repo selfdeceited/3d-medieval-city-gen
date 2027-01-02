@@ -1,7 +1,7 @@
 import { count, tr } from '../../core/lang.ts'
 import { useState, type ReactNode } from 'react'
 import { armsFor, armsInWords, CHARGES, DIVISIONS, TINCTURES, type Arms } from '../../core/arms.ts'
-import { CORES, COURTS, FABRIC, landOf, MOATS, OUTSKIRTS, peopleFor, RELIEFS, RIVERS, ROOMY, SEAS, SITES, SPANS, TURRETED, WALLS, type Brief, type Land, type Moats, type Outskirts, type Pinned, type Side, type Turreted } from '../../plan/brief.ts'
+import { CORES, COURTS, FABRIC, INNER, landOf, MOATS, OUTSKIRTS, peopleFor, RELIEFS, RIVERS, ROOMY, SEAS, SITES, SPANS, TURRETED, WALLS, type Brief, type Inner, type Land, type Moats, type Outskirts, type Pinned, type Side, type Turreted } from '../../plan/brief.ts'
 import { TOWNS } from '../../plan/towns.ts'
 import { SITE } from '../home.ts'
 import { Button, Icon, Note, Rose, Segments, Select, Slider, Tick, type Segment } from '../ui/controls.tsx'
@@ -93,6 +93,7 @@ export function townPages(brief: Brief, invent: (wish: string) => void): Page[] 
     { id: 'keep', name: tr('Fortress'), icon: 'keep', fields: <>
       <Segments label={tr('Walls')} id="walls" items={RINGS} value={brief.walls} onPick={v => change({ walls: v as Brief['walls'] })} />
       {brief.walls !== 'none' && <Select label={tr('Towers on the walls')} id="towers" items={TURRETED} value={brief.towers ?? 'usual'} onPick={v => replace({ ...without(brief, 'towers'), ...(v === 'usual' ? {} : { towers: v as Turreted }) })} />}
+      {brief.walls !== 'none' && brief.epochs > 1 && <Select label={tr('Wall of the old town')} id="inner" items={INNER} value={brief.inner ?? 'none'} onPick={v => replace({ ...without(brief, 'inner'), ...(v === 'none' ? {} : { inner: v as Inner }) })} />}
       <Select label={tr('Moats')} id="moats" items={[...bySize, ...MOATS]} value={brief.moats ?? usual} onPick={v => replace({ ...without(brief, 'moats'), ...(v ? { moats: v as Moats } : {}) })} />
       <Select label={tr('Outside the gates')} id="outskirts" items={[...bySize, ...OUTSKIRTS]} value={brief.outskirts ?? usual} onPick={v => replace({ ...without(brief, 'outskirts'), ...(v ? { outskirts: v as Outskirts } : {}) })} />
       <Tick label={tr('Castle')} value={brief.castle} onPick={castle => (castle ? change({ castle }) : replace({ ...without(brief, 'castles'), castle }))} />
@@ -123,6 +124,7 @@ export function openPages(b: Brief, invent: (wish: string) => void): Page[] {
     { id: 'keep', name: tr('Fortress'), icon: 'keep', fields: <>
       <Segments label={tr('Walls')} id="walls" items={RINGS} value={b.walls} onPick={v => alterTown({ walls: v as Brief['walls'] })} />
       {b.walls !== 'none' && <Select label={tr('Towers on the walls')} id="towers" items={TURRETED} value={b.towers ?? 'usual'} onPick={v => alterTown({ towers: v as Turreted })} />}
+      {b.walls !== 'none' && b.epochs > 1 && <Select label={tr('Wall of the old town')} id="inner" items={INNER} value={b.inner ?? 'none'} onPick={v => alterTown({ inner: v as Inner })} />}
       <Select label={tr('Moats')} id="moats" items={MOATS} value={b.moats ?? 'none'} onPick={v => alterTown({ moats: v as Moats })} />
       <Select label={tr('Outside the gates')} id="outskirts" items={OUTSKIRTS} value={b.outskirts ?? 'none'} onPick={v => alterTown({ outskirts: v as Outskirts })} />
     </> },

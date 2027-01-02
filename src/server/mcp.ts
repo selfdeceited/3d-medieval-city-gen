@@ -52,7 +52,7 @@ const text = (t: string): CallToolResult => ({ content: [{ type: 'text', text: t
 const image = (data: string, mimeType = 'image/jpeg') => ({ type: 'image' as const, data, mimeType })
 
 function facts({ facts: f }: Report): string {
-  return `${n(f.population)} people, ${n(f.hectares, 1)} ha, ${n(f.houses)} houses, ${f.districts} districts, ${f.wall ? `wall ${n(f.wall / 1000, 1)} km, gates ${f.gates}` : 'no walls'}, ${n(f.built * 100)}% of block land under houses${f.moat ? `, moats ${n(f.moat / 1000, 1)} km` : ''}${f.causeway ? `, causeways through the marsh ${n(f.causeway / 1000, 1)} km` : ''}${f.jetties !== undefined ? `, jetties ${f.jetties}` : ''}`
+  return `${n(f.population)} people, ${n(f.hectares, 1)} ha, ${n(f.houses)} houses, ${f.districts} districts, ${f.wall ? `wall ${n(f.wall / 1000, 1)} km, gates ${f.gates}` : 'no walls'}, ${n(f.built * 100)}% of block land under houses${f.old ? `, wall of the old town ${n(f.old / 1000, 1)} km` : ''}${f.moat ? `, moats ${n(f.moat / 1000, 1)} km` : ''}${f.causeway ? `, causeways through the marsh ${n(f.causeway / 1000, 1)} km` : ''}${f.jetties !== undefined ? `, jetties ${f.jetties}` : ''}`
 }
 const issues = (r: Report): string => (r.issues.length ? `Not met: ${r.issues.map(i => i.text).join(' ')}` : 'All conditions are met.')
 const links = (base: string, id: string) => `Plan: ${base}/plan.html?town=${id}\n3D: ${base}/#town=${id}`

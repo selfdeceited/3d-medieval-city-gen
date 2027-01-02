@@ -214,6 +214,8 @@ Cogs, carracks and galleys stand at the jetties, the quay and in the roadstead. 
 
 **Moats, barracks and arsenal.** Moats by the walls and around the castle are dug into the ground: with water and dams on level ground, dry on a slope, with drawbridges at the gates. Barracks stand around a parade ground, and there are cannons in front of the arsenal. A new city gets them by itself according to its size; on the plans page moats can be chosen or removed.
 
+**Wall of the old town.** A walled city of two or three eras had a wall before it grew. “Wall of the old town” in “Fortress” on the plans page says what became of it: pulled down, with a street in its place, parts left, or standing. It then runs between the old quarters and the new ones up to the river, the castle or the wall of today, with gates on the main roads and a street along its foot.
+
 **Towers and churches.** “Towers on the walls” in “Fortress” on the plans page sets how many towers the city wall gets: only at the gates, few, as usual or many. Banks of a river keep theirs. Without the tick “Churches” in “Buildings” the city has no cathedral, no parish churches and no monastery of its own accord; houses take their place. What you put on the plan by hand stays. The tick is in the “New city” window too.
 
 **Trade and mills.** A covered market with stalls, guild halls by the square, a customs house with scales, a granary and water mills on rivers. A new city gets them by itself according to its size; on the plans page they are in the “Trade” group.

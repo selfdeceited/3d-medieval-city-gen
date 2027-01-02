@@ -207,6 +207,8 @@ export interface WaterGate {
 
 export interface WallCircuit {
   role: 'city' | 'citadel'
+  /** The former wall between the old town and the new one. */
+  inner?: true
   width: number
   /** Straight wall pieces that must be built. Shoreline, gates and river gaps are already cut out. */
   spans: (readonly [Pt, Pt])[]

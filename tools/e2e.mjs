@@ -852,6 +852,10 @@ await Promise.all([
     check('and on the sheet', await cards() === 6 && await page.locator('.variant .issue').count() === 6)
     await page.goto(`${base}plan.html?site=moon`); await ready()
     check('a wrong address is explained', (await page.textContent('#fault')).includes('moon') && await cards() === 6)
+    await page.goto(`${base}plan.html?site=plain&population=8000&epochs=2&walls=full&from=3&seed=3`); await ready(); await openField(page, '#inner')
+    const streets = await page.locator('#one .old-wall').count(); await changed(() => page.selectOption('#inner', 'whole'))
+    check('an open city gets the wall of its old town', !streets && await page.locator('#one .old-wall').count() > 0 && (await page.textContent('#one')).includes('Wall of the old town'), `${await page.locator('#one .old-wall').count()}`)
+    await page.screenshot({ path: `${out}/old-wall.png` })
   }),
   scenario('drafts', async ({ page }) => {
     const ready = () => page.waitForSelector('body[data-ready=yes]', { timeout: 40000 }), url = () => page.url(), changed = async action => { const old = url(); await action(); await page.waitForFunction(o => location.href !== o && document.body?.dataset.ready === 'yes', old, { timeout: 40000 }) }

@@ -20,6 +20,7 @@ import { areaOf, band, common, cut, grow, join, lengthOf, pieces, type Shape } f
 import { findBridges, layRoads, widthOf, type Bridge, type Ferry, type Road } from './roads.ts'
 import { clearOf, layBanks, layChain, layWorks, pickBanks, roomsOf, type Chain, type Dig, type Dock, type Fort, type Mill } from './port.ts'
 import { layCamps, layInns, wantsOutskirts, type Camp, type Inn } from './outskirts.ts'
+import { finishOldWall, layOldWall, type OldWall } from './oldWall.ts'
 import { layMole, layWharves, type Mole, type Pier } from './shore.ts'
 import { pickLeper, pickMilitary, pickTrade, Seats } from './seats.ts'
 import { facing, layVillages, ownSuburbs, pickVillages, type Suburb, type Village } from './villages.ts'
@@ -83,6 +84,8 @@ export interface Plan {
   walls: Wall[]
   towers: Pt[]
   gates: Gate[]
+  /** The wall of the stage before, between the old quarters and the new ones. */
+  old: OldWall | null
   /** Where the walls meet the rivers. */
   waters: WaterGate[]
   rings: Pt[][]
@@ -91,7 +94,7 @@ export interface Plan {
   suburbs: Suburb[]
   villages: Village[]
   issues: Issue[]
-  facts: { population: number; hectares: number; wall: number; gates: number; districts: number; /** Metres of road over marshes. */ causeway?: number; /** Of ditches. */ moat?: number; /** Landing stages of all harbours and drawn shores. */ jetties?: number }
+  facts: { population: number; hectares: number; wall: number; gates: number; districts: number; /** Metres of road over marshes. */ causeway?: number; /** Of the old wall. */ old?: number; /** Of ditches. */ moat?: number; /** Landing stages of all harbours and drawn shores. */ jetties?: number }
 }
 
 export function buildPlan({ works: equipped = false, ...brief }: Brief, /** Halls after this many were chosen by the generator, and have their places already. */ mine?: number, /** How often the town was laid anew for them. */ turn = 0): Plan {
@@ -145,7 +148,9 @@ export function buildPlan({ works: equipped = false, ...brief }: Brief, /** Hall
   if (equipped && !brief.villages && !brief.outline) { const chosen = pickVillages(site, brief, roads, edge, homes), sound = chosen.filter(v => layVillages(site, [v], roads, edge, homes, []).length); if (sound.length) brief.villages = sound }
   const villages = brief.villages ? layVillages(site, brief.villages, roads, edge, homes, anchors.issues) : []
   const { greens, ponds } = leaveOpen(wild, brief, town, roads, anchors.issues), open = openLand({ greens, ponds }), around = fosse(moats, town.castle), unbuilt = rooms.length || own.length || around.length || kept.length || site.rough.length ? join(open, rooms, own, around, kept, site.rough) : open
-  const districts = makeDistricts(site, town, roads, anchors, brief, unbuilt, villages)
+  town.old = layOldWall(site, brief, town, roads, join(unbuilt, shut, dug))
+  const old = town.old, districts = makeDistricts(site, town, roads, anchors, brief, unbuilt, villages)
+  if (old) finishOldWall(old, town, roads, town.stages.at(-2)!)
   const now = town.stages.at(-1) ?? [], land = cut(now, unbuilt.length ? join(site.banks, unbuilt) : site.banks)
   const harbours: Harbour[] = []
   for (const h of anchors.harbours) {
@@ -161,7 +166,7 @@ export function buildPlan({ works: equipped = false, ...brief }: Brief, /** Hall
   const moles = (brief.moles ?? []).flatMap(o => { const m = layMole(site, o); if (!m) anchors.issues.push({ what: 'mole', reason: tr('this line runs over land or is shorter than 15 m.'), hard: true }); return m ? [m] : [] })
   const wharves = layWharves(site, brief, { piers: harbours.flatMap(h => h.piers), ferries, bridges, moles })
   if (wharves.some(w => !w.length)) anchors.issues.push({ what: 'wharf', reason: tr('there is no shore near the line where they would fit.'), hard: true })
-  const drawn = equipped && !brief.embankments && brief.population >= WORKS.embankment ? pickBanks(site, harbours, now) : [], lines = (brief.embankments ?? (drawn.length > 0 || undefined) ?? brief.chains) && [...walls.map(w => ({ line: w.line, room: 7 })), ...works.forts.map(f => ({ line: [f.at, f.at], room: f.radius + 3 })), ...moles.map(m => ({ line: m.line, room: m.width / 2 + 2 }))]
+  const drawn = equipped && !brief.embankments && brief.population >= WORKS.embankment ? pickBanks(site, harbours, now) : [], lines = (brief.embankments ?? (drawn.length > 0 || undefined) ?? brief.chains) && [...walls.map(w => ({ line: w.line, room: 7 })), ...(old?.lines ?? []).map(line => ({ line, room: 7 })), ...works.forts.map(f => ({ line: [f.at, f.at], room: f.radius + 3 })), ...moles.map(m => ({ line: m.line, room: m.width / 2 + 2 }))]
   // Of the lines it chose only those stay where a wall can stand.
   const fit = lines ? drawn.filter(l => layBanks(site, { ...brief, embankments: [l] }, lines, works.docks)[0]!.length) : []
   if (fit.length) brief.embankments = fit
@@ -170,8 +175,8 @@ export function buildPlan({ works: equipped = false, ...brief }: Brief, /** Hall
   const chains = (brief.chains ?? []).flatMap(l => { const c = layChain(site, l, moles, works.forts); if (!c) anchors.issues.push({ what: 'chain', reason: tr('there is no open water of 20 to 420 m between these points.'), hard: true }); return c ? [c] : [] })
   const plan: Plan = {
     banks, chains, docks: works.docks, mills: works.mills, quarries: works.quarries, forts: works.forts, moats, draws, inns, camps, equipped,
-    brief, site, anchors, axis, roads, bridges, ferries, wharves, moles, quays: quaysOf(site, now, works.mills), nuclei: anchors.nuclei, market, squares, halls, greens, ponds, marsh, castle, castles, castleGate: keep?.gate ?? null, harbours, stages, walls, towers, gates, waters, rings, districts, suburbs: town.suburbs, villages, issues: anchors.issues,
-    facts: { population: brief.population, hectares: (areaOf(land) + town.suburbs.reduce((s, o) => s + areaOf(o.shape), 0)) / 1e4, wall: walls.reduce((s, w) => s + lengthOf(w.line), 0), gates: gates.length, districts: districts.length, ...(marsh.dykes.length ? { causeway: marsh.dykes.reduce((s, d) => s + lengthOf(d.line), 0) } : {}), ...(moats.length ? { moat: moats.reduce((s, m) => s + lengthOf(m.line), 0) } : {}), ...(wharves.length ? { jetties: wharves.flat().length + harbours.reduce((s, h) => s + h.piers.length, 0) } : {}) },
+    brief, site, anchors, axis, roads, bridges, ferries, wharves, moles, quays: quaysOf(site, now, works.mills), nuclei: anchors.nuclei, market, squares, halls, greens, ponds, marsh, castle, castles, castleGate: keep?.gate ?? null, harbours, stages, walls, towers, gates, old, waters, rings, districts, suburbs: town.suburbs, villages, issues: anchors.issues,
+    facts: { population: brief.population, hectares: (areaOf(land) + town.suburbs.reduce((s, o) => s + areaOf(o.shape), 0)) / 1e4, wall: walls.reduce((s, w) => s + lengthOf(w.line), 0), gates: gates.length, districts: districts.length, ...(old ? { old: old.lines.reduce((s, l) => s + lengthOf(l), 0) } : {}), ...(marsh.dykes.length ? { causeway: marsh.dykes.reduce((s, d) => s + lengthOf(d.line), 0) } : {}), ...(moats.length ? { moat: moats.reduce((s, m) => s + lengthOf(m.line), 0) } : {}), ...(wharves.length ? { jetties: wharves.flat().length + harbours.reduce((s, h) => s + h.piers.length, 0) } : {}) },
   }
   nameQuarters(plan)
   return plan

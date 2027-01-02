@@ -19,7 +19,7 @@ export interface WallShape { thickness: number; height: number; towerRadius: num
 
 /** `o` is the style of this very circuit, see `styleOf`. */
 export function wallShape(city: City, circuit: WallCircuit, o: StyleOptions): WallShape {
-  const strong = circuit.role === 'citadel', height = o.walls.height * (strong ? 1.25 : 1)
+  const strong = circuit.role === 'citadel', height = o.walls.height * (strong ? 1.25 : circuit.inner ? 0.88 : 1)
   return {
     thickness: circuit.width * (strong ? 0.56 : 0.46) * o.walls.thickness, height,
     towerRadius: towerSize(city, circuit),
