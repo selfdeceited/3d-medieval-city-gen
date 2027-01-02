@@ -266,6 +266,10 @@ Main roads, streets, the square and country tracks are set separately: cobbles, 
 
 Click a bridge to give it a kind of its own. Shops need a bridge at least 18 metres long and 4.5 wide; a smaller one stays plain.
 
+### A single tree
+
+Click a tree or a bush and press “Remove” in its card, or the Delete key. Nothing else in the city moves. To bring it back, click the place where it stood; the card there can also bring back all removed trees at once. The city file remembers them, and they stay away in walks, pictures and exports. For fewer trees everywhere use “Nature”.
+
 ### Weather, wind and water
 
 - **Weather and wind:** clear, cloudy, rain, thunderstorm, fog or snow. Rain wets roofs and paving, snow settles on top, and broad-leaved trees, bushes, orchards and vineyards stand bare until it is gone. Wind sways trees, flags and laundry, and drives clouds and smoke.

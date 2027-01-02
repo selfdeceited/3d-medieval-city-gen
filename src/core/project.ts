@@ -6,6 +6,7 @@ import { BRIDGE_WISHES, TEMPLE_STYLES, CHOICES, defaultOptions, LIMITS, type Cas
 import { CityFormatError } from './parse.ts'
 import type { BridgeKind } from './bridges.ts'
 import { HALL_FORMS } from './halls.ts'
+import { felling, MOST_FELLED } from './felling.ts'
 import type { SquareEdit, WayEdit } from './paving.ts'
 import { cleanModels, type Model } from './models.ts'
 import { isPlace, isUsualThing, modelOf, MOST_THINGS, type Thing, type ThingKind } from './things.ts'
@@ -174,6 +175,7 @@ export function cleanEdits(v: unknown): Edits {
   const swaps = isObject(given.swaps) ? Object.fromEntries(Object.entries(given.swaps).filter(([k, id]) => isUsualThing(k) && known(id))) as Edits['swaps'] & object : {}
   const halls = isObject(given.halls) ? Object.fromEntries(Object.entries(given.halls).filter(([k, form]) => /^\d{1,3}$/.test(k) && form !== 'none' && HALL_FORMS.some(([f]) => f === form))) as Edits['halls'] & object : {}
   const bridges = isObject(given.bridges) ? Object.fromEntries(Object.entries(given.bridges).flatMap(([k, v]): [string, BridgeKind][] => { const kind = among(CHOICES.bridge, v); return /^\d{1,4}$/.test(k) && kind ? [[k, kind]] : [] })) : {}
+  const felled = felling([], pointsOf(given.felled, MOST_FELLED), true)
   const squares = clean(given.squares, (e): { [K in keyof SquareEdit]: SquareEdit[K] | undefined } => ({ paving: among(CHOICES.paving, e.paving), colour: colour(e.colour), blend: number(e.blend, 0, 1), roads: typeof e.roads === 'boolean' ? e.roads : undefined })) as Record<string, SquareEdit>
   const ways = isObject(given.ways) ? Object.fromEntries(Object.entries(given.ways).flatMap(([k, e]): [string, WayEdit][] => {
     // One laid by the user has a surface only as long as it is there.
@@ -183,7 +185,7 @@ export function cleanEdits(v: unknown): Edits {
   })) : {}
   return {
     ...(Object.keys(models).length ? { models } : {}), ...(Object.keys(swaps).length ? { swaps } : {}),
-    ...(streets ? { streets } : {}), ...(site ? { site } : {}), ...(Object.keys(halls).length ? { halls } : {}), ...(Object.keys(bridges).length ? { bridges } : {}),
+    ...(streets ? { streets } : {}), ...(site ? { site } : {}), ...(Object.keys(halls).length ? { halls } : {}), ...(Object.keys(bridges).length ? { bridges } : {}), ...(felled.length ? { felled } : {}),
     ...(Object.keys(squares).length ? { squares } : {}), ...(Object.keys(ways).length ? { ways } : {}),
     houses: clean(given.houses, (e): { [K in keyof HouseEdit]: HouseEdit[K] | undefined } => ({
       kind: isKind(e.kind) ? e.kind : undefined, floors: whole(e.floors, 8), walls: among(CHOICES.walls, e.walls), roof: among(CHOICES.roof, e.roof), cover: among(CHOICES.cover, e.cover),

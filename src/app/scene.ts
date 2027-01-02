@@ -8,6 +8,7 @@ import type { GroundGrid } from '../core/ground.ts'
 import type { Reach } from '../core/cuts.ts'
 import type { Quarry } from '../core/quarry.ts'
 import type { Pool } from '../core/land.ts'
+import { keyOf, single, spotOf } from '../core/felling.ts'
 import { lineDistance, pointInRing, type Pt, type Ring } from '../core/geom.ts'
 import { CELL, offsetRing, type Beacon, type MaterialId, type MeshArrays, type MeshPart } from '../core/mesh.ts'
 import type { Edits } from '../core/edits.ts'
@@ -53,6 +54,9 @@ export type Shape = Omit<GroundGrid, 'shore'>
 
 /** The city from right above: the middle of the view on the map, its turn in degrees and pixels of the page on a metre. */
 export interface FlatView { at: Pt; turn: number; scale: number; look?: Look; /** Width and height of the part that will be a picture, in pixels of the page; it lies in the middle. */ page?: readonly [number, number] }
+
+/** What a mesh of plants knows about them: six numbers each, and 1 for those that do not stand there now. */
+interface Grove { data: Float32Array; kind: TreeKind; gone: Uint8Array }
 
 export class CityScene {
   readonly camera = new THREE.PerspectiveCamera(42, 1, 1, 12000)
@@ -114,6 +118,8 @@ export class CityScene {
   /** Nothing is drawn while another view is on the screen. */
   asleep = false
   private flight: { from: THREE.Vector3; to: THREE.Vector3; fromTarget: THREE.Vector3; toTarget: THREE.Vector3; start: number } | null = null
+  /** Places of the trees that the user removed. */
+  private missing: ReadonlySet<string> = new Set()
   private trunkList: { x: number; y: number; r: number }[] = []
   private readonly solids = new WeakMap<THREE.BufferGeometry, Solid>()
   private onFoot = false
@@ -314,7 +320,7 @@ export class CityScene {
     this.root.remove(this.city)
     release(this.city)
     this.city = city
-    this.trunkList = meshes.trees.flatMap(t => (LOW.has(t.kind) ? [] : Array.from({ length: t.data.length / 6 }, (_, i) => ({ x: t.data[i * 6]!, y: t.data[i * 6 + 1]!, r: (t.kind === 'giant' ? 0.08 : 0.05) * t.data[i * 6 + 3]! }))))
+    this.clear(this.things.all)
     this.root.add(city)
     this.lawn()
     await this.leaf(true)
@@ -379,7 +385,7 @@ export class CityScene {
   /** Tells the grass what grows in the shade. */
   private shade(trees: readonly THREE.InstancedMesh[]): void {
     const crowns: number[] = []
-    for (const o of trees) if (!LOW.has(o.userData.kind as TreeKind)) { const d = o.userData.data as Float32Array; for (let i = 0; i < d.length; i += 6) crowns.push(d[i]!, d[i + 1]!, d[i + 3]! * 0.34) }
+    for (const o of trees) if (!LOW.has(o.userData.kind as TreeKind)) { const { data: d, gone } = o.userData as Grove; for (let i = 0; i < d.length; i += 6) if (!gone[i / 6]) crowns.push(d[i]!, d[i + 1]!, d[i + 3]! * 0.34) }
     this.grass.under(crowns)
   }
 
@@ -573,10 +579,50 @@ export class CityScene {
   /** Map point under a screen position with its height, the direction of sight over the map and the thing in front of it; null over the sky. */
   pick(clientX: number, clientY: number): { at: Pt; z: number; sight: Pt; thing: PlacedThing | null } | null {
     this.root.updateMatrixWorld()
-    const box = this.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster()
-    ray.setFromCamera(new THREE.Vector2(((clientX - box.left) / box.width) * 2 - 1, 1 - ((clientY - box.top) / box.height) * 2), this.camera)
+    const ray = this.sight(clientX, clientY)
     const wall = ray.intersectObjects(this.city.children.filter(o => o.userData.solid), true)[0], soil = this.soil(ray.ray), hit = soil && (!wall || soil.distance < wall.distance) ? soil : wall, near = this.things.hit(ray)
     return hit ? { at: [hit.point.x, -hit.point.z], z: hit.point.y, thing: near && near.distance < hit.distance + 0.05 ? near.thing : null, sight: [ray.ray.direction.x, -ray.ray.direction.z] } : null
+  }
+
+  private sight(clientX: number, clientY: number): THREE.Raycaster {
+    const box = this.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster()
+    ray.setFromCamera(new THREE.Vector2(((clientX - box.left) / box.width) * 2 - 1, 1 - ((clientY - box.top) / box.height) * 2), this.camera)
+    return ray
+  }
+
+  /** Place of the tree or large bush under a screen position, if nothing stands before it. */
+  treeUnder(clientX: number, clientY: number): Pt | null {
+    this.root.updateMatrixWorld()
+    const groves = this.groves.filter(o => single(o.userData.kind as TreeKind)), solid = this.city.children.filter(o => o.userData.solid)
+    // Twigs are thin, so a bare tree is also met a little beside them.
+    for (const [dx, dy] of this.plants.winter ? [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4]] as const : [[0, 0]] as const) {
+      const ray = this.sight(clientX + dx, clientY + dy), hit = ray.intersectObjects(groves, false)[0]
+      if (!hit) continue
+      const before = Math.min(ray.intersectObjects(solid, true)[0]?.distance ?? Infinity, this.soil(ray.ray)?.distance ?? Infinity, this.things.hit(ray)?.distance ?? Infinity), d = (hit.object.userData as Grove).data, i = hit.instanceId! * 6
+      if (hit.distance < before) return spotOf(d[i]!, d[i + 1]!)
+    }
+    return null
+  }
+
+  private get groves(): THREE.InstancedMesh[] { return this.city.children.filter(o => o.userData.data) as THREE.InstancedMesh[] }
+  /** Places of all trees and large bushes, the removed ones too. */
+  get woods(): Pt[] { return this.groves.flatMap(o => { const { kind, data: d } = o.userData as Grove; return single(kind) ? Array.from({ length: d.length / 6 }, (_, i) => spotOf(d[i * 6]!, d[i * 6 + 1]!)) : [] }) }
+  /** What grows or grew at a place. */
+  tree(at: Pt): { kind: TreeKind; at: Pt; tall: number; gone: boolean } | null {
+    const key = keyOf(...at)
+    for (const o of this.groves) {
+      const { kind, data: d, gone } = o.userData as Grove
+      if (single(kind)) for (let i = 0; i < d.length; i += 6) if (keyOf(d[i]!, d[i + 1]!) === key) { const g = this.leanModel(kind); g.computeBoundingBox(); return { kind, at: [d[i]!, d[i + 1]!], tall: g.boundingBox!.max.z * d[i + 3]!, gone: gone[i / 6] === 1 } }
+    }
+    return null
+  }
+  /** Trees that the user removed; the others stand. */
+  set felled(list: readonly Pt[] | undefined) {
+    const next = new Set((list ?? []).map(p => keyOf(...p)))
+    if (next.size === this.missing.size && [...next].every(k => this.missing.has(k))) return
+    this.missing = next
+    this.clear(this.things.all)
+    this.dirty = true
   }
 
   /** Map point of the land under a screen position, past everything that stands on it. */
@@ -639,24 +685,28 @@ export class CityScene {
   /** Eye and target, for saving. */
   get viewpoint(): number[] { return [...this.camera.position.toArray(), ...this.controls.target.toArray()].map(v => Math.round(v * 100) / 100) }
 
-  /** Trees give way to buildings that the user put on free land. */
+  /** Trees give way to buildings that the user put on free land, and some were removed by hand. */
   private clear(list: readonly PlacedThing[]): void {
-    const built = list.filter(t => thing(t.kind).model?.sort === 'building').map(outlineOf), m = new THREE.Matrix4(), key = JSON.stringify(built)
-    this.city.traverse(o => {
-      const { data, cleared = '[]' } = o.userData as { data?: Float32Array; cleared?: string }
-      if (!data || cleared === key) return
-      const mesh = o as THREE.InstancedMesh, was = JSON.parse(cleared) as Pt[][]
-      for (let i = 0; i < data.length / 6; i++) {
-        const at: Pt = [data[i * 6]!, data[i * 6 + 1]!], within = (all: readonly (readonly Pt[])[]) => all.some(r => pointInRing(at, r) || lineDistance(at, r, true) < 1.2), gone = within(built)
-        if (gone === within(was)) continue
+    const built = list.filter(t => thing(t.kind).model?.sort === 'building').map(outlineOf), m = new THREE.Matrix4(), { groves } = this
+    let changed = false
+    for (const mesh of groves) {
+      const { data, gone: was } = mesh.userData as Grove
+      for (let i = 0; i < was.length; i++) {
+        const at: Pt = [data[i * 6]!, data[i * 6 + 1]!], gone = (this.missing.size > 0 && this.missing.has(keyOf(...at))) || built.some(r => pointInRing(at, r) || lineDistance(at, r, true) < 1.2)
+        if (gone === (was[i] === 1)) continue
+        was[i] = gone ? 1 : 0
+        changed = true
         mesh.getMatrixAt(i, m)
         // Hidden ones lie far below; their size stays for the way back.
         m.elements[14] = m.elements[14]! + (gone ? -9000 : 9000)
         mesh.setMatrixAt(i, m)
         mesh.instanceMatrix.needsUpdate = true
+        mesh.boundingSphere = null
       }
-      o.userData.cleared = key
-    })
+    }
+    this.trunkList = groves.flatMap(o => { const { kind, data: d, gone } = o.userData as Grove; return LOW.has(kind) ? [] : Array.from(gone, (g, i) => ({ x: d[i * 6]!, y: d[i * 6 + 1]!, r: (kind === 'giant' ? 0.08 : 0.05) * d[i * 6 + 3]!, g })).filter(t => !t.g) })
+    if (!changed) return
+    this.shade(groves)
     this.plants.renew()
   }
 
@@ -669,8 +719,7 @@ export class CityScene {
       mesh.setColorAt(i, leaves(c, tint))
     }
     mesh.castShadow = mesh.receiveShadow = true
-    mesh.userData.data = data
-    mesh.userData.kind = kind
+    Object.assign(mesh.userData, { data, kind, gone: new Uint8Array(n) } satisfies Grove)
     return mesh
   }
 

@@ -94,14 +94,13 @@ export async function cityModel(scene: CityScene, groups: Groups, waterColour: s
   put('mill wheels', wheels)
 
   // Trees and things: a shape once, and a place for each.
-  const trees: GlbNode[] = [], tint = new THREE.Color(), matrix = new THREE.Matrix4()
+  const trees: GlbNode[] = [], tint = new THREE.Color()
   for (const m of s.trees) {
-    const { data, kind } = m.userData as { data: Float32Array; kind: TreeKind }, shapes = new Map<number, number>()
+    const { data, kind, gone } = m.userData as { data: Float32Array; kind: TreeKind; gone: Uint8Array }, shapes = new Map<number, number>()
     for (let i = 0; i < data.length / 6; i++) {
       const [x, y, z, size, turn, shade] = data.subarray(i * 6, i * 6 + 6) as unknown as [number, number, number, number, number, number]
-      // Hidden under a building of the user.
-      m.getMatrixAt(i, matrix)
-      if (matrix.elements[14]! < z - 1000) continue
+      // Removed by the user, or hidden under a building of theirs.
+      if (gone[i]) continue
       const k = Math.min(SHADES - 1, Math.floor(shade * SHADES))
       if (!shapes.has(k)) {
         const material = await book.material(`leaves ${k}`, () => { s.leaves(tint, (k + 0.5) / SHADES); return { name: `leaves ${k + 1}`, roughness: 1, colour: [tint.r, tint.g, tint.b, 1] } })

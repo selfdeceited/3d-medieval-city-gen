@@ -93,7 +93,7 @@ export class Remote {
   scope(): Scope {
     const { engine, scene } = this.host, info = engine.info!
     return {
-      radius: info.radius, houses: info.plots.length, districts: info.districts.length, halls: info.halls, bridges: info.bridges, squares: info.squares, blocked: this.host.blocked, terrain: () => info.land, flights: () => engine.flights, halfRoad: scene.halfRoad, height: (x, y) => scene.ground(x, y),
+      trees: () => scene.woods, radius: info.radius, houses: info.plots.length, districts: info.districts.length, halls: info.halls, bridges: info.bridges, squares: info.squares, blocked: this.host.blocked, terrain: () => info.land, flights: () => engine.flights, halfRoad: scene.halfRoad, height: (x, y) => scene.ground(x, y),
       thingsOf: (p): Thing[] => scene.things.of(p).map(({ kind, x, y, turn, v, up }) => ({ kind, x, y, turn, v, ...(up === undefined ? {} : { up }) })),
     }
   }
@@ -160,6 +160,7 @@ export class Remote {
       ...this.paved(),
       ...(info.bridges.length ? [`Bridges: ${bridgeKinds({ bridges: info.bridges.map(b => ({ ...b, path: b.pts })), centre: info.centre }, engine.options, edits.bridges).map((k, i) => { const b = info.bridges[i]!; return `${i} ${b.name ? `“${b.name}” ` : ''}${b.kind === 'draw' ? 'drawbridge' : `${b.kind === 'foot' ? 'footbridge, ' : ''}${k}`} ${round(b.pts[b.pts.length >> 1]!)}` }).slice(0, 80).join('; ')}`] : []),
       ...(info.halls.length ? [`Great buildings (halls): ${info.halls.map((h, i) => `${i} ${h.name ? `“${h.name}” ` : ''}${edits.halls?.[i] ?? h.form} ${round(centroid(h.ring))}`).join('; ')}`] : []),
+      ...(edits.felled ? [`Trees removed by hand: ${edits.felled.length}, at ${edits.felled.slice(0, 20).map(p => p.join(', ')).join('; ')}${edits.felled.length > 20 ? '…' : ''}`] : []),
       ...(edits.swaps ? [`Replaced things: ${JSON.stringify(edits.swaps)}`] : []),
       `Edited houses: ${JSON.stringify(edits.houses).slice(0, 3000)}`, ...(places.length ? [`Places with changed things: ${places.slice(0, 60).join(', ')}`] : []),
       ...(walls ? this.walls(near) : []), ...(options ? ['Settings (path = value, limits):', ...optionTable(engine.options).map(o => `  ${o.path} = ${JSON.stringify(o.value)}  ${o.allowed}`)] : []),

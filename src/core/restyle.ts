@@ -1,4 +1,5 @@
 import { roomForShops } from './bridges.ts'
+import { felling, keyOf, MOST_FELLED } from './felling.ts'
 import type { SquareEdit, WayEdit } from './paving.ts'
 import { edited, modelUses, type DistrictEdit, type Edits, type HouseEdit } from './edits.ts'
 import { formsFor, titleOf, type HallShape } from './halls.ts'
@@ -24,6 +25,8 @@ export interface Restyle {
   halls?: { hall: number; form: string | null }[]
   /** Single bridges; null gives one back to the city. */
   bridges?: { bridge: number; kind: string | null }[]
+  /** Trees and large bushes: the one nearest to a point, or all around it; restoring without a point gives all of them back. */
+  trees?: ({ do: 'fell'; at: Spot; radius?: number } | { do: 'restore'; at?: Spot; radius?: number })[]
   things?: ThingChange[]
   /** An own model instead of an ordinary thing everywhere; null gives the ordinary one back. */
   swaps?: { kind: string; model: string | null }[]
@@ -78,7 +81,7 @@ export type ThingChange =
   | { do: 'reset'; place: string }
 
 /** What the open city is made of, so that a change cannot name something that is not there. */
-export interface Scope { radius: number; houses: number; squares?: number; districts: number; /** Things that stand at a place now. */ thingsOf: (place: string) => readonly Thing[]; halls?: readonly HallShapeOf[]; /** All bridges with their widths; those over a ditch cannot be changed. */ bridges?: readonly { pts: readonly Spot[]; width: number; kind: string }[]; /** Why a thing cannot stand here, or null. */ blocked: (kind: string, at: readonly [number, number]) => string | null; /** The map as it was opened, with its streets, walls and water. */ terrain?: () => Terrain; /** Height of the land now. */ height?: (x: number, y: number) => number; /** Half the width of a main road as it is drawn. */ halfRoad?: number; /** Stairs that stand now. */ flights?: () => readonly Flight[] }
+export interface Scope { radius: number; houses: number; squares?: number; districts: number; /** Things that stand at a place now. */ thingsOf: (place: string) => readonly Thing[]; halls?: readonly HallShapeOf[]; /** All bridges with their widths; those over a ditch cannot be changed. */ bridges?: readonly { pts: readonly Spot[]; width: number; kind: string }[]; /** Places of all trees, the removed ones too. */ trees?: () => readonly Spot[]; /** Why a thing cannot stand here, or null. */ blocked: (kind: string, at: readonly [number, number]) => string | null; /** The map as it was opened, with its streets, walls and water. */ terrain?: () => Terrain; /** Height of the land now. */ height?: (x: number, y: number) => number; /** Half the width of a main road as it is drawn. */ halfRoad?: number; /** Stairs that stand now. */ flights?: () => readonly Flight[] }
 
 type HallShapeOf = Omit<HallShape, 'seed'>
 export class RestyleError extends Error {}
@@ -199,6 +202,7 @@ function change(now: Look, c: Restyle, city: Scope): Look & { said: string[] } {
     edits = { ...edits, halls: all }
     said.push(`“${name}”: ${one ? one[1].toLowerCase() : `again ${titleOf(h.form).toLowerCase()}`}`)
   }
+  for (const t of c.trees ?? []) edits = fell(edits, t, city, said)
   for (const t of c.things ?? []) {
     const place = ('place' in t ? t.place : undefined) ?? FREE_PLACE
     if (!isPlace(place)) throw new RestyleError(`There is no place of things “${place}”. For house 12 it is h12.`)
@@ -238,10 +242,23 @@ function change(now: Look, c: Restyle, city: Scope): Look & { said: string[] } {
   const uses = modelUses(edits), models = Object.fromEntries(Object.entries(offered).filter(([id]) => uses.has(id) || (now.edits.models && Object.hasOwn(now.edits.models, id))))
   for (const [id, m] of Object.entries(c.models ?? {})) { const was = now.edits.models?.[id]; if (was && JSON.stringify(was) !== JSON.stringify(m)) said.push(`own model “${m.title}” updated everywhere it stands`) }
   if (Object.keys(models).length > MOST_MODELS) throw new RestyleError(`A city can have no more than ${MOST_MODELS} own models.`)
-  const { models: _m, swaps: _s, halls: _h, bridges: _b, ...rest } = edits
-  edits = { ...rest, ...(Object.keys(edits.bridges ?? {}).length ? { bridges: edits.bridges! } : {}), ...(Object.keys(models).length ? { models } : {}), ...(Object.keys(edits.swaps ?? {}).length ? { swaps: edits.swaps! } : {}), ...(Object.keys(edits.halls ?? {}).length ? { halls: edits.halls! } : {}) }
+  const { models: _m, swaps: _s, halls: _h, bridges: _b, felled, ...rest } = edits
+  edits = { ...rest, ...(felled?.length ? { felled } : {}), ...(Object.keys(edits.bridges ?? {}).length ? { bridges: edits.bridges! } : {}), ...(Object.keys(models).length ? { models } : {}), ...(Object.keys(edits.swaps ?? {}).length ? { swaps: edits.swaps! } : {}), ...(Object.keys(edits.halls ?? {}).length ? { halls: edits.halls! } : {}) }
   if (!said.length) throw new RestyleError('It is not said what to change.')
   return { options, edits, said }
+}
+
+/** How far from a named point its tree may stand, metres. */
+const NEAR_TREE = 5
+function fell(edits: Edits, t: NonNullable<Restyle['trees']>[number], city: Scope, said: string[]): Edits {
+  const gone = t.do === 'fell', { at, radius } = t, was = new Set((edits.felled ?? []).map(p => keyOf(...p)))
+  if (!at) { said.push(`trees: all ${was.size} removed ones are back`); return { ...edits, felled: [] } }
+  const far = (p: Spot) => Math.hypot(p[0] - at[0], p[1] - at[1]), near = (city.trees?.() ?? []).filter(p => was.has(keyOf(p[0], p[1])) !== gone && far(p) <= (radius ?? NEAR_TREE)).sort((a, b) => far(a) - far(b)), found = radius === undefined ? near.slice(0, 1) : near
+  if (!found.length) throw new RestyleError(`There is no ${gone ? '' : 'removed '}tree within ${radius ?? NEAR_TREE} m of ${at.join(', ')}.${radius === undefined ? ' Name a closer point or give a radius.' : ''}`)
+  const felled = felling(edits.felled, found.map(p => [p[0], p[1]]), gone)
+  if (felled.length > MOST_FELLED) throw new RestyleError(`No more than ${MOST_FELLED} trees can be removed one by one. For fewer trees everywhere lower the option environment.trees.`)
+  said.push(`trees near ${at.map(v => Math.round(v)).join(', ')}: ${found.length} ${gone ? 'removed' : 'back'}`)
+  return { ...edits, felled }
 }
 
 /** Outlines of the buildings that the user put on free land. */

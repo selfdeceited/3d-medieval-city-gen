@@ -347,6 +347,37 @@ await Promise.all([
     const grey2 = await look()
     check('a road returns to the city', await kept() === null && Math.abs(grey2[0] - grey[0]) < 3, `${grey2.map(Math.round)}`)
   }),
+  scenario('trees', async ({ page }) => {
+    const kept = () => page.evaluate(() => window.engine.edits.felled ?? null)
+    /** Looks down at a lonely tree and tells where its crown is on the screen. */
+    const spot = await page.evaluate(() => {
+      const s = window.scene, all = s.woods, far = ([x, y]) => Math.min(...all.filter(o => o[0] !== x || o[1] !== y).map(o => Math.hypot(o[0] - x, o[1] - y)))
+      const lonely = all.filter(p => far(p) > 9 && s.tree(p).tall > 4 && !window.engine.info.plots.some(h => Math.hypot(h.centre[0] - p[0], h.centre[1] - p[1]) < 30)).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0]
+      const { at: [x, y], tall } = s.tree(lonely), z = s.ground(x, y), t = s.controls.target.clone().set(x, z + tall * 0.6, -y)
+      s.lookFrom(t.clone().add({ x: 0, y: 24, z: 10 }), t, false)
+      window.built = 0
+      return lonely
+    })
+    await page.waitForTimeout(400)
+    const box = await page.evaluate(([x, y]) => { const s = window.scene, r = document.querySelector('canvas').getBoundingClientRect(), t = s.tree([x, y]), v = s.controls.target.clone().set(x, s.ground(x, y) + t.tall * 0.6, -y).project(s.camera), g = s.controls.target.clone().set(x, s.ground(x, y), -y).project(s.camera), on = v => ({ x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height }); return { crown: on(v), foot: on(g) } }, spot)
+    const trunks = () => page.evaluate(() => window.scene.trunkList.length), before = await trunks()
+    await page.mouse.click(box.crown.x, box.crown.y)
+    check('a click on a tree opens its card', await page.locator('#tree-fell').isVisible(), await page.locator('#card h2').innerText())
+    await page.click('#tree-fell')
+    check('the tree is removed and remembered', JSON.stringify(await kept()) === JSON.stringify([spot]), JSON.stringify(await kept()))
+    check('nobody bumps into it any more', await trunks() === before - 1)
+    check('and it is told under the settings', /1 tree/.test(await page.locator('.edit-line').innerText()))
+    await page.click('#close-card')
+    await page.mouse.click(box.foot.x, box.foot.y)
+    check('a click on its empty place offers it again', await page.locator('#tree-back').isVisible())
+    await page.click('#tree-back')
+    check('the tree is back', await kept() === null && await trunks() === before)
+    await page.keyboard.press('Delete')
+    check('the key Delete removes it too', (await kept())?.length === 1)
+    check('all of it without a rebuild', await page.evaluate(() => window.built) === 0)
+    await page.evaluate(async () => { const { engine } = window, o = structuredClone(engine.options); o.environment.relief = 0.7; engine.restyle(o); await engine.idle() })
+    check('it stays away after a rebuild', await page.evaluate(p => window.scene.tree(p)?.gone, spot) === true && await trunks() < before)
+  }),
   scenario('bridges', async ({ page, rebuilt }) => {
     await page.evaluate(async () => { const s = window.scene, b = window.engine.info.bridges.find(b => b.kind === 'road'), m = b.pts[b.pts.length >> 1], t = s.controls.target.clone().set(m[0], 1, -m[1]); s.lookFrom(t.clone().add({ x: 0, y: 30, z: 6 }), t, false); window.built = 0 })
     await page.waitForTimeout(300)

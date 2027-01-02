@@ -90,3 +90,10 @@ The system SHALL list the bridges of the open city with their kinds and SHALL le
 #### Scenario: Shops on one bridge
 - **WHEN** Claude asks for shops on a bridge that has room
 - **THEN** the bridge carries shops in the open city
+
+### Requirement: Trees through MCP
+The system SHALL let MCP remove the tree nearest to a point or all trees within a radius, and bring removed trees back near a point or all together. It SHALL answer with an error when no such tree is there.
+
+#### Scenario: A clearing
+- **WHEN** Claude asks to remove the trees within 10 metres of a point
+- **THEN** all trees there disappear in the open city and the answer says how many

@@ -83,6 +83,7 @@ export class Engine {
     // Roads and light are drawn by the scene, so they change at once.
     this.scene.paved = edits
     this.scene.style(options)
+    if (this.shown === this.sequence) this.scene.felled = edits.felled
     if (this.shape && this.wanted() !== this.asked) this.build()
   }
 
@@ -90,7 +91,7 @@ export class Engine {
   idle(): Promise<void> { return this.busy || this.loading ? new Promise(ok => this.resting.push(ok)) : Promise.resolve() }
   private rest(): void { for (const f of this.resting.splice(0)) f() }
 
-  private wanted(): string { const { squares: _, ways: _w, ...edits } = this.edits; return JSON.stringify([this.sequence, forWorker(this.options), edits]) }
+  private wanted(): string { const { squares: _, ways: _w, felled: _f, ...edits } = this.edits; return JSON.stringify([this.sequence, forWorker(this.options), edits]) }
 
   private build(): void {
     if (this.busy) { this.queued = true; return }
@@ -156,6 +157,7 @@ export class Engine {
           this.onBuilt?.(m.ms)
         } else if (m.type === 'patched') this.scene.replaceHouses(m.cells, m.houses)
         else await this.scene.showMeshes(m.meshes, this.shape, m.heights, m.maps, m.roads, this.options, m.pools, m.reaches, m.quarries)
+        if (m.type === 'built') this.scene.felled = this.edits.felled
         // Things of another city must not stay on these streets.
         if (m.id !== this.shown) this.scene.showThings([])
         this.shown = m.id

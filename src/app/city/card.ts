@@ -6,7 +6,9 @@ import type { Model } from '../../core/models.ts'
 import type { CityInfo } from '../protocol.ts'
 import { squareLooks, wayLook, type SquareEdit, type SquareLook, type WayEdit, type WayPart } from '../../core/paving.ts'
 import { bridgeKinds, type BridgeKind } from '../../core/bridges.ts'
-import { lineDistance } from '../../core/geom.ts'
+import { felling } from '../../core/felling.ts'
+import { lineDistance, type Pt } from '../../core/geom.ts'
+import type { TreeKind } from '../../build/result.ts'
 import { wayOf, type Net } from '../../core/ways.ts'
 import { Store } from '../ui/store.ts'
 import type { ThingList } from './things.ts'
@@ -18,12 +20,16 @@ export interface CardSource {
   edits: () => Edits
   change: (e: Edits) => void
   closed: () => void
+  /** What grows or grew at a place. */
+  tree: (at: Pt) => Growth | null
   /** Half the width of a main road now. */
   halfRoad: () => number
   things: ThingList
   /** Own models that can stand on a plot. */
   models: () => readonly Model[]
 }
+/** A tree of the city as it is now. */
+export interface Growth { kind: TreeKind; at: Pt; /** Metres. */ tall: number; gone: boolean }
 type Level = 'houses' | 'districts'
 interface Shown {
   /** Building, district or things. */
@@ -38,13 +44,15 @@ interface Shown {
   way: string | null
   /** Selected bridge, by its number. */
   bridge: number | null
+  /** Selected tree, by its place. */
+  tree: Pt | null
   /** Grows when the city has changed. */
   turn: number
 }
 
 /** What is selected in the city: a building with its district and its things, another place that has only things, or a big building of the plan. */
 export class Card {
-  readonly state = new Store<Shown>({ tab: 0, id: null, spot: null, hall: null, way: null, bridge: null, turn: 0 })
+  readonly state = new Store<Shown>({ tab: 0, id: null, spot: null, hall: null, way: null, bridge: null, tree: null, turn: 0 })
   readonly source: CardSource
   constructor(source: CardSource) { this.source = source }
   get id(): number | null { return this.state.now.id }
@@ -52,25 +60,27 @@ export class Card {
   get hall(): number | null { return this.state.now.hall }
   get way(): string | null { return this.state.now.way }
   get bridge(): number | null { return this.state.now.bridge }
+  get tree(): Pt | null { return this.state.now.tree }
 
-  open(id: number, things = false): void { this.state.set({ id, spot: `h${id}`, hall: null, way: null, bridge: null, ...(things ? { tab: 2 } : {}) }); this.refresh() }
+  open(id: number, things = false): void { this.state.set({ id, spot: `h${id}`, hall: null, way: null, bridge: null, tree: null, ...(things ? { tab: 2 } : {}) }); this.refresh() }
   /** Card of a place without a building. */
-  openPlace(spot: string): void { this.state.set({ id: null, spot, hall: null, way: null, bridge: null }); this.refresh() }
+  openPlace(spot: string): void { this.state.set({ id: null, spot, hall: null, way: null, bridge: null, tree: null }); this.refresh() }
   openHall(hall: number): void { this.close(); this.state.set({ hall }); this.refresh() }
   openWay(way: string): void { this.close(); this.state.set({ way }); this.refresh() }
   openBridge(bridge: number): void { this.close(); this.state.set({ bridge }); this.refresh() }
+  openTree(tree: Pt): void { this.close(); this.state.set({ tree }); this.refresh() }
   close(): void {
-    if (this.spot === null && this.hall === null && this.way === null && this.bridge === null) return
-    this.state.set({ id: null, spot: null, hall: null, way: null, bridge: null })
+    if (this.spot === null && this.hall === null && this.way === null && this.bridge === null && this.tree === null) return
+    this.state.set({ id: null, spot: null, hall: null, way: null, bridge: null, tree: null })
     this.source.things.leave()
     this.source.closed()
   }
   /** The city, its edits or its settings are other ones. */
   refresh(): void {
-    const { id, spot, hall, way, bridge, turn } = this.state.now, info = this.source.info()
-    if ((hall !== null && !info?.halls[hall]) || (way !== null && !this.road) || (bridge !== null && !info?.bridges[bridge]) || (id !== null && info?.plots[id]?.gone)) { this.close(); return }
+    const { id, spot, hall, way, bridge, tree, turn } = this.state.now, info = this.source.info()
+    if ((hall !== null && !info?.halls[hall]) || (way !== null && !this.road) || (bridge !== null && !info?.bridges[bridge]) || (tree !== null && !this.source.tree(tree)) || (id !== null && info?.plots[id]?.gone)) { this.close(); return }
     if (spot !== null) this.source.things.show(spot)
-    if (spot !== null || hall !== null || way !== null || bridge !== null) this.state.set({ turn: turn + 1 })
+    if (spot !== null || hall !== null || way !== null || bridge !== null || tree !== null) this.state.set({ turn: turn + 1 })
   }
 
   get district(): string { return String(this.id === null ? -1 : this.source.info()?.plots[this.id]?.district ?? -1) }
@@ -128,6 +138,15 @@ export class Card {
   rebridge(kind?: BridgeKind): void {
     const { bridges = {}, ...others } = this.source.edits(), { [this.bridge!]: _, ...rest } = bridges, next = kind ? { ...rest, [this.bridge!]: kind } : rest
     this.source.change(Object.keys(next).length ? { ...others, bridges: next } : others)
+    this.refresh()
+  }
+  /** Removes the selected tree or brings it back. */
+  fell(gone: boolean): void { if (this.tree) this.regrow(felling(this.source.edits().felled, [this.tree], gone)) }
+  /** All removed trees come back. */
+  replant(): void { this.regrow([]) }
+  private regrow(felled: Pt[]): void {
+    const { felled: _, ...others } = this.source.edits()
+    this.source.change(felled.length ? { ...others, felled } : others)
     this.refresh()
   }
   /** Another look of a big building; without one it returns to the plan. */

@@ -934,6 +934,9 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 732. **The flight is a chain of separate moves with a short dark between them**, not one long way: a way between two sights would have to pass through houses or look at nothing.
 733. **Its way is always over what stands below**, looked up from the models themselves, or down a street where nothing hangs over it. Looking for the next move takes a few milliseconds of a frame.
 734. **With reduced motion the camera stands still** at each place for seven seconds and only the views change.
+735. **A removed tree is remembered by its place**, to ten centimetres. Its number changes with the style and with the number of trees, its place does not.
+736. **Removing a tree rebuilds nothing.** The scene hides it, and objects do not move into the free place, so one click changes one thing.
+737. **A click meets the tree's own shape**, not a circle around it, so a house can be picked below a crown. A tree in front of a house now takes the click. Vines, reeds and flower beds cannot be picked.
 
 ## Measurements of the base version
 

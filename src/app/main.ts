@@ -206,7 +206,7 @@ const things = new ThingList({
     if (fly) scene.approach({ ...t, z: foot, place: '' })
   },
 })
-const card = new Card({ info: () => engine.info, facts: () => engine.facts, options: () => engine.options, edits: () => engine.edits, change: changeEdits, things, halfRoad: () => scene.halfRoad, models: () => own.all.filter(m => m.sort === 'building' && !m.floats), closed: () => { stopPlacing(); scene.mark(null); canvas.focus() } })
+const card = new Card({ info: () => engine.info, facts: () => engine.facts, options: () => engine.options, edits: () => engine.edits, change: changeEdits, things, halfRoad: () => scene.halfRoad, tree: at => scene.tree(at), models: () => own.all.filter(m => m.sort === 'building' && !m.floats), closed: () => { stopPlacing(); scene.mark(null); canvas.focus() } })
 
 /** Buildings of a kind, the most central first. */
 function ofKind(kind: Kind): number[] {
@@ -298,6 +298,11 @@ function glowWay(): void { const w = card.road; if (w) scene.mark(stripOf(w.pts,
 /** Bridge under a point of its deck, its arches or the shops on it. */
 const bridgeAt = (p: Pt, sight: Pt): number => [0, 0.8].map(k => (engine.info?.bridges ?? []).findIndex(b => b.kind !== 'draw' && lineDistance([p[0] + sight[0] * k, p[1] + sight[1] * k], b.pts) < b.width / 2 + 0.9)).find(i => i >= 0) ?? -1
 function glowBridge(): void { const b = engine.info?.bridges[card.bridge ?? -1]; if (b) scene.mark(stripOf(b.pts, b.width / 2 + 1)) }
+/** Ring of light around the selected tree. */
+function glowTree(): void { const t = card.tree && scene.tree(card.tree), r = t ? Math.max(0.9, t.tall * 0.3) : 0; if (t) scene.mark(Array.from({ length: 24 }, (_, i): Pt => [t.at[0] + Math.cos((i * Math.PI) / 12) * r, t.at[1] + Math.sin((i * Math.PI) / 12) * r]), 'ground') }
+function openTree(at: Pt): void { card.openTree(at); glowTree(); page.set({ moved: true }) }
+/** Place of a removed tree near a point. */
+const stump = (p: Pt): Pt | null => (engine.edits.felled ?? []).map(t => ({ t, d: Math.hypot(t[0] - p[0], t[1] - p[1]) })).filter(({ t, d }) => d < 1.6 && scene.tree(t)).sort((a, b) => a.d - b.d)[0]?.t ?? null
 /** Big building of the plan under a point, or just behind its wall. */
 const hallAt = (p: Pt, sight: Pt): number => [0, 0.8, 2].map(k => (engine.info?.halls ?? []).findIndex(h => pointInRing([p[0] + sight[0] * k, p[1] + sight[1] * k], h.ring))).find(i => i >= 0) ?? -1
 /** Building under a point on its wall or roof; eaves and signs reach a little past the outline. */
@@ -321,6 +326,8 @@ window.addEventListener('pointerup', e => {
   const hit = scene.pick(e.clientX, e.clientY)
   if (placing) { if (hit) putAt(hit); return }
   hand.stop()
+  const tree = scene.treeUnder(e.clientX, e.clientY)
+  if (tree) { openTree(tree); return }
   if (hit?.thing) { openAt(hit.thing.place, hit.thing); return }
   // A tower may stand close to a house or beside a gate, which has a card.
   const tower = hit && !engine.info?.plots.some(p => !p.gone && pointInRing(hit.at, p.ring)) ? hit.at : null, id = hit && plotAt(hit.at, hit.sight), spot = hit && spotAt(hit.at)
@@ -330,6 +337,8 @@ window.addEventListener('pointerup', e => {
   if (wall) { card.close(); hand.openWall(wall.key, wall.leg); return }
   const empty = id === null && hit ? hand.razedAt(hit.at) : null
   if (empty !== null) { card.close(); hand.emptyAt(empty); return }
+  const root = id === null && hit && hit.z - scene.ground(...hit.at) < 0.7 ? stump(hit.at) : null
+  if (root) { openTree(root); return }
   const hall = id === null && hit ? hallAt(hit.at, hit.sight) : -1
   if (hall >= 0) { card.openHall(hall); scene.mark(engine.info!.halls[hall]!.ring); page.set({ moved: true }); return }
   const bridge = id === null && hit ? bridgeAt(hit.at, hit.sight) : -1
@@ -342,7 +351,7 @@ window.addEventListener('pointerup', e => {
 window.addEventListener('keydown', e => {
   if (!onScreen('scene') || walk.active || photo.active || table.active || document.querySelector('dialog[open]')) return
   if (e.key === 'Escape') { if (placing || hand.active) stopPlacing(); else card.close() }
-  if (e.key === 'Delete' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)) { if (hand.remove()) return; if (things.selected || card.id === null) things.remove(); else if (engine.info?.plots[card.id]?.role === 'house') { const id = card.id; card.close(); hand.razeHouse(id) } }
+  if (e.key === 'Delete' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)) { if (hand.remove()) return; if (card.tree) { if (!scene.tree(card.tree)?.gone) card.fell(true); return } if (things.selected || card.id === null) things.remove(); else if (engine.info?.plots[card.id]?.role === 'house') { const id = card.id; card.close(); hand.razeHouse(id) } }
 })
 window.addEventListener('beforeunload', e => { if (unsaved()) e.preventDefault() })
 
@@ -477,7 +486,7 @@ const remote = new Remote({
 })
 const hand = new Handwork(canvas, {
   scene, info: () => engine.info, edits: () => engine.edits, walls: () => engine.options.walls, fences: () => engine.options.fences, act: c => remote.byHand(c), put: e => { changeEdits(e); card.refresh() }, started: endPoint,
-  rest: () => { if (card.way !== null) glowWay(); else if (card.bridge !== null) glowBridge(); else if (card.hall !== null) scene.mark(engine.info!.halls[card.hall]!.ring); else if (card.spot === null) scene.mark(null); else card.refresh() },
+  rest: () => { if (card.way !== null) glowWay(); else if (card.tree !== null) glowTree(); else if (card.bridge !== null) glowBridge(); else if (card.hall !== null) scene.mark(engine.info!.halls[card.hall]!.ring); else if (card.spot === null) scene.mark(null); else card.refresh() },
 })
 /** What Claude has to know about the page to understand "this house" and "here". */
 async function about(): Promise<string> {
