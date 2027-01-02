@@ -59,7 +59,7 @@ export function controlsOf(part: PartId, now: Shown): Control[] {
 const MAIN: Partial<Record<PartId, ReadonlySet<string>>> = {
   walls: new Set(['buildings.minFloors', 'buildings.maxFloors', 'buildings.stone', 'buildings.brick', 'buildings.wallColours']),
   roofs: new Set(['buildings.roofPitch', 'buildings.roofCover', 'buildings.gables', 'buildings.roofs.flat', 'buildings.roofColours']),
-  facades: new Set(['buildings.openings', 'buildings.timber', 'buildings.timberColour', 'buildings.balconies', 'buildings.chimneys']),
+  facades: new Set(['buildings.openings', 'buildings.timber', 'buildings.timberColour', 'buildings.balconies', 'buildings.chimneys', 'buildings.rooftops']),
   ramparts: new Set(['walls.height', 'walls.towerHeight', 'walls.towerRoof', 'walls.towerPlan', 'walls.stoneColour', 'watch.bridges', 'watch.chains']),
   roads: new Set(['roads.main', 'roads.street', 'roads.square', 'roads.width', 'roads.drawn']),
 }

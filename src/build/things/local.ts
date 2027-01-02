@@ -29,6 +29,8 @@ export const LOCAL: Record<Goods, Swaps> = {
   mountain: swaps('handcart: orecart .6; milestone: cairn .9; shrine: cairn .4; coop: goat .6; weapons: picks .4; produce: cheese .6'),
   china: swaps('lamp: paperlamp .7; table: teatable .6; shrine: lion .9; bales: ricebales .9; ship: junk .85; cog: junk .95; carrack: junk .95; galley: junk .95; board: gong .4; barrel: jar .6; barrels: amphorae .3'),
   balkan: swaps('barrel: jar .35; laundry: rugs .6; table: lowtable .6; handcart: donkey .7; tub: blooms .6; produce: spices .4; milestone: column .3'),
+  // No wheels, no iron and no horses in those lands.
+  maya: swaps('stall: palmstall 1; lamp: firebowl 1; barrel: jar 1; barrels: amphorae 1; kegs: pots 1; cart: baskets 1; wagon: baskets .6, pots .4; handcart: baskets .6, agave .4; wheels: agave 1; plough: agave 1; anvil: metate 1; grindstone: metate 1; block: metate .6; tub: agave .8; pillory: skullrack 1; shrine: stela 1; statue: chacmool .6, stela .4; graves: stela 1; produce: mats .9; weapons: shields .8; horse: turkeys 1; ox: turkeys 1; sheep: turkeys 1; pig: turkeys 1; coop: turkeys .6; boat: canoe 1; ship: canoe 1; cog: canoe 1; carrack: canoe 1; galley: canoe 1; barge: canoe 1'),
   east: swaps('lamp: paperlamp .75; tub: bonsai .8; table: teatable .8; shrine: lion .8; handcart: rickshaw .6; bales: ricebales .9; ship: junk .85; cog: junk .95; carrack: junk .95; galley: junk .95; board: gong .3; barrel: jar .5'),
 }
 export const FABLE: Record<Flavour, Swaps> = {

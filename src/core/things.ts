@@ -3,10 +3,10 @@ import type { Pt } from './geom.ts'
 import { measure, type Model } from './models.ts'
 
 /** `own` holds things made by description; see models.ts. */
-export type ThingGroup = 'harbour' | 'cargo' | 'craft' | 'yard' | 'street' | 'guard' | 'country' | 'south' | 'gothic' | 'north' | 'east' | 'fable'
+export type ThingGroup = 'harbour' | 'cargo' | 'craft' | 'yard' | 'street' | 'guard' | 'country' | 'south' | 'gothic' | 'north' | 'east' | 'maya' | 'fable'
 export const THING_GROUPS: Record<ThingGroup, string> = {
   harbour: tr('Port and shore'), cargo: tr('Goods and carts'), craft: tr('Workshops'), yard: tr('Yards'), street: tr('Streets and square'), guard: tr('Guards'), country: tr('Fields and roads'),
-  south: tr('Desert and islands'), gothic: tr('Port and gothic'), north: tr('Wood, fjord and mountains'), east: tr('China and Japan'), fable: tr('Fairy tale'),
+  south: tr('Desert and islands'), gothic: tr('Port and gothic'), north: tr('Wood, fjord and mountains'), east: tr('China and Japan'), maya: tr('Mesoamerica'), fable: tr('Fairy tale'),
 }
 
 interface Spec {
@@ -63,6 +63,9 @@ export const THINGS = {
   orecart: spec('north', tr('Mine cart with ore'), 0.48, 1.1, 0, { variants: 2 }), cairn: spec('north', tr('Cairn'), 0.3, 0.3), goat: spec('north', tr('Goat'), 0.3, 0.65, 0, { variants: 3 }), picks: spec('north', tr('Picks and shovels'), 0.35, 0.95),
 
   paperlamp: spec('east', tr('Paper lantern'), 0.2, 0.2, 1), bonsai: spec('east', tr('Little tree in a pot'), 0.35, 0.35), teatable: spec('east', tr('Tea table'), 0.9, 0.95), lion: spec('east', tr('Stone lion'), 0.45, 0.45, 1), rickshaw: spec('east', tr('Handcart'), 0.5, 1.15), ricebales: spec('east', tr('Rice bales'), 0.9, 1.1), junk: spec('east', tr('Junk##ship'), 1.4, 4.2, 2, { water: true, variants: 3 }), gong: spec('east', tr('Gong'), 0.3, 0.65),
+
+  stela: spec('maya', tr('Carved stela'), 0.35, 0.5, 1, { variants: 2 }), chacmool: spec('maya', tr('Reclining stone figure'), 0.45, 0.72, 1), skullrack: spec('maya', tr('Skull rack'), 0.4, 1, 1), firebowl: spec('maya', tr('Fire bowl on a post'), 0.2, 0.2, 1), metate: spec('maya', tr('Grinding stone with maize'), 0.38, 0.45),
+  palmstall: spec('maya', tr('Stall under palm leaves'), 1.6, 2, 2, { variants: 3 }), mats: spec('maya', tr('Goods on a mat'), 0.48, 1.2, 0, { flat: true, variants: 3 }), agave: spec('maya', tr('Agave'), 0.35, 0.35, 0, { variants: 2 }), turkeys: spec('maya', tr('Turkeys'), 0.3, 0.6, 0, { variants: 2 }), canoe: spec('maya', tr('Dugout canoe'), 0.55, 2.8, 1, { water: true, variants: 3 }),
 
   elfstatue: spec('fable', tr('Elven statue'), 0.42, 0.42, 1), swanboat: spec('fable', tr('Swan boat'), 0.95, 2.8, 1, { water: true }), leafarch: spec('fable', tr('Leafy arch'), 0.3, 1.2, 1), harp: spec('fable', tr('Harp'), 0.28, 0.6), deer: spec('fable', tr('Deer'), 0.35, 0.9, 0, { variants: 2 }),
   dwarfidol: spec('fable', tr('Stone ancestor'), 0.45, 0.45, 1), runeanvil: spec('fable', tr('Rune anvil'), 0.4, 0.45), alekeg: spec('fable', tr('Ale on a rack'), 0.55, 1.3), boiler: spec('fable', tr('Steam boiler'), 0.68, 0.68, 1), ingots: spec('fable', tr('Ingots'), 0.42, 0.5),

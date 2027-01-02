@@ -44,6 +44,8 @@ export interface Shell {
   cover: RoofCover
   windows: boolean
   chimneys: boolean
+  /** Dormers, turrets and windmills. */
+  rooftops: boolean
   fronts: Fronts
   /** Chimneys of hearths and ovens. */
   clay: Rgb
@@ -126,7 +128,7 @@ export function drawTrade(kind: Kind, s: Shell, brush: Brush, level: Level, r: R
     }
     case 'pottery': {
       const c = innermost(s.top), p = roofHeight(s.roof, c.at), k = Math.min(2, c.r * 0.62)
-      if (k > 0.7) stack(brush, c.at, s.eave + (p?.z ?? 0) - 2.4, s.eave + s.roof.rise + 3, k, [176, 98, 66], glow)
+      if (k > 0.7 && s.chimneys) stack(brush, c.at, s.eave + (p?.z ?? 0) - 2.4, s.eave + s.roof.rise + 3, k, [176, 98, 66], glow)
       if (f && slot && width > 1) {
         counter(slot[0] + 0.1, slot[1] - 0.1, [120, 84, 58], [[190, 104, 66], [214, 150, 96], [84, 112, 116]], null)
       }
@@ -163,12 +165,13 @@ export function drawTrade(kind: Kind, s: Shell, brush: Brush, level: Level, r: R
         gate(brush, f, x(0.3) - w, x(0.3) + w, s.floor, ground, 2.3, [92, 78, 60], null)
       }
       const p = spot(0.35, 0)
-      if (p) turret(brush, p.at, p.dir, 2.1, p.z - 1.6, p.z + 1.1, { wall: [142, 110, 78], body: 'planks', roof: s.roofColour, cover: s.cover, spire: 1.7, top: 'louvre' })
+      if (p && s.rooftops) turret(brush, p.at, p.dir, 2.1, p.z - 1.6, p.z + 1.1, { wall: [142, 110, 78], body: 'planks', roof: s.roofColour, cover: s.cover, spire: 1.7, top: 'louvre' })
       chimney(0.85, 1, 0.95, 1.8)
       sign('barrel', [50, 84, 62])
       break
     }
     case 'mill': {
+      if (!s.rooftops) { sign('loaf', [120, 84, 48]); break }
       const c = innermost(s.top), radius = Math.max(1.5, Math.min(3.6, c.r * 0.8)), crown = s.eave + s.roof.rise
       const top = Math.max(crown + 5.2, s.floor + radius * 3.4), sails = Math.min(7.6, top - s.eave - 0.6)
       windmill(brush, c.at, f?.n ?? [1, 0], radius, s.eave - 1, top, sails, { wall: mix(s.wall, WHITE, 0.45), roof: s.roofColour, cover: s.cover === 'tile' ? 'shingle' : s.cover, turn: r.range(0.2, 1.3) })
@@ -220,7 +223,7 @@ export function drawTrade(kind: Kind, s: Shell, brush: Brush, level: Level, r: R
     case 'hospital': {
       if (f && slot && width > 1.6) arcade(brush, f, slot[0], slot[1], s.floor, 2.4, s.stone, [92, 84, 76])
       const p = spot(0.5, 0)
-      if (p) turret(brush, p.at, p.dir, 2.3, p.z - 1.8, p.z + 1.3, { wall: WHITE, body: 'plaster', roof: GREEN, cover: 'slate', spire: 3, top: 'bell', dome: domed })
+      if (p && s.rooftops) turret(brush, p.at, p.dir, 2.3, p.z - 1.8, p.z + 1.3, { wall: WHITE, body: 'plaster', roof: GREEN, cover: 'slate', spire: 3, top: 'bell', dome: domed })
       const g = s.upper.at(-1)
       if (g && clearance > 1.6) for (const t of g.len > 11 ? [0.25, 0.75] : [0.5]) crossBoard(brush, g, between(g, g.len * t), s.eave - s.storey * 0.5, 0.9)
       sign('cross', GREEN, 1.3)
@@ -228,7 +231,7 @@ export function drawTrade(kind: Kind, s: Shell, brush: Brush, level: Level, r: R
     }
     case 'school': {
       const p = spot(0.3, 0)
-      if (p) turret(brush, p.at, p.dir, 2, p.z - 1.7, p.z + 1.4, { wall: mix(s.wall, WHITE, 0.4), body: 'planks', roof: s.roofColour, cover: s.cover, spire: 2.4, top: 'bell', clock: true, dome: domed })
+      if (p && s.rooftops) turret(brush, p.at, p.dir, 2, p.z - 1.7, p.z + 1.4, { wall: mix(s.wall, WHITE, 0.4), body: 'planks', roof: s.roofColour, cover: s.cover, spire: 2.4, top: 'bell', clock: true, dome: domed })
       if (f && slot && width > 1.6) { const n = Math.max(1, Math.floor(width / 1.9)); for (let i = 0; i < n; i++) tallWindow(brush, f, x((i + 0.5) / n), s.floor + 0.8, s.stone, s.windows) }
       sign('book', [120, 40, 44], 1.25)
       break
@@ -236,7 +239,7 @@ export function drawTrade(kind: Kind, s: Shell, brush: Brush, level: Level, r: R
     case 'townhall': {
       if (f && slot && width > 1.6) arcade(brush, f, slot[0], slot[1], s.floor, 2.5, s.stone, [74, 66, 60])
       const p = spot(0.5, 0), lowest = s.eave + s.roof.rise
-      if (p) {
+      if (p && s.rooftops) {
         const tip = turret(brush, p.at, p.dir, 3.4, p.z - 2.4, lowest + 2.6, { wall: mix(s.stone, WHITE, 0.25), body: 'masonry', roof: s.roofColour, cover: s.cover === 'thatch' || s.cover === 'turf' ? 'shingle' : s.cover, spire: 4.2, top: 'bell', clock: true, dome: domed })
         pennant(brush, p.at, tip, 1.5, r.range(0, 6.28), s.arms)
       }

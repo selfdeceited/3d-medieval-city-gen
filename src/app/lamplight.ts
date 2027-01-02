@@ -4,7 +4,7 @@ import { thing, type PlacedThing, type UsualKind } from '../core/things.ts'
 import { after, hook } from './hook.ts'
 
 /** A flame: height above its foot and strength; 1 is a street lamp. */
-const FLAMES: Partial<Record<UsualKind, readonly [z: number, power: number]>> = { lamp: [3, 1], paperlamp: [2.1, 0.9], brazier: [1.15, 0.75], campfire: [0.55, 0.6], cauldron: [0.35, 0.4], lighthouse: [3.3, 0.7] }
+const FLAMES: Partial<Record<UsualKind, readonly [z: number, power: number]>> = { lamp: [3, 1], paperlamp: [2.1, 0.9], brazier: [1.15, 0.75], firebowl: [1.75, 0.85], campfire: [0.55, 0.6], cauldron: [0.35, 0.4], lighthouse: [3.3, 0.7] }
 /** Metres lit around a lamp, and the height its pool of light is worked out for. */
 const REACH = 15, HANG = 2.9
 const MOST = 2048, FINEST = 0.45

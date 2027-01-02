@@ -43,13 +43,13 @@ export const GROUPS: Readonly<Record<string, readonly Control[]>> = {
   Facades: [
     { kind: 'few', path: 'buildings.openings', label: tr('Windows and doors'), items: [['square', tr('Straight'), 'square', tr('Rectangular')], ['round', tr('Arched'), 'arch'], ['pointed', tr('Pointed'), 'lancet']] },
     share('buildings.lowWindows', tr('Windows of the ground floor')), share('buildings.stairs', tr('Stairs outside')), share('buildings.undercroft', tr('Living rooms over a cellar')), share('buildings.bays', tr('Bays over the street')), share('buildings.galleries', tr('Galleries along the sides')), share('buildings.towers', tr('Family towers'), [0, 0.3]),
-    share('buildings.carving', tr('Carved surrounds')), share('buildings.balconies', tr('Balconies')),
+    share('buildings.bands', tr('Painted bands on the walls')), { kind: 'colours', path: 'buildings.bandColours', label: tr('Bands') }, share('buildings.carving', tr('Carved surrounds')), share('buildings.balconies', tr('Balconies')),
     share('buildings.lattice', tr('Carved screens')), share('buildings.turrets', tr('Corner turrets')), share('buildings.crowns', tr('Roof turrets')), factor('buildings.crownPitch', tr('Steepness of turret roofs')), share('buildings.finials', tr('Wrought-iron finials')),
     share('buildings.timber', tr('Timber-framed houses')),
     { kind: 'colours', path: 'buildings.timberColour', label: tr('Beams') }, { kind: 'few', path: 'buildings.framing', label: tr('Beam pattern'), items: [['braced', tr('With braces'), 'braced'], ['posts', tr('Posts only'), 'posts']] },
     { kind: 'slider', path: 'buildings.jetty', label: tr('Jettied floors'), step: 0.02, show: metres },
     { kind: 'check', path: 'buildings.windows', label: tr('Windows') },
-    { kind: 'check', path: 'buildings.chimneys', label: tr('Chimneys') },
+    { kind: 'check', path: 'buildings.chimneys', label: tr('Chimneys') }, { kind: 'check', path: 'buildings.rooftops', label: tr('Dormers, turrets and mills on roofs') },
   ],
   'Castle and temples': [
     { kind: 'choice', path: 'landmarks.temple', label: tr('Temples'), items: CHOICES.temple }, { kind: 'choice', path: 'landmarks.masonry', label: tr('Masonry'), items: CHOICES.masonry },

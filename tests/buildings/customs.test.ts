@@ -71,7 +71,7 @@ describe('towers of the wall', () => {
 
 describe('temples and gables of the new styles', () => {
   const facts = (id: string) => [...buildBuildings(large.city, large.ground, preset(id), new MeshSink(), { edits: noEdits() }).values()]
-  it.each([['balkan', 'ottoman'], ['tuscan', 'basilica'], ['southern', 'basilica'], ['china', 'pagoda']] as const)('%s builds %s', (id, style) => {
+  it.each([['balkan', 'ottoman'], ['tuscan', 'basilica'], ['southern', 'basilica'], ['china', 'pagoda'], ['mesoamerican', 'pyramid']] as const)('%s builds %s', (id, style) => {
     const all = facts(id).filter(f => f.temple)
     expect(all.length).toBeGreaterThan(0)
     expect(new Set(all.map(f => f.style))).toEqual(new Set([style]))

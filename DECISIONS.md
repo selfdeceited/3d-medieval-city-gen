@@ -937,6 +937,12 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 735. **A removed tree is remembered by its place**, to ten centimetres. Its number changes with the style and with the number of trees, its place does not.
 736. **Removing a tree rebuilds nothing.** The scene hides it, and objects do not move into the free place, so one click changes one thing.
 737. **A click meets the tree's own shape**, not a circle around it, so a house can be picked below a crown. A tree in front of a house now takes the click. Vines, reeds and flower beds cannot be picked.
+738. **The Mesoamerican city mixes two peoples on purpose**: twin shrines and talud-tablero of central Mexico beside combs and round towers of the Maya. One style with four forms of temple is easier to use than two styles that differ in details.
+739. **A pyramid fills the largest rectangle of its plot that faces the street.** On a long plot it stands at the back behind a paved yard, because a stretched pyramid looked like a wall.
+740. **The forms of a cathedral and a castle keep their names.** “Two towers” is a pyramid with two stairways, “Palace around a court” an old palace. Files and MCP calls did not change. A square or round tower stays a European one, since someone chose it.
+741. **Dormers, turrets and mills are one switch for every style.** They gave away a European town under thatch. Painted bands are a share with colours of their own. Old files open with no bands and with dormers.
+742. **Nothing there has wheels, iron or horses.** Every cart, anvil, horse and ship is swapped for a local thing; what the user placed by hand stays.
+743. **An arena becomes a ball court, a domed hall a pyramid with four stairways.** Other large buildings keep their plans in plaster.
 
 ## Measurements of the base version
 

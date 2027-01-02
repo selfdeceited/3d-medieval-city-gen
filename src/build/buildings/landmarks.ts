@@ -17,6 +17,7 @@ import { crystal } from '../environment/glow.ts'
 import { vault } from '../environment/frame.ts'
 import { castle } from './castles.ts'
 import { domedTemple } from './temples.ts'
+import { pyramidTemple } from './pyramids.ts'
 import { whiteTemple } from './whiteTemples.ts'
 import { pagodaTemple, staveTemple, tentedTemple } from './timberTemples.ts'
 import { drawRidge } from './timber.ts'
@@ -94,11 +95,13 @@ export function drawLandmark(h: Building, ground: Ground, base: LandmarkStyle, b
   else if (s.temple === 'tented') tentedTemple(site, kind === 'cathedral', temple)
   else if (s.temple === 'stave') staveTemple(site, kind === 'cathedral', temple)
   else if (s.temple === 'pagoda') pagodaTemple(site, kind === 'cathedral', temple)
+  else if (s.temple === 'pyramid') pyramidTemple(site, kind === 'cathedral', temple)
   else if (s.temple === 'basilica') basilica(site, kind === 'cathedral', temple)
   else if (s.temple !== 'gothic') domedTemple(site, kind === 'cathedral', temple)
   else if (kind === 'cathedral') cathedral(site, temple)
   else church(site, temple)
-  wonder(site)
+  // A pyramid has no wall over its door for the signs.
+  if (kind === 'castle' || s.temple !== 'pyramid') wonder(site)
   return { kind, floors: 0, walls: s.wooden && !white ? 'logs' : 'stone', roof: 'gable', cover: s.cover as HouseFact['cover'], wallColour: hex(stone), roofColour: hex(roof), fantasy: s.degree, ...(kind === 'castle' ? { castle: fort } : { temple, style: white ? 'whitestone' as const : s.temple }), ...(brush.door ? { door: brush.door } : {}), ...(brush.deck === null ? {} : { deck: brush.deck }) }
 }
 
@@ -114,6 +117,7 @@ export function templePlan(s: LandmarkStyle, kind: string, id: number): TemplePl
   if (kind !== 'church' && s.temples !== 'auto') return s.temples
   const rng = new Rng(s.seed, s.town, kind === 'church' ? 41 + id : 40)
   if (kind === 'church') return drawn(rng, [['west', 5], ['crossing', 2], ['hall', 3], ['twin', 1]])
+  if (s.temple === 'pyramid') return drawn(rng, [['twin', 3], ['west', 3], ['crossing', 3], ['hall', 1]])
   if (s.temple === 'basilica') return drawn(rng, [['west', 3], ['crossing', 3], ['twin', 2], ['hall', 1]])
   if (s.temple !== 'gothic') return drawn(rng, [['crossing', 3], ['west', 2], ['hall', 2], ['twin', 2]])
   return s.pitch < 1 ? drawn(rng, [['west', 3], ['crossing', 3], ['twin', 1], ['hall', 1]]) : drawn(rng, [['twin', 3], ['west', 2], ['crossing', 2], ['hall', 2]])
@@ -121,7 +125,7 @@ export function templePlan(s: LandmarkStyle, kind: string, id: number): TemplePl
 export function castlePlan(s: LandmarkStyle): CastlePlan {
   if (s.castles !== 'auto') return s.castles
   const rng = new Rng(s.seed, s.town, 39)
-  return s.stockade ? drawn(rng, [['shell', 3], ['keep', 2], ['court', 1]]) : s.flat ? drawn(rng, [['shell', 3], ['court', 2], ['keep', 2]]) : s.temple === 'pagoda' ? drawn(rng, [['keep', 4], ['shell', 2]]) : drawn(rng, [['keep', 3], ['donjon', 3], ['court', 3], ['shell', 2]])
+  return s.temple === 'pyramid' ? drawn(rng, [['court', 3], ['shell', 1]]) : s.stockade ? drawn(rng, [['shell', 3], ['keep', 2], ['court', 1]]) : s.flat ? drawn(rng, [['shell', 3], ['court', 2], ['keep', 2]]) : s.temple === 'pagoda' ? drawn(rng, [['keep', 4], ['shell', 2]]) : drawn(rng, [['keep', 3], ['donjon', 3], ['court', 3], ['shell', 2]])
 }
 
 const box = (ring: Ring, i: number) => ring[(i + ring.length) % ring.length]!
@@ -129,7 +133,7 @@ const box = (ring: Ring, i: number) => ring[(i + ring.length) % ring.length]!
 /** Roofs that show a gable, so that windows and hoists may stand in it. */
 export const gabled = (s: LandmarkStyle): boolean => !s.flat && s.temple !== 'pagoda'
 /** Small domes for the tops of public buildings, or null where nobody builds any. */
-export const domeOf = (s: LandmarkStyle): 'half' | 'pointed' | 'onion' | null => (s.temple === 'stave' || s.temple === 'pagoda' ? null : s.temple === 'tented' ? 'onion' : s.temple === 'minarets' ? 'pointed' : 'half')
+export const domeOf = (s: LandmarkStyle): 'half' | 'pointed' | 'onion' | null => (s.temple === 'stave' || s.temple === 'pagoda' || s.temple === 'pyramid' ? null : s.temple === 'tented' ? 'onion' : s.temple === 'minarets' ? 'pointed' : 'half')
 
 /** Walls with a roof on an own rectangle or outline; returns the roof for further placement. */
 export function hall(site: Site, ring: Ring, z0: number, eave: number, spec: RoofSpec, overhang: (i: number) => number, wall = site.s.stone): { roof: Roof; profiles: [number, number][][] } {
@@ -213,6 +217,7 @@ export function cone(site: Site, ring: Ring, z0: number, z1: number, flare = 0.2
 }
 
 export function tip(site: Site, c: Pt, z1: number): void {
+  if (site.s.temple === 'pyramid') return
   const metal = site.brush.detail('metal'), { metal: gold } = site.s
   metal.box(c, [1, 0], 0.16, 0.16, z1 - 0.5, z1 + 1.5, gold)
   metal.box(c, [1, 0], 0.5, 0.5, z1 - 0.1, z1 + 0.3, gold, { top: true, bottom: true })

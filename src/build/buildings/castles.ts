@@ -6,6 +6,7 @@ import { banner, drawArms, innermost, pennant } from './fittings.ts'
 import { band, battlements, cone, entrance, frontEdge, hall, terrace, tip, type Site } from './landmarks.ts'
 import { drawArchWindow } from './openings.ts'
 import { mainAxis, Plan, safeOffset, type Slot } from './plan.ts'
+import { acropolis } from './pyramids.ts'
 import { tier } from './timberTemples.ts'
 
 const box = (ring: Ring, i: number) => ring[(i + ring.length) % ring.length]!
@@ -13,7 +14,7 @@ const box = (ring: Ring, i: number) => ring[(i + ring.length) % ring.length]!
 /** Castles share a lower ward with a gate and towers on its corners; what stands above it differs. */
 export function castle(site: Site, plan: CastlePlan): void {
   const { ring, clear, floor, rng, s, brush } = site, k = s.scale, m = brush.base('masonry'), { at: heart, r: room } = innermost(ring)
-  const p = new Plan(ring, mainAxis(ring)), deck = floor + (plan === 'shell' ? 8 : plan === 'court' ? 7.5 : 10.5) * k, trim = shade(s.stone, 1.05)
+  const p = new Plan(ring, mainAxis(ring)), old = s.temple === 'pyramid' && (plan === 'court' || plan === 'shell'), deck = floor + (old ? 6 : plan === 'shell' ? 8 : plan === 'court' ? 7.5 : 10.5) * k, trim = shade(s.stone, 1.05)
   brush.deck = deck
   // Lower ward: the whole outline, walled and paved on top.
   ring.forEach((a, i) => m.wall(a, box(ring, i + 1), floor, deck, s.stone))
@@ -22,11 +23,11 @@ export function castle(site: Site, plan: CastlePlan): void {
   ring.forEach((_, i) => {
     const f = facade(ring, i), n = Math.floor(f.len / 6)
     if (clear[i]! < 1.6) return
-    panel(brush.detail('masonry'), f, 0, f.len, deck - 0.5, deck - 0.15, 0.08, trim)
+    panel(brush.detail('masonry'), f, 0, f.len, deck - (old ? 1.3 : 0.5), deck - 0.15, 0.08, old ? s.roof : trim)
     for (let j = 0; j < n; j++) {
       const x = ((j + 0.5) * f.len) / n
       if (i !== gate || Math.abs(x - gx) > 3.6) slit(site, f, x, floor + 2.6 * k)
-      if (s.windows && f.len > 9) drawArchWindow(brush, f, x, floor + 6 * k, 1, 2.3, s.stone, rng, false)
+      if (s.windows && f.len > 9 && !old) drawArchWindow(brush, f, x, floor + 6 * k, 1, 2.3, s.stone, rng, false)
     }
   })
 
@@ -44,11 +45,13 @@ export function castle(site: Site, plan: CastlePlan): void {
     used.push(a)
     const at = add(a, scale(unit(add(unit(sub(prev, a)), unit(sub(next, a)))), r * 0.45))
     const foot = Math.min(site.low, site.ground.height(a[0], a[1]) - 2)
-    if (plan === 'court' || s.flat) bastion(site, at, unit(sub(next, a)), r * 1.9, foot, deck + extra + (plan === 'court' ? 5 * k : 0), plan === 'court' && !s.flat)
+    if (old) bastion(site, at, unit(sub(next, a)), r * 1.9, foot, deck + extra * 0.55, false)
+    else if (plan === 'court' || s.flat) bastion(site, at, unit(sub(next, a)), r * 1.9, foot, deck + extra + (plan === 'court' ? 5 * k : 0), plan === 'court' && !s.flat)
     else turret(site, at, r, foot, deck + extra, hat)
   })
 
   // Great keep where the outline is widest, then roofed halls in what is left.
+  if (old && acropolis(site, deck, front.n, plan === 'shell')) return
   if (plan === 'court' && court(site, deck, gate, gx)) return
   if (plan === 'shell' && shell(site, p, deck)) return
   const taken: Slot[] = [], breadth = Math.min(p.v[1] - p.v[0], p.u[1] - p.u[0]), size = Math.max(9, Math.min(17, breadth * 0.27))

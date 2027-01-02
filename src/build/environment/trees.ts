@@ -28,6 +28,7 @@ function local(kind: TreeKind, at: Pt, { flora }: StyleOptions['environment'], s
   const t = new Rng(seed, 81, Math.round(at[0] * 10), Math.round(at[1] * 10)).next()
   if (flora === 'palms') return t < (kind === 'conifer' ? 0.6 : 0.8) ? 'palm' : kind === 'conifer' ? 'broadleaf' : kind
   if (flora === 'cypress') return kind === 'conifer' || t < 0.5 ? 'cypress' : kind
+  if (flora === 'jungle') return t < (kind === 'conifer' ? 0.5 : 0.26) ? 'palm' : 'broadleaf'
   if (flora === 'pines') return t < 0.8 ? 'conifer' : kind
   if (flora === 'taiga') return kind === 'conifer' ? kind : t < 0.4 ? 'conifer' : t < 0.88 ? 'birch' : kind
   if (flora === 'blossom') return kind === 'conifer' ? (t < 0.35 ? 'bamboo' : kind) : t < 0.38 ? 'cherry' : t < 0.6 ? 'bamboo' : t < 0.72 ? 'conifer' : kind
@@ -41,10 +42,11 @@ const share = (t: number, all: readonly (readonly [TreeKind, number])[], rest: T
 
 /** The species: first what the chosen character of trees asks for, then what likes this very place. Never changes where a tree stands. */
 function species(kind: TreeKind, at: Pt, e: StyleOptions['environment'], seed: number, where: Where): TreeKind {
-  const { flora } = e, k = local(kind, at, e, seed), t = new Rng(seed, 90, Math.round(at[0] * 10), Math.round(at[1] * 10)).next(), stand = noise2(at[0] / 95, at[1] / 95, seed + 15), hot = flora === 'palms' || flora === 'cypress'
+  const { flora } = e, k = local(kind, at, e, seed), t = new Rng(seed, 90, Math.round(at[0] * 10), Math.round(at[1] * 10)).next(), stand = noise2(at[0] / 95, at[1] / 95, seed + 15), hot = flora === 'palms' || flora === 'cypress' || flora === 'jungle'
   if (k === 'bush') return flora === 'bare' ? k : where === 'park' || where === 'yard' ? share(t, [['bloom', 0.38], ['berry', 0.16]], k) : share(t, [['berry', hot ? 0.05 : 0.26], ['bloom', 0.12]], k)
   if (k === 'conifer') return hot ? 'pine' : flora === 'bare' ? k : share(t, [['pine', stand > 0.54 ? 0.75 : 0.14]], k)
   if (k !== 'broadleaf' || flora === 'bare') return k
+  if (flora === 'jungle') return where === 'yard' ? share(t, [['plum', 0.3], ['palm', 0.25]], k) : where === 'bank' ? share(t, [['willow', 0.25], ['cypress', 0.12]], k) : share(t, [['oak', stand > 0.52 ? 0.5 : 0.14], ['palm', 0.08]], k)
   if (flora === 'palms') return where === 'yard' ? share(t, [['citrus', 0.65]], 'olive') : share(t, [['olive', 0.45], ['citrus', 0.15]], k)
   if (flora === 'cypress') return where === 'yard' ? share(t, [['citrus', 0.5], ['olive', 0.35]], k) : share(t, [['olive', 0.5], ['pine', 0.15], ['oak', 0.12]], k)
   if (where === 'bank') return share(t, [['willow', 0.44], ['poplar', 0.12], ['birch', 0.12]], k)
@@ -59,6 +61,7 @@ function species(kind: TreeKind, at: Pt, e: StyleOptions['environment'], seed: n
 /** What a whole orchard or vineyard grows. */
 function crop({ vines, sort }: Orchard, flora: StyleOptions['environment']['flora']): TreeKind {
   if (vines) return flora === 'mixed' || flora === 'palms' || flora === 'cypress' ? 'vine' : flora === 'blossom' ? 'bush' : 'berry'
+  if (flora === 'jungle') return share(sort, [['plum', 0.6]], 'palm')
   if (flora === 'palms') return share(sort, [['citrus', 0.5], ['olive', 0.25]], 'palm')
   if (flora === 'cypress') return share(sort, [['olive', 0.55], ['citrus', 0.3]], 'pear')
   if (flora === 'blossom') return share(sort, [['cherry', 0.45], ['plum', 0.3]], 'pear')
