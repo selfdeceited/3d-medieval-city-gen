@@ -202,8 +202,9 @@ export class ThingLayer {
     const fill = (place: string, items: readonly Candidate[], factor: number, degree = city) => {
       if (place in edits.places) return
       for (const c of items) {
-        const kind = localKind(c.kind, c.x, c.y, this.seed, goods, tale, degree), swap = edits.swaps?.[kind]
-        if (c.need >= factor * (of[kind] ?? 1)) continue
+        const kind = localKind(c.kind, c.x, c.y, this.seed, goods, tale, degree, options.trades.fronts), swap = edits.swaps?.[kind] ?? edits.swaps?.[c.kind === 'stall' ? 'stall' : kind]
+        // What is set for market stalls holds for each sort of them.
+        if (c.need >= factor * (of[kind] ?? 1) * (c.kind === 'stall' && kind !== 'stall' ? of.stall ?? 1 : 1)) continue
         const t: Thing = { ...c, kind }
         if (swap) {
           // A deeper one stands further from the wall, by the same line.

@@ -33,7 +33,7 @@ export function domedTemple(site: Site, grand: boolean, plan: TemplePlan): void 
       if (!pointInRing(q, ring) || inside(site, q) < step * 0.42) continue
       drawCupola(brush, q, step * (mid ? 0.46 : 0.38), eave, mid ? 3.2 * k : 1, shape, { ...look, windows: s.windows && mid })
     }
-    const side = grand ? 5 : 3.6, [q] = pair(side)
+    const side = grand ? 5 : 3.6, [q = minarets ? tight(site, grand ? 1.7 : 1.25, at0) : null] = pair(side)
     if (q) { if (minarets) minaret(brush, q, grand ? 1.7 : 1.25, eave - 0.5, eave + (grand ? 24 : 15) * k, light, s.roof, s.metal, ottoman); else belltower(site, q, f0.d, side, eave - 0.5, eave + 9 * k, 'cupola', 0, false) }
     return
   }
@@ -94,6 +94,8 @@ export function domedTemple(site: Site, grand: boolean, plan: TemplePlan): void 
       placed.push(q)
       minaret(brush, q, w, eave - 0.5, Math.max(top + (grand ? 7 : 4), eave + 14 * k), light, s.roof, s.metal, ottoman)
     }
+    const q = placed.length ? null : tight(site, w, at)
+    if (q) minaret(brush, q, w, eave - 0.5, Math.max(top + (grand ? 7 : 4), eave + 14 * k), light, s.roof, s.metal, ottoman)
     return
   }
   // Bell tower apart from the dome.
@@ -112,6 +114,13 @@ export function domedTemple(site: Site, grand: boolean, plan: TemplePlan): void 
 /** Distance from a point inside the outline to its nearest wall. */
 function inside(site: Site, p: Pt): number {
   return site.ring.reduce((m, a, i) => { const d = unit(sub(site.ring[(i + 1) % site.ring.length]!, a)); return Math.min(m, cross(d, sub(p, a))) }, Infinity)
+}
+
+/** On a narrow plot the minaret stands as far from the dome as the walls let it, in whatever corner that is. */
+function tight(site: Site, r: number, from: Pt): Pt | null {
+  const c = site.ring.reduce((s, p) => add(s, scale(p, 1 / site.ring.length)), [0, 0] as Pt), need = r * 1.2
+  const spots = site.ring.flatMap(p => { for (let t = 0.04; t < 0.8; t += 0.04) { const q = add(p, scale(sub(c, p), t)); if (inside(site, q) >= need) return [q] } return [] })
+  return spots.sort((a, b) => dist(b, from) - dist(a, from))[0] ?? null
 }
 
 function minaret(brush: Brush, at: Pt, r: number, z0: number, z1: number, wall: Rgb, roof: Rgb, metal: Rgb, /** Slim, with a cone of lead. */ pencil = false): void {

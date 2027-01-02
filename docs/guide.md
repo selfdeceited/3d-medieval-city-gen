@@ -299,6 +299,8 @@ The “Names” button shows the names of the city, districts and streets. Citie
 
 ### Trades
 
+Stalls on the markets look like the shops: “Shop fronts” gives them striped awnings, plain cloth, sails on poles, plank roofs or short curtains.
+
 Twenty types: workshops, shops, taverns, a hospital, a school, a town hall, a bathhouse and others. Their shares are adjustable, and a list in the panel leads to a building.
 
 ### Buildings

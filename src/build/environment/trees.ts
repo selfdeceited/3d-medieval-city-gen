@@ -44,7 +44,7 @@ const share = (t: number, all: readonly (readonly [TreeKind, number])[], rest: T
 function species(kind: TreeKind, at: Pt, e: StyleOptions['environment'], seed: number, where: Where): TreeKind {
   const { flora } = e, k = local(kind, at, e, seed), t = new Rng(seed, 90, Math.round(at[0] * 10), Math.round(at[1] * 10)).next(), stand = noise2(at[0] / 95, at[1] / 95, seed + 15), hot = flora === 'palms' || flora === 'cypress' || flora === 'jungle'
   if (k === 'bush') return flora === 'bare' ? k : where === 'park' || where === 'yard' ? share(t, [['bloom', 0.38], ['berry', 0.16]], k) : share(t, [['berry', hot ? 0.05 : 0.26], ['bloom', 0.12]], k)
-  if (k === 'conifer') return hot ? 'pine' : flora === 'bare' ? k : share(t, [['pine', stand > 0.54 ? 0.75 : 0.14]], k)
+  if (k === 'conifer') return hot || flora === 'blossom' ? 'pine' : flora === 'bare' ? k : share(t, [['pine', stand > 0.54 ? 0.75 : 0.14]], k)
   if (k !== 'broadleaf' || flora === 'bare') return k
   if (flora === 'jungle') return where === 'yard' ? share(t, [['plum', 0.3], ['palm', 0.25]], k) : where === 'bank' ? share(t, [['willow', 0.25], ['cypress', 0.12]], k) : share(t, [['oak', stand > 0.52 ? 0.5 : 0.14], ['palm', 0.08]], k)
   if (flora === 'palms') return where === 'yard' ? share(t, [['citrus', 0.65]], 'olive') : share(t, [['olive', 0.45], ['citrus', 0.15]], k)

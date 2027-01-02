@@ -42,6 +42,7 @@ export const THINGS = {
   bed: spec('yard', tr('Garden bed'), 0.7, 1.6, 0, { flat: true, variants: 2 }), outhouse: spec('yard', tr('Privy'), 0.7, 0.7, 1), dung: spec('yard', tr('Dung heap'), 0.8, 0.9), kennel: spec('yard', tr('Kennel'), 0.55, 0.55), tub: spec('yard', tr('Tub of flowers'), 0.35, 0.35, 0, { variants: 3 }),
 
   bench: spec('street', tr('Bench'), 0.28, 0.95), table: spec('street', tr('Table with benches'), 0.95, 1), lamp: spec('street', tr('Lamp'), 0.2, 0.2, 1), signpost: spec('street', tr('Signpost'), 0.3, 0.3, 1), board: spec('street', tr('Notice board'), 0.3, 1), stall: spec('street', tr('Market stall'), 1.6, 2, 2, { variants: 5 }),
+  clothstall: spec('street', tr('Stall under plain cloth'), 1.6, 2, 2, { variants: 4 }), sailstall: spec('street', tr('Stall under a sail'), 1.6, 2, 2, { variants: 4 }), boardstall: spec('street', tr('Stall under a plank roof'), 1.6, 2, 2, { variants: 3 }), curtainstall: spec('street', tr('Stall with short curtains'), 1.6, 2, 2, { variants: 4 }),
   produce: spec('street', tr('Trays of goods'), 0.5, 1.3, 0, { variants: 2 }), hitch: spec('street', tr('Hitching post'), 0.25, 1.4), pillory: spec('street', tr('Pillory'), 1.05, 1.05, 1), graves: spec('street', tr('Gravestones'), 0.9, 1.3), shrine: spec('street', tr('Wayside cross'), 0.5, 0.5, 1),
 
   bunting: spec('street', tr('String of flags'), 0.2, 4, 1, { flat: true, variants: 3 }), statue: spec('street', tr('Statue of an angel'), 0.75, 0.75, 1),

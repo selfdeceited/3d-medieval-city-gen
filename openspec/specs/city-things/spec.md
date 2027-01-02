@@ -156,3 +156,10 @@ In the Mesoamerican city the things SHALL be local ones: fire bowls in place of 
 #### Scenario: No wheels
 - **WHEN** the user picks the Mesoamerican city
 - **THEN** baskets, pots and agaves stand where carts stood
+
+### Requirement: Market stalls match the shops
+Stalls on the markets SHALL have the look chosen for shop fronts: striped awnings, plain cloth, sails, plank roofs or short curtains. Their places and number SHALL NOT depend on the look.
+
+#### Scenario: A desert market
+- **WHEN** the city is in the desert style
+- **THEN** its market stalls stand under sails on poles

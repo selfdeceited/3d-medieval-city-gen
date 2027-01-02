@@ -79,6 +79,7 @@ describe('city styles', () => {
     expect(count(palms)).toBe(count(mixed))
     expect(count(palms, 'palm')).toBeGreaterThan(count(palms, 'broadleaf'))
     expect(count(mixed, 'palm')).toBe(0)
+    expect(count(trees('blossom'), 'conifer')).toBe(0)
     for (const [flora, kind] of [['taiga', 'birch'], ['pines', 'conifer'], ['blossom', 'cherry']] as const) { const t = trees(flora); expect(count(t)).toBe(count(mixed)); expect(count(t, kind)).toBeGreaterThan(count(mixed, kind)) }
   })
 

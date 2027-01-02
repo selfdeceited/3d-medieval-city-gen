@@ -358,3 +358,10 @@ Shops on a bridge SHALL be houses of the same models as in the town: with its wa
 #### Scenario: Another style
 - **WHEN** the user picks another style in a city whose bridge has shops
 - **THEN** the houses on the bridge change with the houses of the town
+
+### Requirement: No spruces among cherries and bamboo
+With the trees “Cherries and bamboo” the conifers SHALL be pines, in the town and outside it.
+
+#### Scenario: Woods around a Japanese city
+- **WHEN** the city is in the Japanese style
+- **THEN** no spruce grows on its land

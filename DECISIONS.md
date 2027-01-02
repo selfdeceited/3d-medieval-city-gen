@@ -974,6 +974,12 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 768. **“Original look” returns edits and settings of a famous city,** because both make up its look; this replaces 758. The hour and saved shots stay as they are.
 769. **A saved file of a famous city knows what it began as.** It goes back to the original only while the map is the same; after the city has been laid out anew the button clears the edits as in any other city.
 
+### Small things in the styles
+770. **Market stalls follow the setting “Shop fronts”,** not the local objects: a market and the shops around it belong together, and one choice changes both. Striped stalls stay in the half-timbered city and the brick port.
+771. **They are four kinds of their own,** so each can be put by hand in any city. What is set or replaced for “Market stall” holds for all of them. Stalls that a user has put stay as they are.
+772. **No spruces among cherries and bamboo:** pines stand in their place, in and outside the town.
+773. **Every mosque has a minaret.** On a plot too narrow for its usual place it goes to the corner farthest from the dome.
+
 ## Measurements of the base version
 
 Ashhill, 3780 buildings, 1920×1080, RTX 3050 Ti: 104 frames per second median, 36 in the worst 5%. A change of a setting is visible after 1.1-1.7 s, the longest interface pause is about 0.2 s. The frame rate on integrated graphics was not measured.

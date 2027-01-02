@@ -83,6 +83,17 @@ describe('temples and gables of the new styles', () => {
       for (const p of sink.finish()) expect(p.positions.every(Number.isFinite)).toBe(true)
     }
   })
+  it.each(['twin', 'west', 'crossing', 'hall'] as const)('gives every mosque of the form %s a minaret, on narrow plots too', plan => {
+    const o = preset('balkan'); o.landmarks.cathedral = plan
+    const sink = new MeshSink(), all = [...buildBuildings(large.city, large.ground, o, sink, { edits: noEdits() })].filter(([, f]) => f.temple && f.style === 'ottoman'), parts = sink.finish()
+    expect(all.length).toBeGreaterThan(0)
+    for (const [id] of all) {
+      const ring = large.city.houses[id]!.ring, x = ring.map(p => p[0]), y = ring.map(p => p[1]), [x0, x1, y0, y1] = [Math.min(...x), Math.max(...x), Math.min(...y), Math.max(...y)]
+      let low = Infinity, top = -Infinity
+      for (const { positions: q } of parts) for (let i = 0; i < q.length; i += 3) if (q[i]! > x0 && q[i]! < x1 && q[i + 1]! > y0 && q[i + 1]! < y1) { low = Math.min(low, q[i + 2]!); top = Math.max(top, q[i + 2]!) }
+      expect(top - low, `house ${id}`).toBeGreaterThan(18)
+    }
+  })
   it('puts fire walls between Chinese houses only', () => {
     expect(facts('china').filter(f => f.gables === 'horsehead').length).toBeGreaterThan(100)
     expect(facts('east').some(f => f.gables === 'horsehead')).toBe(false)

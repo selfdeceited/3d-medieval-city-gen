@@ -1,6 +1,6 @@
 import type { Flavour } from '../../core/fantasy.ts'
 import { grown } from '../../core/fantasy.ts'
-import type { Goods } from '../../core/options.ts'
+import type { Fronts, Goods } from '../../core/options.ts'
 import { Rng } from '../../core/random.ts'
 import { isUsualThing, type UsualKind } from '../../core/things.ts'
 
@@ -39,11 +39,15 @@ export const FABLE: Record<Flavour, Swaps> = {
   arcane: swaps('crate: books .35; produce: potions .6; cauldron: alembic .8; outhouse: alembic .35; pillory: telescope .9; haystack: telescope .15; shrine: armillary .9; hitch: brooms .7'),
 }
 
+/** Market stalls look like the shops of the town. */
+export const STALLS: Record<Fronts, UsualKind> = { striped: 'stall', plain: 'clothstall', sails: 'sailstall', hoods: 'boardstall', curtains: 'curtainstall' }
+
 const pick = (list: Swaps[UsualKind], roll: number, much: number): UsualKind | null => { for (const [k, share] of list ?? []) { if (roll < share * much) return k; roll -= share } return null }
 
 /** What stands here in this style. The roll belongs to the spot, so a growing degree only adds tales. */
-export function localKind(kind: UsualKind, x: number, y: number, seed: number, goods: Goods, tale: Flavour, degree: number): UsualKind {
-  if (goods === 'common' && degree <= 0) return kind
+export function localKind(kind: UsualKind, x: number, y: number, seed: number, goods: Goods, tale: Flavour, degree: number, fronts: Fronts = 'striped'): UsualKind {
+  const own = kind === 'stall' ? STALLS[fronts] : kind
+  if (goods === 'common' && degree <= 0) return own
   const r = new Rng(seed, Math.round(x * 100), Math.round(y * 100), 210), fable = r.next(), usual = r.next()
-  return pick(FABLE[tale][kind], fable, grown(degree, 0.05, 0.9)) ?? pick(LOCAL[goods][kind], usual, 1) ?? kind
+  return pick(FABLE[tale][kind], fable, grown(degree, 0.05, 0.9)) ?? pick(LOCAL[goods][kind], usual, 1) ?? own
 }

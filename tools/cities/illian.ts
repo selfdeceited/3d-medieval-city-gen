@@ -43,5 +43,5 @@ export const illian: Recipe = {
     },
   },
   models: [{ id: 'tammaz-column', title: 'White column', sort: 'thing', parts: [{ shape: 'box', size: [5, 5, 1], skin: 'plain', colour: '#f2ede2' }, pillar(2, 0.8, 1), { ...pillar(1.6, 17, 1.8), top: 1.35 }, pillar(2, 0.7, 18.8), { shape: 'box', size: [4.4, 4.4, 0.8], at: [0, 0, 19.5], skin: 'plain', colour: '#f2ede2' }] }],
-  places: { s0: [...rows.map(at => ({ kind: 'own:tammaz-column', at })), ...stalls.map(at => ({ kind: 'stall', at })), { kind: 'statue', at: [50, 0] }], x0: [{ kind: 'carrack', at: [-520, 120], turn: 0.6 }, { kind: 'galley', at: [-560, -40], turn: 1.4 }, { kind: 'cog', at: [-470, -60], turn: 2.4 }, { kind: 'carrack', at: [-620, -260], turn: 2.2 }, { kind: 'cog', at: [-610, 260], turn: 0.9 }, { kind: 'galley', at: [-300, -640], turn: 0.2 }] },
+  places: { s0: [...rows.map(at => ({ kind: 'own:tammaz-column', at })), ...stalls.map(at => ({ kind: 'clothstall', at })), { kind: 'statue', at: [50, 0] }], x0: [{ kind: 'carrack', at: [-520, 120], turn: 0.6 }, { kind: 'galley', at: [-560, -40], turn: 1.4 }, { kind: 'cog', at: [-470, -60], turn: 2.4 }, { kind: 'carrack', at: [-620, -260], turn: 2.2 }, { kind: 'cog', at: [-610, 260], turn: 0.9 }, { kind: 'galley', at: [-300, -640], turn: 0.2 }] },
 }

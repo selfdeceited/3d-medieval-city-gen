@@ -4,6 +4,14 @@ import { CANVAS, IRON, TIMBER, TIMBER_DARK } from '../environment/palette.ts'
 import type { Kit } from './kit.ts'
 
 type Model = (k: Kit, v: number) => void
+const WARES: readonly Rgb[] = [[186, 62, 44], [214, 160, 62], [112, 138, 66], [150, 92, 60], [206, 190, 150], [128, 70, 92]]
+/** Posts, a counter with goods and the stock behind it. Every stall has the same size, the roof is its own. */
+function booth(k: Kit, v: number, w: number, d: number, front: number, back: number): void {
+  for (const x of [-d, d]) for (const y of [-w, w]) k.box(x - 0.05, x + 0.05, y - 0.05, y + 0.05, -0.25, x > 0 ? front : back, TIMBER)
+  k.box(d - 0.75, d - 0.05, -w, w, -0.2, 0.9, shade(TIMBER, 1.1))
+  for (let i = 0; i < 5; i++) { const y = -w + 0.35 + i * ((2 * w - 0.7) / 4), c = at(WARES, i + v * 2); if ((i + v) % 3 === 2) k.crate(d - 0.4, y, 0.9, 0.5, 0.16); else k.basket(d - 0.4, y, 0.23, 0.18, c, 0.9) }
+  k.barrel(-0.6, 1.05, 0, 0.8); k.sack(-0.6, -1); k.sack(-0.25, -1.25, 0, 0.8)
+}
 const WOOD = shade(TIMBER, 1.2), PALE: Rgb = [196, 156, 104], ROPE: Rgb = [198, 178, 134], STONE: Rgb = [166, 160, 148], LEAF: Rgb = [96, 132, 62], CLAY: Rgb = [192, 112, 72], GOLD: Rgb = [206, 164, 78], BRONZE: Rgb = [156, 110, 62], BONE: Rgb = [232, 226, 210], SNOW: Rgb = [238, 236, 230], RED: Rgb = [172, 48, 40], INK: Rgb = [40, 36, 38]
 const at = <T>(list: readonly T[], i: number): T => list[i % list.length]!
 const TAU = Math.PI * 2
@@ -198,6 +206,38 @@ export const LOCAL_MODELS = {
       else if ((i + v) % 2) k.basket(-0.05, y, 0.2, 0.18, c, 0.03); else k.heap(0, y, 0.22, 0.2, c, 7)
     }
     k.plain(() => pot(k, -0.3, 1, 0.42, CLAY, 0.03))
+  },
+  clothstall: (k, v) => {
+    const w = 1.65, d = 1.05, c: Rgb = at([[226, 212, 180], [206, 184, 142], [214, 190, 168], [190, 184, 158]] as Rgb[], v), n = 6
+    booth(k, v, w, d, 1.98, 2.38)
+    // The cloth sags between its posts.
+    const z = (t: number, s: number) => 2.02 + (1 - t) * 0.5 - 0.2 * (1 - s * s) * Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.1)), x = (t: number) => -d - 0.15 + t * (2 * d + 0.55)
+    for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) { const a = (i / n) * 2 - 1, b = ((i + 1) / n) * 2 - 1, p = j / 3, q = (j + 1) / 3, y = w + 0.15; k.sheet([[x(q), a * y, z(q, a)], [x(q), b * y, z(q, b)], [x(p), b * y, z(p, b)], [x(p), a * y, z(p, a)]], shade(c, 1 - 0.05 * (j % 2))) }
+    for (let i = 0; i < n; i++) { const a = (i / n) * 2 - 1, b = ((i + 1) / n) * 2 - 1, y = w + 0.15; k.sheet([[x(1), a * y, z(1, a) - 0.16], [x(1), b * y, z(1, b) - 0.16], [x(1), b * y, z(1, b)], [x(1), a * y, z(1, a)]], shade(c, 0.88)) }
+  },
+  sailstall: (k, v) => {
+    const w = 1.6, d = 1, c: Rgb = at([[214, 176, 118], [188, 96, 62], [226, 208, 168], [92, 128, 128]] as Rgb[], v), up: V3[] = [[d + 0.3, -w - 0.2, 2.75], [d + 0.3, w + 0.2, 2.1], [-d - 0.3, w + 0.2, 2.8], [-d - 0.3, -w - 0.2, 2.15]], mid: V3 = [0, 0, 2.3]
+    for (const [x, y, z] of up) k.beam([x * 0.96, y * 0.98, -0.25], [x, y, z + 0.1], 0.09, TIMBER)
+    k.sheet([up[0]!, up[1]!, mid], c); k.sheet([up[1]!, up[2]!, mid], shade(c, 0.94)); k.sheet([up[2]!, up[3]!, mid], c); k.sheet([up[3]!, up[0]!, mid], shade(c, 0.94))
+    k.box(d - 0.7, d, -w + 0.1, w - 0.1, -0.2, 0.75, shade(TIMBER, 1.15))
+    for (let i = 0; i < 5; i++) { const y = -1.25 + i * 0.62; if (i % 2) pot(k, d - 0.35, y, 0.4, CLAY, 0.75); else k.basket(d - 0.35, y, 0.24, 0.14, at(WARES, i + v), 0.75) }
+    k.plain(() => k.box(-d + 0.1, 0.1, -w + 0.2, w - 0.2, -0.05, 0.03, at([[158, 62, 48], [62, 92, 112], [176, 128, 62]] as Rgb[], v))); for (const y of [-0.9, 0, 0.9]) k.sack(-0.5, y, 0.02, 0.8)
+  },
+  boardstall: (k, v) => {
+    const w = 1.6, d = 1, tone = shade(TIMBER, 1.05 + v * 0.12)
+    booth(k, v, w, d, 2.05, 2.05)
+    for (const x of [-d, d]) k.beam([x, -w - 0.25, 2.05], [x, w + 0.25, 2.05], 0.11, TIMBER_DARK)
+    k.roof(d + 0.42, w + 0.3, 1.94, 0.85, tone)
+    // Battens over the joints of the planks.
+    for (const s of [-1, 1]) for (let i = 0; i < 7; i++) { const y = -w - 0.15 + i * ((2 * w + 0.3) / 6); k.beam([s * (d + 0.42), y, 1.97], [0, y, 2.82], 0.05, shade(tone, 0.8)) }
+    k.beam([0, -w - 0.34, 2.82], [0, w + 0.34, 2.82], 0.1, TIMBER_DARK)
+  },
+  curtainstall: (k, v) => {
+    const w = 1.6, d = 1, c: Rgb = at([[48, 64, 104], [140, 48, 44], [70, 92, 74], [218, 206, 178]] as Rgb[], v), tile: Rgb = [88, 92, 98]
+    booth(k, v, w, d, 2.12, 2.12)
+    for (const x of [-d, d]) k.beam([x, -w - 0.2, 2.12], [x, w + 0.2, 2.12], 0.1, TIMBER_DARK)
+    k.roof(d + 0.42, w + 0.3, 2.06, 0.62, tile); k.beam([0, -w - 0.34, 2.69], [0, w + 0.34, 2.69], 0.14, shade(tile, 0.8))
+    for (let i = 0; i < 5; i++) { const a = -w + 0.06 + i * ((2 * w - 0.08) / 5); k.sheet([[d + 0.07, a, 1.56], [d + 0.07, a + 0.58, 1.56], [d + 0.07, a + 0.58, 2.08], [d + 0.07, a, 2.08]], i === 2 && c[0] < 200 ? [222, 212, 188] : c) }
   },
   palmstall: (k, v) => {
     const w = 1.6, d = 1, straw: Rgb = at([[178, 150, 92], [164, 140, 84], [190, 164, 106]] as Rgb[], v)

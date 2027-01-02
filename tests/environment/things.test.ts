@@ -3,7 +3,7 @@ import { buildCity } from '../../src/build/index.ts'
 import { doorOf } from '../../src/build/buildings/house.ts'
 import { tidy } from '../../src/build/buildings/plan.ts'
 import { ThingLayer, trunksOf, Ways } from '../../src/build/things/lay.ts'
-import { FABLE, LOCAL, localKind } from '../../src/build/things/local.ts'
+import { FABLE, LOCAL, localKind, STALLS } from '../../src/build/things/local.ts'
 import { thingModel } from '../../src/build/things/models.ts'
 import { noEdits, type Edits } from '../../src/core/edits.ts'
 import { bounds, dist, lineDistance, pointInRing } from '../../src/core/geom.ts'
@@ -147,6 +147,17 @@ describe('local things', () => {
     const less = lay(o => { o.environment.goods = 'desert'; o.things.kinds.jar = 0 }), left = new Set(less.map(key))
     expect(less.some(t => t.kind === 'jar')).toBe(false)
     expect(desert.filter(t => t.kind !== 'jar' && !left.has(key(t)))).toEqual([])
+  })
+
+  it('market stalls look like the shops and keep their places and their amount', () => {
+    const { lay, usual } = of('lowfair'), stalls = (l: PlacedThing[]) => l.filter(t => /stall$/.test(t.kind)), spots = (l: PlacedThing[]) => stalls(l).map(t => `${t.x} ${t.y}`).sort()
+    expect(stalls(usual).length).toBeGreaterThan(3)
+    for (const [fronts, kind] of Object.entries(STALLS)) {
+      const now = lay(o => { o.trades.fronts = fronts as keyof typeof STALLS })
+      expect(new Set(stalls(now).map(t => t.kind))).toEqual(new Set([kind]))
+      expect(spots(now)).toEqual(spots(usual))
+      expect(stalls(lay(o => { o.trades.fronts = fronts as keyof typeof STALLS; o.things.kinds.stall = 0 }))).toEqual([])
+    }
   })
 
   it('of a tale grow with the degree and follow the house', () => {
