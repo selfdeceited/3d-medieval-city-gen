@@ -8,6 +8,7 @@ import { mix, rgb, shade, type MaterialId, type Rgb, type V3 } from '../../core/
 import type { HouseEdit, WallKind } from '../../core/edits.ts'
 import type { Fronts, Gables, Openings, RoofCover, RoofType, StyleOptions, Temple, TemplePlan, CastlePlan } from '../../core/options.ts'
 import { Rng } from '../../core/random.ts'
+import type { Ruin } from '../../core/ruins.ts'
 import type { Kind } from '../../core/trades.ts'
 import { STRAW, woodless } from '../../core/wards.ts'
 import { block, facade, panel, plan, plate, point, strip, walls, type Brush, type Facade } from './brush.ts'
@@ -101,7 +102,7 @@ export function entrance(ring: Ring, entry: Doorway | null, ground: Footing, roo
 
 export type Custom = 'bays' | 'court' | 'vaults' | 'stairs' | 'tower' | 'cellar' | 'galleries'
 /** What the interface shows about a finished building. */
-export interface HouseFact { kind: Kind; /** Form of a church or a castle. */ temple?: TemplePlan; style?: Temple; castle?: CastlePlan; floors: number; /** Height of the eaves above the water. */ eave?: number; walls: WallKind; roof: RoofType; cover: RoofCover; openings?: Openings; gables?: Gables; fantasy?: number; wallColour: string; roofColour: string; /** What stands on the roof. */ turret?: Crown | 'none'; turretSize?: number; turretPitch?: number; /** The whole building is a tower. */ tower?: true; /** What the custom of the land added. */ customs?: Custom[]; /** Ground under the stairs outside, which stays free. */ steps?: { at: Pt; r: number }[]; smoke?: V3; /** Of big buildings only. */ door?: Door; /** Height of the paved ward of a castle. */ deck?: number; /** An own model stands here; `tight` when the plot is too small for it. */ model?: { id: string; title: string; scale: number; tight: boolean } }
+export interface HouseFact { kind: Kind; /** Nothing but ruins. */ ruin?: Ruin; /** Form of a church or a castle. */ temple?: TemplePlan; style?: Temple; castle?: CastlePlan; floors: number; /** Height of the eaves above the water. */ eave?: number; walls: WallKind; roof: RoofType; cover: RoofCover; openings?: Openings; gables?: Gables; fantasy?: number; wallColour: string; roofColour: string; /** What stands on the roof. */ turret?: Crown | 'none'; turretSize?: number; turretPitch?: number; /** The whole building is a tower. */ tower?: true; /** What the custom of the land added. */ customs?: Custom[]; /** Ground under the stairs outside, which stays free. */ steps?: { at: Pt; r: number }[]; smoke?: V3; /** Of big buildings only. */ door?: Door; /** Height of the paved ward of a castle. */ deck?: number; /** An own model stands here; `tight` when the plot is too small for it. */ model?: { id: string; title: string; scale: number; tight: boolean } }
 
 export const hex = (c: Rgb): string => '#' + c.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('')
 

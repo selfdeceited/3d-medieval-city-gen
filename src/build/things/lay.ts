@@ -2,7 +2,7 @@ import type { Building, City } from '../../core/city.ts'
 import { districtLook, wardIn, type Edits } from '../../core/edits.ts'
 import { add, bounds, closer, centroid, inWater, dist, lerp, lineDistance, outward, pointInRing, rowsOf, scale, signedArea, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
 import { WATER_LEVEL, type Ground } from '../../core/ground.ts'
-import { isRuin } from '../../core/makes.ts'
+import { ruinsOf } from '../../core/ruins.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import { hash, Rng } from '../../core/random.ts'
 import { PER_METRE, type MaskBox, type StreetMask } from '../../core/streets.ts'
@@ -197,7 +197,8 @@ export class ThingLayer {
     for (const t of trees) room.take(t, 'tree')
     const wards = new Map<number, Ward>(), wardOf = (d: number): Ward => { let w = wards.get(d); if (!w) wards.set(d, (w = options.buildings.wards ? wardIn(this.city, d, edits) : 'plain')); return w }
     const thingsIn = (d: number): number => districtLook(options, wardOf(d), edits.districts[d]).things
-    const houses = this.city.houses.filter(h => !h.gone).map(h => ({ h, ...(isRuin(this.city.given?.makes?.[h.id]) && !edits.houses[h.id] ? { items: [], door: null } : this.house(h, kinds[h.id] ?? h.role, wardOf(h.district))) }))
+    const ruins = ruinsOf(this.city, options, edits)
+    const houses = this.city.houses.filter(h => !h.gone).map(h => ({ h, ...(ruins.has(h.id) ? { items: [], door: null } : this.house(h, kinds[h.id] ?? h.role, wardOf(h.district))) }))
     for (const { door } of houses) if (door) room.take(door, 'door')
     const fill = (place: string, items: readonly Candidate[], factor: number, degree = city) => {
       if (place in edits.places) return

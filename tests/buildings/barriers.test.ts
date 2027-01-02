@@ -50,6 +50,13 @@ const of = (frame: Ring, edits: Edits = noEdits(), c = city) => barriersOf(c, { 
 
 describe('walls and doors of a town', () => {
   const e = city.extent, all = of([[e.minX, e.minY], [e.maxX, e.minY], [e.maxX, e.maxY], [e.minX, e.maxY]])
+  it.each(['old', 'burnt'] as const)('lead into ruins through their gaps: %s', ruin => {
+    const some = city.houses.filter(h => h.role === 'house' && !h.gone && h.area > 50).slice(0, 12), edits = { ...noEdits(), houses: Object.fromEntries(some.map(h => [h.id, { ruin }])) }
+    const before = some.map(h => of(around(h.centre, 1), noEdits())), after = some.map(h => of(around(h.centre, 1), edits))
+    const inside = (l: typeof before) => some.filter((h, i) => inShape(h.centre, [h.ring]) && inShape(h.centre, l[i]!.solids)).length, walls = after.reduce((s, b) => s + areaOf(b.solids), 0)
+    expect(inside(before)).toBeGreaterThan(8); expect(inside(after)).toBeLessThan(3)
+    expect(walls).toBeGreaterThan(20); expect(walls).toBeLessThan(before.reduce((s, b) => s + areaOf(b.solids), 0) * 0.8)
+  })
   it('cover the houses and leave the main roads free', () => {
     const plain = city.houses.filter(h => h.role === 'house' && !h.gone)
     expect(plain.filter(h => !inShape(h.centre, all.solids) && inShape(h.centre, [h.ring])).length).toBe(0)

@@ -36,7 +36,7 @@ export async function packScene(scene: CityScene, engine: Engine, { board, look,
 
 /** Everything but homes gets a pin with its name. */
 function placesOf({ facts, info }: Engine): Place[] {
-  const trades = [...facts].flatMap(([id, f]): Place[] => { const icon = iconOf(f.kind), plot = info!.plots[id]; return icon && plot && !plot.gone ? [{ at: plot.centre, title: f.model?.title ?? KINDS[f.kind].title, icon }] : [] })
+  const trades = [...facts].flatMap(([id, f]): Place[] => { const icon = f.ruin ? undefined : iconOf(f.kind), plot = info!.plots[id]; return icon && plot && !plot.gone ? [{ at: plot.centre, title: f.model?.title ?? KINDS[f.kind].title, icon }] : [] })
   const middle = (r: readonly (readonly [number, number])[]) => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length] as const
   return [...trades, ...info!.halls.map(({ ring, form, name }): Place => ({ at: middle(ring), title: name ?? titleOf(form), icon: HALL_ICONS[form] ?? 'castle' }))]
 }

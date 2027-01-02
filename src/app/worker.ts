@@ -21,6 +21,7 @@ import { interpret } from '../core/interpret.ts'
 import type { MeshPart } from '../core/mesh.ts'
 import { CityFormatError, parseCityText } from '../core/parse.ts'
 import type { MaskBox, StreetMask } from '../core/streets.ts'
+import { ruinsOf } from '../core/ruins.ts'
 import type { PlacedThing } from '../core/things.ts'
 import type { GroundRequest, GroundResponse } from './ground.worker.ts'
 import type { CityInfo, GroundMaps, Plot, Request, Response } from './protocol.ts'
@@ -154,7 +155,7 @@ async function buildModels({ id, options, edits, paint, fresh, tiled }: Extract<
 async function layThings({ options, edits, fresh }: Extract<Request, { type: 'build' }>, mine: Current): Promise<{ list: PlacedThing[]; goals: Goal[] } | null> {
   const { city, grid, masks } = mine, { ground, kinds } = mine.last!, { seed, land, fantasy, environment: { relief, trees, orchards, flora, goods } } = options
   const layerKey = JSON.stringify([seed, relief, land, orchards, options.roads.width, options.buildings.undercroft, city.given?.things ? options.walls : 0]), districts = Object.entries(edits.districts).map(([k, e]) => [k, e.things ?? 1, e.fantasy, e.ward]).filter(([, n, f, w]) => n !== 1 || f !== undefined || w), tales = Object.entries(edits.houses).flatMap(([k, e]) => (e.fantasy === undefined ? [] : [[k, e.fantasy]]))
-  const laid = JSON.stringify([layerKey, trees, flora, goods, fantasy, tales, options.things, options.trades.fronts, options.buildings.wards, options.buildings.stairs, edits.places, edits.models, edits.swaps, districts, kinds])
+  const laid = JSON.stringify([layerKey, trees, flora, goods, fantasy, tales, options.things, options.trades.fronts, options.buildings.wards, options.buildings.stairs, edits.places, edits.models, edits.swaps, districts, kinds, [...ruinsOf(city, options, edits).keys()]])
   if (laid === mine.laid && !fresh) return null
   if (!mine.layer || mine.layerKey !== layerKey) {
     const ways = new Ways((await masks)[0], townBox(grid))

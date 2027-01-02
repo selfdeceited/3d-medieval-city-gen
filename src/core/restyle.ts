@@ -114,7 +114,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const show = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v))
 
 /** What a preset decides; the rest belongs to the user. */
-export const withPreset = (p: StyleOptions, now: StyleOptions): StyleOptions => structuredClone({ ...p, seed: now.seed, things: now.things, land: now.land, night: now.night, watch: now.watch, weather: now.weather, water: now.water, fantasy: now.fantasy })
+export const withPreset = (p: StyleOptions, now: StyleOptions): StyleOptions => structuredClone({ ...p, seed: now.seed, things: now.things, land: now.land, night: now.night, watch: now.watch, weather: now.weather, water: now.water, fantasy: now.fantasy, ruins: now.ruins })
 
 /** Makes the whole change or none of it. Files are read leniently; here a value that does not fit is an error with a reason. */
 export function restyle(now: Look, c: Restyle, city: Scope): Look & { said: string[] } {

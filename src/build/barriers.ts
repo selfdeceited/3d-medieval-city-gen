@@ -5,6 +5,7 @@ import type { Barriers, Door } from '../core/foundry.ts'
 import { campIn } from '../core/grounds.ts'
 import { Lot } from '../core/halls.ts'
 import { MeshSink } from '../core/mesh.ts'
+import { ruinsOf } from '../core/ruins.ts'
 import { isLandmark } from '../core/trades.ts'
 import { band, common, cut, join, swell, type Shape } from '../plan/poly.ts'
 import { drawHall } from './buildings/halls.ts'
@@ -22,6 +23,8 @@ import { sectionOf, tidied } from './section.ts'
 
 /** The cut goes above plinths and steps and below windows and arches. */
 const CUT = 1.3
+/** Ruins have holes of windows, so they are cut below them; what is lower can be stepped over. */
+const LOW = 0.8
 /** Big buildings stand on a base of this height. */
 const PLINTH = 0.5
 /** Thickness of the walls around the ward of a castle, metres. */
@@ -46,8 +49,11 @@ export function barriersOf(city: City, { ground, options, edits, kinds }: Built,
     }
     if (door) doors.push(door); else big.push({ ring, ...front })
   }
+  const ruins = ruinsOf(city, options, edits)
   for (const h of city.houses) {
     if (h.gone || !near(h.ring)) continue
+    // One walks into a ruin through its gaps. Charred posts are no walls.
+    if (ruins.has(h.id)) { const sink = new MeshSink(); buildBuildings(city, ground, options, sink, { edits, kinds, only: id => id === h.id }); solids.push(sectionOf(base(sink), (x, y) => ground.height(x, y), LOW).filter(r => Math.abs(signedArea(r)) > 0.3)); continue }
     const kind = kinds[h.id] ?? h.role
     if (!isLandmark(kind) && !edits.houses[h.id]?.model) {
       const { ring } = tidy(h.ring, h.edges), door = doorOf(h, options.seed, kind)

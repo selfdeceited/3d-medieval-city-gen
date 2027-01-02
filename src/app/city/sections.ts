@@ -7,12 +7,12 @@ import { factor, metres, percent, share, type Control } from '../ui/rows.tsx'
 import { GROUPS } from './controls.ts'
 import type { Shown } from './settings.ts'
 
-type PartId = 'style' | 'fantasy' | 'walls' | 'roofs' | 'facades' | 'trades' | 'landmarks' | 'ramparts' | 'roads' | 'bridges' | 'fences' | 'things' | 'own' | 'land' | 'water' | 'green' | 'weather' | 'night'
+type PartId = 'style' | 'fantasy' | 'ruins' | 'walls' | 'roofs' | 'facades' | 'trades' | 'landmarks' | 'ramparts' | 'roads' | 'bridges' | 'fences' | 'things' | 'own' | 'land' | 'water' | 'green' | 'weather' | 'night'
 export type { PartId }
 export interface Page extends Stop { parts: readonly (readonly [id: PartId, title: string])[] }
 /** The settings of the city by subject. */
 export const PAGES: readonly Page[] = [
-  { id: 'style', name: tr('Style'), icon: 'style', parts: [['style', tr('Style')], ['fantasy', tr('Fantasy')]] },
+  { id: 'style', name: tr('Style'), icon: 'style', parts: [['style', tr('Style')], ['fantasy', tr('Fantasy')], ['ruins', tr('Ruins')]] },
   { id: 'houses', name: tr('Houses'), icon: 'house', parts: [['walls', tr('Floors and walls')], ['roofs', tr('Roofs')], ['facades', tr('Windows and beams')], ['trades', tr('Shops and workshops')]] },
   { id: 'keep', name: tr('Fortress'), icon: 'keep', parts: [['landmarks', tr('Castle and temples')], ['ramparts', tr('City walls')]] },
   { id: 'streets', name: tr('Streets'), icon: 'street', parts: [['roads', tr('Roads and squares')], ['bridges', tr('Bridges')], ['fences', tr('Fences')]] },
@@ -21,7 +21,7 @@ export const PAGES: readonly Page[] = [
   { id: 'sky', name: tr('Weather'), icon: 'sky', parts: [['weather', tr('Weather')], ['night', tr('Light at night')]] },
 ]
 
-const STATIC: Partial<Record<PartId, string>> = { fantasy: 'Fantasy', walls: 'Walls', roofs: 'Roofs', facades: 'Facades', trades: 'Trades', landmarks: 'Castle and temples', ramparts: 'Walls and towers', fences: 'Fences', roads: 'Roads', green: 'Greenery', weather: 'Weather', night: 'Night' }
+const STATIC: Partial<Record<PartId, string>> = { fantasy: 'Fantasy', ruins: 'Ruins', walls: 'Walls', roofs: 'Roofs', facades: 'Facades', trades: 'Trades', landmarks: 'Castle and temples', ramparts: 'Walls and towers', fences: 'Fences', roads: 'Roads', green: 'Greenery', weather: 'Weather', night: 'Night' }
 const signed = (v: number) => `${v > 0 ? '+' : ''}${metres(v)}`
 
 function landControls({ city: { citadel, planned, peak }, options: { land: { shape } } }: Shown): Control[] {

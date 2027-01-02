@@ -89,7 +89,7 @@ export class Card {
   /** The settings of the district as they are now, its own and those of the city. */
   get districtValues(): Record<string, unknown> {
     const o = this.source.options(), e = this.districtEdit, ward = e.ward ?? this.source.info()?.districts[Number(this.district)]?.ward ?? 'plain', look = districtLook(o, ward, e)
-    return { ...look.buildings, ward, workshops: look.workshops, shops: look.shops, things: e.things ?? 1, fantasy: e.fantasy ?? o.fantasy.degree, roof: e.roof ?? '' }
+    return { ...look.buildings, ward, workshops: look.workshops, shops: look.shops, things: e.things ?? 1, fantasy: e.fantasy ?? o.fantasy.degree, ruins: e.ruins ?? o.ruins.houses, ruin: e.ruin ?? o.ruins.kind, roof: e.roof ?? '' }
   }
 
   set(level: Level, field: string, value: unknown): void {

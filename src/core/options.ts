@@ -1,6 +1,7 @@
 import { tr } from './lang.ts'
 import { NO_STAIRS, USUAL_STAIRS } from './stairs.ts'
 import type { Flavour } from './fantasy.ts'
+import type { Ruin } from './ruins.ts'
 import type { BridgeKind } from './bridges.ts'
 import { THING_KINDS, type UsualKind } from './things.ts'
 
@@ -255,10 +256,13 @@ export interface StyleOptions {
   }
   /** Lies over any style; at degree 0 the city is an ordinary one. */
   fantasy: { kind: Flavour; degree: number }
+  /** Shares in ruins of the houses and of the length of the city walls, 0..1, and what has become of the houses. */
+  ruins: { houses: number; walls: number; kind: Ruin }
 }
 
 /** Allowed range of every number, for sliders and for files from outside. */
 export const LIMITS: Record<string, readonly [number, number]> = {
+  'ruins.houses': [0, 1], 'ruins.walls': [0, 1],
   seed: [0, 2 ** 31 - 1],
   'buildings.wards': [0, 1], 'buildings.heightScale': [0.6, 1.8], 'buildings.minFloors': [1, 6], 'buildings.maxFloors': [1, 8], 'buildings.centreBias': [0, 1],
   'buildings.roofs.gable': [0, 1], 'buildings.roofs.hip': [0, 1], 'buildings.roofs.pyramid': [0, 1], 'buildings.roofs.flat': [0, 1], 'buildings.roofPitch': [15, 65],
@@ -294,6 +298,7 @@ export const CHOICES = {
   temple: [['gothic', tr('Gothic')], ['basilica', tr('Basilicas with round arches')], ['domed', tr('Domed with a bell tower')], ['minarets', tr('Domed with minarets')], ['ottoman', tr('Low dome and pencil minarets')], ['tented', tr('Tent-roofed')], ['whitestone', tr('White stone with onion domes')], ['whitecathedral', tr('White-stone cathedral, tent-roofed churches')], ['stave', tr('Stave churches')], ['pagoda', tr('Pagodas')], ['pyramid', tr('Stepped pyramids')]],
   flora: [['mixed', tr('Usual##trees')], ['palms', tr('Palms')], ['cypress', tr('Cypresses')], ['bare', tr('Bare')], ['taiga', tr('Birches and spruces')], ['pines', tr('Conifers')], ['blossom', tr('Cherries and bamboo')], ['jungle', tr('Jungle')]],
   goods: [['common', tr('Usual##objects')], ['desert', tr('Desert')], ['islands', tr('Islands')], ['port', tr('Port')], ['gothic', tr('Gothic##style')], ['wooden', tr('Wooden city')], ['fjord', tr('Fjord')], ['mountain', tr('Mountains')], ['balkan', tr('Balkan city')], ['china', tr('Chinese city')], ['east', tr('Japanese city')], ['maya', tr('Mesoamerican city')]],
+  ruin: [['old', tr('Abandoned')], ['burnt', tr('Burnt down')]],
   flavour: [['elven', tr('Elven')], ['dwarven', tr('Dwarven')], ['arcane', tr('City of mages')]],
 } as const
 /** What one temple can be; a cathedral alone among wooden churches is a matter of the whole city. */
@@ -348,6 +353,7 @@ const halfTimbered: StyleOptions = {
     roadColour: '#c9b48f', waterColour: '#3f7f92',
   },
   fantasy: { kind: 'elven', degree: 0 },
+  ruins: { houses: 0, walls: 0, kind: 'old' },
 }
 
 const variant = (over: {
@@ -371,6 +377,7 @@ const variant = (over: {
   land: { ...halfTimbered.land },
   environment: { ...halfTimbered.environment, ...over.environment },
   fantasy: { ...halfTimbered.fantasy },
+  ruins: { ...halfTimbered.ruins },
 })
 
 export const PRESETS: readonly Preset[] = [

@@ -132,6 +132,7 @@ export function GraphicsPart() {
 
 const BODIES: Partial<Record<PartId, ReactNode>> = {
   style: <StylePart />, trades: <TradesPart />, ramparts: <WallsPart />, fences: <FencesPart />, bridges: <BridgesPart />, roads: <RoadsPart />, things: <ThingsPart />, own: <OwnPart />, land: <LandPart />, water: <WaterPart />,
+  ruins: <><Settings of="ruins" /><Note>{tr('Ruins lie together, churches and the castle fall last. One building or one district can be set on its own: click it in the city.')}</Note></>,
   fantasy: <><Settings of="fantasy" /><Note>{tr('Goes over any style. Up to 30% mostly the colours change, up to 60% the houses and towers, and beyond that wonders appear. More fairy-tale objects turn up in the streets too.')}</Note></>,
 }
 

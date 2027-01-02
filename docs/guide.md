@@ -299,6 +299,8 @@ The “Names” button shows the names of the city, districts and streets. Citie
 
 ### Trades
 
+**Ruins** (Style → Ruins) put a share of the houses in ruins, abandoned and grown over or burnt down. They lie together, as after a fire; churches and the castle fall last. “Fallen city walls” breaks down stretches and towers of the walls and leaves breaches. Click a building to ruin it alone or to build it up again, and set a district apart in its settings. Any other change of a ruin builds the house up again.
+
 Stalls on the markets look like the shops: “Shop fronts” gives them striped awnings, plain cloth, sails on poles, plank roofs or short curtains.
 
 Twenty types: workshops, shops, taverns, a hospital, a school, a town hall, a bathhouse and others. Their shares are adjustable, and a list in the panel leads to a building.

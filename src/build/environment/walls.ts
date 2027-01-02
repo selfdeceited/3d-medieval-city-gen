@@ -2,9 +2,10 @@ import { armsOf } from '../../core/arms.ts'
 import type { City, Gate, WallCircuit } from '../../core/city.ts'
 import { add, centroid, dist, dot, lerp, lineDistance, outward, pointInRing, scale, segmentDistance, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
 import type { Ground } from '../../core/ground.ts'
-import { shade, type MeshSink, type Rgb, type V3 } from '../../core/mesh.ts'
+import { circle, rgb, shade, type MeshSink, type Rgb, type V3 } from '../../core/mesh.ts'
 import type { Merlon, StyleOptions } from '../../core/options.ts'
 import { Rng } from '../../core/random.ts'
+import { fallen } from '../../core/ruins.ts'
 import { lookAt, towerSize } from '../../core/site.ts'
 import { buildGate, gatePlan } from './gate.ts'
 import type { Floor } from './floors.ts'
@@ -121,11 +122,12 @@ export function buildWalls(city: City, ground: Ground, o: StyleOptions, all: Mes
     for (const run of runsOf(circuit, p => stops(p) || wet(p))) {
       // Ends that meet each other close a ring without towers.
       const ring = run.length > 3 && dist(run[0]!, run.at(-1)!) < 0.1, a = ring ? { p: run[0]!, hidden: 0 } : end(run[0]!), b = ring ? { p: run[0]!, hidden: 0 } : end(run.at(-1)!), path = [a.p, ...run.slice(1, -1), b.p]
-      if (material === 'palisade') path.slice(1).forEach((q, i) => palisade(all, ground, path[i]!, q, i ? 0 : a.hidden, i < path.length - 2 ? 0 : b.hidden, shape, c))
+      if (falls(circuit, lerp(a.p, b.p, 0.5), o)) broken(sink, all, ground, path, shape, c, wood, o.environment.grassColour)
+      else if (material === 'palisade') path.slice(1).forEach((q, i) => palisade(all, ground, path[i]!, q, i ? 0 : a.hidden, i < path.length - 2 ? 0 : b.hidden, shape, c))
       else curtain(sink, ground, path, a.hidden, b.hidden, shape, teeth, c, material === 'logs')
     }
   }
-  for (const { circuit, spec, pitch } of towerPlans(city, ground, o)) { const d = dressed[city.circuits.indexOf(circuit)]!; buildTower(d.sink, ground, spec, { ...d.c, pitch }) }
+  for (const { circuit, spec, pitch } of towerPlans(city, ground, o)) { const d = dressed[city.circuits.indexOf(circuit)]!; if (!circuit.solid && falls(circuit, [spec.at[0] + 1, spec.at[1]], o)) stump(d.sink, all, ground, spec, d.c, o.environment.grassColour); else buildTower(d.sink, ground, spec, { ...d.c, pitch }) }
   for (const [i, circuit] of city.circuits.entries()) {
     const { o, sink, c, material, teeth } = dressed[i]!
     const shape = wallShape(city, circuit, o)
@@ -173,6 +175,41 @@ function gateEnd(g: Gate, r: number, side: 0 | 1): { p: Pt; hidden: number } {
 }
 
 const STEP = 8, PIECE = 96
+/** The walls of the castle are kept up the longest. */
+const falls = (c: WallCircuit, at: Pt, o: StyleOptions): boolean => (c.role !== 'citadel' || o.ruins.walls >= 1) && fallen(at, o)
+
+/** What is left of a stretch of a wall: a broken edge, a breach or two down to the ground, fallen stones and grass. A palisade keeps some of its logs. */
+function broken(sink: MeshSink, all: MeshSink, ground: Ground, path: readonly Pt[], s: WallShape, c: WallColours, wood: boolean, grass: string): void {
+  const l = path.slice(1).reduce((a, q, i) => a + dist(path[i]!, q), 0), r = new Rng(214, Math.round(path[0]![0] * 10), Math.round(path[0]![1] * 10)), wide = wood ? 0.8 : 1.6, thick = wood ? 0.6 : s.thickness, green = rgb(grass)
+  const holes = Array.from({ length: l > 60 ? 2 : 1 }, (_, i) => ({ at: l * (l > 60 ? 0.3 + 0.4 * i : 0.5) + r.range(-0.12, 0.12) * l, half: Math.min(l * 0.18, r.range(3, 8)) }))
+  let gone = 0
+  path.slice(1).forEach((b, i) => {
+    const a = path[i]!, long = dist(a, b), d = unit(sub(b, a)), out = outward(a, b), n = Math.max(1, Math.round(long / wide)), w = long / n
+    for (let k = 0; k < n; k++) {
+      const x = gone + (k + 0.5) * w, p = lerp(a, b, (k + 0.5) / n), z = ground.height(...p), low = Math.min(...[-1, 1].flatMap(u => [-1, 1].map(v => ground.height(...add(add(p, scale(d, (u * w) / 2)), scale(out, (v * thick) / 2)))))) - 0.9, home = lerp(a, b, Math.min(1, ((Math.floor((k * w) / PIECE) + 0.5) * PIECE) / long))
+      // Beside a tower it stands nearly whole, towards a breach it goes down.
+      const off = Math.min(...holes.map(h => Math.abs(x - h.at) - h.half)), rise = Math.max(0, Math.min(1, off / (s.height * 1.1))), top = Math.max(0.15, Math.round(((s.height - 0.4) * rise * (1 - 0.28 * r.next())) / 0.45) * 0.45), m = sink.get('masonry', 'base', home)
+      if (wood) { if (off > 0 && r.chance(0.35 + 0.5 * rise)) m.box(p, d, w * 0.9, thick, low, z + Math.max(0.5, s.height * r.range(0.3, 1) * rise), shade(c.stone, r.range(0.7, 1)), { top: true }) }
+      else {
+        if (top > 0.3) m.box(p, d, w + 0.02, thick, low, z + top, shade(c.stone, r.range(0.86, 1.02)), { top: true })
+        if (top > 1.2 && r.chance(0.45)) all.get('turf', 'detail', home).box(p, d, w, thick + 0.1, z + top - 0.02, z + top + r.range(0.1, 0.25), shade(green, r.range(0.7, 0.9)), { top: true })
+      }
+      if (off < 4 && !wood) for (let j = 0; j < 2; j++) { const q = add(add(p, scale(out, r.range(-1, 1) * (thick + 2.5))), scale(d, r.range(-1, 1))), size = r.range(0.4, 1.5), t = r.range(0, 3), g = ground.height(...q); m.box(q, [Math.cos(t), Math.sin(t)], size, size * 0.75, g - 0.4, g + size * r.range(0.3, 0.65), shade(c.stone, r.range(0.8, 1)), { top: true }) }
+    }
+    gone += long
+  })
+}
+
+/** A tower without its head: the drum broken off aslant. */
+function stump(sink: MeshSink, all: MeshSink, ground: Ground, t: TowerSpec, c: WallColours, grass: string): void {
+  const r = new Rng(215, Math.round(t.at[0] * 10), Math.round(t.at[1] * 10)), n = Math.max(12, t.sides), low = ground.range(circle(t.at, t.radius, 8)).min, tall = (t.top - low) * r.range(0.6, 0.95), lean = r.range(0, Math.PI * 2), m = sink.get('masonry', 'base', t.at), thick = Math.min(1.1, t.radius * 0.4), at = t.radius - thick / 2, green = rgb(grass)
+  for (let i = 0; i < n; i++) {
+    const a = t.phase + ((i + 0.5) / n) * Math.PI * 2, p = add(t.at, [Math.cos(a) * at, Math.sin(a) * at]), d: Pt = [-Math.sin(a), Math.cos(a)], w = 2 * t.radius * Math.tan(Math.PI / n) + 0.05, top = low + Math.max(1, Math.round((tall * (0.62 + 0.38 * Math.cos(a - lean)) * r.range(0.86, 1)) / 0.45) * 0.45)
+    m.box(p, d, w, thick, low - 0.9, top, shade(c.stone, r.range(0.86, 1.02)), { top: true })
+    if (r.chance(0.35)) all.get('turf', 'detail', t.at).box(p, d, w * r.range(0.5, 1), thick * r.range(0.5, 1.1), top - 0.02, top + r.range(0.08, 0.2), shade(green, r.range(0.7, 0.9)), { top: true })
+  }
+  for (let i = 0; i < 14; i++) { const a = r.range(0, 7), q = add(t.at, scale([Math.cos(a), Math.sin(a)], r.range(0, 1.7) * t.radius)), size = r.range(0.4, 1.4), g = ground.height(...q); m.box(q, [Math.cos(i), Math.sin(i)], size, size * 0.75, g - 0.4, g + size * r.range(0.3, 0.65), shade(c.stone, r.range(0.8, 1)), { top: true }) }
+}
 
 /** A wall along a line with corners. */
 function curtain(sink: MeshSink, ground: Ground, path: readonly Pt[], hiddenA: number, hiddenB: number, s: WallShape, battlements: Merlon | false, c: WallColours, roofed = false): void {

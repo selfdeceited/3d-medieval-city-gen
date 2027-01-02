@@ -6,6 +6,7 @@ import type { SquareEdit, WayEdit } from './paving.ts'
 import type { HallShape } from './halls.ts'
 import type { Model } from './models.ts'
 import type { CastlePlan, Gables, Openings, RoofCover, RoofType, StyleOptions, Temple, TemplePlan } from './options.ts'
+import type { Ruin } from './ruins.ts'
 import type { StreetEdits } from './relay.ts'
 import { siteCount, type SiteEdits } from './site.ts'
 import { lookOf } from './makes.ts'
@@ -18,6 +19,8 @@ export type WallKind = 'plaster' | 'timber' | 'stone' | 'brick' | 'planks' | 'lo
 /** Changes to one building. A missing field follows the district and the city. */
 export interface HouseEdit {
   kind?: Kind
+  /** Stands in ruins, or whole among them. */
+  ruin?: Ruin | 'none'
   floors?: number
   walls?: WallKind
   roof?: RoofType
@@ -63,6 +66,9 @@ export interface DistrictEdit {
   shops?: number
   /** Multiplies the number of things at the buildings, 0..2. */
   things?: number
+  /** Share of the houses in ruins, 0..1, and what ruins they are. */
+  ruins?: number
+  ruin?: Ruin
 }
 
 /**
@@ -87,7 +93,7 @@ export const wardIn = (city: Pick<City, 'districts'>, district: number, edits: E
 export function districtLook(o: Pick<StyleOptions, 'buildings' | 'trades'>, ward: Ward, e: DistrictEdit | undefined): WardLook {
   const look = wardLook(o, ward)
   if (!e) return look
-  const { ward: _, roof, workshops = look.workshops, shops = look.shops, things = 1, fantasy: _f, ...rest } = e
+  const { ward: _, roof, workshops = look.workshops, shops = look.shops, things = 1, fantasy: _f, ruins: _r, ruin: _k, ...rest } = e
   return { buildings: { ...look.buildings, ...rest, roofs: roof ? { gable: 0, hip: 0, pyramid: 0, flat: 0, [roof]: 1 } : look.buildings.roofs }, workshops, shops, things: look.things * things, thatch: rest.roofCover || rest.roofColours ? 0 : look.thatch }
 }
 

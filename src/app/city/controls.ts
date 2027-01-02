@@ -16,6 +16,10 @@ export const GROUPS: Readonly<Record<string, readonly Control[]>> = {
     { kind: 'few', path: 'fantasy.kind', label: tr('Character'), items: [['elven', tr('Elves'), 'leaf', tr('Elven')], ['dwarven', tr('Dwarves'), 'hammer', tr('Dwarven')], ['arcane', tr('Mages'), 'spark', tr('City of mages')]] },
     { kind: 'slider', path: 'fantasy.degree', label: tr('Strength'), step: 0.05, show: degree },
   ],
+  Ruins: [
+    share('ruins.houses', tr('Houses in ruins')), { kind: 'few', path: 'ruins.kind', label: tr('What happened'), items: [['old', tr('Abandoned'), 'leaf'], ['burnt', tr('Burnt down'), 'flame']] },
+    share('ruins.walls', tr('Fallen city walls')),
+  ],
   Walls: [
     share('buildings.wards', tr('Difference between districts')),
     factor('buildings.heightScale', tr('Floor height')),
@@ -108,6 +112,7 @@ export const WAY = SQUARE.slice(0, 3)
 /** Of one house. */
 export const HOUSE: readonly Control[] = [
   { kind: 'choice', path: 'kind', label: tr('Use'), items: kindsIn('home'), groups: (['workshop', 'shop', 'civic', 'landmark'] as const).map(g => ({ title: GROUP_TITLES[g], items: kindsIn(g) })) },
+  { kind: 'choice', path: 'ruin', label: tr('State of the building'), items: [['none', tr('Whole')], ...CHOICES.ruin] },
   { kind: 'slider', path: 'floors', label: tr('Floors'), range: [1, 8], step: 1 },
   { kind: 'choice', path: 'walls', label: tr('Wall material'), items: CHOICES.walls },
   { kind: 'choice', path: 'roof', label: tr('Roof shape'), items: CHOICES.roof },
@@ -135,7 +140,7 @@ export const WALL: readonly Control[] = [
 ]
 export const FENCE: readonly Control[] = [{ kind: 'choice', path: 'kind', label: tr('Kind of fence'), items: CHOICES.fence }, factor('height', tr('Height'), WALL_HEIGHT), share('round', tr('Rounded corners'), [0, 1])]
 /** The only fields that a church, a cathedral or a castle obeys. */
-export const GRAND = new Set(['kind', 'fantasy', 'wallColour', 'roofColour'])
+export const GRAND = new Set(['kind', 'ruin', 'fantasy', 'wallColour', 'roofColour'])
 /** Of a district. */
 export const DISTRICT: readonly Control[] = [
   { kind: 'choice', path: 'ward', label: tr('Character'), items: WARDS },
@@ -145,6 +150,7 @@ export const DISTRICT: readonly Control[] = [
   { kind: 'slider', path: 'fantasy', label: tr('Fantasy strength'), range: [0, 1], step: 0.05, show: degree },
   share('workshops', tr('Workshops'), [0, 0.6]), share('shops', tr('Shops'), [0, 0.6]),
   factor('things', tr('Objects by the buildings'), [0, 2]),
+  share('ruins', tr('Houses in ruins'), [0, 1]), { kind: 'choice', path: 'ruin', label: tr('What happened'), items: CHOICES.ruin },
   { kind: 'choice', path: 'roof', label: tr('Roof shape##district'), items: [['', tr('Same as the city')], ...CHOICES.roof] },
   { kind: 'choice', path: 'roofCover', label: tr('Roof covering##district'), items: CHOICES.cover },
   { kind: 'colours', path: 'wallColours', label: tr('Walls') }, { kind: 'colours', path: 'roofColours', label: tr('Roofs') },

@@ -69,3 +69,10 @@ The system SHALL draw the picture of the scene for Foundry VTT with the filter c
 #### Scenario: A scene on paper
 - **WHEN** the “Paper” filter is chosen on the map and the user presses “Foundry scene”
 - **THEN** the picture in the archive is drawn on paper, and the walls, doors and light stay in their places
+
+### Requirement: Ruins in the scene for Foundry
+Walls of ruins and of fallen city walls SHALL follow the model: breaches and gaps SHALL stay open, and a ruin SHALL get neither a door nor a note.
+
+#### Scenario: A burnt house on the battle map
+- **WHEN** a frame with a burnt house is exported
+- **THEN** only its standing walls are walls in Foundry, and a token walks in through a gap

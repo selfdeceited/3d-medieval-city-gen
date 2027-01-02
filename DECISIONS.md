@@ -987,6 +987,15 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 777. **Left alone:** about one town in 1000, most of them hamlets in a narrow place: a road that shaves a river bank below a castle, a castle gate 4 m from a wall.
 778. **The check is milder in two places:** a street may touch the wall of a yard with its half width, and a road ends at a growth point when it is within 5 m of it.
 
+### Ruins
+779. **Ruins are a state, not a style:** a slider for the city, for a district and a choice for one building, over any style. A preset leaves it as it is.
+780. **Two states:** abandoned (ivy, bushes, grass on the broken edges) and burnt down (soot, ash, charred posts, the chimney left). Houses of wood leave a frame, houses of stone leave walls with the holes of windows, often with one gable.
+781. **Ruins lie together.** Neighbours fall together, by patches about 70 m wide, and the share holds for each district. Moving the slider up only adds ruins, those already there stay.
+782. **Churches and the castle fall last,** after most of the houses. By hand any of them can be ruined at once. Buildings that the plan placed on plots of their own (monasteries, barracks, arenas) stay whole.
+783. **Any other change builds a ruin up again,** as with ruins of drawn maps (591). Those maps keep their own look of ruins.
+784. **Fallen city walls** go by stretches from tower to tower, each with one or two breaches; gates stay. The walls of a castle fall only at 100 %. One can walk through a breach, and in Foundry it is open too, as both follow the model.
+785. **A ruin has no trade:** no goods at its door, no smoke, no sign, no mark in Foundry. Its walls in Foundry are cut from the model 0.8 m above the ground, below the windows, so the gaps are open and there is no door. Ruins of drawn maps go the same way.
+
 ## Measurements of the base version
 
 Ashhill, 3780 buildings, 1920×1080, RTX 3050 Ti: 104 frames per second median, 36 in the worst 5%. A change of a setting is visible after 1.1-1.7 s, the longest interface pause is about 0.2 s. The frame rate on integrated graphics was not measured.

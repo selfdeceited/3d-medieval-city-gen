@@ -29,7 +29,7 @@ export interface SettingsHost {
 }
 
 /** What a preset decides; the rest belongs to the user. */
-const styled = (o: StyleOptions) => JSON.stringify({ ...o, seed: 0, things: 0, land: 0, night: 0, weather: 0, water: 0, fantasy: 0 }), presetOf = (o: StyleOptions) => PRESETS.find(p => styled(p.options) === styled(o)) ?? nearest(o)
+const styled = (o: StyleOptions) => JSON.stringify({ ...o, seed: 0, things: 0, land: 0, night: 0, weather: 0, water: 0, fantasy: 0, ruins: 0 }), presetOf = (o: StyleOptions) => PRESETS.find(p => styled(p.options) === styled(o)) ?? nearest(o)
 const parts = (o: StyleOptions) => [o.buildings, o.landmarks, o.walls, o.roads, o.environment].flatMap(g => Object.values(g).map(v => JSON.stringify(v)))
 /** The style that a changed look, or one saved before the styles were improved, has most in common with. */
 export function nearest(o: StyleOptions): Preset {

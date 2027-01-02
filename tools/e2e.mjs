@@ -310,6 +310,27 @@ await Promise.all([
     await rebuilt(() => page.setInputFiles('#file', `${out}/fantasy.json`))
     check('a project keeps the fantasy', await name() === 'Lowfair' && (await state()).degree === 0.4 && await glow() === saved, `${saved}`)
   }),
+  scenario('ruins', async ({ page, rebuilt }) => {
+    const ruins = () => page.evaluate(() => [...window.engine.facts].filter(([, f]) => f.ruin).map(([i, f]) => `${i}:${f.ruin}`)), all = await page.evaluate(() => window.engine.facts.size)
+    const share = page.locator('.part[data-part="ruins"] label', { hasText: /^Houses in ruins/ }).locator('input'), state = page.locator('#card label', { hasText: /^State of the building/ }).locator('select')
+    check('a city stands whole at first', !(await ruins()).length)
+    await openPart(page, 'trades'); await page.click('#kinds [data-kind=church]'); await page.waitForFunction(() => !window.scene.flight)
+    await rebuilt(() => state.selectOption('burnt'))
+    const one = await ruins()
+    check('one church can burn down alone', one.length === 1 && one[0].endsWith(':burnt'), one.join())
+    check('a ruin asks only what matters for it', !await page.locator('#card .page:not([hidden]) label', { hasText: /^Floors/ }).count())
+    await page.screenshot({ path: `${out}/ruined-church.png` })
+    await openPart(page, 'ruins')
+    await rebuilt(() => share.fill('0.4'))
+    const many = await ruins()
+    check('the slider puts a share of the houses in ruins', Math.abs(many.length / all - 0.4) < 0.08 && many.includes(one[0]), `${many.length} of ${all}`)
+    await rebuilt(() => page.locator('.part[data-part="ruins"] label', { hasText: /^Fallen city walls/ }).locator('input').fill('1'))
+    await page.screenshot({ path: `${out}/ruins.png` })
+    await rebuilt(() => state.selectOption('none'))
+    check('a building can be made whole again', !(await ruins()).includes(one[0]))
+    await rebuilt(() => share.fill('0'))
+    check('without a share nothing is in ruins', !(await ruins()).length)
+  }),
   scenario('roads', async ({ page }) => {
     const group = page.locator('.part[data-part="roads"]')
     await openPart(page, 'roads')
