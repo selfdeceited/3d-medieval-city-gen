@@ -18,12 +18,13 @@ import { controlsOf, isMain, PAGES, type Page, type PartId } from './sections.ts
 import { ThingsPart } from './Things.tsx'
 
 /** A small house in the colours and with the roof of a style. */
-function Home({ buildings: b }: StyleOptions) {
+function Home({ buildings: b, landmarks }: StyleOptions) {
   const wall = b.brick > 0.5 ? b.brickColours[0]! : b.wallColours[0]!, roof = b.roofColours[0]!, flat = b.roofs.flat > 0.5
   const top = flat ? <><path d="M6 10h24v2.500H6z" fill={wall} />{b.domes > 0.15 && <path d="M12 10a6 6 0 0 1 12 0z" fill={roof} />}</>
     : b.corners > 0.3 ? <path d="M1 13q9-1.500 13-9h8q4 7.500 13 9l-2 1.500H3z" fill={roof} />
     : b.gables === 'stepped' ? <><path d="M7 13V10h3V7h3V4h3V2h4v2h3v3h3v3h3v3z" fill={wall} /><path d="M27 7l6 6h-4v-3h-2z" fill={roof} /></>
     : <path d={`M3 14L18 ${b.roofPitch > 45 ? 1 : b.roofPitch > 30 ? 4 : 7}L33 14z`} fill={roof} />
+  if (landmarks.temple === 'pyramid') return <svg viewBox="0 0 36 26" aria-hidden="true" className="h-7.25 w-10"><path d="M3 25v-4h3.500v-4H10v-4h3V7h10v6h3v4h3.500v4H33v4z" fill={wall} /><path d="M12.500 4.500h11V7h-11zM6.500 17h6v1.500h-6zM23.500 17h6v1.500h-6z" fill={landmarks.roofColour} /><path d="M15.500 13h5V25h-5z" fill="#c9bb98" /><path d="M16.500 9h3v4h-3z" fill="#3b332c" /></svg>
   return <svg viewBox="0 0 36 26" aria-hidden="true" className="h-7.25 w-10"><path d={`M7 ${flat ? 11 : 13}h22V25H7z`} fill={wall} />{top}<path d="M16 25v-6h4v6z" fill="#3b332c" /></svg>
 }
 

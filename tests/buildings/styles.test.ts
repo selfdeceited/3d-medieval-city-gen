@@ -141,12 +141,9 @@ describe('fantasy', () => {
     expect(cleanEdits({ houses: { 3: { fantasy: 0.4, openings: 'round', gables: 'odd' } } }).houses).toEqual({ 3: { fantasy: 0.4, openings: 'round' } })
   })
 
-  it('stays within the triangle budget on a large city', () => {
-    const big = loadCity('ashhill')
-    for (const kind of FLAVOURS) {
-      const parts = build(big, using(at(kind, 1, 'gothic')))
-      expect(triangles(parts.filter(p => p.layer === 'base'))).toBeLessThan(800_000)
-      expect(triangles(parts)).toBeLessThan(3_400_000)
-    }
+  it.each(FLAVOURS)('stays within the triangle budget on a large city: %s', kind => {
+    const parts = build(loadCity('ashhill'), using(at(kind, 1, 'gothic')))
+    expect(triangles(parts.filter(p => p.layer === 'base'))).toBeLessThan(800_000)
+    expect(triangles(parts)).toBeLessThan(3_400_000)
   }, 30_000)
 })
