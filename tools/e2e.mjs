@@ -110,6 +110,12 @@ await Promise.all([
       window.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }))
     }))
     check('a dropped file opens', await name() === 'Dropped Town')
+    await page.click('#open-city')
+    check('famous cities have pictures', await page.evaluate(async () => { const all = [...document.querySelectorAll('#famous img')]; await Promise.all(all.map(i => i.decode())); return all.length === 3 && all.every(i => i.naturalWidth === 480) }))
+    await rebuilt(() => page.click('#famous button:first-child'))
+    check('a famous city opens and the address names it', await name() === 'Edoras' && await page.evaluate(() => location.hash === '#city=edoras'))
+    await page.reload(); await page.waitForFunction(() => window.engine?.info?.name === 'Edoras', null, { timeout: 60000 })
+    check('it is there again after a reload', true)
   }),
   scenario('generator', async ({ page, name, rebuilt }) => {
     const asked = []

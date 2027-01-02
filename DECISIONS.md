@@ -953,6 +953,11 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 751. **Burial mounds are a kind of green,** not hills: the finest hill of a plan is 40 m wide at the foot, and the ground grid of the scene is too coarse for a mound of 6 m. They lie as meshes on the land and follow its slope.
 752. **A slope in the town is grass or soil, not stone.** This replaces 242: the stone facing looked like paving, and nobody could take it away. It stays only where the bank is steeper than about 55 degrees.
 753. **Paving between the houses ends at about 21 to 31 degrees, a street at 34 to 43.** Only on maps that name their lanes; on the others a gap cannot be told from a street.
+754. **Famous cities are finished files, with their recipes beside them.** `node tools/cities.ts` builds them anew into `public/cities`. So they open in seconds and stay the same when the generator changes.
+755. **Illian and Baldur’s Gate are laid out from descriptions, not traced.** The drafts of Illian made from maps of other people stay out of the repository. Sizes, shores and most streets are our own guess.
+756. **Both are smaller than in the books,** about 2,400 houses each, so that they open on a weak computer too.
+757. **No churches in Edoras and Illian,** their people have none; the plots stay empty.
+758. **“Undo changes” in such a city takes its own changes away too,** such as the old wall of Baldur’s Gate. Opening the city again brings them back.
 
 ## Measurements of the base version
 

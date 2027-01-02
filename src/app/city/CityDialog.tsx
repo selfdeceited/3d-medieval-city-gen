@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ComponentProps, type ReactNode, type 
 import { checkRequest, parseLink, randomSeed } from '../../core/request.ts'
 import { townName } from '../../core/townNames.ts'
 import { FIRST_SITES, SITES } from '../../plan/brief.ts'
-import { fromFile, fromGenerator, newTown, sample, SAMPLES, type Source } from '../cities.ts'
+import { FAMOUS, famous, fromFile, fromGenerator, newTown, sample, SAMPLES, type Source } from '../cities.ts'
 import { Button, ButtonLink, cx, WELL } from '../ui/controls.tsx'
 import { KINGS, SITE, WATABOU } from '../home.ts'
 import { Links, MapsFrom } from '../ui/Links.tsx'
@@ -58,6 +58,16 @@ export function CityDialog({ ref }: { ref: Ref<HTMLDialogElement> }) {
     <dialog ref={ref} id="city-dialog" aria-labelledby="city-dialog-title" onClose={() => setFault('')} className="m-auto max-h-[calc(100vh-32px)] w-[min(860px,calc(100vw-32px))] max-w-none overflow-auto rounded-xl border border-line bg-ink px-6.5 pt-5.5 pb-6 text-chalk backdrop:bg-[rgb(12_17_18/0.62)]">
       <div ref={box} className="grid grid-cols-[minmax(0,1fr)] gap-x-9 gap-y-5 md:grid-cols-[1.15fr_1fr]">
         <div className="col-span-full flex items-center justify-between gap-4"><h2 id="city-dialog-title" className="font-display text-3xl/[1.2]">{tr('Which city shall we build?')}</h2><Button id="close-city" onClick={() => box.current!.closest('dialog')!.close()}>{tr('Close')}</Button></div>
+        <section aria-labelledby="famous-title" className="col-span-full grid gap-2.25 border-b border-line pb-5">
+          <h3 id="famous-title" className={HEAD}>{tr('Famous cities')}</h3>
+          <div id="famous" className="grid gap-3 md:grid-cols-3">{FAMOUS.map(c => (
+            <button key={c.file} type="button" disabled={doing !== ''} onClick={() => void run(c.file, () => famous(c.file))} className="grid cursor-pointer grid-cols-[8rem_1fr] content-start overflow-hidden md:grid-cols-1 rounded-lg border border-line bg-raised text-left hover:border-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-60">
+              <img src={`/cities/${c.file}.jpg`} alt="" width={480} height={300} className="aspect-[8/5] size-full object-cover md:h-auto" />
+              <span className="grid content-start gap-0.75 px-3 pt-2 pb-2.5"><span className="font-semibold">{doing === c.file ? tr('Opening…') : c.title}</span><span className="text-sm text-muted">{c.hint}</span></span>
+            </button>
+          ))}</div>
+          <p className="text-sm text-muted">{tr('Laid out anew from what the books and games tell. This app is not connected with their authors or publishers.')}</p>
+        </section>
         <form ref={make} id="make" noValidate onSubmit={sent('make', invented)} onChange={e => setPlans(plansOf(new FormData(e.currentTarget)))} className="grid content-start justify-items-start gap-3.5">
           <h3 className={HEAD}>{tr('New city')}</h3>
           <Sizes items={[[2500, tr('Small')], [6000, tr('Medium')], [12000, tr('Large')]]} first={6000} />

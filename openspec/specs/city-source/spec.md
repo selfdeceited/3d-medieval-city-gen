@@ -128,3 +128,14 @@ The system SHALL take the surface, softness and width of every road from a map o
 #### Scenario: Ruts through the fields
 - **WHEN** a map with a long pair of ruts is opened
 - **THEN** a narrow earthen track with a soft edge runs there, not a paved main road
+
+### Requirement: Famous cities
+The window for a new city SHALL offer well-known cities of books and games, each with a picture, a name and a line about where it comes from. A chosen one SHALL open with its own look, its changes and a first view, without a server, and the address SHALL name it. The window SHALL say that the app is not connected with the authors and publishers.
+
+#### Scenario: A famous city
+- **WHEN** the user clicks the picture of Baldur’s Gate
+- **THEN** the city opens with its old inner wall, the harbour and the fortress on the long bridge
+
+#### Scenario: A reload
+- **WHEN** the page is reloaded after that
+- **THEN** the same city opens again

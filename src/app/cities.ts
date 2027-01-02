@@ -17,7 +17,21 @@ export const SAMPLES = [
   { file: 'ashhill', title: tr('Ashhill, 3,780 buildings') },
 ]
 
+/** Well-known cities of books and games, laid out anew by `tools/cities.ts`. Each comes with its look and a first view. */
+export const FAMOUS = [
+  { file: 'edoras', title: tr('Edoras'), hint: tr('The hill town of the horse lords, from “The Lord of the Rings”') },
+  { file: 'illian', title: tr('Illian'), hint: tr('The port of canals in the marsh, from “The Wheel of Time”') },
+  { file: 'baldurs-gate', title: tr('Baldur’s Gate'), hint: tr('The great port on the Chionthar, from “Forgotten Realms”') },
+]
+/** One of them. The address then names it. */
+export async function famous(file: string): Promise<Source> {
+  const c = FAMOUS.find(c => c.file === file), r = c && await fetch(`/cities/${file}.json`), project = r?.ok ? readProject(await r.text()) : null
+  if (!c || !project) throw new Error(tr('The example was not found.'))
+  return { name: c.title, text: project.map, project: { ...project, name: c.title }, address: `city=${file}` }
+}
+
 export async function sample(file: string): Promise<Source> {
+  if (FAMOUS.some(c => c.file === file)) return famous(file)
   const r = await fetch(`/samples/${file}.json`)
   if (!r.ok) throw new Error(tr('The example was not found.'))
   return { name: nameFromFile(file), text: await r.text() }

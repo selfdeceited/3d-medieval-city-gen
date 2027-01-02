@@ -35,7 +35,7 @@ The plans page and the 3D page have the same frame.
 
 - the name of the city;
 - the ways to see it: **Plan**, **City**, **Walk**, **Photo** and **Battle map**. You can go from any of them to any other, also from a plan right into a walk. The city waits while you are in its plan: if you change nothing, it is back at once, just as you left it. A city from another program has no plan, so “Plan” is off there;
-- **“New city”**: a new city, a file or an example; on the plans page, variants to choose from;
+- **“New city”**: a new city, one of three famous ones (Edoras, Illian, Baldur’s Gate), a file or an example; on the plans page, variants to choose from;
 - **“Save”** (in 3D): the city file, the 3D model, a picture, a map for a virtual tabletop;
 - **AI** opens the assistant. A second click or Esc folds it;
 - **the flag and the gear**: language, graphics, mouse and keys, links.

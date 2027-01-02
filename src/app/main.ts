@@ -554,7 +554,7 @@ export const view: View = {
     if (!begun) { begun = true; search = url.search; hash = url.hash.slice(1) }
     if (asks(url.searchParams)) void visit(url.searchParams, { search: url.search, hash: '' })
     else if (asks(inHash)) { const q = new URLSearchParams(inHash); q.delete('mode'); void visit(inHash, { search: url.search, hash: inHash.has('mode') ? q.toString() : url.hash.slice(1) }) }
-    else if (!source) open(query.has('city') ? sample(query.get('city')!) : newTown(FIRST.brief, FIRST.name)).catch((e: Error) => warn(e.message))
+    else if (!source) { const city = inHash.get('city') ?? query.get('city'); open(city ? sample(city) : newTown(FIRST.brief, FIRST.name)).catch((e: Error) => warn(e.message)) }
     else address(hash)
   },
   leave() {
