@@ -925,6 +925,9 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 723. **Old files keep their look:** without a setting for bridges they get stone for roads and planks for footbridges.
 724. **Shops need room:** 18 metres of length and 4.5 of width; otherwise the bridge is plain masonry and the card says so.
 725. **The Chinese style keeps stone bridges**, as it is near the limit of triangles.
+726. **Every window has its own light.** Its brightness and flicker are read from a tiny difference in the green of its glass, so no new data goes to the graphics card.
+727. **Shop fronts are darker warm glass**, which glows at about a third of a window.
+728. **Far lights only in the photo mode:** drawing all windows and things everywhere costs speed in large cities.
 
 ## Measurements of the base version
 

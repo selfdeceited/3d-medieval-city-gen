@@ -610,6 +610,8 @@ await Promise.all([
     await page.waitForFunction(() => !!document.fullscreenElement)
     const chrome = ['#panel', '#card', '#compass', '#hint', '.title', '#overview', '#walk', '#photo'], tools = ['#hour', '#run-time', '.sky select', '#fix-camera', '#keep-shot', '#music', '#leave-photo']
     check('photo mode fills the screen and leaves only its tools', !(await seen(chrome)).includes('true') && !(await seen(tools)).includes('false'), `${await seen(chrome)} / ${await seen(tools)}`)
+    const details = () => page.evaluate(async () => { const s = window.scene, was = s.viewpoint, V = a => s.controls.target.clone().set(...a), r = window.engine.info.radius, c = window.engine.info.centre; s.lookFrom(V([c[0], r * 2.4, -c[1] + r * 1.6]), V([c[0], 0, -c[1]]), false); await new Promise(f => setTimeout(f, 300)); const n = s.details.filter(d => d.mesh.visible).length / s.details.length; s.lookFrom(V(was.slice(0, 3)), V(was.slice(3)), false); return n })
+    check('lit windows are drawn to the horizon', await details() === 1)
     check('music plays', await page.evaluate(() => window.photo.music.playing) && await page.getAttribute('#music', 'aria-pressed') === 'true')
     await page.screenshot({ path: `${out}/photo.png` })
     await page.mouse.move(700, 300)

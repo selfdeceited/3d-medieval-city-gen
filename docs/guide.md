@@ -277,7 +277,7 @@ Under the gear at the top right: simple, normal or high (trees with leaves and b
 
 ### Night
 
-Lamps, braziers and bonfires light the paving and walls around them; brightness and darkness are set in “Weather” → “Light at night”.
+Lamps, braziers and bonfires light the paving and walls around them; brightness and darkness are set in “Weather” → “Light at night”. Windows are lit with different strength and flicker a little; with “Motion” off in “Graphics” they stand still.
 
 ### “Paper” filter
 
@@ -340,6 +340,7 @@ The AI button in the bar at the top of both pages opens the “What to change?�
 Press “Photo” at the top or the P key. The city fills the screen, only time, weather and filter remain of the settings, and calm music plays.
 
 - “Save picture” saves a clean frame as PNG, at least 3840 pixels on the long side.
+- Lit windows, lamps and small objects are drawn up to the horizon here; elsewhere only the near ones are, for the sake of speed.
 - Without mouse movement the controls disappear.
 - The camera can be locked, and a viewpoint can be saved as a shot (up to 12, from above and in the street) and returned to.
 - Esc or “Exit” closes the mode.

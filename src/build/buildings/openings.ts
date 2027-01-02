@@ -1,4 +1,4 @@
-import { GLASS_DARK, GLASS_LIT, shade, type Rgb, type V3 } from '../../core/mesh.ts'
+import { GLASS_DARK, litGlass, shade, type Rgb, type V3 } from '../../core/mesh.ts'
 import type { Openings } from '../../core/options.ts'
 import type { Rng } from '../../core/random.ts'
 import { block, panel, point, strip, type Brush, type Facade } from './brush.ts'
@@ -8,7 +8,7 @@ export interface WindowLook { frame: Rgb; shutters: Rgb | null; width: number; h
 
 /** Two casements in a wooden frame. x is the middle, z the sill. */
 export function drawWindow(brush: Brush, f: Facade, x: number, z: number, look: WindowLook, lit: boolean, scale = 1): void {
-  const w = (look.width * scale) / 2, h = look.height * scale, wood = brush.detail('planks'), glass = brush.detail('glass'), g = lit ? GLASS_LIT : GLASS_DARK
+  const w = (look.width * scale) / 2, h = look.height * scale, wood = brush.detail('planks'), glass = brush.detail('glass'), g = lit ? litGlass(...point(f, x, z, 0)) : GLASS_DARK
   if (look.head && look.head !== 'square') {
     const pointed = look.head === 'pointed', n = pointed ? 2 : 3
     wood.polygon(archOutline(f, x, z - 0.12, w * 2 + 0.2, h + 0.24, 0.05, pointed, n), look.frame)
@@ -61,7 +61,7 @@ export function archOutline(f: Facade, x: number, z: number, width: number, heig
 export function drawArchWindow(brush: Brush, f: Facade, x: number, z: number, width: number, height: number, stone: Rgb, rng: Rng, pointed = true): void {
   const m = brush.detail('masonry')
   m.polygon(archOutline(f, x, z - 0.3, width + 0.7, height + 0.65, 0.05, pointed), shade(stone, 1.1))
-  brush.detail('glass').polygon(archOutline(f, x, z, width, height, 0.08, pointed), rng.chance(0.3) ? GLASS_LIT : GLASS_DARK)
+  brush.detail('glass').polygon(archOutline(f, x, z, width, height, 0.08, pointed), rng.chance(0.3) ? litGlass(...point(f, x, z, 0)) : GLASS_DARK)
   const bars = Math.max(1, Math.round(width / 0.9) - 1), spring = z + height - width * (pointed ? 0.9 : 0.5)
   for (let i = 1; i <= bars; i++) {
     const t = x - width / 2 + (width * i) / (bars + 1)
@@ -84,7 +84,7 @@ export function drawRose(brush: Brush, f: Facade, x: number, z: number, r: numbe
   const disc = (radius: number, off: number) => Array.from({ length: 16 }, (_, i) => point(f, x + Math.cos((i / 8) * Math.PI) * radius, z + Math.sin((i / 8) * Math.PI) * radius, off))
   const m = brush.detail('masonry')
   m.polygon(disc(r * 1.22, 0.05), shade(stone, 1.1))
-  brush.detail('glass').polygon(disc(r, 0.08), lit ? GLASS_LIT : GLASS_DARK)
+  brush.detail('glass').polygon(disc(r, 0.08), lit ? litGlass(...point(f, x, z, 0)) : GLASS_DARK)
   for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 4, c = Math.cos(a) * r, s = Math.sin(a) * r; strip(m, f, x - c, z - s, x + c, z + s, r * 0.09, 0.11, stone) }
   m.polygon(disc(r * 0.28, 0.13), stone)
 }

@@ -71,7 +71,7 @@ export class Beams {
         float fades = pow(max(0.0, 1.0 - vAlong), 1.7) * smoothstep(0.0, 0.004, vAlong);
         // The eye in the middle of the beam does not see its skin.
         float close = smoothstep(1.0, 14.0, length(vView));
-        gl_FragColor = vec4(FIRE, min(1.0, on * body * fades * dust * close * (0.3 + 0.35 * haze)));`), 4)
+        gl_FragColor = vec4(FIRE, min(1.0, on * body * fades * dust * close * (0.14 + 0.3 * haze)));`), 4)
     this.trail = mesh(flat, strips, light(/* glsl */ `
       varying vec2 vAt; varying float vSide;
       uniform float level;
@@ -86,7 +86,7 @@ export class Beams {
         float soft = pow(max(0.0, 1.0 - vSide * vSide), 1.6), fades = smoothstep(0.0, 0.1, vAlong) * pow(max(0.0, 1.0 - vAlong), 1.3);
         // Small waves take the light and let it go.
         float n = texture2D(airNoise, vAt / 13.0 + airTime * 0.02).r * texture2D(airNoise, vAt / 5.0 - airTime * 0.031).r;
-        gl_FragColor = vec4(FIRE, min(1.0, on * soft * fades * (0.07 + 0.75 * smoothstep(0.14, 0.52, n))));`), 3)
+        gl_FragColor = vec4(FIRE, min(1.0, on * soft * fades * (0.04 + 0.42 * smoothstep(0.14, 0.52, n))));`), 3)
     this.trail.material.uniforms.level = { value: 0 }
     this.halo = mesh([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], [0, 1, 2, 0, 2, 3], light(/* glsl */ `
       varying vec2 vAt; varying float vPower;
@@ -97,10 +97,10 @@ export class Beams {
         float far = length(v.xyz), a = angleNow(), hit = abs(dot(normalize(sees.xy + 1e-4), vec2(cos(a), sin(a)))) * turning, t = airTime + phase * 7.0;
         float shiver = 1.0 + restless * (sin(t * 9.1) * 0.4 + sin(t * 14.7 + 1.3) * 0.3 + sin(t * 3.7) * 0.5);
         float flash = pow(hit, 90.0) * smoothstep(0.55, 0.0, abs(normalize(sees).z));
-        vPower = shiver * (0.5 + 1.6 * flash);
+        vPower = shiver * (0.3 + 1.0 * flash);
         // In front of the bars of the lamp room.
         v.xyz += eye * min(far * 0.5, beacon.w * 1.5);
-        v.xy += position.xy * max(beacon.w * 4.5, far * 0.014) * (0.85 + 0.15 * shiver + 1.3 * flash);
+        v.xy += position.xy * max(beacon.w * 2.8, far * 0.009) * (0.85 + 0.15 * shiver + 0.8 * flash);
         vAt = position.xy; vAlong = 0.0;
         gl_Position = projectionMatrix * v;
       }`, /* glsl */ `

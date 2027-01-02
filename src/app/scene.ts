@@ -34,6 +34,13 @@ import { surface } from './textures.ts'
 import { Things } from './things.ts'
 
 const DETAIL_RANGE = 620
+/** In the photo mode windows, lamps and other small things are drawn this much further away. */
+const FURTHER = 6000
+/** Candles behind the glass: every window has a brightness and a restlessness of its own, read from its tint (see `litGlass`), and now and then its flame ducks. */
+const GLOWING = /* glsl */ `
+float own = fract(vColor.g * 311.7), beat = airTime * (0.7 + own * 0.6) + own * 61.0;
+float flame = 0.93 + 0.045 * sin(beat * 5.3) + 0.035 * sin(beat * 8.9 + 1.7) - 0.3 * pow(max(0.0, sin(beat * 0.61) * sin(beat * 1.37 + 2.0)), 6.0);
+totalEmissiveRadiance *= night * smoothstep(0.02, 0.06, vColor.r - vColor.b) * (0.55 + 0.45 * fract(own * 7.3)) * flame * (1.0 + afar * clamp(length(vViewPosition) / 500.0 - 0.6, 0.0, 3.0));`
 /** The view from right above stands so many metres over the sea, higher than any mountain. */
 const HIGH = 3000
 /** Geometry sent to the GPU per frame while a new city is being prepared. */
@@ -58,6 +65,8 @@ export class CityScene {
   private readonly sky = new THREE.HemisphereLight()
   private readonly materials = new Map<string, THREE.MeshStandardMaterial>()
   private readonly night = { value: 0 }
+  /** 1 when far windows shine brighter, or they would drown between the pixels. */
+  private readonly afar = { value: 0 }
   private details: { mesh: THREE.Mesh; centre: THREE.Vector3 }[] = []
   private city = new THREE.Group()
   private terrain: Terrain | null = null
@@ -113,6 +122,7 @@ export class CityScene {
   private readonly above = new THREE.OrthographicCamera()
   private flat: FlatView | null = null
   private shooting = false
+  private further = 0
   /** Called before every frame with the seconds since the last one. */
   onStep: ((seconds: number) => void) | null = null
   onFrame: ((ms: number) => void) | null = null
@@ -172,8 +182,10 @@ export class CityScene {
         m.emissive.set('#ffb35c')
         m.onBeforeCompile = s => {
           s.uniforms.night = this.night
-          s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float night;')
-            .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= night * smoothstep(0.02, 0.06, vColor.r - vColor.b);')
+          s.uniforms.airTime = this.air.uniforms.airTime
+          s.uniforms.afar = this.afar
+          s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float night, airTime, afar;')
+            .replace('#include <emissivemap_fragment>', GLOWING)
         }
       }
       m.name = id
@@ -652,6 +664,9 @@ export class CityScene {
   /** Lamps in the streets and on the gates. */
   get lights(): Light[] { return [...lightsOf(this.things.all), ...(this.info?.lanterns ?? []).map(l => ({ ...l, power: 0.9 }))] }
 
+  /** Small things and lit windows stay in the picture up to the horizon; costs speed, so only the photo mode asks for it. */
+  set distant(on: boolean) { this.further = on ? FURTHER : 0; this.afar.value = on ? 1 : 0; this.smokeAt.x = Infinity; this.dirty = true }
+
   setHour(hour: number): void {
     this.hour = hour
     this.flood()
@@ -877,8 +892,8 @@ export class CityScene {
     if (this.dirty) {
       this.dirty = false
       this.light()
-      for (const d of this.details) d.mesh.visible = Math.hypot(d.centre.x - eye.x, eye.y, d.centre.z - eye.z) < DETAIL_RANGE + CELL / 2
-      this.things.cull(new THREE.Vector3(eye.x, -eye.z, eye.y))
+      for (const d of this.details) d.mesh.visible = Math.hypot(d.centre.x - eye.x, eye.y, d.centre.z - eye.z) < DETAIL_RANGE + CELL / 2 + this.further
+      this.things.cull(new THREE.Vector3(eye.x, -eye.z, eye.y), this.further)
       this.air.dome.position.copy(eye)
       this.plants.show(true)
       this.whole(false)
@@ -920,7 +935,7 @@ export class CityScene {
   private smoke(eye: THREE.Vector3, on: boolean): void {
     this.smokeAt.copy(eye)
     const far = (c: readonly [number, number, number]) => Math.hypot(c[0] - eye.x, -c[1] - eye.z, c[2] - eye.y)
-    this.air.kindle(on ? this.chimneys.map(c => ({ c, d: far(c) })).filter(o => o.d < 700).sort((a, b) => a.d - b.d).slice(0, 160).map(o => o.c) : [])
+    this.air.kindle(on ? this.chimneys.map(c => ({ c, d: far(c) })).filter(o => o.d < (this.further ? 2000 : 700)).sort((a, b) => a.d - b.d).slice(0, 160).map(o => o.c) : [])
   }
 
   private light(target = this.controls.target, reach = this.camera.position.distanceTo(target) * 1.15): void {

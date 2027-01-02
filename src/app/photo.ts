@@ -88,6 +88,7 @@ export class Photo {
     if (wantsMusic()) this.play(true)
     // Refused in some embedded pages; the mode then fills the window.
     try { void Promise.resolve(document.documentElement.requestFullscreen() as unknown).then(() => { if (!this.active && document.fullscreenElement) void document.exitFullscreen() }, () => {}) } catch { /* no full screen here */ }
+    this.source.scene.distant = true
     this.source.changed(true)
     this.wake()
     this.source.scene.renderer.domElement.focus()
@@ -107,6 +108,7 @@ export class Photo {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
     // A point at eye level may have put the user on the street; the overview returns.
     if (walk.active && !this.onFoot) walk.stop()
+    this.source.scene.distant = false
     this.source.changed(false)
   }
 

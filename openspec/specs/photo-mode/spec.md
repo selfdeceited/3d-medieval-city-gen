@@ -49,3 +49,10 @@ The system SHALL save the frame of photo mode as a PNG file without the controls
 #### Scenario: A picture on paper
 - **WHEN** the user chooses the “Paper” filter and presses “Save picture”
 - **THEN** the file holds the same view as on the screen, with outlines and paper
+
+### Requirement: Lights far away
+In the photo mode windows, lamps and small objects SHALL be drawn up to the horizon, and the usual distance SHALL return with the end of the mode.
+
+#### Scenario: The whole city at night
+- **WHEN** the user opens the photo mode at night with the whole city in view
+- **THEN** windows are lit all over the city

@@ -1,6 +1,6 @@
 import { INKS, type Arms } from '../../core/arms.ts'
 import { dist, lerp, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
-import { GLASS_LIT, mix, shade, type MaterialId, type Rgb } from '../../core/mesh.ts'
+import { GLASS_LIT, GLASS_SHOP, mix, shade, type MaterialId, type Rgb } from '../../core/mesh.ts'
 import type { Fronts, RoofCover } from '../../core/options.ts'
 import type { Rng } from '../../core/random.ts'
 import type { Kind } from '../../core/trades.ts'
@@ -88,7 +88,7 @@ export function drawTrade(kind: Kind, s: Shell, brush: Brush, level: Level, r: R
   }
   const shop = (cloth: Rgb, goods: readonly Rgb[], frame: Rgb) => {
     if (!f || !slot || width < 1) return
-    counter(slot[0] + 0.1, slot[1] - 0.1, s.fronts === 'curtains' ? mix(cloth, [44, 58, 92], 0.55) : s.fronts === 'hoods' ? mix(frame, [104, 76, 52], 0.7) : frame, goods, s.windows ? GLASS_LIT : null)
+    counter(slot[0] + 0.1, slot[1] - 0.1, s.fronts === 'curtains' ? mix(cloth, [44, 58, 92], 0.55) : s.fronts === 'hoods' ? mix(frame, [104, 76, 52], 0.7) : frame, goods, s.windows ? GLASS_SHOP : null)
     // Where the street climbs along the house, the cloth ends before it comes down to people's heads.
     const top = s.floor + Math.min(2.75, s.storey - 0.06), deep = Math.max(0.7, Math.min(1.7, reach * 1.2)), clear = (x: number) => top - deep * 0.42 - 0.24 - level(plan(f, x, deep)) > 1.8
     let a = slot[0], b = slot[1]
@@ -210,7 +210,7 @@ export function drawTrade(kind: Kind, s: Shell, brush: Brush, level: Level, r: R
     }
     case 'tavern': {
       if (f && slot && width > 1) {
-        counter(slot[0] + 0.2, slot[1] - 0.2, [96, 60, 40], [[202, 160, 92]], s.windows ? GLASS_LIT : null)
+        counter(slot[0] + 0.2, slot[1] - 0.2, [96, 60, 40], [[202, 160, 92]], s.windows ? GLASS_SHOP : null)
       }
       if (up && s.floors > 1 && reach > 0.8) balcony(brush, up, 0.3, up.len - 0.3, s.floor + s.storey, Math.min(1.25, reach), s.floor)
       if (f && s.door) for (const d of [-1, 1]) lantern(brush, f, s.door.x + d * (s.door.width / 2 + 0.28), s.floor + 1.75, s.windows ? GLASS_LIT : null)

@@ -122,3 +122,14 @@ At night every lighthouse SHALL send out light of the kind the user picks: two b
 #### Scenario: Night at the harbour
 - **WHEN** the hour is midnight and a breakwater ends in a lighthouse
 - **THEN** two opposite beams turn around its lamp, and the lamp flashes when a beam passes the viewer
+
+### Requirement: Light in the windows
+At night lit windows SHALL differ in brightness and SHALL flicker a little, each in its own time. Open shop fronts SHALL glow weaker than windows. With movement switched off the light SHALL stand still.
+
+#### Scenario: A street at night
+- **WHEN** the user looks at houses at night with movement on
+- **THEN** the light of the windows trembles slightly and not all at once
+
+#### Scenario: A row of shops
+- **WHEN** the user looks at a shop front at night
+- **THEN** the goods on the counter and the bars of the front can be told apart

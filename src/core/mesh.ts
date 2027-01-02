@@ -230,3 +230,7 @@ export const mix = (a: Rgb, b: Rgb, t: number): Rgb => [0, 1, 2].map(i => Math.r
 /** The scene makes warm glass glow at night, so pick one of these per window. */
 export const GLASS_LIT: Rgb = [104, 82, 50]
 export const GLASS_DARK: Rgb = [44, 56, 68]
+/** The inside of a shop: wide, so it glows far weaker than a window. */
+export const GLASS_SHOP: Rgb = [60, 45, 27]
+/** Lit glass at a place of its own: the green differs so little that no eye sees it, yet the scene reads from it how bright this window is and when it flickers. */
+export const litGlass = (x: number, y: number, z: number): Rgb => { const h = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453; return [GLASS_LIT[0], 78 + Math.floor((h - Math.floor(h)) * 9), GLASS_LIT[2]] }
