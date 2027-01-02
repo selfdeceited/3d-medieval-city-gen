@@ -268,7 +268,7 @@ Click a bridge to give it a kind of its own. Shops need a bridge at least 18 met
 
 ### Weather, wind and water
 
-- **Weather and wind:** clear, cloudy, rain, thunderstorm, fog or snow. Rain wets roofs and paving, snow settles on top. Wind sways trees, flags and laundry, and drives clouds and smoke.
+- **Weather and wind:** clear, cloudy, rain, thunderstorm, fog or snow. Rain wets roofs and paving, snow settles on top, and broad-leaved trees, bushes, orchards and vineyards stand bare until it is gone. Wind sways trees, flags and laundry, and drives clouds and smoke.
 - **Water:** flow of rivers, waves, foam at the shore, water level. Where a river runs fast, it foams at the piers of bridges, at water gates and at mills; with the flow at zero this foam is gone. Cities by the sea have high and low tides, which depend on the time of day.
 
 ### Graphics
@@ -317,7 +317,7 @@ The same sections hold the settings of all walls and all fences at once. Solid b
 
 ### Objects
 
-There are more than a hundred kinds; some depend on the style (camels in the desert, cannons in the port) and on fantasy (telescopes for mages). They stand where they belong: cranes, crates and boats by the jetties, barrels in a tavern yard, an anvil by the smithy, stalls on the square, lamps along the roads, haystacks in the fields.
+There are more than a hundred kinds; some depend on the style (camels in the desert, cannons in the port) and on fantasy (telescopes for mages). They stand where they belong: cranes, crates and boats by the jetties, barrels in a tavern yard, an anvil by the smithy, stalls in rows on the square with lanes between them, lamps along the roads, haystacks in the fields.
 
 The “Objects” section is a catalogue with pictures drawn from the models themselves. A closed group shows three of its objects and how many stand in the city; the field above finds an object by a word. A click on a tile opens what can be done with this kind: its number, down to zero, “Place” to put one with a click in the city, and “Show in the city” to go from one such object to the next. The total number and the number of each group are there too.
 

@@ -928,6 +928,9 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 726. **Every window has its own light.** Its brightness and flicker are read from a tiny difference in the green of its glass, so no new data goes to the graphics card.
 727. **Shop fronts are darker warm glass**, which glows at about a third of a window.
 728. **Far lights only in the photo mode:** drawing all windows and things everywhere costs speed in large cities.
+729. **A winter plant grows from the summer one:** the same stem, with boughs that fill the outline of its crowns. Only models are swapped, so snow still comes and goes at once.
+730. **Snow on mountains in clear weather does not take the leaves:** it lies there all year.
+731. **Market stalls stand in blocks of eight**, two rows back to back, filled from the middle of the square. About a third of the middle-sized squares have them along the sides instead. A block with room for fewer than four is left out.
 
 ## Measurements of the base version
 

@@ -1,7 +1,8 @@
 import { mix, normalise, shade, type MeshArrays, type Rgb, type V3 } from '../../core/mesh.ts'
-import type { TreeKind } from '../result.ts'
+import { LOW, type TreeKind } from '../result.ts'
 import { ICOSA, lumpOf, TreeBuffer, type Crown, type Limb } from './foliage.ts'
 import { treeModel } from './treeGeometry.ts'
+import { SHEDS } from './winter.ts'
 
 /** Sides share their corners, so a crown costs the graphics card twelve points and not a hundred. */
 class Lean extends TreeBuffer {
@@ -26,11 +27,21 @@ class Lean extends TreeBuffer {
 }
 
 /** A plant for the distance: the outline and the colours of the full one with a fraction of its points. */
-export function leanGeometry(kind: TreeKind): MeshArrays {
-  const full = treeModel(kind), b = new Lean(), { limbs, crowns } = full, thick = Math.max(0, ...limbs.map(l => l.ra))
+export function leanGeometry(kind: TreeKind, winter = false): MeshArrays {
+  const bald = winter && SHEDS.has(kind), full = treeModel(kind, winter), b = new Lean(), { limbs, crowns } = full, thick = Math.max(0, ...limbs.map(l => l.ra))
   // One of these stands in a whole city.
   if (kind === 'giant') return full.finish()
-  if (kind === 'vine') {
+  if (bald) {
+    // Boughs are flat slips, tilted so that they show from above and from the street.
+    for (const [i, l] of limbs.entries()) {
+      if (kind === 'vine' ? l.a[2] < 0 && l.ra < 0.0095 : false) continue
+      if (l.ra >= thick * 0.5 && l.ra > 0.02) { b.stem(l, l.ra > thick * 0.9 ? 4 : 3); continue }
+      if (l.ra < 0.008 && !LOW.has(kind) && i % 3) continue
+      const d = normalise([l.b[0] - l.a[0], l.b[1] - l.a[1], l.b[2] - l.a[2]]), flat = Math.hypot(d[0], d[1]) || 1, side = normalise([-d[1] / flat, d[0] / flat, 0.7]), w = Math.max(0.008, l.ra * 1.5), p = (at: V3, s: number): V3 => [at[0] + side[0] * s, at[1] + side[1] * s, at[2] + side[2] * s], n = normalise([d[0] * 0.5, d[1] * 0.5, 1])
+      if (l.ra > 0.011) b.leaf([p(l.a, -w), p(l.a, w), p(l.b, w * 0.6), p(l.b, -w * 0.6)], n, [l.c]); else b.leaf([p(l.a, -w), p(l.a, w), l.b], n, [l.c])
+    }
+    for (const f of full.fruits.filter((_, i) => i % 2 === 0)) { const s = f.r * 1.2, [x, y, z] = f.at; b.leaf([[x - s, y - s, z], [x + s, y, z], [x, y + s, z + s]], [0, 0, 1], [f.c]) }
+  } else if (kind === 'vine') {
     const { dark, light } = crowns[0]!, ends = [-0.52, 0.52].map(x => ([[-0.05, 0.17, dark], [-0.085, 0.29, mix(dark, light, 0.5)], [0, 0.42, light], [0.085, 0.29, mix(dark, light, 0.5)], [0.05, 0.17, dark]] as const).map(([y, z, c]) => b.vertex([x, y, z], normalise([x * 0.4, y * 6, (z - 0.24) * 4]), 0, 0, c)))
     const [p, q] = ends as [number[], number[]]
     for (let i = 0; i < 5; i++) { const k = (i + 1) % 5; b.triangle(p[i]!, q[i]!, q[k]!); b.triangle(p[i]!, q[k]!, p[k]!) }

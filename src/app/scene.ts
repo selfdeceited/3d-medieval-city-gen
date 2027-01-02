@@ -97,7 +97,7 @@ export class CityScene {
   private drawn = 0
   private readonly grown = new Set<boolean>()
   private entire = false
-  private readonly leanModels = new Map<TreeKind, THREE.BufferGeometry>()
+  private readonly leanModels = new Map<string, THREE.BufferGeometry>()
   private wheels: { group: THREE.Group; axis: THREE.Vector3; speed: number }[] = []
   /** The water rose or sank. */
   onLevel: (() => void) | null = null
@@ -358,12 +358,19 @@ export class CityScene {
   private whole(on: boolean): void {
     if (this.entire === on) return
     this.entire = on
+    this.dress()
+  }
+
+  /** Gives the trees the models that go with the view and the time of the year. */
+  private dress(): void {
+    const on = this.entire
     for (const o of this.city.children) if (o.userData.data) (o as THREE.InstancedMesh).geometry = on ? this.plants.full(o.userData.kind as TreeKind) : this.leanModel(o.userData.kind as TreeKind)
   }
 
   private leanModel(kind: TreeKind): THREE.BufferGeometry {
-    let g = this.leanModels.get(kind)
-    if (!g) this.leanModels.set(kind, (g = geometry(leanGeometry(kind))))
+    const { winter } = this.plants, id = `${kind} ${winter}`
+    let g = this.leanModels.get(id)
+    if (!g) this.leanModels.set(id, (g = geometry(leanGeometry(kind, winter))))
     return g
   }
 
@@ -420,6 +427,8 @@ export class CityScene {
   style(options: StyleOptions): void {
     this.options = options
     this.air.set(options.weather, this.effects.clouds)
+    const winter = options.weather.kind === 'snow'
+    if (winter !== this.plants.winter) { this.plants.winter = winter; this.dress() }
     this.sea.style(options, this.air.rain)
     this.flood()
     this.pavement.style(options, this.info ?? { roadWidth: 8, squares: 0 }, this.paved)

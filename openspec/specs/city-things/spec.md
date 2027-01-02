@@ -142,3 +142,10 @@ Objects SHALL be chosen from one catalogue of groups and tiles with a field that
 #### Scenario: Replace an object
 - **WHEN** a tile is clicked in the catalogue of a chosen object
 - **THEN** the object of the place becomes that kind
+
+### Requirement: An orderly market
+Market stalls SHALL stand on a square in straight rows, back to back in pairs with lanes for the buyers between their fronts, or along the sides of the square around an open middle. Goods SHALL lie behind the stalls.
+
+#### Scenario: A large square
+- **WHEN** a city has a large market square
+- **THEN** its stalls form rows with equal steps, and their fronts look into the lanes

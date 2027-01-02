@@ -45,6 +45,7 @@ export class Plants {
   private wide = 0
   private sheet: THREE.Texture | null = null
   private leafy = false
+  private cold = false
 
   /** `finish` lets the weather and the lamps act on a material. */
   constructor(shape: (a: MeshArrays) => THREE.BufferGeometry, sun: { value: THREE.Vector3 }, finish: (m: THREE.MeshStandardMaterial) => void) {
@@ -99,13 +100,21 @@ export class Plants {
   get on(): boolean { return this.leafy }
   show(on: boolean): void { this.group.visible = on; this.range.value.z = on ? (this.leafy ? 1 : 2) : 0 }
 
+  /** Without leaves, as in the snow. */
+  set winter(on: boolean) {
+    if (on === this.cold) return
+    this.cold = on
+    for (const l of LAYERS) for (const [kind, { mesh }] of this.layers[l]) mesh.geometry = this.model(l, kind)
+  }
+  get winter(): boolean { return this.cold }
+
   /** The model of a kind with all its facets. */
   full(kind: TreeKind): THREE.BufferGeometry { return this.model('full', kind) }
 
   private model(layer: Layer, kind: TreeKind): THREE.BufferGeometry {
-    const id = `${layer} ${kind}`, known = this.shapes.get(id)
+    const id = `${layer} ${kind} ${this.cold}`, known = this.shapes.get(id)
     if (known) return known
-    const made = this.shape(layer === 'full' ? treeGeometry(kind) : leafyGeometry(kind, layer))
+    const made = this.shape(layer === 'full' ? treeGeometry(kind, this.cold) : leafyGeometry(kind, layer, this.cold))
     this.shapes.set(id, made)
     return made
   }

@@ -2,11 +2,15 @@ import { circle, mix, normalise, shade, type MeshArrays, type Rgb, type V3 } fro
 import { Rng } from '../../core/random.ts'
 import type { TreeKind } from '../result.ts'
 import { blob, frond, fruits, ringed, skirt, TreeBuffer, trunk } from './foliage.ts'
+import { SHEDS, winterModel } from './winter.ts'
 
 /** One tree about 1 unit wide and standing on z = 0; instances scale it in metres. */
-export const treeGeometry = (kind: TreeKind): MeshArrays => treeModel(kind).finish()
+export const treeGeometry = (kind: TreeKind, winter = false): MeshArrays => treeModel(kind, winter).finish()
 
-export function treeModel(kind: TreeKind): TreeBuffer {
+/** In `winter` some of them stand without leaves. */
+export const treeModel = (kind: TreeKind, winter = false): TreeBuffer => (winter && SHEDS.has(kind) ? winterModel(kind, summerModel(kind)) : summerModel(kind))
+
+function summerModel(kind: TreeKind): TreeBuffer {
   const b = new TreeBuffer()
   if (kind === 'broadleaf') {
     trunk(b, 0.075, 0.05, 0.5, 6)

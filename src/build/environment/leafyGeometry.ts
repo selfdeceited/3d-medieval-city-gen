@@ -3,6 +3,7 @@ import { Rng } from '../../core/random.ts'
 import type { TreeKind } from '../result.ts'
 import type { Crown, Limb, TreeBuffer } from './foliage.ts'
 import { treeModel } from './treeGeometry.ts'
+import { SHEDS } from './winter.ts'
 
 /** Pictures of leaves and bark on one sheet, four in a row. The page paints them, see app/leaves.ts. */
 export const CELLS = ['round', 'oak', 'small', 'long', 'spruce', 'needles', 'oval', 'narrow', 'blossom', 'palm', 'vine', 'grass', 'flowers', 'bark', 'birch', 'plain', 'tall', 'fern', 'herb', 'wild'] as const
@@ -126,11 +127,11 @@ function meadow(to: Leafy, kind: 'reed' | 'flowers', simple: TreeBuffer, near: b
 }
 
 /** The same plant as the simple model, with leaves, twigs and bark. */
-export function leafyGeometry(kind: TreeKind, fine: Fineness): MeshArrays {
-  const simple = treeModel(kind), to = new Leafy(), near = fine === 'near', { limbs, crowns } = simple, cell: Cell = kind === 'birch' ? 'birch' : 'bark'
+export function leafyGeometry(kind: TreeKind, fine: Fineness, winter = false): MeshArrays {
+  const bald = winter && SHEDS.has(kind), bare = bald || kind === 'bare', simple = treeModel(kind, winter), to = new Leafy(), near = fine === 'near', { limbs, crowns } = simple, cell: Cell = kind === 'birch' ? 'birch' : 'bark'
   if (kind === 'conifer') spruce(to, simple, near)
   else if (kind === 'palm') palm(to, simple, near)
-  else if (kind === 'reed' || kind === 'flowers') meadow(to, kind, simple, near)
+  else if (kind === 'reed' || (kind === 'flowers' && !bald)) meadow(to, kind as 'reed' | 'flowers', simple, near)
   else if (kind === 'bamboo') {
     for (const [i, l] of limbs.entries()) {
       to.stem({ ...l, ra: 0.013, rb: 0.006, c: l.c }, near ? 6 : 3, 'plain')
@@ -138,17 +139,17 @@ export function leafyGeometry(kind: TreeKind, fine: Fineness): MeshArrays {
     }
   } else {
     // A birch has its marks in the bark, not in rings of its own.
-    const stems = kind === 'birch' ? [{ a: limbs[0]!.a, b: limbs.at(-1)!.b, ra: limbs[0]!.ra, rb: limbs.at(-1)!.rb, c: limbs[0]!.c }] : limbs, thick = Math.max(...stems.map(l => l.ra))
-    for (const l of stems) if (near || l.ra > thick * 0.45) to.stem(l, near ? (l.ra > thick * 0.6 ? 9 : 5) : kind === 'bare' ? 3 : 4, cell, near && l.a[2] < 0 && l.ra > thick * 0.8 && !LEAN.has(kind))
-    if (kind === 'bare') {
-      const twigs = stems.filter(l => l.ra < thick * 0.25)
-      if (near) for (const [i, l] of twigs.entries()) for (let k = 0; k < 3; k++) { const r = new Rng(361, i, k), d = normalise(add(normalise(add(l.b, l.a, -1)), any(r), 0.75)); to.stem({ a: add(l.a, add(l.b, l.a, -1), r.range(0.35, 1)), b: add(l.b, d, r.range(0.07, 0.15)), ra: l.ra * 0.5, rb: 0.001, c: l.c }, 3) }
-      if (!near) for (const l of twigs) to.stem(l, 3)
+    const stems = kind === 'birch' && !bald ? [{ a: limbs[0]!.a, b: limbs.at(-1)!.b, ra: limbs[0]!.ra, rb: limbs.at(-1)!.rb, c: limbs[0]!.c }] : limbs, thick = Math.max(...stems.map(l => l.ra))
+    for (const l of stems) if (near || l.ra > thick * (bald ? 0.25 : 0.45)) to.stem(l, near ? (l.ra > thick * 0.6 ? 9 : l.ra > thick * 0.12 ? 5 : 3) : bare ? 3 : 4, l.ra > 0.025 ? cell : 'bark', near && l.a[2] < 0 && l.ra > thick * 0.8 && !LEAN.has(kind))
+    if (bare) {
+      const twigs = stems.filter(l => l.ra <= thick * 0.25)
+      if (near && kind !== 'vine' && kind !== 'flowers') for (const [i, l] of twigs.entries()) for (let k = 0; k < (bald ? 2 : 3); k++) { const r = new Rng(361, i, k), d = normalise(add(normalise(add(l.b, l.a, -1)), any(r), 0.75)); to.stem({ a: add(l.a, add(l.b, l.a, -1), r.range(0.35, 1)), b: add(l.b, d, r.range(0.07, 0.15)), ra: l.ra * 0.5, rb: 0.001, c: l.c }, 3) }
+      if (!near) twigs.forEach((l, i) => { if (!bald || l.ra > 0.008 || i % 2) to.stem(l, 3) })
     }
     if (near && !LEAN.has(kind) && crowns.length) branches(to, stems, crowns, cell)
     const habit = { ...USUAL, ...HABITS[kind] }
     crowns.forEach((c, i) => { leaves(to, c, crowns, habit, near, 7 + i) })
-    if (kind === 'willow') for (let i = 0, n = near ? 84 : 34; i < n; i++) {
+    if (kind === 'willow' && !bald) for (let i = 0, n = near ? 84 : 34; i < n; i++) {
       const r = new Rng(371, i), { dark, light } = crowns[0]!, a = i * 2.39996, far = 0.44 * Math.sqrt(0.3 + 0.7 * r.next()), low = r.range(0.06, 0.4), top = 0.96 - far * 0.55, d: V3 = [Math.cos(a), Math.sin(a), 0], q = a + r.range(0.7, 2.4), w = (near ? 0.045 : 0.075) * r.range(0.85, 1.2), c = mix(dark, light, r.range(0.1, 0.85)), at = (k: number, z: number): V3 => [d[0] * k, d[1] * k, z]
       to.ribbon('long', [at(far * 0.8, top), at(far, (top + low) / 2 + 0.08), at(far * 1.03, low)], [Math.cos(q), Math.sin(q), 0], [w, w, w * 0.9], normalise([d[0], d[1], 0.35]), [c, c, shade(c, 0.82)])
     }

@@ -1405,6 +1405,8 @@ await Promise.all([
     await page.locator('#graphics button', { hasText: 'High' }).click()
     await row(/^Weather/).locator('select').selectOption('snow'); await later()
     check('snow lies on the city', (await state()).snow > 0.5 && (await state()).wet === 0)
+    const green = () => page.evaluate(() => { const o = window.scene.city.children.find(o => o.userData.kind === 'broadleaf' || o.userData.kind === 'oak'), c = o.geometry.attributes.color.array; let n = 0; for (let i = 0; i < c.length; i += 3) if (c[i + 1] > c[i]) n++; return n })
+    check('trees stand bare in the snow', await green() === 0)
     await page.screenshot({ path: `${folder}/snow.png` })
     check('time goes on while nothing is touched', (await state()).time > rain.time)
 

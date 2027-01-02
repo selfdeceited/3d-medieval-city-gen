@@ -1,6 +1,6 @@
 import type { Building, City } from '../../core/city.ts'
 import { districtLook, wardIn, type Edits } from '../../core/edits.ts'
-import { add, bounds, closer, centroid, inWater, dist, lerp, lineDistance, outward, pointInRing, rowsOf, scale, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
+import { add, bounds, closer, centroid, inWater, dist, lerp, lineDistance, outward, pointInRing, rowsOf, scale, signedArea, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
 import { WATER_LEVEL, type Ground } from '../../core/ground.ts'
 import { isRuin } from '../../core/makes.ts'
 import type { StyleOptions } from '../../core/options.ts'
@@ -116,6 +116,25 @@ function fairway(city: City, ground: Ground): (p: Pt) => boolean {
   // The sea may lie wholly inside the map.
   if (!queue.length) return () => true
   return ([x, y]) => { const k = Math.max(0, Math.min(ny - 1, Math.round((y - y0) / cell))) * nx + Math.max(0, Math.min(nx - 1, Math.round((x - x0) / cell))); return [k, k - 1, k + 1, k - nx, k + nx].some(q => seen[q] === 1) }
+}
+
+/** Market stalls: metres from one to the next in a row, between the backs of two rows with their goods in between, and for the buyers between two fronts. */
+const STALL = { wide: 4.35, back: 5, lane: 8.2, bay: 4, cross: 3.6 }
+/** Rows of stalls in pairs, back to back, along the longest side of the square, with lanes for the buyers. The middle fills first, block by block. */
+function marketRows(ring: Ring): (Spot & { block: string })[] {
+  const { c: middle, d: side, at: put } = rowsOf(ring), far = Math.max(...ring.map(p => dist(p, middle))), block = STALL.bay * STALL.wide + STALL.cross, pair = STALL.back + STALL.lane, out: (Spot & { order: number; block: string })[] = []
+  for (let n = -Math.ceil(far / pair); n <= far / pair; n++) for (let m = -Math.ceil(far / block); m <= far / block; m++) for (const s of [-1, 1]) for (let i = 0; i < STALL.bay; i++) {
+    const at = put(m * block + (i - (STALL.bay - 1) / 2) * STALL.wide, n * pair + (s * STALL.back) / 2)
+    if (pointInRing(at, ring)) out.push({ at, turn: angle(side) + (s * Math.PI) / 2, order: Math.hypot(m * block, n * pair) * 100 + (n > 0 ? 40 : 0) + (m > 0 ? 20 : 0) + (s > 0 ? 8 : 0) + i, block: `${n} ${m}` })
+  }
+  return out.sort((a, b) => a.order - b.order)
+}
+/** Stalls along the sides of the square that look into its open middle. */
+function marketRing(ring: Ring, middle: Pt): (Spot & { block: string })[] {
+  return ring.flatMap((a, i) => {
+    const b = ring[(i + 1) % ring.length]!, d = unit(sub(b, a)), l = dist(a, b), n = Math.floor((l - 10) / STALL.wide), to = sub(middle, a), s = d[0] * to[1] - d[1] * to[0] > 0 ? 1 : -1, way: Pt = [-d[1] * s, d[0] * s]
+    return Array.from({ length: Math.max(0, n) }, (_, k) => ({ block: '', at: add(add(a, scale(d, l / 2 + (k - (n - 1) / 2) * STALL.wide)), scale(way, 6)), turn: angle(way) }))
+  })
 }
 
 interface Deck { f: Frame; length: number; half: number; z0: number }
@@ -347,16 +366,19 @@ export class ThingLayer {
   }
 
   private square(ring: Ring, id: number): Candidate[] {
-    const middle = centroid(ring), r0 = new Rng(this.seed, 202, id), xs = ring.map(p => p[0]), ys = ring.map(p => p[1]), spots: Spot[] = []
+    const middle = centroid(ring), r0 = new Rng(this.seed, 202, id), room = Math.abs(signedArea(ring)) / 49
     const inside = ({ at, r }: Circle) => pointInRing(at, ring) && this.obstacles.free(at, r + 0.3, { squares: true })
-    for (let x = Math.min(...xs); x < Math.max(...xs); x += 7) for (let y = Math.min(...ys); y < Math.max(...ys); y += 7) { const at: Pt = [x + r0.range(0, 1.6), y + r0.range(0, 1.6)]; if (pointInRing(at, ring)) spots.push({ at, turn: angle(sub(middle, at)) }) }
-    // The order is shuffled, so fewer stalls are spread over the whole square.
-    spots.sort((a, b) => hash(this.seed, a.at[0], a.at[1]) - hash(this.seed, b.at[0], b.at[1]))
-    const corner = new Corner(inside, this.seed, id, 202), stalls = Math.min(16 + spots.length * 0.1, spots.length * 0.62)
+    const fits = ({ at, turn }: Spot) => circlesOf({ kind: 'stall', x: at[0], y: at[1], turn, v: 0 }).every(inside), shaken = ({ at, turn }: Spot): Spot => ({ at: [at[0] + r0.range(-0.1, 0.1), at[1] + r0.range(-0.1, 0.1)], turn: turn + r0.range(-0.035, 0.035) })
+    const open = room > 10 && room < 42 && r0.chance(0.35), spots = (open ? marketRing(ring, middle) : marketRows(ring)).filter(fits).filter((s, _, all) => open || all.filter(o => o.block === s.block).length > 3).map(shaken)
+    const corner = new Corner(inside, this.seed, id, 202), stalls = Math.min(16 + room * 0.1, room * 0.62)
     corner.add('stall', Math.max(0.5, stalls), (_, __, copy) => spots[copy] ?? null, inside, 1)
-    const placed = corner.items.slice(), any = (r: Rng): Spot => { const e = r.int(0, ring.length - 1), at = lerp(lerp(ring[e]!, ring[(e + 1) % ring.length]!, r.range(0.08, 0.92)), middle, r.range(0.06, 0.2)); return { at, turn: angle(sub(middle, at)) } }
-    if (placed.length) corner.add(['crate', 'crates', 'barrel', 'baskets', 'sacks', 'handcart'], placed.length * 0.55, r => { const s = r.pick(placed), t = s.turn + Math.PI + r.range(-0.5, 0.5); return { at: [s.x + Math.cos(t) * r.range(2.4, 3.2), s.y + Math.sin(t) * r.range(2.4, 3.2)], turn: s.turn } })
-    const size = Math.min(3, spots.length / 12)
+    const placed = corner.items.slice(), usual = placed.filter(s => s.need < 1), any = (r: Rng): Spot => { const e = r.int(0, ring.length - 1), at = lerp(lerp(ring[e]!, ring[(e + 1) % ring.length]!, r.range(0.08, 0.92)), middle, r.range(0.06, 0.2)); return { at, turn: angle(sub(middle, at)) } }
+    if (usual.length) {
+      // Behind the stalls lies what is still to be sold.
+      corner.add(['crate', 'crates', 'barrel', 'baskets', 'sacks'], usual.length * 0.6, r => { const s = r.pick(usual), d = r.range(2.15, 2.6), w = r.range(-1.5, 1.5), [x, y] = [Math.cos(s.turn), Math.sin(s.turn)]; return { at: [s.x - x * d - y * w, s.y - y * d + x * w], turn: s.turn } })
+      corner.add('handcart', usual.length * 0.08, any)
+    }
+    const size = Math.min(3, room / 12)
     for (const [k, n] of [['board', 0.9], ['pillory', 0.6], ['lamp', 2 + size], ['bench', 1.5 + size], ['cart', 0.6 + size / 2], ['wagon', 0.4 + size / 4], ['produce', 0.6 + size / 2], ['tub', 1 + size], ['signpost', 0.9 + size / 3]] as const) corner.add(k, n, any)
     return corner.items
   }

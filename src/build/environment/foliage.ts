@@ -17,6 +17,14 @@ export class TreeBuffer extends MeshBuffer {
     this.limbs.push({ a, b, ra: (width + height) / 4, rb: (width + height) / 4, c })
     super.beam(a, b, width, height, c)
   }
+  /** A stem that grows thinner. */
+  taper(a: V3, b: V3, ra: number, rb: number, c: Rgb, sides = ra > 0.03 ? 6 : ra > 0.012 ? 4 : 3): void {
+    this.limbs.push({ a, b, ra, rb, c })
+    const d = normalise([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), x = normalise(Math.abs(d[2]) > 0.9 ? [d[2], 0, -d[0]] : [d[1], -d[0], 0]), y: V3 = [d[1] * x[2] - d[2] * x[1], d[2] * x[0] - d[0] * x[2], d[0] * x[1] - d[1] * x[0]]
+    const at = (p: V3, r: number, i: number): V3 => { const q = (i / sides) * Math.PI * 2; return [0, 1, 2].map(k => p[k]! + (x[k]! * Math.cos(q) + y[k]! * Math.sin(q)) * r) as unknown as V3 }
+    for (let i = 0; i < sides; i++) this.quad(at(a, ra, i), at(a, ra, i + 1), at(b, rb, i + 1), at(b, rb, i), c)
+  }
+  berry(at: V3, r: number, c: Rgb): void { fruit(this, at, r, c) }
 }
 
 export function trunk(b: TreeBuffer, r0: number, r1: number, h: number, sides: number, c: Rgb = BARK): void {
@@ -92,8 +100,12 @@ export function soft(b: MeshBuffer, f: readonly V3[], centre: V3, colours: reado
 export function fruits(b: TreeBuffer, at: V3, size: V3, n: number, r: number, seed: number, c: Rgb, other: Rgb = c): void {
   for (let i = 0; i < n; i++) {
     const q = new Rng(seed, i), a = i * 2.4 + q.range(-0.3, 0.3), z = 0.75 - (i / n) * 1.35, w = Math.sqrt(Math.max(0, 1 - z * z)), p: V3 = [at[0] + Math.cos(a) * w * size[0] * 0.96, at[1] + Math.sin(a) * w * size[1] * 0.96, at[2] + z * size[2] * 0.96], k = mix(c, other, q.next())
+    fruit(b, p, r, k)
+  }
+}
+
+function fruit(b: TreeBuffer, p: V3, r: number, k: Rgb): void {
     b.fruits.push({ at: p, r, c: k })
     const [e, f, g, h, up, low] = [[r, 0, 0], [0, r, 0], [-r, 0, 0], [0, -r, 0], [0, 0, r], [0, 0, -r]].map((d): V3 => [p[0] + d[0]!, p[1] + d[1]!, p[2] + d[2]!]) as [V3, V3, V3, V3, V3, V3]
     for (const [s, t] of [[e, f], [f, g], [g, h], [h, e]] as const) { soft(b, [s, t, up], p, [k, k, mix(k, [255, 255, 255], 0.18)], 0.7); soft(b, [t, s, low], p, [k, k, mix(k, [20, 20, 20], 0.25)], 0.7) }
-  }
 }
