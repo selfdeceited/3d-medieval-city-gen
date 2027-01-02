@@ -921,6 +921,10 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 719. **Pictures lie on a light ground.** Most objects are of dark wood and would drown in the dark panel.
 720. **A closed group shows three of its objects**, so that it can be told what is inside without opening it.
 721. **The address `/api/models/picture` is gone**: only the page used it.
+722. **The kind of a bridge is decided in one place** (`bridgeKinds`): the choice for this bridge, then the setting, then “mixed”, which looks at how wooden the town is, at the length and at the distance to the market.
+723. **Old files keep their look:** without a setting for bridges they get stone for roads and planks for footbridges.
+724. **Shops need room:** 18 metres of length and 4.5 of width; otherwise the bridge is plain masonry and the card says so.
+725. **The Chinese style keeps stone bridges**, as it is near the limit of triangles.
 
 ## Measurements of the base version
 

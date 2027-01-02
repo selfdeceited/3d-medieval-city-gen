@@ -68,6 +68,7 @@ function load(id: number, name: string, text: string): void {
         streets: [...city.roads, ...(city.given?.lanes ?? [])], main: city.roads.length, rivers: city.rivers, water: city.water, bridges: city.bridges.map(b => ({ pts: b.path, width: b.width })), citadel: city.citadel,
         walls: spansOf(city.circuits), fences: (city.given?.fences ?? []).map(f => f.pts), barriers: wallsOf(city),
       },
+      bridges: city.bridges.map(({ path, width, kind, name }) => ({ pts: path, width, kind, ...(name ? { name } : {}) })),
       lanterns: lanternsOf(city),
     },
   })

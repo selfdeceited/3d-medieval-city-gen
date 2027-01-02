@@ -3,7 +3,7 @@ import type { Barriers } from '../core/foundry.ts'
 import type { Floor } from '../build/environment/floors.ts'
 import type { HouseFact } from '../build/buildings/house.ts'
 import type { CityMeshes } from '../build/result.ts'
-import type { BuildingRole, NamedStreet } from '../core/city.ts'
+import type { Bridge, BuildingRole, NamedStreet } from '../core/city.ts'
 import type { Edits } from '../core/edits.ts'
 import type { Box, Pt, Ring } from '../core/geom.ts'
 import type { HallShape } from '../core/halls.ts'
@@ -66,6 +66,8 @@ export interface CityInfo {
   spots: { key: string; ring: Ring }[]
   /** Big buildings of the plan with the looks that it gave them. */
   halls: { ring: Ring; form: HallShape['form']; name?: string }[]
+  /** Bridges with their numbers in this order; those over a ditch are `draw`. */
+  bridges: { pts: readonly Pt[]; width: number; kind: Bridge['kind']; name?: string }[]
   /** Houses, streets, walls and water of the map itself, without the changes of the user. */
   land: Terrain & { fences: readonly (readonly Pt[])[]; /** Main roads come first in `streets`. */ main: number }
 }

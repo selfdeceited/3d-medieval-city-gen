@@ -1,4 +1,5 @@
 import type { City } from '../../core/city.ts'
+import type { Edits } from '../../core/edits.ts'
 import type { Ground } from '../../core/ground.ts'
 import { MeshSink } from '../../core/mesh.ts'
 import type { StyleOptions } from '../../core/options.ts'
@@ -24,11 +25,11 @@ import { buildWonders } from './wonders.ts'
 /** Parts of a city as a program that opens its model lists them. */
 export type PartGroup = 'landmarks' | 'fortifications' | 'fences' | 'bridges' | 'waterfront' | 'mills' | 'quarries' | 'streets' | 'props' | 'camps' | 'wonders'
 
-export function buildEnvironment(city: City, ground: Ground, options: StyleOptions, to: MeshSink | ((group: PartGroup) => MeshSink), eaves: ReadonlyMap<number, number> = new Map()): TreeBatch[] {
+export function buildEnvironment(city: City, ground: Ground, options: StyleOptions, to: MeshSink | ((group: PartGroup) => MeshSink), eaves: ReadonlyMap<number, number> = new Map(), edits: Pick<Edits, 'bridges'> = {}): TreeBatch[] {
   const obstacles = obstaclesOf(city), sink = to instanceof MeshSink ? () => to : to
   buildWalls(city, ground, options, sink('fortifications'))
   buildFences(city, ground, options, sink('fences'))
-  buildBridges(city, ground, options, sink('bridges'))
+  buildBridges(city, ground, options, sink('bridges'), edits.bridges)
   buildMoats(city, ground, options, sink('fortifications'))
   buildCauseways(city, ground, options, sink('streets'))
   buildQuays(city, ground, options, sink('waterfront'))

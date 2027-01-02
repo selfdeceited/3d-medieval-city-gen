@@ -1,7 +1,8 @@
+import { roomForShops } from './bridges.ts'
 import type { SquareEdit, WayEdit } from './paving.ts'
 import { edited, modelUses, type DistrictEdit, type Edits, type HouseEdit } from './edits.ts'
 import { formsFor, titleOf, type HallShape } from './halls.ts'
-import { landHeight, LIMITS, NATURAL, PRESETS, type LandShape, type Paving, type StyleOptions, type TowerRoof } from './options.ts'
+import { CHOICES, landHeight, LIMITS, NATURAL, PRESETS, type LandShape, type Paving, type StyleOptions, type TowerRoof } from './options.ts'
 import { cleanEdits, cleanOptions, cleanWall, ENUMS } from './project.ts'
 import { lengthOf, towersAlong, MOST_NODES, MOST_OWN_WALLS, unitNow, WALL_LENGTH, type Unit, type WallEdit, type Walling } from './walling.ts'
 import { MOST_MODELS, type Model } from './models.ts'
@@ -21,6 +22,8 @@ export interface Restyle {
   houses?: { house: number; set: Record<string, unknown> | null }[]
   /** Ready looks of the big buildings of the plan; null gives back the one that the plan chose. */
   halls?: { hall: number; form: string | null }[]
+  /** Single bridges; null gives one back to the city. */
+  bridges?: { bridge: number; kind: string | null }[]
   things?: ThingChange[]
   /** An own model instead of an ordinary thing everywhere; null gives the ordinary one back. */
   swaps?: { kind: string; model: string | null }[]
@@ -75,7 +78,7 @@ export type ThingChange =
   | { do: 'reset'; place: string }
 
 /** What the open city is made of, so that a change cannot name something that is not there. */
-export interface Scope { radius: number; houses: number; squares?: number; districts: number; /** Things that stand at a place now. */ thingsOf: (place: string) => readonly Thing[]; halls?: readonly HallShapeOf[]; /** Why a thing cannot stand here, or null. */ blocked: (kind: string, at: readonly [number, number]) => string | null; /** The map as it was opened, with its streets, walls and water. */ terrain?: () => Terrain; /** Height of the land now. */ height?: (x: number, y: number) => number; /** Half the width of a main road as it is drawn. */ halfRoad?: number; /** Stairs that stand now. */ flights?: () => readonly Flight[] }
+export interface Scope { radius: number; houses: number; squares?: number; districts: number; /** Things that stand at a place now. */ thingsOf: (place: string) => readonly Thing[]; halls?: readonly HallShapeOf[]; /** All bridges with their widths; those over a ditch cannot be changed. */ bridges?: readonly { pts: readonly Spot[]; width: number; kind: string }[]; /** Why a thing cannot stand here, or null. */ blocked: (kind: string, at: readonly [number, number]) => string | null; /** The map as it was opened, with its streets, walls and water. */ terrain?: () => Terrain; /** Height of the land now. */ height?: (x: number, y: number) => number; /** Half the width of a main road as it is drawn. */ halfRoad?: number; /** Stairs that stand now. */ flights?: () => readonly Flight[] }
 
 type HallShapeOf = Omit<HallShape, 'seed'>
 export class RestyleError extends Error {}
@@ -176,6 +179,17 @@ function change(now: Look, c: Restyle, city: Scope): Look & { said: string[] } {
     const { squares: _q, ...others } = edits
     edits = Object.keys(all).length ? { ...others, squares: all } : others
   }
+  for (const { bridge, kind } of c.bridges ?? []) {
+    const b = city.bridges?.[bridge], all = { ...edits.bridges }, known = CHOICES.bridge.find(([k]) => k === kind)
+    if (!b) throw new RestyleError(`There is no bridge ${bridge}. ${city.bridges?.length ? `editor_state gives the numbers from 0 to ${city.bridges.length - 1}.` : 'This city has none.'}`)
+    if (b.kind === 'draw') throw new RestyleError(`Bridge ${bridge} is a drawbridge over a moat and keeps its look.`)
+    if (kind === null) delete all[bridge]
+    else if (!known) throw new RestyleError(`There is no kind of bridge “${kind}”. There are: ${CHOICES.bridge.map(([k]) => k).join(', ')}.`)
+    else if (kind === 'shops' && !roomForShops({ path: b.pts, width: b.width })) throw new RestyleError(`Bridge ${bridge} has no room for shops: it has to be 4.5 m wide and 18 m long.`)
+    else all[bridge] = known[0]
+    edits = { ...edits, bridges: all }
+    said.push(`bridge ${bridge}: ${kind ?? 'same as the city'}`)
+  }
   for (const { hall, form } of c.halls ?? []) {
     const h = city.halls?.[hall], all = { ...edits.halls }
     if (!h) throw new RestyleError(`There is no great building ${hall}. ${city.halls?.length ? `editor_state gives the numbers from 0 to ${city.halls.length - 1}.` : 'This city has none at all.'}`)
@@ -224,8 +238,8 @@ function change(now: Look, c: Restyle, city: Scope): Look & { said: string[] } {
   const uses = modelUses(edits), models = Object.fromEntries(Object.entries(offered).filter(([id]) => uses.has(id) || (now.edits.models && Object.hasOwn(now.edits.models, id))))
   for (const [id, m] of Object.entries(c.models ?? {})) { const was = now.edits.models?.[id]; if (was && JSON.stringify(was) !== JSON.stringify(m)) said.push(`own model “${m.title}” updated everywhere it stands`) }
   if (Object.keys(models).length > MOST_MODELS) throw new RestyleError(`A city can have no more than ${MOST_MODELS} own models.`)
-  const { models: _m, swaps: _s, halls: _h, ...rest } = edits
-  edits = { ...rest, ...(Object.keys(models).length ? { models } : {}), ...(Object.keys(edits.swaps ?? {}).length ? { swaps: edits.swaps! } : {}), ...(Object.keys(edits.halls ?? {}).length ? { halls: edits.halls! } : {}) }
+  const { models: _m, swaps: _s, halls: _h, bridges: _b, ...rest } = edits
+  edits = { ...rest, ...(Object.keys(edits.bridges ?? {}).length ? { bridges: edits.bridges! } : {}), ...(Object.keys(models).length ? { models } : {}), ...(Object.keys(edits.swaps ?? {}).length ? { swaps: edits.swaps! } : {}), ...(Object.keys(edits.halls ?? {}).length ? { halls: edits.halls! } : {}) }
   if (!said.length) throw new RestyleError('It is not said what to change.')
   return { options, edits, said }
 }

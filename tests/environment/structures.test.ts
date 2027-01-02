@@ -63,7 +63,7 @@ describe.each(cities)('$name', loaded => {
     for (const b of city.bridges.filter(b => b.path.every(p => ground.contains(...p)))) {
       const s = new MeshSink()
       buildBridges({ ...city, bridges: [b] }, ground, styles[0]!, s)
-      const deck = [...triangles(s.finish().filter(p => p.material === (b.kind === 'road' ? 'paving' : 'planks')))].filter(up), ends = bridgeEnds(b, ground)
+      const deck = [...triangles(s.finish().filter(p => p.material === 'paving' || p.material === 'planks'))].filter(up), ends = bridgeEnds(b, ground)
       const path: Pt[] = [ends[0], ...b.path.slice(1, -1), ends[1]]
       for (let i = 0; i + 1 < path.length; i++) for (let t = 0; t <= 20; t++) {
         const p = lerp(path[i]!, path[i + 1]!, t / 20), z = heightAt(deck, p)

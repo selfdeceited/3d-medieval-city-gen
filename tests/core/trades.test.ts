@@ -93,8 +93,8 @@ describe('project file', () => {
   })
   it('replaces bad values', () => {
     const o = cleanOptions({ seed: 'x', buildings: { maxFloors: 1e9, roofCover: 'gold', wallColours: ['red'], windows: 1 }, trades: null })
-    // A file without a side for the roofs is an old one.
-    expect(o).toEqual({ ...defaultOptions(), buildings: { ...defaultOptions().buildings, ridges: 'free', maxFloors: 8 } })
+    // A file without a side for the roofs or without bridges is an old one.
+    expect(o).toEqual({ ...defaultOptions(), buildings: { ...defaultOptions().buildings, ridges: 'free', maxFloors: 8 }, bridges: { main: 'stone', foot: 'wood' } })
     expect(cleanEdits({ houses: { 1: { kind: 'toString', floors: 99, junk: 1 }, x: { floors: 2 } }, districts: { '-1': { stone: -4 }, 2: 'no' } })).toEqual({ houses: { 1: { floors: 8 } }, districts: { '-1': { stone: 0 } }, places: {} })
     const barrel = { kind: 'barrel', x: 1, y: 2, turn: 0, v: 5 }
     expect(cleanEdits({ places: { h1: [barrel, { ...barrel, kind: 'toString' }, { kind: 'crate', x: 'a', y: 0 }, null], p0: [], __proto__x: [barrel], q9: [barrel], s1: 7 } }).places).toEqual({ h1: [barrel], p0: [] })

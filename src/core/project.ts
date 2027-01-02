@@ -2,8 +2,9 @@ import { isUnitKey, MOST_NODES, MOST_OWN_WALLS, WALL_HEIGHT, WALL_THICK, type Wa
 import { tr } from './lang.ts'
 import type { DistrictEdit, Edits, HouseEdit } from './edits.ts'
 import { TURRET_SIZE } from './crowns.ts'
-import { TEMPLE_STYLES, CHOICES, defaultOptions, LIMITS, type CastlePlan, type StyleOptions, type TemplePlan } from './options.ts'
+import { BRIDGE_WISHES, TEMPLE_STYLES, CHOICES, defaultOptions, LIMITS, type CastlePlan, type StyleOptions, type TemplePlan } from './options.ts'
 import { CityFormatError } from './parse.ts'
+import type { BridgeKind } from './bridges.ts'
 import { HALL_FORMS } from './halls.ts'
 import type { SquareEdit, WayEdit } from './paving.ts'
 import { cleanModels, type Model } from './models.ts'
@@ -63,7 +64,7 @@ export function readProject(text: string): Project | null {
 }
 
 /** Options that are one of a list. */
-export const ENUMS: Record<string, readonly (readonly [string, string])[]> = { 'buildings.roofCover': CHOICES.cover, 'buildings.openings': CHOICES.openings, 'buildings.gables': CHOICES.gables, 'buildings.framing': CHOICES.framing, 'walls.material': CHOICES.rampart, 'trades.fronts': CHOICES.fronts, 'buildings.ridges': CHOICES.ridges, 'walls.towerPlan': CHOICES.towerPlan, 'walls.merlons': CHOICES.merlon, 'fences.kind': [['map', ''], ['none', ''], ...CHOICES.fence], 'landmarks.temple': CHOICES.temple, 'landmarks.masonry': CHOICES.masonry, 'landmarks.cathedral': CHOICES.cathedral, 'landmarks.castle': CHOICES.castle, 'environment.flora': CHOICES.flora, 'environment.goods': CHOICES.goods, 'fantasy.kind': CHOICES.flavour, 'walls.towerRoof': CHOICES.towerRoof, 'land.shape': CHOICES.land, 'land.side': CHOICES.side, 'weather.kind': CHOICES.weather, 'weather.from': CHOICES.wind, 'night.lighthouse': CHOICES.lighthouse, 'roads.main': CHOICES.paving, 'roads.street': CHOICES.paving, 'roads.square': CHOICES.paving, 'roads.country': CHOICES.paving }
+export const ENUMS: Record<string, readonly (readonly [string, string])[]> = { 'buildings.roofCover': CHOICES.cover, 'buildings.openings': CHOICES.openings, 'buildings.gables': CHOICES.gables, 'buildings.framing': CHOICES.framing, 'walls.material': CHOICES.rampart, 'trades.fronts': CHOICES.fronts, 'buildings.ridges': CHOICES.ridges, 'walls.towerPlan': CHOICES.towerPlan, 'walls.merlons': CHOICES.merlon, 'bridges.main': BRIDGE_WISHES, 'bridges.foot': BRIDGE_WISHES, 'fences.kind': [['map', ''], ['none', ''], ...CHOICES.fence], 'landmarks.temple': CHOICES.temple, 'landmarks.masonry': CHOICES.masonry, 'landmarks.cathedral': CHOICES.cathedral, 'landmarks.castle': CHOICES.castle, 'environment.flora': CHOICES.flora, 'environment.goods': CHOICES.goods, 'fantasy.kind': CHOICES.flavour, 'walls.towerRoof': CHOICES.towerRoof, 'land.shape': CHOICES.land, 'land.side': CHOICES.side, 'weather.kind': CHOICES.weather, 'weather.from': CHOICES.wind, 'night.lighthouse': CHOICES.lighthouse, 'roads.main': CHOICES.paving, 'roads.street': CHOICES.paving, 'roads.square': CHOICES.paving, 'roads.country': CHOICES.paving }
 
 /** Follows the shape of the default options, so files from older versions get the new settings too. */
 export function cleanOptions(v: unknown): StyleOptions {
@@ -83,6 +84,8 @@ export function cleanOptions(v: unknown): StyleOptions {
   if (isObject(v) && isObject(v.walls) && v.walls.brick === true && v.walls.material === undefined) o.walls.material = 'brick'
   // Houses used to be built of the stone of the walls.
   if (isObject(v) && !(isObject(v.buildings) && v.buildings.stoneColour !== undefined)) o.buildings.stoneColour = o.walls.stoneColour
+  // All bridges for carts used to be of stone.
+  if (isObject(v) && !isObject(v.bridges)) o.bridges = { main: 'stone', foot: 'wood' }
   // Roofs used to lie as each house asked.
   if (isObject(v) && !(isObject(v.buildings) && v.buildings.ridges !== undefined)) o.buildings.ridges = 'free'
   return o
@@ -170,6 +173,7 @@ export function cleanEdits(v: unknown): Edits {
   const given = isObject(v) ? v : {}, streets = cleanStreets(given.streets), site = cleanSite(given.site), models = cleanModels(given.models), known = (id: unknown): id is string => typeof id === 'string' && Object.hasOwn(models, id)
   const swaps = isObject(given.swaps) ? Object.fromEntries(Object.entries(given.swaps).filter(([k, id]) => isUsualThing(k) && known(id))) as Edits['swaps'] & object : {}
   const halls = isObject(given.halls) ? Object.fromEntries(Object.entries(given.halls).filter(([k, form]) => /^\d{1,3}$/.test(k) && form !== 'none' && HALL_FORMS.some(([f]) => f === form))) as Edits['halls'] & object : {}
+  const bridges = isObject(given.bridges) ? Object.fromEntries(Object.entries(given.bridges).flatMap(([k, v]): [string, BridgeKind][] => { const kind = among(CHOICES.bridge, v); return /^\d{1,4}$/.test(k) && kind ? [[k, kind]] : [] })) : {}
   const squares = clean(given.squares, (e): { [K in keyof SquareEdit]: SquareEdit[K] | undefined } => ({ paving: among(CHOICES.paving, e.paving), colour: colour(e.colour), blend: number(e.blend, 0, 1), roads: typeof e.roads === 'boolean' ? e.roads : undefined })) as Record<string, SquareEdit>
   const ways = isObject(given.ways) ? Object.fromEntries(Object.entries(given.ways).flatMap(([k, e]): [string, WayEdit][] => {
     // One laid by the user has a surface only as long as it is there.
@@ -179,7 +183,7 @@ export function cleanEdits(v: unknown): Edits {
   })) : {}
   return {
     ...(Object.keys(models).length ? { models } : {}), ...(Object.keys(swaps).length ? { swaps } : {}),
-    ...(streets ? { streets } : {}), ...(site ? { site } : {}), ...(Object.keys(halls).length ? { halls } : {}),
+    ...(streets ? { streets } : {}), ...(site ? { site } : {}), ...(Object.keys(halls).length ? { halls } : {}), ...(Object.keys(bridges).length ? { bridges } : {}),
     ...(Object.keys(squares).length ? { squares } : {}), ...(Object.keys(ways).length ? { ways } : {}),
     houses: clean(given.houses, (e): { [K in keyof HouseEdit]: HouseEdit[K] | undefined } => ({
       kind: isKind(e.kind) ? e.kind : undefined, floors: whole(e.floors, 8), walls: among(CHOICES.walls, e.walls), roof: among(CHOICES.roof, e.roof), cover: among(CHOICES.cover, e.cover),

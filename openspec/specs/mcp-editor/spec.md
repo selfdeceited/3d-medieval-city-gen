@@ -83,3 +83,10 @@ The system SHALL let an MCP client change the surface, colour and edge of the ro
 #### Scenario: No road there
 - **WHEN** a client names a point with no road within 12 metres
 - **THEN** nothing changes and the answer tells which setting paves the gaps between houses
+
+### Requirement: Bridges through MCP
+The system SHALL list the bridges of the open city with their kinds and SHALL let MCP change the kind of one bridge or return it to the general setting.
+
+#### Scenario: Shops on one bridge
+- **WHEN** Claude asks for shops on a bridge that has room
+- **THEN** the bridge carries shops in the open city

@@ -86,6 +86,11 @@ function WallsPart() {
   return <><Settings of="ramparts" /><Note>{tr('Click a wall in the city to move, change or remove it.')}</Note><Button id="draw-wall" onClick={() => hand.draw('wall')}>{tr('Draw a wall')}</Button></>
 }
 
+function BridgesPart() {
+  const { settings } = useCity(), some = usePart(settings.state, s => s.city.bridges.some(b => b.kind !== 'draw'))
+  return some ? <><Settings of="bridges" /><Note>{tr('Click a bridge in the city to choose what this one is.')}</Note></> : <Note>{tr('This city has no bridges.')}</Note>
+}
+
 function FencesPart() {
   const { hand } = useCity()
   return <><Settings of="fences" /><Note>{tr('Click a fence in the city to move, change or remove it.')}</Note><Button id="draw-fence" onClick={() => hand.draw('fence')}>{tr('Draw a fence')}</Button></>
@@ -124,7 +129,7 @@ export function GraphicsPart() {
 }
 
 const BODIES: Partial<Record<PartId, ReactNode>> = {
-  style: <StylePart />, trades: <TradesPart />, ramparts: <WallsPart />, fences: <FencesPart />, roads: <RoadsPart />, things: <ThingsPart />, own: <OwnPart />, land: <LandPart />, water: <WaterPart />,
+  style: <StylePart />, trades: <TradesPart />, ramparts: <WallsPart />, fences: <FencesPart />, bridges: <BridgesPart />, roads: <RoadsPart />, things: <ThingsPart />, own: <OwnPart />, land: <LandPart />, water: <WaterPart />,
   fantasy: <><Settings of="fantasy" /><Note>{tr('Goes over any style. Up to 30% mostly the colours change, up to 60% the houses and towers, and beyond that wonders appear. More fairy-tale objects turn up in the streets too.')}</Note></>,
 }
 
@@ -146,9 +151,9 @@ function PageView({ page: { id: page, name, parts }, hidden }: { page: Page; hid
 
 /** Tells what was changed by hand, and takes it all back. */
 function EditLine() {
-  const { settings, act } = useCity(), { houses, districts, places, streets, site, swaps, halls, squares, ways } = countEdits(usePart(settings.state, s => s.edits)), fixes = (n: number) => many(n, '{0} edit|{0} edits')
+  const { settings, act } = useCity(), { houses, districts, places, streets, site, swaps, halls, squares, ways, bridges } = countEdits(usePart(settings.state, s => s.edits)), fixes = (n: number) => many(n, '{0} edit|{0} edits')
   const all = [
-    houses + halls ? many(houses + halls, '{0} building|{0} buildings') : '', districts ? many(districts, '{0} district|{0} districts') : '', squares ? many(squares, '{0} square|{0} squares') : '', ways ? many(ways, '{0} road|{0} roads') : '', places ? many(places, 'objects in {0} place|objects in {0} places') : '',
+    houses + halls ? many(houses + halls, '{0} building|{0} buildings') : '', districts ? many(districts, '{0} district|{0} districts') : '', squares ? many(squares, '{0} square|{0} squares') : '', ways ? many(ways, '{0} road|{0} roads') : '', bridges ? many(bridges, '{0} bridge|{0} bridges') : '', places ? many(places, 'objects in {0} place|objects in {0} places') : '',
     streets ? tr('streets: {0}', fixes(streets)) : '', site ? tr('site: {0}', fixes(site)) : '', swaps ? tr('replaced objects: {0}', swaps) : '',
   ].filter(Boolean)
   return <div hidden={!all.length} className="edit-line flex items-center justify-between gap-2.5 border-t border-line px-4 py-2.5"><span>{tr('Changed:')} {all.join(', ')}</span><Button id="drop-edits" className="flex-none" onClick={act.dropEdits}>{tr('Reset edits')}</Button></div>

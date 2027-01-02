@@ -22,15 +22,15 @@ export function buildCity(city: City, grid: GroundGrid, options: StyleOptions, e
   const ground = new Ground(city, grid, options), houses = new MeshSink(), rest = new MeshSink(), kinds = kindsOf(city, options, edits)
   const facts = buildBuildings(city, onFloors(ground, keepFloors(city, ground, options)), options, houses, { edits, kinds })
   buildHalls(city, ground, options, rest)
-  const eaves = new Map(strung(city).flatMap(({ a, b }) => [a.house, b.house]).flatMap(id => { const z = id === undefined ? undefined : facts.get(id)?.eave; return z === undefined ? [] : [[id!, z] as const] })), trees = buildEnvironment(city, ground, options, rest, eaves)
+  const eaves = new Map(strung(city).flatMap(({ a, b }) => [a.house, b.house]).flatMap(id => { const z = id === undefined ? undefined : facts.get(id)?.eave; return z === undefined ? [] : [[id!, z] as const] })), trees = buildEnvironment(city, ground, options, rest, eaves, edits)
   return { houses: houses.finish(), parts: rest.finish(), trees, wheels: rest.wheels, piers: rest.piers, beacons: [...houses.beacons, ...rest.beacons], facts, built: { ground, options, edits, kinds, eaves } }
 }
 
 /** Everything but the houses once more, sorted by what it is. */
-export function groupsOf(city: City, { ground, options, eaves }: Built): { group: PartGroup; parts: MeshPart[] }[] {
+export function groupsOf(city: City, { ground, options, edits, eaves }: Built): { group: PartGroup; parts: MeshPart[] }[] {
   const sinks = new Map<PartGroup, MeshSink>(), to = (group: PartGroup) => { let s = sinks.get(group); if (!s) sinks.set(group, (s = new MeshSink())); return s }
   buildHalls(city, ground, options, to('landmarks'))
-  buildEnvironment(city, ground, options, to, eaves)
+  buildEnvironment(city, ground, options, to, eaves, edits)
   return [...sinks].map(([group, s]) => ({ group, parts: s.finish() })).filter(g => g.parts.length)
 }
 
@@ -39,6 +39,7 @@ export interface Patch { cells: string[]; houses: MeshPart[]; facts: Map<number,
 /** Rebuilds the map cells touched by new edits; null when the city options changed too. */
 export function patchCity(city: City, last: Built, options: StyleOptions, edits: Edits): Patch | null {
   if (models(options) !== models(last.options)) return null
+  if (JSON.stringify(edits.bridges) !== JSON.stringify(last.edits.bridges)) return null
   learnModels(edits.models)
   const changed = changedHouses(city, last.edits, edits)
   // A lighthouse that becomes a house takes its light with it.

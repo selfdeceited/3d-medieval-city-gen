@@ -347,6 +347,23 @@ await Promise.all([
     const grey2 = await look()
     check('a road returns to the city', await kept() === null && Math.abs(grey2[0] - grey[0]) < 3, `${grey2.map(Math.round)}`)
   }),
+  scenario('bridges', async ({ page, rebuilt }) => {
+    await page.evaluate(async () => { const s = window.scene, b = window.engine.info.bridges.find(b => b.kind === 'road'), m = b.pts[b.pts.length >> 1], t = s.controls.target.clone().set(m[0], 1, -m[1]); s.lookFrom(t.clone().add({ x: 0, y: 30, z: 6 }), t, false); window.built = 0 })
+    await page.waitForTimeout(300)
+    await page.mouse.click(720, 450)
+    const kind = page.locator('#bridge-kind select, select#bridge-kind'), first = await kind.inputValue(), mine = () => page.evaluate(() => window.engine.edits.bridges ?? null)
+    check('a click on a bridge opens its card', await kind.isVisible(), first)
+    await rebuilt(() => kind.selectOption('covered'))
+    const after = await mine()
+    check('one bridge gets another look', after !== null && Object.values(after).join() === 'covered', JSON.stringify(after))
+    check('and it is told under the settings', /1 bridge/.test(await page.locator('.edit-line').innerText()))
+    await rebuilt(() => page.click('#bridge-reset'))
+    check('it follows the city again', await mine() === null && await kind.inputValue() === first)
+    await page.locator('#panel .rail button').nth(3).click()
+    await page.click('[data-tab=bridges]')
+    await rebuilt(() => page.locator('[data-part=bridges] select').first().selectOption('rope'))
+    check('all bridges change in the settings', await page.evaluate(() => window.engine.options.bridges.main) === 'rope' && await kind.inputValue() === 'rope')
+  }),
   scenario('things', async ({ page, name, rebuilt }) => {
     const all = () => page.evaluate(() => window.scene.things.all.map(t => [t.place, t.kind, t.x, t.y, t.turn, t.z].join())), at = (list, place) => list.filter(t => t.startsWith(`${place},`)), kinds = list => list.map(t => t.split(',')[1])
     const still = () => page.waitForFunction(() => !window.scene.flight), tool = text => page.locator('.thing-tools button', { hasText: new RegExp(`^${text}$`) })

@@ -5,6 +5,7 @@ import { CHOICES, PRESETS } from '../core/options.ts'
 import type { EditorAnswer, EditorAsk, Spot } from '../core/remote.ts'
 import { optionTable, restyle, wallTitle, RestyleError, withPreset, type Look, type Restyle, type Scope } from '../core/restyle.ts'
 import { squareLooks } from '../core/paving.ts'
+import { bridgeKinds } from '../core/bridges.ts'
 import { wayOf } from '../core/ways.ts'
 import { standing } from '../core/relay.ts'
 import { allUnits, lengthOf, type Unit } from '../core/walling.ts'
@@ -92,7 +93,7 @@ export class Remote {
   scope(): Scope {
     const { engine, scene } = this.host, info = engine.info!
     return {
-      radius: info.radius, houses: info.plots.length, districts: info.districts.length, halls: info.halls, squares: info.squares, blocked: this.host.blocked, terrain: () => info.land, flights: () => engine.flights, halfRoad: scene.halfRoad, height: (x, y) => scene.ground(x, y),
+      radius: info.radius, houses: info.plots.length, districts: info.districts.length, halls: info.halls, bridges: info.bridges, squares: info.squares, blocked: this.host.blocked, terrain: () => info.land, flights: () => engine.flights, halfRoad: scene.halfRoad, height: (x, y) => scene.ground(x, y),
       thingsOf: (p): Thing[] => scene.things.of(p).map(({ kind, x, y, turn, v, up }) => ({ kind, x, y, turn, v, ...(up === undefined ? {} : { up }) })),
     }
   }
@@ -157,6 +158,7 @@ export class Remote {
       ...(info.labels.length ? [`Names of the user: ${info.labels.map(l => `${l.of} “${l.name}” ${round(l.at)}`).join('; ')}`] : []),
       ...(info.squares ? [`Squares: ${squareLooks(engine.options, Math.min(info.squares, 60), info.grounds, edits.squares).map((l, i) => { const s = info.spots.find(o => o.key === `s${i}`); return `${i} ${info.labels.find(n => n.of === 'square' && s && pointInRing(n.at, s.ring))?.name ?? ''}${s ? ` ${round(centroid(s.ring))}` : ''} ${l.paving} ${l.colour} blend ${l.blend}${l.roads ? ', roads over it' : ''}${edits.squares?.[i] ? ', changed by hand' : ''}` }).join('; ')}`] : []),
       ...this.paved(),
+      ...(info.bridges.length ? [`Bridges: ${bridgeKinds({ bridges: info.bridges.map(b => ({ ...b, path: b.pts })), centre: info.centre }, engine.options, edits.bridges).map((k, i) => { const b = info.bridges[i]!; return `${i} ${b.name ? `“${b.name}” ` : ''}${b.kind === 'draw' ? 'drawbridge' : `${b.kind === 'foot' ? 'footbridge, ' : ''}${k}`} ${round(b.pts[b.pts.length >> 1]!)}` }).slice(0, 80).join('; ')}`] : []),
       ...(info.halls.length ? [`Great buildings (halls): ${info.halls.map((h, i) => `${i} ${h.name ? `“${h.name}” ` : ''}${edits.halls?.[i] ?? h.form} ${round(centroid(h.ring))}`).join('; ')}`] : []),
       ...(edits.swaps ? [`Replaced things: ${JSON.stringify(edits.swaps)}`] : []),
       `Edited houses: ${JSON.stringify(edits.houses).slice(0, 3000)}`, ...(places.length ? [`Places with changed things: ${places.slice(0, 60).join(', ')}`] : []),

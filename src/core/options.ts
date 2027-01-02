@@ -1,6 +1,7 @@
 import { tr } from './lang.ts'
 import { NO_STAIRS, USUAL_STAIRS } from './stairs.ts'
 import type { Flavour } from './fantasy.ts'
+import type { BridgeKind } from './bridges.ts'
 import { THING_KINDS, type UsualKind } from './things.ts'
 
 export type RoofType = 'gable' | 'hip' | 'pyramid' | 'flat'
@@ -157,6 +158,8 @@ export interface StyleOptions {
   }
   /** Fences and low walls between yards: all of one kind or each as on the map, their height against the usual one, and how round their corners are. */
   fences: { kind: FenceKind | 'map' | 'none'; height: number; round: number }
+  /** What bridges for carts and those for walkers are; `mixed` leaves it to the town and the place. */
+  bridges: { main: BridgeKind | 'mixed'; foot: BridgeKind | 'mixed' }
   /** What the watch has closed: leaves of the drawbridges are up, chains hang across the harbour. */
   watch: { bridges: boolean; chains: boolean }
   things: {
@@ -279,6 +282,7 @@ export const CHOICES = {
   rampart: [['stone', tr('Stone')], ['brick', tr('Brick')], ['logs', tr('Logs')], ['palisade', tr('Palisade')]],
   merlon: [['square', tr('Square##battlements')], ['swallow', tr('Swallowtail')], ['pointed', tr('Pointed##battlements')], ['round', tr('Rounded##battlements')]],
   fence: [['planks', tr('Planks')], ['pickets', tr('Pickets')], ['wattle', tr('Wattle')], ['rails', tr('Rails')], ['hedge', tr('Hedge')], ['stone', tr('Low stone wall')], ['iron', tr('Iron railings')]],
+  bridge: [['stone', tr('Stone arches')], ['brick', tr('Brick arches')], ['shops', tr('Stone with shops')], ['wood', tr('Planks on posts')], ['covered', tr('Covered, of timber')], ['arched', tr('High timber arc')], ['rope', tr('Hanging on ropes')]],
   masonry: [['stone', tr('Stone')], ['brick', tr('Brick')], ['plaster', tr('Whitewashed plaster')], ['logs', tr('Logs')]],
   cathedral: [['auto', tr('Every city its own')], ['twin', tr('Two towers')], ['west', tr('One tower')], ['crossing', tr('High middle')], ['hall', tr('One volume')]],
   castle: [['auto', tr('Every city its own')], ['keep', tr('Square tower')], ['donjon', tr('Round tower')], ['court', tr('Palace around a court')], ['shell', tr('Double walls')]],
@@ -289,6 +293,9 @@ export const CHOICES = {
 } as const
 /** What one temple can be; a cathedral alone among wooden churches is a matter of the whole city. */
 export const TEMPLE_STYLES = CHOICES.temple.filter(([k]) => k !== 'whitecathedral')
+
+/** What the city can ask of its bridges. */
+export const BRIDGE_WISHES = [['mixed', tr('Every bridge its own')], ...CHOICES.bridge] as const
 
 /** What each paving looks like when nobody chose a colour. */
 export const NATURAL: Record<Paving, string> = { cobble: '#a0958a', setts: '#a8a196', flags: '#c9bfa9', brick: '#b4694b', gravel: '#b3a78f', earth: '#a5835a', planks: '#a08058' }
@@ -320,6 +327,7 @@ const halfTimbered: StyleOptions = {
   landmarks: { temple: 'gothic', masonry: 'stone', cathedral: 'auto', castle: 'auto', heightScale: 1, stoneColour: '#cbbfa8', roofColour: '#4d5a66' },
   walls: { height: 9, towerHeight: 14, towerRoof: 'cone', towerPlan: 'round', towerPitch: 1, material: 'stone', battlements: true, merlons: 'square', thickness: 1, stoneColour: '#b3a892', roofColour: '#80493a' },
   fences: { kind: 'map', height: 1, round: 0 },
+  bridges: { main: 'mixed', foot: 'wood' },
   watch: { bridges: false, chains: true },
   things: { amount: 1, kinds: Object.fromEntries(THING_KINDS.map(k => [k, 1])) as Record<UsualKind, number> },
   roads: {
@@ -339,7 +347,7 @@ const halfTimbered: StyleOptions = {
 
 const variant = (over: {
   buildings?: Partial<StyleOptions['buildings']>; landmarks?: Partial<StyleOptions['landmarks']>
-  trades?: Partial<StyleOptions['trades']>; fences?: Partial<StyleOptions['fences']>
+  trades?: Partial<StyleOptions['trades']>; fences?: Partial<StyleOptions['fences']>; bridges?: Partial<StyleOptions['bridges']>
   walls?: Partial<StyleOptions['walls']>; roads?: Partial<StyleOptions['roads']>; environment?: Partial<StyleOptions['environment']>
 }): StyleOptions => ({
   seed: 1,
@@ -348,6 +356,7 @@ const variant = (over: {
   landmarks: { ...halfTimbered.landmarks, ...over.landmarks },
   walls: { ...halfTimbered.walls, ...over.walls },
   fences: { ...halfTimbered.fences, ...over.fences },
+  bridges: { ...halfTimbered.bridges, ...over.bridges },
   watch: { ...halfTimbered.watch },
   things: structuredClone(halfTimbered.things),
   roads: { ...halfTimbered.roads, ...over.roads },
@@ -411,6 +420,7 @@ export const PRESETS: readonly Preset[] = [
         wallColours: ['#e3c797', '#d9b780', '#ecd6ad', '#cfa870'], roofColours: ['#d8b27c', '#c99c66', '#d2ab77', '#dcbb8a', '#5f9a98'], colourVariation: 0.5,
       },
       trades: { fronts: 'sails' }, fences: { kind: 'stone' },
+      bridges: { main: 'stone', foot: 'stone' },
       landmarks: { temple: 'minarets', stoneColour: '#e4cb9d', roofColour: '#3f8f93' },
       walls: { height: 10, towerRoof: 'open', towerPlan: 'tapered', merlons: 'round', stoneColour: '#d2b07a', roofColour: '#3f8f93' },
       roads: { main: 'flags', street: 'earth', mainColour: '#d8bf90', streetColour: '#cdab74', squareColour: '#e2cca0', countryColour: '#d0ae78', kerb: false, wear: 0.5 },
@@ -425,6 +435,7 @@ export const PRESETS: readonly Preset[] = [
         wallColours: ['#fbfaf6', '#f6f4ee', '#fdfcf9', '#f2ece0'], roofColours: ['#f4f1e9', '#efeadf', '#f7f5ef', '#ece6d8'], colourVariation: 0.15,
       },
       trades: { fronts: 'plain' }, fences: { kind: 'stone' },
+      bridges: { main: 'stone', foot: 'stone' },
       landmarks: { temple: 'domed', masonry: 'plaster', stoneColour: '#f7f5ef', roofColour: '#2f6fb0' },
       walls: { towerRoof: 'open', towerPlan: 'square', stoneColour: '#e2d9c6', roofColour: '#2f6fb0' },
       roads: { main: 'flags', street: 'flags', mainColour: '#e4dfd2', streetColour: '#e9e5da', squareColour: '#efeadf', countryColour: '#d6c7a4', kerb: false, wear: 0.1 },
@@ -438,6 +449,7 @@ export const PRESETS: readonly Preset[] = [
         minFloors: 2, maxFloors: 4, roofs: { gable: 0.97, hip: 0.03, pyramid: 0, flat: 0 }, roofPitch: 57, ridges: 'gables', timber: 0.06, stone: 0, brick: 0.82, base: 0.1, jetty: 0, stoneColour: '#b5a590', openings: 'round', gables: 'stepped', turrets: 0.03,
         wallColours: ['#e8dfca', '#dfd2b4', '#d8c3a5'], brickColours: ['#9a5a47', '#86483a', '#aa6c52', '#8e5f50'], roofColours: ['#9c4c36', '#7f4031', '#5a5450', '#a35a42', '#665c55'], colourVariation: 0.4,
       },
+      bridges: { main: 'brick', foot: 'wood' },
       landmarks: { masonry: 'brick', heightScale: 1.15, stoneColour: '#9c5a47', roofColour: '#5e8f80' },
       walls: { material: 'brick', height: 10, stoneColour: '#8f5342', roofColour: '#5e362b' },
       roads: { main: 'cobble', street: 'brick', mainColour: '#9a948b', streetColour: '#99705c', squareColour: '#c2b8a4', wear: 0.3 },
@@ -452,6 +464,7 @@ export const PRESETS: readonly Preset[] = [
         stoneColour: '#7d7a7c', wallColours: ['#a39d94', '#928c85', '#b0a79a', '#857f7b'], roofColours: ['#3b414b', '#474b55', '#343841', '#4a4650'], timberColour: '#221c1a',
       },
       trades: { fronts: 'hoods' },
+      bridges: { main: 'stone' },
       landmarks: { heightScale: 1.5, stoneColour: '#77747a', roofColour: '#272b33' },
       walls: { height: 13, towerHeight: 21, towerRoof: 'spire', stoneColour: '#6c6a6e', roofColour: '#2a2d35' },
       roads: { mainColour: '#6f6e70', streetColour: '#666264', squareColour: '#7d7b7c', countryColour: '#7d7464', wear: 0.5 },
@@ -466,6 +479,7 @@ export const PRESETS: readonly Preset[] = [
         wallColours: ['#b98d5c', '#a87c50', '#c69c6a', '#94704c', '#b5875a'], roofColours: ['#8a7763', '#7a6a5a', '#988571', '#6f5f50'], timberColour: '#5c4330', colourVariation: 0.5,
       },
       trades: { fronts: 'hoods' },
+      bridges: { main: 'wood' },
       landmarks: { temple: 'tented', masonry: 'logs', heightScale: 1.1, stoneColour: '#a5794e', roofColour: '#6f6256' },
       walls: { material: 'logs', towerPlan: 'square', battlements: false, height: 8, towerHeight: 14, stoneColour: '#94704c', roofColour: '#75685b' },
       roads: { main: 'earth', street: 'earth', square: 'cobble', mainColour: '#a98d68', streetColour: '#a08361', squareColour: '#a59a89', countryColour: '#a98c63', kerb: false, wear: 0.4 },
@@ -480,6 +494,7 @@ export const PRESETS: readonly Preset[] = [
         wallColours: ['#8a3f30', '#6b4a36', '#7d5a40', '#54423a', '#a3763f', '#7a3a2e'], roofColours: ['#7c9150', '#6f8448', '#8b9a58', '#66793f'], timberColour: '#3a2b22', colourVariation: 0.4,
       },
       trades: { fronts: 'hoods' }, fences: { kind: 'wattle' },
+      bridges: { main: 'wood' },
       landmarks: { temple: 'stave', masonry: 'logs', stoneColour: '#5f4735', roofColour: '#40362f' },
       walls: { material: 'palisade', towerPlan: 'square', battlements: false, height: 5.5, towerHeight: 10, stoneColour: '#77604a', roofColour: '#4a3f36' },
       roads: { main: 'gravel', street: 'earth', square: 'cobble', mainColour: '#9b968c', streetColour: '#8d7d66', squareColour: '#8f9190', countryColour: '#8c7e67', kerb: false, wear: 0.5 },
@@ -494,6 +509,7 @@ export const PRESETS: readonly Preset[] = [
         wallColours: ['#f0e8d8', '#c08e5a', '#e8dcc4', '#a8784c', '#f4efe4'], roofColours: ['#7d7268', '#8c8074', '#6d635a', '#94877a'], timberColour: '#5a3c28', colourVariation: 0.4,
       },
       trades: { fronts: 'hoods' }, fences: { kind: 'rails' },
+      bridges: { main: 'covered', foot: 'covered' },
       landmarks: { stoneColour: '#d5cfc2', roofColour: '#5c4a40' },
       walls: { height: 9, towerPlan: 'square', stoneColour: '#a9a59b', roofColour: '#5f4a3d' },
       roads: { main: 'cobble', street: 'cobble', country: 'gravel', mainColour: '#a3a099', streetColour: '#999690', squareColour: '#bdb8ac', countryColour: '#b0a896', wear: 0.3 },
@@ -508,6 +524,7 @@ export const PRESETS: readonly Preset[] = [
         wallColours: ['#f3ede0', '#ece2cf', '#f6f2ea', '#dcc9a8'], roofColours: ['#4b555c', '#56616a', '#3f484f', '#5d5f5e'], timberColour: '#4a382d', colourVariation: 0.25,
       },
       trades: { fronts: 'curtains' },
+      bridges: { main: 'arched', foot: 'arched' },
       landmarks: { temple: 'pagoda', masonry: 'stone', stoneColour: '#e9e0cd', roofColour: '#46545a' },
       walls: { towerRoof: 'pagoda', towerPlan: 'square', stoneColour: '#cfc8b8', roofColour: '#48555c' },
       roads: { main: 'flags', street: 'gravel', square: 'flags', mainColour: '#b9b4a8', streetColour: '#c2b79f', squareColour: '#cdc7b8', countryColour: '#b9a37c', kerb: false, wear: 0.2 },
@@ -522,6 +539,7 @@ export const PRESETS: readonly Preset[] = [
         wallColours: ['#eeece4', '#e4e1d7', '#f2f0ea', '#d5d1c5'], brickColours: ['#8b8d8a', '#7c7f7e', '#999a94', '#858279'], roofColours: ['#474c50', '#52575a', '#3d4246', '#5a5c5b'], timberColour: '#8c3024', colourVariation: 0.25,
       },
       trades: { fronts: 'curtains' }, fences: { kind: 'stone' },
+      bridges: { main: 'stone', foot: 'arched' },
       landmarks: { temple: 'pagoda', masonry: 'stone', stoneColour: '#b26350', roofColour: '#b38a3c' },
       walls: { material: 'brick', height: 12, towerHeight: 17, towerRoof: 'pagoda', towerPlan: 'square', stoneColour: '#8d8d87', roofColour: '#4c5254' },
       roads: { main: 'flags', street: 'flags', square: 'flags', mainColour: '#aeaca4', streetColour: '#a09e96', squareColour: '#b9b6ac', countryColour: '#b5a07a', kerb: false, wear: 0.35 },
@@ -536,6 +554,7 @@ export const PRESETS: readonly Preset[] = [
         wallColours: ['#f5f0e4', '#efe6d2', '#f8f5ee', '#e6cfa6', '#d9a98a'], roofColours: ['#a8654a', '#9a5a42', '#b57356', '#8f5a46'], timberColour: '#5a3d2b', colourVariation: 0.35,
       },
       trades: { fronts: 'hoods' }, fences: { kind: 'stone' },
+      bridges: { main: 'stone' },
       landmarks: { temple: 'ottoman', masonry: 'stone', stoneColour: '#d9cfb9', roofColour: '#76858c' },
       walls: { height: 9, towerRoof: 'open', towerPlan: 'square', merlons: 'pointed', stoneColour: '#b3a890', roofColour: '#9a5a42' },
       roads: { main: 'cobble', street: 'cobble', square: 'flags', mainColour: '#aaa294', streetColour: '#a0988a', squareColour: '#c9c0ab', countryColour: '#b89f77', kerb: false, wear: 0.35 },

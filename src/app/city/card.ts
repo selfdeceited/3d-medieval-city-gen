@@ -5,6 +5,7 @@ import type { StyleOptions } from '../../core/options.ts'
 import type { Model } from '../../core/models.ts'
 import type { CityInfo } from '../protocol.ts'
 import { squareLooks, wayLook, type SquareEdit, type SquareLook, type WayEdit, type WayPart } from '../../core/paving.ts'
+import { bridgeKinds, type BridgeKind } from '../../core/bridges.ts'
 import { lineDistance } from '../../core/geom.ts'
 import { wayOf, type Net } from '../../core/ways.ts'
 import { Store } from '../ui/store.ts'
@@ -35,37 +36,41 @@ interface Shown {
   hall: number | null
   /** Selected road or street, by its key. */
   way: string | null
+  /** Selected bridge, by its number. */
+  bridge: number | null
   /** Grows when the city has changed. */
   turn: number
 }
 
 /** What is selected in the city: a building with its district and its things, another place that has only things, or a big building of the plan. */
 export class Card {
-  readonly state = new Store<Shown>({ tab: 0, id: null, spot: null, hall: null, way: null, turn: 0 })
+  readonly state = new Store<Shown>({ tab: 0, id: null, spot: null, hall: null, way: null, bridge: null, turn: 0 })
   readonly source: CardSource
   constructor(source: CardSource) { this.source = source }
   get id(): number | null { return this.state.now.id }
   get spot(): string | null { return this.state.now.spot }
   get hall(): number | null { return this.state.now.hall }
   get way(): string | null { return this.state.now.way }
+  get bridge(): number | null { return this.state.now.bridge }
 
-  open(id: number, things = false): void { this.state.set({ id, spot: `h${id}`, hall: null, way: null, ...(things ? { tab: 2 } : {}) }); this.refresh() }
+  open(id: number, things = false): void { this.state.set({ id, spot: `h${id}`, hall: null, way: null, bridge: null, ...(things ? { tab: 2 } : {}) }); this.refresh() }
   /** Card of a place without a building. */
-  openPlace(spot: string): void { this.state.set({ id: null, spot, hall: null, way: null }); this.refresh() }
+  openPlace(spot: string): void { this.state.set({ id: null, spot, hall: null, way: null, bridge: null }); this.refresh() }
   openHall(hall: number): void { this.close(); this.state.set({ hall }); this.refresh() }
   openWay(way: string): void { this.close(); this.state.set({ way }); this.refresh() }
+  openBridge(bridge: number): void { this.close(); this.state.set({ bridge }); this.refresh() }
   close(): void {
-    if (this.spot === null && this.hall === null && this.way === null) return
-    this.state.set({ id: null, spot: null, hall: null, way: null })
+    if (this.spot === null && this.hall === null && this.way === null && this.bridge === null) return
+    this.state.set({ id: null, spot: null, hall: null, way: null, bridge: null })
     this.source.things.leave()
     this.source.closed()
   }
   /** The city, its edits or its settings are other ones. */
   refresh(): void {
-    const { id, spot, hall, way, turn } = this.state.now, info = this.source.info()
-    if ((hall !== null && !info?.halls[hall]) || (way !== null && !this.road) || (id !== null && info?.plots[id]?.gone)) { this.close(); return }
+    const { id, spot, hall, way, bridge, turn } = this.state.now, info = this.source.info()
+    if ((hall !== null && !info?.halls[hall]) || (way !== null && !this.road) || (bridge !== null && !info?.bridges[bridge]) || (id !== null && info?.plots[id]?.gone)) { this.close(); return }
     if (spot !== null) this.source.things.show(spot)
-    if (spot !== null || hall !== null || way !== null) this.state.set({ turn: turn + 1 })
+    if (spot !== null || hall !== null || way !== null || bridge !== null) this.state.set({ turn: turn + 1 })
   }
 
   get district(): string { return String(this.id === null ? -1 : this.source.info()?.plots[this.id]?.district ?? -1) }
@@ -114,6 +119,15 @@ export class Card {
   surface(field?: keyof WayEdit, value?: unknown): void {
     const { ways = {}, ...others } = this.source.edits(), id = this.way!, { [id]: _, ...rest } = ways, next = field ? edited(ways, id, field, value) : rest
     this.source.change(Object.keys(next).length ? { ...others, ways: next } : others)
+    this.refresh()
+  }
+  /** What the selected bridge is now. */
+  get span(): BridgeKind { const info = this.source.info()!; return bridgeKinds({ bridges: info.bridges.map(b => ({ ...b, path: b.pts })), centre: info.centre }, this.source.options(), this.source.edits().bridges)[this.bridge!]! }
+  get ownSpan(): boolean { return this.source.edits().bridges?.[this.bridge!] !== undefined }
+  /** Another kind of this bridge; without one it follows the city again. */
+  rebridge(kind?: BridgeKind): void {
+    const { bridges = {}, ...others } = this.source.edits(), { [this.bridge!]: _, ...rest } = bridges, next = kind ? { ...rest, [this.bridge!]: kind } : rest
+    this.source.change(Object.keys(next).length ? { ...others, bridges: next } : others)
     this.refresh()
   }
   /** Another look of a big building; without one it returns to the plan. */

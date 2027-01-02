@@ -260,6 +260,12 @@ Main roads, streets, the square and country tracks are set separately: cobbles, 
 
 **One road.** Roads and streets work the same way: click one, and its card has the paving, colour and softness of the edge for this road alone, along its whole length. Pavement between the road and the houses beside it changes together with it. This works for main roads, for the streets of cities from the app's own generator and of drawn maps, and for streets that you laid yourself. City files from Watabou name only the main roads, so there all other streets keep one common setting.
 
+### Bridges
+
+“Streets” → “Bridges” sets what bridges are built of: stone, brick, stone with shops on it, planks on posts, planks under a roof, a high timber arc or ropes. Bridges for carts and footbridges are set separately. “Mixed” chooses for each bridge: the more timber in the town, the more timber bridges, and one bridge near the market may carry shops.
+
+Click a bridge to give it a kind of its own. Shops need a bridge at least 18 metres long and 4.5 wide; a smaller one stays plain.
+
 ### Weather, wind and water
 
 - **Weather and wind:** clear, cloudy, rain, thunderstorm, fog or snow. Rain wets roofs and paving, snow settles on top. Wind sways trees, flags and laundry, and drives clouds and smoke.

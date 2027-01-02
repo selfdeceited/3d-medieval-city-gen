@@ -1,13 +1,13 @@
 import { tr } from '../../core/lang.ts'
 import { planHills } from '../../core/land.ts'
-import { CHOICES, landRange, type LandShape } from '../../core/options.ts'
+import { BRIDGE_WISHES, CHOICES, landRange, type LandShape } from '../../core/options.ts'
 import { NO_STAIRS } from '../../core/stairs.ts'
 import type { Stop } from '../ui/Rail.tsx'
 import { factor, metres, percent, share, type Control } from '../ui/rows.tsx'
 import { GROUPS } from './controls.ts'
 import type { Shown } from './settings.ts'
 
-type PartId = 'style' | 'fantasy' | 'walls' | 'roofs' | 'facades' | 'trades' | 'landmarks' | 'ramparts' | 'roads' | 'fences' | 'things' | 'own' | 'land' | 'water' | 'green' | 'weather' | 'night'
+type PartId = 'style' | 'fantasy' | 'walls' | 'roofs' | 'facades' | 'trades' | 'landmarks' | 'ramparts' | 'roads' | 'bridges' | 'fences' | 'things' | 'own' | 'land' | 'water' | 'green' | 'weather' | 'night'
 export type { PartId }
 export interface Page extends Stop { parts: readonly (readonly [id: PartId, title: string])[] }
 /** The settings of the city by subject. */
@@ -15,7 +15,7 @@ export const PAGES: readonly Page[] = [
   { id: 'style', name: tr('Style'), icon: 'style', parts: [['style', tr('Style')], ['fantasy', tr('Fantasy')]] },
   { id: 'houses', name: tr('Houses'), icon: 'house', parts: [['walls', tr('Floors and walls')], ['roofs', tr('Roofs')], ['facades', tr('Windows and beams')], ['trades', tr('Shops and workshops')]] },
   { id: 'keep', name: tr('Fortress'), icon: 'keep', parts: [['landmarks', tr('Castle and temples')], ['ramparts', tr('City walls')]] },
-  { id: 'streets', name: tr('Streets'), icon: 'street', parts: [['roads', tr('Roads and squares')], ['fences', tr('Fences')]] },
+  { id: 'streets', name: tr('Streets'), icon: 'street', parts: [['roads', tr('Roads and squares')], ['bridges', tr('Bridges')], ['fences', tr('Fences')]] },
   { id: 'things', name: tr('Objects'), icon: 'barrel', parts: [['things', tr('On the streets')], ['own', tr('Own models')]] },
   { id: 'nature', name: tr('Nature'), icon: 'tree', parts: [['land', tr('Terrain##section')], ['water', tr('Water')], ['green', tr('Greenery')]] },
   { id: 'sky', name: tr('Weather'), icon: 'sky', parts: [['weather', tr('Weather')], ['night', tr('Light at night')]] },
@@ -48,6 +48,7 @@ export function controlsOf(part: PartId, now: Shown): Control[] {
       ...(sea ? [{ kind: 'slider', path: 'water.tide', label: tr('Tidal range'), step: 0.05, show: (v: number) => metres(Math.round(v * 200) / 100) } as const] : []),
     ]
     case 'ramparts': return [...all, ...(watch.bridges ? [{ kind: 'check', path: 'watch.bridges', label: tr('Drawbridges raised') } as const] : []), ...(watch.chains ? [{ kind: 'check', path: 'watch.chains', label: tr('Harbour chain raised') } as const] : [])]
+    case 'bridges': return [{ kind: 'choice', path: 'bridges.main', label: tr('Bridges for carts'), items: BRIDGE_WISHES }, ...(now.city.bridges.some(b => b.kind === 'foot') ? [{ kind: 'choice', path: 'bridges.foot', label: tr('Footbridges'), items: BRIDGE_WISHES } as const] : [])]
     case 'roads': return [...all, ...(grounds || surfaces ? [{ kind: 'check', path: 'roads.drawn', label: tr('Roads and squares paved as on the map') } as const] : []), ...(lanes ? [{ kind: 'slider', path: 'roads.stairs', label: tr('Stairs on lanes steeper than'), step: 0.02, show: (v: number) => (v >= NO_STAIRS ? tr('none') : percent(v)) } as const] : [])]
     case 'things': return [factor('things.amount', tr('How many objects')), { kind: 'choice', path: 'environment.goods', label: tr('Local objects'), items: CHOICES.goods }]
     default: return all
