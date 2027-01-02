@@ -55,6 +55,26 @@ export function drawBeasts(brush: Brush, roof: Roof, eave: number, reach: number
   }
 }
 
+/** Neck and head of a horse in profile, looking along x; a unit is as long as the head. */
+const HORSE: readonly Pt[] = [[-0.16, -0.1], [0.2, -0.3], [0.46, 0.4], [0.66, 0.42], [1, 0.14], [1.14, 0.3], [0.8, 0.82], [0.66, 1.14], [0.52, 0.96], [0.2, 0.74], [-0.02, 0.36]]
+/** Carved boards that cross over both gables and end in heads of horses, one looking to each side. */
+export function drawHorses(brush: Brush, roof: Roof, eave: number, reach: number, size: number, c: Rgb): void {
+  const line = ridgeOf(roof)
+  if (!line || dist([line[0][0], line[0][1]], [line[1][0], line[1][1]]) < 1.5) return
+  const m = brush.base('planks')
+  for (const [p, q] of [line, [line[1], line[0]]] as const) {
+    const d = unit(sub([p[0], p[1]], [q[0], q[1]])), thick = 0.16 * size
+    for (const side of [1, -1]) {
+      // The boards lie one before the other where they cross.
+      const off = reach - 0.1 + (side > 0 ? thick : 0), at = ([x, z]: Pt, back: number): V3 => [p[0] + d[0] * (off - back) - d[1] * side * x * size, p[1] + d[1] * (off - back) + d[0] * side * x * size, eave + p[2] + z * size]
+      const outline = side > 0 ? HORSE : [...HORSE].reverse(), tone = side > 0 ? c : shade(c, 0.9)
+      m.polygon(outline.map(o => at(o, 0)), tone)
+      m.polygon([...outline].reverse().map(o => at(o, thick)), tone)
+      outline.forEach((o, i) => { const e = outline[(i + 1) % outline.length]!; m.polygon([at(o, 0), at(o, thick), at(e, thick), at(e, 0)], shade(c, 0.78)) })
+    }
+  }
+}
+
 /** Gallery along a wall: floor on brackets, a railing of boards and flowers on it. */
 export function drawBalcony(brush: Brush, f: Facade, x0: number, x1: number, z: number, depth: number, wood: Rgb, flowers: Rgb | null): void {
   const m = brush.detail('planks'), top = z + 0.95, dark = shade(wood, 0.7), rim: Facade = { ...f, a: plan(f, 0, depth - 0.08) }

@@ -1,6 +1,6 @@
 import { tr } from '../core/lang.ts'
 import { townArms } from './arms.ts'
-import type { Gate as MapGate, Line, WallCircuit } from '../core/city.ts'
+import type { Gate as MapGate, GreenKind, Line, WallCircuit } from '../core/city.ts'
 import { add, centroid, dist, lerp, lineDistance, scale, SegmentIndex, signedArea, sub, unit, type Pt, type Ring } from '../core/geom.ts'
 import { formOf, hallSeed } from '../core/halls.ts'
 import type { OwnMap } from '../core/ownMap.ts'
@@ -50,11 +50,21 @@ export function mapOf(p: Plan, name: string, w: Fabric = weave(p)): OwnMap {
       seed: p.brief.seed, arms: townArms(p),
       roles: w.houses.map(h => h.role), fronts: w.houses.map(h => h.front), homes: w.houses.map(h => id.get(h.district) ?? -1),
       lanes: clearOfWalls([...p.castles.flatMap(c => c.ways.map(pts => ({ pts, width: 5, foot: false }))), ...p.roads.filter(r => !isMain(r)).map(r => ({ pts: r.line, width: WIDTH[r.kind], foot: r.kind === 'lane' })), ...w.lanes.map(l => ({ pts: l.line, width: l.width, foot: !l.apron && (!l.own || l.width < 5) }))], [...keeps, ...walled]),
-      streets: nameStreets(p, w.lanes).map(({ name, main, pts, own }) => ({ name, main, pts, ...(own ? { own: true as const } : {}) })), ...(titles.some(Boolean) ? { titles } : {}), ...(labels.length ? { labels } : {}),
+      streets: nameStreets(p, w.lanes).map(({ name, main, pts, own }) => ({ name, main, pts, ...(own ? { own: true as const } : {}) })), ...(titles.some(Boolean) ? { titles } : {}), ...(labels.length ? { labels } : {}), ...sightsOf(p.brief),
       yards: w.yards.filter(y => signedArea(y.ring) - y.houses.reduce((s, h) => s + signedArea(w.houses[h]!.ring), 0) > 25).map(y => y.ring), closes: w.closes, fences: [...fencesOf(w), ...greens.filter(o => o.kind === 'cemetery').flatMap(o => graveWalls(p, o.ring))],
       circuits: [...keeps, ...walled], bridges: p.bridges.map(b => ({ path: b.line, width: b.width, kind: 'road' as const, ...bridgeName(p, b.line) })).concat(p.draws.map(d => ({ path: d.line, width: d.width, kind: 'draw' as never }))), piers, ...(p.moats.length ? { moats: p.moats.map(m => ({ pts: m.line, width: m.width })) } : {}), ...(p.quays.length ? { quays: p.quays } : {}), /* The land under a castle as large as a quarter is not made level. */ citadel: p.castles.length ? null : p.castle, ...(p.halls.length || p.inns.length || lodges.length ? { halls: [...p.halls.map(({ at, turn, model, name }) => ({ at, turn, ...(model ? { model } : {}), ...(name ? { name } : {}) })), ...p.inns.map(({ at, turn }) => ({ at, turn, name: tr('Inn') })), ...lodges.map(l => ({ at: centroid(l.ring), turn: facingOf(l.ring), ...(l.model ? { model: l.model } : {}), ...(l.name ? { name: l.name } : {}) }))], stands: [...p.halls, ...p.inns, ...lodges].map(h => h.ring), built: [...p.halls.filter(h => !h.model).flatMap(h => { const form = formOf(h, h.wish); return form === 'none' ? [] : [{ ring: h.ring, form, seed: hallSeed(p.brief.seed, h.wish), ...(h.name ? { name: h.name } : {}) }] }), ...p.inns.map((o, i) => ({ ring: o.ring, form: 'inn' as const, seed: hallSeed(p.brief.seed, 60 + i), name: tr('Inn') })), ...lodges.flatMap((l, i) => (l.model || l.form === 'none' ? [] : [{ ring: l.ring, form: l.form, seed: hallSeed(p.brief.seed, l.wish ?? 100 + i), ...(l.name ? { name: l.name } : {}) }]))] } : {}), ...(p.quarries.length ? { quarries: p.quarries.map(({ at, out }) => ({ at, out })) } : {}), ...(p.camps.length ? { huts: p.camps.reduce((s, c) => s + c.huts.length, 0), trails: p.camps.flatMap(c => c.paths.map(pts => ({ pts, width: TRAIL }))) } : {}), ...(greens.length ? { greens: greens.map(({ kind, name, gate }) => ({ kind, name, ...(gate ? { gate } : {}) })) } : {}), ...(p.ponds.length || p.marsh.pools.length ? { ponds: [...p.ponds.map(o => o.ring), ...p.marsh.pools] } : {}), ...(p.ponds.some(o => o.wish < 0) ? { oxbows: p.ponds.filter(o => o.wish < 0).length } : {}), ...(site.gullies.length ? { ravines: site.gullies.map(o => ({ pts: o.line, width: o.width })) } : {}), ...(p.marsh.land.length ? { marshes: ringsOf(p.marsh.land).map(r => simplify(r, 0.6, true)), dykes: p.marsh.dykes.map(d => ({ pts: d.line, width: d.width })) } : {}), ...(p.moles.length ? { moles: p.moles.map(m => ({ pts: m.line, width: m.width })) } : {}), ...(p.banks.flat().length ? { banks: p.banks.flat().map(pts => ({ pts, width: PROMENADE })) } : {}), ...(p.docks.length ? { docks: p.docks.map(({ at, out }) => ({ at, out })) } : {}), ...(p.mills.length ? { mills: p.mills.map(({ at, out }) => ({ at, out })) } : {}), ...(p.forts.length ? { forts: p.forts.map(({ at, out, radius }) => ({ at, out, radius })) } : {}), ...(p.chains.length ? { chains: p.chains.map(c => ({ line: [...c.line], towers: [...c.towers] })) } : {}), centre: p.anchors.market, land,
     },
   }
+}
+
+/** Grounds that may go on beyond the edge of the map. */
+const ENDLESS: ReadonlySet<GreenKind> = new Set(['wood', 'meadow', 'orchard'])
+/** The land with the hills, ridges and grounds that the user drew. */
+function sightsOf({ hills = [], ridges = [], greens = [] }: Plan['brief']): { sights?: [Pt, Pt] } {
+  const all = [...hills.map(h => ({ at: h.at, r: h.radius * (h.long ?? 1) })), ...ridges.flatMap(r => r.line.map(at => ({ at, r: r.width / 2 }))), ...greens.filter(g => !ENDLESS.has(g.kind)).flatMap(g => g.line.map(at => ({ at, r: 25 })))]
+  if (!all.length) return {}
+  const side = (k: 0 | 1, to: 1 | -1) => Math.round(to * Math.max(...all.map(({ at, r }) => to * at[k] + r)))
+  return { sights: [[side(0, -1), side(1, -1)], [side(0, 1), side(1, 1)]] }
 }
 
 /** A road without its bridges over ravines: below them the ground is not paved. */

@@ -5,6 +5,7 @@ import { MeshSink } from '../../core/mesh.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import type { TreeBatch } from '../result.ts'
 import { buildBridges } from './bridges.ts'
+import { buildBarrows } from './barrows.ts'
 import { buildCamps } from './camps.ts'
 import { buildCauseways } from './causeways.ts'
 import { buildFences } from './fences.ts'
@@ -36,6 +37,7 @@ export function buildEnvironment(city: City, ground: Ground, options: StyleOptio
   buildMoles(city, ground, options, sink('waterfront'))
   buildPort(city, ground, options, sink('waterfront'))
   buildCamps(city, ground, options, sink('camps'))
+  buildBarrows(city, ground, options, sink('camps'))
   buildMills(city, ground, options, sink('mills'))
   buildQuarries(city, ground, options, sink('quarries'))
   buildPiers(city, ground, options, sink('waterfront'))

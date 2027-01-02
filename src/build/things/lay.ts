@@ -501,6 +501,7 @@ export class ThingLayer {
   private park(ring: Ring, id: number): Candidate[] {
     const kind = greenKind(this.city, id)
     if (kind === 'camp' || kind === 'tourney') return this.pitched((campIn(this.city, id) ?? tourneyIn(this.city, id))!.items, id)
+    if (kind === 'barrows') return []
     if (kind !== 'park') return kind === 'orchard' ? this.field(ring, id + 100000, true) : kind === 'meadow' || kind === 'wood' ? this.meadow(ring, id) : this.graveyard(ring, id)
     const c = centroid(ring), corner = new Corner(o => pointInRing(o.at, ring) && this.land(o), this.seed, id, 206), size = Math.min(4, ring.reduce((s, p) => s + dist(p, c), 0) / ring.length / 14)
     const any = (r: Rng): Spot => { const k = r.int(0, ring.length - 1), at = lerp(c, lerp(ring[k]!, ring[(k + 1) % ring.length]!, r.next()), r.range(0.2, 0.9)); return { at, turn: angle(sub(c, at)) } }

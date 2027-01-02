@@ -9,6 +9,7 @@ import { Guide, type Goal } from '../build/things/guide.ts'
 import { pierHalf } from '../build/environment/props.ts'
 import { Frame } from '../build/environment/frame.ts'
 import type { City } from '../core/city.ts'
+import { peakOf } from '../core/land.ts'
 import { linear } from '../core/colour.ts'
 import { centroid, dist, lerp, outward, pointInRing, signedArea, sub, unit, type Pt } from '../core/geom.ts'
 import { flowOf } from '../core/water.ts'
@@ -59,7 +60,7 @@ function load(id: number, name: string, text: string): void {
     type: 'loaded', id, grid: shape,
     info: {
       name, buildings: city.houses.length, districts: city.districts.map(d => { const c = centroid(d.ring), at = pointInRing(c, d.ring) ? c : city.houses.filter(h => pointInRing(h.centre, d.ring)).reduce<Pt>((b, h) => (dist(h.centre, c) < dist(b, c) ? h.centre : b), d.ring[0]!); return { name: d.name, ward: d.ward ?? 'plain', at, area: Math.abs(signedArea(d.ring)) } }), extent: city.extent, streets: city.given?.streets ?? [], labels: labelsOf(city),
-      centre: city.centre, radius: reach[Math.floor(reach.length * 0.95)]! + 20, roadWidth: city.roadWidth, squares: city.squares.length, ...(city.given?.grounds ? { grounds: city.given.grounds } : {}), ...(city.given?.surfaces ? { surfaces: city.given.surfaces } : {}), country: outsideOf(city), ...(city.given?.drawn ? { cliffs: true as const } : {}), citadel: city.citadel !== null, planned: !!city.given?.land, watch: { bridges: city.bridges.some(b => b.kind === 'draw'), chains: !!city.given?.chains?.length }, lanes: !!city.given, sea: city.water.length > 0, wet: city.water.length > 0 || city.rivers.length > 0, flow,
+      centre: city.centre, radius: reach[Math.floor(reach.length * 0.95)]! + 20, roadWidth: city.roadWidth, squares: city.squares.length, ...(city.given?.grounds ? { grounds: city.given.grounds } : {}), ...(city.given?.surfaces ? { surfaces: city.given.surfaces } : {}), country: outsideOf(city), ...(city.given?.drawn ? { cliffs: true as const } : {}), citadel: city.citadel !== null, planned: !!city.given?.land, peak: peakOf(city), watch: { bridges: city.bridges.some(b => b.kind === 'draw'), chains: !!city.given?.chains?.length }, lanes: !!city.given, sea: city.water.length > 0, wet: city.water.length > 0 || city.rivers.length > 0, flow,
       plots: current.plots,
       spots: spotsOf(city),
       halls: (city.given?.built ?? []).map(({ ring, form, name }) => ({ ring, form, ...(name ? { name } : {}) })),

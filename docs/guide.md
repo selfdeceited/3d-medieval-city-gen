@@ -149,7 +149,7 @@ Use the “Square” and “Building” buttons in a draft or the `squares` and 
 
 ### Hills and ridges
 
-A hill in a draft has a height and a radius, and also a form: a rounded, flat or sharp top or a crater, steeper or gentler sides, crags and spurs, a stretch and a direction. The “Ridge” button of the “Nature” group draws a chain of hills or mountains through several points; it has a width, a height, the same form and a name of its own. Nobody builds on very steep sides. The place “Under a mountain ridge” puts a ridge behind the city at once. In the conditions these are the `hills` and `ridges` lists. The 3D scene shows the land around the city, so a ridge far away from it is cut off.
+A hill in a draft has a height and a radius, and also a form: a rounded, flat or sharp top or a crater, steeper or gentler sides, crags and spurs, a stretch and a direction. The “Ridge” button of the “Nature” group draws a chain of hills or mountains through several points; it has a width, a height, the same form and a name of its own. Nobody builds on very steep sides. The place “Under a mountain ridge” puts a ridge behind the city at once. In the conditions these are the `hills` and `ridges` lists. The 3D scene reaches as far as the hills and ridges you drew, up to 600 m beyond its usual edge. Mountains from 130 m high carry snow; “Snow on the peaks” under “Nature”, “Terrain” changes how much.
 
 ### Ravines, oxbow lakes and backwaters
 
@@ -159,14 +159,16 @@ The “Ravine” button draws a steep gully, with or without a stream at the bot
 
 Use the “Park” and “Pond” buttons in a draft or the `greens` and `ponds` lists in the conditions. A park can be turned into a meadow or a graveyard and named. Houses and streets go around them, a park moves together with its ponds, and the water in a pond stays at its own height, even on a hill.
 
-### Woods, orchards, tournament grounds and army camps
+### Woods, orchards, tournament grounds, army camps and burial mounds
 
-Use the “Woodland”, “Orchard”, “Tourney ground” and “Army camp” buttons in the group “Nature” of a draft, or the same kinds in the `greens` list in the conditions. Each is drawn through several points, and the panel can turn one into another.
+Use the “Woodland”, “Orchard”, “Tourney ground”, “Army camp” and “Burial mounds” buttons in the group “Nature” of a draft, or the same kinds in the `greens` list in the conditions. Each is drawn through several points, and the panel can turn one into another.
 
 - A wood is thick with trees and has an uneven edge and glades. Roads go through it.
 - An orchard has fruit trees of one kind in even rows. It can stand inside the walls too.
 - A tournament ground gets lists with stands, a ring for fights on foot, targets and the tents of the knights. The lists need at least 60 by 45 m.
 - An army camp gets rows of tents, the commander's tent, wagons and horses. A larger one also has a palisade with a gate and watchtowers.
+
+- Burial mounds are round hills of turf with doors of stone and white flowers. A strip 20 m wide along a road gets one row that looks at the road, from 34 m there are two rows with a path between.
 
 A road comes to the camp and to the tournament ground by itself. If a road or a wall cuts one of them in two, the larger part stays.
 
@@ -202,7 +204,7 @@ Cogs, carracks and galleys stand at the jetties, the quay and in the roadstead. 
 
 ## Big buildings and what a city gets by itself
 
-**Palaces and other big buildings.** There are twenty ready kinds: palace with a forecourt, palace with an inner court, great hall, round hall, town hall, manor, inn, fortress, temple, monastery, barracks, arsenal, covered market, guild hall, customs house, granary, leper house, domed temple, arena, lighthouse. A building can be up to 300 m long. The kind is chosen by itself from the name and size, or by hand on the plans page; neighbouring buildings differ in towers, roofs and stone.
+**Palaces and other big buildings.** There are twenty ready kinds: palace with a forecourt, palace with an inner court, great hall, round hall, town hall, manor, inn, fortress, temple, monastery, barracks, arsenal, covered market, guild hall, customs house, granary, leper house, domed temple, arena, lighthouse. A building can be up to 300 m long. The kind is chosen by itself from the name and size, or by hand on the plans page; neighbouring buildings differ in towers, roofs and stone. In styles with great buildings of logs (wooden city, northern fjord) the great hall is a long hall with a porch on carved posts, a stone terrace and stairs.
 
 **Monasteries.** A church, a yard with a covered gallery, wings, a gate, vegetable beds, an orchard and a fence. A city of 5,000 inhabitants or more gets a monastery by itself, from 15,000 two. You can move it, remove it or put it outside the city, and the road to its gate is laid by itself.
 
@@ -230,7 +232,7 @@ Cogs, carracks and galleys stand at the jetties, the quay and in the roadstead. 
 
 There are sixteen styles (half-timbered, southern coast, northern land, stone capital, desert city, white islands, brick port, dark gothic, wooden city, northern fjord, mountain city, Japanese city, Chinese city, Balkan city, Tuscan hills, Mesoamerican city) and settings for houses, roofs, facades, the castle and temples, walls, trees and colours. The “Shuffle” button changes the houses but not the plan. Shops follow the style too: striped awnings, plain cloth over arches, sails on poles, wooden hoods or short curtains (“Houses”, “Shops and workshops”, “Shop fronts”). In the Mesoamerican city the temples are stepped pyramids (two stairways to a red and a blue shrine, one steep pyramid with a high comb, a round one or steps on all sides, or a long low house), the castle is a palace around a court or a citadel with a pyramid, and an arena becomes a court for the ball game. “Facades” has painted bands on the walls and a switch for dormers, turrets and mills on roofs; both work in every style. The colour of bare stone on houses and bridges is set apart from that of the town walls.
 
-Styles also differ in the shape of the houses. Under “Roofs” you choose whether gables or eaves face the street, and how many flat-roofed houses have a yard inside or vaults. Under “Windows and beams” there are stairs outside, living rooms over a cellar, galleries, bays over the street, family towers and the windows of the ground floor. Under “Walls” the towers can be round, square or narrowing upwards.
+Styles also differ in the shape of the houses. “Gables” puts steps, curves, dragon heads or horse heads on their ends. Under “Roofs” you choose whether gables or eaves face the street, and how many flat-roofed houses have a yard inside or vaults. Under “Windows and beams” there are stairs outside, living rooms over a cellar, galleries, bays over the street, family towers and the windows of the ground floor. Under “Walls” the towers can be round, square or narrowing upwards.
 
 Temples have a style of their own under “Castle and temples”. In the wooden city two of them fit well: “White stone with onion domes” turns every church into white stone, and “White-stone cathedral, tent-roofed churches” leaves the parish churches of logs. The castle and the walls stay of logs either way. The card of a church has “Temple style” for this one building.
 

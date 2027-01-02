@@ -705,3 +705,10 @@ An oxbow lake SHALL be a former river bed: a line with a width smaller than the 
 #### Scenario: Oxbow beside a river
 - **WHEN** the user points at a place beside a river 24 m wide
 - **THEN** a loop about 14 m wide and many times longer appears there, with both ends towards the river
+
+### Requirement: Burial mounds
+A green of the kind “Burial mounds” SHALL be filled with round hills of turf that do not touch each other or its edge, each with a door of stone. From 34 m across they SHALL stand in two rows with a path between; a narrower one SHALL have one row that looks at the nearest road. Houses, trees and things SHALL keep off them.
+
+#### Scenario: Mounds along a road
+- **WHEN** the user draws two narrow strips along both sides of a road
+- **THEN** each has a row of mounds whose doors look at the road

@@ -8,6 +8,7 @@ import { formOf, hallSeed, isPrecinct, Lot } from '../core/halls.ts'
 import { spotOn } from './spans.ts'
 import type { GreenKind } from '../core/city.ts'
 import { add, bounds, centroid, lineDistance, nearestOf, pointInRing, scale, sub, unit, type Pt } from '../core/geom.ts'
+import { barrowsOf } from '../core/barrows.ts'
 import { campOf, clearOf, tourneyOf } from '../core/grounds.ts'
 import { rowsIn } from '../core/orchards.ts'
 import { Rng } from '../core/random.ts'
@@ -86,6 +87,12 @@ function drawGrounds(p: Plan, path: (d: string, attrs: string) => void, thick: n
   const box = (at: Pt, turn: number, l: number, w: number) => { const d: Pt = [Math.cos(turn), Math.sin(turn)]; return move([[-l, -w], [l, -w], [l, w], [-l, w]].map(([a, b]): Pt => [at[0] + d[0] * a! - d[1] * b!, at[1] + d[1] * a! + d[0] * b!]), true) }
   const ways = (l: readonly { pts: Pt[]; width: number }[]) => { for (const w of l) path(move(w.pts), `fill="none" stroke="#fbf6e6" stroke-width="${w.width}" stroke-linecap="round" stroke-linejoin="round"`) }
   for (const { kind, ring, gate } of greenRings(p)) {
+    if (kind === 'barrows') {
+      const { mounds, way } = barrowsOf(ring, shut)
+      if (way) ways([{ pts: way, width: 2.6 }])
+      path(mounds.map(o => round(o.at, o.r)).join(''), 'fill="#93a867" stroke="#5a6a3c" stroke-width=".9" class="barrows"')
+      path(mounds.map(o => round(o.at, o.r * 0.45)).join(''), 'fill="#b4c488"')
+    }
     if (kind === 'camp') {
       const c = campOf(ring, gate, shut), few = c.tents
       ways(c.ways)
@@ -144,7 +151,7 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
   if (site.rough.length) { path(fill(site.rough), `fill="#c6c491" fill-opacity="${site.gully ? 0.8 : 0.25}" class="ravine"`); path(slopes(p, thick), `fill="none" stroke="#6d6039" stroke-width="${f(thick * 0.2)}" stroke-opacity=".75"`) }
   if (site.rivers.length) path(fill(site.water), 'fill="#9dbac4"')
   for (const d of p.districts) path(fill(d.shape), `fill="${tint(d, p.stages.length)}" stroke="#7c6547" stroke-width="${f(thick * 0.16)}" fill-opacity=".78" data-district="${d.id}"`)
-  const over: Record<GreenKind, string> = { park: '#a3bf78', meadow: '#c3cf92', cemetery: '#a9b77e', wood: '#86a35e', orchard: '#b3c67f', tourney: '#bccd8d', camp: '#cfc08f' }
+  const over: Record<GreenKind, string> = { park: '#a3bf78', meadow: '#c3cf92', cemetery: '#a9b77e', wood: '#86a35e', orchard: '#b3c67f', tourney: '#bccd8d', camp: '#cfc08f', barrows: '#bac98a' }
   for (const o of p.greens) path(fill(o.shape), `fill="${over[o.kind]}" stroke="#6f8050" stroke-width="${f(thick * 0.14)}" class="green" data-kind="${o.kind}"`)
   if (fabric) {
     path(fabric.fields.map(r => move(r, true)).join(''), 'fill="#d8cf98" stroke="#a89c62" stroke-width="1.4"')
@@ -162,7 +169,7 @@ export function drawPlan(p: Plan, { labels, fabric }: DrawOptions): string {
   const crowns: string[] = [], crosses: string[] = []
   const wide = p.greens.reduce((s, o) => s + (o.kind === 'wood' ? areaOf(o.shape) : 0), 0), laid = drawGrounds(p, path, thick)
   for (const { shape, kind } of p.greens) {
-    if (kind === 'camp' || kind === 'orchard') continue
+    if (kind === 'camp' || kind === 'orchard' || kind === 'barrows') continue
     const b = bounds(shape), step = { park: 13, meadow: 34, cemetery: 11, wood: Math.max(9.5, Math.sqrt(wide / 2600)), tourney: 15 }[kind], dense = kind === 'wood'
     for (let y = b.minY + step / 2; y < b.maxY; y += step) for (let x = b.minX + step / 2; x < b.maxX; x += step) {
       const r = new Rng(p.brief.seed, 27, Math.round(x), Math.round(y)), grave = kind === 'cemetery', q: Pt = grave ? [x, y] : [x + r.range(-0.4, 0.4) * step, y + r.range(-0.4, 0.4) * step], size = grave ? 2.6 : dense ? step * r.range(0.4, 0.62) : r.range(2.6, 4.6)

@@ -12,6 +12,7 @@ import { doorEdge, doorOf, type HouseFact } from './buildings/house.ts'
 import { buildBuildings } from './buildings/index.ts'
 import { tidy } from './buildings/plan.ts'
 import { gatePlan } from './environment/gate.ts'
+import { buildBarrows } from './environment/barrows.ts'
 import { buildCamps } from './environment/camps.ts'
 import { buildMills } from './environment/mills.ts'
 import { buildPort } from './environment/port.ts'
@@ -67,6 +68,7 @@ export function barriersOf(city: City, { ground, options, edits, kinds }: Built,
   buildMills(city, ground, options, works)
   buildPort(city, ground, options, works)
   buildCamps(city, ground, options, works)
+  buildBarrows(city, ground, options, works)
   // The logs of a palisade are thinner than anything a cut keeps.
   city.greens.forEach((r, i) => { const wall = near(r) && campIn(city, i)?.wall; if (wall) solids.push(common(band(wall, 0.8), [grown(frame)])) })
   // A gatehouse or a tower may stand in a neighbouring cell of the map, so the cut is limited by place, not by cell.

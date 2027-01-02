@@ -16,6 +16,7 @@ import { drawAbbey } from './abbey.ts'
 import { drawLeper } from './leper.ts'
 import { drawArsenal, drawBarracks } from './military.ts'
 import { drawCustoms, drawGranary, drawGuild, drawMarket } from './commerce.ts'
+import { drawMeadHall } from './meadHall.ts'
 import { ballCourt, pyramidTemple } from './pyramids.ts'
 import { drawArena, drawDome, drawRound } from './round.ts'
 import { block, Brush, facade, panel, plan as spot, type Facade } from './brush.ts'
@@ -66,6 +67,7 @@ export function drawHall({ ring, form, seed }: HallShape, city: City, ground: Gr
   if (form === 'granary') { drawGranary(site, house, lot); return }
   if (form === 'market') { drawMarket(site, lot, seed); return }
   if (form === 'customs') { drawCustoms(site, house, lot, seed); return }
+  if (form === 'great' && o.landmarks.masonry === 'logs') { const { roofCover: straw, gables } = o.buildings; drawMeadHall(site, lot, { gables, cover: straw === 'thatch' || straw === 'turf' ? straw : s.cover }); return }
   if (form === 'great') house.great()
   else if (form === 'townhall') house.townhall()
   else if (form === 'guild') drawGuild(site, house, lot, seed)

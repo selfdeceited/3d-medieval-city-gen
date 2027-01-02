@@ -52,6 +52,8 @@ export interface CityInfo {
   watch: { bridges: boolean; chains: boolean }
   /** The land has its hills from a plan of the own generator. */
   planned: boolean
+  /** Height of the highest mountain that the plan shows, metres; 0 when it has only hills. */
+  peak: number
   /** The map names its side streets, so steep ones can have steps. */
   lanes: boolean
   /** Open water with tides, and any water at all. */

@@ -12,7 +12,7 @@ import type { LandPatch, TowerLook } from './site.ts'
 import type { FenceKind, Merlon, Rampart } from './options.ts'
 import type { Ward } from './wards.ts'
 
-export const GREENS = [['park', tr('Park')], ['meadow', tr('Meadow')], ['cemetery', tr('Graveyard')], ['wood', tr('Woodland')], ['orchard', tr('Orchard')], ['tourney', tr('Tourney ground')], ['camp', tr('Army camp')]] as const
+export const GREENS = [['park', tr('Park')], ['meadow', tr('Meadow')], ['cemetery', tr('Graveyard')], ['wood', tr('Woodland')], ['orchard', tr('Orchard')], ['tourney', tr('Tourney ground')], ['camp', tr('Army camp')], ['barrows', tr('Burial mounds')]] as const
 export type GreenKind = (typeof GREENS)[number][0]
 /** Laid out from a gate, so a road has to come to them. */
 export const GATED: ReadonlySet<GreenKind> = new Set(['tourney', 'camp'])
@@ -77,6 +77,8 @@ export interface Given {
   grounds?: (Ground | null)[]
   /** The same for `roads` and after them `lanes`. */
   surfaces?: (Ground | null)[]
+  /** Two corners of the land with the heights and the grounds that the user drew: the scene shows them even far from the town. */
+  sights?: readonly [Pt, Pt]
   /** Hills and other parts of the land that the user named. */
   labels?: { at: Pt; name: string }[]
   /** Land of the houses with everything on it, and yards of churches. */

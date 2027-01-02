@@ -114,7 +114,7 @@ export function plantTrees(city: City, ground: Ground, o: StyleOptions, obstacle
 
   parks.forEach((ring, i) => {
     const what = greenKind(city, i), field = what === 'tourney' ? tourneyIn(city, i) : null, open = field && clearOf(field)
-    if (what === 'wood' || what === 'camp' || what === 'orchard') return
+    if (what === 'wood' || what === 'camp' || what === 'orchard' || what === 'barrows') return
     const r = new Rng(o.seed, 72, i), b = bounds([ring]), step = 8.5 / Math.sqrt(density)
     for (let x = b.minX; x < b.maxX; x += step) for (let y = b.minY; y < b.maxY; y += step) {
       const p: Pt = [x + r.range(0, step), y + r.range(0, step)], rim = pointInRing(p, ring) ? lineDistance(p, ring, true) : -1, keep = r.next(), size = r.range(5.5, 9), kind = r.chance(0.2) ? 'bush' as const : leafy(r, 0.08)
@@ -208,7 +208,7 @@ function flowersOf(city: City, ground: Ground, obstacles: Obstacles, o: StyleOpt
     if (out.length < most * from && ground.contains(...p) && ground.slope(...p) < 0.7 && !obstacles.marsh.find(p) && !obstacles.fields.find(p) && obstacles.free(p, 1.3)) out.push({ kind: dry < (flora === 'palms' ? 0.85 : flora === 'bare' ? 0.6 : 0) ? 'reed' : 'flowers', at: p, size: flora === 'palms' || flora === 'bare' ? size * 0.8 : size })
   }
   city.greens.forEach((ring, i) => {
-    const kind = greenKind(city, i), r = new Rng(o.seed, 93, i), b = bounds([ring]), n = Math.min(260, Math.abs(signedArea(ring)) * (kind === 'meadow' ? 0.012 : kind === 'camp' ? 0 : 0.005))
+    const kind = greenKind(city, i), r = new Rng(o.seed, 93, i), b = bounds([ring]), n = Math.min(260, Math.abs(signedArea(ring)) * (kind === 'meadow' || kind === 'barrows' ? 0.012 : kind === 'camp' ? 0 : 0.005))
     for (let k = 0; k < n; k++) { const p: Pt = [r.range(b.minX, b.maxX), r.range(b.minY, b.maxY)]; if (pointInRing(p, ring) && noise2(p[0] / 16, p[1] / 16, o.seed + 16) > 0.45) put(p, r, 0.5) }
   })
   const r = new Rng(o.seed, 94)

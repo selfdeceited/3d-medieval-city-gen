@@ -10,7 +10,7 @@ export const PAVINGS = ['cobble', 'setts', 'flags', 'brick', 'gravel', 'earth', 
 export type Paving = (typeof PAVINGS)[number]
 /** Heads of windows and doors. */
 export type Openings = 'square' | 'round' | 'pointed'
-export type Gables = 'plain' | 'stepped' | 'bell' | 'dragon' | 'horsehead'
+export type Gables = 'plain' | 'stepped' | 'bell' | 'dragon' | 'horses' | 'horsehead'
 /** Which way the roofs lie: as the outline of the house asks, with the gable or with the eaves to the street. */
 export type Ridges = 'free' | 'gables' | 'eaves'
 /** Outline of the towers of a wall: round, square, or a round one that narrows upwards. */
@@ -281,7 +281,7 @@ export const CHOICES = {
   lighthouse: [['beams', tr('Turning beams')], ['fire', tr('Flickering fire')], ['still', tr('Steady light')]],
   towerRoof: [['cone', tr('Pyramid##tower top')], ['spire', tr('Sharp spire')], ['dome', tr('Dome')], ['pagoda', tr('Tiers')], ['open', tr('Open platform')]],
   openings: [['square', tr('Rectangular')], ['round', tr('Arched')], ['pointed', tr('Pointed')]],
-  gables: [['plain', tr('Plain##gables')], ['stepped', tr('Stepped')], ['bell', tr('Curved')], ['dragon', tr('Dragon heads')], ['horsehead', tr('Fire walls in steps')]],
+  gables: [['plain', tr('Plain##gables')], ['stepped', tr('Stepped')], ['bell', tr('Curved')], ['dragon', tr('Dragon heads')], ['horses', tr('Horse heads')], ['horsehead', tr('Fire walls in steps')]],
   turret: [['none', tr('None##turret')], ['cone', tr('Round with a cone')], ['tent', tr('Folded tent')], ['star', tr('Four-rayed spire')], ['dome', tr('Small dome')], ['tiers', tr('Tiers')], ['peak', tr('Square with a pyramid')], ['round', tr('Round with battlements')], ['square', tr('Square with battlements')], ['penta', tr('Pentagon with battlements')], ['skirt', tr('Drum in a wide roof')]],
   framing: [['braced', tr('With braces')], ['posts', tr('Posts only')]],
   rampart: [['stone', tr('Stone')], ['brick', tr('Brick')], ['logs', tr('Logs')], ['palisade', tr('Palisade')]],

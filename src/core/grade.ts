@@ -17,6 +17,8 @@ const LONG = 100, LEVEL = 3, LEAN = 0.09
 const RAMP = 0.27, NEAR = 110
 /** Farther away than this it may climb as steeply as that. */
 const AWAY = 45, UP = 0.45
+/** From so far away a street may leave its land by no more than this, whatever the place asks. */
+const FREE = 16, MOUND = 12
 /** The ground of a level lot reaches so far beyond its edge. */
 const BRIM = 5
 /** A level place around the middle of a gate. */
@@ -96,7 +98,10 @@ export function gradeStreets(city: Pick<City, 'roads' | 'given' | 'own'>, shore:
     const near = given.flatMap(({ ring, z, brim, box: b }) => {
       if (p[0] < b.minX - NEAR || p[0] > b.maxX + NEAR || p[1] < b.minY - NEAR || p[1] > b.maxY + NEAR) return []
       const d = pointInRing(p, ring) ? 0 : lineDistance(p, ring, true)
-      return d < NEAR ? [{ z: z(p), by: 0.3 + RAMP * Math.max(0, d - brim) + (UP - RAMP) * Math.max(0, d - AWAY) }] : []
+      if (d >= NEAR) return []
+      // On a steep hill the land falls faster than that, and farther away the street goes down with it instead of standing on a wall of earth.
+      const level = z(p), by = 0.3 + RAMP * Math.max(0, d - brim) + (UP - RAMP) * Math.max(0, d - AWAY)
+      return [{ z: level, by: d > FREE ? Math.max(by, Math.abs(level - bare[i]!) - MOUND) : by }]
     })
     // Where two places are too near to each other for that, both give way alike, and the street climbs evenly from one to the other.
     let much = 1

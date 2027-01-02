@@ -9,6 +9,7 @@ import { barracksOf } from '../../core/barracks.ts'
 import { leperOf } from '../../core/leper.ts'
 import { freeEnds } from '../../core/streets.ts'
 import { Pit, quarryRing } from '../../core/quarry.ts'
+import { barrowsIn } from '../../core/barrows.ts'
 import { campIn, tourneyIn } from '../../core/grounds.ts'
 import { orchardsOf, plantedFields, rowsIn, widths } from '../../core/orchards.ts'
 import { AISLE, greenKind } from './graveyard.ts'
@@ -319,6 +320,8 @@ function greens(ctx: Ctx, city: City, lush: Rgb, earth: Rgb, road: Rgb): void {
       soften(ctx, lush, [[9, 0.3], [5, 0.35]])
       ctx.restore()
     }
+    const way = barrowsIn(city, i)?.way
+    if (way) { trace(ctx, [way], false); soften(ctx, worn, [[4, 0.25], [2.6, 0.6]]) }
     const camp = campIn(city, i), field = tourneyIn(city, i)
     if (camp) {
       // Grass is left only under the palisade.

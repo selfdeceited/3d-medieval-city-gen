@@ -14,7 +14,7 @@ type Profile = readonly [number, number][]
 export const apexOf = (p: Profile): [number, number] => p.reduce<[number, number]>((a, q) => (q[1] > a[1] ? [q[0], q[1]] : a), [0, 0])
 
 /** Outline of the wall that hides the end of a gable roof, left to right: always above the roof line. */
-export function crestLine(p: Profile, len: number, style: Exclude<Gables, 'plain' | 'dragon'>): [number, number][] {
+export function crestLine(p: Profile, len: number, style: Exclude<Gables, 'plain' | 'dragon' | 'horses'>): [number, number][] {
   const [ax, top] = apexOf(p), out: [number, number][] = [[0, -0.1]]
   if (style === 'stepped' || style === 'horsehead') {
     const n = style === 'horsehead' ? (len > 6 ? 5 : 3) : Math.max(2, Math.min(5, Math.round(len / 2.6))) * 2 + 1, w = len / n

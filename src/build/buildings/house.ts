@@ -20,7 +20,7 @@ import { stoopOf, type Stoop } from './stoop.ts'
 import { PROFILES, type Profile } from './profile.ts'
 import { mainAxis, Plan, safeOffset, tidy } from './plan.ts'
 import { bend, makeRoof, ridgeOf, roofHeight, wallProfiles, type Roof } from './roof.ts'
-import { drawBalcony, drawBargeboards, drawBeasts, drawCarving, drawRidge, drawRoofStones, logEnds } from './timber.ts'
+import { drawBalcony, drawBargeboards, drawBeasts, drawCarving, drawHorses, drawRidge, drawRoofStones, logEnds } from './timber.ts'
 import { drawTrade } from './trade.ts'
 import { courtIn, drawCourt, drawFamilyTower, drawFlight, drawVaults, outerFlight } from './customs.ts'
 import { drawGables, drawParapet, drawRoof, profileAt, TUCK } from './roofMesh.ts'
@@ -204,7 +204,7 @@ export function drawHouse(h: Building, ground: Footing, s: HouseStyle, brush: Br
   const crested = !crest || roof.type !== 'gable' ? ring.map(() => false) : wallProfiles(roof).map((p, i) => apexOf(p)[1] > 1.4 && (fireproof || (free[i]! && apexOf(p)[1] > 1.6)) && (fireproof || !line || i === doorAt || edges[i]!.clearance > 7))
   let profiles: [number, number][][] = ring.map(() => [])
   const flat = roof.type === 'flat', thickness = cover === 'thatch' || cover === 'turf' ? 0.34 : 0.17, eaves = reachOf(top, edges, free, o.eaves)
-  const cv = rng(STREAM.carve), carved0 = cv.next() < o.carving, lace: Rgb = cv.chance(0.6) ? [238, 234, 222] : cv.pick(LACE), beast = edit.gables === 'dragon' || cv.chance(0.6), stones = cv.next() < o.roofStones
+  const cv = rng(STREAM.carve), carved0 = cv.next() < o.carving, lace: Rgb = cv.chance(0.6) ? [238, 234, 222] : cv.pick(LACE), beast = edit.gables === 'dragon' || edit.gables === 'horses' || cv.chance(0.6), stones = cv.next() < o.roofStones
   const corner = new Rng(s.seed, h.id, STREAM.turret), towered = corner.next() < Math.max(o.turrets, spell?.turrets ?? 0), spiked = corner.next() < Math.max(o.finials, spell?.finials ?? 0)
   const nook = towered && floors > 1 && use !== 'mill' && !whole ? openCorner(top, edges.map(e => e.clearance), 3) : null
   const cw = rng(STREAM.crown), large = h.area / s.medianArea, chosen = cw.next() < o.crowns * (large > 1.3 ? 2.2 : large > 0.8 ? 1 : 0) && use === 'house' && floors > 1 && !flat && !nook && !spell?.ziggurat
@@ -233,6 +233,7 @@ export function drawHouse(h: Building, ground: Footing, s: HouseStyle, brush: Br
     })
     if (o.corners > 0.3) drawRidge(brush, roof, eave, shade(roofColour, 0.82))
     if (gables === 'dragon' && beast && roof.type === 'gable') drawBeasts(brush, roof, eave, eaves, 0.75 + Math.min(0.35, half * 0.05), shade(s.timber, 1.15))
+    if (gables === 'horses' && beast && roof.type === 'gable') drawHorses(brush, roof, eave, eaves, 0.8 + Math.min(0.35, half * 0.05), shade(s.timber, 1.3))
     if (stones && slope < 0.75 && !profile.bareRoof && !crowns.length) drawRoofStones(brush, roof, eave)
     profiles = drawGables(brush, roof, eave, body, wall, i => free[i]! && !crested[i])
     crested.forEach((yes, i) => {

@@ -1,5 +1,6 @@
 import { fencesOf } from '../../core/walling.ts'
 import { groundsOf, type City } from '../../core/city.ts'
+import { barrowsIn } from '../../core/barrows.ts'
 import { campIn, listsBox, roundOf, tourneyIn } from '../../core/grounds.ts'
 import { bounds, closer, dist, inWater, pointInRing, segmentDistance, SegmentIndex, type Pt, type Ring } from '../../core/geom.ts'
 
@@ -75,6 +76,7 @@ export class Obstacles {
     // Tents, palisades and lists. Trees and things go around them.
     city.greens.forEach((_, i) => {
       const c = campIn(city, i), t = tourneyIn(city, i), spot = (at: Pt, r: number) => line([at, [at[0] + 0.05, at[1]]], r)
+      for (const o of barrowsIn(city, i)?.mounds ?? []) spot(o.at, o.r + 0.3)
       for (const o of [...(c?.tents ?? []), ...(t?.tents ?? [])]) spot(o.at, o.kind === 'bell' ? o.r + 0.2 : 1.9)
       if (c?.chief) spot(c.chief.at, c.chief.r + 0.4)
       if (c?.wall) line(c.wall, 0.4)

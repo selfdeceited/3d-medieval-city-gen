@@ -24,14 +24,14 @@ export const PAGES: readonly Page[] = [
 const STATIC: Partial<Record<PartId, string>> = { fantasy: 'Fantasy', walls: 'Walls', roofs: 'Roofs', facades: 'Facades', trades: 'Trades', landmarks: 'Castle and temples', ramparts: 'Walls and towers', fences: 'Fences', roads: 'Roads', green: 'Greenery', weather: 'Weather', night: 'Night' }
 const signed = (v: number) => `${v > 0 ? '+' : ''}${metres(v)}`
 
-function landControls({ city: { citadel, planned }, options: { land: { shape } } }: Shown): Control[] {
+function landControls({ city: { citadel, planned, peak }, options: { land: { shape } } }: Shown): Control[] {
   const has = (...s: LandShape[]) => s.includes(shape)
   return [
     // The plan has drawn the hills of its town, so here only mountains around it are left to choose. A shape from an older file stays in sight.
     planned && !has('hill', 'mesa', 'slope') ? { kind: 'few', path: 'land.shape', label: tr('Mountains beyond the city'), items: [['plain', tr('None'), 'flat'], ['foothill', tr('On one side'), 'peak'], ['valley', tr('On two sides'), 'valley']] } : { kind: 'choice', path: 'land.shape', label: tr('Terrain'), items: CHOICES.land },
     ...(has('plain') ? [] : [{ kind: 'slider', path: 'land.height', label: tr('Height difference'), step: 5, show: metres, range: landRange(shape) } as const]),
     ...(has('slope', 'foothill') ? [{ kind: 'side', path: 'land.side', label: tr('Which side is higher'), free: ['auto', tr('Auto'), tr('Chosen for you')] } as const] : []),
-    ...(has('foothill', 'valley') ? [share('land.snow', tr('Snow on the peaks'))] : []),
+    ...(has('foothill', 'valley') || peak ? [share('land.snow', tr('Snow on the peaks'))] : []),
     ...(citadel ? [{ kind: 'slider', path: 'land.castle', label: tr('Castle hill'), step: 1, show: metres } as const, share('land.steep', tr('Steepness of the castle hill'))] : []),
     planned ? { kind: 'slider', path: 'environment.relief', label: tr('Height of the plan’s hills'), step: 0.01, show: v => percent(planHills(v)) } : share('environment.relief', tr('Small hills')),
   ]

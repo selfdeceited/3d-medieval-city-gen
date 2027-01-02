@@ -125,6 +125,8 @@ function padsOf(city: City, cell: number, streets: Paved, leans: Paved['leans'],
 
 /** The land comes down to a square or a level lot, and goes on below it, no steeper than this: people have to walk there. At the castle hill it may be steeper. */
 const EASY = 0.27, STEEP = 0.55
+/** Farther from the place than this it may be steeper, as a street is, and no place changes the land beyond the last of these. */
+const AWAY = 45, FAR = 170
 /** Smaller steps are left to the terraces. */
 const STEP = 1.5
 /** Squares no farther from a level lot than this, with all their corners, belong to it. */
@@ -148,12 +150,14 @@ function ease(heights: Float32Array, grid: GroundGrid, city: City, firm: (k: num
     // Far enough for the tallest step there can be.
     const edge = walk(ring, cell * 2), tall = Math.max(...edge.map(p => Math.abs(land(p) - level(p))))
     if (tall < STEP) return false
-    for (const { k, d } of nodes(ring, Math.min(170, tall / EASY + 60), grid)) {
+    const reach = Math.min(FAR, tall / EASY + 60)
+    for (const { k, d } of nodes(ring, reach, grid)) {
       if (shore[k]! < 1 || firm(k)) continue
       const p: Pt = [x0 + (k % nx) * cell, y0 + Math.floor(k / nx) * cell]
       if (d > 0 && keep(p)) continue
-      const near = d > 0 ? edge.reduce((m, q) => (dist(q, p) < dist(m, p) ? q : m), edge[0]!) : p, z = level(near), hill = city.citadel && lineDistance(p, city.citadel, true) < 70, by = STEP + (hill ? STEEP : EASY) * Math.max(0, d - cell)
-      heights[k]! += (Math.max(0, Math.min(z + by, Math.max(z - by, heights[k]!))) - heights[k]!) * smooth((shore[k]! - 1) / 16)
+      const near = d > 0 ? edge.reduce((m, q) => (dist(q, p) < dist(m, p) ? q : m), edge[0]!) : p, z = level(near), hill = city.citadel && lineDistance(p, city.citadel, true) < 70, by = STEP + (hill ? STEEP : EASY) * Math.max(0, d - cell) + (hill ? 0 : (STEEP - EASY) * Math.max(0, d - AWAY))
+      // On a tall hill the land may still be far below there, and the rest of the step runs out.
+      heights[k]! += (Math.max(0, Math.min(z + by, Math.max(z - by, heights[k]!))) - heights[k]!) * smooth((shore[k]! - 1) / 16) * (1 - smooth((d - reach * 0.4) / (reach * 0.6)))
     }
     return true
   }
@@ -171,6 +175,17 @@ function ease(heights: Float32Array, grid: GroundGrid, city: City, firm: (k: num
   for (const s of large) { const l = along(s), z = out.lots[l]; if (l >= 0) { if (z === undefined) lean(s); else put(s, () => z) } }
   return out
 }
+/** From this height on a height of the plan is a mountain, which may carry snow. */
+const MOUNTAIN = 130
+/** Height of the highest mountain on an own map, as far as the scene shows it; 0 without any. */
+export function peakOf({ given, extent: e }: City): number {
+  if (!given) return 0
+  const { x0, y0, cell, nx, ny, heights } = given.land, i0 = Math.max(0, Math.ceil((e.minX - x0) / cell)), i1 = Math.min(nx - 1, Math.floor((e.maxX - x0) / cell)), j0 = Math.max(0, Math.ceil((e.minY - y0) / cell)), j1 = Math.min(ny - 1, Math.floor((e.maxY - y0) / cell))
+  let top = 0
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) top = Math.max(top, heights[j * nx + i]!)
+  return top < MOUNTAIN ? 0 : Math.round(top)
+}
+
 /** Heights that squares and level lots got on a slope; undefined where the streets decide as ever. */
 interface Eased { squares: (((p: Pt) => number) | undefined)[]; lots: (number | undefined)[] }
 /** Points along an outline. */

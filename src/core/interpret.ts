@@ -37,8 +37,11 @@ export function interpret(source: RawCity): City {
   }
 }
 
+/** Drawn hills and grounds are shown up to so many metres from the edge of the usual scene. */
+const SIGHT = 600
+
 /** A map of our own already says what everything is. */
-function adopt(raw: RawCity, { roles, fronts, homes, circuits, bridges, piers, citadel, centre, land, huts = 0 }: Given): City {
+function adopt(raw: RawCity, { roles, fronts, homes, circuits, bridges, piers, citadel, centre, land, sights, huts = 0 }: Given): City {
   const houses = describeBuildings(raw), reach = median(houses.map(h => dist(h.centre, centre))) * 2
   for (const h of houses) {
     h.role = roles[h.id]!
@@ -48,7 +51,9 @@ function adopt(raw: RawCity, { roles, fronts, homes, circuits, bridges, piers, c
     if (front) front.street = true
     if (h.id >= houses.length - huts) h.poor = true
   }
-  const { town, extent } = findExtent(raw, houses, centre), x1 = land.x0 + (land.nx - 1) * land.cell, y1 = land.y0 + (land.ny - 1) * land.cell
+  const { town, extent: near } = findExtent(raw, houses, centre), [low, high] = sights ?? [centre, centre], x1 = land.x0 + (land.nx - 1) * land.cell, y1 = land.y0 + (land.ny - 1) * land.cell
+  // What somebody drew outside the town belongs to the picture, as long as it is not too far away.
+  const extent: Box = { minX: Math.min(near.minX, Math.max(low[0], town.minX - SIGHT)), minY: Math.min(near.minY, Math.max(low[1], town.minY - SIGHT)), maxX: Math.max(near.maxX, Math.min(high[0], town.maxX + SIGHT)), maxY: Math.max(near.maxY, Math.min(high[1], town.maxY + SIGHT)) }
   // The map ends where its heights end.
   const within = (b: Box, by: number): Box => ({ minX: Math.max(b.minX, land.x0 + by), minY: Math.max(b.minY, land.y0 + by), maxX: Math.min(b.maxX, x1 - by), maxY: Math.min(b.maxY, y1 - by) }), slab = within(extent, 10)
   const inside = (r: Ring) => { const b = bounds([r]); return b.minX > slab.minX && b.minY > slab.minY && b.maxX < slab.maxX && b.maxY < slab.maxY }

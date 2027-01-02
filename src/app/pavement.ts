@@ -1,11 +1,15 @@
 import * as THREE from 'three'
 import { layerMetres, LAYERS, LAYER_SIZE, SLOPE } from '../build/environment/pavement.ts'
 import { WATER_LEVEL } from '../core/ground.ts'
-import type { StyleOptions } from '../core/options.ts'
+import { planHills } from '../core/land.ts'
+import type { Flora, StyleOptions } from '../core/options.ts'
 import { squareLooks, USUAL_BLEND, wayKey, wayOwn, type Ground } from '../core/paving.ts'
 import type { Edits } from '../core/edits.ts'
 import type { RoadData } from './protocol.ts'
 import { MOST_SQUARES, type StreetMask } from '../core/streets.ts'
+
+/** Mountains of the plan have no snow in these lands. */
+const HOT: ReadonlySet<Flora> = new Set(['palms', 'cypress', 'jungle', 'bare'])
 
 const EARTH = LAYERS.indexOf('earth'), TURF = LAYERS.indexOf('turf'), GRAVEL = LAYERS.indexOf('gravel'), FLAGS = LAYERS.indexOf('flags'), RUBBLE = LAYERS.indexOf('cobble'), PLANKS = LAYERS.indexOf('planks')
 /** Looks of ways lie in rows of so many: below one with colour and paving is one with the rest. */
@@ -274,7 +278,7 @@ export class Pavement {
   }
 
   /** With `cliffs` steep land in the town stays bare rock; `grounds` and `surfaces` are what the map brings for its squares and ways. */
-  style({ roads, environment, land }: StyleOptions, { roadWidth, cliffs = false, squares, grounds, surfaces, country, land: ways }: { roadWidth: number; cliffs?: boolean; squares: number; grounds?: readonly (Ground | null)[]; surfaces?: readonly (Ground | null)[]; country?: readonly boolean[]; land?: { streets: readonly unknown[]; main: number } }, edits: Pick<Edits, 'squares' | 'ways' | 'streets'>): void {
+  style({ roads, environment, land }: StyleOptions, { roadWidth, cliffs = false, squares, grounds, surfaces, country, peak = 0, land: ways }: { peak?: number;  roadWidth: number; cliffs?: boolean; squares: number; grounds?: readonly (Ground | null)[]; surfaces?: readonly (Ground | null)[]; country?: readonly boolean[]; land?: { streets: readonly unknown[]; main: number } }, edits: Pick<Edits, 'squares' | 'ways' | 'streets'>): void {
     const u = this.shared, looks = u.looks.value, cells = looks.image.data as Float32Array, colour = new THREE.Color(), plain = squareLooks({ roads }, 1, undefined, undefined)[0]!
     squareLooks({ roads }, Math.min(squares, MOST_SQUARES - 1), grounds, edits.squares).concat(plain).forEach((l, i) => { colour.set(l.colour); cells.set([colour.r, colour.g, colour.b, LAYERS.indexOf(l.paving)], (i + 1) * 4); cells.set([l.blend, l.roads ? 1 : 0, 0, 0], (MOST_SQUARES + 1 + i + 1) * 4) })
     looks.needsUpdate = true
@@ -294,7 +298,7 @@ export class Pavement {
     u.halfWidth.value = (roadWidth * roads.width) / 2
     u.kerb.value = roads.kerb ? 1 : 0
     u.wear.value = roads.wear
-    u.snowFrom.value = land.snow > 0 && (land.shape === 'foothill' || land.shape === 'valley') ? land.height * (1 - 0.72 * land.snow) : 1e6
+    u.snowFrom.value = land.snow > 0 && (land.shape === 'foothill' || land.shape === 'valley') ? land.height * (1 - 0.72 * land.snow) : land.snow > 0 && peak && !HOT.has(environment.flora) ? peak * planHills(environment.relief) * (1 - 0.72 * land.snow) : 1e6
   }
 
   material(part: 'town' | 'all'): THREE.MeshStandardMaterial {

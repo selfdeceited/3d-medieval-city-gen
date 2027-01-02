@@ -944,6 +944,13 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 742. **Nothing there has wheels, iron or horses.** Every cart, anvil, horse and ship is swapped for a local thing; what the user placed by hand stays.
 743. **An arena becomes a ball court, a domed hall a pyramid with four stairways.** Other large buildings keep their plans in plaster.
 744. **Houses on a bridge are ordinary houses with shops.** The deck of the bridge is the ground they stand on, so every style, setting and sign works there without a second set of models. They are one to three floors high and a little deeper than before.
+745. **Edoras served as a test, its name is not in the app.** The brief and the pictures stay in the local folder; only what the test showed to be missing went into the generator.
+746. **A level place loses its hold on the land with distance.** Before, its slope of 0.27 was forced up to 170 m away, and on a steep hill the land ended there in a cliff. The same limit holds for streets: farther than 16 m from the place they leave their land by at most 12 m; with 6 m a street on a steep hill became a ladder.
+747. **The scene widens to what the user drew,** up to 600 m. Woods, meadows and orchards do not count: they often run beyond the edge on purpose.
+748. **Mountains of a plan carry snow from 130 m,** by the same setting as the mountains beyond the city, except in lands with palms, cypresses, jungle or desert plants. The usual value is 35%, so older plans with tall ridges get white peaks too.
+749. **A great hall of logs is a hall, not a church.** The stone plan with towers and pointed windows stays for stone styles. The roof is of straw or turf when the houses have it, the colour still comes from “Castle and temples”.
+750. **Horse heads are flat carved boards, dragon heads stay round.** So they look in old houses of the north, and two of them cost about as much as two dragons.
+751. **Burial mounds are a kind of green,** not hills: the finest hill of a plan is 40 m wide at the foot, and the ground grid of the scene is too coarse for a mound of 6 m. They lie as meshes on the land and follow its slope.
 
 ## Measurements of the base version
 
