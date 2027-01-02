@@ -4,7 +4,7 @@ import { centroid, dist, pointInRing, type Pt } from '../../core/geom.ts'
 import { standing, walledIn } from '../../core/relay.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import type { Restyle } from '../../core/restyle.ts'
-import { allUnits, dropNode, lengthOf, linedOf, turnLeg, turnTower, unitAt, unitNow, type Lined, type Unit, type WallEdit, type Walls } from '../../core/walling.ts'
+import { allUnits, dropNode, fewerTowers, lengthOf, linedOf, turnLeg, turnTower, unitAt, unitNow, type Lined, type Unit, type WallEdit, type Walls } from '../../core/walling.ts'
 import { lookAt, nearestTower, placed, settle, towerName, type LandHow, type Tower, type TowerLook } from '../../core/site.ts'
 import type { CityInfo } from '../protocol.ts'
 import type { CityScene } from '../scene.ts'
@@ -233,6 +233,7 @@ export class Handwork {
   }
   /** Towers at all corners, or none. */
   towers(all: boolean): void { const l = this.lined; if (l) this.reline({ ...l, towers: all ? l.line.map((_, i) => i) : [] }, all ? tr('Towers stand at all corners') : tr('The towers are removed')) }
+  fewer(): void { const l = this.lined; if (l) this.reline(fewerTowers(l), tr('Every other tower is removed')) }
   dropCorner(): void {
     const m = this.mode, l = this.lined, next = m?.do === 'wall' && l && m.node !== null ? dropNode(l, m.node) : null
     if (m?.do !== 'wall') return

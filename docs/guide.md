@@ -35,7 +35,7 @@ The plans page and the 3D page have the same frame.
 
 - the name of the city;
 - the ways to see it: **Plan**, **City**, **Walk**, **Photo** and **Battle map**. You can go from any of them to any other, also from a plan right into a walk. The city waits while you are in its plan: if you change nothing, it is back at once, just as you left it. A city from another program has no plan, so “Plan” is off there;
-- **“New city”**: a new city, one of three famous ones (Edoras, Illian, Baldur’s Gate), a file or an example; on the plans page, variants to choose from;
+- **“New city”**: a new city, one of three famous ones (Edoras, Illian, Baldur’s Gate; once you change something in it, “Original look” brings it back as it came), a file or an example; on the plans page, variants to choose from;
 - **“Save”** (in 3D): the city file, the 3D model, a picture, a map for a virtual tabletop;
 - **AI** opens the assistant. A second click or Esc folds it;
 - **the flag and the gear**: language, graphics, mouse and keys, links.
@@ -214,6 +214,8 @@ Cogs, carracks and galleys stand at the jetties, the quay and in the roadstead. 
 
 **Moats, barracks and arsenal.** Moats by the walls and around the castle are dug into the ground: with water and dams on level ground, dry on a slope, with drawbridges at the gates. Barracks stand around a parade ground, and there are cannons in front of the arsenal. A new city gets them by itself according to its size; on the plans page moats can be chosen or removed.
 
+**Towers and churches.** “Towers on the walls” in “Fortress” on the plans page sets how many towers the city wall gets: only at the gates, few, as usual or many. Banks of a river keep theirs. Without the tick “Churches” in “Buildings” the city has no cathedral, no parish churches and no monastery of its own accord; houses take their place. What you put on the plan by hand stays. The tick is in the “New city” window too.
+
 **Trade and mills.** A covered market with stalls, guild halls by the square, a customs house with scales, a granary and water mills on rivers. A new city gets them by itself according to its size; on the plans page they are in the “Trade” group.
 
 **Surroundings.** Inns and shacks of the poor stand outside the gates; away from the city are a leper house with a chapel and a quarry that you can go down into. A new city gets them by itself according to its size; the “Outside the gates” choice is in the “Fortress” section.
@@ -312,6 +314,7 @@ A click on a tower of a wall, a gate or the castle changes that tower alone: its
 A click on a city wall, a castle wall, a palisade or a fence takes it in hand. Handles appear at its corners:
 
 - drag a corner to move it, or a plus between two corners to make a new one; the arrow keys move the chosen corner by a metre, with Shift by five;
+- “Fewer towers” removes every other tower of this wall, also on maps of other generators;
 - a click on a corner lets you remove it, or put a tower there and take it away; next to another tower or a gate there is no room for one, and the line above the buttons says so;
 - “Remove this stretch” makes a breach where you clicked; “Remove the wall” takes all of it, and a click on its place brings it back.
 

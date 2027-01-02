@@ -19,8 +19,6 @@ export interface Recipe {
   file: string
   name: string
   hour: number
-  /** Its people have churches like ours. */
-  churches: boolean
   brief: Record<string, unknown> & { hills?: Hill[] | object[] }
   look: TownLook
   /** Its own things, and what stands on a square instead of the usual market. */
@@ -40,14 +38,13 @@ export const RECIPES: readonly Recipe[] = [edoras, illian, baldur]
 const wanted = process.argv.slice(2)
 for (const r of RECIPES.filter(r => !wanted.length || wanted.includes(r.file))) {
   const began = performance.now(), plan = buildPlan(readBrief(r.brief)), map = mapOf(plan, r.name), city = interpret(map)
-  const razed = r.churches ? [] : city.houses.filter(h => h.role === 'church').map(h => h.id)
   const now = dressed(r.look, 300)
   const shops = (r.shops ?? []).map(at => city.bridges.map((b, i) => ({ i, away: lineDistance(at, b.path) })).sort((a, b) => a.away - b.away)[0]!)
   for (const s of shops) if (s.away > 30) console.log('  ! no bridge for shops,', Math.round(s.away), 'm away')
   const walls = Object.fromEntries((r.walls ?? []).map(({ line }, i) => [`n${i + 1}`, { sort: 'wall', line, towers: line.map((_, k) => k) }]))
   // Read back the way a file is, so nothing gets in that the page would drop.
   const edits = cleanEdits({
-    ...now.edits, ...(razed.length ? { streets: { ways: [], razed, plain: [] } } : {}),
+    ...now.edits,
     ...(r.models ? { models: Object.fromEntries(r.models.map(m => [m.id, m])) } : {}), ...(shops.length ? { bridges: Object.fromEntries(shops.map(s => [s.i, 'shops'])) } : {}),
     places: Object.fromEntries(Object.entries(r.places ?? {}).map(([k, l]) => [k, l.map(({ kind, at, turn = 0 }, v) => ({ kind, x: at[0], y: at[1], turn, v }))])), ...(r.cover ? { districts: Object.fromEntries(city.districts.flatMap((d, i) => (d.ward === 'poor' ? [[i, { roofCover: r.cover }]] : []))) } : {}), ...(r.walls ? { site: { ...noSite(), walls } } : {}),
   })

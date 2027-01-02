@@ -4,9 +4,9 @@ const rows = [-22, 7, 36, 65, 94, 122].flatMap(x => [[x, -44], [x, 44]] as const
 const pillar = (radius: number, high: number, at: number) => ({ shape: 'tube', radius, high, at: [0, 0, at], sides: 16, skin: 'plain', colour: '#f2ede2' })
 /** The port in the marsh: canals as many as streets, two palaces that face each other over the great square, no walls. Laid out anew from what the books tell. */
 export const illian: Recipe = {
-  file: 'illian', view: [[-430, -330, 170], [0, -10, 0]], name: 'Illian', hour: 15, churches: false,
+  file: 'illian', view: [[-430, -330, 170], [0, -10, 0]], name: 'Illian', hour: 15,
   brief: {
-    site: 'bay', facing: 'sw', population: 12000, seed: 12, epochs: 1, walls: 'none', castle: false, harbour: true, entries: 2, relief: 'flat', works: false, density: 1.5, houses: 1.1, courts: 0.45, compact: true, moats: 'none', outskirts: 'none',
+    site: 'bay', facing: 'sw', population: 12000, seed: 12, epochs: 1, walls: 'none', castle: false, harbour: true, entries: 2, relief: 'flat', works: false, density: 1.5, houses: 1.1, courts: 0.45, compact: true, moats: 'none', churches: false, outskirts: 'none',
     pins: [{ what: 'market', at: [50, 0] }, { what: 'harbour', at: [-330, 90] }],
     nuclei: [{ kind: 'market', name: 'Square of Tammaz' }, { kind: 'harbour', at: [-260, 120], share: 0.7, name: 'Great Harbor' }, { kind: 'harbour', at: [-330, -330], share: 0.5, name: 'Perfumed Quarter' }],
     seas: [[[-4000, 1500], [-1300, 1180], [-800, 880], [-600, 640], [-490, 430], [-400, 260], [-345, 110], [-345, -40], [-400, -160], [-480, -260], [-510, -360], [-450, -450], [-330, -510], [-180, -550], [-20, -575], [150, -590], [340, -620], [600, -690], [950, -820], [1400, -1000], [4000, -1400], [4000, -4000], [-4000, -4000]]],

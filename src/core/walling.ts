@@ -337,6 +337,8 @@ export const dropNode = (l: Lined, i: number): Lined | null => {
   return { ...l, line: l.line.filter((_, k) => k !== i), towers: l.towers.filter(k => k !== i).map(down), open: l.open.filter(k => k !== i && k !== before).map(down).concat(joined ? [down(before)] : []) }
 }
 export const turnTower = (l: Lined, i: number): Lined => ({ ...l, towers: l.towers.includes(i) ? l.towers.filter(k => k !== i) : [...l.towers, i].sort((a, b) => a - b) })
+/** Every other tower goes; those at the ends of an open wall stay. */
+export const fewerTowers = (l: Lined): Lined => { const t = [...l.towers].sort((a, b) => a - b); return { ...l, towers: t.filter((k, i) => i % 2 === 0 || (!l.closed && k === l.line.length - 1)) } }
 /** Takes one stretch away or puts it back. */
 export const turnLeg = (l: Lined, i: number): Lined => ({ ...l, open: l.open.includes(i) ? l.open.filter(k => k !== i) : [...l.open, i].sort((a, b) => a - b) })
 /** The stretch closest to a point: the number of its first corner. */

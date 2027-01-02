@@ -121,3 +121,10 @@ The system SHALL NOT build a tower of a wall that the user has built or moved wh
 #### Scenario: No room at a corner
 - **WHEN** the user asks for a tower at a corner right beside a gate
 - **THEN** nothing is built, and the editor says that another tower is too close
+
+### Requirement: Fewer towers of one wall
+The system SHALL remove every other tower of a wall of a finished city at once, and keep those at the ends of an open wall.
+
+#### Scenario: A wall of any map
+- **WHEN** the user clicks a city wall and presses “Fewer towers”
+- **THEN** about half of its towers are gone, and “Undo” brings them back

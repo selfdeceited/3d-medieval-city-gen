@@ -81,6 +81,7 @@ function keepOf(ring: Ring): Ring {
 /** The main church at the market and parish churches in the quarters, each in a yard cut from a block. */
 function parishes(p: Plan, all: readonly Block[]): { blocks: Block[]; closes: Ring[]; naves: House[] } {
   const { population: n, seed } = p.brief, blocks = [...all], closes: Ring[] = [], naves: House[] = [], heart = p.market.length ? middle(p.market) : p.anchors.market
+  if (p.brief.churches === false) return { blocks, closes, naves }
   const build = (b: Block, role: 'church' | 'cathedral', long: number, wide: number): boolean => {
     const box = boxOf(b.ring), want = (long + 11) * (wide + 13), area = signedArea(b.ring)
     let yard = b.ring, rest: Ring | null = null
@@ -171,6 +172,7 @@ export function flaws(p: Plan, w: Fabric): string[] {
   const { people, built: share } = w.facts, free = p.brief.density === undefined && p.brief.houses === undefined && p.brief.lanes === undefined && !p.brief.areas
   if (free && (people < 3.5 || people > 11)) out.push(`People per house: ${people.toFixed(1)}`)
   if (free && (share < 0.17 || share > 0.7)) out.push(`Built up: ${(share * 100).toFixed(0)}% of the blocks`)
+  if (p.brief.churches === false) { if (w.houses.some(h => h.role === 'cathedral' || h.role === 'church')) out.push('A church that nobody asked for'); return out }
   if (p.brief.population >= 3000 && !w.houses.some(h => h.role === 'cathedral')) out.push('No cathedral')
   if (!w.houses.some(h => h.role === 'church') && p.brief.population >= 3000) out.push('Not a single church')
   return out

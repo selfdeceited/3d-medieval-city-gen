@@ -10,7 +10,7 @@ import { shoreGap, type Site } from './site.ts'
 /** Monasteries that a town gets by itself: at the places that grew around one, otherwise towards the edge of a big town. Their churches look west when the land lets them, so that the altar is in the east. */
 export function pickAbbeys(site: Site, brief: Brief, { market, nuclei, castle, castles, harbours, entries }: Anchors, fort: Ring | null): HallWish[] {
   const n = brief.population
-  if (n < WORKS.abbey || brief.outline || brief.halls?.some(isAbbey)) return []
+  if (n < WORKS.abbey || brief.churches === false || brief.outline || brief.halls?.some(isAbbey)) return []
   const g = site.grid, r = new Rng(brief.seed, 41), t = Math.max(0, Math.min(1, Math.log10(n / WORKS.abbey))), size = [Math.round(62 + 34 * t), Math.round(54 + 32 * t)] as const, reach = Math.hypot(...size) / 2, home = site.parts[g.near(market)], out: HallWish[] = []
   const lean = r.range(-14, 14), roads = entries.map(e => [e, market])
   const fit = (at: Pt, roots: boolean): number | null => {

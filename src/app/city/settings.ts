@@ -18,6 +18,8 @@ export interface Shown {
   kinds: ReadonlyMap<Kind, number>
   placed: ReadonlyMap<ThingKind, number>
   edits: Edits
+  /** How a famous city came. */
+  base: { options: StyleOptions; edits: Edits } | null
 }
 export interface SettingsHost {
   changed: (o: StyleOptions) => void
@@ -42,7 +44,7 @@ export class Settings {
   constructor(first: StyleOptions, graphics: Graphics, host: SettingsHost) {
     this.host = host
     this.state = new Store<Shown>({
-      options: structuredClone(first), preset: presetOf(first), graphics, kinds: new Map(), placed: new Map(), edits: noEdits(),
+      options: structuredClone(first), preset: presetOf(first), graphics, kinds: new Map(), placed: new Map(), edits: noEdits(), base: null,
       city: { citadel: true, planned: false, peak: 0, lanes: false, watch: { bridges: false, chains: false }, radius: 300, bridges: [], sea: true, wet: true, flow: null, squares: 0 },
     })
   }

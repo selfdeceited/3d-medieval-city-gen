@@ -220,9 +220,9 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
    }
     // The end of a wall on the bank may cross a road that runs along the water.
     roads.forEach((road, i) => { if (isMain(road)) for (const w of walls) for (const h of crossings(road.line, w.line)) if (!gates.some(o => dist(o.at, h.at) < 45)) { const a = road.line[Math.floor(h.a)]!, b = road.line[Math.floor(h.a) + 1]!, d = unit([a[0] - b[0], a[1] - b[1]]); gates.push({ at: h.at, out: inShape(add(h.at, scale(d, 12)), withCastle) ? scale(d, -1) : d, road: i }) } })
-    const round = walls.reduce((s, w) => s + lengthOf(w.line), 0), step = brief.population > 25000 ? 80 : round > 3000 ? 62 : 46
+    const round = walls.reduce((s, w) => s + lengthOf(w.line), 0), step = (brief.population > 25000 ? 80 : round > 3000 ? 62 : 46) * (brief.towers === 'few' ? 2 : brief.towers === 'dense' ? 0.62 : 1)
     for (const w of waters) for (const p of [w.a, w.b]) if (!gates.some(o => dist(o.at, p) < 18)) towers.push(p)
-    for (const w of walls) for (const p of towersAlong(w.line, w.shore ? step * 1.7 : step, [...gates.map(o => o.at), ...waters.flatMap(o => [o.a, o.b])])) if (!towers.some(t => dist(t, p) < step * 0.45) && !waters.some(w => Math.min(dist(w.a, p), dist(w.b, p)) < 32) && !gates.some(o => dist(o.at, p) < 18)) towers.push(p)
+    if (brief.towers !== 'none') for (const w of walls) for (const p of towersAlong(w.line, w.shore ? step * 1.7 : step, [...gates.map(o => o.at), ...waters.flatMap(o => [o.a, o.b])])) if (!towers.some(t => dist(t, p) < step * 0.45) && !waters.some(w => Math.min(dist(w.a, p), dist(w.b, p)) < 32) && !gates.some(o => dist(o.at, p) < 18)) towers.push(p)
     // The former wall became a street. Where it meets the new one, or the shore, there was nothing to rebuild.
     for (const s of stages.slice(0, -1)) for (const old of s) for (const line of stretches(old, p => !onShore(p) && riverGap(site, p) > SETBACK + 3 && !atCastle(p) && edgeDistance(p, withCastle) > 45 && lineDistance(p, market, true) > 14 && !wanted.some(r => inShape(p, [r]) || lineDistance(p, r, true) < 14) && !rings.some(o => lineDistance(p, o) < 40), true)) if (lengthOf(line) >= Math.min(110, 0.28 * R)) rings.push(line)
   }

@@ -1,7 +1,7 @@
 import { count, tr } from '../../core/lang.ts'
 import { useState, type ReactNode } from 'react'
 import { armsFor, armsInWords, CHARGES, DIVISIONS, TINCTURES, type Arms } from '../../core/arms.ts'
-import { CORES, COURTS, FABRIC, landOf, MOATS, OUTSKIRTS, peopleFor, RELIEFS, RIVERS, ROOMY, SEAS, SITES, SPANS, WALLS, type Brief, type Land, type Moats, type Outskirts, type Pinned, type Side } from '../../plan/brief.ts'
+import { CORES, COURTS, FABRIC, landOf, MOATS, OUTSKIRTS, peopleFor, RELIEFS, RIVERS, ROOMY, SEAS, SITES, SPANS, TURRETED, WALLS, type Brief, type Land, type Moats, type Outskirts, type Pinned, type Side, type Turreted } from '../../plan/brief.ts'
 import { TOWNS } from '../../plan/towns.ts'
 import { SITE } from '../home.ts'
 import { Button, Icon, Note, Rose, Segments, Select, Slider, Tick, type Segment } from '../ui/controls.tsx'
@@ -73,7 +73,7 @@ export function townPages(brief: Brief, invent: (wish: string) => void): Page[] 
   const freed = without(brief, 'nuclei', 'sea', 'river', 'relief', 'springs'), dominant = <K extends 'sea' | 'river' | 'relief'>(k: K, label: string, items: readonly (readonly [Land[K], string])[]) => <Select label={label} id={k} items={items} value={land[k]} onPick={v => replace({ ...without(brief, 'nuclei'), [k]: v })} />
   return [
     { id: 'town', name: tr('City'), icon: 'town', fields: <>
-      <Select label={tr('Like a real one')} id="town" note={town?.why} items={[['', tr('A city of my own')], ...TOWNS.map(t => [t.id, `${t.name}, ${t.when}`] as const)]} value={town?.id ?? ''} onPick={v => { const t = TOWNS.find(o => o.id === v); replace(t ? { ...t.brief, seed: brief.seed, ...(brief.works ? { works: true } : {}), ...(brief.compact ? { compact: true } : {}) } : { ...freed, pins: [] }) }} />
+      <Select label={tr('Like a real one')} id="town" note={town?.why} items={[['', tr('A city of my own')], ...TOWNS.map(t => [t.id, `${t.name}, ${t.when}`] as const)]} value={town?.id ?? ''} onPick={v => { const t = TOWNS.find(o => o.id === v); replace(t ? { ...t.brief, seed: brief.seed, ...(brief.works ? { works: true } : {}), ...(brief.churches === false ? { churches: false as const } : {}), ...(brief.compact ? { compact: true } : {}) } : { ...freed, pins: [] }) }} />
       <Population value={brief.population} low={300} high={200000} onMove={population => change({ population })} />
       {brief.population < ROOMY && <><Tick label={tr('Compact small town')} value={!!brief.compact} onPick={v => replace({ ...without(brief, 'compact'), ...(v ? { compact: true } : {}) })} /><Note>{tr('Less land, narrow lots, houses wall to wall and small yards around great buildings. Without it a small town is spread out like a village.')}</Note></>}
       <Segments label={tr('Age')} id="epochs" items={AGES} value={String(brief.epochs)} onPick={v => change({ epochs: Number(v) })} />
@@ -92,6 +92,7 @@ export function townPages(brief: Brief, invent: (wish: string) => void): Page[] 
     </> },
     { id: 'keep', name: tr('Fortress'), icon: 'keep', fields: <>
       <Segments label={tr('Walls')} id="walls" items={RINGS} value={brief.walls} onPick={v => change({ walls: v as Brief['walls'] })} />
+      {brief.walls !== 'none' && <Select label={tr('Towers on the walls')} id="towers" items={TURRETED} value={brief.towers ?? 'usual'} onPick={v => replace({ ...without(brief, 'towers'), ...(v === 'usual' ? {} : { towers: v as Turreted }) })} />}
       <Select label={tr('Moats')} id="moats" items={[...bySize, ...MOATS]} value={brief.moats ?? usual} onPick={v => replace({ ...without(brief, 'moats'), ...(v ? { moats: v as Moats } : {}) })} />
       <Select label={tr('Outside the gates')} id="outskirts" items={[...bySize, ...OUTSKIRTS]} value={brief.outskirts ?? usual} onPick={v => replace({ ...without(brief, 'outskirts'), ...(v ? { outskirts: v as Outskirts } : {}) })} />
       <Tick label={tr('Castle')} value={brief.castle} onPick={castle => (castle ? change({ castle }) : replace({ ...without(brief, 'castles'), castle }))} />
@@ -101,6 +102,7 @@ export function townPages(brief: Brief, invent: (wish: string) => void): Page[] 
     { id: 'works', name: tr('Buildings'), icon: 'anchor', fields: <>
       <Tick label={tr('Harbour')} value={brief.harbour} onPick={harbour => change({ harbour })} />
       <Rose label={tr('Side of the harbour')} id="harbour-side" value={pinned('harbour')} free={ANY} onPick={v => pin('harbour', v)} />
+      <Tick label={tr('Churches')} value={brief.churches !== false} onPick={v => replace({ ...without(brief, 'churches'), ...(v ? {} : { churches: false }) })} />
       <Tick label={tr('Great buildings')} value={!!brief.works} onPick={v => replace({ ...without(brief, 'works'), ...(v ? { works: true } : {}) })} />
       <small className="text-xs text-muted">{tr('A monastery appears in towns from 5,000 people, or from 3,000 where there is a monastery quarter. Towns with a wall or a castle get barracks from 4,000 people and an arsenal from 9,000, often moats with bridges too. By the market square stand a guild hall from 5,000 people and a covered market from 6,000; a customs house comes from 7,000 and a granary from 8,000. Mills work on the river from 2,500 people. Seaside towns with a harbour get a stone quay from 6,000 people and a shipyard from 10,000. Outside the gates there are inns from 3,000 people, shacks of the poor from 4,500, and away from the town a leper house from 6,000 and a quarry from 7,000.')} {tr('From 1,500 people there are villages at the roads around the city.')}</small>
     </> },
@@ -120,8 +122,13 @@ export function openPages(b: Brief, invent: (wish: string) => void): Page[] {
     { id: 'streets', name: tr('Streets'), icon: 'street', fields: <WeaveFields brief={b} go={alterTown} /> },
     { id: 'keep', name: tr('Fortress'), icon: 'keep', fields: <>
       <Segments label={tr('Walls')} id="walls" items={RINGS} value={b.walls} onPick={v => alterTown({ walls: v as Brief['walls'] })} />
+      {b.walls !== 'none' && <Select label={tr('Towers on the walls')} id="towers" items={TURRETED} value={b.towers ?? 'usual'} onPick={v => alterTown({ towers: v as Turreted })} />}
       <Select label={tr('Moats')} id="moats" items={MOATS} value={b.moats ?? 'none'} onPick={v => alterTown({ moats: v as Moats })} />
       <Select label={tr('Outside the gates')} id="outskirts" items={OUTSKIRTS} value={b.outskirts ?? 'none'} onPick={v => alterTown({ outskirts: v as Outskirts })} />
+    </> },
+    { id: 'works', name: tr('Buildings'), icon: 'anchor', fields: <>
+      <Tick label={tr('Churches')} value={b.churches !== false} onPick={churches => alterTown({ churches })} />
+      <Note>{tr('Houses take the place of the cathedral and the parish churches. Monasteries and temples on the plan are removed one by one.')}</Note>
     </> },
     { id: 'arms', name: tr('Arms'), icon: 'arms', fields: <ArmsFields own={b.arms ?? {}} go={to => alterTown({ arms: to })} invent={invent} /> },
   ]

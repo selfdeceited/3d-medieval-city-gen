@@ -3,9 +3,9 @@ import type { Recipe } from '../cities.ts'
 const row = (...line: [number, number][]) => ({ kind: 'barrows', line, name: 'Barrowfield' })
 /** The town of the horse lords: one round hill with a golden hall on top, a palisade, burial mounds by the road. */
 export const edoras: Recipe = {
-  file: 'edoras', view: [[150, 300, 95], [-10, 0, 42]], name: 'Edoras', hour: 11, churches: false,
+  file: 'edoras', view: [[150, 300, 95], [-10, 0, 42]], name: 'Edoras', hour: 11,
   brief: {
-    site: 'plain', population: 900, seed: 7, epochs: 1, walls: 'full', castle: false, harbour: false, entries: 1, moats: 'walls', outskirts: 'none', works: false, compact: true,
+    site: 'plain', population: 900, seed: 7, epochs: 1, walls: 'full', towers: 'few', churches: false, castle: false, harbour: false, entries: 1, moats: 'walls', outskirts: 'none', works: false, compact: true,
     pins: [{ what: 'market', at: [0, 0], strength: 'must' }, { what: 'entry', side: 'ne', strength: 'must' }],
     hills: [
       { at: [0, 0], radius: 215, height: 48, long: 1.2, turn: 35, steep: 1, rough: 0.25, top: 'round', name: 'Edoras' },

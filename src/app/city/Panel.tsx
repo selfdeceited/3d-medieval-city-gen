@@ -1,5 +1,6 @@
 import { many, tr } from '../../core/lang.ts'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { alike } from '../../core/alike.ts'
 import { countEdits } from '../../core/edits.ts'
 import { PRESETS, type StyleOptions } from '../../core/options.ts'
 import { readOption } from '../../core/restyle.ts'
@@ -152,12 +153,13 @@ function PageView({ page: { id: page, name, parts }, hidden }: { page: Page; hid
 
 /** Tells what was changed by hand, and takes it all back. */
 function EditLine() {
-  const { settings, act } = useCity(), { houses, districts, places, streets, site, swaps, halls, squares, ways, bridges, trees } = countEdits(usePart(settings.state, s => s.edits)), fixes = (n: number) => many(n, '{0} edit|{0} edits')
+  const { settings, act } = useCity(), changed = usePart(settings.state, s => s.base && !(alike(s.edits, s.base.edits) && alike(s.options, s.base.options))), { houses, districts, places, streets, site, swaps, halls, squares, ways, bridges, trees } = countEdits(usePart(settings.state, s => s.edits)), fixes = (n: number) => many(n, '{0} edit|{0} edits')
   const all = [
     houses + halls ? many(houses + halls, '{0} building|{0} buildings') : '', districts ? many(districts, '{0} district|{0} districts') : '', squares ? many(squares, '{0} square|{0} squares') : '', ways ? many(ways, '{0} road|{0} roads') : '', bridges ? many(bridges, '{0} bridge|{0} bridges') : '', trees ? many(trees, '{0} tree|{0} trees') : '', places ? many(places, 'objects in {0} place|objects in {0} places') : '',
     streets ? tr('streets: {0}', fixes(streets)) : '', site ? tr('site: {0}', fixes(site)) : '', swaps ? tr('replaced objects: {0}', swaps) : '',
   ].filter(Boolean)
-  return <div hidden={!all.length} className="edit-line flex items-center justify-between gap-2.5 border-t border-line px-4 py-2.5"><span>{tr('Changed:')} {all.join(', ')}</span><Button id="drop-edits" className="flex-none" onClick={act.dropEdits}>{tr('Reset edits')}</Button></div>
+  // A famous city comes with edits of its own, so only what differs from them is a change.
+  return <div hidden={!(changed ?? all.length)} className="edit-line flex items-center justify-between gap-2.5 border-t border-line px-4 py-2.5"><span>{changed === null ? `${tr('Changed:')} ${all.join(', ')}` : tr('The city differs from its original')}</span><Button id="drop-edits" className="flex-none" onClick={act.dropEdits}>{changed === null ? tr('Reset edits') : tr('Original look')}</Button></div>
 }
 
 export const useSettingsPage = () => useKept('panel', PAGES, innerWidth < 720 ? null : 'style')

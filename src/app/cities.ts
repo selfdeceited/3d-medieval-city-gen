@@ -9,7 +9,7 @@ import { mapOfPlan } from './ready.ts'
 import type { FetchedCity } from '../server/bridge.ts'
 
 /** `project` holds the saved settings when a project file was opened. */
-export interface Source { name: string; text: string; seed?: number; project?: Project; /** How a town made from sources wants to look. */ look?: TownLook; /** Conditions of a town of our own generator with every place written down, for the plan page. */ plan?: string; /** The same as they were asked for. */ asked?: string; /** What the address says after the hash once it is open. */ address?: string; /** Buildings of its plan, see `Given`. */ halls?: { at: readonly [number, number]; turn: number; model?: string; name?: string }[] }
+export interface Source { name: string; text: string; seed?: number; project?: Project; /** How a famous city came; it can go back to that. */ base?: { city: string; options: Project['options']; edits: Project['edits'] }; /** How a town made from sources wants to look. */ look?: TownLook; /** Conditions of a town of our own generator with every place written down, for the plan page. */ plan?: string; /** The same as they were asked for. */ asked?: string; /** What the address says after the hash once it is open. */ address?: string; /** Buildings of its plan, see `Given`. */ halls?: { at: readonly [number, number]; turn: number; model?: string; name?: string }[] }
 
 export const SAMPLES = [
   { file: 'blackgrove', title: tr('Blackgrove, 58 buildings') },
@@ -27,7 +27,7 @@ export const FAMOUS = [
 export async function famous(file: string): Promise<Source> {
   const c = FAMOUS.find(c => c.file === file), r = c && await fetch(`/cities/${file}.json`), project = r?.ok ? readProject(await r.text()) : null
   if (!c || !project) throw new Error(tr('The example was not found.'))
-  return { name: c.title, text: project.map, project: { ...project, name: c.title }, address: `city=${file}` }
+  return { name: c.title, text: project.map, project: { ...project, name: c.title }, base: { city: file, options: project.options, edits: project.edits }, address: `city=${file}` }
 }
 
 export async function sample(file: string): Promise<Source> {
@@ -43,7 +43,9 @@ export async function fromFile(file: File): Promise<Source> {
   if (isKings(text)) { const { mapOfKings } = await import('../kings/map.ts'), name = nameFromFile(file.name); return { name, text: writeMap(mapOfKings(text, name)) } }
   const project = readProject(text)
   if (!project) return { name: nameFromFile(file.name), text }
-  return { name: project.name, text: project.map, project, ...(project.seed === undefined ? {} : { seed: project.seed }) }
+  // A saved famous city still knows how it came, unless it has been laid out anew since.
+  const first = project.city ? await famous(project.city).catch(() => null) : null, base = first?.text === project.map ? first.base : undefined
+  return { name: project.name, text: project.map, project, ...(base ? { base } : {}), ...(project.seed === undefined ? {} : { seed: project.seed }) }
 }
 
 /** A town of our own generator, built beside the page. */

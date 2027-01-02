@@ -31,7 +31,7 @@ const text = (f: FormData, name: string) => String(f.get(name) ?? '').trim()
 /** What the form of a new town asks for, as conditions of a plan. */
 function wanted(f: FormData): { site?: string } & Record<string, unknown> {
   const has = f.getAll('feature'), site = text(f, 'site')
-  return { ...(site ? { site } : {}), population: Number(f.get('size')), walls: has.includes('walls') ? 'land' : 'none', castle: has.includes('castle'), harbour: has.includes('harbour'), ...(has.includes('works') ? { works: true } : {}), compact: true }
+  return { ...(site ? { site } : {}), population: Number(f.get('size')), walls: has.includes('walls') ? 'land' : 'none', castle: has.includes('castle'), harbour: has.includes('harbour'), ...(has.includes('churches') ? {} : { churches: false }), ...(has.includes('works') ? { works: true } : {}), compact: true }
 }
 /** The same conditions for the page of plans. */
 const plansOf = (f: FormData) => `/plan.html?${new URLSearchParams(Object.entries(wanted(f)).map(([k, v]) => [k, String(v)]))}`
@@ -72,7 +72,7 @@ export function CityDialog({ ref }: { ref: Ref<HTMLDialogElement> }) {
           <h3 className={HEAD}>{tr('New city')}</h3>
           <Sizes items={[[2500, tr('Small')], [6000, tr('Medium')], [12000, tr('Large')]]} first={6000} />
           <label className="grid w-full gap-1.25 text-muted">{tr('Site')}<select name="site" className={cx('w-full', WELL)}><option value="">{tr('Any')}</option>{SITES.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
-          <Features className="grid-cols-[repeat(2,auto)]" items={[{ value: 'walls', text: tr('Walls') }, { value: 'castle', text: tr('Castle') }, { value: 'harbour', text: tr('Harbour by the water') }, { value: 'works', text: tr('Great buildings'), title: tr('A monastery, barracks, a covered market, mills and more, if the town is big enough for them') }]} />
+          <Features className="grid-cols-[repeat(2,auto)]" items={[{ value: 'walls', text: tr('Walls') }, { value: 'castle', text: tr('Castle') }, { value: 'harbour', text: tr('Harbour by the water') }, { value: 'churches', text: tr('Churches') }, { value: 'works', text: tr('Great buildings'), title: tr('A monastery, barracks, a covered market, mills and more, if the town is big enough for them') }]} />
           <Row><Line label={tr('Name')} name="name" maxLength={60} placeholder={tr('We will make one up')} /><Line label="Seed" name="seed" inputMode="numeric" placeholder={tr('Random')} /></Row>
           <div className="flex flex-wrap items-center gap-3"><Button look="primary" type="submit" disabled={doing === 'make'}>{doing === 'make' ? tr('Building the city…') : tr('Create city')}</Button><ButtonLink id="see-plans" href={plans}>{tr('Choose from plans')}</ButtonLink></div>
         </form>

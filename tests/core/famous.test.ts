@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { FAMOUS } from '../../src/app/cities.ts'
 import { interpret } from '../../src/core/interpret.ts'
-import { cleanEdits, readProject } from '../../src/core/project.ts'
+import { alike } from '../../src/core/alike.ts'
+import { cleanEdits, readProject, writeProject } from '../../src/core/project.ts'
 import { barriersOf, walledIn } from '../../src/core/relay.ts'
 import { towersOf } from '../../src/core/site.ts'
 
@@ -15,6 +16,18 @@ describe('famous cities', () => {
     expect(p.camera).toHaveLength(6)
     expect(cleanEdits(p.edits)).toEqual(p.edits)
     expect(readFileSync(`public/cities/${file}.jpg`).length).toBeLessThan(60_000)
+  })
+  it('no churches stand in Edoras and Illian, and nothing had to be razed for that', () => {
+    for (const file of ['edoras', 'illian']) { const { p, city } = open(file); expect(city.houses.filter(h => h.role === 'church' || h.role === 'cathedral')).toEqual([]); expect(p.edits.streets).toBeUndefined() }
+    expect(open('baldurs-gate').city.houses.some(h => h.role === 'cathedral')).toBe(true)
+  })
+  it('a saved one remembers what it began as', () => {
+    const { p } = open('edoras'), again = readProject(writeProject({ ...p, city: 'edoras' }))!
+    expect(again.city).toBe('edoras')
+    expect(again.map).toBe(p.map)
+    expect(alike(again.edits, p.edits) && alike(again.options, p.options)).toBe(true)
+    expect(alike(again.edits, { ...p.edits, bridges: { 0: 'shops' } })).toBe(false)
+    expect(readProject(writeProject({ ...p, city: '../x' }))).not.toHaveProperty('city')
   })
   it('Illian has canals and two palaces at the great square, and no walls', () => {
     const { p, city } = open('illian'), names = city.given!.halls!.map(h => h.name)

@@ -966,6 +966,14 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 762. **The corner keeps its wish for a tower.** When the wall, the street or the other tower moves away, the tower comes back by itself. The editor shows only towers that stand, and says why one cannot be built.
 763. **The size of a single tower is not checked.** Who makes one tower 1.8 times as wide does it on purpose.
 
+### Churches, number of towers, original look
+764. **Both settings belong to the conditions of a city, not to its look.** Houses take the place of a church, and streets and moats know where towers stand, so the city has to be laid out with them. A finished city of another generator has the button “Fewer towers” on each wall.
+765. **Words instead of a number of towers:** none, few, as usual, many. A number would mean something else in every city. “Few” doubles the distance between towers, “many” makes it about 30 m. Banks of rivers keep their towers, the chain and the arches hold on to them.
+766. **Without churches there is no monastery of its own accord either.** A monastery or a temple that is on the plan by hand stays, and in an open city a monastery counts as such; it is removed by a click.
+767. **Edoras and Illian are laid out without churches now** instead of having them razed, which replaces 757: there are houses on those plots. The palisade of Edoras has few towers.
+768. **“Original look” returns edits and settings of a famous city,** because both make up its look; this replaces 758. The hour and saved shots stay as they are.
+769. **A saved file of a famous city knows what it began as.** It goes back to the original only while the map is the same; after the city has been laid out anew the button clears the edits as in any other city.
+
 ## Measurements of the base version
 
 Ashhill, 3780 buildings, 1920×1080, RTX 3050 Ti: 104 frames per second median, 36 in the worst 5%. A change of a setting is visible after 1.1-1.7 s, the longest interface pause is about 0.2 s. The frame rate on integrated graphics was not measured.

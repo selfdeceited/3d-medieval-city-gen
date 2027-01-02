@@ -7,7 +7,7 @@ import { cleanEdits } from '../../src/core/project.ts'
 import { barriersOf, relaid, type Terrain } from '../../src/core/relay.ts'
 import { restyle, RestyleError, type SiteChange } from '../../src/core/restyle.ts'
 import { towersOf } from '../../src/core/site.ts'
-import { addNode, allUnits, bent, dropNode, eased, fenceLook, lengthOf, linedOf, moveNode, rewalled, towersAlong, turnLeg, turnTower, unitAt, unitNow, unitsOf, type Unit, type Walling } from '../../src/core/walling.ts'
+import { addNode, allUnits, bent, dropNode, eased, fenceLook, fewerTowers, lengthOf, linedOf, moveNode, rewalled, towersAlong, turnLeg, turnTower, unitAt, unitNow, unitsOf, type Unit, type Walling } from '../../src/core/walling.ts'
 import { mapOf } from '../../src/plan/map.ts'
 import { readBrief } from '../../src/plan/brief.ts'
 import { buildPlan } from '../../src/plan/plan.ts'
@@ -82,6 +82,9 @@ describe('work on a line', () => {
     expect(dropNode({ ...l, line: l.line.slice(0, 3) }, 1)).toBeNull()
     expect(turnTower(l, 1).towers).toEqual([0, 1, 2])
     expect(turnTower(l, 2).towers).toEqual([0])
+    const row = { line: Array.from({ length: 6 }, (_, i): Pt => [i * 30, 0]), towers: [0, 1, 2, 3, 4, 5], open: [], closed: false }
+    expect(fewerTowers(row).towers).toEqual([0, 2, 4, 5])
+    expect(fewerTowers({ ...row, closed: true }).towers).toEqual([0, 2, 4])
     expect(turnLeg(turnLeg(l, 0), 0)).toEqual(l)
   })
   it('bends through all corners', () => {

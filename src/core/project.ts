@@ -20,6 +20,8 @@ export interface Project {
   name: string
   /** MFCG export, as text. */
   map: string
+  /** The famous city that it began as, by its file. */
+  city?: string
   /** Generator seed, when known. */
   seed?: number
   options: StyleOptions
@@ -54,6 +56,7 @@ export function readProject(text: string): Project | null {
   if (typeof j.version !== 'number' || j.version > VERSION) throw new CityFormatError(tr('The project was saved by a newer version of the app.'))
   if (!isObject(j.map)) throw new CityFormatError(tr('The project file has no city map.'))
   const p: Project = { name: typeof j.name === 'string' && j.name.trim() ? j.name.slice(0, 80) : tr('City'), map: JSON.stringify(j.map), options: cleanOptions(j.options), edits: cleanEdits(j.edits) }
+  if (typeof j.city === 'string' && /^[a-z-]{1,40}$/.test(j.city)) p.city = j.city
   const seed = number(j.seed, 0, Number.MAX_SAFE_INTEGER), hour = number(j.hour, 0, 24)
   if (seed !== undefined) p.seed = seed
   if (hour !== undefined) p.hour = hour

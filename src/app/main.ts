@@ -155,7 +155,7 @@ async function open(next: Promise<Source>, discard = false): Promise<Source> {
     if (s.project.camera) { const c = s.project.camera as [number, number, number, number, number, number]; scene.lookFrom(new THREE.Vector3(c[0], c[1], c[2]), new THREE.Vector3(c[3], c[4], c[5]), false) }
   }
   if (dress) { settings.show(engine.options); if (s.look!.hour !== undefined) setHour(s.look!.hour) }
-  settings.state.set({ edits: engine.edits, city: info })
+  settings.state.set({ edits: engine.edits, city: info, base: s.base ?? null })
   own.refresh()
   document.title = tr('{0}, 3D city', info.name)
   const facts = [
@@ -357,7 +357,7 @@ window.addEventListener('beforeunload', e => { if (unsaved()) e.preventDefault()
 
 function save(): void {
   if (!source) return
-  const text = writeProject({ name: engine.info!.name, map: source.text, options: engine.options, edits: engine.edits, hour: page.now.hour, camera: scene.viewpoint, ...(photo.points.length ? { shots: [...photo.points] } : {}), ...(source.seed === undefined ? {} : { seed: source.seed }) })
+  const text = writeProject({ name: engine.info!.name, map: source.text, options: engine.options, edits: engine.edits, hour: page.now.hour, camera: scene.viewpoint, ...(source.base ? { city: source.base.city } : {}), ...(photo.points.length ? { shots: [...photo.points] } : {}), ...(source.seed === undefined ? {} : { seed: source.seed }) })
   download(new Blob([text], { type: 'application/json' }), 'city3d.json')
   saved = work()
 }
@@ -506,7 +506,17 @@ const controls = cityPage({
   page, settings, things, own, card, hand, photo, table, look, talk, marks,
   act: {
     find: findNext, findThing, putThing, cancel: stopPlacing, openPlace: goTo, placeName,
-    dropEdits: () => { if (confirm(tr('Return all changed buildings, districts and objects to the general settings?'))) { changeEdits(noEdits()); card.refresh() } },
+    dropEdits: () => {
+      const base = source?.base
+      if (!base) { if (confirm(tr('Return all changed buildings, districts and objects to the general settings?'))) { changeEdits(noEdits()); card.refresh() } return }
+      if (!confirm(tr('Return the city to the look it came with? Your changes will be lost.'))) return
+      stopPlacing()
+      settings.show(base.options)
+      engine.restyle(settings.state.now.options, base.edits)
+      settings.state.set({ edits: base.edits })
+      own.refresh()
+      card.refresh()
+    },
     overview: () => scene.overview(), zoom: by => { scene.zoom(by); page.set({ moved: true }) }, go, forward: on => { walk.forward = on }, compass: turnCompass,
     hour: setHour, run, save, saveModel: () => void saveModel(), open, resized: w => { if (w) panelWidth = w; inset() },
   },

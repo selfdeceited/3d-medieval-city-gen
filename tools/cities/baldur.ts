@@ -2,7 +2,7 @@ import type { Recipe } from '../cities.ts'
 
 /** The port on the Chionthar: a crescent of houses around the harbour, the old walled town on the height above it, a fortress in the middle of the long bridge. Laid out anew from what the books tell. */
 export const baldur: Recipe = {
-  file: 'baldurs-gate', view: [[-430, -680, 190], [40, -20, 0]], name: 'Baldur’s Gate', hour: 15, churches: true,
+  file: 'baldurs-gate', view: [[-430, -680, 190], [40, -20, 0]], name: 'Baldur’s Gate', hour: 15,
   brief: {
     site: 'plain', facing: 'w', population: 14000, seed: 4, epochs: 1, walls: 'land', castle: true, harbour: true, entries: 2, works: false, moats: 'none', outskirts: 'none', relief: 'flat',
     pins: [{ what: 'market', at: [30, 250] }, { what: 'harbour', at: [60, -90] }],

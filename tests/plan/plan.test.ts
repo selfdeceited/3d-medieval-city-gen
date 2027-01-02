@@ -13,7 +13,7 @@ describe('brief', () => {
     expect(() => readBrief({ population: -5 })).toThrow(/population.*200/)
     expect(() => readBrief({ pins: [{ what: 'castle' }] })).toThrow(/pins\[0\].*at or side/)
     expect(() => readBrief({ pins: [{ what: 'inn', side: 'n' }] })).toThrow(/pins\[0\]\.what/)
-    expect(() => readBrief({ towers: 3 })).toThrow(/towers.*unknown/)
+    expect(() => readBrief({ volcanoes: 3 })).toThrow(/volcanoes.*unknown/)
     expect(() => readBrief(null)).toThrow(BriefError)
   })
 })

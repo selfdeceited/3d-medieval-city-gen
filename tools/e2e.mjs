@@ -72,7 +72,7 @@ async function scenario(name, run) {
     await c.connect(new StreamableHTTPClientTransport(new URL(`mcp?tab=${tab}`, base)))
     try { const r = await c.callTool({ name: tool, arguments: args }); return { bad: !!r.isError, text: r.content.filter(b => b.type === 'text').map(b => b.text).join('\n'), picture: r.content.find(b => b.type === 'image')?.data } } finally { await c.close() }
   }
-  if (!['assistant', 'chat', 'marks', 'models', 'site', 'sources', 'walls'].includes(name)) await page.route('**/api/editor**', r => r.fulfill({ status: 204 }))
+  if (!['assistant', 'chat', 'files', 'marks', 'models', 'site', 'sources', 'walls'].includes(name)) await page.route('**/api/editor**', r => r.fulfill({ status: 204 }))
   const name$ = () => page.textContent('#city-name')
   const built = () => page.waitForFunction('window.built', null, { timeout: 40000 })
   /** Runs an action and waits until the scene has been rebuilt. */
@@ -87,7 +87,7 @@ async function scenario(name, run) {
 }
 
 await Promise.all([
-  scenario('files', async ({ page, name, rebuilt }) => {
+  scenario('files', async ({ page, name, rebuilt, call }) => {
     check('a sample opens by its address', await name() === 'Lowfair')
     await page.click('#open-city')
     await page.screenshot({ path: `${out}/dialog.png` })
@@ -112,10 +112,18 @@ await Promise.all([
     check('a dropped file opens', await name() === 'Dropped Town')
     await page.click('#open-city')
     check('famous cities have pictures', await page.evaluate(async () => { const all = [...document.querySelectorAll('#famous img')]; await Promise.all(all.map(i => i.decode())); return all.length === 3 && all.every(i => i.naturalWidth === 480) }))
-    await rebuilt(() => page.click('#famous button:first-child'))
-    check('a famous city opens and the address names it', await name() === 'Edoras' && await page.evaluate(() => location.hash === '#city=edoras'))
-    await page.reload(); await page.waitForFunction(() => window.engine?.info?.name === 'Edoras', null, { timeout: 60000 })
+    await rebuilt(() => page.click('#famous button:last-child'))
+    check('a famous city opens and the address names it', await name() === 'Baldur’s Gate' && await page.evaluate(() => location.hash === '#city=baldurs-gate'))
+    await page.reload(); await page.waitForFunction(() => window.engine?.info?.name === 'Baldur’s Gate', null, { timeout: 60000 })
     check('it is there again after a reload', true)
+    // It comes with edits of its own; only what differs from them can be taken back.
+    const line = page.locator('.edit-line'), edits = () => page.evaluate(() => JSON.stringify(window.engine.edits)), first = await edits(), spirit = await page.evaluate(() => JSON.stringify(window.engine.options))
+    check('a famous city is not changed at first', !await line.isVisible() && /"n1"/.test(first), first.slice(0, 200))
+    const razed = await call('change_editor', { options: { 'walls.height': 9 }, streets: [{ do: 'raze', house: await page.evaluate(() => window.engine.info.plots.findIndex(p => p.role === 'house')) }], picture: false })
+    check('a change of it shows', !razed.bad && await line.isVisible() && /differs/.test(await line.textContent()) && await edits() !== first, razed.text.slice(0, 200))
+    page.once('dialog', d => d.accept())
+    await rebuilt(() => page.click('#drop-edits'))
+    check('it gets its original look back', await edits() === first && await page.evaluate(() => JSON.stringify(window.engine.options)) === spirit && !await line.isVisible())
   }),
   scenario('generator', async ({ page, name, rebuilt }) => {
     const asked = []
@@ -785,6 +793,7 @@ await Promise.all([
     const first = await page.locator('.variant .picture').first().innerHTML()
     await openField(page, '#site'); await changed(() => page.selectOption('#site', 'cape'))
     check('another site gives other plans', await cards() === 6 && await page.locator('.variant .picture').first().innerHTML() !== first && page.url().includes('site=cape'))
+    await openField(page, '#towers'); await changed(() => page.selectOption('#towers', 'few')); check('fewer towers are a condition of new cities', page.url().includes('towers=few') && await cards() === 6)
     await page.screenshot({ path: `${out}/plans.png` })
     await changed(() => page.locator('.variant').nth(2).click())
     const picture = () => page.locator('#one .picture').innerHTML(), shown = await picture(), text = await page.textContent('#one')
