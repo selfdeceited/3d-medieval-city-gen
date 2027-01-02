@@ -37,7 +37,7 @@ export function HandTools({ hidden }: { hidden: boolean }) {
           </div>
           {!wall.unit.solid && (
             <div className="shape flex flex-wrap justify-center gap-2">
-              {mode.node !== null && <>{wall.unit.sort === 'wall' && <Button size="small" onClick={() => hand.turnTower()}>{wall.unit.towers.includes(mode.node) ? tr('Remove this tower') : tr('Tower at this corner')}</Button>}<Button size="small" onClick={() => hand.dropCorner()}>{tr('Remove this corner')}</Button></>}
+              {mode.node !== null && <>{wall.unit.sort === 'wall' && <Button size="small" onClick={() => hand.turnTower()}>{hand.towered ? tr('Remove this tower') : tr('Tower at this corner')}</Button>}<Button size="small" onClick={() => hand.dropCorner()}>{tr('Remove this corner')}</Button></>}
               {mode.leg !== null && <Button size="small" onClick={() => hand.leg()}>{wall.own.open?.includes(mode.leg) ? tr('Bring this stretch back') : tr('Remove this stretch')}</Button>}
               {wall.unit.sort === 'wall' && mode.node === null && <Button size="small" onClick={() => hand.towers(!wall.unit.towers.length)}>{wall.unit.towers.length ? tr('Without towers') : tr('Towers at all corners')}</Button>}
             </div>

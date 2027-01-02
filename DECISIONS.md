@@ -959,6 +959,13 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 757. **No churches in Edoras and Illian,** their people have none; the plots stay empty.
 758. **“Undo changes” in such a city takes its own changes away too,** such as the old wall of Baldur’s Gate. Opening the city again brings them back.
 
+### Towers that do not run into each other
+759. **The rule about towers now covers walls that the user builds or moves.** Until now only the walls of the map were sorted; the old wall of Baldur’s Gate lies on top of the map, so its towers stood inside others. Generated towns had no such case before and have none now.
+760. **Only what would touch is left out.** On the map towers stand 7–14 m apart. By hand the user may put them closer; 4 m from stone to stone is the least, because roofs and feet reach out by about a metre and a half each.
+761. **Who gives way.** What stands on the map stays. Then come the gates of the new wall, then its corners: first banks and ends, then the sharpest. A gate loses only the tower on the crowded side.
+762. **The corner keeps its wish for a tower.** When the wall, the street or the other tower moves away, the tower comes back by itself. The editor shows only towers that stand, and says why one cannot be built.
+763. **The size of a single tower is not checked.** Who makes one tower 1.8 times as wide does it on purpose.
+
 ## Measurements of the base version
 
 Ashhill, 3780 buildings, 1920×1080, RTX 3050 Ti: 104 frames per second median, 36 in the worst 5%. A change of a setting is visible after 1.1-1.7 s, the longest interface pause is about 0.2 s. The frame rate on integrated graphics was not measured.

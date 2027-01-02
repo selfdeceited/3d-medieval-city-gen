@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { noEdits, type Edits } from '../../src/core/edits.ts'
-import { dist, inWater, lineDistance, pointInRing, type Pt } from '../../src/core/geom.ts'
+import { dist, inWater, lerp, lineDistance, pointInRing, type Pt } from '../../src/core/geom.ts'
 import { interpret } from '../../src/core/interpret.ts'
 import { defaultOptions } from '../../src/core/options.ts'
 import { cleanEdits } from '../../src/core/project.ts'
@@ -103,6 +103,38 @@ describe('work on a line', () => {
   it('puts no two new towers side by side', () => {
     expect(towersAlong([[0, 0], [10, 0], [30, 0], [36, 0]], false)).toEqual([0, 3])
     expect(towersAlong([[0, 0], [40, 0], [40, 40], [0, 40]], true)).toEqual([0, 1, 2, 3])
+  })
+})
+
+describe('towers of walls that are built or moved', () => {
+  const clear = (c: ReturnType<typeof interpret>, e: Walling) => {
+    const r = rewalled(barriersOf(c), e, around(c)), towers = towersOf({ circuits: r.circuits, towerRadius: c.towerRadius }), was = towersOf(c), old = (p: Pt) => was.some(t => dist(t.at, p) < 0.5)
+    return { ...r, tight: towers.flatMap((a, i) => towers.slice(i + 1).filter(b => !(old(a.at) && old(b.at)) && dist(a.at, b.at) - a.r - b.r < 3.9).map(b => [a, b])) }
+  }
+  it('never run into each other, into gates or into other walls', () => {
+    const c = planned(), at = barriersOf(c).centre, u = longest(c)
+    for (let k = 0; k < 12; k++) {
+      // From a tower of the map, through the town, with a corner every few metres.
+      const from = u.line[u.towers[k % u.towers.length]!]!, a = (k * Math.PI) / 6, to: Pt = [at[0] + Math.cos(a) * 120, at[1] + Math.sin(a) * 120], n = 24, line = Array.from({ length: n + 1 }, (_, i): Pt => [from[0] + ((to[0] - from[0]) * i) / n, from[1] + ((to[1] - from[1]) * i) / n])
+      const r = clear(c, { n1: { sort: 'wall', line, towers: line.map((_, i) => i) } })
+      expect(r.tight).toEqual([])
+      expect(r.crowded.some(p => dist(p, from) < 0.1)).toBe(true)
+      expect(r.circuits.at(-1)!.towers.length).toBeGreaterThan(1)
+      // The walls of the map keep theirs.
+      expect(r.circuits.slice(0, -1).map(o => o.towers)).toEqual(c.circuits.map(o => o.towers))
+    }
+  })
+  it('leave a gate without the tower that has no room', () => {
+    const wall = (pts: Pt[], towers: Pt[]) => ({ role: 'city' as const, width: 7, spans: [[pts[0]!, pts[1]!] as const], gates: [], towers })
+    const w = { circuits: [wall([[0, 0], [0, 100]], [[0, 50]])], fences: [], towerRadius: 6.4, centre: [-50, 50] as Pt }, near = { streets: [{ pts: [[12, 0], [12, 100]] as Pt[], width: 6 }], rivers: [], water: [] }
+    const r = rewalled(w, { n1: { sort: 'wall', line: [[0, 50], [90, 50]], towers: [0, 1] } }, near), gate = r.circuits[1]!.gates[0]!
+    expect(gate.bare).toHaveLength(1)
+    expect(towersOf({ circuits: r.circuits, towerRadius: 6.4 }).filter(t => t.of === 'gate').map(t => t.at[0] > 12)).toEqual([true])
+    expect(r.circuits[1]!.towers).toEqual([[90, 50]])
+  })
+  it('are named in the answer to the command', () => {
+    const c = planned(), u = longest(c), p = u.line[u.towers[1]!]!, at = barriersOf(c).centre
+    expect(change(c, noEdits(), { do: 'build', sort: 'wall', line: [p, lerp(p, at, 0.5), at] }).said.join()).toMatch(/another tower is too close/)
   })
 })
 

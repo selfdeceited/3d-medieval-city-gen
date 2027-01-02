@@ -1,7 +1,7 @@
 import { tr } from '../../core/lang.ts'
 import type { Edits } from '../../core/edits.ts'
 import { centroid, dist, pointInRing, type Pt } from '../../core/geom.ts'
-import { standing } from '../../core/relay.ts'
+import { standing, walledIn } from '../../core/relay.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import type { Restyle } from '../../core/restyle.ts'
 import { allUnits, dropNode, lengthOf, linedOf, turnLeg, turnTower, unitAt, unitNow, type Lined, type Unit, type WallEdit, type Walls } from '../../core/walling.ts'
@@ -205,11 +205,14 @@ export class Handwork {
   }
   private get lost(): number { const map = this.host.info()!.land, { streets, site } = this.host.edits(); return standing(map, streets, site).houses.reduce((n, h) => n + (h.gone ? 1 : 0), 0) }
   /** A change of the wall in hand; what it cost in houses is told. */
+  /** Corners whose tower another one leaves no room for. */
+  private crowded(walls = this.host.edits().site?.walls): readonly Pt[] { const e = this.host.edits(); return walledIn(this.host.info()!.land, e.streets, walls)?.crowded ?? [] }
+  private leftOut(had: readonly Pt[]): string { const n = this.crowded().filter(p => !had.some(q => dist(p, q) < 0.6)).length; return n ? many(n, '{0} tower is not built: another one is too close|{0} towers are not built: others are too close') : '' }
   private rewall(c: NonNullable<Restyle['site']>[number], said: string): boolean {
-    const before = this.lost
+    const before = this.lost, had = this.crowded()
     if (!this.act({ site: [c] }, true)) return false
     const more = this.lost - before
-    this.tellWall([said, more > 0 ? many(more, '{0} house in the way is gone|{0} houses in the way are gone') : more < 0 ? many(-more, '{0} house is back|{0} houses are back') : ''].filter(Boolean).join('. '))
+    this.tellWall([said, more > 0 ? many(more, '{0} house in the way is gone|{0} houses in the way are gone') : more < 0 ? many(-more, '{0} house is back|{0} houses are back') : '', this.leftOut(had)].filter(Boolean).join('. '))
     return true
   }
   private reline(l: Lined, said = tr('Moved')): boolean {
@@ -217,8 +220,17 @@ export class Handwork {
     return m?.do === 'wall' && this.rewall({ do: 'wall', key: m.key, set: { line: l.line, closed: l.closed, ...(this.wall!.unit.sort === 'wall' ? { towers: l.towers } : {}), open: l.open } }, said)
   }
   private get lined(): Lined | null { const s = this.wall; return s && !s.unit.solid ? linedOf(s.unit, s.own) : null }
+  /** The line with those towers only that stand: a corner keeps its wish for one while there is no room. */
+  private get shown(): Lined | null { const l = this.lined, out = l?.towers.length ? this.crowded() : []; return l && out.length ? { ...l, towers: l.towers.filter(i => !out.some(p => dist(p, l.line[i]!) < 0.6)) } : l }
+  get towered(): boolean { const m = this.mode; return m?.do === 'wall' && m.node !== null && !!this.shown?.towers.includes(m.node) }
   /** The corner in hand gets a tower or loses it. */
-  turnTower(): void { const m = this.mode, l = this.lined; if (m?.do === 'wall' && l && m.node !== null) this.reline(turnTower(l, m.node), l.towers.includes(m.node) ? tr('The tower is removed') : tr('A tower is built')) }
+  turnTower(): void {
+    const m = this.mode, l = this.lined, s = this.wall
+    if (m?.do !== 'wall' || !l || !s || m.node === null) return
+    const at = l.line[m.node]!, off = this.towered, next = l.towers.includes(m.node) === off ? turnTower(l, m.node) : l
+    if (!off && this.crowded({ ...this.host.edits().site?.walls, [m.key]: { ...s.own, line: next.line, ...(next.closed ? { closed: true } : {}), towers: next.towers, open: next.open } }).some(p => dist(p, at) < 0.6)) { this.tellWall(tr('No room for a tower here: another one is too close')); return }
+    this.reline(next, off ? tr('The tower is removed') : tr('A tower is built'))
+  }
   /** Towers at all corners, or none. */
   towers(all: boolean): void { const l = this.lined; if (l) this.reline({ ...l, towers: all ? l.line.map((_, i) => i) : [] }, all ? tr('Towers stand at all corners') : tr('The towers are removed')) }
   dropCorner(): void {
@@ -280,15 +292,15 @@ export class Handwork {
     const m = this.mode
     if (m?.do !== 'draw') return
     if (m.line.length < (closed ? 3 : 2)) { this.say(tr('The line needs at least two corners')); return }
-    const had = new Set(Object.keys(this.host.edits().site?.walls ?? {})), before = this.lost
+    const had = new Set(Object.keys(this.host.edits().site?.walls ?? {})), before = this.lost, tight = this.crowded()
     if (!this.act({ site: [{ do: 'build', sort: m.sort, line: m.line, ...(closed ? { closed } : {}) }] }, true)) return
-    const key = Object.keys(this.host.edits().site!.walls!).find(k => !had.has(k))!, more = this.lost - before
+    const key = Object.keys(this.host.edits().site!.walls!).find(k => !had.has(k))!, out = this.leftOut(tight), more = this.lost - before
     this.become({ do: 'wall', key, node: null, leg: null })
-    this.tellWall(more ? many(more, '{0} house in the way is gone|{0} houses in the way are gone') : tr('Built'))
+    this.tellWall([more ? many(more, '{0} house in the way is gone|{0} houses in the way are gone') : tr('Built'), out].filter(Boolean).join('. '))
   }
   /** The line over the city follows what is in hand. */
   private course(): void {
-    const m = this.mode, s = this.wall, l = this.lined
+    const m = this.mode, s = this.wall, l = this.shown
     if (m?.do === 'draw') this.nodes.show({ line: { line: m.line, closed: false, towers: [], open: [] }, round: 0, fence: m.sort === 'fence', node: null, leg: null, growing: { to: this.over && m.line.length ? this.joined(this.over) : null } })
     else if (m?.do === 'wall' && s) this.nodes.show(l && !s.gone ? { line: l, round: s.own.round ?? 0, fence: s.unit.sort === 'fence', node: m.node, leg: m.leg } : { line: { line: s.unit.line, closed: s.unit.closed, towers: [], open: s.gone ? s.unit.line.map((_, i) => i) : [] }, round: 0, fence: true, node: null, leg: null, growing: { to: null } })
     else this.nodes.show(null)

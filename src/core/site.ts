@@ -1,6 +1,6 @@
 import { tr } from './lang.ts'
 import type { TowerRoof } from './options.ts'
-import type { City, WallCircuit } from './city.ts'
+import type { City, Gate, WallCircuit } from './city.ts'
 import { bounds, centroid, dist, inWater, lerp, lineDistance, pointInRing, type Pt, type Ring } from './geom.ts'
 import type { Terrain } from './relay.ts'
 import type { Walling } from './walling.ts'
@@ -23,6 +23,8 @@ export interface Tower { at: Pt; r: number; of: 'city' | 'citadel' | 'gate'; /**
 /** Middle of the towers beside a gate, as metres along the road and to its side, and their radius. */
 export const gateTower = (city: Pick<City, 'towerRadius'>, roadWidth: number, strong: boolean) => { const r = city.towerRadius * (strong ? 0.6 : 0.5); return { r, along: 1, side: roadWidth / 2 + 0.35 + r + 0.15 } }
 export const towerSize = (city: Pick<City, 'towerRadius'>, c: Pick<WallCircuit, 'role' | 'slim'>): number => c.slim ?? city.towerRadius * (c.role === 'citadel' ? 0.86 : 0.7)
+/** Both towers of a gate, each with the side that it stands on. */
+export const flanks = (city: Pick<City, 'towerRadius'>, g: Pick<Gate, 'pos' | 'dir' | 'roadWidth'>, strong: boolean): { way: 1 | -1; at: Pt; r: number }[] => { const { r, along, side } = gateTower(city, g.roadWidth, strong); return ([1, -1] as const).map(way => ({ way, r, at: [g.pos[0] + g.dir[0] * along - g.dir[1] * way * side, g.pos[1] + g.dir[1] * along + g.dir[0] * way * side] })) }
 const here = (a: Pt, b: Pt): boolean => dist(a, b) < 0.6
 export const lookAt = (looks: readonly TowerLook[] | undefined, at: Pt): TowerLook | undefined => looks?.find(l => here(l.at, at))
 /** All towers of the walls. A tower of the castle building itself is a part of that house. */
@@ -31,7 +33,7 @@ export function towersOf(city: Pick<City, 'circuits' | 'towerRadius'>): Tower[] 
     const strong = c.role === 'citadel'
     return [
       ...c.towers.map((at): Tower => ({ at, r: towerSize(city, c) * (lookAt(c.looks, at)?.size ?? 1), of: c.role, ...(lookAt(c.looks, at) ? { look: lookAt(c.looks, at)! } : {}) })),
-      ...c.gates.flatMap(g => [1, -1].filter(s => !g.bare?.includes(s as 1 | -1)).map((s): Tower => { const { r, along, side } = gateTower(city, g.roadWidth, strong); return { at: [g.pos[0] + g.dir[0] * along - g.dir[1] * s * side, g.pos[1] + g.dir[1] * along + g.dir[0] * s * side], r, of: 'gate' } })),
+      ...c.gates.flatMap(g => flanks(city, g, strong).filter(f => !g.bare?.includes(f.way)).map(({ at, r }): Tower => ({ at, r, of: 'gate' }))),
     ]
   })
 }
@@ -43,7 +45,7 @@ export function without(city: City, gone: readonly Pt[], looks: readonly TowerLo
   const off = (p: Pt) => gone.some(q => dist(p, q) < 0.6), strong = (r: string) => r === 'citadel'
   return city.circuits.map(c => ({
     ...c, towers: c.towers.filter(t => !off(t)), ...(looks.length ? { looks: [...(c.looks ?? []).filter(l => !lookAt(looks, l.at)), ...looks.map(l => ({ ...lookAt(c.looks, l.at), ...l }))] } : {}),
-    gates: c.gates.map(g => { const { along, side } = gateTower(city, g.roadWidth, strong(c.role)), bare = ([1, -1] as const).filter(s => off([g.pos[0] + g.dir[0] * along - g.dir[1] * s * side, g.pos[1] + g.dir[1] * along + g.dir[0] * s * side])); return bare.length ? { ...g, bare } : g }),
+    gates: c.gates.map(g => { const bare = flanks(city, g, strong(c.role)).filter(f => g.bare?.includes(f.way) || off(f.at)).map(f => f.way); return bare.length ? { ...g, bare } : g }),
   }))
 }
 

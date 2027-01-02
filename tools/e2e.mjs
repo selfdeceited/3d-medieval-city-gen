@@ -1900,6 +1900,9 @@ await Promise.all([
     const box = page.viewportSize(), at = (x, y) => [box.width * x, box.height * y]
     for (const p of [at(0.36, 0.7), at(0.47, 0.84), at(0.62, 0.72)]) { await page.mouse.click(...p); await page.waitForTimeout(500) }
     await rebuilt(() => page.click('#draw-end')); check('walls: a new wall by clicks', (await own()).n1?.sort === 'wall' && (await own()).n1.line.length === 3, await text())
+    // A wall that begins at a tower of the city wall shares it, and a second one cannot be built there.
+    const t = await page.evaluate(() => { const l = window.engine.info.land, c = l.barriers.centre; return { at: l.towers.find(t => t.of === 'city').at, c } }), part = k => [t.at[0] + (t.c[0] - t.at[0]) * k, t.at[1] + (t.c[1] - t.at[1]) * k]
+    const joined = await call('change_editor', { site: [{ do: 'build', sort: 'wall', line: [t.at, part(0.3), part(0.5)] }, { do: 'raze_wall', key: 'n2' }], picture: false }); check('walls: no tower on top of another', /another tower is too close/.test(joined.text), joined.text.slice(0, 400))
     const state = await call('editor_state', { walls: true }); check('walls: the state lists them', state.text.includes('n1  wall') && /Fences \d+/.test(state.text), state.text.slice(-300))
     const made = await call('change_editor', { site: [{ do: 'wall', key: 'n1', set: { round: 1, top: 'swallow' } }, { do: 'build', sort: 'fence', line: [[w.m[0] + w.d[0] * 30, w.m[1] + w.d[1] * 30], [w.m[0] + w.d[0] * 60, w.m[1] + w.d[1] * 60]], set: { kind: 'hedge' } }], picture: false }), after = await own()
     check('walls: and Claude changes them', !made.bad && after.n1.round === 1 && after.n2?.kind === 'hedge', made.text)

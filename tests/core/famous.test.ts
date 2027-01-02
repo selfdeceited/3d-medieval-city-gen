@@ -4,6 +4,7 @@ import { FAMOUS } from '../../src/app/cities.ts'
 import { interpret } from '../../src/core/interpret.ts'
 import { cleanEdits, readProject } from '../../src/core/project.ts'
 import { barriersOf, walledIn } from '../../src/core/relay.ts'
+import { towersOf } from '../../src/core/site.ts'
 
 const open = (file: string) => { const p = readProject(readFileSync(`public/cities/${file}.json`, 'utf8'))!; return { p, city: interpret(JSON.parse(p.map) as never) } }
 
@@ -24,6 +25,8 @@ describe('famous cities', () => {
   it('Baldur’s Gate has a gate in its oldest wall and shops on the long bridge', () => {
     const { p, city } = open('baldurs-gate'), all = walledIn({ barriers: barriersOf(city), streets: city.roads, rivers: city.rivers, water: city.water }, p.edits.streets, p.edits.site?.walls)!.circuits
     expect(all.at(-1)!.gates.length).toBeGreaterThan(0)
+    const towers = towersOf({ circuits: all, towerRadius: city.towerRadius })
+    for (const [i, a] of towers.entries()) for (const b of towers.slice(i + 1)) expect(Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) - a.r - b.r).toBeGreaterThan(1)
     expect(Object.values(p.edits.bridges!)).toEqual(['shops', 'shops'])
     for (const i of Object.keys(p.edits.bridges!)) expect(city.bridges[Number(i)]!.name).toBe('Wyrm’s Crossing')
   })

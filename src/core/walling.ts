@@ -1,6 +1,7 @@
 import type { City, Fence, Gate, Line, WallCircuit, WaterGate } from './city.ts'
 import { add, centroid, cross, dist, dot, inWater, lerp, lineDistance, outward, pointInRing, scale, segmentDistance, signedArea, sub, unit, type Pt, type Ring } from './geom.ts'
 import type { FenceKind, Merlon, Rampart, StyleOptions } from './options.ts'
+import { parted } from './ramparts.ts'
 
 /** What the user made of one wall or fence. Heights and thickness are against the usual ones; whatever is missing stays as on the map. */
 export interface WallEdit {
@@ -253,12 +254,15 @@ export interface Walled {
   drawn: Fence[]
   /** New stretches of wall. Houses there have to go. */
   strips: Line[]
+  /** Corners whose tower would run into another one, so it is not built. */
+  crowded: Pt[]
 }
 /** The walls and fences of a map with the changes of the user. */
 export function rewalled(w: Walls, edits: Walling | undefined, around: Around): Walled {
   const all = edits ?? {}, keys = Object.keys(all)
-  if (!keys.length) return { circuits: w.circuits as WallCircuit[], fences: w.fences as Fence[], drawn: [], strips: [] }
+  if (!keys.length) return { circuits: w.circuits as WallCircuit[], fences: w.fences as Fence[], drawn: [], strips: [], crowded: [] }
   let more = 500, no = 0
+  const built = new Set<WallCircuit>(), raised = (c: WallCircuit): WallCircuit => { built.add(c); return c }
   const fresh = () => more++, strips: Line[] = [], t = { ...around, ponds: w.ponds ?? [] }, every = unitsOf(w), chains = allChains(w.circuits)
   const strip = (path: readonly Pt[], old: readonly Pt[] | null, width: number) => {
     let run: Pt[] = []
@@ -287,7 +291,7 @@ export function rewalled(w: Walls, edits: Walling | undefined, around: Around): 
       const { path, ...made } = raise({ line: now.line, closed: now.closed, towers: now.towers, open: e.open ?? [], round: e.round ?? 0 }, { gates: own.gates, waters: own.waters ?? [], bastions: own.bastions ?? [], line }, t, fresh)
       const { waters: _w, bastions: _b, ...bare } = own
       strip(path, line, own.width * 0.46 * (e.thick ?? 1) + 0.6)
-      if (made.spans.length) out.push({ ...bare, ...made, ...looksOf(e, { ...own, bent: true }) })
+      if (made.spans.length) out.push(raised({ ...bare, ...made, ...looksOf(e, { ...own, bent: true }) }))
     }
     return out
   })
@@ -309,9 +313,9 @@ export function rewalled(w: Walls, edits: Walling | undefined, around: Around): 
     const mid = lerp(u.line[0]!, u.line[1]!, 0.5), wrong = u.closed ? signedArea(u.line) < 0 : dot(outward(u.line[0]!, u.line[1]!), sub(mid, w.centre)) < 0, m = u.line.length, legs = u.closed ? m : m - 1
     const { path, ...made } = raise(wrong ? { line: [...u.line].reverse(), closed: u.closed, towers: u.towers.map(i => m - 1 - i), open: (e.open ?? []).map(i => (u.closed ? (2 * m - 2 - i) % m : legs - 1 - i)), round: e.round ?? 0 } : { line: u.line, closed: u.closed, towers: u.towers, open: e.open ?? [], round: e.round ?? 0 }, { gates: [], waters: [], bastions: [], line: [] }, t, fresh)
     strip(path, null, WIDE * 0.46 * (e.thick ?? 1) + 0.6)
-    if (made.spans.length) circuits.push({ role: 'city', width: WIDE, ...made, ...looksOf(e, { bent: true } as WallCircuit) })
+    if (made.spans.length) circuits.push(raised({ role: 'city', width: WIDE, ...made, ...looksOf(e, { bent: true } as WallCircuit) }))
   }
-  return { circuits, fences, drawn, strips }
+  return { ...parted(circuits, built, w.circuits, w.towerRadius), fences, drawn, strips }
 }
 const without = ({ solid: _, ...c }: WallCircuit): WallCircuit => c
 

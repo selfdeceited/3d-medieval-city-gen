@@ -312,12 +312,12 @@ A click on a tower of a wall, a gate or the castle changes that tower alone: its
 A click on a city wall, a castle wall, a palisade or a fence takes it in hand. Handles appear at its corners:
 
 - drag a corner to move it, or a plus between two corners to make a new one; the arrow keys move the chosen corner by a metre, with Shift by five;
-- a click on a corner lets you remove it, or put a tower there and take it away;
+- a click on a corner lets you remove it, or put a tower there and take it away; next to another tower or a gate there is no room for one, and the line above the buttons says so;
 - “Remove this stretch” makes a breach where you clicked; “Remove the wall” takes all of it, and a click on its place brings it back.
 
 Height, thickness, material, battlements (square, swallowtail, pointed, rounded or none) and roundness belong to this wall alone. A fence can be of planks, pickets, wattle, rails, a hedge, a low stone wall or iron railings. “As on the map” takes all changes of one wall back.
 
-“Draw a wall” in “Fortress” → “City walls” and “Draw a fence” in “Streets” → “Fences” build new ones by clicks; a click on the first corner closes the ring. Gates appear where streets cross the wall, a river gets a water gate or a boom, and nothing is built in the water. Houses in the way of a wall go and come back with it; a fence itself stops at houses and streets.
+“Draw a wall” in “Fortress” → “City walls” and “Draw a fence” in “Streets” → “Fences” build new ones by clicks; a click on the first corner closes the ring. Towers that would run into others are left out, so a new wall simply joins a tower of the old one. Gates appear where streets cross the wall, a river gets a water gate or a boom, and nothing is built in the water. Houses in the way of a wall go and come back with it; a fence itself stops at houses and streets.
 
 The same sections hold the settings of all walls and all fences at once. Solid blocks of a drawn castle only change their height, material and battlements, or go away.
 

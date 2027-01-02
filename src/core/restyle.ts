@@ -370,6 +370,8 @@ function rewall(edits: Edits, c: Extract<SiteChange, { do: 'wall' | 'build' | 'r
     vacant(map, now, out)
     const then = standing(map, out.streets, out.site), lost = then.houses.flatMap((h, id) => (h.gone && !now.houses[id]!.gone ? [id] : [])), back = now.houses.flatMap((h, id) => (h.gone && !then.houses[id]!.gone ? [id] : []))
     if (lost.length) said.push(`houses in the way are gone: ${lost.slice(0, 12).map(id => `#${id}`).join(', ')}${lost.length > 12 ? ` and ${lost.length - 12} more` : ''}`)
+    const tight = (e: Edits): Pt[] => walledIn(map, e.streets, e.site?.walls)?.crowded ?? [], had = tight(edits), crowded = tight(out).filter(p => !had.some(q => dist(p, q) < 0.6))
+    if (crowded.length) said.push(`not built, another tower is too close: towers at ${crowded.slice(0, 12).map(p => place(p)).join(', ')}`)
     if (back.length) said.push(`houses are back: ${back.slice(0, 12).map(id => `#${id}`).join(', ')}${back.length > 12 ? ` and ${back.length - 12} more` : ''}`)
     return out
   }
