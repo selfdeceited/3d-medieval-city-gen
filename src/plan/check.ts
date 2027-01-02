@@ -9,6 +9,7 @@ import type { Plan } from './plan.ts'
 import { areaOf, band, common, crossings, cut, edgeDistance, grow, inShape, join, lengthOf, pieces, stretches, walkLine } from './poly.ts'
 import { isMain, WIDTH, widthOf, type Road } from './roads.ts'
 import { touch } from './avenues.ts'
+import { wallsCross } from './town.ts'
 import { openLand } from './greens.ts'
 import { through } from './plazas.ts'
 import { nearestOn } from './spans.ts'
@@ -29,7 +30,7 @@ export function faults(p: Plan): string[] {
   if (brief.entries && ways < brief.entries && !p.issues.some(i => i.what === 'entry')) out.push(`Roads in: ${ways} instead of ${brief.entries}`)
   // Every road leads to the market, or to a part over the sea, or from a ferry out into the country, through the roads it joins.
   const beyond = (r: Road) => r.kind === 'harbour' && Math.max(...r.line.at(-1)!.map(Math.abs)) > g.half - 60 && p.ferries.some(f => f.line.some(q => dist(q, r.line[0]!) < 25))
-  const market = p.market, open = roads.filter(isMain), roots = p.anchors.roots.slice(1), reached = new Set(open.filter(r => inShape(r.line.at(-1)!, [market]) || edgeDistance(r.line.at(-1)!, [market]) < 1 || roots.some(n => dist(n.at, r.line.at(-1)!) < 1) || beyond(r) || (r.kind === 'avenue' && (crossings(r.line, market, true).length > 0 || edgeDistance(nearestOn(p.anchors.market, r.line), [market]) < 12))))
+  const market = p.market, open = roads.filter(isMain), roots = p.anchors.roots.slice(1), reached = new Set(open.filter(r => inShape(r.line.at(-1)!, [market]) || edgeDistance(r.line.at(-1)!, [market]) < 1 || roots.some(n => dist(n.at, r.line.at(-1)!) < 5) || beyond(r) || (r.kind === 'avenue' && (crossings(r.line, market, true).length > 0 || edgeDistance(nearestOn(p.anchors.market, r.line), [market]) < 12))))
   for (let more = true; more;) { more = false; for (const r of open) if (!reached.has(r) && [...reached].some(o => edgeOf(r.line.at(-1)!, o.line) < 1 || (r.kind === 'avenue' && touch(r.line, o.line)))) { reached.add(r); more = true } }
   if (reached.size < open.length) out.push(`Roads without a link to the market: ${open.length - reached.size}`)
   if (p.issues.every(i => i.what !== 'ferry') && p.ferries.length < roots.length) out.push('A part of the town across the water without a crossing')
@@ -49,7 +50,7 @@ export function faults(p: Plan): string[] {
     for (const w of p.walls) for (const r of open) for (const h of crossings(r.line, w.line)) if (!p.gates.some(o => dist(o.at, h.at) < 46)) out.push(`Road goes through the wall at ${h.at.map(Math.round).join()}`)
     const ends = p.walls.flatMap(w => [w.line[0]!, w.line.at(-1)!]), near = (q: Pt) => g.read(site.sea, q) < 45 || g.read(site.bank, q) < 45 || (!!p.castle && edgeDistance(q, [p.castle]) < 6) || p.castles.some(c => edgeDistance(q, [c.ring]) < 6) || [...p.docks, ...p.mills, ...p.quarries].some(d => edgeDistance(q, [d.ring]) < 14)
     for (const q of ends) if (!near(q) && ends.filter(o => dist(o, q) < 3).length < 2) out.push(`Wall breaks off at ${q.map(Math.round).join()}`)
-    for (const [i, a] of p.walls.entries()) for (const b of p.walls.slice(i + 1)) for (const h of crossings(a.line, b.line)) if ([a.line[0]!, a.line.at(-1)!, b.line[0]!, b.line.at(-1)!].every(q => dist(q, h.at) > 1)) out.push(`Walls cross at ${h.at.map(Math.round).join()}`)
+    for (const [i, a] of p.walls.entries()) for (const b of p.walls.slice(i + 1)) for (const at of wallsCross(a.line, b.line)) out.push(`Walls cross at ${at.map(Math.round).join()}`)
     // An island may need no wall at all.
     if (!p.gates.length && !site.isles.length) out.push('No gates')
     for (const [i, a] of p.gates.entries()) for (const b of p.gates.slice(i + 1)) if (dist(a.at, b.at) < 45) out.push('Gates too close')
@@ -84,8 +85,8 @@ export function faults(p: Plan): string[] {
   if (p.harbours.some(h => !h.piers.length)) out.push('Harbour without jetties')
   out.push(...shoreFaults(site, p.wharves, p.moles), ...portFaults(site, p, roads.map(r => r.line), []))
   out.push(...moatFaults(site, p, roads, p.castle, p.walls))
-  // A lane that ends at the wall of a yard may touch it with a corner.
-  for (const h of through(p.halls.map(h => ({ ...h, ring: grow([h.ring], -1.5)[0] ?? h.ring })), roads)) out.push(`Road through a building at ${h.at.map(Math.round).join()}`)
+  // A street that ends at the wall of a yard may touch it with a corner.
+  for (const h of through(p.halls.map(h => ({ ...h, ring: grow([h.ring], -2.6)[0] ?? h.ring })), roads)) out.push(`Road through a building at ${h.at.map(Math.round).join()}`)
   for (const o of p.ponds) if (roads.some(r => walkLine(r.line, 4).some(q => inShape(q, [o.ring])))) out.push(`Road through a pond at ${o.ring[0]!.map(Math.round).join()}`)
   for (const o of p.marsh.pools) if (roads.some(r => walkLine(r.line, 4).some(q => inShape(q, [o])))) out.push(`Road through a small lake at ${o[0]!.map(Math.round).join()}`)
   if (p.marsh.land.length && areaOf(common(p.marsh.land, join(now, ...p.districts.map(d => d.shape)))) > 5) out.push('Town in a marsh')

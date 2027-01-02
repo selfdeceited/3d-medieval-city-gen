@@ -168,7 +168,9 @@ export function makeDistricts(site: Site, town: Town, roads: Road[], anchors: An
   const now = town.stages.at(-1) ?? [], { nuclei } = anchors, main = roads.filter(isMain).map(r => r.line)
   // The street goes on to the next wall or road, further than the old wall did.
   const rings = town.rings.map(line => stretches(stretch(line, 60), p => inShape(p, now) && riverGap(site, p) > SETBACK && !town.halls.some(h => pointInRing(p, h.ring) || lineDistance(p, h.ring, true) < 9) && !(town.castle && pointInRing(p, town.castle)) && !(unbuilt.length && inShape(p, unbuilt))).sort((a, b) => lengthOf(b) - lengthOf(a))[0] ?? line).map(line => (bridges ? between(site, line, bridges) : line)).flatMap(line => apart(line, main)).filter(l => l.length > 1)
-  for (const line of rings) roads.push({ kind: 'ring', line })
+  // The castle road starts inside the gate: a street that meets it there ends at the castle wall.
+  const { castle } = town, shut = (p: Pt) => !!castle && pointInRing(p, castle)
+  for (const line of rings) { const out = walkLine(line, 2).some(shut) ? stretches(line, p => !shut(p)).sort((a, b) => lengthOf(b) - lengthOf(a))[0] : line; if (out && out.length > 1) roads.push({ kind: 'ring', line: out }) }
   // A lake inside a drawn border is no land to build on.
   const lakes = brief.outline ? cut(now, site.firm) : []
   const taken = join(lakes, unbuilt, [town.market], ...town.squares.map(s => [s]), town.castle ? [town.castle] : [], site.banks, ...roads.map(r => band(r.line, widthOf(r), r.kind !== 'ring')))

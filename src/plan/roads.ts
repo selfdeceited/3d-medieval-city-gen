@@ -109,7 +109,11 @@ export function layRoads(site: Site, { castle, castles, harbours, nuclei, entrie
       const tip = own.at(-1)!, spot = nearestOn(tip, other.line)
       // Roads meet on dry ground of the same bank, never on a bridge.
       const sound = (q: Pt) => g.read(bank, q) > 12 && !(gully && g.read(gully, q) < 4) && !storms([tip, q], kind) && (!straits.length || walkLine([tip, q], 6).slice(1).every(o => g.read(sea, o) > 4)) && !site.rivers.some(o => crossings([tip, q], o.line).length)
-      own.push(sound(spot) ? spot : walkLine(other.line, 4).filter(sound).sort((a, b) => dist(a, tip) - dist(b, tip))[0] ?? spot)
+      const join = sound(spot) ? spot : walkLine(other.line, 4).filter(sound).sort((a, b) => dist(a, tip) - dist(b, tip))[0]
+      // Between two arms of a river there may be no such place: then it goes on beside the other road to the far bank.
+      const over = join || g.read(bank, spot) > 0 ? -1 : cells.findIndex((k, i) => i > meet && bank[k]! > 12)
+      if (over < 0) own.push(join ?? spot)
+      else { own.push(...cells.slice(own.length, over).map(k => g.at(k)), nearestOn(g.at(cells[over]!), other.line)); straight.splice(0, straight.length, ...own) }
     } else if (to) own[own.length - 1] = to
     /** Over a river beside its bridges. */
     const stray = (l: readonly Pt[]) => !!gauge && site.rivers.some(o => shutIn(o) && crossings(l, o.line).some(h => g.read(sea, h.at) > 0 && !spots.some(s => dist(s.at, h.at) < 30)))
@@ -254,8 +258,8 @@ export function findBridges(site: Site, roads: readonly Road[], wanted: readonly
   const clear = (p: Pt) => !site.canals.length || site.rivers.every(o => lineDistance(p, o.line) > o.width / 2 + 1)
     // A street drawn by hand gets its bridges over canals; over a river it needs one of the brief.
   for (const { line, width, canal, given } of site.rivers) for (const r of [...roads.map((o): { line: readonly Pt[]; wide: number; road?: Road } => ({ line: o.line, wide: widthOf(o), road: o })), ...(canal && !given ? ways.map(o => ({ line: o.line, wide: o.width, road: undefined })) : [])]) for (const h of crossings(r.line, line)) {
-    // Out at sea the river is only a line on the map.
-    if (site.grid.read(site.sea, h.at) < 0 || out.some(o => o.deep && lineDistance(h.at, o.line) < o.width / 2 + 3)) continue
+    // Out at sea the river is only a line on the map; in its mouth the two are one water.
+    if (site.grid.read(site.sea, h.at) < -6 || out.some(o => o.deep && lineDistance(h.at, o.line) < o.width / 2 + 3)) continue
     const at = (dir: 1 | -1): Pt => {
       /** First dry point along these points, or null when they end over the water. */
       const dry = (from: Pt, way: readonly Pt[]): { at: Pt; far: number } | null => {

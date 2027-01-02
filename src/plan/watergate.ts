@@ -1,4 +1,4 @@
-import { add, cross, dist, lerp, lineDistance, scale, signedArea, sub, unit, type Pt, type Ring } from '../core/geom.ts'
+import { add, cross, dist, lerp, lineDistance, pointInRing, scale, signedArea, sub, unit, type Pt, type Ring } from '../core/geom.ts'
 import { cornerOf } from './faces.ts'
 import { crossings, walkLine, type Shape } from './poly.ts'
 import { isMain, type Road } from './roads.ts'
@@ -34,7 +34,7 @@ function blunted(ring: Ring): Ring {
 }
 
 /** One outline taken over the rivers by the shortest way, instead of along their banks and over them aslant. */
-function ford(ring: Ring, o: River, at: Pt, site: Site, roads: readonly Road[], castle: Ring | null): { ring: Ring; gate: WaterGate } | null {
+function ford(ring: Ring, o: River, at: Pt, site: Site, roads: readonly Road[], castle: Ring | null, mills: readonly Ring[]): { ring: Ring; gate: WaterGate } | null {
   const pts = walkLine([...ring, ring[0]!], STEP).slice(0, -1), n = pts.length, half = o.width / 2, gap = (p: Pt) => lineDistance(p, o.line) - half
   const k = pts.reduce((b, p, i) => (dist(p, at) < dist(pts[b]!, at) ? i : b), 0)
   // The outline is followed both ways until it leaves the river. Where it stays, the town is open to the water.
@@ -51,7 +51,7 @@ function ford(ring: Ring, o: River, at: Pt, site: Site, roads: readonly Road[], 
   const back = leave(-1), ahead = leave(1)
   if (!back || !ahead) return null
   const line = walkLine(o.line, 3), main = roads.filter(isMain), side = (p: Pt, m: Pt, d: Pt) => Math.sign(cross(d, sub(p, m)))
-  const free = (a: Pt, b: Pt) => walkLine([a, b], STEP).every(p => shoreGap(site, p) > 2 && (!castle || lineDistance(p, castle, true) > 10))
+  const free = (a: Pt, b: Pt) => walkLine([a, b], STEP).every(p => shoreGap(site, p) > 2 && (!castle || lineDistance(p, castle, true) > 10) && !mills.some(r => pointInRing(p, r) || lineDistance(p, r, true) < 2))
   const foot = ({ run, open }: { run: Pt[]; open: boolean }, p: Pt): Pt => (open ? run.reduce((b, q) => (dist(q, p) < dist(b, p) ? q : b)) : run.at(-1)!)
   let best: WaterGate | null = null, top = Infinity
   for (let i = 2; i < line.length - 2; i++) {
@@ -77,8 +77,8 @@ function ford(ring: Ring, o: River, at: Pt, site: Site, roads: readonly Road[], 
   return { ring: next, gate: best }
 }
 
-/** Takes the outline of a walled town straight over every river it crosses. */
-export function overRivers(site: Site, town: Shape, roads: readonly Road[], castle: Ring | null): { town: Shape; waters: WaterGate[] } {
+/** Takes the outline of a walled town straight over every river it crosses, past the mills on the banks. */
+export function overRivers(site: Site, town: Shape, roads: readonly Road[], castle: Ring | null, mills: readonly Ring[] = []): { town: Shape; waters: WaterGate[] } {
   const waters: WaterGate[] = []
   const out = town.map(first => {
     if (signedArea(first) <= 0) return first
@@ -91,7 +91,7 @@ export function overRivers(site: Site, town: Shape, roads: readonly Road[], cast
         past.push(h.at)
         // At its mouth the river is a part of the sea front.
         if (site.grid.read(site.sea, h.at) < 34 || waters.some(w => dist(w.a, h.at) < 60)) continue
-        const done = ford(ring, o, h.at, site, roads, castle)
+        const done = ford(ring, o, h.at, site, roads, castle, mills)
         if (!done) continue
         ring = done.ring; waters.push(done.gate)
         past.push(lerp(done.gate.a, done.gate.b, 0.5))

@@ -68,7 +68,8 @@ function spread(site: Site, nucleus: Nucleus, { market, castle, harbours, nuclei
   }).cost
 }
 
-export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], brief: Brief, keep: Castle | null, plazas: Plazas, unbuilt: Shape = [], docks: readonly Ring[] = [], /** Castles besides the main one. */ more: readonly (Castle & { keep: Ring })[] = []): Town {
+export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], brief: Brief, keep: Castle | null, plazas: Plazas, unbuilt: Shape = [], docks: readonly Ring[] = [], /** Castles besides the main one. */ more: readonly (Castle & { keep: Ring })[] = [], /** Without tongues as thin as a wall. */ blunt = false): Town {
+  const before = { lines: roads.map(o => o.line), issues: [...anchors.issues] }
   const { grid: g, R, sea, firm, streams } = site, { market: heart, nuclei } = anchors
   const dry = g.make((_x, _y, k) => (sea[k]! > 0 && site.stream[k]! > 0 ? 1 : 0))
   const castle = keep?.ring ?? null, drawn = brief.outline ? drawnTown(site, brief.outline) : null, outside = !drawn && brief.walls !== 'none' && brief.population >= 1500 ? 0.09 : 0
@@ -140,14 +141,16 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
   const alone = (p: Shape) => empty.some(o => p[0]!.some(q => (o.river < 0 ? site.shores : site.parts)[g.near(q)] === o.land))
   const solid = (s: Shape) => areaOf(cut(s, bare)), bare = unbuilt.length ? join(site.banks, unbuilt) : site.banks, target = drawn?.length ? solid(drawn) : landFor(brief) * 1e4
   /** Finds how far the town reaches when it covers this many square metres. */
-  const cover = (area: number, stage: number): Shape => {
+  const cover = (area: number, stage: number, far = 3.6): Shape => {
     const reach = reachAt(stage)
     // Smoothing suits the size of one part, not of all of them together.
     const all = nuclei.filter(n => n.stage <= stage), size = Math.sqrt(area / Math.PI), one = size * Math.sqrt(1 / all.reduce((s, n) => s + n.share, 0))
     // Far places count as equally far, or one unreachable corner would bend the outline.
-    const cap = 3.6 * size, soft = blur(g, reach.map(t => -Math.min(t, cap)), dry, 0.16 * one, -cap)
+    const cap = far * size, soft = blur(g, reach.map(t => -Math.min(t, cap)), dry, 0.16 * one, -cap)
     let low = 0, high = cap, best: Shape = [], near = Infinity
     for (let i = 0; i < 13; i++) { const mid = (low + high) / 2, s = outline(soft, mid, one, stage), a = solid(s), off = Math.abs(a - area); if (off < near) { near = off; best = s } if (off < 0.02 * area) break; if (a > area) high = mid; else low = mid }
+    // Shut in between two rivers and the sea, a town goes over the water for the land it lacks.
+    if (far < 10 && !drawn && near > 0.25 * area && solid(best) < area) { const more = cover(area, stage, far * 1.7); if (Math.abs(solid(more) - area) < near) return more }
     return best
   }
   const shares = sharesOf(brief.epochs, new Rng(brief.seed, 16)), last = shares.length
@@ -163,9 +166,9 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
     const all = join(town, [c.ring], facing ? common(grow(court, 12), firm) : [])
     return drawn ? pieces(all).map(p => p[0]!) : ownParts(all, last)
   }, now)
-  const settled = aroundPrecincts(besideStreets(whole, roads, firm), plazas.halls.filter(isPrecinct).map(h => h.ring), firm)
+  const rough = aroundPrecincts(besideStreets(whole, roads, firm), plazas.halls.filter(isPrecinct).map(h => h.ring), firm), settled = blunt ? ownParts(grow(grow(rough, -2), 2), last, 0) : rough
   trim(site, roads, settled, brief.walls !== 'none', brief)
-  const { town: withCastle, waters } = brief.walls === 'none' ? { town: settled, waters: [] } : overRivers(site, settled, roads, castle)
+  const { town: withCastle, waters } = brief.walls === 'none' ? { town: settled, waters: [] } : overRivers(site, settled, roads, castle, docks)
   // The owners of the land today, not of an older stage counted later.
   const today = owner.slice(), stages: Shape[] = [withCastle]
   for (let s = last - 1; s >= 1; s--) stages.unshift(ownParts(common(cover(target * shares[s - 1]!, s), stages[0]!), s, 0.05))
@@ -202,11 +205,13 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
     const inside = nuclei.filter(n => inShape(n.at, [ring]))
     if (inside.length && inside.every(n => n.open)) continue
     const parts = [false, true].flatMap(shore => (shore && brief.walls !== 'full' ? [] : stretches(ring, p => standsAs(p) === (shore ? 'shore' : 'land'), true).map(line => ({ line, shore }))))
+    /** On its way to the water a wall ends at another one that it meets. */
+    const upTo = (p: Pt, own: Pt[]): Pt[] => toWater(p).map(q => parts.filter(o => o.line !== own).flatMap(o => crossings([p, q], o.line)).map(h => h.at).sort((a, b) => dist(a, p) - dist(b, p))[0] ?? q)
     /** Where the next part of the same wall begins. */
     const next = (p: Pt, own: Pt[]): Pt | undefined => parts.filter(o => o.line !== own).flatMap(o => [o.line[0]!, o.line.at(-1)!]).find(q => dist(p, q) < 3)
     for (const { line, shore } of parts) {
       const a = next(line[0]!, line), b = next(line.at(-1)!, line)
-      if (lengthOf(line) > 12 || (a && b)) walls.push({ line: shore ? line : [...(a ? [a] : toWater(line[0]!)), ...line, ...(b ? [b] : toWater(line.at(-1)!))], shore })
+      if (lengthOf(line) > 12 || (a && b)) walls.push({ line: shore ? line : [...(a ? [a] : upTo(line[0]!, line)), ...line, ...(b ? [b] : upTo(line.at(-1)!, line))], shore })
     }
     roads.forEach((road, i) => {
       if (!isMain(road)) return
@@ -226,8 +231,17 @@ export function buildTown(site: Site, anchors: Anchors, roads: readonly Road[], 
     // The former wall became a street. Where it meets the new one, or the shore, there was nothing to rebuild.
     for (const s of stages.slice(0, -1)) for (const old of s) for (const line of stretches(old, p => !onShore(p) && riverGap(site, p) > SETBACK + 3 && !atCastle(p) && edgeDistance(p, withCastle) > 45 && lineDistance(p, market, true) > 14 && !wanted.some(r => inShape(p, [r]) || lineDistance(p, r, true) < 14) && !rings.some(o => lineDistance(p, o) < 40), true)) if (lengthOf(line) >= Math.min(110, 0.28 * R)) rings.push(line)
   }
+  // Both sides of a thin tongue have a wall, and the two run into each other: the town is laid out once more without it.
+  if (!blunt && !drawn && walls.some((w, i) => walls.slice(i + 1).some(o => wallsCross(w.line, o.line).length))) {
+    roads.forEach((o, i) => { o.line = before.lines[i]! })
+    anchors.issues = before.issues
+    return buildTown(site, anchors, roads, brief, keep, plazas, unbuilt, docks, more, true)
+  }
   return { stages, axis: along, castle, market, squares, halls: own.halls, walls, towers, gates, waters, rings, owner: today, suburbs: outside && !brief.suburbs ? suburbs(site, withCastle, gates, roads, target - solid(withCastle)).map(shape => ({ shape })) : [] }
 }
+
+/** Where two walls cross; they may meet at their ends. */
+export const wallsCross = (a: readonly Pt[], b: readonly Pt[]): Pt[] => crossings(a, b).map(h => h.at).filter(p => [a[0]!, a.at(-1)!, b[0]!, b.at(-1)!].every(q => dist(q, p) > 1))
 
 /** A monastery is either wholly inside the town, with a street along its wall, or wholly outside. Beside an arena no narrow tongue of the town stays behind. */
 function aroundPrecincts(town: Shape, rings: readonly Ring[], firm: Shape): Shape {

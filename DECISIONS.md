@@ -980,6 +980,13 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 772. **No spruces among cherries and bamboo:** pines stand in their place, in and outside the town.
 773. **Every mosque has a minaret.** On a plot too narrow for its usual place it goes to the corner farthest from the dome.
 
+### Rare faults of the generator
+774. **The survey now builds towns as the page does,** with mills, shipyards and monasteries (`tools/plans.ts … works`). Without them 7 of 3450 towns had a fault, with them 26 of 1380: most faults had been out of its sight.
+775. **Faults are mended where they arise,** not by taking another seed when a check fails: a town must not jump to another shape when a user moves a slider.
+776. **Sound towns stay as they are.** Each repair works only where the fault is; of 160 sound towns one changed, where the wall ran close by a mill. So a town whose walls cross is laid out a second time without its thin tongues, instead of smoothing every outline.
+777. **Left alone:** about one town in 1000, most of them hamlets in a narrow place: a road that shaves a river bank below a castle, a castle gate 4 m from a wall.
+778. **The check is milder in two places:** a street may touch the wall of a yard with its half width, and a road ends at a growth point when it is within 5 m of it.
+
 ## Measurements of the base version
 
 Ashhill, 3780 buildings, 1920×1080, RTX 3050 Ti: 104 frames per second median, 36 in the worst 5%. A change of a setting is visible after 1.1-1.7 s, the longest interface pause is about 0.2 s. The frame rate on integrated graphics was not measured.

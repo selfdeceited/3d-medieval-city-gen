@@ -161,7 +161,10 @@ export function layBanks(site: Site, brief: Brief, taken: readonly { line: reado
       const wall = l.map((p, i): Pt => { const e = unit(sub(l[Math.min(l.length - 1, i + 1)]!, l[Math.max(0, i - 1)]!)); return add(p, [e[1] * OUT, -e[0] * OUT]) })
       // A brook is too narrow for it.
       const wet = (o: number) => wall.filter((p, i) => { const e = unit(sub(l[Math.min(l.length - 1, i + 1)]!, l[Math.max(0, i - 1)]!)); return shoreGap(site, add(p, [e[1] * o, -e[0] * o])) < 0 }).length > 0.85 * wall.length
-      return wet(0) && wet(8) ? [simplify(wall, 0.25)] : []
+      if (!wet(0) || !wet(8)) return []
+      // Where a brook has left a spit, the line cut short would run over it.
+      const done = simplify(wall, 0.25), sound = (p: Pt) => shoreGap(site, p) < 2
+      return walkLine(done, 2).every(sound) ? [done] : stretches(done, sound).filter(s => lengthOf(s) >= 20)
     })
   })
 }
