@@ -1,5 +1,5 @@
 import { lerp, type Pt, type Ring } from '../../core/geom.ts'
-import type { Ground } from '../../core/ground.ts'
+import type { Footing } from '../../core/ground.ts'
 import { shade, type MaterialId, type Rgb, type V3 } from '../../core/mesh.ts'
 import type { StyleOptions } from '../../core/options.ts'
 import type { Rng } from '../../core/random.ts'
@@ -68,7 +68,7 @@ export function drawVaults(brush: Brush, ring: Ring, z: number, c: Rgb): boolean
 export interface Flight { edge: number; x0: number; x1: number; /** The upper end is at x1. */ up: boolean; steps: number; low: number }
 const TREAD = 0.27, LANDING = 1.25, DEEP = 0.95
 /** Room for steps along a wall without a door, up to the floor at z. */
-export function outerFlight(ring: Ring, edges: readonly { clearance: number }[], door: number, taken: readonly number[], z: number, ground: Ground): Flight | null {
+export function outerFlight(ring: Ring, edges: readonly { clearance: number }[], door: number, taken: readonly number[], z: number, ground: Footing): Flight | null {
   let best: Flight | null = null, most = 2.8
   edges.forEach((e, edge) => {
     const f = facade(ring, edge)

@@ -4,7 +4,7 @@ import { bridgeKinds, roomForShops, type BridgeKind } from '../../src/core/bridg
 import { Ground, prepareGround, WATER_LEVEL } from '../../src/core/ground.ts'
 import { interpret } from '../../src/core/interpret.ts'
 import { MeshSink } from '../../src/core/mesh.ts'
-import { CHOICES, defaultOptions, PRESETS } from '../../src/core/options.ts'
+import { CHOICES, defaultOptions, PRESETS, type StyleOptions } from '../../src/core/options.ts'
 import { writeMap } from '../../src/core/ownMap.ts'
 import { parseCityText } from '../../src/core/parse.ts'
 import { cleanEdits, cleanOptions } from '../../src/core/project.ts'
@@ -49,6 +49,16 @@ describe('kinds of bridges', () => {
     expect(KINDS).toContain(of('mixed'))
     const many = { centre: city.centre, bridges: Array.from({ length: 60 }, () => ({ ...bridge, kind: 'road' as const })) }, share = (id: string) => { const p = PRESETS.find(q => q.id === id)!.options; return bridgeKinds(many, { ...p, bridges: { main: 'mixed', foot: 'wood' } }, undefined).filter(k => k === 'wood' || k === 'covered').length }
     expect(share('wooden')).toBeGreaterThan(share('stone-capital') + 15)
+  })
+
+  it('shops on a bridge are houses of the town: they follow its style and keep the carts their way', () => {
+    const size = (set: (o: StyleOptions) => void, main: BridgeKind = 'shops') => { const o = defaultOptions(), sink = new MeshSink(); o.bridges = { main, foot: 'wood' }; set(o); buildBridges({ ...city, bridges: [bridge] }, ground, o, sink); return sink.finish() }
+    const top = (parts: ReturnType<typeof size>) => Math.max(...parts.map(p => p.positions.reduce((m, z, i) => (i % 3 === 2 ? Math.max(m, z) : m), -Infinity))), of = (parts: ReturnType<typeof size>, material: string) => parts.filter(p => p.material === material).reduce((n, p) => n + p.indices.length, 0)
+    const low = size(o => { o.buildings.maxFloors = 1; o.buildings.minFloors = 1 }), high = size(o => { o.buildings.maxFloors = 3 })
+    expect(top(high)).toBeGreaterThan(top(low) + 2)
+    expect(of(size(o => { o.buildings.brick = 1; o.buildings.stone = 0 }), 'brick')).toBeGreaterThan(of(size(o => { o.buildings.brick = 0 }), 'brick'))
+    expect(of(size(o => { o.buildings.roofCover = 'thatch' }), 'thatch')).toBeGreaterThan(0)
+    expect([...high.flatMap(p => [...p.positions])].every(Number.isFinite)).toBe(true)
   })
 
   it('a narrow or short bridge carries no shops', () => {

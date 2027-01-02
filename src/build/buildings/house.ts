@@ -3,7 +3,7 @@ import { bodyOf, bodyRadius, type Crown, type Shape, type Turret } from '../../c
 import type { Building } from '../../core/city.ts'
 import type { Door } from '../../core/foundry.ts'
 import { add, cross, dist, dot, lerp, lineDistance, outward, pointInRing, scale, sub, unit, type Pt, type Ring } from '../../core/geom.ts'
-import type { Ground } from '../../core/ground.ts'
+import type { Footing } from '../../core/ground.ts'
 import { mix, rgb, shade, type MaterialId, type Rgb, type V3 } from '../../core/mesh.ts'
 import type { HouseEdit, WallKind } from '../../core/edits.ts'
 import type { Fronts, Gables, Openings, RoofCover, RoofType, StyleOptions, Temple, TemplePlan, CastlePlan } from '../../core/options.ts'
@@ -87,7 +87,7 @@ export const liftOf = (h: Pick<Building, 'id'>, seed: number, share: number, use
 /** A floor is this much above the street where the land allows it, and never deeper in the hill than this. */
 const SILL = 0.38, DUG = 2.6
 /** The floor of a house and the way up to its door. On a slope the floor follows the door and the uphill wall goes into the ground. */
-export function entrance(ring: Ring, entry: Doorway | null, ground: Ground, room: number, lift = 0): { floor: number; stoop: Stoop | null; /** Lowest ground under the steps. */ low: number; /** Height of the cellar floor under the rooms. */ lift: number } {
+export function entrance(ring: Ring, entry: Doorway | null, ground: Footing, room: number, lift = 0): { floor: number; stoop: Stoop | null; /** Lowest ground under the steps. */ low: number; /** Height of the cellar floor under the rooms. */ lift: number } {
   const { max } = ground.range(ring)
   if (!entry) return { floor: max + 0.32, stoop: null, low: max, lift: 0 }
   const f = facade(ring, entry.edge), level = (x: number, off: number) => ground.height(...plan(f, x, off)), at = level(entry.x, 1)
@@ -133,7 +133,7 @@ function pickRoof(weights: Record<RoofType, number>, t: number): RoofType {
 
 export function easeRise(run: number): number { return run <= EASY_RISE ? run : Math.min(TOP_RISE, EASY_RISE + (run - EASY_RISE) * 0.45) }
 
-export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Brush, use: Kind = 'house', edit: HouseEdit = {}, roomAt: (at: Pt, clearance: number) => number = () => Infinity, own: readonly Turret[] = []): HouseFact {
+export function drawHouse(h: Building, ground: Footing, s: HouseStyle, brush: Brush, use: Kind = 'house', edit: HouseEdit = {}, roomAt: (at: Pt, clearance: number) => number = () => Infinity, own: readonly Turret[] = []): HouseFact {
   const lone = own.find(t => t.whole), scaled = lone ? edit.turretSize ?? 1 : 1
   // A tower grows with its walls, not only with its roof.
   if (lone && scaled !== 1) h = { ...h, area: h.area * scaled ** 2, ring: h.ring.map(([x, y]): Pt => [lone.at[0] + (x - lone.at[0]) * scaled, lone.at[1] + (y - lone.at[1]) * scaled]) }
@@ -238,6 +238,8 @@ export function drawHouse(h: Building, ground: Ground, s: HouseStyle, brush: Bru
     crested.forEach((yes, i) => {
       if (!yes || !crest) return
       const f = facade(top, i), line = crestLine(profiles[i]!, f.len, crest), [x, z] = apexOf(profiles[i]!)
+      // The wall below ends a little lower, as it does under eaves.
+      if (free[i]) panel(brush.base(body), f, 0, f.len, eave - TUCK, eave, 0, wall)
       drawCrest(brush, f, line, eave, body, wall, fireproof ? shade(roofColour, 1.05) : shade(mix(wall, s.stone, 0.55), 1.05), fireproof ? 0.22 : 0)
       if (o.brick > 0 && z > 3 && airy[i] && edges[i]!.clearance > 2.5 && h.id % 2 === 0) drawHoist(brush, f, x, eave + z - 0.35)
     })
@@ -442,7 +444,7 @@ export function doorEdge(ring: Ring, edges: readonly { clearance: number; open: 
 /** Metres of wall for a door of its own. */
 const HOUSEHOLD = 10.5
 /** Long houses hold several families, so their long walls have more doors, wherever the ground lies right before them. */
-export function furtherDoors(ring: Ring, edges: readonly { clearance: number }[], entry: Doorway | null, slot: readonly [number, number] | null, ground: Pick<Ground, 'height'>, floor: number): { edge: number; x: number; width: number; stoop: Stoop }[] {
+export function furtherDoors(ring: Ring, edges: readonly { clearance: number }[], entry: Doorway | null, slot: readonly [number, number] | null, ground: Pick<Footing, 'height'>, floor: number): { edge: number; x: number; width: number; stoop: Stoop }[] {
   if (!entry) return []
   return edges.flatMap((e, edge) => {
     const f = facade(ring, edge), n = Math.floor(f.len / HOUSEHOLD)

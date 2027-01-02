@@ -262,7 +262,7 @@ Main roads, streets, the square and country tracks are set separately: cobbles, 
 
 ### Bridges
 
-“Streets” → “Bridges” sets what bridges are built of: stone, brick, stone with shops on it, planks on posts, planks under a roof, a high timber arc or ropes. Bridges for carts and footbridges are set separately. “Mixed” chooses for each bridge: the more timber in the town, the more timber bridges, and one bridge near the market may carry shops.
+“Streets” → “Bridges” sets what bridges are built of: stone, brick, stone with shops on it, planks on posts, planks under a roof, a high timber arc or ropes. Bridges for carts and footbridges are set separately. “Mixed” chooses for each bridge: the more timber in the town, the more timber bridges, and one bridge near the market may carry shops. The houses on it are the same as in the town and change with its style.
 
 Click a bridge to give it a kind of its own. Shops need a bridge at least 18 metres long and 4.5 wide; a smaller one stays plain.
 

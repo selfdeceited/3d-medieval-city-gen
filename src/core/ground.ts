@@ -58,6 +58,9 @@ export function prepareGround(city: City): GroundGrid {
 }
 
 /** Terrain surface. `height` matches the rendered grid triangles exactly, so objects never float. */
+/** What a house has to know of the land it stands on; the deck of a bridge will do. */
+export type Footing = Pick<Ground, 'height' | 'range'>
+
 export class Ground {
   readonly grid: GroundGrid
   readonly heights: Float32Array

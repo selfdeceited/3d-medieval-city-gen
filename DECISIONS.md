@@ -943,6 +943,7 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 741. **Dormers, turrets and mills are one switch for every style.** They gave away a European town under thatch. Painted bands are a share with colours of their own. Old files open with no bands and with dormers.
 742. **Nothing there has wheels, iron or horses.** Every cart, anvil, horse and ship is swapped for a local thing; what the user placed by hand stays.
 743. **An arena becomes a ball court, a domed hall a pyramid with four stairways.** Other large buildings keep their plans in plaster.
+744. **Houses on a bridge are ordinary houses with shops.** The deck of the bridge is the ground they stand on, so every style, setting and sign works there without a second set of models. They are one to three floors high and a little deeper than before.
 
 ## Measurements of the base version
 
