@@ -102,17 +102,17 @@ slopeHere = (open.rg * 255.0 - 128.0) / 127.0 * ${SLOPE};
 roughHere = 1.0;
 vec3 dirt = soil * earth.b * 2.0;
 
-// Steep land is bare rock, seen from its own side so that nothing stretches; mountain tops are white.
+// Steep land is bare rock, seen from its own side so that nothing stretches; mountain tops are white. In town a bank stays as green as the land around it, until it is almost upright.
 vec3 facing = normalize(vFacing);
-float steep = 1.0 - facing.z, rocky = smoothstep(0.16, 0.29, steep + (patches - 0.5) * 0.12 + (wide - 0.5) * 0.08) * dry;
+float steep = 1.0 - facing.z, tame = town * banks, rocky = smoothstep(0.16 + 0.26 * tame, 0.29 + 0.25 * tame, steep + (patches - 0.5) * 0.12 + (wide - 0.5) * 0.08) * dry;
 if (rocky > 0.0) {
   vec2 sides = facing.xy * facing.xy / max(dot(facing.xy, facing.xy), 1e-4);
   vec4 cliff = texture(tiles, vec3(vPlace.yz / vec2(17.0, 11.0), ${EARTH}.0)) * sides.x + texture(tiles, vec3(vPlace.xz / vec2(17.0, 11.0), ${EARTH}.0)) * sides.y;
   float crack = texture(tiles, vec3(vPlace.xy / 5.0, ${EARTH}.0)).a, beds = 0.5 + 0.5 * sin(vPlace.z * 0.62 + (wide - 0.5) * 26.0 + (patches - 0.5) * 9.0 + cliff.a * 5.0);
   colour = mix(colour, vec3(0.25, 0.225, 0.195) * (0.5 + 0.62 * cliff.a + 0.42 * crack + 0.07 * beds), rocky);
   slopeHere = mix(slopeHere, ((cliff.rg * 255.0 - 128.0) / 127.0) * ${SLOPE} * 1.6, rocky);
-  // In town such a bank is faced with rough stones.
-  float faced = rocky * town * banks;
+  // In town what is almost upright is faced with rough stones.
+  float faced = rocky * tame;
   if (faced > 0.0) {
     vec3 by = pow(abs(facing), vec3(6.0)), at = vPlace / metres[${RUBBLE}];
     by /= by.x + by.y + by.z;
@@ -121,8 +121,8 @@ if (rocky > 0.0) {
     slopeHere = mix(slopeHere, vec2(0.0), faced);
   }
 }
-// Nobody paves a bank.
-float even = 1.0 - smoothstep(0.17, 0.27, steep);
+// Nobody paves a bank. Beside a named street, in the gaps between the houses, the paving ends on a gentler slope than on the street itself.
+float even = 1.0 - smoothstep(0.17, 0.27, steep), aside = way > -7.9 ? smoothstep(0.0, 1.4, -max(way, road)) : 0.0, evenBeside = 1.0 - smoothstep(0.17 - 0.1 * aside, 0.27 - 0.13 * aside, steep);
 float white = smoothstep(-16.0, 16.0, vPlace.z - snowFrom + (wide - 0.5) * 70.0 + (patches - 0.5) * 24.0) * smoothstep(0.5, 0.26, steep + (patches - 0.5) * 0.15);
 colour = mix(colour, vec3(0.86, 0.9, 0.95), white);
 slopeHere *= 1.0 - white * 0.8;
@@ -186,9 +186,9 @@ for (int pass = 0; pass < 5; pass++) {
   s = mix(s, (earth.rg * 255.0 - 128.0) / 127.0 * ${SLOPE}, buried);
   rough = mix(rough, 1.0, buried);
   // A trodden verge outside the edge.
-  float verge = (1.0 - smoothstep(0.0, 1.0, -d / 2.4 + (patches - 0.5) * 0.9)) * step(d, 0.4) * dry * even * (pass == 0 ? 0.55 : 0.8);
+  float verge = (1.0 - smoothstep(0.0, 1.0, -d / 2.4 + (patches - 0.5) * 0.9)) * step(d, 0.4) * dry * (pass == 0 ? evenBeside : even) * (pass == 0 ? 0.55 : 0.8);
   if (pass == 0 || country) colour = mix(colour, dirt, verge * (country ? zone.a * (1.0 - near.b) : 1.0));
-  float w = cover(d + joint * ((patches - 0.5) * 1.8 + (t.a - 0.6) * 0.5), soft, isLoose, t.a, patches, softness) * dry * even;
+  float w = cover(d + joint * ((patches - 0.5) * 1.8 + (t.a - 0.6) * 0.5), soft, isLoose, t.a, patches, softness) * dry * (pass == 0 ? evenBeside : even);
   // Pavement of the town ends stone by stone on the way out.
   if (pass == 2) w *= smoothstep(0.4, 0.6, near.b + (t.a - 0.6) * 0.5 + (patches - 0.5) * 0.45);
   if (country) w *= smoothstep(0.1, 0.65, zone.a + (patches - 0.5) * 0.5 + (t.a - 0.5) * 0.2);

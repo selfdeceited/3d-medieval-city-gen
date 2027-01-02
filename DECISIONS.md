@@ -951,6 +951,8 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 749. **A great hall of logs is a hall, not a church.** The stone plan with towers and pointed windows stays for stone styles. The roof is of straw or turf when the houses have it, the colour still comes from “Castle and temples”.
 750. **Horse heads are flat carved boards, dragon heads stay round.** So they look in old houses of the north, and two of them cost about as much as two dragons.
 751. **Burial mounds are a kind of green,** not hills: the finest hill of a plan is 40 m wide at the foot, and the ground grid of the scene is too coarse for a mound of 6 m. They lie as meshes on the land and follow its slope.
+752. **A slope in the town is grass or soil, not stone.** This replaces 242: the stone facing looked like paving, and nobody could take it away. It stays only where the bank is steeper than about 55 degrees.
+753. **Paving between the houses ends at about 21 to 31 degrees, a street at 34 to 43.** Only on maps that name their lanes; on the others a gap cannot be told from a street.
 
 ## Measurements of the base version
 
