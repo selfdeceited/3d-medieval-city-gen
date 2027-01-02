@@ -11,6 +11,8 @@
   #view { outline: none; touch-action: none; }
   #view:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -3px; }
   #over { pointer-events: none; }
+  /* The dark between two moves of the flight. */
+  #veil { position: fixed; inset: 0; background: #0b0f10; opacity: 0; pointer-events: none; }
   body:is(.placing, .marking) #view { cursor: crosshair; }
   body.table #view { cursor: grab; }
   /* Only the city is left in the picture. */

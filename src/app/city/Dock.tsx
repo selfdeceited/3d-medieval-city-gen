@@ -24,13 +24,14 @@ export function Time({ wide = false, bare = false }: { wide?: boolean; /** Fills
 }
 
 function PhotoTools() {
-  const { photo, look, settings } = useCity(), { shots, current, fixed, playing, taking } = useStore(photo.state), weather = usePart(settings.state, s => s.options.weather.kind), list = useRef<HTMLSpanElement>(null), hold = useRef<HTMLButtonElement>(null), full = shots.length >= MOST_SHOTS
+  const { photo, look, settings } = useCity(), { shots, current, fixed, playing, flying, taking } = useStore(photo.state), weather = usePart(settings.state, s => s.options.weather.kind), list = useRef<HTMLSpanElement>(null), hold = useRef<HTMLButtonElement>(null), full = shots.length >= MOST_SHOTS
   const keep = () => { flushSync(() => photo.keep()); (list.current!.lastElementChild as HTMLElement).focus() }
   return (
     <div id="photo-tools" className={cx(TOOLS, 'gap-x-2')}>
       <label className={cx('sky', LINE)}><span>{tr('Weather')}</span><select className={WELL} value={weather} onChange={e => settings.set('weather.kind', e.target.value as Weather)}>{CHOICES.weather.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
       <LookTools look={look} id="photo" />
       <Button id="photo-shot" look="primary" disabled={taking} title={tr('A PNG picture without the buttons, at least 3840 pixels on the long side')} onClick={() => void photo.picture()}>{tr('Save picture')}</Button>
+      <Button id="fly" look="toggle" aria-pressed={flying} title={tr('The camera flies around the city by itself. Drag the view to take over')} onClick={() => photo.fly()}>{tr('Flight')}</Button>
       <Button ref={hold} id="fix-camera" onClick={() => photo.fix(!fixed)}>{fixed ? tr('Release camera') : tr('Lock camera')}</Button>
       <Button id="keep-shot" disabled={current >= 0 || full} title={full ? tr('No more than {0} shots can be saved, delete one first', MOST_SHOTS) : tr('Remember this view and lock the camera')} onClick={keep}>{tr('Save shot')}</Button>
       <span ref={list} id="shots" role="group" aria-label={tr('Saved shots')} className="flex flex-wrap justify-center gap-1 empty:hidden">{shots.map((_, i) => <Button key={i} look="choice" className="min-w-8.5 px-2! tabular-nums" aria-pressed={i === current} aria-label={tr('Shot {0}', i + 1)} title={tr('Go back to this shot')} onClick={() => photo.go(i)}>{i + 1}</Button>)}</span>

@@ -372,7 +372,7 @@ async function saveModel(): Promise<void> {
 }
 
 const photo = new Photo({
-  scene, walk, save: download, warn, dock: () => $('#dock'),
+  scene, walk, info: () => engine.info, save: download, warn, dock: () => $('#dock'),
   changed: on => { if (on) { stopPlacing(); card.close() } show(); if (!on) $('#photo').focus() },
 })
 look.watch(() => settings.look(look.now))

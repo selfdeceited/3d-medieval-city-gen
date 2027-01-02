@@ -931,6 +931,9 @@ Checked with a live conversation: a drawn map with a tilted north, two conflicti
 729. **A winter plant grows from the summer one:** the same stem, with boughs that fill the outline of its crowns. Only models are swapped, so snow still comes and goes at once.
 730. **Snow on mountains in clear weather does not take the leaves:** it lies there all year.
 731. **Market stalls stand in blocks of eight**, two rows back to back, filled from the middle of the square. About a third of the middle-sized squares have them along the sides instead. A block with room for fewer than four is left out.
+732. **The flight is a chain of separate moves with a short dark between them**, not one long way: a way between two sights would have to pass through houses or look at nothing.
+733. **Its way is always over what stands below**, looked up from the models themselves, or down a street where nothing hangs over it. Looking for the next move takes a few milliseconds of a frame.
+734. **With reduced motion the camera stands still** at each place for seven seconds and only the views change.
 
 ## Measurements of the base version
 

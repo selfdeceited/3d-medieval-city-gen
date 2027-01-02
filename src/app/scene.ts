@@ -125,6 +125,8 @@ export class CityScene {
   private further = 0
   /** Called before every frame with the seconds since the last one. */
   onStep: ((seconds: number) => void) | null = null
+  /** The same for a flight of the camera. */
+  onFly: ((seconds: number) => void) | null = null
   onFrame: ((ms: number) => void) | null = null
 
   constructor(canvas: HTMLCanvasElement) {
@@ -159,7 +161,7 @@ export class CityScene {
     new ResizeObserver(() => this.resize()).observe(canvas)
     this.resize()
     let last = performance.now()
-    this.renderer.setAnimationLoop(now => { if (this.asleep) { last = now; return } this.onStep?.((now - last) / 1000); this.frame(now); this.onFrame?.(now - last); last = now })
+    this.renderer.setAnimationLoop(now => { if (this.asleep) { last = now; return } this.onStep?.((now - last) / 1000); this.onFly?.((now - last) / 1000); this.frame(now); this.onFrame?.(now - last); last = now })
   }
 
   private resize(): void {
@@ -407,6 +409,15 @@ export class CityScene {
 
   /** Bare ground at a map point. */
   ground(x: number, y: number): number { return this.terrain?.height(x, y) ?? 0 }
+
+  /** The highest thing over a map point: a roof, a tower, a tree or the ground. */
+  top(x: number, y: number): number {
+    const ray = new THREE.Raycaster(new THREE.Vector3(x, HIGH, -y), new THREE.Vector3(0, -1, 0)), hit = ray.intersectObjects(this.city.children.filter(o => o.userData.solid), false)[0]
+    let z = Math.max(this.ground(x, y), this.sea.level, hit ? hit.point.y : -Infinity)
+    for (const t of this.trunkList) { const size = t.r * 20, away = Math.hypot(t.x - x, t.y - y); if (away < size * 0.5) z = Math.max(z, this.ground(t.x, t.y) + size * 1.25) }
+    for (const t of this.things.all) { const [a, b] = thing(t.kind).half; if (Math.hypot(t.x - x, t.y - y) < Math.hypot(a, b) + 1) z = Math.max(z, t.z + (Math.max(a, b) > 4 ? Math.max(a, b) * 2.2 : 3.4)) }
+    return z
+  }
 
   /** True in a pond, whose water stands at a height of its own. */
   pond(x: number, y: number): boolean { return this.terrain?.pond(x, y) ?? false }

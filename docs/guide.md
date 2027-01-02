@@ -343,6 +343,7 @@ Press “Photo” at the top or the P key. The city fills the screen, only time,
 - Lit windows, lamps and small objects are drawn up to the horizon here; elsewhere only the near ones are, for the sake of speed.
 - Without mouse movement the controls disappear.
 - The camera can be locked, and a viewpoint can be saved as a shot (up to 12, from above and in the street) and returned to.
+- “Flight” lets the camera go by itself: around the city, down a street, over the river and the roofs, around the cathedral or the castle, up from the square. Drag the view or turn the wheel to take over at any moment.
 - Esc or “Exit” closes the mode.
 
 ## Make a battle map for tabletop games and Foundry

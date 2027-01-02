@@ -1,6 +1,8 @@
 import { tr } from '../core/lang.ts'
 import type { Shot } from '../core/project.ts'
+import { Flight } from './flight.ts'
 import { Music } from './music.ts'
+import type { CityInfo } from './protocol.ts'
 import type { CityScene } from './scene.ts'
 import { Store } from './ui/store.ts'
 import type { Walk } from './walk.ts'
@@ -14,6 +16,7 @@ const wantsMusic = (): boolean => { try { return localStorage.getItem(QUIET) !==
 export interface PhotoSource {
   scene: CityScene
   walk: Walk
+  info: () => CityInfo | null
   /** The controls that go away while nobody uses them. */
   dock: () => HTMLElement
   changed: (on: boolean) => void
@@ -27,6 +30,8 @@ interface Shown {
   current: number
   fixed: boolean
   playing: boolean
+  /** The camera flies by itself. */
+  flying: boolean
   /** A picture is being made. */
   taking: boolean
   /** The controls have left the picture. */
@@ -36,7 +41,8 @@ interface Shown {
 export class Photo {
   private readonly source: PhotoSource
   private readonly music = new Music()
-  readonly state = new Store<Shown>({ shots: [], current: -1, fixed: false, playing: false, taking: false, still: false })
+  readonly flight: Flight
+  readonly state = new Store<Shown>({ shots: [], current: -1, fixed: false, playing: false, flying: false, taking: false, still: false })
   private full = false
   private idle = 0
   private mouse = [0, 0]
@@ -46,6 +52,10 @@ export class Photo {
 
   constructor(source: PhotoSource) {
     this.source = source
+    this.flight = new Flight(source.scene)
+    this.flight.onStop = () => { this.state.set({ flying: false }) }
+    // Whoever takes hold of the view flies on alone; heard before the view itself, so that the same move already turns it.
+    for (const kind of ['pointerdown', 'wheel'] as const) window.addEventListener(kind, e => { if (this.active && e.target === source.scene.renderer.domElement) this.flight.stop() }, { capture: true, passive: true })
     document.addEventListener('fullscreenchange', () => {
       if (document.fullscreenElement) this.full = this.active
       else if (this.full) { this.full = false; this.leave() }
@@ -67,6 +77,17 @@ export class Photo {
 
   get points(): readonly Shot[] { return this.state.now.shots }
   set points(shots: readonly Shot[]) { this.state.set({ shots, current: -1 }) }
+
+  /** Lets the camera fly around by itself, or stops it where it is. */
+  fly(): void {
+    const { walk, info } = this.source, city = info()
+    if (this.flight.on) { this.flight.stop(); return }
+    if (!city) return
+    this.fix(false)
+    walk.stop(false)
+    this.flight.start(city)
+    this.state.set({ flying: true })
+  }
 
   /** Remembers this view and holds the camera there. */
   keep(): void { const shots = [...this.points, this.here()]; this.fix(true); this.state.set({ shots, current: shots.length - 1 }) }
@@ -134,6 +155,7 @@ export class Photo {
   }
 
   fix(on: boolean): void {
+    this.flight.stop()
     this.source.scene.fixed = on
     this.source.walk.paused = on
     this.state.set(on ? { fixed: true } : { fixed: false, current: -1 })
